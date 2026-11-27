@@ -16,7 +16,7 @@ named in the table:
 | Hack Nerd Font Mono | `ryanoasis/nerd-fonts` 3.4.0 (self-reported by the bundled TTFs) | `HackNerdFontMono/LICENSE.md` |
 | Geist Sans | `vercel/geist-font` 1.700 (self-reported by the bundled TTFs) | `Geist/OFL.txt` |
 | Selenized | `jan-warchol/selenized` v1.0 | `Selenized/LICENSE` |
-| swift-toml | `827506c90475e82d5a7f191f950fb3025cbdc0d6` | `swift-toml/LICENSE.md` |
+| swift-toml | `106f2af6c9a1d045c3109afdcbda7a860e8697a1` | `swift-toml/LICENSE.md` |
 | swift-markdown | `25cb61d3482054b09ae76ca4f281b1bfe7fe5a43` | `swift-markdown/LICENSE.txt`, `swift-markdown/NOTICE.txt` |
 | swift-cmark | `08ddb528923cc1a6527e02b7a1aee9e516ca749a` | `swift-cmark/COPYING` |
 | FreeType | 2.13.2 (`N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub`) | `FreeType/LICENSE.TXT`, `FreeType/FTL.TXT`, `FreeType/GPLv2.TXT` |
