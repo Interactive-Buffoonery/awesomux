@@ -15,13 +15,13 @@ concurrency:
 jobs:
   swift:
     name: Analyze (swift)
-    runs-on: ${{ vars.NATIVE_CI_RUNNER || 'xcode-27' }}
+    # CodeQL manual-build tracing requires macOS 26, Xcode 26 and Swift 6.3.
+    # The app target needs Swift 6.4, so this scans the helper products only.
+    runs-on: macos-26
     timeout-minutes: 120
     permissions:
       contents: read
       security-events: write
-    env:
-      AWESOMUX_GHOSTTY_OPTIMIZE: ReleaseFast
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,19 +32,25 @@ jobs:
       - name: Prepare native build
         uses: ./.github/actions/prepare-native
         with:
-          save-cache: "true"
+          toolchain: swift-codeql
+          prepare-ghostty: "false"
 
       - name: Resolve Swift dependencies
         run: swift package resolve
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: swift
           build-mode: manual
 
-      - name: Build Swift sources
-        run: swift build --arch arm64
+      - name: Build helper products
+        run: |
+          swift build --arch arm64 --product awesoMuxAgentHook
+          swift build --arch arm64 --product awesomux-agent
+          swift build --arch arm64 --product awesoMuxBridgeHelper
 
       - name: Analyze
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:swift/scope:helpers

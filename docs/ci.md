@@ -254,9 +254,7 @@ is no general `.build` cache.
 Slash-command and native `workflow_dispatch` runs are restore-only at the
 action level and execute in a unique disposable branch cache scope. This second
 boundary matters because a process running in an Actions job can access the
-cache service token even when the workflow never invokes a save action. The
-trusted weekly/manual Swift CodeQL workflow may save a newly built Ghostty
-artifact cache. The signed release workflow keeps its existing provisioning
+cache service token even when the workflow never invokes a save action. The signed release workflow keeps its existing provisioning
 and cache behavior.
 
 ## Results and artifacts
@@ -277,10 +275,14 @@ classified as product/test, runner, or workflow infrastructure failures.
 Actions CodeQL runs automatically on pull requests and `main`. Its aggregate
 `CodeQL interpreted complete` check does not wait for Swift.
 
-Swift CodeQL runs on `xcode-27` (or `NATIVE_CI_RUNNER`) every Tuesday at
-`17 8 * * 2` and through manual dispatch. It retains manual-build analysis and
-the committed Ghostty exact-pin preparation, but does not run on pull requests
-or every `main` push.
+Swift CodeQL runs on the arm64 `macos-26` image with Xcode 26.6 and Swift 6.3.3
+every Tuesday at `17 8 * * 2` and through manual dispatch. CodeQL can trace
+these versions but not Xcode 27 or Swift 6.4, and the app target needs Swift
+6.4. The scan therefore builds only `awesoMuxAgentHook`, `awesomux-agent` and
+`awesoMuxBridgeHelper` with their libraries, skips Ghostty, and uploads under
+its own `/language:swift/scope:helpers` category. The app target, Ghostty and
+app-only libraries are not scanned until CodeQL supports Swift 6.4. Normal
+native CI and releases use the project's pinned toolchain.
 
 ## Native CI policy
 
