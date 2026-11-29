@@ -12,7 +12,7 @@ named in the table:
 | --- | --- | --- |
 | Sparkle | 2.10.0 | `Sparkle/LICENSE` |
 | Ghostty | `f08437b7956abdefa0d6e0431c495303a7009069` | `Ghostty/LICENSE` |
-| zmx / amx | `ffa16fa3e14e6622eb6c07b5fe292396ce2ecdbd` | `zmx/LICENSE` |
+| zmx / amx | `e43aa7dbad1906d43e33f4f104d655de1adb29a0` | `zmx/LICENSE` |
 | Hack Nerd Font Mono | `ryanoasis/nerd-fonts` 3.4.0 (self-reported by the bundled TTFs) | `HackNerdFontMono/LICENSE.md` |
 | Geist Sans | `vercel/geist-font` 1.700 (self-reported by the bundled TTFs) | `Geist/OFL.txt` |
 | Selenized | `jan-warchol/selenized` v1.0 | `Selenized/LICENSE` |
