@@ -658,10 +658,20 @@ else
   echo "warning: amx absent ($AMX_BUILT_BINARY) — bundling without the command-bridge backend." >&2
 fi
 cp -R "$GHOSTTY_SHARE/." "$APP_RESOURCES/"
+# Keep existing Ghostty configs working after upstream renamed this palette.
+ghostty_themes="$APP_RESOURCES/ghostty/themes"
+if [[ ! -f "$ghostty_themes/Zenbones Light" ]]; then
+  if [[ ! -f "$ghostty_themes/Zenbones" ]]; then
+    echo "error: required Ghostty theme is missing: expected Zenbones Light or Zenbones in $ghostty_themes" >&2
+    exit 1
+  fi
+  cp "$ghostty_themes/Zenbones" "$ghostty_themes/Zenbones Light"
+fi
 mkdir -p "$APP_RESOURCES/Licenses"
 required_license_files=(
   "Sparkle/LICENSE"
   "Ghostty/LICENSE"
+  "iTerm2ColorSchemes/LICENSE"
   "zmx/LICENSE"
   "HackNerdFontMono/LICENSE.md"
   "Geist/OFL.txt"

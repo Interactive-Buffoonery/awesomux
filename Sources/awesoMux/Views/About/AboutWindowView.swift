@@ -136,6 +136,12 @@ struct AboutCredit: Identifiable {
             attribution: "Ghostty terminal core — MIT",
             resource: "LICENSE", ext: nil, subdirectory: "Ghostty"),
         AboutCredit(
+            name: "iTerm2 Color Schemes",
+            attribution: String(
+                localized: "Terminal color schemes — MIT",
+                comment: "About credit for iTerm2 Color Schemes and its license"),
+            resource: "LICENSE", ext: nil, subdirectory: "iTerm2ColorSchemes"),
+        AboutCredit(
             name: "zmx",
             attribution: "Session daemon — MIT",
             resource: "LICENSE", ext: nil, subdirectory: "zmx"),
