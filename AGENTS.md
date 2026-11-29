@@ -41,6 +41,15 @@ asked or when it clearly helps; reconcile it with current code, ADRs, and GitHub
 - Local builds are ad-hoc signed. Follow ADR-0019 for distribution; add entitlements
   only with evidence from a failing signed release build.
 
+### Fork PR reviews
+
+- Before reviewing a fork PR, check `command -v kodus` and ask once for any
+  missing tools. Rebase once, right before the final preflight.
+- Run fork code only in a disposable environment with no access to reviewer
+  credentials. This includes builds, tests, scripts such as preflight, and
+  executables built from the fork. If that environment is unavailable, report
+  the execution checks as pending.
+
 ## Changes
 
 - Keep changes narrow; avoid compatibility shims for nonexistent code paths.
