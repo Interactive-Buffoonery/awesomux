@@ -5657,6 +5657,9 @@
     "Terminal bell" : {
       "comment" : "Terminal bell event in the companion away activity summary."
     },
+    "Terminal color schemes — MIT" : {
+      "comment" : "About credit for iTerm2 Color Schemes and its license"
+    },
     "Terminal content area" : {
       "comment" : "VoiceOver help for the terminal content area."
     },

@@ -137,7 +137,9 @@ struct AboutCredit: Identifiable {
             resource: "LICENSE", ext: nil, subdirectory: "Ghostty"),
         AboutCredit(
             name: "iTerm2 Color Schemes",
-            attribution: "Terminal color schemes — MIT",
+            attribution: String(
+                localized: "Terminal color schemes — MIT",
+                comment: "About credit for iTerm2 Color Schemes and its license"),
             resource: "LICENSE", ext: nil, subdirectory: "iTerm2ColorSchemes"),
         AboutCredit(
             name: "zmx",
