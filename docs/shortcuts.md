@@ -50,6 +50,8 @@ Workspace lifecycle, navigation, and notifications. Layout presets live here too
 
 Everything scoped to a pane inside the selected workspace: splits, close/rename, find, resize, focus, movement, and the document tab strip.
 
+Choose **Pane → Split Relative to Pane** in a multi-pane workspace to select an existing pane by number and title, then choose where its new neighbor opens. The new pane takes focus and inherits the selected pane’s local launch directory and execution plan. For SSH panes, the remote shell chooses its starting directory. The Pane menu and command palette also offer **Split Left** and **Split Up** for the active pane.
+
 Splitting or closing a terminal pane redistributes space along the affected row or column. Dividers you have resized keep their proportions. A group of panes split in the other direction shares one space in the parent row or column. Use Balance Splits to even out the existing layout explicitly.
 
 | Shortcut | Menu item | Notes |

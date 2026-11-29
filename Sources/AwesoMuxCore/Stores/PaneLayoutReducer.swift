@@ -69,8 +69,21 @@ struct PaneLayoutReducer: Sendable {
         now: Date,
         workingDirectory: String? = nil
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
+        splitPane(
+            in: session, anchor: nil, on: orientation == .vertical ? .right : .down, now: now,
+            workingDirectory: workingDirectory)
+    }
+
+    static func splitPane(
+        in session: TerminalSession,
+        anchor: TerminalPane.ID?,
+        on edge: PaneMoveEdge,
+        now: Date,
+        workingDirectory: String? = nil
+    ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         var session = session
-        guard let activePane = session.activePane else {
+        let source = anchor.map { session.layout.pane(id: $0) } ?? session.activePane
+        guard let activePane = source else {
             return nil
         }
 
@@ -91,9 +104,9 @@ struct PaneLayoutReducer: Sendable {
 
         let replacement = TerminalPaneLayout.split(
             TerminalSplit(
-                orientation: orientation,
-                first: .pane(splitOffPane),
-                second: .pane(newPane)
+                orientation: edge.orientation,
+                first: .pane(edge.placesMovedPaneFirst ? newPane : splitOffPane),
+                second: .pane(edge.placesMovedPaneFirst ? splitOffPane : newPane)
             )
         )
 

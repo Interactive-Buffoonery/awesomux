@@ -5483,14 +5483,29 @@
     "Split Down" : {
       "comment" : "Open worktree in a downward split."
     },
+    "Split Left" : {
+
+    },
+    "Split Relative to Pane" : {
+
+    },
     "Split Right" : {
       "comment" : "Open worktree in a right split."
+    },
+    "Split Up" : {
+
     },
     "Split pane down" : {
       "comment" : "VoiceOver announcement after creating a horizontal split below the active pane."
     },
+    "Split pane left" : {
+
+    },
     "Split pane right" : {
       "comment" : "VoiceOver announcement after creating a vertical split to the right of the active pane."
+    },
+    "Split pane up" : {
+
     },
     "Standard error output: %arg" : {
 
