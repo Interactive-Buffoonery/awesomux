@@ -4,12 +4,18 @@ awesoMux vendors Ghostty as a pinned git submodule:
 
 - Path: `vendor/ghostty`
 - Upstream: `https://github.com/ghostty-org/ghostty.git`
-- Current pin: `f08437b7956abdefa0d6e0431c495303a7009069` (untagged `origin/main`, post-`v1.4.0`)
+- Current pin: `c1f3a156af6df38f8cc4bc267ddfa9c619f46efd` (untagged `origin/main`, post-`v1.4.0`)
 - License: MIT
 
-> This update fixes stale prompts after resize, preserves restored page
-> capacity, clears cloned padding rows correctly, and keeps replaced Kitty
-> images alive until transmission ends. It also changes macOS copy-on-select
+> This pin preserves pending wraps in restored snapshots, keeps soft wraps and
+> prompt marks when rows shift, and retains the last mouse cell across encoder
+> syncs. It also restricts which hyperlink schemes the HTML formatter emits and
+> updates surface-message delivery to use surface IDs.
+>
+> The previous pin (`f08437b7956abdefa0d6e0431c495303a7009069`) fixed stale
+> prompts after resize, preserved restored page
+> capacity, cleared cloned padding rows correctly, and kept replaced Kitty
+> images alive until transmission ends. It also changed macOS copy-on-select
 > defaults to the selection clipboard. awesoMux now routes selection reads and
 > writes through a process-private pasteboard, separate from the system clipboard.
 > The embedded API and local extension
