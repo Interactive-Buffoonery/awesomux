@@ -73,6 +73,9 @@ asked or when it clearly helps; reconcile it with current code, ADRs, and GitHub
   zmx and existing Swift tests. A filter that matches 0 tests is a failure.
 - Rerun one failing test with `./script/swift-test.sh --filter <Suite>/<test>`.
   Commit once it passes, not once per attempt.
+- Give each `script/terminal-lifecycle-e2e` run a fresh profile. Leave that
+  profile to the harness while the run is active. Use a separate profile for
+  manual UI checks.
 - Before a non-docs PR, run `./script/preflight.sh` directly and preserve its exit
   status. Docs-only changes can use `git diff --check`.
 - After preflight, run [merge-risk](.agents/skills/merge-risk/SKILL.md) and add its
