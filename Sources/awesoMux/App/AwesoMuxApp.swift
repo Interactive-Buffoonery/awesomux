@@ -3237,18 +3237,24 @@ struct AwesoMuxApp: App {
         let announcement: String
         switch edge {
         case .left:
-            announcement = String(localized: "Split pane left")
+            announcement = String(
+                localized: "Split pane left",
+                comment: "VoiceOver announcement after creating a vertical split to the left of the target pane."
+            )
         case .up:
-            announcement = String(localized: "Split pane up")
+            announcement = String(
+                localized: "Split pane up",
+                comment: "VoiceOver announcement after creating a horizontal split above the target pane."
+            )
         case .right:
             announcement = String(
                 localized: "Split pane right",
-                comment: "VoiceOver announcement after creating a vertical split to the right of the active pane."
+                comment: "VoiceOver announcement after creating a vertical split to the right of the target pane."
             )
         case .down:
             announcement = String(
                 localized: "Split pane down",
-                comment: "VoiceOver announcement after creating a horizontal split below the active pane."
+                comment: "VoiceOver announcement after creating a horizontal split below the target pane."
             )
         }
         postAccessibilityAnnouncement(announcement)

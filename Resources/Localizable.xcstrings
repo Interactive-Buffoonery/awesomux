@@ -5496,16 +5496,16 @@
 
     },
     "Split pane down" : {
-      "comment" : "VoiceOver announcement after creating a horizontal split below the active pane."
+      "comment" : "VoiceOver announcement after creating a horizontal split below the target pane."
     },
     "Split pane left" : {
-
+      "comment" : "VoiceOver announcement after creating a vertical split to the left of the target pane."
     },
     "Split pane right" : {
-      "comment" : "VoiceOver announcement after creating a vertical split to the right of the active pane."
+      "comment" : "VoiceOver announcement after creating a vertical split to the right of the target pane."
     },
     "Split pane up" : {
-
+      "comment" : "VoiceOver announcement after creating a horizontal split above the target pane."
     },
     "Standard error output: %arg" : {
 
