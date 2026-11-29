@@ -41,6 +41,15 @@ asked or when it clearly helps; reconcile it with current code, ADRs, and GitHub
 - Local builds are ad-hoc signed. Follow ADR-0019 for distribution; add entitlements
   only with evidence from a failing signed release build.
 
+### Fork PR reviews
+
+- Before reviewing a fork PR, check `command -v kodus` and ask once for any
+  missing tools. Rebase once, right before the final preflight.
+- Run fork code only in a disposable environment with no access to reviewer
+  credentials. This includes builds, tests, scripts such as preflight, and
+  executables built from the fork. If that environment is unavailable, report
+  the execution checks as pending.
+
 ## Changes
 
 - Keep changes narrow; avoid compatibility shims for nonexistent code paths.
@@ -64,10 +73,6 @@ asked or when it clearly helps; reconcile it with current code, ADRs, and GitHub
   zmx and existing Swift tests. A filter that matches 0 tests is a failure.
 - Rerun one failing test with `./script/swift-test.sh --filter <Suite>/<test>`.
   Commit once it passes, not once per attempt.
-- Before reviewing a fork PR, check `command -v kodus` and ask once for any
-  missing tools. Rebase once, right before the final preflight. Run a fork's
-  scripts, including preflight, only in a disposable environment with no access
-  to reviewer credentials; without one, leave preflight pending and say so.
 - Before a non-docs PR, run `./script/preflight.sh` directly and preserve its exit
   status. Docs-only changes can use `git diff --check`.
 - After preflight, run [merge-risk](.agents/skills/merge-risk/SKILL.md) and add its
