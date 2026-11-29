@@ -79,7 +79,8 @@ struct PaneLayoutReducer: Sendable {
         anchor: TerminalPane.ID?,
         on edge: PaneMoveEdge,
         now: Date,
-        workingDirectory: String? = nil
+        workingDirectory: String? = nil,
+        preserveFocus: Bool = false
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         var session = session
         let source = anchor.map { session.layout.pane(id: $0) } ?? session.activePane
@@ -120,11 +121,11 @@ struct PaneLayoutReducer: Sendable {
         }
 
         session.layout = layout.resizingAfterPaneCountChange(from: session.layout)
-        session.activePaneID = newPane.id
+        if !preserveFocus { session.activePaneID = newPane.id }
         // Re-sync chrome for the transition out of the lone-pane carve-out: a
         // pinned lone pane owns the workspace title, but the moment it gains a
         // sibling F6 applies and the title must revert to the live-derived
-        // name. The new pane is active and unfrozen, so sync adopts its seed.
+        // name. Synchronize with whichever pane now owns focus.
         syncSessionChromeToActivePane(&session)
         return (session, newPane.id)
     }

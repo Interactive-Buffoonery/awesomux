@@ -1,0 +1,48 @@
+#!/usr/bin/osascript -l JavaScript
+ObjC.import('AppKit')
+ObjC.import('stdlib')
+
+function fail(error) {
+    const line = $(JSON.stringify({error}) + '\n')
+    $.NSFileHandle.fileHandleWithStandardOutput.writeData(line.dataUsingEncoding($.NSUTF8StringEncoding))
+    $.exit(1)
+}
+
+const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+
+function run(args) {
+    try {
+        return addressPane(args)
+    } catch (_) {
+        fail('outcome_unknown')
+    }
+}
+
+function addressPane(args) {
+    const [profileFlag, profile, operation, pane, direction, option] = args
+    if (profileFlag !== '--profile' || !/^(production|development(:[a-f0-9]{12})?)$/.test(profile) ||
+        !uuid.test(pane)) fail('invalid_request')
+    const select = operation === 'select' && args.length === 4
+    const split = operation === 'split' && ['up', 'down', 'left', 'right'].includes(direction) &&
+        (args.length === 5 || (args.length === 6 && option === '--preserve-focus'))
+    if (!select && !split) fail('invalid_request')
+
+    const suffix = profile === 'production' ? '' : profile.replace('development', '.dev').replace(':', '.')
+    const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.interactivebuffoonery.awesomux' + suffix)
+    if (Number(apps.count) !== 1) fail('app_unavailable')
+    const descriptor = $.NSAppleEventDescriptor
+    const target = descriptor.descriptorWithProcessIdentifier(apps.firstObject.processIdentifier)
+    const event = descriptor.appleEventWithEventClassEventIDTargetDescriptorReturnIDTransactionID(
+        0x41574d58, 0x50414e45, target, -1, 0)
+    const payload = select ? 'select ' + pane : ['split', pane, direction, option ? 'preserve' : 'focus'].join(' ')
+    event.setParamDescriptorForKeyword(descriptor.descriptorWithString(payload), 0x2d2d2d2d)
+    // JXA can dereference an expired NSError from a Ref after a timed-out send.
+    // Without a reply the mutation's outcome cannot be established safely.
+    const reply = event.sendEventWithOptionsTimeoutError(3, 30, null)
+    if (!reply || reply.isNil()) fail('outcome_unknown')
+    const result = ObjC.unwrap(reply.paramDescriptorForKeyword(0x2d2d2d2d).stringValue)
+    if (!result || !uuid.test(result)) {
+        fail(['invalid_request', 'pane_not_found', 'split_failed', 'unsupported_target', 'app_unavailable'].includes(result) ? result : 'outcome_unknown')
+    }
+    return JSON.stringify({paneID: result})
+}
