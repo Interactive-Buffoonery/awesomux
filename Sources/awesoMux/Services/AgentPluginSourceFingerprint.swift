@@ -14,6 +14,8 @@ import Foundation
 /// existing installs even though the bundled `hooks.json` is byte-identical.
 /// `AWESOMUX_AGENT_HOOK` still overrides the fallback at runtime either way.
 enum AgentPluginSourceFingerprint {
+    static let claudeDocumentSkillPath = "skills/awesomux-documents/SKILL.md"
+
     /// Process-lifetime cache: bundled plugin source is immutable for a running
     /// app (tests inject alternate resource roots via the cache key).
     /// Locked access; `nonisolated(unsafe)` satisfies Swift 6 global-mutable rules.
@@ -97,6 +99,7 @@ enum AgentPluginSourceFingerprint {
             [
                 "plugins/awesomux-runtime-status/hooks/hooks.json",
                 "plugins/awesomux-runtime-status/.claude-plugin/plugin.json",
+                "plugins/awesomux-runtime-status/\(claudeDocumentSkillPath)",
             ]
         case .codex:
             [

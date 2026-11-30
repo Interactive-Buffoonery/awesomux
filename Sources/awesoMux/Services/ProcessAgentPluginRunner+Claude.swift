@@ -172,6 +172,13 @@ extension ProcessAgentPluginRunner {
             return AgentPluginStatusReport(status: .updateAvailable(guidance))
         }
 
+        if entry.installPath == nil, shouldRefreshUnrecordedClaudeInstall(installRecord(provider: .claudeCode, setup: setup)) {
+            return AgentPluginStatusReport(
+                status: .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance),
+                presence: .present
+            )
+        }
+
         return AgentPluginStatusReport(status: .enabled)
     }
 
@@ -250,10 +257,29 @@ extension ProcessAgentPluginRunner {
                     "The installed status plugin's hook points at \(deadPath), which no longer exists; Repair to reinstall it from this copy of awesoMux"
                 ))
         }
-        if finding.differsFromCurrentRender {
+        if finding.differsFromCurrentRender || claudeDocumentSkillDiffers(at: installPath) {
             return .concluded(.updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance))
         }
         return .concluded(.enabled)
+    }
+
+    private var bundledClaudeDocumentSkillURL: URL {
+        renderer.resourcesDirectoryURL
+            .appending(path: AgentPluginProvider.claudeCode.bundledTreeRelativePath, directoryHint: .isDirectory)
+            .appending(path: "plugins/awesomux-runtime-status", directoryHint: .isDirectory)
+            .appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath)
+    }
+
+    private func shouldRefreshUnrecordedClaudeInstall(_ record: AgentPluginInstallRecord?) -> Bool {
+        record == nil && renderer.fileManager.isReadableFile(atPath: bundledClaudeDocumentSkillURL.path)
+    }
+
+    private func claudeDocumentSkillDiffers(at installPath: String) -> Bool {
+        let fileManager = renderer.fileManager
+        let bundledPath = bundledClaudeDocumentSkillURL.path
+        guard fileManager.isReadableFile(atPath: bundledPath) else { return false }
+        let deployedURL = URL(fileURLWithPath: installPath).appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath)
+        return !fileManager.contentsEqual(atPath: bundledPath, andPath: deployedURL.path)
     }
 
     // MARK: Enable / install
@@ -297,7 +323,8 @@ extension ProcessAgentPluginRunner {
         // "successful" reinstall with the record rewritten — exactly the silent
         // failure the clean-reinstall gate exists to prevent. Without a record
         // there is nothing recorded to target, so the fresh ref stands in.
-        var probeRef = installRecord(provider: .claudeCode, setup: setup)?.pluginRef ?? ref
+        let record = installRecord(provider: .claudeCode, setup: setup)
+        var probeRef = record?.pluginRef ?? ref
         var presence: ClaudeInstalledPresence
         do {
             presence = try await claudePresence(ref: probeRef, executable: probeExecutable, env: probeEnv)
@@ -321,7 +348,7 @@ extension ProcessAgentPluginRunner {
             } catch CommandRunnerError.outputTruncated(let path, let limit) {
                 return AgentPluginActionOutcome(status: .unsupported(CommandRunnerError.outputTruncated(path, limit).localizedDescription))
             } catch {
-                presence = .installed(installPath: nil)
+                presence = .installed(installPath: nil, confirmed: false)
             }
         }
 
@@ -364,23 +391,24 @@ extension ProcessAgentPluginRunner {
         // the record, so the staleness gate re-fires on the next attempt
         // instead of being silenced by a "successful" no-op install.
         //
-        // Two independent triggers arm it: the record-side drift gate
-        // (helper path / source digest vs this bundle), and — new in INT-882 —
-        // deployed-copy drift, where the records are fresh but the cache copy
-        // Claude actually executes differs from the render. A definitively
-        // absent plugin skips the uninstall either way.
-        let recordStale = staleCachedInstallRecord(provider: .claudeCode, setup: setup, tree: tree)
+        // Record drift or deployed-copy drift can require a fresh install.
+        // A definitively absent plugin skips the uninstall.
+        let recordStale = staleCachedInstallRecord(provider: .claudeCode, record: record, helperPath: tree.helperPath)
         var deployedDrift = false
-        if case .installed(.some(let installPath)) = presence {
-            deployedDrift = await Self.deployedCopyDiffersFromRender(
+        if case .installed(.some(let installPath), _) = presence {
+            let hooksDiffer = await Self.deployedCopyDiffersFromRender(
                 installPath: installPath,
                 renderedHooksURL: tree.hookConfigURLs.first,
                 fileManager: renderer.fileManager,
                 ladderProbe: ladderProbe
             )
+            deployedDrift = hooksDiffer || claudeDocumentSkillDiffers(at: installPath)
         }
+        // A listed install without a path or record needs one refresh before
+        // later status reads can use the newly written record.
+        let needsFirstRecord = presence == .installed(installPath: nil, confirmed: true) && shouldRefreshUnrecordedClaudeInstall(record)
         let identityDrift = probeRef != ref
-        if recordStale != nil || deployedDrift || identityDrift, case .installed = presence {
+        if recordStale != nil || deployedDrift || needsFirstRecord || identityDrift, case .installed = presence {
             if identityDrift {
                 steps.append(
                     MutationStep(
@@ -389,7 +417,7 @@ extension ProcessAgentPluginRunner {
                         env: probeEnv
                     )
                 )
-            } else if let record = recordStale ?? installRecord(provider: .claudeCode, setup: setup) {
+            } else if let record {
                 let recordedSetup = effectiveSetupForRecordedInstall(provider: .claudeCode, current: setup)
                 let recordedEnv = claudeEnvironment(setup: recordedSetup)
                 steps.append(
@@ -399,12 +427,8 @@ extension ProcessAgentPluginRunner {
                         env: recordedEnv
                     )
                 )
-            } else if deployedDrift {
-                // Deployed drift with no install record (out-of-band or lost-
-                // manifest install). Without an uninstall the version-keyed
-                // install would no-op and leave the stale copy in place forever
-                // — Repair must never be a dead button, so remove by our ref
-                // against the live settings.
+            } else {
+                // An out-of-band install or lost manifest uses the live settings.
                 steps.append(MutationStep(["plugin", "uninstall", probeRef.pluginRef, "--scope", "user"]))
             }
         }
@@ -583,15 +607,15 @@ extension ProcessAgentPluginRunner {
         } catch CommandRunnerError.outputTruncated(let path, let limit) {
             throw CommandRunnerError.outputTruncated(path, limit)
         } catch {
-            return .installed(installPath: nil)
+            return .installed(installPath: nil, confirmed: false)
         }
         guard result.isSuccess, let entries = try? ClaudePluginList.parse(result.stdout) else {
-            return .installed(installPath: nil)
+            return .installed(installPath: nil, confirmed: false)
         }
         guard let entry = entries.first(where: { $0.matches(ref) }) else {
             return .absent
         }
-        return .installed(installPath: entry.installPath)
+        return .installed(installPath: entry.installPath, confirmed: true)
     }
 
     private func claudeExistingRefs(
@@ -671,12 +695,11 @@ extension ProcessAgentPluginRunner {
 // MARK: - Claude plugin list parsing
 
 /// Outcome of the read-only presence/deployed-copy probe ahead of a reinstall.
-/// `installed(installPath: nil)` models an entry we know exists but could not
-/// fully read — the safe direction, since skipping cleanup on doubt would let a
-/// stale cached copy survive a "successful" reinstall.
+/// A failed probe can authorize cleanup based on a known stale record. A
+/// successful list can also establish that there is an unrecorded install.
 enum ClaudeInstalledPresence: Equatable, Sendable {
     case absent
-    case installed(installPath: String?)
+    case installed(installPath: String?, confirmed: Bool)
 }
 
 private struct ClaudePluginSettings: Decodable {
