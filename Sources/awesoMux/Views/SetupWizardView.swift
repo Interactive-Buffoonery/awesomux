@@ -713,6 +713,7 @@ private struct SetupWizardAgentRow: View {
     var body: some View {
         let setup = agents.setup(for: display)
         let isEnabled = setup.enabled
+        let installError = agents.installError(for: display, setup: setup)
         if let provider = display.pluginProvider {
             let state = agents.pluginState(provider)
             let isBusy = state.isBusy || agents.isPluginTaskRunning(provider)
@@ -725,7 +726,7 @@ private struct SetupWizardAgentRow: View {
                         accessibilityHint: state.statusDetail)
                     // A failed install stays retryable even when its status
                     // (lock contention reports needsRepair) offers no Install.
-                    if !isBusy && (state.allowsEnable || agents.pluginInstallFailures[provider] != nil) {
+                    if !isBusy && (state.allowsEnable || installError != nil) {
                         installButton(title: state.title) {
                             pendingInstall = PendingInstall(setup: setup, confirmation: agents.confirmation(provider, setup: setup))
                         }
@@ -735,8 +736,8 @@ private struct SetupWizardAgentRow: View {
                 // Only problems earn a second line; healthy rows stay one line.
                 if isEnabled {
                     detailText(state.distWarning)
-                    if let failure = agents.pluginInstallFailures[provider] {
-                        detailText(failure, isFailure: true)
+                    if let installError {
+                        detailText(installError, isFailure: true)
                     } else {
                         detailText(
                             state.failureSummary ?? state.guidance ?? (state.needsAttention ? state.statusDetail : nil))
@@ -759,7 +760,6 @@ private struct SetupWizardAgentRow: View {
             }
         } else if let provider = display.installable {
             let state = agents.installableState(provider)
-            let error = agents.installErrors[provider]
             row(title: state.title, isEnabled: isEnabled, isBusy: false) {
                 if isEnabled {
                     WizardStatus(
@@ -777,8 +777,8 @@ private struct SetupWizardAgentRow: View {
                 }
             } detail: {
                 if isEnabled {
-                    if let error {
-                        detailText(error, isFailure: true)
+                    if let installError {
+                        detailText(installError, isFailure: true)
                     } else {
                         detailText(Self.needsAttention(state.status) ? state.status.detail : nil)
                     }
@@ -871,6 +871,11 @@ private struct SetupWizardAgentRow: View {
 @MainActor
 @Observable
 final class SetupWizardAgentsModel {
+    private struct InstallError {
+        let setup: AgentIntegrationSetup
+        let message: String
+    }
+
     @ObservationIgnored private let store: AppSettingsStore
     @ObservationIgnored private let integrationViewModel = AgentIntegrationSettingsViewModel()
     private let pluginViewModel = AgentPluginSettingsViewModel()
@@ -878,10 +883,9 @@ final class SetupWizardAgentsModel {
         viewModel: AgentIntegrationSettingsViewModel(),
         probeServices: { _ in AgentIntegrationProbeService() })
     private var pluginTasks: [AgentPluginProvider: (id: UUID, task: Task<Void, Never>, isProbe: Bool)] = [:]
-    private(set) var installErrors: [AgentIntegrationInstallProvider: String] = [:]
     /// Kept apart from the probe status: the entry probe clears the view
     /// model's failure, which would hide an install that failed after dismiss.
-    private(set) var pluginInstallFailures: [AgentPluginProvider: String] = [:]
+    private var installErrors: [AgentIntegrationDisplayProvider: InstallError] = [:]
     @ObservationIgnored private var isShowingAgents = false
 
     init(store: AppSettingsStore) {
@@ -905,6 +909,11 @@ final class SetupWizardAgentsModel {
         store.agentIntegrations.value[keyPath: Self.keyPath(display)]
     }
 
+    func installError(for display: AgentIntegrationDisplayProvider, setup: AgentIntegrationSetup) -> String? {
+        guard let error = installErrors[display], error.setup == setup else { return nil }
+        return error.message
+    }
+
     func setEnabled(_ enabled: Bool, for display: AgentIntegrationDisplayProvider) {
         if let provider = display.pluginProvider, isPluginTaskRunning(provider) { return }
         var setup = setup(for: display)
@@ -914,7 +923,7 @@ final class SetupWizardAgentsModel {
         if let provider = display.pluginProvider {
             reconcilePluginSetup(provider)
         } else if let provider = display.installable {
-            installErrors[provider] = nil
+            installErrors[display] = nil
             cardModel.refresh(provider: provider, setup: committed)
         }
     }
@@ -941,13 +950,14 @@ final class SetupWizardAgentsModel {
     }
 
     func installPlugin(_ provider: AgentPluginProvider, confirmedSetup: AgentIntegrationSetup) {
-        guard !isPluginTaskRunning(provider),
-            confirmedSetup == setup(for: AgentIntegrationDisplayProvider(provider))
-        else { return }
-        pluginInstallFailures[provider] = nil
+        let display = AgentIntegrationDisplayProvider(provider)
+        guard !isPluginTaskRunning(provider), confirmedSetup == setup(for: display) else { return }
+        installErrors[display] = nil
         runPluginTask(provider, isProbe: false) { [weak self] model, target, setup in
             let outcome = await model.perform(action: .enableOrInstall, target: target, setup: setup)
-            self?.pluginInstallFailures[provider] = outcome.flatMap(Self.installFailure)
+            if let message = outcome.flatMap(Self.installFailure) {
+                self?.installErrors[display] = InstallError(setup: setup, message: message)
+            }
         }
     }
 
@@ -962,22 +972,24 @@ final class SetupWizardAgentsModel {
     }
 
     private func probe(_ provider: AgentPluginProvider) {
+        let display = AgentIntegrationDisplayProvider(provider)
         runPluginTask(provider, isProbe: true) { [weak self] model, target, setup in
             await model.refreshStatus(target: target, setup: setup)
             // Only a healthy plugin makes an older failure stale; present but
             // disabled or needing repair still needs the retry.
-            if model.reports[target]?.status == .enabled {
-                self?.pluginInstallFailures[provider] = nil
+            if model.reports[target]?.status == .enabled, self?.installErrors[display]?.setup == setup {
+                self?.installErrors[display] = nil
             }
         }
     }
 
     private func reconcilePluginSetup(_ provider: AgentPluginProvider) {
         guard !isPluginTaskRunning(provider) else { return }
+        let display = AgentIntegrationDisplayProvider(provider)
         pluginViewModel.clearCachedState(for: provider)
-        pluginInstallFailures[provider] = nil
+        installErrors[display] = nil
         // Enabling is consent for read-only probes.
-        if isShowingAgents, setup(for: AgentIntegrationDisplayProvider(provider)).enabled {
+        if isShowingAgents, setup(for: display).enabled {
             probe(provider)
         }
     }
@@ -1019,12 +1031,13 @@ final class SetupWizardAgentsModel {
     }
 
     func install(_ provider: AgentIntegrationInstallProvider) {
-        let setup = setup(for: AgentIntegrationDisplayProvider(provider))
+        let display = AgentIntegrationDisplayProvider(provider)
+        let setup = setup(for: display)
         do {
             _ = try integrationViewModel.install(provider: provider, setup: setup)
-            installErrors[provider] = nil
+            installErrors[display] = nil
         } catch {
-            installErrors[provider] = integrationViewModel.errorMessage(for: error)
+            installErrors[display] = InstallError(setup: setup, message: integrationViewModel.errorMessage(for: error))
         }
         cardModel.refreshAfterMutation(provider: provider, setup: setup)
     }
@@ -1040,7 +1053,7 @@ final class SetupWizardAgentsModel {
             if let provider = display.pluginProvider {
                 reconcilePluginSetup(provider)
             } else if let provider = display.installable {
-                installErrors[provider] = nil
+                installErrors[display] = nil
                 cardModel.refresh(provider: provider, setup: setup)
             }
         }
