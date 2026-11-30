@@ -687,7 +687,8 @@ private struct SetupWizardAgentRow: View {
         let isEnabled = agents.setup(for: display).enabled
         if let provider = display.pluginProvider {
             let state = agents.pluginState(provider)
-            row(title: state.title, isEnabled: isEnabled, isBusy: state.isBusy) {
+            let isBusy = state.isBusy || agents.isPluginTaskRunning(provider)
+            row(title: state.title, isEnabled: isEnabled, isBusy: isBusy) {
                 if isEnabled {
                     WizardStatus(
                         label: state.statusLabel,
@@ -696,7 +697,7 @@ private struct SetupWizardAgentRow: View {
                         accessibilityHint: state.statusDetail)
                     // A failed install stays retryable even when its status
                     // (lock contention reports needsRepair) offers no Install.
-                    if state.allowsEnable || (agents.pluginInstallFailures[provider] != nil && !state.isBusy) {
+                    if !isBusy && (state.allowsEnable || agents.pluginInstallFailures[provider] != nil) {
                         installButton(title: state.title) { pendingConfirmation = agents.confirmation(provider) }
                     }
                 }
@@ -873,8 +874,7 @@ final class SetupWizardAgentsModel {
     }
 
     func setEnabled(_ enabled: Bool, for display: AgentIntegrationDisplayProvider) {
-        // A CLI mutation is not cancellation-aware; never race it.
-        if let provider = display.pluginProvider, pluginTasks[provider] != nil { return }
+        if let provider = display.pluginProvider, isPluginTaskRunning(provider) { return }
         var setup = setup(for: display)
         setup.enabled = enabled
         let committed = integrationViewModel.normalizedSetup(setup)
@@ -890,6 +890,10 @@ final class SetupWizardAgentsModel {
     }
 
     // MARK: CLI plugins
+
+    func isPluginTaskRunning(_ provider: AgentPluginProvider) -> Bool {
+        pluginTasks[provider] != nil
+    }
 
     private func target(_ provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> AgentPluginTarget {
         // ponytail: primary config folder only; extra folders stay in Agents settings.
