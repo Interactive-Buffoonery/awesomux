@@ -599,15 +599,26 @@ private struct SetupWizardReadyStep: View {
             row(KeyboardShortcutCatalog.splitRight),
             row(KeyboardShortcutCatalog.toggleCommandPalette),
         ]
-        if let first = jumps.first, let last = jumps.last {
+        if jumps.map(\.displaySymbol) == KeyboardShortcutCatalog.jumpWorkspaces.map(\.displaySymbol),
+            let first = jumps.first, let last = jumps.last
+        {
             result.append(
                 Row(
                     action: String(
                         localized: "Jump to Workspace", comment: "Setup wizard shortcut row for jumping to workspaces 1 to 9"),
                     visible: "\(first.displaySymbol)–\(last.keyDisplay)",
                     spoken: String(
-                        localized: "\(first.spokenForm) through \(last.keyDisplay)",
-                        comment: "Spoken range of the jump-to-workspace shortcuts, e.g. Command 1 through 9")))
+                        localized: "\(first.spokenForm) through \(last.spokenForm)",
+                        comment: "Spoken range of the jump-to-workspace shortcuts, e.g. Command 1 through Command 9")))
+        } else {
+            result += jumps.enumerated().map { index, binding in
+                Row(
+                    action: String(
+                        localized: "Jump to Workspace \(index + 1)",
+                        comment: "Setup wizard shortcut row. The argument is the workspace position in the sidebar."),
+                    visible: binding.displaySymbol,
+                    spoken: binding.spokenForm)
+            }
         }
         result += [
             row(KeyboardShortcutCatalog.toggleFloatingPanel),

@@ -679,10 +679,17 @@ struct AgentPluginStatusBadge: View {
 
 extension AgentPluginConfirmation {
     var message: String {
-        var lines = ["Runs \(executablePath):"]
+        var lines = [
+            String(
+                localized: "Runs \(executablePath):",
+                comment: "Agent plugin confirmation heading above the commands. The argument is the executable path.")
+        ]
         lines.append(contentsOf: commandLines.map { "  \($0)" })
         if !configTargets.isEmpty {
-            lines.append("Affects: \(configTargets.joined(separator: ", "))")
+            lines.append(
+                String(
+                    localized: "Affects: \(configTargets.joined(separator: ", "))",
+                    comment: "Agent plugin confirmation line. The argument lists the affected configuration folders."))
         }
         return lines.joined(separator: "\n")
     }

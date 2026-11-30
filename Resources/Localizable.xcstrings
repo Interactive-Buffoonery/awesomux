@@ -334,7 +334,7 @@
       "comment" : "Accessibility lead-in for the banner shown when a remote snapshot can no longer be refreshed; the placeholder is the file name"
     },
     "%arg through %arg" : {
-      "comment" : "Spoken range of the jump-to-workspace shortcuts, e.g. Command 1 through 9",
+      "comment" : "Spoken range of the jump-to-workspace shortcuts, e.g. Command 1 through Command 9",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -733,6 +733,9 @@
     },
     "Adjust background" : {
 
+    },
+    "Affects: %arg" : {
+      "comment" : "Agent plugin confirmation line. The argument lists the affected configuration folders."
     },
     "After Refresh, sampled every 30 seconds while this pane is visible." : {
       "comment" : "Diagnostics settings section subtitle"
@@ -3066,6 +3069,9 @@
     "Jump to Workspace" : {
       "comment" : "Setup wizard shortcut row for jumping to workspaces 1 to 9"
     },
+    "Jump to Workspace %arg" : {
+      "comment" : "Setup wizard shortcut row. The argument is the workspace position in the sidebar."
+    },
     "Jumps to the next matching agent" : {
       "comment" : "Accessibility hint for a collapsed-rail footer chip that jumps to the next agent pane in that state"
     },
@@ -5089,6 +5095,9 @@
           }
         }
       }
+    },
+    "Runs %arg:" : {
+      "comment" : "Agent plugin confirmation heading above the commands. The argument is the executable path."
     },
     "Runs as your user · No administrator access" : {
       "comment" : "Remote helper setup trust note"
