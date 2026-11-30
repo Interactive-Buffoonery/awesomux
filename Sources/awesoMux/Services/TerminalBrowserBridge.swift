@@ -184,15 +184,21 @@ final class TerminalBrowserBridge {
                 try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
                 guard let runtime, let launch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: newPane)
                 else { return }
-                // Undo the split without closing a workspace if its other panes were removed.
-                if let store, let layout = store.session(id: workspaceID)?.layout, layout.hasMultiplePanes,
-                    layout.pane(id: newPane)?.executionPlan == .local,
-                    runtime.cachedSurfaceView(for: newPane)?.hasNativeSurface != true,
+                defer { launch.completion.resume(returning: false) }
+                guard let store, let currentWorkspaceID = store.sessionIDContainingPane(newPane),
+                    let layout = store.session(id: currentWorkspaceID)?.layout,
+                    layout.pane(id: newPane)?.executionPlan == .local
+                else { return }
+                let surface = runtime.cachedSurfaceView(for: newPane)
+                guard surface?.hasNativeSurface != true else { return }
+                if currentWorkspaceID == workspaceID, layout.hasMultiplePanes,
                     case .pane(let paneID) = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
                 {
                     runtime.discardSurface(for: paneID)
+                } else {
+                    // The pane now belongs to the user’s workspace rather than just the split.
+                    surface?.scheduleSurfaceCreationIfNeeded()
                 }
-                launch.completion.resume(returning: false)
             }
         }
         if created { return ["result": [String: String]()] }
