@@ -4,15 +4,23 @@ awesoMux vendors Ghostty as a pinned git submodule:
 
 - Path: `vendor/ghostty`
 - Upstream: `https://github.com/ghostty-org/ghostty.git`
-- Current pin: `c1f3a156af6df38f8cc4bc267ddfa9c619f46efd` (untagged `origin/main`, post-`v1.4.0`)
+- Current pin: `fb07af147429e51840db5b46f44d1df8b2b25364` (untagged `origin/main`, post-`v1.4.0`)
 - License: MIT
 
-> This pin preserves pending wraps in restored snapshots, keeps soft wraps and
-> prompt marks when rows shift, and retains the last mouse cell across encoder
-> syncs. It also restricts which hyperlink schemes the HTML formatter emits and
-> updates surface-message delivery to use surface IDs.
+> This pin releases Core Foundation objects still queued when the macOS
+> release thread shuts down instead of leaking them. The rest of the update
+> covers musl, OpenGL and the `+ssh` CLI, which the embedded macOS library
+> does not use. The next upstream commit (`1d15433c6`, MSVC CRT linking)
+> makes the native XCFramework `zig build` segfault with Zig 0.17.1, so the
+> pin stops before it.
 >
-> The previous pin (`f08437b7956abdefa0d6e0431c495303a7009069`) fixed stale
+> The previous pin (`c1f3a156af6df38f8cc4bc267ddfa9c619f46efd`) preserved
+> pending wraps in restored snapshots, kept soft wraps and prompt marks when
+> rows shift, and retained the last mouse cell across encoder syncs. It also
+> restricted which hyperlink schemes the HTML formatter emits and updated
+> surface-message delivery to use surface IDs.
+>
+> The pin before that (`f08437b7956abdefa0d6e0431c495303a7009069`) fixed stale
 > prompts after resize, preserved restored page
 > capacity, cleared cloned padding rows correctly, and kept replaced Kitty
 > images alive until transmission ends. It also changed macOS copy-on-select
