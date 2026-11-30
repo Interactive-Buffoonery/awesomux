@@ -1114,6 +1114,9 @@
         }
       }
     },
+    "Bottom" : {
+
+    },
     "Bounce Dock icon" : {
       "comment" : "Notification settings label."
     },
@@ -1149,6 +1152,9 @@
     },
     "Browse Project Transcripts" : {
       "comment" : "Heading of the current-project agent transcript browser"
+    },
+    "Browse workspaces and focus a pane" : {
+
     },
     "Build" : {
       "comment" : "About window field label for the source revision hash"
@@ -1494,6 +1500,9 @@
     },
     "Close Group" : {
       "comment" : "Destructive button on the close-group confirmation dialog.\nLabel and help text for controls that close a workspace group.\nUndo action for closing a workspace group."
+    },
+    "Close Mission Control" : {
+
     },
     "Close Pane" : {
       "comment" : "Destructive button on the close-pane confirmation dialog."
@@ -2566,6 +2575,9 @@
     "Escape" : {
 
     },
+    "Escape to dismiss." : {
+
+    },
     "Event category" : {
       "comment" : "Label for filtering diagnostic events by category"
     },
@@ -3339,6 +3351,9 @@
     },
     "Minimized Terminal Companion" : {
       "comment" : "Accessibility label for the minimized Terminal Companion corner tab window.\nAppKit window title for the minimized Terminal Companion corner tab."
+    },
+    "Mission Control" : {
+
     },
     "Mixed locations" : {
       "comment" : "Location summary for panes running in more than one local or remote location."
@@ -5031,6 +5046,9 @@
     "Return to commenting" : {
       "comment" : "Help text for the Copy Mode toggle while it is active."
     },
+    "Return to focus the selected pane. Escape to dismiss." : {
+
+    },
     "Returned pane to its source workspace" : {
       "comment" : "VoiceOver announcement after returning a moved pane to the workspace it came from."
     },
@@ -5807,6 +5825,9 @@
     "That custom command no longer exists." : {
       "comment" : "Feedback when a palette custom command was deleted before it ran"
     },
+    "That pane is no longer available." : {
+
+    },
     "That workspace is no longer available to reopen" : {
       "comment" : "VoiceOver announcement when a Recently Closed entry was already reopened or expired before the user selected it."
     },
@@ -6347,6 +6368,9 @@
           }
         }
       }
+    },
+    "Top" : {
+
     },
     "Transcript is updating live." : {
       "comment" : "VoiceOver announcement the first time an open agent transcript is rewritten by its running session"

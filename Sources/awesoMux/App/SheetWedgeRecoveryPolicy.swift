@@ -40,13 +40,14 @@ enum SheetWedgeRecoveryPolicy {
         static let sshWorkspaceConnect = "sshWorkspaceConnect"
         static let workspaceGroupRename = "workspaceGroupRename"
         static let projectTranscripts = "projectTranscripts"
+        static let missionControl = "missionControl"
         static let quickSettings = "quickSettings"
         static let remoteMarkdownPathOpen = "remoteMarkdownPathOpen"
 
         static let all: Set<String> = [
             workspaceEdit, paneEdit, workspaceGroupCreate,
             remoteWorkspaceGroupCreate, sshWorkspaceConnect,
-            workspaceGroupRename, projectTranscripts, quickSettings, remoteMarkdownPathOpen,
+            workspaceGroupRename, projectTranscripts, missionControl, quickSettings, remoteMarkdownPathOpen,
         ]
     }
 
@@ -77,6 +78,7 @@ enum SheetWedgeRecoveryPolicy {
         sshWorkspaceConnect: Bool,
         workspaceGroupRename: Bool,
         projectTranscripts: Bool,
+        missionControl: Bool,
         quickSettings: Bool,
         remoteMarkdownPathOpen: Bool
     ) -> Set<String> {
@@ -88,6 +90,7 @@ enum SheetWedgeRecoveryPolicy {
         if sshWorkspaceConnect { keys.insert(RequestKey.sshWorkspaceConnect) }
         if workspaceGroupRename { keys.insert(RequestKey.workspaceGroupRename) }
         if projectTranscripts { keys.insert(RequestKey.projectTranscripts) }
+        if missionControl { keys.insert(RequestKey.missionControl) }
         if quickSettings { keys.insert(RequestKey.quickSettings) }
         if remoteMarkdownPathOpen { keys.insert(RequestKey.remoteMarkdownPathOpen) }
         return keys

@@ -494,6 +494,11 @@ enum KeyboardShortcutCatalog {
         keySpokenName: "Slash"
     )
 
+    static let missionControl = KeyBinding(
+        id: "missionControl", action: String(localized: "Mission Control"), key: "m",
+        modifiers: [.command, .control], keyDisplay: "M"
+    )
+
     static let focusSidebar = KeyBinding(
         id: "focusSidebar",
         action: "Focus Sidebar",
@@ -690,6 +695,9 @@ enum KeyboardShortcutCatalog {
                         detail: String(
                             localized: "Move keyboard focus to sidebar search", comment: "Keyboard shortcut description"
                         )),
+                    KeyboardShortcutEntry(
+                        resolved(Self.missionControl, keyboard: keyboard),
+                        detail: String(localized: "Browse workspaces and focus a pane")),
                     KeyboardShortcutEntry(toggleSidebarWidth, detail: "Collapse or expand the sidebar"),
                     KeyboardShortcutEntry(toggleSidebarVisibility, detail: "Hide or show the sidebar"),
                 ]
