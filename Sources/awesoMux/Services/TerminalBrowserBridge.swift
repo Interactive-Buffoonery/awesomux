@@ -7,6 +7,7 @@ import Synchronization
 @MainActor
 final class TerminalBrowserBridge {
     private let listener: DispatchSourceRead
+    private let socketDirectory: URL
     let socketPath: String
 
     struct Request: Decodable, Sendable {
@@ -48,6 +49,7 @@ final class TerminalBrowserBridge {
         handle: @escaping @MainActor @Sendable (Request, SplitPreparation?, ContinuousClock.Instant) async -> [String: Any]
     ) throws {
         let directory = URL(fileURLWithPath: "/tmp/amx-browser-\(UUID().uuidString)")
+        socketDirectory = directory
         socketPath = directory.appendingPathComponent("api").path
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: false,
@@ -102,6 +104,11 @@ final class TerminalBrowserBridge {
 
     deinit { listener.cancel() }
 
+    func stop() {
+        listener.cancel()
+        try? FileManager.default.removeItem(at: socketDirectory)
+    }
+
     static func response(
         to request: Request, preparation: SplitPreparation?, deadline: ContinuousClock.Instant, store: SessionStore, runtime: GhosttyRuntime
     ) async -> [String: Any] {
@@ -148,10 +155,19 @@ final class TerminalBrowserBridge {
         let created = await withCheckedContinuation { completion in
             runtime.terminalBrowserLaunchCommands[newPane] = (command, deadline, completion)
             // Expire hidden panes even when their surface creation never runs.
-            let duration = ContinuousClock.now.duration(to: deadline).components
-            let remaining = Double(duration.seconds) + Double(duration.attoseconds) / 1e18
-            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, remaining)) { [weak runtime] in
-                runtime?.terminalBrowserLaunchCommands.removeValue(forKey: newPane)?.completion.resume(returning: false)
+            Task { @MainActor [weak runtime, weak store] in
+                try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
+                guard let runtime, let launch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: newPane)
+                else { return }
+                // Roll back before the window can mount this pane as a plain shell.
+                if let store, let layout = store.session(id: workspaceID)?.layout, layout.hasMultiplePanes,
+                    layout.pane(id: newPane)?.executionPlan == .local,
+                    runtime.cachedSurfaceView(for: newPane)?.hasNativeSurface != true,
+                    case .pane(let paneID) = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
+                {
+                    runtime.discardSurface(for: paneID)
+                }
+                launch.completion.resume(returning: false)
             }
         }
         return created ? ["result": [String: String]()] : error("Could not start Terminal Browser in the new pane")

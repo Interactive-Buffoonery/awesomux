@@ -264,6 +264,11 @@ extension GhosttySurfaceNSView {
                 usedBrowserCommand = true
             }
         }
+        if let browserLaunch, !usedBrowserCommand {
+            // The pending launch owns the pane until the timeout rolls it back.
+            runtime.terminalBrowserLaunchCommands[paneID] = browserLaunch
+            return false
+        }
         let createdSurface = runtime.createSurface(
             attachedTo: self,
             workingDirectory: pane.workingDirectory,
@@ -271,11 +276,10 @@ extension GhosttySurfaceNSView {
             command: command
         )
         if let browserLaunch {
-            // A fallback shell does not satisfy the pending browser request.
-            if createdSurface == nil, usedBrowserCommand, .now < browserLaunch.deadline {
+            if createdSurface == nil {
                 runtime.terminalBrowserLaunchCommands[paneID] = browserLaunch
             } else {
-                browserLaunch.completion.resume(returning: createdSurface != nil && usedBrowserCommand)
+                browserLaunch.completion.resume(returning: createdSurface != nil)
             }
         }
         // Keep the marker through bridge preflight, then consume it on the
