@@ -125,6 +125,8 @@ struct PaletteAppActions {
     let reopenRecent: @MainActor (RecentlyClosedWorkspace) -> Void
     let splitRight: @MainActor () -> Void
     let splitDown: @MainActor () -> Void
+    let splitLeft: @MainActor () -> Void
+    let splitUp: @MainActor () -> Void
     let balanceSplits: @MainActor () -> Void
     let closePane: @MainActor () -> Void
     let restartShell: @MainActor () -> Void
@@ -211,6 +213,8 @@ struct PaletteAppActions {
             reopenRecent: { _ in },
             splitRight: action,
             splitDown: action,
+            splitLeft: action,
+            splitUp: action,
             balanceSplits: action,
             closePane: action,
             restartShell: action,
@@ -489,6 +493,26 @@ enum PaletteCommandRegistry {
                 isEnabled: hasSelectedSession,
                 selectionScope: .pane,
                 run: actions.splitDown
+            ),
+            PaletteCommand(
+                id: "splitLeft",
+                title: String(localized: "Split Left", comment: "Command palette action to split to the left of the selected pane."),
+                subtitle: nil,
+                keywords: ["divide", "vertical", "pane"],
+                shortcut: nil,
+                isEnabled: hasSelectedSession,
+                selectionScope: .pane,
+                run: actions.splitLeft
+            ),
+            PaletteCommand(
+                id: "splitUp",
+                title: String(localized: "Split Up", comment: "Command palette action to split above the selected pane."),
+                subtitle: nil,
+                keywords: ["divide", "horizontal", "pane"],
+                shortcut: nil,
+                isEnabled: hasSelectedSession,
+                selectionScope: .pane,
+                run: actions.splitUp
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.balanceSplits.id,

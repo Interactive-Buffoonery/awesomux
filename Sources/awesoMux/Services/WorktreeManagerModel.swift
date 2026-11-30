@@ -152,7 +152,8 @@ final class WorktreeManagerModel {
             },
             currentSession: { sessionStore.selectedSession },
             splitLocalPane: { target, orientation, path in
-                sessionStore.splitActivePane(orientation: orientation, in: target.sessionID, workingDirectory: path)
+                sessionStore.splitPane(
+                    on: orientation == .vertical ? .right : .down, relativeTo: target.paneID, in: target.sessionID, workingDirectory: path)
             }
         )
     }

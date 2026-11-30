@@ -1839,11 +1839,22 @@ public final class SessionStore {
         in sessionID: TerminalSession.ID? = nil,
         workingDirectory: String? = nil
     ) -> TerminalPane.ID? {
+        splitPane(on: orientation == .vertical ? .right : .down, in: sessionID, workingDirectory: workingDirectory)
+    }
+
+    @discardableResult
+    public func splitPane(
+        on edge: PaneMoveEdge,
+        relativeTo anchor: TerminalPane.ID? = nil,
+        in sessionID: TerminalSession.ID? = nil,
+        workingDirectory: String? = nil
+    ) -> TerminalPane.ID? {
         guard let sessionID = sessionID ?? selectedSessionID,
             let position = position(for: sessionID),
-            let result = PaneLayoutReducer.splitActivePane(
+            let result = PaneLayoutReducer.splitPane(
                 in: _groups[position.groupIndex].sessions[position.sessionIndex],
-                orientation: orientation,
+                anchor: anchor,
+                on: edge,
                 now: Date(),
                 workingDirectory: workingDirectory
             )

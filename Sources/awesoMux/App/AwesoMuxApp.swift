@@ -1462,16 +1462,39 @@ struct AwesoMuxApp: App {
 
             CommandMenu("Pane") {
                 Button("Split Right") {
-                    splitActivePane(orientation: .vertical)
+                    splitActivePane(on: .right)
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.splitRight))
                 .disabled(sessionStore.selectedSession == nil)
 
                 Button("Split Down") {
-                    splitActivePane(orientation: .horizontal)
+                    splitActivePane(on: .down)
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.splitDown))
                 .disabled(sessionStore.selectedSession == nil)
+
+                Button("Split Left") {
+                    splitActivePane(on: .left)
+                }
+                .disabled(sessionStore.selectedSession == nil)
+
+                Button("Split Up") {
+                    splitActivePane(on: .up)
+                }
+                .disabled(sessionStore.selectedSession == nil)
+
+                if let session = sessionStore.selectedSession, session.panes.count > 1 {
+                    Menu("Split Relative to Pane") {
+                        ForEach(Array(session.panes.enumerated()), id: \.element.id) { index, pane in
+                            Menu("Pane \(index + 1) · \(pane.title)") {
+                                Button("Split Left") { splitPane(on: .left, relativeTo: pane.id, in: session.id) }
+                                Button("Split Right") { splitPane(on: .right, relativeTo: pane.id, in: session.id) }
+                                Button("Split Up") { splitPane(on: .up, relativeTo: pane.id, in: session.id) }
+                                Button("Split Down") { splitPane(on: .down, relativeTo: pane.id, in: session.id) }
+                            }
+                        }
+                    }
+                }
 
                 Button("Balance Splits") { [mount = balanceSplitsTarget?.mount] in
                     performBalanceSplits(expectedMount: mount)
@@ -3192,31 +3215,46 @@ struct AwesoMuxApp: App {
     }
 
     @discardableResult
-    private func splitActivePane(orientation: TerminalSplitOrientation) -> TerminalPane.ID? {
-        let sourcePaneID = sessionStore.selectedSessionID.flatMap { sessionStore.session(id: $0)?.activePaneID }
-        guard let paneID = sessionStore.splitActivePane(orientation: orientation) else {
-            return nil
-        }
+    private func splitActivePane(on edge: PaneMoveEdge) -> TerminalPane.ID? {
+        guard let session = sessionStore.selectedSession, let pane = session.activePane else { return nil }
+        return splitPane(on: edge, relativeTo: pane.id, in: session.id)
+    }
 
-        if let sourcePaneID {
-            ghosttyRuntime.noteInteractiveSplit(paneID, from: sourcePaneID)
-        }
-        announceSplit(orientation: orientation)
+    @discardableResult
+    private func splitPane(on edge: PaneMoveEdge, relativeTo sourcePaneID: TerminalPane.ID, in sessionID: TerminalSession.ID)
+        -> TerminalPane.ID?
+    {
+        guard sessionStore.selectedSessionID == sessionID,
+            let paneID = sessionStore.splitPane(on: edge, relativeTo: sourcePaneID, in: sessionID)
+        else { return nil }
+
+        ghosttyRuntime.noteInteractiveSplit(paneID, from: sourcePaneID)
+        announceSplit(on: edge)
         return paneID
     }
 
-    private func announceSplit(orientation: TerminalSplitOrientation) {
+    private func announceSplit(on edge: PaneMoveEdge) {
         let announcement: String
-        switch orientation {
-        case .vertical:
+        switch edge {
+        case .left:
+            announcement = String(
+                localized: "Split pane left",
+                comment: "VoiceOver announcement after creating a vertical split to the left of the target pane."
+            )
+        case .up:
+            announcement = String(
+                localized: "Split pane up",
+                comment: "VoiceOver announcement after creating a horizontal split above the target pane."
+            )
+        case .right:
             announcement = String(
                 localized: "Split pane right",
-                comment: "VoiceOver announcement after creating a vertical split to the right of the active pane."
+                comment: "VoiceOver announcement after creating a vertical split to the right of the target pane."
             )
-        case .horizontal:
+        case .down:
             announcement = String(
                 localized: "Split pane down",
-                comment: "VoiceOver announcement after creating a horizontal split below the active pane."
+                comment: "VoiceOver announcement after creating a horizontal split below the target pane."
             )
         }
         postAccessibilityAnnouncement(announcement)
@@ -5489,11 +5527,13 @@ struct AwesoMuxApp: App {
             reopenClosedWorkspace: reopenMostRecentlyClosedWorkspace,
             reopenRecent: reopenRecentWorkspace,
             splitRight: {
-                splitActivePane(orientation: .vertical)
+                splitActivePane(on: .right)
             },
             splitDown: {
-                splitActivePane(orientation: .horizontal)
+                splitActivePane(on: .down)
             },
+            splitLeft: { splitActivePane(on: .left) },
+            splitUp: { splitActivePane(on: .up) },
             balanceSplits: { [mount = balanceSplitsTarget?.mount] in
                 performBalanceSplits(expectedMount: mount)
             },
