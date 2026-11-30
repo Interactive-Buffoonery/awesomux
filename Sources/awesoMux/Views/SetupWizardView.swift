@@ -576,6 +576,10 @@ private struct SetupWizardAgentsStep: View {
             notifications.refresh()
             agents.refreshAll()
         }
+        .onChange(of: store.agentIntegrations.value) { previous, current in
+            guard !isMeasuring else { return }
+            agents.reconcileSetups(from: previous, to: current)
+        }
         // Back from System Settings with notifications allowed.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             guard !isMeasuring else { return }
@@ -699,10 +703,16 @@ private struct SetupWizardAgentRow: View {
     let display: AgentIntegrationDisplayProvider
     let agents: SetupWizardAgentsModel
 
-    @State private var pendingConfirmation: AgentPluginConfirmation?
+    private struct PendingInstall {
+        let setup: AgentIntegrationSetup
+        let confirmation: AgentPluginConfirmation
+    }
+
+    @State private var pendingInstall: PendingInstall?
 
     var body: some View {
-        let isEnabled = agents.setup(for: display).enabled
+        let setup = agents.setup(for: display)
+        let isEnabled = setup.enabled
         if let provider = display.pluginProvider {
             let state = agents.pluginState(provider)
             let isBusy = state.isBusy || agents.isPluginTaskRunning(provider)
@@ -716,7 +726,9 @@ private struct SetupWizardAgentRow: View {
                     // A failed install stays retryable even when its status
                     // (lock contention reports needsRepair) offers no Install.
                     if !isBusy && (state.allowsEnable || agents.pluginInstallFailures[provider] != nil) {
-                        installButton(title: state.title) { pendingConfirmation = agents.confirmation(provider) }
+                        installButton(title: state.title) {
+                            pendingInstall = PendingInstall(setup: setup, confirmation: agents.confirmation(provider, setup: setup))
+                        }
                     }
                 }
             } detail: {
@@ -730,18 +742,19 @@ private struct SetupWizardAgentRow: View {
                     }
                 }
             }
+            .onChange(of: setup) { _, _ in pendingInstall = nil }
             .confirmationDialog(
-                pendingConfirmation?.title ?? "",
+                pendingInstall?.confirmation.title ?? "",
                 isPresented: Binding(
-                    get: { pendingConfirmation != nil },
-                    set: { if !$0 { pendingConfirmation = nil } }),
+                    get: { pendingInstall != nil },
+                    set: { if !$0 { pendingInstall = nil } }),
                 titleVisibility: .visible,
-                presenting: pendingConfirmation
-            ) { _ in
-                Button("Install") { agents.installPlugin(provider) }
+                presenting: pendingInstall
+            ) { pending in
+                Button("Install") { agents.installPlugin(provider, confirmedSetup: pending.setup) }
                 Button("Cancel", role: .cancel) {}
-            } message: { payload in
-                Text(payload.message)
+            } message: { pending in
+                Text(pending.confirmation.message)
             }
         } else if let provider = display.installable {
             let state = agents.installableState(provider)
@@ -898,9 +911,7 @@ final class SetupWizardAgentsModel {
         let committed = integrationViewModel.normalizedSetup(setup)
         store.agentIntegrations.update { $0[keyPath: Self.keyPath(display)] = committed }
         if let provider = display.pluginProvider {
-            pluginInstallFailures[provider] = nil
-            // Enabling is consent for read-only probes; a disabled probe clears status.
-            probe(provider)
+            reconcilePluginSetup(provider)
         } else if let provider = display.installable {
             installErrors[provider] = nil
             cardModel.refresh(provider: provider, setup: committed)
@@ -923,13 +934,15 @@ final class SetupWizardAgentsModel {
         return pluginViewModel.cardState(target: target(provider, setup: setup), setup: setup)
     }
 
-    func confirmation(_ provider: AgentPluginProvider) -> AgentPluginConfirmation {
-        let setup = setup(for: AgentIntegrationDisplayProvider(provider))
-        return pluginViewModel.confirmation(
+    func confirmation(_ provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> AgentPluginConfirmation {
+        pluginViewModel.confirmation(
             for: .enableOrInstall, target: target(provider, setup: setup), setup: setup)
     }
 
-    func installPlugin(_ provider: AgentPluginProvider) {
+    func installPlugin(_ provider: AgentPluginProvider, confirmedSetup: AgentIntegrationSetup) {
+        guard !isPluginTaskRunning(provider),
+            confirmedSetup == setup(for: AgentIntegrationDisplayProvider(provider))
+        else { return }
         pluginInstallFailures[provider] = nil
         runPluginTask(provider, isProbe: false) { [weak self] model, target, setup in
             let outcome = await model.perform(action: .enableOrInstall, target: target, setup: setup)
@@ -958,6 +971,16 @@ final class SetupWizardAgentsModel {
         }
     }
 
+    private func reconcilePluginSetup(_ provider: AgentPluginProvider) {
+        guard !isPluginTaskRunning(provider) else { return }
+        pluginViewModel.clearCachedState(for: provider)
+        pluginInstallFailures[provider] = nil
+        // Enabling is consent for read-only probes.
+        if isShowingAgents, setup(for: AgentIntegrationDisplayProvider(provider)).enabled {
+            probe(provider)
+        }
+    }
+
     private func runPluginTask(
         _ provider: AgentPluginProvider,
         isProbe: Bool,
@@ -966,7 +989,8 @@ final class SetupWizardAgentsModel {
             -> Void
     ) {
         guard pluginTasks[provider] == nil else { return }
-        let setup = setup(for: AgentIntegrationDisplayProvider(provider))
+        let display = AgentIntegrationDisplayProvider(provider)
+        let setup = setup(for: display)
         let target = target(provider, setup: setup)
         let model = pluginViewModel
         let id = UUID()
@@ -976,9 +1000,11 @@ final class SetupWizardAgentsModel {
             if pluginTasks[provider]?.id == id {
                 pluginTasks[provider] = nil
             }
-            // A probe started while this cancelled one was draining saw the
-            // target as still probing and quit, so it never published.
-            if isProbe, Task.isCancelled, isShowingAgents {
+            if setup != self.setup(for: display) {
+                // A settings edit during this task deferred its refresh until now.
+                reconcilePluginSetup(provider)
+            } else if isProbe, Task.isCancelled, isShowingAgents {
+                // A probe started while this one was draining may have skipped a busy target.
                 probe(provider)
             }
         }
@@ -1003,6 +1029,21 @@ final class SetupWizardAgentsModel {
     }
 
     // MARK: Lifecycle
+
+    func reconcileSetups(from previous: AgentIntegrationsConfig, to current: AgentIntegrationsConfig) {
+        guard isShowingAgents else { return }
+        for display in AgentIntegrationDisplayProvider.allCases {
+            let keyPath = Self.keyPath(display)
+            let setup = current[keyPath: keyPath]
+            guard setup != previous[keyPath: keyPath] else { continue }
+            if let provider = display.pluginProvider {
+                reconcilePluginSetup(provider)
+            } else if let provider = display.installable {
+                installErrors[provider] = nil
+                cardModel.refresh(provider: provider, setup: setup)
+            }
+        }
+    }
 
     /// Forced: an unchanged setup says nothing about unchanged files.
     func refreshAll() {
