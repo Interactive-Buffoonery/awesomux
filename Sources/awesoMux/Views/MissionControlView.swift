@@ -10,6 +10,7 @@ struct MissionControlView: View {
 
     @FocusState private var focusedPane: UUID?
     @FocusState private var closeFocused: Bool
+    @State private var visiblePaneIDs: Set<UUID> = []
 
     private struct Leaf: Identifiable {
         var id: UUID
@@ -115,7 +116,9 @@ struct MissionControlView: View {
                         if focusedPane == nil { closeFocused = true }
                     }
                     .onChange(of: focusedPane) { _, id in
-                        if let id { scroll.scrollTo(id) }
+                        // Leave a visible target under the pointer for the second click.
+                        // Keyboard traversal still reveals panes outside the viewport.
+                        if let id, !visiblePaneIDs.contains(id) { scroll.scrollTo(id) }
                     }
                     .onMoveCommand { direction in
                         move(direction, cards: cards, columns: columns, width: width, height: height, spacing: spacing)
@@ -217,7 +220,7 @@ struct MissionControlView: View {
 
     private func paneButton(_ item: PanePeekItem, workspace: String, card: Card, location: [String]) -> some View {
         Button {
-            onSelectPane(card.id, item.id)
+            focusedPane = item.id
         } label: {
             HStack(spacing: 5) {
                 AgentTile(agent: item.agent, state: item.state, size: 20)
@@ -249,12 +252,20 @@ struct MissionControlView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onSelectPane(card.id, item.id) })
+        .onScrollVisibilityChange(threshold: 0.001) { visible in
+            if visible {
+                visiblePaneIDs.insert(item.id)
+            } else {
+                visiblePaneIDs.remove(item.id)
+            }
+        }
         .help(paneDetails(item))
         .focusable()
         .focused($focusedPane, equals: item.id)
         .focusEffectDisabled()
         .awFocusRing(focusedPane == item.id, cornerRadius: AwRadius.button)
-        .onKeyPress(.return) {
+        .onKeyPress(keys: [.return, .space]) { _ in
             onSelectPane(card.id, item.id)
             return .handled
         }
@@ -263,6 +274,7 @@ struct MissionControlView: View {
                 localized:
                     "\(workspace), \(card.groupName), \(item.agentShortName), pane \(item.paneNumber), \(item.title), \(item.state.label)")
         )
+        .accessibilityAction { onSelectPane(card.id, item.id) }
         .accessibilityValue((location + [item.remoteHost].compactMap { $0 }).joined(separator: ", "))
     }
 

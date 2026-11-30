@@ -84,7 +84,7 @@ The sidebar trio, the compact terminal surfaces, the command palette, and Sessio
 
 | Shortcut | Menu item | Notes |
 | --- | --- | --- |
-| ⌃⌘M | Mission Control | Browse workspace layouts, including document splits. Use the arrow keys to select a terminal pane, Return to focus it, or Escape to dismiss. |
+| ⌃⌘M | Mission Control | Browse workspace layouts, including document splits. Click a terminal pane or use the arrow keys to inspect it. Double-click, Return, or Space opens the selected pane. Escape dismisses the overview. |
 | ⌃⌘S | Focus Sidebar | Focuses the shared search field in Workspaces or Agents mode |
 | ⌘\\ | Collapse/Expand Sidebar | Collapses to the rail or restores the last non-collapsed width |
 | ⇧⌘\\ | Hide/Show Sidebar | Hides the sidebar or restores it persistently |
