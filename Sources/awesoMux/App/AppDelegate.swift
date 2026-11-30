@@ -888,6 +888,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        ghosttyRuntime?.terminalBrowserBridge?.stop()
+        ghosttyRuntime?.terminalBrowserBridge = nil
         localAPIService?.stop()
         companionPairingCoordinator?.stop()
         windowOrderDiagnostics.stop()

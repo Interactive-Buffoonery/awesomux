@@ -425,6 +425,35 @@ struct AwesoMuxApp: App {
             initialCommandBridgeEnabled: appSettingsStore.terminal.value.commandBridgeEnabled,
             diagnosticEventHandler: { diagnosticEvents.record($0) }
         )
+        if let executable = appSettingsStore.terminal.value.terminalBrowserExecutable {
+            if let approvedExecutable = TerminalBrowserBridge.executablePath(executable) {
+                let store = loadResult.store
+                ghosttyRuntime.terminalBrowserAuthorized = { [weak appSettingsStore] in
+                    guard let appSettingsStore, !appSettingsStore.isDiskConfigInvalid else { return false }
+                    return appSettingsStore.terminal.value.terminalBrowserExecutable == executable
+                }
+                do {
+                    ghosttyRuntime.terminalBrowserBridge = try TerminalBrowserBridge(approvedExecutable: approvedExecutable) {
+                        [weak store, weak ghosttyRuntime] request, preparation, deadline in
+                        guard let store, let ghosttyRuntime, ghosttyRuntime.terminalBrowserAuthorized() else {
+                            let message = String(
+                                localized: "Terminal Browser integration is disabled.",
+                                comment: "Terminal Browser error when awesoMux no longer has an enabled integration.")
+                            return ["error": ["message": message]]
+                        }
+                        let response = await TerminalBrowserBridge.response(
+                            to: request, preparation: preparation, deadline: deadline, store: store, runtime: ghosttyRuntime
+                        )
+                        if request.method == "split", response["result"] != nil { Self.announceSplit(on: .right) }
+                        return response
+                    }
+                } catch {
+                    logger.error("Could not start the Terminal Browser integration socket")
+                }
+            } else {
+                logger.error("The configured Terminal Browser executable is missing or invalid")
+            }
+        }
         _ghosttyRuntime = State(initialValue: ghosttyRuntime)
         _updateController = State(initialValue: UpdateController())
         _terminalAppearancePreferencesCache = State(initialValue: terminalAppearancePreferencesCache)
@@ -3229,11 +3258,11 @@ struct AwesoMuxApp: App {
         else { return nil }
 
         ghosttyRuntime.noteInteractiveSplit(paneID, from: sourcePaneID)
-        announceSplit(on: edge)
+        Self.announceSplit(on: edge)
         return paneID
     }
 
-    private func announceSplit(on edge: PaneMoveEdge) {
+    private static func announceSplit(on edge: PaneMoveEdge) {
         let announcement: String
         switch edge {
         case .left:
@@ -3257,7 +3286,7 @@ struct AwesoMuxApp: App {
                 comment: "VoiceOver announcement after creating a horizontal split below the target pane."
             )
         }
-        postAccessibilityAnnouncement(announcement)
+        TerminalAccessibilityAnnouncer.announce(announcement)
     }
 
     private func closeActivePane() {

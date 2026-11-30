@@ -33,6 +33,9 @@ Managed SSH programs that honor `BROWSER` can open web links in your Mac’s def
 
 To move appearance, terminal colors, and app shortcuts to another Mac, see [Portable terminal setup](docs/portable-terminal-setup.md).
 
+Terminal Browser can open a page in a right split from an opted-in local shell.
+Install it separately and configure its executable path in [Terminal Browser setup](docs/terminal-browser.md).
+
 ## Default terminal
 
 In **Settings > General > Default terminal**, choose **Make awesoMux the default
