@@ -789,6 +789,7 @@ struct SidebarView: View {
         }
             // Changing the default is an explicit choice of view, so it applies now.
             .onChange(of: appSettingsStore.appearance.value.defaultSidebar) { _, mode in
+                if mode == .agents { searchText = "" }
                 activityPanelOpen = mode == .agents
             }
         .onChange(of: sessionStore.selectedSessionID) { _, newValue in
