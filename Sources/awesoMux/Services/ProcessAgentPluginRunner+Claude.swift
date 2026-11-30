@@ -222,8 +222,6 @@ extension ProcessAgentPluginRunner {
         guard let installPath = entry.installPath else {
             return .inconclusive
         }
-        let skillIsOutdated = claudeDocumentSkillDiffers(at: installPath)
-        let update = ClaudeDeployedCheck.concluded(.updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance))
         // Folder probes run concurrently and each re-renders the shared tree, so
         // the read must not interleave with another probe's re-copy.
         let renderedData = renderer.withRenderLock { () -> Data? in
@@ -233,8 +231,10 @@ extension ProcessAgentPluginRunner {
             return try? Data(contentsOf: hookURL)
         }
         guard let renderedData else {
-            return skillIsOutdated ? update : .inconclusive
+            return .inconclusive
         }
+        let skillIsOutdated = claudeDocumentSkillDiffers(at: installPath)
+        let update = ClaudeDeployedCheck.concluded(.updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance))
         let deployedURL = URL(fileURLWithPath: installPath)
             .appending(path: "hooks", directoryHint: .isDirectory)
             .appending(path: "hooks.json")
@@ -327,9 +327,9 @@ extension ProcessAgentPluginRunner {
         // there is nothing recorded to target, so the fresh ref stands in.
         let record = installRecord(provider: .claudeCode, setup: setup)
         var probeRef = record?.pluginRef ?? ref
-        var presence: ClaudeInstalledPresence
+        let entries: [ClaudePluginListEntry]?
         do {
-            presence = try await claudePresence(ref: probeRef, executable: probeExecutable, env: probeEnv)
+            entries = try await claudeInstalledEntries(executable: probeExecutable, env: probeEnv)
         } catch CommandRunnerError.outputTruncated(let path, let limit) {
             return AgentPluginActionOutcome(status: .unsupported(CommandRunnerError.outputTruncated(path, limit).localizedDescription))
         } catch {
@@ -341,33 +341,19 @@ extension ProcessAgentPluginRunner {
             // home, where the stale copy actually lives. The probeExecutable
             // swap matters beyond the retry: the uninstall step below runs
             // through it, so pinning it to the recorded binary here would
-            // abort every repair before install. Any other failure counts as
-            // installed: skipping cleanup on doubt could preserve the stale
-            // same-version cache.
+            // abort every repair before install.
             probeExecutable = executable
             do {
-                presence = try await claudePresence(ref: probeRef, executable: executable, env: probeEnv)
+                entries = try await claudeInstalledEntries(executable: executable, env: probeEnv)
             } catch CommandRunnerError.outputTruncated(let path, let limit) {
                 return AgentPluginActionOutcome(status: .unsupported(CommandRunnerError.outputTruncated(path, limit).localizedDescription))
             } catch {
-                presence = .installed(installPath: nil, confirmed: false)
+                entries = nil
             }
         }
 
-        let legacyPresence: ClaudeInstalledPresence? =
-            if probeRef != legacyClaudePluginRef {
-                try? await claudePresence(
-                    ref: legacyClaudePluginRef,
-                    executable: probeExecutable,
-                    env: probeEnv
-                )
-            } else {
-                nil
-            }
         let firstRecord = shouldRefreshUnrecordedClaudeInstall(record)
-        let unconfirmed = ClaudeInstalledPresence.installed(installPath: nil, confirmed: false)
-        let legacyProbeFailed = probeRef != legacyClaudePluginRef && (legacyPresence ?? unconfirmed) == unconfirmed
-        if firstRecord, presence == unconfirmed || legacyProbeFailed {
+        if firstRecord, entries == nil {
             return AgentPluginActionOutcome(
                 status: .needsRepair(
                     String(
@@ -377,15 +363,17 @@ extension ProcessAgentPluginRunner {
                 )
             )
         }
-        if case .absent = presence, let legacyPresence, case .installed(_, true) = legacyPresence {
+        var installedEntry = entries?.first(where: { $0.matches(probeRef) })
+        let legacyEntry = entries?.first(where: { $0.matches(legacyClaudePluginRef) })
+        if installedEntry == nil, let legacyEntry {
             probeRef = legacyClaudePluginRef
-            presence = legacyPresence
+            installedEntry = legacyEntry
         }
 
         var steps: [MutationStep] = [
             MutationStep(["plugin", "validate", root], mutates: false)
         ]
-        if probeRef != legacyClaudePluginRef, let legacyPresence, case .installed(_, true) = legacyPresence {
+        if probeRef != legacyClaudePluginRef, legacyEntry != nil {
             steps.append(
                 MutationStep(
                     ["plugin", "uninstall", legacyClaudePluginRef.pluginRef, "--scope", "user"],
@@ -410,7 +398,7 @@ extension ProcessAgentPluginRunner {
         // A definitively absent plugin skips the uninstall.
         let recordStale = staleCachedInstallRecord(provider: .claudeCode, record: record, helperPath: tree.helperPath)
         var deployedDrift = false
-        if case .installed(.some(let installPath), _) = presence {
+        if let installPath = installedEntry?.installPath {
             let hooksDiffer = await Self.deployedCopyDiffersFromRender(
                 installPath: installPath,
                 renderedHooksURL: tree.hookConfigURLs.first,
@@ -421,9 +409,10 @@ extension ProcessAgentPluginRunner {
         }
         // A listed install without a path or record needs one refresh before
         // later status reads can use the newly written record.
-        let needsFirstRecord = firstRecord && presence == .installed(installPath: nil, confirmed: true)
+        let needsFirstRecord = firstRecord && installedEntry != nil && installedEntry?.installPath == nil
         let identityDrift = probeRef != ref
-        if recordStale != nil || deployedDrift || needsFirstRecord || identityDrift, case .installed = presence {
+        // An unreadable list can still justify refreshing a known stale record.
+        if recordStale != nil || deployedDrift || needsFirstRecord || identityDrift, installedEntry != nil || entries == nil {
             if identityDrift {
                 steps.append(
                     MutationStep(
@@ -589,20 +578,13 @@ extension ProcessAgentPluginRunner {
     // MARK: Internals
 
     /// Read-only presence + deployed-copy probe for the clean-reinstall path.
-    /// An unreadable or unparseable list counts as installed: the staleness gate
-    /// only fires with a recorded install, and requiring the uninstall to
-    /// succeed is safer than skipping it and letting a stale cached copy survive
-    /// a "successful" reinstall — the exact silent failure INT-651 exists to
-    /// prevent. Only a definitive "not listed" (out-of-band manual uninstall)
-    /// reports `.absent`. Throws `executableNotFound` and `spawnFailed` — the
-    /// two failures where the recorded binary provably cannot answer but the
-    /// live one still can — so the caller can retry with the live binary
-    /// instead of pinning the reinstall to it.
-    private func claudePresence(
-        ref: AgentPluginMarketplaceRef,
+    /// Use one list snapshot for both plugin identities. A nil result leaves
+    /// their presence unknown. Throw spawn errors so Repair can retry with the
+    /// live binary when the recorded executable no longer works.
+    private func claudeInstalledEntries(
         executable: String,
         env: [String: String]
-    ) async throws -> ClaudeInstalledPresence {
+    ) async throws -> [ClaudePluginListEntry]? {
         let result: CommandResult
         do {
             result = try await commandRunner.run(
@@ -622,15 +604,10 @@ extension ProcessAgentPluginRunner {
         } catch CommandRunnerError.outputTruncated(let path, let limit) {
             throw CommandRunnerError.outputTruncated(path, limit)
         } catch {
-            return .installed(installPath: nil, confirmed: false)
+            return nil
         }
-        guard result.isSuccess, let entries = try? ClaudePluginList.parse(result.stdout) else {
-            return .installed(installPath: nil, confirmed: false)
-        }
-        guard let entry = entries.first(where: { $0.matches(ref) }) else {
-            return .absent
-        }
-        return .installed(installPath: entry.installPath, confirmed: true)
+        guard result.isSuccess else { return nil }
+        return try? ClaudePluginList.parse(result.stdout)
     }
 
     private func claudeExistingRefs(
@@ -708,14 +685,6 @@ extension ProcessAgentPluginRunner {
 }
 
 // MARK: - Claude plugin list parsing
-
-/// Outcome of the read-only presence/deployed-copy probe ahead of a reinstall.
-/// A failed probe can authorize cleanup based on a known stale record. A
-/// successful list can also establish that there is an unrecorded install.
-enum ClaudeInstalledPresence: Equatable, Sendable {
-    case absent
-    case installed(installPath: String?, confirmed: Bool)
-}
 
 private struct ClaudePluginSettings: Decodable {
     let enabledPlugins: [String: Bool]?
