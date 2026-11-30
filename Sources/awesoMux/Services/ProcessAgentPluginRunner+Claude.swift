@@ -332,6 +332,8 @@ extension ProcessAgentPluginRunner {
             entries = try await claudeInstalledEntries(executable: probeExecutable, env: probeEnv)
         } catch CommandRunnerError.outputTruncated(let path, let limit) {
             return AgentPluginActionOutcome(status: .unsupported(CommandRunnerError.outputTruncated(path, limit).localizedDescription))
+        } catch let error as CommandRunnerError where record == nil {
+            return AgentPluginActionOutcome(status: claudeMutationFailure(error, executable: probeExecutable))
         } catch {
             // A recorded binary that cannot answer — gone entirely
             // (`executableNotFound`) or unspawnable (`spawnFailed`, e.g. an
