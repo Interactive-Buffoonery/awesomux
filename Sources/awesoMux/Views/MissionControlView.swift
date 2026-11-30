@@ -44,6 +44,11 @@ struct MissionControlView: View {
         }
     }
 
+    private var initialPaneID: UUID? {
+        let sessions = groups.flatMap(\.sessions)
+        return (sessions.first { $0.id == selectedSessionID } ?? sessions.first)?.activePaneID
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -88,10 +93,9 @@ struct MissionControlView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .onChange(of: paneIDs, initial: true) { _, ids in
+                    .onChange(of: paneIDs) { _, ids in
                         guard !closeFocused, focusedPane.map(ids.contains) != true else { return }
-                        let preferred = cards.first { $0.id == selectedSessionID }?.session.activePaneID
-                        focusedPane = preferred.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
+                        focusedPane = initialPaneID.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
                         if focusedPane == nil { closeFocused = true }
                     }
                     .onChange(of: focusedPane) { _, id in
@@ -117,6 +121,14 @@ struct MissionControlView: View {
         }
         .padding(20)
         .background(.regularMaterial)
+        .task {
+            // The sheet picks its first focusable pane during attachment. Apply the active
+            // terminal selection after that pass, when the destination buttons exist.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            focusedPane = initialPaneID
+            if focusedPane == nil { closeFocused = true }
+        }
         .onExitCommand(perform: onDismiss)
     }
 
