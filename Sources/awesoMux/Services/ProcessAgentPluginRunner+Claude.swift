@@ -222,6 +222,8 @@ extension ProcessAgentPluginRunner {
         guard let installPath = entry.installPath else {
             return .inconclusive
         }
+        let skillIsOutdated = claudeDocumentSkillDiffers(at: installPath)
+        let update = ClaudeDeployedCheck.concluded(.updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance))
         // Folder probes run concurrently and each re-renders the shared tree, so
         // the read must not interleave with another probe's re-copy.
         let renderedData = renderer.withRenderLock { () -> Data? in
@@ -231,7 +233,7 @@ extension ProcessAgentPluginRunner {
             return try? Data(contentsOf: hookURL)
         }
         guard let renderedData else {
-            return .inconclusive
+            return skillIsOutdated ? update : .inconclusive
         }
         let deployedURL = URL(fileURLWithPath: installPath)
             .appending(path: "hooks", directoryHint: .isDirectory)
@@ -244,7 +246,7 @@ extension ProcessAgentPluginRunner {
                 ladderProbe: ladderProbe
             )
         else {
-            return .inconclusive
+            return skillIsOutdated ? update : .inconclusive
         }
         // Reachability outranks freshness: a deployed copy that byte-matches
         // today's render but cannot resolve a helper (this build's own helper
@@ -257,8 +259,8 @@ extension ProcessAgentPluginRunner {
                     "The installed status plugin's hook points at \(deadPath), which no longer exists; Repair to reinstall it from this copy of awesoMux"
                 ))
         }
-        if finding.differsFromCurrentRender || claudeDocumentSkillDiffers(at: installPath) {
-            return .concluded(.updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance))
+        if finding.differsFromCurrentRender || skillIsOutdated {
+            return update
         }
         return .concluded(.enabled)
     }
@@ -362,7 +364,20 @@ extension ProcessAgentPluginRunner {
             } else {
                 nil
             }
-        if case .absent = presence, let legacyPresence, case .installed = legacyPresence {
+        let firstRecord = shouldRefreshUnrecordedClaudeInstall(record)
+        let unconfirmed = ClaudeInstalledPresence.installed(installPath: nil, confirmed: false)
+        let legacyProbeFailed = probeRef != legacyClaudePluginRef && (legacyPresence ?? unconfirmed) == unconfirmed
+        if firstRecord, presence == unconfirmed || legacyProbeFailed {
+            return AgentPluginActionOutcome(
+                status: .needsRepair(
+                    String(
+                        localized: "Could not verify the installed Claude plugin. Try Repair again.",
+                        comment: "Plugin repair error when the Claude CLI could not report what is already installed."
+                    )
+                )
+            )
+        }
+        if case .absent = presence, let legacyPresence, case .installed(_, true) = legacyPresence {
             probeRef = legacyClaudePluginRef
             presence = legacyPresence
         }
@@ -370,7 +385,7 @@ extension ProcessAgentPluginRunner {
         var steps: [MutationStep] = [
             MutationStep(["plugin", "validate", root], mutates: false)
         ]
-        if probeRef != legacyClaudePluginRef, let legacyPresence, case .installed = legacyPresence {
+        if probeRef != legacyClaudePluginRef, let legacyPresence, case .installed(_, true) = legacyPresence {
             steps.append(
                 MutationStep(
                     ["plugin", "uninstall", legacyClaudePluginRef.pluginRef, "--scope", "user"],
@@ -406,7 +421,7 @@ extension ProcessAgentPluginRunner {
         }
         // A listed install without a path or record needs one refresh before
         // later status reads can use the newly written record.
-        let needsFirstRecord = presence == .installed(installPath: nil, confirmed: true) && shouldRefreshUnrecordedClaudeInstall(record)
+        let needsFirstRecord = firstRecord && presence == .installed(installPath: nil, confirmed: true)
         let identityDrift = probeRef != ref
         if recordStale != nil || deployedDrift || needsFirstRecord || identityDrift, case .installed = presence {
             if identityDrift {
