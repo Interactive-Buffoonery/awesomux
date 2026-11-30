@@ -712,6 +712,7 @@ struct AwesoMuxApp: App {
                     width: min(900, NSApp.awesoMuxPrimaryContentWindow?.frame.width ?? 720),
                     height: min(620, (NSApp.awesoMuxPrimaryContentWindow?.frame.height ?? 640) - 80)
                 )
+                .appearanceBridge(appSettingsStore)
                 .liveTitleChannels(from: sessionStore)
                 .onAppear { activeSheetDidPresent = true }
             }

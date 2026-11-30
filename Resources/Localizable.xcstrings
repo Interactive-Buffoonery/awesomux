@@ -2541,6 +2541,9 @@
     "Escape" : {
 
     },
+    "Escape to dismiss." : {
+
+    },
     "Event category" : {
       "comment" : "Label for filtering diagnostic events by category"
     },
@@ -4981,6 +4984,9 @@
     },
     "Return to commenting" : {
       "comment" : "Help text for the Copy Mode toggle while it is active."
+    },
+    "Return to focus the selected pane. Escape to dismiss." : {
+
     },
     "Returned pane to its source workspace" : {
       "comment" : "VoiceOver announcement after returning a moved pane to the workspace it came from."

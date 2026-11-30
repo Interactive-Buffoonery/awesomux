@@ -50,23 +50,36 @@ struct MissionControlView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "rectangle.3.group")
+                    .foregroundStyle(Color.aw.accent)
+                    .accessibilityHidden(true)
                 Text(String(localized: "Mission Control"))
-                    .font(.title2.bold())
+                    .awFont(AwFont.UI.title)
+                    .foregroundStyle(Color.aw.titlebarText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: onDismiss) {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(systemName: "xmark")
+                        .foregroundStyle(Color.aw.titlebarText)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "Close Mission Control"))
                 .focused($closeFocused)
                 .accessibilityLabel(String(localized: "Close Mission Control"))
             }
+            .padding(.horizontal, AwSpacing.panelPadding)
+            .frame(minHeight: AwSpacing.titlebar)
+            .background(LinearGradient(colors: [Color.aw.surface.chrome2, Color.aw.surface.chrome], startPoint: .top, endPoint: .bottom))
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.aw.border2).frame(height: 0.5) }
             GeometryReader { geometry in
                 let spacing: CGFloat = 12
-                let columns = max(1, Int((geometry.size.width + spacing) / (240 + spacing)))
-                let width = max(1, (geometry.size.width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+                let availableWidth = geometry.size.width - 2 * AwSpacing.panelPadding
+                let columns = max(1, Int((availableWidth + spacing) / (240 + spacing)))
+                let width = max(1, (availableWidth - spacing * CGFloat(columns - 1)) / CGFloat(columns))
                 let height = max(110, min(180, width * 0.52))
                 let cards = groups.flatMap { group in
                     group.sessions.map { session in
@@ -81,7 +94,8 @@ struct MissionControlView: View {
                         VStack(alignment: .leading, spacing: spacing) {
                             if cards.isEmpty {
                                 Text(String(localized: "No workspaces to show"))
-                                    .foregroundStyle(.secondary)
+                                    .awFont(AwFont.UI.meta)
+                                    .foregroundStyle(Color.aw.text2)
                             }
                             ForEach(0..<((cards.count + columns - 1) / columns), id: \.self) { row in
                                 HStack(alignment: .top, spacing: spacing) {
@@ -92,6 +106,8 @@ struct MissionControlView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, AwSpacing.panelPadding)
+                        .padding(.vertical, 14)
                     }
                     .onChange(of: paneIDs) { _, ids in
                         guard !closeFocused, focusedPane.map(ids.contains) != true else { return }
@@ -105,22 +121,49 @@ struct MissionControlView: View {
                         move(direction, cards: cards, columns: columns, width: width, height: height, spacing: spacing)
                     }
                 }
-                .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 8) {
-                    if let focusedPane, let card = cards.first(where: { $0.leaves.contains { $0.id == focusedPane } }) {
-                        LiveTitleScope(sessionID: card.id, reads: .everything) { titles in
-                            if let item = PanePeekItem.items(for: card.session, liveTitles: titles).first(where: { $0.id == focusedPane }) {
-                                Text(paneDetails(item))
-                                    .font(.callout)
-                                    .lineLimit(2)
-                                    .accessibilityHidden(true)
+                .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) {
+                        if let focusedPane, let card = cards.first(where: { $0.leaves.contains { $0.id == focusedPane } }) {
+                            LiveTitleScope(sessionID: card.id, reads: .everything) { titles in
+                                if let item = PanePeekItem.items(for: card.session, liveTitles: titles).first(where: {
+                                    $0.id == focusedPane
+                                }) {
+                                    Text(paneDetails(item))
+                                        .awFont(AwFont.Mono.meta)
+                                        .foregroundStyle(Color.aw.text2)
+                                        .lineLimit(2)
+                                        .accessibilityHidden(true)
+                                }
                             }
                         }
+                        Spacer(minLength: 8)
+                        HStack(spacing: 6) {
+                            if focusedPane != nil {
+                                KBD("↵")
+                                Text("Focus")
+                            }
+                            KBD("Esc")
+                            Text("Dismiss")
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(
+                            focusedPane == nil
+                                ? String(localized: "Escape to dismiss.")
+                                : String(localized: "Return to focus the selected pane. Escape to dismiss."))
                     }
+                    .awFont(AwFont.Mono.kbd)
+                    .foregroundStyle(Color.aw.text2)
+                    .padding(.horizontal, AwSpacing.panelPadding)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: AwSpacing.footerChrome)
+                    .background(Color.aw.surface.chrome)
+                    .overlay(alignment: .top) { Rectangle().fill(Color.aw.border).frame(height: 0.5) }
                 }
             }
         }
-        .padding(20)
-        .background(.regularMaterial)
+        .foregroundStyle(Color.aw.text)
+        .background(Color.aw.surface.window)
+
         .task {
             // The sheet picks its first focusable pane during attachment. Apply the active
             // terminal selection after that pass, when the destination buttons exist.
@@ -139,9 +182,9 @@ struct MissionControlView: View {
                 PanePeekItem.items(for: card.session, liveTitles: titles).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(workspace).fontWeight(.semibold)
+                    Text(workspace).awFont(AwFont.UI.label).fontWeight(.semibold)
                     Spacer(minLength: 4)
-                    Text(card.groupName).foregroundStyle(.secondary).font(.caption)
+                    Text(card.groupName).awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.text)
                 }
                 .lineLimit(1)
                 .frame(height: 24)
@@ -151,9 +194,9 @@ struct MissionControlView: View {
                             if let item = items[leaf.id] {
                                 paneButton(item, workspace: workspace, card: card, location: leaf.location)
                             } else if let title = leaf.documentTitle {
-                                Label(title, systemImage: "doc").font(.caption).lineLimit(1)
+                                Label(title, systemImage: "doc").awFont(AwFont.UI.meta).lineLimit(1)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                                    .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
                         .frame(width: max(0, leaf.rect.width - 4), height: max(0, leaf.rect.height - 4))
@@ -179,19 +222,29 @@ struct MissionControlView: View {
             HStack(spacing: 5) {
                 AgentTile(agent: item.agent, state: item.state, size: 20)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.caption.weight(.semibold))
-                    Text(item.state.label).font(.caption2).foregroundStyle(.secondary)
+                    Text(item.title).awFont(AwFont.UI.meta).fontWeight(.semibold)
+                    Text(item.state.label).awFont(AwFont.Mono.kbd).foregroundStyle(Color.aw.text)
                 }
                 .lineLimit(1)
             }
             .padding(4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(item.state.color.opacity(item.state.isLoud ? 0.25 : 0.1), in: RoundedRectangle(cornerRadius: 6))
+            .background(
+                item.state.isLoud ? item.state.color.opacity(0.20) : Color.aw.surface.elevated,
+                in: RoundedRectangle(cornerRadius: AwRadius.button)
+            )
             .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(
-                        focusedPane == item.id ? Color.accentColor : item.state.color.opacity(0.45),
-                        lineWidth: focusedPane == item.id ? 3 : 1)
+                RoundedRectangle(cornerRadius: AwRadius.button)
+                    .strokeBorder(Color.aw.border2, lineWidth: 1)
+            }
+            .overlay(alignment: .topTrailing) {
+                if focusedPane == item.id {
+                    Image(systemName: "arrow.turn.down.left")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color.aw.text)
+                        .padding(4)
+                        .accessibilityHidden(true)
+                }
             }
             .contentShape(Rectangle())
         }
@@ -199,6 +252,8 @@ struct MissionControlView: View {
         .help(paneDetails(item))
         .focusable()
         .focused($focusedPane, equals: item.id)
+        .focusEffectDisabled()
+        .awFocusRing(focusedPane == item.id, cornerRadius: AwRadius.button)
         .onKeyPress(.return) {
             onSelectPane(card.id, item.id)
             return .handled
