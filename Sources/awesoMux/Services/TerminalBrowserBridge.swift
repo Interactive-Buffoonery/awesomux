@@ -123,6 +123,13 @@ final class TerminalBrowserBridge {
             return ["result": ["name": "awesoMux", "methods": ["getCurrentPane", "split"]]]
         }
 
+        guard request.method == "getCurrentPane" || request.method == "split" else {
+            return error(
+                String(
+                    localized: "Unsupported request",
+                    comment: "Terminal Browser error when the client requests an unknown method."))
+        }
+
         guard let tty = request.params.tty,
             let device = terminalDevice(tty),
             let caller = request.caller,
@@ -149,7 +156,7 @@ final class TerminalBrowserBridge {
             return ["result": ["pane": ["id": pane.id.uuidString, "tab": pane.tab.uuidString]]]
         }
 
-        guard request.method == "split", request.params.from == pane,
+        guard request.params.from == pane,
             store.selectedSessionID == workspace.id, workspace.activePaneID == source.id,
             let preparation
         else {
@@ -177,7 +184,7 @@ final class TerminalBrowserBridge {
                 try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
                 guard let runtime, let launch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: newPane)
                 else { return }
-                // Roll back before the window can mount this pane as a plain shell.
+                // Undo the split without closing a workspace if its other panes were removed.
                 if let store, let layout = store.session(id: workspaceID)?.layout, layout.hasMultiplePanes,
                     layout.pane(id: newPane)?.executionPlan == .local,
                     runtime.cachedSurfaceView(for: newPane)?.hasNativeSurface != true,

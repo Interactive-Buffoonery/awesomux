@@ -6409,6 +6409,9 @@
     "Unsupported protocol" : {
       "comment" : "Terminal Browser error when the client protocol version is not supported."
     },
+    "Unsupported request" : {
+      "comment" : "Terminal Browser error when the client requests an unknown method."
+    },
     "Untitled Workspace" : {
       "comment" : "Dock menu label for a workspace that has no title."
     },
