@@ -114,7 +114,12 @@ final class TerminalBrowserBridge {
     ) async -> [String: Any] {
         func error(_ message: String) -> [String: Any] { ["error": ["message": message]] }
         if request.method == "hello" {
-            guard request.params.protocolVersion == 1 else { return error("Unsupported protocol") }
+            guard request.params.protocolVersion == 1 else {
+                return error(
+                    String(
+                        localized: "Unsupported protocol",
+                        comment: "Terminal Browser error when the client protocol version is not supported."))
+            }
             return ["result": ["name": "awesoMux", "methods": ["getCurrentPane", "split"]]]
         }
 
@@ -133,7 +138,10 @@ final class TerminalBrowserBridge {
             !runtime.isCommandBridgeEnabled
         else {
             if request.method == "getCurrentPane" { return ["result": ["pane": NSNull()]] }
-            return error("The caller must be in a local shell pane with the command bridge disabled")
+            return error(
+                String(
+                    localized: "The caller must be in a local shell pane with the command bridge disabled",
+                    comment: "Terminal Browser error when the caller is not in an eligible local pane."))
         }
 
         let pane = Request.Pane(id: source.id, tab: workspace.id)
@@ -144,13 +152,23 @@ final class TerminalBrowserBridge {
         guard request.method == "split", request.params.from == pane,
             store.selectedSessionID == workspace.id, workspace.activePaneID == source.id,
             let preparation
-        else { return error("Only the active local pane can open a Terminal Browser split") }
+        else {
+            return error(
+                String(
+                    localized: "Only the active local pane can open a Terminal Browser split",
+                    comment: "Terminal Browser error when the caller tries to split a pane that is not active."))
+        }
 
         if case .rejected(let message) = preparation { return error(message) }
         guard case .launch(let command, let directory) = preparation,
             .now < deadline,
             let newPane = store.splitActivePane(orientation: .vertical, in: workspace.id, workingDirectory: directory)
-        else { return error("Could not create the terminal split") }
+        else {
+            return error(
+                String(
+                    localized: "Could not create the terminal split",
+                    comment: "Terminal Browser error when awesoMux cannot add a pane for the browser."))
+        }
         runtime.noteInteractiveSplit(newPane, from: source.id)
         let created = await withCheckedContinuation { completion in
             runtime.terminalBrowserLaunchCommands[newPane] = (command, deadline, completion)
@@ -170,7 +188,11 @@ final class TerminalBrowserBridge {
                 launch.completion.resume(returning: false)
             }
         }
-        return created ? ["result": [String: String]()] : error("Could not start Terminal Browser in the new pane")
+        if created { return ["result": [String: String]()] }
+        return error(
+            String(
+                localized: "Could not start Terminal Browser in the new pane",
+                comment: "Terminal Browser error when the new pane did not start the browser."))
     }
 
     private nonisolated static func serveRequest(
@@ -244,10 +266,18 @@ final class TerminalBrowserBridge {
             executablePath(command[0]) == executable,
             command[1] == "open", let target = normalizedTarget(command[2]),
             command[3] == "--split-dir=right", command[4] == "--parent-tty=\(tty)"
-        else { return .rejected("Unsupported Terminal Browser split request") }
+        else {
+            return .rejected(
+                String(
+                    localized: "Unsupported Terminal Browser split request",
+                    comment: "Terminal Browser error when the requested launch or split direction is unsupported."))
+        }
 
         guard let directory = WorkingDirectoryValidator.validatedStartupDirectory(caller.cwd) else {
-            return .rejected("Change to a directory you own before opening a Terminal Browser split")
+            return .rejected(
+                String(
+                    localized: "Change to a directory you own before opening a Terminal Browser split",
+                    comment: "Terminal Browser error when the caller's working directory cannot be used to start the new pane."))
         }
         // Ghostty adds its own exec prefix to startup commands on macOS.
         let startupCommand = [executable, "open", target, command[3], command[4]].map {

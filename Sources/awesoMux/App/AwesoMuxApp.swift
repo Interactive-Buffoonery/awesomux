@@ -436,7 +436,10 @@ struct AwesoMuxApp: App {
                     ghosttyRuntime.terminalBrowserBridge = try TerminalBrowserBridge(approvedExecutable: approvedExecutable) {
                         [weak store, weak ghosttyRuntime] request, preparation, deadline in
                         guard let store, let ghosttyRuntime, ghosttyRuntime.terminalBrowserAuthorized() else {
-                            return ["error": ["message": "Terminal Browser integration is disabled."]]
+                            let message = String(
+                                localized: "Terminal Browser integration is disabled.",
+                                comment: "Terminal Browser error when awesoMux no longer has an enabled integration.")
+                            return ["error": ["message": message]]
                         }
                         let response = await TerminalBrowserBridge.response(
                             to: request, preparation: preparation, deadline: deadline, store: store, runtime: ghosttyRuntime

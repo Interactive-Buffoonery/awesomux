@@ -1231,6 +1231,9 @@
     "Change Access…" : {
 
     },
+    "Change to a directory you own before opening a Terminal Browser split" : {
+      "comment" : "Terminal Browser error when the caller's working directory cannot be used to start the new pane."
+    },
     "Changes for %arg opened in another tab." : {
       "comment" : "Notice text when Show Branch Changes cancels a tab's in-flight Refresh and opens its newer comparison in a different tab"
     },
@@ -1821,6 +1824,9 @@
     "Could not create a new tab for %arg." : {
       "comment" : "Accessibility announcement when opening a new tab for a palette command fails"
     },
+    "Could not create the terminal split" : {
+      "comment" : "Terminal Browser error when awesoMux cannot add a pane for the browser."
+    },
     "Could not download the remote helper" : {
       "comment" : "Remote helper release download failure title"
     },
@@ -1864,6 +1870,9 @@
           }
         }
       }
+    },
+    "Could not start Terminal Browser in the new pane" : {
+      "comment" : "Terminal Browser error when the new pane did not start the browser."
     },
     "Could not turn off Open at Login. Open System Settings > General > Login Items and remove awesoMux, then try again. %arg" : {
       "comment" : "Error shown when unregistering awesoMux as a login item fails."
@@ -3750,6 +3759,9 @@
     "Only applies when macOS Increase Contrast is on: the active workspace border keeps its accent color instead of the neutral high-contrast gray. Off by default." : {
       "comment" : "Settings field hint for the tinted high-contrast workspace colors toggle"
     },
+    "Only the active local pane can open a Terminal Browser split" : {
+      "comment" : "Terminal Browser error when the caller tries to split a pane that is not active."
+    },
     "Only this website, HTTP or HTTPS, and port are allowed. Change it in Settings → Workspaces → Managed SSH." : {
       "comment" : "Explanation that a saved browser permission covers only the exact website origin and where to revoke it"
     },
@@ -5622,6 +5634,9 @@
     "Terminal Actions" : {
       "comment" : "Title of the terminal surface right-click context menu"
     },
+    "Terminal Browser integration is disabled." : {
+      "comment" : "Terminal Browser error when awesoMux no longer has an enabled integration."
+    },
     "Terminal Companion" : {
       "comment" : "Window title and accessibility label for the Terminal Companion."
     },
@@ -5781,6 +5796,9 @@
     },
     "The bundled status helper could not be resolved" : {
       "comment" : "Antigravity integration status or repair guidance"
+    },
+    "The caller must be in a local shell pane with the command bridge disabled" : {
+      "comment" : "Terminal Browser error when the caller is not in an eligible local pane."
     },
     "The change was not saved." : {
       "comment" : "Document note save failure message"
@@ -6384,6 +6402,12 @@
     },
     "Unsafe saved workspace fields were sanitized during restore" : {
       "comment" : "Diagnostics event summary"
+    },
+    "Unsupported Terminal Browser split request" : {
+      "comment" : "Terminal Browser error when the requested launch or split direction is unsupported."
+    },
+    "Unsupported protocol" : {
+      "comment" : "Terminal Browser error when the client protocol version is not supported."
     },
     "Untitled Workspace" : {
       "comment" : "Dock menu label for a workspace that has no title."
