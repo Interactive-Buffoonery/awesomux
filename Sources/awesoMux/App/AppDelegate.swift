@@ -564,8 +564,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 on: edge, relativeTo: paneID, in: sessionID, preserveFocus: preserveFocus
             )
         else { return respond("split_failed") }
+        ghosttyRuntime?.noteInteractiveSplit(newPaneID, from: paneID)
         if !preserveFocus {
-            ghosttyRuntime?.noteInteractiveSplit(newPaneID, from: paneID)
             sessionStore.selectedSessionID = sessionID
         }
         respond(newPaneID.uuidString)
