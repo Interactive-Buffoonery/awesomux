@@ -5484,7 +5484,7 @@
       "comment" : "Open worktree in a downward split."
     },
     "Split Left" : {
-
+      "comment" : "Command palette action to split to the left of the selected pane."
     },
     "Split Relative to Pane" : {
 
@@ -5493,7 +5493,7 @@
       "comment" : "Open worktree in a right split."
     },
     "Split Up" : {
-
+      "comment" : "Command palette action to split above the selected pane."
     },
     "Split pane down" : {
       "comment" : "VoiceOver announcement after creating a horizontal split below the target pane."

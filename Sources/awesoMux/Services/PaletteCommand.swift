@@ -496,7 +496,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: "splitLeft",
-                title: String(localized: "Split Left"),
+                title: String(localized: "Split Left", comment: "Command palette action to split to the left of the selected pane."),
                 subtitle: nil,
                 keywords: ["divide", "vertical", "pane"],
                 shortcut: nil,
@@ -506,7 +506,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: "splitUp",
-                title: String(localized: "Split Up"),
+                title: String(localized: "Split Up", comment: "Command palette action to split above the selected pane."),
                 subtitle: nil,
                 keywords: ["divide", "horizontal", "pane"],
                 shortcut: nil,
