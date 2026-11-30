@@ -1847,7 +1847,8 @@ public final class SessionStore {
         on edge: PaneMoveEdge,
         relativeTo anchor: TerminalPane.ID? = nil,
         in sessionID: TerminalSession.ID? = nil,
-        workingDirectory: String? = nil
+        workingDirectory: String? = nil,
+        preserveFocus: Bool = false
     ) -> TerminalPane.ID? {
         guard let sessionID = sessionID ?? selectedSessionID,
             let position = position(for: sessionID),
@@ -1856,7 +1857,8 @@ public final class SessionStore {
                 anchor: anchor,
                 on: edge,
                 now: Date(),
-                workingDirectory: workingDirectory
+                workingDirectory: workingDirectory,
+                preserveFocus: preserveFocus
             )
         else {
             return nil

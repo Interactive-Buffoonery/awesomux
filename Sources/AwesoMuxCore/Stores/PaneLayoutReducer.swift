@@ -79,7 +79,8 @@ struct PaneLayoutReducer: Sendable {
         anchor: TerminalPane.ID?,
         on edge: PaneMoveEdge,
         now: Date,
-        workingDirectory: String? = nil
+        workingDirectory: String? = nil,
+        preserveFocus: Bool = false
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         var session = session
         let source = anchor.map { session.layout.pane(id: $0) } ?? session.activePane
@@ -119,13 +120,14 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
 
+        let releasingLonePaneTitle = preserveFocus && !session.layout.hasMultiplePanes
         session.layout = layout.resizingAfterPaneCountChange(from: session.layout)
-        session.activePaneID = newPane.id
+        if !preserveFocus { session.activePaneID = newPane.id }
         // Re-sync chrome for the transition out of the lone-pane carve-out: a
         // pinned lone pane owns the workspace title, but the moment it gains a
         // sibling F6 applies and the title must revert to the live-derived
-        // name. The new pane is active and unfrozen, so sync adopts its seed.
-        syncSessionChromeToActivePane(&session)
+        // name. Synchronize with whichever pane now owns focus.
+        syncSessionChromeToActivePane(&session, releasingLonePaneTitle: releasingLonePaneTitle)
         return (session, newPane.id)
     }
 
@@ -1249,7 +1251,7 @@ struct PaneLayoutReducer: Sendable {
         return session
     }
 
-    private static func syncSessionChromeToActivePane(_ session: inout TerminalSession) {
+    private static func syncSessionChromeToActivePane(_ session: inout TerminalSession, releasingLonePaneTitle: Bool = false) {
         guard let activePane = session.activePane else {
             return
         }
@@ -1270,6 +1272,8 @@ struct PaneLayoutReducer: Sendable {
                 session.title = live
             } else if !activePane.isTitleUserEdited {
                 session.title = activePane.title
+            } else if releasingLonePaneTitle {
+                session.title = freshPaneSeedTitle(from: activePane)
             }
         }
         session.workingDirectory = activePane.workingDirectory
