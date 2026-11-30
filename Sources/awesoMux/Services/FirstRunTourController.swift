@@ -121,6 +121,7 @@ final class FirstRunTourController {
     private(set) var agents: SetupWizardAgentsModel?
 
     private(set) var isVisible = false
+    private(set) var offersInitialTerminalTheme = false
     let steps: [SetupWizardStep]
     let hasGhosttyConfig: Bool
     private(set) var currentStepIndex = 0
@@ -157,9 +158,12 @@ final class FirstRunTourController {
 
     /// Re-summoning resumes rather than restarting: `currentStepIndex` is
     /// deliberately left untouched here.
-    func show() {
+    func show(initialOnboarding: Bool = false) {
         guard let store = appSettingsStore else { return }
         let wasHidden = !isVisible
+        if wasHidden {
+            offersInitialTerminalTheme = initialOnboarding && !hasGhosttyConfig
+        }
 
         let panel: FloatingSwiftUIPanelWindow
         if let existing = self.panel {
@@ -199,12 +203,12 @@ final class FirstRunTourController {
     }
 
     func advance() {
-        // Without a Ghostty config the appearance step shows Catppuccin as
-        // already chosen; continuing past it confirms that choice.
-        if currentStep == .appearance, !hasGhosttyConfig,
-            let store = appSettingsStore, store.appearance.value.terminalBackgroundMode == .ghostty
-        {
-            store.appearance.update { $0.terminalBackgroundMode = .catppuccinTheme }
+        // Confirm the suggested theme only on the first automatic presentation.
+        if currentStep == .appearance, offersInitialTerminalTheme {
+            offersInitialTerminalTheme = false
+            if let store = appSettingsStore, store.appearance.value.terminalBackgroundMode == .ghostty {
+                store.appearance.update { $0.terminalBackgroundMode = .catppuccinTheme }
+            }
         }
         currentStepIndex = min(currentStepIndex + 1, steps.count - 1)
     }
@@ -232,6 +236,7 @@ final class FirstRunTourController {
     private func hide(resettingProgress: Bool) {
         defaults.set(true, forKey: SettingsKey.hasSeenFirstRunTour)
         if resettingProgress { currentStepIndex = 0 }
+        offersInitialTerminalTheme = false
         isVisible = false
         isKeyWindow = false
         cancelInFlightFit()

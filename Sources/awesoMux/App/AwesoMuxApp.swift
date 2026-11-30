@@ -867,7 +867,7 @@ struct AwesoMuxApp: App {
                             hasRecoveryWarning: recoveryWarning != nil,
                             hasAnyGroup: !sessionStore.groups.isEmpty))
                     {
-                        firstRunTourController.show()
+                        firstRunTourController.show(initialOnboarding: true)
                     }
             }
 

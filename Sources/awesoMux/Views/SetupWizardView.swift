@@ -133,7 +133,10 @@ struct SetupWizardPage: View {
         case .welcome:
             SetupWizardWelcomeStep(store: store)
         case .appearance:
-            SetupWizardAppearanceStep(store: store, hasGhosttyConfig: controller.hasGhosttyConfig)
+            SetupWizardAppearanceStep(
+                store: store,
+                hasGhosttyConfig: controller.hasGhosttyConfig,
+                offersInitialTerminalTheme: controller.offersInitialTerminalTheme)
         case .sidebar:
             SetupWizardSidebarStep(store: store)
         case .agents:
@@ -289,10 +292,15 @@ private struct SetupWizardWelcomeStep: View {
 private struct SetupWizardAppearanceStep: View {
     let store: AppSettingsStore
     let hasGhosttyConfig: Bool
+    let offersInitialTerminalTheme: Bool
 
     @Environment(\.colorScheme) private var colorScheme
 
     private var appearance: AppearanceConfig { store.appearance.value }
+
+    private var usesGhosttyBackground: Bool {
+        appearance.terminalBackgroundMode == .ghostty && !offersInitialTerminalTheme
+    }
 
     private var showsTerminalTheme: Bool {
         !hasGhosttyConfig || appearance.terminalBackgroundMode != .ghostty
@@ -308,8 +316,7 @@ private struct SetupWizardAppearanceStep: View {
     private var terminalTheme: Binding<String> {
         Binding(
             get: {
-                // A custom background matches no theme, so no chip shows it.
-                guard appearance.terminalBackgroundMode != .custom else { return "" }
+                guard appearance.terminalBackgroundMode != .custom, !usesGhosttyBackground else { return "" }
                 // Same trim/lowercase normalization as the catalog, matching
                 // the Appearance pane's picker.
                 let normalized = appearance.terminalThemeID?
@@ -371,7 +378,7 @@ private struct SetupWizardAppearanceStep: View {
                         if appearance.terminalBackgroundMode == .custom { WizardCustomBackgroundCaption() }
                         WizardTerminalPreview(
                             backgroundHex: SetupWizardCopy.themeBackground(store: store, colorScheme: colorScheme),
-                            usesGhosttyConfig: !showsTerminalTheme)
+                            usesGhosttyConfig: usesGhosttyBackground)
                     }
                 }
             }
