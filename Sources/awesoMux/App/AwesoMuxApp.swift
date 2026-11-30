@@ -192,6 +192,8 @@ struct AwesoMuxApp: App {
     @State private var projectTranscriptOpenTask: Task<Void, Never>?
     @State private var projectTranscriptFocusIntent: DocumentComposeTabActionHandler.FocusIntent?
     @State private var projectTranscriptRenderGate = AgentTranscriptRenderGate()
+    @State private var missionControlPresented = false
+    @State private var missionControlTarget: (session: UUID, pane: UUID)?
     @State private var quickSettingsRequest: QuickSettingsRequest?
     @State private var remoteMarkdownPathOpenRequest: RemoteMarkdownPathOpenRequest?
     /// Last submitted typed path per SSH destination, used to prefill the
@@ -696,6 +698,23 @@ struct AwesoMuxApp: App {
                     projectTranscriptBrowserRequest = nil
                 }
             }
+            .sheet(isPresented: $missionControlPresented, onDismiss: finishMissionControl) {
+                MissionControlView(
+                    groups: sessionStore.groups,
+                    selectedSessionID: sessionStore.selectedSessionID,
+                    onSelectPane: { session, pane in
+                        missionControlTarget = (session, pane)
+                        missionControlPresented = false
+                    },
+                    onDismiss: { missionControlPresented = false }
+                )
+                .frame(
+                    width: min(900, NSApp.awesoMuxPrimaryContentWindow?.frame.width ?? 720),
+                    height: min(620, (NSApp.awesoMuxPrimaryContentWindow?.frame.height ?? 640) - 80)
+                )
+                .liveTitleChannels(from: sessionStore)
+                .onAppear { activeSheetDidPresent = true }
+            }
             .sheet(item: $quickSettingsRequest, onDismiss: handleRequestSheetDismiss) { _ in
                 QuickSettingsSheet()
                     .environment(appSettingsStore)
@@ -1188,6 +1207,12 @@ struct AwesoMuxApp: App {
             // MARK: - View menu
 
             CommandGroup(after: .sidebar) {
+                Button("Mission Control", action: presentMissionControl)
+                    .keyboardShortcut(shortcut(KeyboardShortcutCatalog.missionControl))
+                    .disabled(
+                        isAnySheetPresented || !sidebarCommandTargetAvailability.isAvailable
+                            || !hasMissionControlWorkspaces)
+
                 Button("Focus Sidebar", action: requestSidebarFocus)
                     .keyboardShortcut(shortcut(KeyboardShortcutCatalog.focusSidebar))
                     .disabled(
@@ -3134,6 +3159,7 @@ struct AwesoMuxApp: App {
             || sshWorkspaceConnectRequest != nil
             || workspaceGroupRenameRequest != nil
             || projectTranscriptBrowserRequest != nil
+            || missionControlPresented
             || quickSettingsRequest != nil
             || remoteMarkdownPathOpenRequest != nil
             || remoteFileContextEditor.isPresented
@@ -3830,6 +3856,33 @@ struct AwesoMuxApp: App {
         )
     }
 
+    private var hasMissionControlWorkspaces: Bool {
+        sessionStore.groups.contains(where: { !$0.sessions.isEmpty })
+    }
+
+    private func presentMissionControl() {
+        guard !isAnySheetPresented, NSApp.awesoMuxPrimaryContentWindow != nil,
+            hasMissionControlWorkspaces
+        else { return }
+        appDelegate.surfacePrimaryWindow()
+        missionControlTarget = nil
+        missionControlPresented = true
+    }
+
+    private func finishMissionControl() {
+        if !isAnySheetPresented, let target = missionControlTarget {
+            if let session = sessionStore.session(id: target.session),
+                let index = session.layout.paneIDs.firstIndex(of: target.pane)
+            {
+                focusTerminalPane(sessionID: session.id, paneID: target.pane, index: index)
+            } else {
+                TerminalAccessibilityAnnouncer.announce(String(localized: "That pane is no longer available."))
+            }
+        }
+        missionControlTarget = nil
+        handleRequestSheetDismiss()
+    }
+
     private func requestQuickSettings() {
         guard !isAnySheetPresented else {
             return
@@ -3877,6 +3930,7 @@ struct AwesoMuxApp: App {
                 sshWorkspaceConnect: sshWorkspaceConnectRequest != nil,
                 workspaceGroupRename: workspaceGroupRenameRequest != nil,
                 projectTranscripts: projectTranscriptBrowserRequest != nil,
+                missionControl: missionControlPresented,
                 quickSettings: quickSettingsRequest != nil,
                 remoteMarkdownPathOpen: remoteMarkdownPathOpenRequest != nil
             ),
@@ -3973,6 +4027,7 @@ struct AwesoMuxApp: App {
         if keys.contains(Key.sshWorkspaceConnect) { sshWorkspaceConnectRequest = nil }
         if keys.contains(Key.workspaceGroupRename) { workspaceGroupRenameRequest = nil }
         if keys.contains(Key.projectTranscripts) { projectTranscriptBrowserRequest = nil }
+        if keys.contains(Key.missionControl) { missionControlPresented = false }
         if keys.contains(Key.quickSettings) { quickSettingsRequest = nil }
         if keys.contains(Key.remoteMarkdownPathOpen) { remoteMarkdownPathOpenRequest = nil }
         for paneID in scrollbackPaneIDs {
@@ -5372,12 +5427,16 @@ struct AwesoMuxApp: App {
             let session = sessionStore.session(id: owningSessionID),
             let paneIndex = session.layout.paneIDs.firstIndex(of: paneID)
         else { return }
-        sessionStore.selectedSessionID = owningSessionID
+        focusTerminalPane(sessionID: owningSessionID, paneID: paneID, index: paneIndex)
+    }
+
+    private func focusTerminalPane(sessionID: TerminalSession.ID, paneID: UUID, index: Int) {
+        sessionStore.selectedSessionID = sessionID
         appDelegate.surfacePrimaryWindow()
-        sessionStore.setActivePane(id: paneID, in: owningSessionID)
+        sessionStore.setActivePane(id: paneID, in: sessionID)
         // Navigation does not enable approval keys; permission-card focus is a separate command.
-        requestTerminalFocus(sessionID: owningSessionID, paneID: paneID)
-        announcePaneFocused(index: paneIndex + 1)
+        requestTerminalFocus(sessionID: sessionID, paneID: paneID)
+        announcePaneFocused(index: index + 1)
     }
 
     private func focusNextAgentNeedingAttention() {
@@ -5631,6 +5690,7 @@ struct AwesoMuxApp: App {
             toggleFloatingPanel: toggleFloatingPanel,
             togglePopUpTerminal: togglePopUpTerminal,
             toggleCommandPalette: toggleCommandPalette,
+            missionControl: presentMissionControl,
             focusSidebar: requestSidebarFocus,
             toggleSidebarWidth: requestSidebarWidthToggle,
             toggleSidebarVisibility: requestSidebarVisibilityToggle,

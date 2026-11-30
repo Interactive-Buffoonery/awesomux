@@ -161,6 +161,7 @@ struct PaletteAppActions {
     let toggleFloatingPanel: @MainActor () -> Void
     let togglePopUpTerminal: @MainActor () -> Void
     let toggleCommandPalette: @MainActor () -> Void
+    let missionControl: @MainActor () -> Void
     let focusSidebar: @MainActor () -> Void
     let toggleSidebarWidth: @MainActor () -> Void
     let toggleSidebarVisibility: @MainActor () -> Void
@@ -249,6 +250,7 @@ struct PaletteAppActions {
             toggleFloatingPanel: action,
             togglePopUpTerminal: action,
             toggleCommandPalette: action,
+            missionControl: action,
             focusSidebar: action,
             toggleSidebarWidth: action,
             toggleSidebarVisibility: action,
@@ -941,6 +943,17 @@ enum PaletteCommandRegistry {
                 isEnabled: !availability.isAnySheetPresented,
                 selectionScope: .none,
                 run: actions.toggleCommandPalette
+            ),
+            PaletteCommand(
+                id: KeyboardShortcutCatalog.missionControl.id,
+                title: String(localized: "Mission Control"),
+                subtitle: String(localized: "Browse workspaces and focus a pane"),
+                keywords: ["overview", "grid", "workspace", "pane", "split", "attention"],
+                shortcut: KeyboardShortcutCatalog.missionControl,
+                isEnabled: workspaceCount > 0 && !availability.isAnySheetPresented
+                    && availability.isSidebarCommandTargetAvailable,
+                selectionScope: .none,
+                run: actions.missionControl
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.focusSidebar.id,
