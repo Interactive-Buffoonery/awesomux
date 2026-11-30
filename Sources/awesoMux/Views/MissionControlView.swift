@@ -1,3 +1,4 @@
+import AppKit
 import AwesoMuxCore
 import DesignSystem
 import SwiftUI
@@ -10,7 +11,13 @@ struct MissionControlView: View {
 
     @FocusState private var focusedPane: UUID?
     @FocusState private var closeFocused: Bool
-    @State private var visiblePaneIDs: Set<UUID> = []
+    @State private var pointerSelection: UUID?
+    @State private var initialFocusPending = true
+
+    private struct PanePlacement: Equatable {
+        let id: UUID
+        let rect: CGRect
+    }
 
     private struct Leaf: Identifiable {
         var id: UUID
@@ -69,6 +76,8 @@ struct MissionControlView: View {
                 }
                 .buttonStyle(.plain)
                 .help(String(localized: "Close Mission Control"))
+                .keyboardShortcut(.cancelAction)
+                .focusable(initialPaneID == nil)
                 .focused($closeFocused)
                 .accessibilityLabel(String(localized: "Close Mission Control"))
             }
@@ -90,6 +99,14 @@ struct MissionControlView: View {
                     }
                 }
                 let paneIDs = cards.flatMap { $0.leaves.filter { $0.documentTitle == nil }.map(\.id) }
+                let placement = focusedPane.flatMap { id in
+                    cards.enumerated().lazy.compactMap { index, card -> PanePlacement? in
+                        guard let leaf = card.leaves.first(where: { $0.id == id }) else { return nil }
+                        let x = CGFloat(index % columns) * (width + spacing)
+                        let y = CGFloat(index / columns) * (height + 28 + spacing)
+                        return PanePlacement(id: id, rect: leaf.rect.offsetBy(dx: x, dy: y))
+                    }.first
+                }
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: spacing) {
@@ -98,11 +115,9 @@ struct MissionControlView: View {
                                     .awFont(AwFont.UI.meta)
                                     .foregroundStyle(Color.aw.text2)
                             }
-                            ForEach(0..<((cards.count + columns - 1) / columns), id: \.self) { row in
-                                HStack(alignment: .top, spacing: spacing) {
-                                    ForEach(cards[(row * columns)..<min(cards.count, (row + 1) * columns)]) { card in
-                                        cardView(card, width: width, height: height)
-                                    }
+                            CardGrid(columns: columns, width: width, height: height + 28, spacing: spacing) {
+                                ForEach(cards) { card in
+                                    cardView(card, width: width, height: height)
                                 }
                             }
                         }
@@ -110,15 +125,33 @@ struct MissionControlView: View {
                         .padding(.horizontal, AwSpacing.panelPadding)
                         .padding(.vertical, 14)
                     }
+                    .task(id: initialPaneID) {
+                        guard initialFocusPending else { return }
+                        if let id = initialPaneID {
+                            scroll.scrollTo(id)
+                            // Let the revealed pane join the native key-view loop before focusing it.
+                            await Task.yield()
+                            guard !Task.isCancelled, initialFocusPending else { return }
+                            focusedPane = id
+                        } else {
+                            closeFocused = true
+                        }
+                        initialFocusPending = false
+                    }
+                    .onChange(of: placement) { previous, current in
+                        if let previous, let current, previous.id == current.id { scroll.scrollTo(current.id) }
+                    }
                     .onChange(of: paneIDs) { _, ids in
                         guard !closeFocused, focusedPane.map(ids.contains) != true else { return }
+                        initialFocusPending = false
                         focusedPane = initialPaneID.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
                         if focusedPane == nil { closeFocused = true }
                     }
                     .onChange(of: focusedPane) { _, id in
                         // Leave a visible target under the pointer for the second click.
                         // Keyboard traversal still reveals panes outside the viewport.
-                        if let id, !visiblePaneIDs.contains(id) { scroll.scrollTo(id) }
+                        if let id, id != pointerSelection { scroll.scrollTo(id) }
+                        pointerSelection = nil
                     }
                     .onMoveCommand { direction in
                         move(direction, cards: cards, columns: columns, width: width, height: height, spacing: spacing)
@@ -167,14 +200,6 @@ struct MissionControlView: View {
         .foregroundStyle(Color.aw.text)
         .background(Color.aw.surface.window)
 
-        .task {
-            // The sheet picks its first focusable pane during attachment. Apply the active
-            // terminal selection after that pass, when the destination buttons exist.
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            focusedPane = initialPaneID
-            if focusedPane == nil { closeFocused = true }
-        }
         .onExitCommand(perform: onDismiss)
     }
 
@@ -219,8 +244,9 @@ struct MissionControlView: View {
     }
 
     private func paneButton(_ item: PanePeekItem, workspace: String, card: Card, location: [String]) -> some View {
-        Button {
-            focusedPane = item.id
+        let details = paneDetails(item)
+        return Button {
+            onSelectPane(card.id, item.id)
         } label: {
             HStack(spacing: 5) {
                 AgentTile(agent: item.agent, state: item.state, size: 20)
@@ -252,15 +278,20 @@ struct MissionControlView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture(count: 2).onEnded { onSelectPane(card.id, item.id) })
-        .onScrollVisibilityChange(threshold: 0.001) { visible in
-            if visible {
-                visiblePaneIDs.insert(item.id)
-            } else {
-                visiblePaneIDs.remove(item.id)
-            }
+        .overlay {
+            PaneClickTarget(
+                toolTip: details,
+                inspect: {
+                    initialFocusPending = false
+                    if focusedPane != item.id {
+                        pointerSelection = item.id
+                        focusedPane = item.id
+                    }
+                }, activate: { onSelectPane(card.id, item.id) }
+            )
+            .accessibilityHidden(true)
         }
-        .help(paneDetails(item))
+        .help(details)
         .focusable()
         .focused($focusedPane, equals: item.id)
         .focusEffectDisabled()
@@ -303,5 +334,65 @@ struct MissionControlView: View {
         if let next = candidates.min(by: { ($0.gap, $0.cross) < ($1.gap, $1.cross) }) {
             focusedPane = next.id
         }
+    }
+}
+
+/// A single keyed collection keeps each pane's focus identity when a workspace changes rows.
+private struct CardGrid: Layout {
+    let columns: Int
+    let width: CGFloat
+    let height: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = (subviews.count + columns - 1) / columns
+        return CGSize(width: CGFloat(columns) * (width + spacing) - spacing, height: max(0, CGFloat(rows) * (height + spacing) - spacing))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, view) in subviews.enumerated() {
+            let x = bounds.minX + CGFloat(index % columns) * (width + spacing)
+            let y = bounds.minY + CGFloat(index / columns) * (height + spacing)
+            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: height))
+        }
+    }
+}
+
+/// Handle the click before native button focus can scroll a clipped tile out from under the pointer.
+private struct PaneClickTarget: NSViewRepresentable {
+    let toolTip: String
+    let inspect: () -> Void
+    let activate: () -> Void
+
+    final class Target: NSView {
+        var inspect: (() -> Void)?
+        var activate: (() -> Void)?
+
+        @objc func doubleClick(_ gesture: NSClickGestureRecognizer) {
+            guard gesture.state == .ended, visibleRect.contains(gesture.location(in: self)) else { return }
+            activate?()
+        }
+
+        override func mouseDown(with event: NSEvent) {}
+
+        override func mouseUp(with event: NSEvent) {
+            guard visibleRect.contains(convert(event.locationInWindow, from: nil)) else { return }
+            inspect?()
+        }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    func makeNSView(context: Context) -> Target {
+        let view = Target()
+        let gesture = NSClickGestureRecognizer(target: view, action: #selector(Target.doubleClick(_:)))
+        gesture.numberOfClicksRequired = 2
+        gesture.delaysPrimaryMouseButtonEvents = false
+        view.addGestureRecognizer(gesture)
+        return view
+    }
+    func updateNSView(_ view: Target, context: Context) {
+        view.inspect = inspect
+        view.activate = activate
+        if view.toolTip != toolTip { view.toolTip = toolTip }
     }
 }
