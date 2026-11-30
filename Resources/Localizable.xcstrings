@@ -1883,6 +1883,9 @@
     "Could not update all terminal file associations. Check the macOS confirmation and try again." : {
 
     },
+    "Could not verify the installed Claude plugin. Try Repair again." : {
+      "comment" : "Plugin repair error when the Claude CLI could not report what is already installed."
+    },
     "Could not verify the installed remote helper" : {
       "comment" : "Installed helper verification transport failure title"
     },
