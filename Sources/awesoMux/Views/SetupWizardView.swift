@@ -734,6 +734,7 @@ private struct SetupWizardAgentRow: View {
             } detail: {
                 // Only problems earn a second line; healthy rows stay one line.
                 if isEnabled {
+                    detailText(state.distWarning)
                     if let failure = agents.pluginInstallFailures[provider] {
                         detailText(failure, isFailure: true)
                     } else {
