@@ -167,6 +167,10 @@ struct AboutCredit: Identifiable {
             attribution: "Terminal font — MIT, public domain, and Bitstream Vera",
             resource: "LICENSE", ext: "md", subdirectory: "HackNerdFontMono"),
         AboutCredit(
+            name: "OpenMono Nerd",
+            attribution: "Terminal font — SIL OFL 1.1",
+            resource: "OFL", ext: "txt", subdirectory: "OpenMonoNerd"),
+        AboutCredit(
             name: "Selenized",
             attribution: "Terminal color scheme — MIT",
             resource: "LICENSE", ext: nil, subdirectory: "Selenized"),

@@ -319,13 +319,13 @@ font path declared in `Info.plist`:
 
 - `Contents/Resources/terminfo/78/xterm-ghostty`
 - `Contents/Resources/ghostty/shell-integration`
-- `Contents/Resources/Fonts/HackNerdFontMono/*.ttf`
+- `Contents/Resources/Fonts/HackNerdFontMono-*.ttf`
+- `Contents/Resources/Fonts/OpenMonoNerd-*.ttf`
 - `Contents/Resources/awesoMux_DesignSystem.bundle/Fonts/Geist-*.ttf`
 
-The Hack Nerd Font Mono files and their license are committed directly under
-`Resources/Fonts/HackNerdFontMono/`. The project does not use Git LFS or a
-download step for these runtime assets, so an ordinary recursive clone contains
-everything needed to stage the font bundle.
+The four standard faces of Hack Nerd Font Mono and OpenMono Nerd are committed
+under `Resources/Fonts/` and staged together in the app's font directory.
+An ordinary recursive clone contains everything needed to stage the fonts.
 
 With those resources present, child shells can use Ghostty's terminfo and
 automatic shell integration instead of falling back to `xterm-256color`.

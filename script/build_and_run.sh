@@ -675,6 +675,23 @@ required_license_files=(
   "iTerm2ColorSchemes/LICENSE"
   "zmx/LICENSE"
   "HackNerdFontMono/LICENSE.md"
+  "OpenMonoNerd/OFL.txt"
+  "OpenMonoNerd/licenses/codicons.txt"
+  "OpenMonoNerd/licenses/devicons.txt"
+  "OpenMonoNerd/licenses/fira-code-progress.txt"
+  "OpenMonoNerd/licenses/font-awesome.txt"
+  "OpenMonoNerd/licenses/font-awesome-extension.txt"
+  "OpenMonoNerd/licenses/font-logos.txt"
+  "OpenMonoNerd/licenses/hack-extra-glyphs.txt"
+  "OpenMonoNerd/licenses/material-design.txt"
+  "OpenMonoNerd/licenses/nerd-fonts.txt"
+  "OpenMonoNerd/licenses/octicons.txt"
+  "OpenMonoNerd/licenses/pomicons.txt"
+  "OpenMonoNerd/licenses/power-symbols.txt"
+  "OpenMonoNerd/licenses/powerline-extra.txt"
+  "OpenMonoNerd/licenses/powerline-symbols.txt"
+  "OpenMonoNerd/licenses/seti-ui.txt"
+  "OpenMonoNerd/licenses/weather-icons.txt"
   "Geist/OFL.txt"
   "Selenized/LICENSE"
   "swift-toml/LICENSE.md"
@@ -777,19 +794,14 @@ if [[ ! -f "$APP_RESOURCES/en.lproj/Localizable.stringsdict" ]]; then
   exit 1
 fi
 
-# `ATSApplicationFontsPath` registers *files* in the named directory. Stage
-# the bundled TTFs into Contents/Resources/Fonts/HackNerdFontMono and point
-# the plist key at that directory. LICENSE files stay out of the ATS scan
-# path so CoreText doesn't log "unknown file type" warnings on every launch
-# — they ship under Contents/Resources/Licenses for attribution.
-mkdir -p "$APP_RESOURCES/Fonts/HackNerdFontMono"
-find "$APP_FONTS/HackNerdFontMono" -maxdepth 1 -type f -name '*.ttf' \
-    -exec cp {} "$APP_RESOURCES/Fonts/HackNerdFontMono/" \;
-if ! ls "$APP_RESOURCES/Fonts/HackNerdFontMono"/*.ttf >/dev/null 2>&1; then
-  echo "error: no .ttf files staged at $APP_RESOURCES/Fonts/HackNerdFontMono" >&2
-  echo "       (source: $APP_FONTS/HackNerdFontMono — did the fonts get pulled?)" >&2
-  exit 1
-fi
+# ATSApplicationFontsPath registers files directly in the named directory.
+# Keep licenses in Resources/Licenses so CoreText only scans font files.
+mkdir -p "$APP_RESOURCES/Fonts"
+for family in HackNerdFontMono OpenMonoNerd; do
+  for style in Regular Italic Bold BoldItalic; do
+    cp "$APP_FONTS/$family/$family-$style.ttf" "$APP_RESOURCES/Fonts/"
+  done
+done
 
 # Compile the Icon Composer source into the bundle. actool renders the composed
 # icon (gradient, glass, shadow) two ways: Assets.car carries the adaptive Liquid
@@ -877,7 +889,7 @@ cat >"$INFO_PLIST" <<PLIST
   <string>$BUNDLE_ID</string>
 $ICON_PLIST_ENTRIES
   <key>ATSApplicationFontsPath</key>
-  <string>Fonts/HackNerdFontMono</string>
+  <string>Fonts</string>
   <key>CFBundleName</key>
   <string>$BUNDLE_DISPLAY_NAME</string>
   <key>CFBundleDevelopmentRegion</key>
