@@ -168,7 +168,9 @@ struct AboutCredit: Identifiable {
             resource: "LICENSE", ext: "md", subdirectory: "HackNerdFontMono"),
         AboutCredit(
             name: "OpenMono Nerd",
-            attribution: "Terminal font — SIL OFL 1.1",
+            attribution: String(
+                localized: "Terminal font — SIL OFL 1.1",
+                comment: "About credit for OpenMono Nerd and its license"),
             resource: "OFL", ext: "txt", subdirectory: "OpenMonoNerd"),
         AboutCredit(
             name: "Selenized",
