@@ -5778,6 +5778,9 @@
     "Terminal font size" : {
 
     },
+    "Terminal font — SIL OFL 1.1" : {
+      "comment" : "About credit for OpenMono Nerd and its license"
+    },
     "Terminal output can include anything printed in this pane, including by earlier programs. awesoMux never sends it in place of the conversation." : {
 
     },

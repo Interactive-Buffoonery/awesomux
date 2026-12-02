@@ -15,6 +15,7 @@ named in the table:
 | iTerm2 Color Schemes (bundled by Ghostty) | `mbadolato/iTerm2-Color-Schemes` release `release-20261123-150633-c7fd7a8` | `iTerm2ColorSchemes/LICENSE` |
 | zmx / amx | `7cd051c357db3af03d358fe769918e2930d9bd58` | `zmx/LICENSE` |
 | Hack Nerd Font Mono | `ryanoasis/nerd-fonts` 3.4.0 (self-reported by the bundled TTFs) | `HackNerdFontMono/LICENSE.md` |
+| OpenMono Nerd | `anomalyco/openmono` 1.001 | `OpenMonoNerd/OFL.txt` and `OpenMonoNerd/licenses/` |
 | Geist Sans | `vercel/geist-font` 1.700 (self-reported by the bundled TTFs) | `Geist/OFL.txt` |
 | Selenized | `jan-warchol/selenized` v1.0 | `Selenized/LICENSE` |
 | swift-toml | `106f2af6c9a1d045c3109afdcbda7a860e8697a1` | `swift-toml/LICENSE.md` |
@@ -42,9 +43,8 @@ named in the table:
 | Zig compiler runtime | Compatible 0.17.x toolchain (exact artifact version stamped at build time; license matches 0.17.0) | `Zig/LICENSE` |
 
 When a dependency pin changes, refresh its corresponding files from that exact
-revision in the same change. The two font rows record the version the bundled
-TTF name tables report, because neither font is fetched by a pinned build step
-and there is nothing else to check against.
+revision in the same change. The font rows record the release version or the
+version reported by the bundled TTF name tables.
 
 The two submodule rows are checked against the committed gitlinks by
 `AboutWindowInfoTests`, which also verifies each bundled license text is byte-identical to the file at that revision. Both had drifted: neither row had been updated since the initial open-source seed, seven Ghostty bumps earlier. Note that the Ghostty SHA recorded before that fix was never a committed gitlink of this repository at all — it named an upstream source revision, so this column now means the submodule pin specifically.

@@ -10,6 +10,7 @@ linked dependency audit is recorded separately as described below.
 | [Ghostty](https://github.com/ghostty-org/ghostty) | Terminal runtime and bundled resources | MIT |
 | [zmx](https://github.com/neurosnap/zmx) | Built and bundled as the `amx` command-bridge binary | MIT |
 | Hack Nerd Font | Bundled terminal font | MIT; public domain; Bitstream Vera License |
+| [OpenMono Nerd](https://github.com/anomalyco/openmono#openmono-nerd) | Bundled terminal font | SIL Open Font License 1.1 and bundled glyph notices |
 | [swift-toml](https://github.com/mattt/swift-toml) | TOML parsing | MIT |
 | [swift-markdown](https://github.com/swiftlang/swift-markdown) | Markdown parsing and rendering | Apache License 2.0 with Runtime Library Exception |
 | [swift-cmark](https://github.com/swiftlang/swift-cmark) | Transitive dependency of swift-markdown | BSD-2-Clause |
@@ -98,6 +99,13 @@ is licensed under the MIT License. The bundled font also includes work from
 the DejaVu project, which is in the public domain, and Bitstream Vera Sans
 Mono, licensed under the Bitstream Vera License. The app bundle includes the
 full license text alongside the font files.
+
+## OpenMono Nerd
+
+The four bundled OpenMono Nerd 1.001 faces come from the
+[upstream release](https://github.com/anomalyco/openmono/releases/tag/v1.001).
+The SIL Open Font License and glyph notices ship under
+`Contents/Resources/Licenses/OpenMonoNerd/`.
 
 ## swift-toml
 

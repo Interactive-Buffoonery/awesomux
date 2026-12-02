@@ -181,7 +181,6 @@ required_bundle_paths=(
   "Contents/Resources/AppIcon.icns"
   "Contents/Resources/Assets.car"
   "Contents/Resources/AgentIntegrations"
-  "Contents/Resources/Fonts/HackNerdFontMono"
   "Contents/Resources/Licenses/Ghostty/LICENSE"
   "Contents/Resources/Licenses/iTerm2ColorSchemes/LICENSE"
   "Contents/Resources/ghostty/shell-integration"
@@ -262,6 +261,24 @@ ln -s /Applications "$DMG_SOURCE_DIR/Applications"
 APP_BUNDLE="$DMG_SOURCE_DIR/awesoMux.app"
 APP_MACOS="$APP_BUNDLE/Contents/MacOS"
 INFO_PLIST="$APP_BUNDLE/Contents/Info.plist"
+
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :ATSApplicationFontsPath' "$INFO_PLIST")" != "Fonts" ]]; then
+  echo "error: staged bundle must register fonts from Contents/Resources/Fonts" >&2
+  exit 1
+fi
+for family in HackNerdFontMono OpenMonoNerd; do
+  for style in Regular Italic Bold BoldItalic; do
+    font="$family-$style.ttf"
+    if ! cmp -s "$ROOT_DIR/Resources/Fonts/$family/$font" "$APP_BUNDLE/Contents/Resources/Fonts/$font"; then
+      echo "error: staged font is missing or differs from source: $font" >&2
+      exit 1
+    fi
+  done
+done
+if ! diff -qr "$ROOT_DIR/Resources/Licenses/OpenMonoNerd" "$APP_BUNDLE/Contents/Resources/Licenses/OpenMonoNerd"; then
+  echo "error: staged OpenMono Nerd notices differ from the source notices" >&2
+  exit 1
+fi
 SPARKLE_FRAMEWORK="$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
 SPARKLE_AUTOUPDATE="$SPARKLE_FRAMEWORK/Versions/B/Autoupdate"
 SPARKLE_UPDATER="$SPARKLE_FRAMEWORK/Versions/B/Updater.app"

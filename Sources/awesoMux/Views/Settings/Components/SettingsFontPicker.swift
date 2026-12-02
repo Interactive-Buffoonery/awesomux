@@ -58,7 +58,7 @@ struct SettingsFontPickerMenu: View {
         // so a hand-edited selection that differs only in case is installed and
         // must not be labeled "(missing)".
         if let match = fonts.first(where: { $0.name.caseInsensitiveCompare(selection) == .orderedSame }) {
-            if match.name == TerminalAppearancePreferences.bundledMonoFont {
+            if match.name == TerminalAppearancePreferences.bundledMonoFont || match.name == "OpenMono Nerd" {
                 return String(
                     localized: "\(match.displayName) (Bundled)",
                     comment: "Font picker label suffix for the font family shipped inside the app bundle"
