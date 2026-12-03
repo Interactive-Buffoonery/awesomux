@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import tarfile
+import time
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -146,6 +147,20 @@ def extract_libxev(archive, destination):
             raise RuntimeError("Unsupported libxev archive entry: " + member.name)
 
 
+def fetch_libxev(zig, cache, attempts=3):
+    for attempt in range(1, attempts + 1):
+        try:
+            return subprocess.check_output(
+                [zig, "fetch", LIBXEV_URL], text=True, timeout=120,
+                env=dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(cache)),
+            ).strip()
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            if attempt == attempts:
+                raise
+            print(f"libxev fetch attempt {attempt} failed; retrying", flush=True)
+            time.sleep(15 * attempt)
+
+
 def inject_libxev(staging, zig):
     manifest = staging / "build.zig.zon"
     source = manifest.read_text()
@@ -157,10 +172,7 @@ def inject_libxev(staging, zig):
             or declaration.count(f'.hash = "{LIBXEV_HASH}"') != 1):
         raise RuntimeError("Ghostty libxev pin changed; review the kqueue patch")
     cache = staging / ".awesomux-libxev-cache"
-    package_hash = subprocess.check_output(
-        [zig, "fetch", LIBXEV_URL], text=True, timeout=120,
-        env=dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(cache)),
-    ).strip()
+    package_hash = fetch_libxev(zig, cache)
     if package_hash != LIBXEV_HASH:
         raise RuntimeError("Fetched libxev package hash differs from the Ghostty pin")
     # Zig 0.17 stores fetched packages as archives rather than unpacked trees.
