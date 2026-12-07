@@ -1,8 +1,8 @@
 # Audited against GhosttyKit ReleaseFast at vendor/ghostty pin below.
-# ghostty_pin=fb07af147429e51840db5b46f44d1df8b2b25364
+# ghostty_pin=2f48b039c139b8afac2677e46b6a2aab6e9d24d6
 # zig_version_series=0.17
-# archive_member_count=277
-# archive_members_sha256=f52ec83b0da3b43ad0ee55c9eb1a20dd8249d8aaf0e7c49de764c5ee61b0e5b8
+# archive_member_count=278
+# archive_members_sha256=ca05002b13b1c07bec8cc59099160d508f3482eddd5b732406a1b4ad24fede8e
 #
 # component<TAB>pinned source<TAB>representative archive member<TAB>Licenses-relative files (| separated)
 FreeType	2.13.2 / N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub	ftbase.o	FreeType/LICENSE.TXT|FreeType/FTL.TXT|FreeType/GPLv2.TXT
