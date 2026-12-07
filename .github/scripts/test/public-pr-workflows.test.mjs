@@ -32,3 +32,7 @@ test("all contributor workflows preserve the metadata-only trust boundary", () =
     assertMetadataOnly(name, workflow);
   }
 });
+
+test("PR metadata validation has no write permissions", () => {
+  assert.doesNotMatch(workflows.template, /^\s*[\w-]+:\s*write(?:-all)?\b/m);
+});
