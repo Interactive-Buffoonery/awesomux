@@ -14,9 +14,12 @@ The `Require fast CI` repository ruleset requires these stable check names:
   the pinned `swift:6.3.3-noble` container, independent of the runner's Swift.
 - `CodeQL interpreted complete` aggregates the automatic Actions CodeQL
   analysis.
-- `Validate PR metadata` validates the pull-request template and metadata from
-  trusted default-branch workflow code. Dependabot pull requests skip this
-  human-authored description check because GitHub owns their generated bodies.
+- `Validate PR metadata` uses a repository Actions policy scoped to
+  `.github/workflows/pr-template.yml` so `pull_request_target` can run trusted
+  workflow code with read-only permissions. It checks out the validator from
+  the default branch and reads the PR description and changed filenames. On
+  failure, the run summary lists the corrections. Dependabot pull requests skip
+  this check because GitHub owns their generated bodies.
 
 The fast guard job runs independent checks in parallel after setup. The
 formatter fixtures remain sequential because they modify the checkout and Git
