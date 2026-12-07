@@ -4,23 +4,30 @@ awesoMux vendors Ghostty as a pinned git submodule:
 
 - Path: `vendor/ghostty`
 - Upstream: `https://github.com/ghostty-org/ghostty.git`
-- Current pin: `fb07af147429e51840db5b46f44d1df8b2b25364` (untagged `origin/main`, post-`v1.4.0`)
+- Current pin: `2f48b039c139b8afac2677e46b6a2aab6e9d24d6` (untagged `origin/main`, post-`v1.4.0`)
 - License: MIT
 
-> This pin releases Core Foundation objects still queued when the macOS
-> release thread shuts down instead of leaking them. The rest of the update
-> covers musl, OpenGL and the `+ssh` CLI, which the embedded macOS library
-> does not use. The next upstream commit (`1d15433c6`, MSVC CRT linking)
-> makes the native XCFramework `zig build` segfault with Zig 0.17.1, so the
-> pin stops before it.
+> This pin skips a redundant frame on each key press, keeps `clear` and
+> Ghostty's clear-screen action from scrolling the screen into scrollback,
+> corrects color glyph blending, and applies the Kitty image storage limit
+> while chunks arrive. The archive gains one member, `utf8_count.o`, Ghostty's
+> own wrapper around simdutf. Its new themes have accented file names, so
+> `script/build_release.sh` stores resource names as NFD before signing.
 >
-> The previous pin (`c1f3a156af6df38f8cc4bc267ddfa9c619f46efd`) preserved
+> The previous pin (`fb07af147429e51840db5b46f44d1df8b2b25364`) released Core
+> Foundation objects still queued when the macOS release thread shuts down. It
+> stopped before upstream `1d15433c6` because two builds of `4344d66` crashed
+> in Zig 0.17.1 on one Mac at `-j2`. The crash was in Zig's build runner and
+> its cause is not known. This pin builds with Zig 0.17.1 at `-j1` on a
+> second Mac; the first Mac has not been retested.
+>
+> The pin before that (`c1f3a156af6df38f8cc4bc267ddfa9c619f46efd`) preserved
 > pending wraps in restored snapshots, kept soft wraps and prompt marks when
 > rows shift, and retained the last mouse cell across encoder syncs. It also
 > restricted which hyperlink schemes the HTML formatter emits and updated
 > surface-message delivery to use surface IDs.
 >
-> The pin before that (`f08437b7956abdefa0d6e0431c495303a7009069`) fixed stale
+> An earlier pin (`f08437b7956abdefa0d6e0431c495303a7009069`) fixed stale
 > prompts after resize, preserved restored page
 > capacity, cleared cloned padding rows correctly, and kept replaced Kitty
 > images alive until transmission ends. It also changed macOS copy-on-select
