@@ -290,6 +290,24 @@ for xpc_services in "$SPARKLE_FRAMEWORK/XPCServices" "$SPARKLE_FRAMEWORK/Version
   fi
 done
 
+# Finder stores accented names as NFD when the app is dragged out of the DMG,
+# which breaks a signature that sealed them as NFC. Ghostty's own script for
+# this (macos-nfd-filenames.sh) drops emoji from theme names.
+python3 -I - "$APP_BUNDLE/Contents/Resources" <<'PY'
+import os
+import sys
+import unicodedata
+
+for directory, subdirectories, files in os.walk(sys.argv[1], topdown=False):
+    for name in subdirectories + files:
+        decomposed = unicodedata.normalize("NFD", name)
+        if name != decomposed:
+            # APFS treats both spellings as one name, so rename via a third.
+            temporary = os.path.join(directory, ".nfd-rename")
+            os.rename(os.path.join(directory, name), temporary)
+            os.rename(temporary, os.path.join(directory, decomposed))
+PY
+
 # Strip stray extended attributes (quarantine, Finder metadata) before
 # signing so none ride into the notarized archive.
 xattr -cr "$APP_BUNDLE"

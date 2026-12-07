@@ -7,10 +7,12 @@ awesoMux vendors Ghostty as a pinned git submodule:
 - Current pin: `2f48b039c139b8afac2677e46b6a2aab6e9d24d6` (untagged `origin/main`, post-`v1.4.0`)
 - License: MIT
 
-> This pin skips a redundant frame on each key press, keeps `clear` and Cmd+K
-> from scrolling the screen into scrollback, corrects color glyph blending,
-> and applies the Kitty image storage limit while chunks arrive. The archive
-> gains one member, `utf8_count.o`, Ghostty's own wrapper around simdutf.
+> This pin skips a redundant frame on each key press, keeps `clear` and
+> Ghostty's clear-screen action from scrolling the screen into scrollback,
+> corrects color glyph blending, and applies the Kitty image storage limit
+> while chunks arrive. The archive gains one member, `utf8_count.o`, Ghostty's
+> own wrapper around simdutf. Its new themes have accented file names, so
+> `script/build_release.sh` stores resource names as NFD before signing.
 >
 > The previous pin (`fb07af147429e51840db5b46f44d1df8b2b25364`) released Core
 > Foundation objects still queued when the macOS release thread shuts down. It
