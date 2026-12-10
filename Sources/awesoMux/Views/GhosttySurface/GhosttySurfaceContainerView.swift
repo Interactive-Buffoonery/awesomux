@@ -29,11 +29,9 @@ enum GhosttySurfaceFocusReadiness {
 /// design, or it would steal focus mid-typing — so the new workspace comes up
 /// with a dead keyboard until you click into it (#285).
 ///
-/// Selection hands focus over directly instead (`SidebarView.selectSession`).
-/// Creation can't reuse that: the surface does not exist yet at call time, so
-/// there is nothing to make first responder. Vacating lets the surface's own
-/// reclaim do the work when it does exist, rather than adding a second
-/// focus-handoff mechanism that could disagree with the first.
+/// The surface does not exist yet at creation time. Vacating allows its
+/// mount-time reclaim to work; sidebar creation also hands focus over after
+/// the view update, since the native outline can retain focus after activation.
 ///
 /// Targets the window rather than `nil`: `makeFirstResponder(nil)` can be
 /// refused and the key-view loop can re-land focus inside the sidebar — same
