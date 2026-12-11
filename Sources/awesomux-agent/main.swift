@@ -5,6 +5,12 @@ import Foundation
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
+func emitLine(_ value: some Encodable) throws {
+    var data = try LocalAPIContract.encoder().encode(value)
+    data.append(10)
+    try FileHandle.standardOutput.write(contentsOf: data)
+}
+
 let response: LocalAPIResponse
 if arguments.count >= 5, arguments[0] == "--profile",
     let profile = AppRuntimeProfile(localAPIProfile: arguments[1]),
@@ -22,7 +28,7 @@ if arguments.count >= 5, arguments[0] == "--profile",
         var direction: String?
         var text: String?
         var key: String?
-        if operation.isLayout || operation.isPaneIO {
+        if operation.isLayout || operation.isPaneIO || operation == .watch {
             guard !arguments.count.isMultiple(of: 2) else { throw LocalAPIError.invalidRequest }
             var options: [String: String] = [:]
             for index in stride(from: 5, to: arguments.count, by: 2) {
@@ -82,9 +88,15 @@ if arguments.count >= 5, arguments[0] == "--profile",
             paneID: paneID, targetVersion: targetVersion, limit: limit, source: source, cursor: cursor,
             targetName: targetName, name: name, direction: direction, text: text, key: key
         )
-        if operation.isLayout || operation.isPaneIO { try request.validatePaneArguments(for: operation) }
+        if operation.isLayout || operation.isPaneIO || operation == .watch { try request.validatePaneArguments(for: operation) }
         do {
-            response = try LocalAPIClient.call(request)
+            if operation == .watch {
+                let result = try LocalAPIClient.watch(request, accepted: { try emitLine($0) }, receive: { try emitLine($0) })
+                if result.error == nil { exit(0) }
+                response = result
+            } else {
+                response = try LocalAPIClient.call(request)
+            }
         } catch {
             let apiError = error as? LocalAPIError
             response = LocalAPIResponse(
@@ -98,7 +110,5 @@ if arguments.count >= 5, arguments[0] == "--profile",
 } else {
     response = LocalAPIResponse(error: .invalidRequest)
 }
-let data = try LocalAPIContract.encoder().encode(response)
-FileHandle.standardOutput.write(data)
-FileHandle.standardOutput.write(Data([10]))
+try emitLine(response)
 exit(response.error == nil ? 0 : 1)

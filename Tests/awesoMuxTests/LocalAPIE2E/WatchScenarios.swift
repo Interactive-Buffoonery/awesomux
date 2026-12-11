@@ -1,0 +1,287 @@
+#if PANE_IO_E2E
+    import AppKit
+    import AwesoMuxConfig
+    import AwesoMuxCore
+    import AwesoMuxLocalAPI
+    import AwesoMuxLocalAPIAccess
+    import AwesoMuxTestSupport
+    import Darwin
+    @testable import awesoMux
+
+    extension LocalAPIE2E {
+        @MainActor static func runWatchScenarios(helper: String, artifact: URL) async throws {
+            let home = artifact.appendingPathComponent("home").resolvingSymlinksInPath()
+            let environment = ProcessInfo.processInfo.environment
+            let support = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+            )
+            let profile = AppRuntimeProfile.current
+            guard case .development(.some) = profile, Bundle.main.bundleURL.path.hasPrefix(artifact.path + "/"),
+                support.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
+                environment["HOME"] == home.path, environment["XDG_CONFIG_HOME"] == artifact.path,
+                environment["SHELL"] == "/bin/sh", AmxBackend.bundledExecutableURL() != nil
+            else {
+                throw E2EFailure(
+                    message: """
+                        Run script/local-api-e2e/watch.sh for an isolated home, daemon directory and pinned amx
+                        Bundle: \(Bundle.main.bundleURL.path); profile: \(profile.environmentValue)
+                        Support: \(support.path); expected home: \(home.path); HOME: \(environment["HOME"] ?? "missing")
+                        Config: \(environment["XDG_CONFIG_HOME"] ?? "missing"); artifact: \(artifact.path)
+                        Shell: \(environment["SHELL"] ?? "missing"); bundled amx: \(AmxBackend.bundledExecutableURL()?.path ?? "missing")
+                        """)
+            }
+            let daemonDirectory = profile.amxSocketDirectoryPath
+            guard mkdir(daemonDirectory, 0o700) == 0 else {
+                throw E2EFailure(message: "Could not reserve fresh daemon directory \(daemonDirectory)")
+            }
+            do {
+                try daemonDirectory.write(to: artifact.appendingPathComponent("daemon-directory"), atomically: true, encoding: .utf8)
+            } catch {
+                _ = rmdir(daemonDirectory)
+                throw error
+            }
+
+            let config = artifact.appendingPathComponent("ghostty")
+            try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+            try "command = /usr/bin/env \"HOME=\(home.path)\" ENV=/dev/null /bin/sh\nshell-integration = none\n".write(
+                to: config.appendingPathComponent("config.ghostty"), atomically: true, encoding: .utf8
+            )
+            _ = NSApplication.shared
+            let runtime = GhosttyRuntime()
+            guard runtime.isReady else { throw E2EFailure(message: "Ghostty runtime did not initialize") }
+            let front = TerminalSession(title: "Front", workingDirectory: artifact.path)
+            let pane = TerminalPane(title: "Worker", isTitleUserEdited: true, workingDirectory: artifact.path, executionPlan: .local)
+            let remote = TerminalPane(
+                title: "Remote", isTitleUserEdited: true, workingDirectory: artifact.path,
+                executionPlan: .ssh(SSHExecution(target: RemoteTarget(parsing: "watch.invalid")!))
+            )
+            let back = TerminalSession(
+                title: "Back", workingDirectory: artifact.path,
+                layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(pane), second: .pane(remote)))
+            )
+            let store = SessionStore(groups: [SessionGroup(name: "Watch E2E", sessions: [front, back])])
+            store.selectedSessionID = front.id
+            let access = LocalAPIAccessStore(
+                profile: profile.environmentValue, supportDirectoryURL: try fixtureSupportDirectory(profile.environmentValue)
+            )
+            defer { access.relinquishAuthority() }
+            let observer = try access.registerAgent(name: "Observer", scope: .workspace(back.id))
+            let controller = try access.registerAgent(name: "Controller", level: .control, scope: .workspace(back.id))
+            let service = try LocalAPIService(
+                store: store, runtime: runtime, accessStore: access,
+                raiseWindow: { assertionFailure("watch raised the window") }, evictFloatingSlot: { _ in },
+                profile: profile
+            )
+            defer { service.stop() }
+            try access.setGloballyEnabled(true)
+
+            let name = ["--name", "Worker"]
+            let id = ["--pane", pane.id.uuidString]
+            var children: [Process] = []
+            func cleanup() async {
+                for child in children where child.isRunning { child.terminate() }
+                for child in children where child.isRunning { try? await child.waitUntilExitEventually(deadline: .seconds(2)) }
+                runtime.discardAllSurfaces()
+                _ = await AmxBackend.killSession(pane.terminalSessionID)
+            }
+
+            func check(_ condition: Bool, _ label: String) throws {
+                guard condition else { throw E2EFailure(message: label) }
+                print("PASS: \(label)")
+            }
+
+            func call(_ operation: LocalAPIOperation, _ args: [String]) async throws -> LocalAPIResponse {
+                try await callHelper(
+                    helper: helper, profile: profile.environmentValue, name: controller.label, operation: operation, extra: args
+                )
+            }
+
+            func watch(_ label: String, grant: String, _ args: [String]) throws -> WatchChild {
+                let child = try WatchChild(
+                    helper: helper, profile: profile.environmentValue, grant: grant, args: args, artifact: artifact, label: label
+                )
+                children.append(child.process)
+                return child
+            }
+
+            func send(_ command: String) async throws {
+                let paste = try await call(.paste, id + ["--text", command])
+                let enter = try await call(.key, id + ["--key", "enter"])
+                guard paste.error == nil, enter.error == nil else {
+                    throw E2EFailure(message: "Control could not send the watch probe via the surface")
+                }
+            }
+
+            do {
+                let off = try watch("bridge-off", grant: controller.label, name)
+                try await off.expectError("command_bridge_required")
+                try check(runtime.cachedSurfaceView(for: pane.id) == nil, "Bridge-off watch does not start a shell")
+
+                runtime.configureCommandBridgeEnabledProvider { true }
+                let noSurface = try watch("no-surface", grant: observer.label, name)
+                try await noSurface.expectError("unavailable")
+                let ssh = try watch("ssh", grant: controller.label, ["--pane", remote.id.uuidString])
+                try await ssh.expectError("unsupported_target")
+                try check(
+                    runtime.cachedSurfaceView(for: pane.id) == nil && runtime.cachedSurfaceView(for: remote.id) == nil,
+                    "Observe and SSH watch leave unmounted panes untouched"
+                )
+                let outOfScope = try watch("out-of-scope", grant: observer.label, ["--pane", front.activePaneID.uuidString])
+                try await outOfScope.expectError("not_found")
+
+                let bootstrap = try watch("bootstrap", grant: controller.label, name)
+                try await bootstrap.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                let live = try await call(.list, [])
+                guard let target = live.panes?.first(where: { $0.paneID == pane.id }) else {
+                    throw E2EFailure(message: "Watch target missing from list")
+                }
+                try check(
+                    bootstrap.pane() == target && runtime.cachedSurfaceView(for: pane.id)?.window == nil
+                        && store.selectedSessionID == front.id && store.session(id: front.id)?.activePaneID == front.activePaneID,
+                    "Control watch hydrates a bridged surface headlessly and returns its exact identity"
+                )
+                let pin = id + ["--target-version", target.targetVersion.uuidString]
+                try await send("printf 'FIXTURE_%s:%s\\n' \"$SHELL\" \"$HOME\"")
+                let isolatedShell = Data("FIXTURE_/bin/sh:\(home.path)".utf8)
+                try await bootstrap.wait { WatchChild.bytes("output", in: $0).range(of: isolatedShell) != nil }
+                try await send("printf 'SNAPSHOT_%s\\n' MARKER")
+                try await bootstrap.wait { WatchChild.bytes("output", in: $0).range(of: Data("SNAPSHOT_MARKER".utf8)) != nil }
+                bootstrap.process.terminate()
+                try await bootstrap.process.waitUntilExitEventually(deadline: .seconds(2))
+
+                let stale = try watch("stale", grant: observer.label, id + ["--target-version", UUID().uuidString])
+                try await stale.expectError("stale_target")
+
+                let streams = try (0..<4).map { try watch("stream-\($0)", grant: observer.label, $0 == 0 ? name : pin) }
+                for stream in streams {
+                    try await stream.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                }
+                let extra = try watch("busy", grant: controller.label, pin)
+                try await extra.expectError("endpoint_busy")
+                let ordinary = try await call(.list, [])
+                try check(ordinary.panes?.contains(target) == true, "Full watch capacity leaves one-shot requests available")
+                try check(
+                    streams[0].snapshot().range(of: Data("SNAPSHOT_MARKER".utf8)) != nil,
+                    "Observe starts with the zmx snapshot"
+                )
+
+                try await Task.sleep(for: .milliseconds(5250))
+                try await send("printf 'LIVE_%s\\377\\000\\033[0m\\n' BYTES")
+                let bytes = Data("LIVE_BYTES".utf8) + Data([255, 0, 27, 91, 48, 109])
+                try await streams[0].wait { WatchChild.bytes("output", in: $0).range(of: bytes) != nil }
+                try check(streams[0].pane() == target, "Watch sends binary-safe live output past the one-shot deadline")
+
+                streams[0].process.terminate()
+                try await streams[0].process.waitUntilExitEventually(deadline: .seconds(2))
+                let replacement = try watch("recovered-slot", grant: controller.label, pin)
+                try await replacement.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                try check(replacement.process.isRunning, "An idle disconnect releases watch capacity")
+
+                let slow = streams[1]
+                guard slow.process.suspend() else { throw E2EFailure(message: "Could not pause the slow watch helper") }
+                do {
+                    defer { _ = slow.process.resume() }
+                    try await send("/usr/bin/yes line | /usr/bin/head -c 262144; /bin/sleep 2; printf 'FLOOD_%s\\n' DONE")
+                    try await replacement.wait { WatchChild.bytes("output", in: $0).range(of: Data("FLOOD_DONE".utf8)) != nil }
+                }
+                try await slow.expectError("transport_failure")
+                try check(replacement.process.isRunning, "A stalled watch drops while a draining watch receives later output")
+
+                try await send("printf 'IDLE_%s\\n' READY; /bin/sleep 20")
+                for stream in [replacement] + streams.dropFirst(2) {
+                    try await stream.wait { WatchChild.bytes("output", in: $0).range(of: Data("IDLE_READY".utf8)) != nil }
+                }
+                try access.updateAgentGrant(connectionID: observer.id, level: .observe, scope: .workspace(front.id))
+                for stream in streams.dropFirst(2) { try await stream.expectError("transport_failure") }
+                try check(replacement.process.isRunning, "An idle scope change cuts only that agent's watches")
+                let revoked = try access.registerAgent(name: "Revoked", scope: .workspace(back.id))
+                let revokedStream = try watch("revoked", grant: revoked.label, pin)
+                try await revokedStream.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                try access.revoke(connectionID: revoked.id)
+                try await revokedStream.expectError("transport_failure")
+                try check(replacement.process.isRunning, "Revoking an agent cuts its live watch")
+
+                guard store.movePaneToNewWorkspace(id: pane.id, in: back.id) != nil,
+                    let moved = store.sessionIDContainingPane(pane.id), moved != back.id,
+                    store.returnPaneToSourceWorkspace(sessionID: moved)
+                else { throw E2EFailure(message: "Could not move the watched pane away and back") }
+                try await replacement.expectError("transport_failure")
+                let latest = try await call(.list, [])
+                guard let movedTarget = latest.panes?.first(where: { $0.paneID == pane.id }) else {
+                    throw E2EFailure(message: "Moved pane missing from list")
+                }
+                try check(movedTarget.targetVersion != target.targetVersion, "An idle watch ends when a pane moves away and back")
+
+                let global = try watch("global-off", grant: controller.label, id)
+                try await global.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                try access.setGloballyEnabled(false)
+                try await global.expectError("transport_failure")
+                let stopped = try await call(.list, [])
+                try check(stopped.error == .appUnavailable, "Global off cuts an idle watch and removes the socket")
+                await cleanup()
+            } catch {
+                await cleanup()
+                throw error
+            }
+        }
+    }
+
+    @MainActor private struct WatchChild {
+        let process: Process
+        let output: URL
+
+        init(helper: String, profile: String, grant: String, args: [String], artifact: URL, label: String) throws {
+            output = artifact.appendingPathComponent(label + ".ndjson")
+            try Data().write(to: output)
+            let file = try FileHandle(forWritingTo: output)
+            defer { try? file.close() }
+            process = Process()
+            process.executableURL = URL(fileURLWithPath: helper)
+            process.arguments = ["--profile", profile, "--agent", grant, "watch"] + args
+            process.standardOutput = file
+            try process.run()
+        }
+
+        private func frames() -> [[String: Any]] {
+            guard let data = try? Data(contentsOf: output) else { return [] }
+            return data.split(separator: 10).compactMap { (try? JSONSerialization.jsonObject(with: Data($0))) as? [String: Any] }
+        }
+
+        func pane() -> LocalAPIPane? {
+            guard let pane = frames().first?["pane"], let data = try? JSONSerialization.data(withJSONObject: pane) else { return nil }
+            return try? LocalAPIContract.decoder().decode(LocalAPIPane.self, from: data)
+        }
+
+        func snapshot() -> Data { Self.bytes("snapshot", in: frames()) }
+
+        static func bytes(_ type: String, in frames: [[String: Any]]) -> Data {
+            frames.reduce(into: Data()) { result, frame in
+                if frame["type"] as? String == type, let data = frame["data"] as? String, let decoded = Data(base64Encoded: data) {
+                    result.append(decoded)
+                }
+            }
+        }
+
+        func wait(until check: ([[String: Any]]) -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(6))
+            repeat {
+                if check(frames()) { return }
+                guard process.isRunning else { break }
+                try await Task.sleep(for: .milliseconds(25))
+            } while ContinuousClock.now < deadline
+            throw E2EFailure(message: "Expected stream frame in \(output.lastPathComponent)")
+        }
+
+        func expectError(_ error: String) async throws {
+            do {
+                try await process.waitUntilExitEventually(deadline: .seconds(2))
+            } catch let waitError {
+                throw E2EFailure(message: "Expected \(error) in \(output.lastPathComponent), but the helper did not exit: \(waitError)")
+            }
+            let actual = frames().last?["error"] as? String
+            guard process.terminationStatus == 1, actual == error else {
+                throw E2EFailure(message: "Expected \(error) in \(output.lastPathComponent), got \(actual ?? "no error")")
+            }
+        }
+    }
+#endif

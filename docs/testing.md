@@ -79,3 +79,8 @@ mkdir -p "$artifacts/home/Library/Application Support"
 HOME="$artifacts/home" CFFIXED_USER_HOME="$artifacts/home" XDG_CONFIG_HOME="$artifacts" \
   .build/debug/local-api-e2e --pane-io .build/debug/awesomux-agent "$artifacts"
 ```
+
+Use `./script/local-api-e2e/watch.sh` to exercise the bundled helper, the
+app's Local API service, a native Ghostty surface and the pinned zmx daemon
+together. The script uses a fresh home, API profile and daemon directory.
+Its output identifies the directory containing the captured JSON lines.

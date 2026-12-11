@@ -53,6 +53,7 @@ final class LocalAPIService {
     private var server: LocalAPIServer?
     let instanceID = UUID()
     private let capture: LocalAPIServer.Capture
+    private let prepareWatch: LocalAPIServer.PrepareWatch
     private let profileValue: String
     private static let logger = Logger(subsystem: "com.interactivebuffoonery.awesomux", category: "LocalAPI")
 
@@ -197,6 +198,12 @@ final class LocalAPIService {
         }
         self.profileValue = profileValue
         self.capture = capture
+        self.prepareWatch = { [weak store, weak runtime] request, lease, deadline in
+            guard let store, let runtime else { throw LocalAPIError.appUnavailable }
+            return try await Self.prepareWatch(
+                request, lease: lease, authorization: authority.provider, store: store, runtime: runtime, deadline: deadline
+            )
+        }
         store.bindLocalAPIInstance(instanceID)
         try setOutsideAppAccess(accessStore.state.globallyEnabled, accessStore: accessStore)
         accessStore.setGlobalAccessHandler { [weak self, weak accessStore] enabled in
@@ -209,7 +216,7 @@ final class LocalAPIService {
         if enabled {
             let server = try LocalAPIServer(
                 profile: profileValue, instanceID: instanceID,
-                authorization: accessStore.runtimeAuthority.provider, capture: capture
+                authorization: accessStore.runtimeAuthority.provider, prepareWatch: prepareWatch, capture: capture
             )
             self.server = server
             accessStore.setInvalidationHandler { [weak server] connectionID in

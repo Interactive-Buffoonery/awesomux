@@ -6,6 +6,7 @@ public enum LocalAPIContract {
     public static let maximumResponseBytes = 256 * 1024
     public static let timeout: TimeInterval = 5
     public static let maximumClients = 8
+    public static let maximumWatches = 4
     public static let maximumContextBytes = 24 * 1024
     public static let maximumAttentionEvents = 512
     public static let maximumAttentionPageSize = 100
@@ -36,6 +37,7 @@ public enum LocalAPIOperation: String, Codable, CaseIterable, Sendable {
     case focus
     case close
     case read
+    case watch
     case paste
     case key
 
@@ -108,7 +110,7 @@ public struct LocalAPIRequest: Codable, Sendable {
             valid = paneID == nil && targetName == nil && targetVersion == nil && direction == nil
         case .split:
             valid = hasTarget && ["up", "down", "left", "right"].contains(direction ?? "")
-        case .focus, .close, .read, .paste, .key:
+        case .focus, .close, .read, .watch, .paste, .key:
             valid = hasTarget && name == nil && direction == nil
         default:
             valid = paneID == nil && targetName == nil && targetVersion == nil && name == nil && direction == nil
@@ -144,6 +146,9 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case duplicateName = "duplicate_name"
     case unsupportedTarget = "unsupported_target"
     case unavailable
+    case commandBridgeRequired = "command_bridge_required"
+    case watchUnsupported = "watch_unsupported"
+    case slowConsumer = "slow_consumer"
     case transportFailure = "transport_failure"
     case contextUnavailable = "context_unavailable"
     case noSessionIdentity = "no_session_identity"

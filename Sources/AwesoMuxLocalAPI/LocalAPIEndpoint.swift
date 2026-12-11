@@ -120,10 +120,14 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
     }
 
     func address() throws -> sockaddr_un {
+        try Self.address(path: socketPath)
+    }
+
+    static func address(path: String) throws -> sockaddr_un {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        let bytes = Array(socketPath.utf8CString)
+        let bytes = Array(path.utf8CString)
         guard bytes.count <= MemoryLayout.size(ofValue: address.sun_path) else { throw LocalAPIError.pathTooLong }
         withUnsafeMutableBytes(of: &address.sun_path) { buffer in
             buffer.copyBytes(from: bytes.map { UInt8(bitPattern: $0) })

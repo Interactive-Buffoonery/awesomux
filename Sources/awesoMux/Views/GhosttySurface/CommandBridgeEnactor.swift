@@ -68,7 +68,28 @@ final class CommandBridgeEnactor {
     var statusChannel: AmxStatusChannel?
     /// kqueue watcher feeding `handleStatusEvents`. Stopped (and niled) on
     /// surface disposal and on a session re-point.
-    var statusWatcher: AmxStatusFileWatcher?
+    var statusWatcher: AmxStatusFileWatcher? {
+        didSet {
+            if oldValue !== statusWatcher { finishDaemonAttachWaits() }
+        }
+    }
+    private var daemonAttachWaiters: [UUID: AsyncStream<Void>.Continuation] = [:]
+
+    /// The attach status is published after the ordinary surface joins zmx.
+    func waitForDaemonAttach() async {
+        guard respawnLedger.lastIncarnation == nil, statusWatcher?.isArmed == true else { return }
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        daemonAttachWaiters[id] = continuation
+        defer { daemonAttachWaiters[id] = nil }
+        var iterator = stream.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    private func finishDaemonAttachWaits() {
+        for waiter in daemonAttachWaiters.values { waiter.finish() }
+        daemonAttachWaiters.removeAll()
+    }
     /// True after the host view has been evicted from `GhosttyRuntime.surfaceViews`
     /// as the stale half of an in-place command-bridge heal. Late libghostty close
     /// callbacks can still target the retained userdata for the old native surface;
@@ -712,6 +733,7 @@ final class CommandBridgeEnactor {
                 if outcome != .reconnect {
                     scheduleBudgetRefill()
                 }
+                finishDaemonAttachWaits()
 
                 // Confirm a pending manual remote reconnect (INT-697). The
                 // `attached` event is the same recovery signal the heal path

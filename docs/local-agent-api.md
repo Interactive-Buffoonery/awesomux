@@ -16,7 +16,8 @@ the exact profile, and the registered name.
   --profile production --agent 'My agent' list
 ```
 
-The helper prints one JSON response and exits 0 on success or 1 on error.
+The helper prints one JSON response for each one-shot command and exits 0 on
+success or 1 on error. `watch` emits a stream of JSON lines.
 
 | Operation | Arguments |
 | --- | --- |
@@ -29,7 +30,7 @@ The helper prints one JSON response and exits 0 on success or 1 on error.
 | `create` | Optional `--name <new title>` |
 | `split` | `--direction up\|down\|left\|right`, a target, and optional `--target-version <UUID>`. To pin the new pane, use `--name <new title>` with a pane ID target or `--new-name <new title>` with a name target. |
 | `focus`, `close` | A target and optional `--target-version <UUID>` |
-| `read` | A target and optional `--target-version <UUID>` |
+| `read`, `watch` | A target and optional `--target-version <UUID>` |
 | `paste` | `--text <text>`, a target, and optional `--target-version <UUID>` |
 | `key` | `--key <key>`, a target, and optional `--target-version <UUID>` |
 
@@ -59,6 +60,60 @@ bracketed paste, a newline in pasted text arrives as Enter and can run a command
 These commands target local panes through Ghostty. Control can start a surface
 without selecting its pane or raising the window. Observe gets `unavailable`
 when a pane has no surface, and SSH panes return `unsupported_target`.
+
+## Watch terminal output
+
+```sh
+"/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
+  --profile production --agent 'My agent' watch --name 'Worker'
+```
+
+Observe and Control can watch local panes in their granted workspace scope.
+Inside a pane, use `--profile "$AWESOMUX_PROFILE"` and `--pane "$AWESOMUX_PANE_ID"`
+to target that pane.
+Watch requires a pane using the command bridge (**Keep terminal sessions
+running in the background**). A pane without the bridge returns
+`command_bridge_required` before the app can start a shell. SSH panes return
+`unsupported_target`. Observe gets `unavailable` if the pane has no live
+surface. Control can start the bridged surface without selecting a pane or
+raising the window.
+
+The first line is the usual JSON response. A successful response includes the
+pane ID, workspace ID and target version under `pane`. The handshake takes at
+most five seconds. Up to four watches, including watch handshakes, can run
+alongside the eight one-shot request slots. An additional watch returns
+`endpoint_busy`. An old daemon without typed Watch support returns
+`watch_unsupported`.
+
+After success, each line has one of these values in the `type` field.
+
+| Type | Payload |
+| --- | --- |
+| `grid` | `rows` and `columns` from zmx. The first grid precedes the snapshot and later grids can arrive between output frames. |
+| `snapshot` | Base64 `data` from the daemon's retained screen and scrollback, split into chunks of up to 16 KiB before encoding. |
+| `snapshot_end` | Marks the end of the initial snapshot. |
+| `output` | Base64 `data` containing subsequent PTY bytes in order. |
+| `end` | The daemon reported that the session ended. The helper exits 0. |
+
+Concatenate decoded snapshot chunks in order before applying live output.
+Snapshot bytes reconstruct terminal state and can include control sequences.
+The stream can also carry non-UTF-8 bytes, including NUL. Treat these bytes as
+untrusted terminal data and disable host effects if rendering them. Each
+connection starts with a fresh snapshot, with no resume token or replay of
+missed output.
+
+A watch can stay open while idle. A grant change, revocation, global off,
+target move, replacement or close can cut the stream at any point. If a
+client stalls a write, the app drops its watch attachment. The helper emits
+an error line with `transport_failure` and exits 1 when the connection closes
+without an `end` frame. Discard an incomplete snapshot. To cancel, terminate
+the helper or close the socket.
+
+The current zmx pin supports typed Watch attachments without a daemon key.
+The app enforces its grants on this socket, including for Control watchers.
+Same-user processes can still use the existing direct zmx paths. The daemon
+watch key and direct automation restrictions in
+[ADR-0043](adr/0043-opt-in-agent-control.md) require the later zmx pin update.
 
 ## Credentials and grants
 
@@ -112,7 +167,10 @@ retained history returns an empty page with
 from the returned cursor.
 
 One same-user socket connection carries one request and one response, each
-framed as a four-byte big-endian length followed by UTF-8 JSON. The request
+framed as a four-byte big-endian length followed by UTF-8 JSON. A successful
+`watch` response is followed by stream frames in the same length-prefixed
+format. The helper turns each complete frame into one JSON line on stdout.
+Clients send no further bytes after their request. The request
 limit is 8 KiB and the response limit is 256 KiB. The owner-only endpoint
 directory is `/private/tmp/awesomux-api-<euid>-<profile SHA-256 prefix>`. The
 socket is mode `0600` and both peers check the effective user ID.

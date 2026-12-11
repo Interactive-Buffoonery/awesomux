@@ -39,6 +39,24 @@ struct LocalAPIE2E {
             FileHandle.standardOutput.write(try JSONEncoder().encode(seed.snapshot()))
             return
         }
+        if args.count == 3, args[0] == "--watch" {
+            #if PANE_IO_E2E
+                let artifact = URL(fileURLWithPath: args[2], isDirectory: true).standardizedFileURL
+                do {
+                    try await SessionPersistence.withTemporarySupportDirectoryAsync(artifact.appendingPathComponent("support")) {
+                        try await runWatchScenarios(helper: args[1], artifact: artifact)
+                    }
+                    return
+                } catch {
+                    let message = (error as? E2EFailure)?.message ?? String(describing: error)
+                    FileHandle.standardError.write(Data("Watch failed. \(message)\n".utf8))
+                    exit(EX_SOFTWARE)
+                }
+            #else
+                FileHandle.standardError.write(Data("Rebuild local-api-e2e in Debug with AWESOMUX_PANE_IO_E2E=1 to run --watch.\n".utf8))
+                exit(EX_UNAVAILABLE)
+            #endif
+        }
         if args.count == 3, args[0] == "--pane-io" {
             #if PANE_IO_E2E
                 guard #available(macOS 26.0, *) else {
