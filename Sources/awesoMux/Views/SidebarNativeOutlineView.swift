@@ -517,9 +517,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
                 return (nil, target)
             }
             if let proposed, proposed.isGroup {
-                let count = workspaceCount(in: proposed)
-                let onHeader = outline.isItemExpanded(proposed) ? 0 : count
-                return (proposed, index < 0 ? onHeader : min(index, count))
+                return (proposed, min(max(index, 0), workspaceCount(in: proposed)))
             }
             if let proposed, let group = outline.parent(forItem: proposed) as? Node,
                 let child = group.children.firstIndex(where: { $0 === proposed })
@@ -544,6 +542,17 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
             _ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
         ) -> NSDragOperation {
             guard let (parent, child) = destination(outlineView, info: info, item: item, index: index) else { return [] }
+            // AppKit can propose a gap in the previous group at the edge of a collapsed header.
+            // Target the header itself so opening a child gap doesn't shift it under the pointer.
+            if parent != nil {
+                let row = outlineView.row(at: outlineView.convert(info.draggingLocation, from: nil))
+                if row >= 0, let header = outlineView.item(atRow: row) as? Node, header.isGroup,
+                    !outlineView.isItemExpanded(header)
+                {
+                    outlineView.setDropItem(header, dropChildIndex: -1)
+                    return .move
+                }
+            }
             outlineView.setDropItem(parent, dropChildIndex: child)
             return .move
         }
@@ -560,8 +569,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
                 guard let parent, case let .group(groupID) = parent.key else { return false }
                 let from = parent.children.firstIndex(where: { $0.key == key })
                 let target = from.map { $0 < child ? child - 1 : child } ?? child
-                if target == from { return true }
-                latest.moveWorkspace(id, groupID, target)
+                if target != from { latest.moveWorkspace(id, groupID, target) }
                 latest.collapse(groupID, false)
             case .newWorkspace: return false
             }
