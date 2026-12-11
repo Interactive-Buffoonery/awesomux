@@ -143,6 +143,11 @@ self_check() {
         swift-testing no-plan-files unlinked-docs unit-suite-budget) rule
     fixture="$(mktemp -d "${TMPDIR:-/tmp}/check_agent_policy.XXXXXX")"
     trap 'rm -rf "$fixture"' EXIT
+    # Git hooks and rebase --exec can pass the caller's index into the fixture.
+    local git_var
+    while IFS= read -r git_var; do
+        unset "$git_var"
+    done < <(git rev-parse --local-env-vars)
     cd "$fixture"
     git init -q
     mkdir -p Sources/awesoMux/Services Sources/awesoMux/Views/Markdown Sources/AwesoMuxCore/Markdown \
