@@ -26,4 +26,25 @@ export AWESOMUX_GHOSTTY_REQUIRE_PIN_MATCH="${AWESOMUX_GHOSTTY_REQUIRE_PIN_MATCH:
 "$ROOT_DIR/script/ensure_ghostty_artifacts.sh"
 "$ROOT_DIR/script/check_ghostty_third_party_licenses.sh"
 cd "$ROOT_DIR"
-exec swift test "$@"
+
+# A --filter that matches nothing exits 0, so a renamed test silently stops
+# running.
+filtered=false
+for argument in "$@"; do
+    [[ "$argument" == --filter || "$argument" == --filter=* ]] && filtered=true
+done
+if [[ "$filtered" != true ]]; then
+    exec swift test "$@"
+fi
+
+log="$(mktemp "${TMPDIR:-/tmp}/awesomux-swift-test.XXXXXX")"
+trap 'rm -f "$log"' EXIT
+status=0
+swift test "$@" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
+if ((status != 0)); then
+    exit "$status"
+fi
+if ! grep -qE 'Test run with [1-9][0-9]* tests?|Executed [1-9][0-9]* tests?' "$log"; then
+    echo "swift-test.sh: --filter matched 0 tests." >&2
+    exit 1
+fi

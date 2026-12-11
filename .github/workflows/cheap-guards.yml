@@ -48,6 +48,9 @@ jobs:
           - name: Plural localization guards
             run: ./script/check_plural_guards.sh
 
+          - name: Agent policy guards
+            run: ./script/check_agent_policy.sh --self-check && ./script/check_agent_policy.sh
+
           - name: AppleScript smoke targeting
             run: ./script/check_applescript_targets.sh
 
