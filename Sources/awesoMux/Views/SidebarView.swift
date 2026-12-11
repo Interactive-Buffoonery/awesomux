@@ -1201,6 +1201,22 @@ struct SidebarView: View {
     private func createSession(_ create: () -> Void) {
         create()
         NewWorkspaceFocusHandoff.vacateFirstResponder(in: NSApp.keyWindow)
+        guard let session = sessionStore.selectedSession else { return }
+        // The native outline can retain focus after its creation action returns.
+        // Hand off after the new surface mounts, just as workspace selection does.
+        let sessionID = session.id
+        let paneID = session.activePaneID
+        DispatchQueue.main.async {
+            guard
+                PaneFocusCommandHandler.canRequestTerminalFocus(
+                    sessionID: sessionID, paneID: paneID, sessionStore: sessionStore
+                ),
+                let surface = ghosttyRuntime.cachedSurfaceView(for: paneID),
+                let window = surface.window,
+                window.isKeyWindow, window.attachedSheet == nil
+            else { return }
+            window.makeFirstResponder(surface)
+        }
     }
 
     private func addWorkspaceInCurrentContext() {
