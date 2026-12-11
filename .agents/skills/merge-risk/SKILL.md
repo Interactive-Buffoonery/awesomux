@@ -33,7 +33,7 @@ Harnesses are under `script/`.
 | `SessionSnapshot`, `SessionPersistence`, settings, access and install stores | Older builds refuse newer files | Quit and relaunch on a real snapshot | Newer files stay on disk for older builds to read |
 | `vendor/ghostty`, `native/`, `prepare_ghostty_source.py` | Panes stall, garble, or crash | `terminal-lifecycle-e2e/run.py`, the features the pin changes | Nothing saved; intermittent stalls are hard to attribute |
 | `AwesoMuxBridge*`, `RemoteHelperInstaller`, SSH commands | Wrong command or file on a host | `ssh-terminal-e2e/run.py`, `verify-remote-markdown-transport.py`, `test-remote-browser-e2e.sh` | Helpers and `~/.terminfo` stay on hosts |
-| `AwesoMuxLocalAPI*`, `Companion*`, permissions | Wider access to terminals | `run_companion_pairing_e2e.sh`, `local-api-e2e/`, `local-permission-e2e/` | Grants persist; phones ship separately, so keep wire changes additive |
+| `AwesoMuxLocalAPI*`, permissions | Wider access to terminals | `local-api-e2e/`, `local-permission-e2e/` | Saved grants persist across app versions |
 | `AwesoMuxAgentHook*`, `Resources/AgentIntegrations` | Provider config changed; wrong pane status | `agent-plugin-config-home-e2e/run.py`, `codex-shared-server-e2e/run.py` | Installed plugins stay; keep legacy identities |
 | `release.yml`, `build_release.sh`, `UpdateController`, entitlements, keys, workflows | Installs stop updating | Dispatch to a draft; ADR-0019 checks | Key loss needs a manual reinstall |
 | Menus, shortcuts, focus, confirmations, accessibility | Lost command, input in the wrong pane, or unsafe close | `menu-e2e/run.py`, `terminal-lifecycle-e2e/run.py`, a native check; screenshots do not prove input routing or speech | Nothing |

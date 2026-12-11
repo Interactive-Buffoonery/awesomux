@@ -13,15 +13,10 @@ struct E2EFailure: Error { let message: String }
 struct LocalAPIE2E {
     @MainActor static func main() async throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        if args.count == 2, args[0] == "--while-away-only" {
-            try runWhileAwayScenarios(artifact: URL(fileURLWithPath: args[1], isDirectory: true))
-            return
-        }
         if args.count == 2, args[0] == "--command-attention-only" {
             let artifact = URL(fileURLWithPath: args[1], isDirectory: true)
             try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
             _ = try await runCommandAttentionScenarios(artifact: artifact)
-            try runWhileAwayScenarios(artifact: artifact)
             return
         }
         if args.count == 2, args[0] == "--crash-host" {
@@ -627,6 +622,22 @@ struct LocalAPIE2E {
         restartedStore.relinquishAuthority()
         let accessFile = accessDirectory.appending(path: "access.json")
         let currentData = try Data(contentsOf: accessFile)
+        guard var mixed = try JSONSerialization.jsonObject(with: currentData) as? [String: Any],
+            var mixedRows = mixed["connections"] as? [[String: Any]], var phone = mixedRows.first
+        else { throw E2EFailure(message: "Could not prepare mixed access state fixture") }
+        phone["id"] = UUID().uuidString
+        phone["kind"] = "companion"
+        phone["companion"] = ["port": 12345]
+        mixedRows.insert(phone, at: 0)
+        mixed["connections"] = mixedRows
+        try JSONSerialization.data(withJSONObject: mixed).write(to: accessFile)
+        let mixedStore = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
+        try check(
+            mixedStore.loadFailure == nil
+                && mixedStore.state == (try LocalAPIContract.decoder().decode(LocalAPIAccessState.self, from: currentData)),
+            "retired phone pairings drop on load and agent grants survive"
+        )
+        mixedStore.relinquishAuthority()
         guard var legacy = try JSONSerialization.jsonObject(with: currentData) as? [String: Any],
             var legacyConnections = legacy["connections"] as? [[String: Any]]
         else { throw E2EFailure(message: "Could not prepare legacy access state fixture") }

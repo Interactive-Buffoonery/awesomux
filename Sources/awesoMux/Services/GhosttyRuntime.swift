@@ -560,10 +560,6 @@ final class GhosttyRuntime {
         }
     }
 
-    func companionLastOutputLine(paneID: UUID) -> String? {
-        surfaceViews[paneID]?.companionLastOutputLine()
-    }
-
     func localAPIHistory(paneID: UUID, limit: Int) async throws -> String {
         guard let view = surfaceViews[paneID], let surface = view.surface else { throw LocalAPIError.contextUnavailable }
         let address = UInt(bitPattern: surface)
@@ -585,19 +581,6 @@ final class GhosttyRuntime {
         case .tooLarge, .recent: throw LocalAPIError.contextTooLarge
         case .busy, .failed: throw LocalAPIError.contextUnavailable
         }
-    }
-
-    func companionAlertIsSuppressed(paneID: UUID) -> Bool {
-        guard NSApp.isActive, !NSApp.isHidden,
-            let session = CGSessionCopyCurrentDictionary() as? [String: Any],
-            session[kCGSessionOnConsoleKey as String] as? Bool == true,
-            session["CGSSessionScreenIsLocked"] as? Bool != true,
-            let view = surfaceViews[paneID], view.hasNativeSurface,
-            !view.isHiddenOrHasHiddenAncestor, !view.visibleRect.isEmpty,
-            let window = view.window, window.isVisible, !window.isMiniaturized,
-            view.windowIsVisible, view.terminalIsFocused
-        else { return false }
-        return true
     }
 
     func localAPIProcessSources() -> [UUID: LocalAPIProcessSource] {

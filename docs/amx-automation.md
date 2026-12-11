@@ -268,7 +268,7 @@ user's zmx domain instead, outside this local single-user domain entirely.
   `ZMX_DIR` grows. Bare UUIDs (36 bytes) always fit awesoMux's dirs — keep
   custom socket dirs short.
 - **Remote-owned pane** (`PersistenceOwner.remoteZmx`) — a local amx carrier
-  supports `send`/`history` and Companion Watch/Input while persistence remains
+  supports `send`/`history` while persistence remains
   remote. Direct-SSH fallback has no local socket. Neither path has the agent
   status side channel or path-bar `amx cwd` polling.
 

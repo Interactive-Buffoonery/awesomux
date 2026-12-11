@@ -1,15 +1,14 @@
-import AwesoMuxCompanionProtocol
 import Foundation
 
 public enum LocalAPIContract {
-    public static let version = CompanionProtocol.version
-    public static let maximumRequestBytes = CompanionProtocol.maximumRequestBytes
-    public static let maximumResponseBytes = CompanionProtocol.maximumResponseBytes
+    public static let version = 1
+    public static let maximumRequestBytes = 8 * 1024
+    public static let maximumResponseBytes = 256 * 1024
     public static let timeout: TimeInterval = 5
     public static let maximumClients = 8
     public static let maximumContextBytes = 24 * 1024
     public static let maximumAttentionEvents = 512
-    public static let maximumAttentionPageSize = CompanionProtocol.maximumAttentionPageSize
+    public static let maximumAttentionPageSize = 100
 
     public static func encoder() -> JSONEncoder {
         let encoder = JSONEncoder()
@@ -46,7 +45,6 @@ public struct LocalAPIRequest: Codable, Sendable {
     public let source: LocalAPIContextSource?
     public let cursor: String?
     public let includeCommandEvents: Bool?
-    public let terminalPreviewAllowed: Bool?
 
     public init(
         profile: String,
@@ -69,7 +67,6 @@ public struct LocalAPIRequest: Codable, Sendable {
         self.source = source
         self.cursor = cursor
         self.includeCommandEvents = includeCommandEvents
-        terminalPreviewAllowed = nil
     }
 }
 
@@ -89,13 +86,7 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case responseTooLarge = "response_too_large"
     case timeout
     case cancelled
-    case invalidTitle = "invalid_title"
-    case nonterminalTarget = "nonterminal_target"
     case staleTarget = "stale_target"
-    case paneExited = "pane_exited"
-    case paneDisconnected = "pane_disconnected"
-    case terminalUnavailable = "terminal_unavailable"
-    case remoteWorkspaceUnsupported = "remote_workspace_unsupported"
     case transportFailure = "transport_failure"
     case contextUnavailable = "context_unavailable"
     case noSessionIdentity = "no_session_identity"

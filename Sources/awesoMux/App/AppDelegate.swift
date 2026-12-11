@@ -15,7 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         category: "lifecycle"
     )
     private var localAPIService: LocalAPIService?
-    private var companionPairingCoordinator: CompanionPairingCoordinator?
     var sessionStore: SessionStore?
     private var appSettingsStore: AppSettingsStore?
     private var ghosttyRuntime: GhosttyRuntime?
@@ -891,7 +890,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ghosttyRuntime?.terminalBrowserBridge?.stop()
         ghosttyRuntime?.terminalBrowserBridge = nil
         localAPIService?.stop()
-        companionPairingCoordinator?.stop()
         windowOrderDiagnostics.stop()
         let riskySessionCount = (sessionStore?.sessionsAtRiskOnQuitCount ?? 0)
             + (floatingPanelController?.sessionsAtRiskOnQuit.count ?? 0)
@@ -1009,14 +1007,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func startLocalAPI(
         store: SessionStore,
         runtime: GhosttyRuntime,
-        accessStore: LocalAPIAccessStore,
-        companionPairingCoordinator: CompanionPairingCoordinator,
-        settings: AppSettingsStore
+        accessStore: LocalAPIAccessStore
     ) {
         guard localAPIService == nil else { return }
-        localAPIService = LocalAPIService.start(store: store, runtime: runtime, accessStore: accessStore, settings: settings)
-        self.companionPairingCoordinator = companionPairingCoordinator
-        if let localAPIService { companionPairingCoordinator.configure(service: localAPIService) }
+        localAPIService = LocalAPIService.start(store: store, runtime: runtime, accessStore: accessStore)
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

@@ -79,10 +79,6 @@ import PackageDescription
             .library(name: "DesignSystem", targets: ["DesignSystem"]),
         ],
         dependencies: [
-            .package(
-                url: "https://github.com/Interactive-Buffoonery/awesomux-companion.git",
-                revision: "8b6b97bd2e0e7caa77321884cd2df0d301c12270"
-            ),
             .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0"),
             .package(url: "https://github.com/mattt/swift-toml.git", from: "2.0.0"),
             .package(url: "https://github.com/swiftlang/swift-markdown.git", from: "0.8.0"),
@@ -92,7 +88,6 @@ import PackageDescription
                 name: "awesoMux",
                 dependencies: [
                     "AwesoMuxBridgeProtocol",
-                    .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                     "AwesoMuxLocalAPI",
                     "AwesoMuxLocalAPIAccess",
                     "AwesoMuxCore",
@@ -105,18 +100,13 @@ import PackageDescription
                     .product(name: "Sparkle", package: "Sparkle"),
                 ]
             ),
-            .target(
-                name: "AwesoMuxLocalAPI",
-                dependencies: [.product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion")]
-            ),
+            .target(name: "AwesoMuxLocalAPI"),
             .target(
                 name: "AwesoMuxLocalAPIAccess",
                 dependencies: [
-                    .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                     "AwesoMuxConfig",
                     "AwesoMuxLocalAPI",
                     "SecureFileIO",
-                    "UnicodeHygiene",
                 ]
             ),
             .executableTarget(
@@ -126,16 +116,6 @@ import PackageDescription
                     "AwesoMuxTestSupport",
                 ],
                 path: "Tests/awesoMuxTests/LocalAPIE2E"
-            ),
-            .executableTarget(
-                name: "companion-pairing-e2e",
-                dependencies: [
-                    "AwesoMuxCore",
-                    "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess",
-                    .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
-                ],
-                path: "script/companion-pairing-e2e",
-                linkerSettings: [.linkedFramework("Network"), .linkedFramework("Security")]
             ),
             .executableTarget(
                 name: "awesomux-agent",
@@ -154,7 +134,6 @@ import PackageDescription
                 dependencies: [
                     "AwesoMuxBridgeProtocol",
                     "AwesoMuxLocalAPI",
-                    .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                     "SecureFileIO",
                     "UnicodeHygiene",
                     .product(name: "Markdown", package: "swift-markdown"),
@@ -247,7 +226,6 @@ import PackageDescription
                 name: "AwesoMuxCoreTests",
                 dependencies: [
                     "AwesoMuxBridgeProtocol", "AwesoMuxCore", "AwesoMuxLocalAPI", "AwesoMuxTestSupport",
-                    .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                 ]
             ),
             .testTarget(
@@ -279,7 +257,6 @@ import PackageDescription
                 dependencies: [
                     "awesoMux", "AwesoMuxBridgeProtocol", "AwesoMuxBridgeHelperSupport", "AwesoMuxCore", "AwesoMuxTestSupport",
                     "AwesoMuxAppKitTestHost", "DesignSystem", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess",
-                    .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                 ],
                 exclude: ["LocalAPIE2E"]
             ),

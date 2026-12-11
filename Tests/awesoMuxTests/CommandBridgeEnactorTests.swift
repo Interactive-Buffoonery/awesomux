@@ -312,7 +312,7 @@ struct CommandBridgeEnactorTests {
         #expect(enactor.remoteOwnedExitStatusFile == nil)
         fixture.view.applyPostSpawnPaneState(for: launch)
         #expect(fixture.livePane?.terminalBackendMetadata == .amxRemoteCarrier)
-        #expect(fixture.store.localAPITerminalWatchTarget(paneID: fixture.paneID)?.localSessionName == fixture.sessionID.rawValue)
+        #expect(fixture.livePane?.localTerminalSessionName == fixture.sessionID.rawValue)
         enactor.handleStatusEvents([try attachedEvent(pid: 123, createdAt: 1, sessionID: fixture.sessionID)])
         #expect(fixture.livePane?.terminalBackendMetadata == .amxRemoteCarrier)
         #expect(fixture.livePane?.agentKind == AgentKind.codex)

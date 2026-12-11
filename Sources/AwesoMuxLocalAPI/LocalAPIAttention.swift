@@ -1,4 +1,3 @@
-import AwesoMuxCompanionProtocol
 import Foundation
 
 public enum LocalAPIAttentionChange: String, Codable, Sendable {
@@ -76,33 +75,6 @@ public struct LocalAPIAttentionJournal {
     private struct Entry {
         let position: UInt64
         let event: LocalAPIAttentionEvent
-        let companionSuppressed: Bool
-    }
-
-    private struct AwayCheckpoint {
-        let position: UInt64
-        var hasAuthenticatedActivity = false
-    }
-
-    private var awayCheckpoint: AwayCheckpoint?
-
-    public mutating func beginAwayPeriod() {
-        guard awayCheckpoint == nil else { return }
-        awayCheckpoint = AwayCheckpoint(position: position)
-    }
-
-    public mutating func recordAuthenticatedCompanionActivity() {
-        awayCheckpoint?.hasAuthenticatedActivity = true
-    }
-
-    public mutating func endAwayPeriod() -> LocalAPIWhileAwaySummary? {
-        guard let checkpoint = awayCheckpoint else { return nil }
-        awayCheckpoint = nil
-        guard checkpoint.hasAuthenticatedActivity else { return nil }
-        let events = entries.filter { $0.position > checkpoint.position }.map(\.event)
-        let gap = checkpoint.position < (entries.first.map { $0.position - 1 } ?? position)
-        guard !events.isEmpty || gap else { return nil }
-        return LocalAPIWhileAwaySummary(events: events, olderActivityUnavailable: gap)
     }
 
     private let instanceID: UUID
@@ -113,9 +85,9 @@ public struct LocalAPIAttentionJournal {
         self.instanceID = instanceID
     }
 
-    public mutating func append(_ event: LocalAPIAttentionEvent, companionSuppressed: Bool = false) {
+    public mutating func append(_ event: LocalAPIAttentionEvent) {
         position += 1
-        entries.append(Entry(position: position, event: event, companionSuppressed: companionSuppressed))
+        entries.append(Entry(position: position, event: event))
         if entries.count > LocalAPIContract.maximumAttentionEvents {
             entries.removeFirst(entries.count - LocalAPIContract.maximumAttentionEvents)
         }
@@ -152,10 +124,6 @@ public struct LocalAPIAttentionJournal {
             guard entry.position > start, includeCommandEvents || !event.isCommandEvent,
                 lease.statusScope.allows(workspaceID: event.workspaceID)
             else { return false }
-            if let preferences = lease.companionAlertPreferences, event.change == .raised {
-                guard !entry.companionSuppressed else { return false }
-                if let category = Self.category(for: event.reason), !preferences.categories.contains(category) { return false }
-            }
             return true
         }
         let selected = Array(authorized.prefix(min(limit, LocalAPIContract.maximumAttentionPageSize)))
@@ -168,35 +136,7 @@ public struct LocalAPIAttentionJournal {
         )
     }
 
-    private static func category(for reason: String) -> CompanionAlertCategory? {
-        switch reason {
-        case "permissionPrompt": .permission
-        case "userInputRequired", "waitingForInput": .waiting
-        case "processError", "agentError": .error
-        case "commandFailed": .commandFailed
-        case "commandFinished": .commandCompleted
-        default: nil
-        }
-    }
-
     private func cursor(at position: UInt64) -> String {
         "\(instanceID.uuidString.lowercased()).\(position)"
-    }
-}
-
-/// A bounded presentation derived from the shared journal, never a second log.
-public struct LocalAPIWhileAwaySummary: Sendable {
-    public let events: [LocalAPIAttentionEvent]
-    public let olderActivityUnavailable: Bool
-
-    public init(events: [LocalAPIAttentionEvent], olderActivityUnavailable: Bool) {
-        self.events = Array(events.suffix(LocalAPIContract.maximumAttentionEvents))
-        self.olderActivityUnavailable = olderActivityUnavailable || events.count > LocalAPIContract.maximumAttentionEvents
-    }
-
-    public func merging(_ other: Self) -> Self {
-        var identities = Set<UUID>()
-        let combined = (events + other.events).filter { identities.insert($0.id).inserted }
-        return Self(events: combined, olderActivityUnavailable: olderActivityUnavailable || other.olderActivityUnavailable)
     }
 }

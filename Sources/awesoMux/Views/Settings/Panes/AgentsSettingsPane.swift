@@ -31,14 +31,15 @@ struct AgentsSettingsPane: View {
     private let integrationViewModel = AgentIntegrationSettingsViewModel()
 
     // Outside app access is not released yet. Production builds keep it visible
-    // only for people who already added a connection, so they can still revoke it.
+    // only for people who already added a connection or left access on, so they
+    // can still turn it off.
     // Once shown it stays for the pane's lifetime, so revoking the last connection
     // cannot hide a save or credential-cleanup error.
     @State private var keepsOutsideAppAccess = false
 
     private var showsOutsideAppAccess: Bool {
         keepsOutsideAppAccess || AppRuntimeProfile.current != .production
-            || accessStore.state.connections.contains { $0.kind == .outsideApp }
+            || accessStore.state.globallyEnabled || !accessStore.state.connections.isEmpty
             || accessStore.persistenceFailureMessage != nil || accessStore.loadFailure != nil
     }
 

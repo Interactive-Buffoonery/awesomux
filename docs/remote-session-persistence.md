@@ -251,8 +251,8 @@ upgrade can also end existing sessions.
 
 When bundled `amx` and a local status channel are available, a local carrier
 keeps the SSH connection open after app quit. Reopening joins the live carrier; if it ended, a new carrier
-runs SSH to reattach to the same remote session. Companion can watch and type
-through that carrier when authorized. Local `amx send` and `amx history` reach
+runs SSH to reattach to the same remote session. Local `amx send` and
+`amx history` reach
 the carrier; its history starts at carrier creation, while the remote session
 retains the full history.
 
@@ -265,8 +265,8 @@ orphan carriers, while leaving ordinary local daemons alone. Reopening a closed
 remote workspace starts a fresh carrier for the same remote session. Session Manager
 can kill an orphan carrier but cannot recover it as a local workspace.
 
-Without bundled `amx` or a status channel, the pane uses direct SSH and
-Companion reports `remote_pane`. Neither path uses the Linux bridge helper, reads remote agent
+Without bundled `amx` or a status channel, the pane uses direct SSH.
+Neither path uses the Linux bridge helper, reads remote agent
 state, polls path-bar cwd, or checks remote command liveness before closing.
 A clean SSH exit closes the pane; failures show Reconnect without retrying.
 

@@ -126,7 +126,7 @@ struct AssistantAccessSettingsSection: View {
     }
 
     private var outsideAppConnections: [LocalAPIConnectionGrant] {
-        accessStore.state.connections.filter { $0.kind == .outsideApp }
+        accessStore.state.connections
     }
 
     private var visibleErrorMessage: String? {

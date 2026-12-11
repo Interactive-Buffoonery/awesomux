@@ -50,14 +50,16 @@ For context, use the pane ID and target version from `list_agents`. Choose
 content is marked untrusted. An outdated target version returns `stale_target`.
 Terminal history can include text from earlier programs in the pane.
 
-Schema 1 access state starts empty with access off. Register agents again and
-pair phones again if needed. Unknown or invalid current state fails closed.
+Schema 1 access state starts empty with access off. Register agents again if
+needed. Schema 2 keeps existing agent grants and drops retired iPhone pairings
+when loading the profile. The next access save removes those rows from disk.
+Unknown or invalid agent grant state fails closed.
 
 ## Revocation
 
 Changing a level or scope closes that connection's live requests. Removing an
 agent also revokes its credential and removes its token file. Turning off
-**Allow outside apps** closes all local API connections and terminal watches,
+**Allow outside apps** closes all local API connections,
 then removes the socket.
 A helper with a token then returns `app_unavailable`.
 

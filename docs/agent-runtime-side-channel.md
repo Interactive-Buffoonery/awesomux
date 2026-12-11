@@ -252,8 +252,7 @@ notification can fall through to the generic `Notification` mapping
 This JSONL channel carries permission *attention* only, without command content
 or decision returns. Local Claude permission cards use a separate app-owned
 decision core with a local bridge lane and file-pair fallback. See
-[ADR-0028](adr/0028-permission-decision-transport-bridge-primary.md) and
-[ADR-0038](adr/0038-phone-as-permission-decision-source.md) for the
+[ADR-0028](adr/0028-permission-decision-transport-bridge-primary.md) for the
 identity, fall-through, and delivery contract.
 
 Codex 0.157+ can host hooks in a shared managed `codex app-server` daemon.

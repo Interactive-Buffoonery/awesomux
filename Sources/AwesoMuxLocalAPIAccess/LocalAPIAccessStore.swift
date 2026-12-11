@@ -1,4 +1,3 @@
-import AwesoMuxCompanionProtocol
 import AwesoMuxConfig
 import AwesoMuxLocalAPI
 import CryptoKit
@@ -7,81 +6,13 @@ import Darwin
 import Foundation
 import Observation
 import SecureFileIO
-import UnicodeHygiene
-
-public enum LocalAPIConnectionKind: String, Codable, Sendable {
-    case outsideApp
-    case companion
-}
-
-public enum LocalAPICompanionTransport: String, Codable, CaseIterable, Sendable {
-    case lan
-    case tailscale
-}
-
-public struct LocalAPICompanionMetadata: Codable, Equatable, Sendable {
-    public let certificateFingerprint: Data
-    public let transport: LocalAPICompanionTransport
-    public let pairedAt: Date
-    public let port: UInt16
-    public var paneRenameScope: LocalAPITargetScope?
-    public var decisionsAllowed: Bool
-    public let pairingVersion: Int?
-    public var alertPreferences: CompanionAlertPreferences?
-
-    public func allows(_ transport: LocalAPICompanionTransport) -> Bool {
-        pairingVersion == 2 || self.transport == transport
-    }
-    public var terminalPreviewAllowed: Bool
-
-    public init(
-        certificateFingerprint: Data,
-        transport: LocalAPICompanionTransport,
-        pairedAt: Date,
-        port: UInt16,
-        paneRenameScope: LocalAPITargetScope? = nil,
-        pairingVersion: Int? = nil,
-        terminalPreviewAllowed: Bool = false,
-        alertPreferences: CompanionAlertPreferences? = nil,
-        decisionsAllowed: Bool = false
-    ) {
-        self.certificateFingerprint = certificateFingerprint
-        self.transport = transport
-        self.pairedAt = pairedAt
-        self.port = port
-        self.paneRenameScope = paneRenameScope
-        self.decisionsAllowed = decisionsAllowed
-        self.pairingVersion = pairingVersion
-        self.terminalPreviewAllowed = terminalPreviewAllowed
-        self.alertPreferences = alertPreferences
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case certificateFingerprint, transport, pairedAt, port, paneRenameScope, pairingVersion, terminalPreviewAllowed, alertPreferences,
-            decisionsAllowed
-    }
-
-    private enum LegacyCodingKeys: String, CodingKey {
-        case decideWorkspaceIDs
-    }
-
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        certificateFingerprint = try values.decode(Data.self, forKey: .certificateFingerprint)
-        transport = try values.decode(LocalAPICompanionTransport.self, forKey: .transport)
-        pairedAt = try values.decode(Date.self, forKey: .pairedAt)
-        port = try values.decode(UInt16.self, forKey: .port)
-        let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
-        let decideWorkspaceIDs = try legacy.decodeIfPresent([UUID].self, forKey: .decideWorkspaceIDs)
-        decisionsAllowed = try values.decodeIfPresent(Bool.self, forKey: .decisionsAllowed) ?? !(decideWorkspaceIDs ?? []).isEmpty
-        paneRenameScope = try values.decodeIfPresent(LocalAPITargetScope.self, forKey: .paneRenameScope)
-        pairingVersion = try values.decodeIfPresent(Int.self, forKey: .pairingVersion)
-        terminalPreviewAllowed = try values.decodeIfPresent(Bool.self, forKey: .terminalPreviewAllowed) ?? false
-        alertPreferences = try values.decodeIfPresent(CompanionAlertPreferences.self, forKey: .alertPreferences)
-    }
-}
 
 public struct LocalAPIConnectionGrant: Codable, Equatable, Identifiable, Sendable {
+    private enum Kind: String, Codable, Sendable {
+        case outsideApp
+    }
+
+    private var kind = Kind.outsideApp
     public let id: UUID
     public var label: String
     public let createdAt: Date
@@ -89,8 +20,6 @@ public struct LocalAPIConnectionGrant: Codable, Equatable, Identifiable, Sendabl
     public var revision: UUID
     public var statusScope: LocalAPITargetScope
     public var level: LocalAPIAccessLevel
-    public var kind: LocalAPIConnectionKind
-    public var companion: LocalAPICompanionMetadata?
 
     public init(
         id: UUID,
@@ -99,9 +28,7 @@ public struct LocalAPIConnectionGrant: Codable, Equatable, Identifiable, Sendabl
         credentialVerifier: Data,
         revision: UUID,
         statusScope: LocalAPITargetScope,
-        level: LocalAPIAccessLevel = .observe,
-        kind: LocalAPIConnectionKind = .outsideApp,
-        companion: LocalAPICompanionMetadata? = nil
+        level: LocalAPIAccessLevel = .observe
     ) {
         self.id = id
         self.label = label
@@ -110,8 +37,6 @@ public struct LocalAPIConnectionGrant: Codable, Equatable, Identifiable, Sendabl
         self.revision = revision
         self.statusScope = statusScope
         self.level = level
-        self.kind = kind
-        self.companion = companion
     }
 }
 
@@ -140,7 +65,6 @@ public enum LocalAPIAccessFailure: Error, Equatable, Sendable {
     case preservedInvalidState
     case invalidLabel
     case duplicateName
-    case invalidScope
     case connectionNotFound
     case persistenceFailed
     case credentialGenerationFailed
@@ -168,7 +92,6 @@ public final class LocalAPIRuntimeAuthority: @unchecked Sendable {
                         request.connectionID == lease.connectionID,
                         self.state.globalRevision == lease.globalRevision,
                         let connection = self.state.connections.first(where: { $0.id == lease.connectionID }),
-                        connection.kind == .outsideApp,
                         connection.revision == lease.connectionRevision,
                         connection.statusScope == lease.statusScope,
                         connection.level == lease.level
@@ -183,124 +106,6 @@ public final class LocalAPIRuntimeAuthority: @unchecked Sendable {
 
     public func replace(with state: LocalAPIAccessState) {
         lock.withLock { self.state = state }
-    }
-
-    public func authorizeCompanion(
-        connectionID: UUID,
-        certificateFingerprint: Data,
-        operation: LocalAPIOperation,
-        watchingTerminal: Bool = false,
-        matching expected: LocalAPIAuthorizationLease? = nil
-    ) -> Result<LocalAPIAuthorizationLease, LocalAPIError> {
-        lock.withLock {
-            guard !watchingTerminal || state.globallyEnabled else { return .failure(.accessDisabled) }
-            guard operation == .connectionStatus || operation == .listAgents || operation == .attentionEvents,
-                let connection = state.connections.first(where: { $0.id == connectionID }),
-                connection.kind == .companion,
-                let metadata = connection.companion,
-                constantTimeEqual(certificateFingerprint, metadata.certificateFingerprint)
-            else { return .failure(.permissionDenied) }
-            let lease = LocalAPIAuthorizationLease(
-                connectionID: connection.id,
-                globalRevision: watchingTerminal ? state.globalRevision : connection.revision,
-                connectionRevision: connection.revision,
-                statusScope: connection.statusScope,
-                level: connection.level,
-                paneRenameScope: metadata.paneRenameScope,
-                terminalPreviewAllowed: metadata.terminalPreviewAllowed,
-                companionAlertPreferences: metadata.alertPreferences ?? CompanionAlertPreferences(),
-                decisionsAllowed: metadata.decisionsAllowed
-            )
-            guard expected == nil || expected == lease else { return .failure(.permissionDenied) }
-            return .success(lease)
-        }
-    }
-
-    public func commitCompanion(
-        connectionID: UUID,
-        certificateFingerprint: Data,
-        lease: LocalAPIAuthorizationLease,
-        body: @Sendable () throws -> Int
-    ) throws -> Int {
-        try lock.withLock {
-            guard connectionID == lease.connectionID,
-                let connection = state.connections.first(where: { $0.id == connectionID }),
-                connection.kind == .companion,
-                connection.revision == lease.connectionRevision,
-                connection.statusScope == lease.statusScope,
-                let metadata = connection.companion,
-                metadata.decisionsAllowed == lease.decisionsAllowed,
-                metadata.paneRenameScope == lease.paneRenameScope,
-                metadata.terminalPreviewAllowed == lease.terminalPreviewAllowed,
-                connection.level == lease.level,
-                (metadata.alertPreferences ?? CompanionAlertPreferences()) == lease.companionAlertPreferences,
-                constantTimeEqual(certificateFingerprint, metadata.certificateFingerprint)
-            else { throw LocalAPIError.permissionDenied }
-            return try body()
-        }
-    }
-
-    /// Hold the authority lock across the synchronous native mutation so a
-    /// concurrent policy replacement cannot race the final lease check.
-    public func performCompanionPaneRename(
-        certificateFingerprint: Data,
-        lease: LocalAPIAuthorizationLease,
-        body: () throws -> Void
-    ) throws {
-        try lock.withLock {
-            guard let connection = state.connections.first(where: { $0.id == lease.connectionID }),
-                connection.kind == .companion,
-                connection.revision == lease.connectionRevision,
-                lease.globalRevision == connection.revision,
-                connection.statusScope == lease.statusScope,
-                let metadata = connection.companion,
-                metadata.paneRenameScope == .allWorkspaces,
-                metadata.paneRenameScope == lease.paneRenameScope,
-                constantTimeEqual(certificateFingerprint, metadata.certificateFingerprint)
-            else { throw LocalAPIError.permissionDenied }
-            try body()
-        }
-    }
-
-    /// A new workspace requires an all-workspaces Control grant.
-    public func performCompanionTerminalOperation<Result>(
-        workspaceID: UUID?, requiresInput: Bool,
-        certificateFingerprint: Data, lease: LocalAPIAuthorizationLease,
-        body: () throws -> Result
-    ) throws -> Result {
-        try lock.withLock {
-            guard let connection = state.connections.first(where: { $0.id == lease.connectionID }),
-                connection.kind == .companion, connection.revision == lease.connectionRevision,
-                requiresInput
-                    ? lease.globalRevision == connection.revision
-                    : state.globallyEnabled && lease.globalRevision == state.globalRevision,
-                connection.statusScope == lease.statusScope, connection.level == lease.level,
-                lease.statusScope.allows(workspaceID: workspaceID),
-                !requiresInput || lease.level == .control,
-                let metadata = connection.companion,
-                constantTimeEqual(certificateFingerprint, metadata.certificateFingerprint)
-            else { throw LocalAPIError.permissionDenied }
-            return try body()
-        }
-    }
-
-    /// Hold the revisioned device authority across the core commit and each
-    /// actual hook write. Phone requests cannot change this Mac-owned grant.
-    public func performCompanionDecision(
-        certificateFingerprint: Data, lease: LocalAPIAuthorizationLease,
-        body: () throws -> Void
-    ) throws {
-        try lock.withLock {
-            guard let connection = state.connections.first(where: { $0.id == lease.connectionID }),
-                connection.kind == .companion, connection.revision == lease.connectionRevision,
-                lease.globalRevision == connection.revision,
-                connection.statusScope == lease.statusScope,
-                let metadata = connection.companion,
-                metadata.decisionsAllowed, lease.decisionsAllowed,
-                constantTimeEqual(certificateFingerprint, metadata.certificateFingerprint)
-            else { throw LocalAPIError.permissionDenied }
-            try body()
-        }
     }
 
     public static func verifier(
@@ -329,8 +134,7 @@ public final class LocalAPIRuntimeAuthority: @unchecked Sendable {
             let connectionID = request.connectionID,
             let encodedCredential = request.credential,
             let credential = LocalAPICredential.decode(encodedCredential),
-            let connection = state.connections.first(where: { $0.id == connectionID }),
-            connection.kind == .outsideApp
+            let connection = state.connections.first(where: { $0.id == connectionID })
         else { return .failure(.permissionDenied) }
 
         let candidate = Self.verifier(
@@ -370,7 +174,6 @@ public final class LocalAPIAccessStore {
     public let runtimeAuthority: LocalAPIRuntimeAuthority
 
     @ObservationIgnored private var pendingGrantChanges: Set<UUID> = []
-    @ObservationIgnored private var migrationPending = false
     @ObservationIgnored private let agentsDirectory: URL
     @ObservationIgnored private let directoryURL: URL
     @ObservationIgnored private let fileURL: URL
@@ -378,7 +181,6 @@ public final class LocalAPIAccessStore {
     @ObservationIgnored private var authorityLockFD: Int32 = -1
     @ObservationIgnored private var configureOutsideAppAccess: (Bool) throws -> Void = { _ in }
     @ObservationIgnored private var invalidateRequests: @Sendable (UUID?) -> Void = { _ in }
-    @ObservationIgnored private var invalidateCompanionRequests: @Sendable (UUID?) -> Void = { _ in }
 
     public init(
         profile: String,
@@ -414,19 +216,15 @@ public final class LocalAPIAccessStore {
             loadFailure = .preservedInvalidState
         }
         state = loadedState
-        runtimeAuthority = LocalAPIRuntimeAuthority(state: empty)
-        do {
-            if needsMigration {
-                let directorySynced = try persist(loadedState)
-                recordDurabilityWarningIfNeeded(directorySynced)
+        runtimeAuthority = LocalAPIRuntimeAuthority(state: loadedState)
+        if needsMigration {
+            do {
+                try retryPersistence()
+            } catch {
+                persistenceFailureMessage = String(
+                    localized: "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux."
+                )
             }
-            runtimeAuthority.replace(with: loadedState)
-        } catch {
-            migrationPending = true
-            replaceRuntime(with: loadedState, invalidating: .none)
-            persistenceFailureMessage = String(
-                localized: "Companion access is paused because updated permissions could not be saved. Retry Save to restore access.",
-                comment: "Recoverable warning when device-wide companion permission migration could not be saved.")
         }
     }
 
@@ -442,21 +240,15 @@ public final class LocalAPIAccessStore {
         invalidateRequests = handler
     }
 
-    public func setCompanionInvalidationHandler(_ handler: @escaping @Sendable (UUID?) -> Void) {
-        invalidateCompanionRequests = handler
-    }
-
     public func relinquishAuthority() {
         guard ownsAuthority else { return }
         ownsAuthority = false
         var denied = state
         denied.globallyEnabled = false
         denied.globalRevision = UUID()
-        denied.connections.removeAll { $0.kind == .companion }
         runtimeAuthority.replace(with: denied)
         invalidateRequests(nil)
         try? configureOutsideAppAccess(false)
-        invalidateCompanionRequests(nil)
         if authorityLockFD >= 0 {
             close(authorityLockFD)
             authorityLockFD = -1
@@ -472,7 +264,7 @@ public final class LocalAPIAccessStore {
         guard LocalAPIAgentToken.isValidName(name) else { throw LocalAPIAccessFailure.invalidLabel }
         guard
             !state.connections.contains(where: {
-                $0.kind == .outsideApp && $0.label.caseInsensitiveCompare(name) == .orderedSame
+                $0.label.caseInsensitiveCompare(name) == .orderedSame
             })
         else { throw LocalAPIAccessFailure.duplicateName }
         guard fileManager.validatedOwnerOnlyDirectory(at: agentsDirectory, createIfMissing: true) != nil else {
@@ -512,52 +304,6 @@ public final class LocalAPIAccessStore {
         return connection
     }
 
-    @discardableResult
-    public func registerCompanion(
-        phoneName rawPhoneName: String,
-        certificateFingerprint: Data,
-        transport: LocalAPICompanionTransport,
-        port: UInt16,
-        pairingVersion: Int? = nil,
-        pairedAt: Date = Date(),
-        terminalPreviewAllowed: Bool = false
-    ) throws -> LocalAPIConnectionGrant {
-        try requireWritableAuthority()
-        let phoneName = UnicodeHygiene.sanitize(rawPhoneName, maxLength: 80, stripInvisibleRoutingScalars: true)
-        guard !phoneName.isEmpty else { throw LocalAPIAccessFailure.invalidLabel }
-        guard port != 0, pairingVersion == nil || pairingVersion == 2 else { throw LocalAPIAccessFailure.persistenceFailed }
-        guard state.connections.filter({ $0.kind == .companion }).allSatisfy({ $0.companion?.port == port }) else {
-            throw LocalAPIAccessFailure.persistenceFailed
-        }
-        guard certificateFingerprint.count == SHA256.byteCount else { throw LocalAPIAccessFailure.persistenceFailed }
-        let connection = LocalAPIConnectionGrant(
-            id: UUID(),
-            label: phoneName,
-            createdAt: pairedAt,
-            credentialVerifier: Data(),
-            revision: UUID(),
-            statusScope: .allWorkspaces,
-            kind: .companion,
-            companion: LocalAPICompanionMetadata(
-                certificateFingerprint: certificateFingerprint,
-                transport: transport,
-                pairedAt: pairedAt,
-                port: port,
-                pairingVersion: pairingVersion,
-                terminalPreviewAllowed: terminalPreviewAllowed
-            )
-        )
-        var candidate = state
-        let replaced = candidate.connections.first { $0.companion?.certificateFingerprint == certificateFingerprint }
-        candidate.connections.removeAll { $0.companion?.certificateFingerprint == certificateFingerprint }
-        candidate.connections.append(connection)
-        candidate.connections.sort { $0.createdAt < $1.createdAt }
-        let directorySynced = try persist(candidate)
-        publish(candidate, invalidating: replaced.map { .connection($0.id) } ?? .none)
-        recordDurabilityWarningIfNeeded(directorySynced)
-        return connection
-    }
-
     public func setGloballyEnabled(_ enabled: Bool) throws {
         try requireWritableAuthority()
         guard state.globallyEnabled != enabled else { return }
@@ -593,62 +339,6 @@ public final class LocalAPIAccessStore {
         }
     }
 
-    public func updateCompanionDecisionsAllowed(connectionID: UUID, allowed: Bool) throws {
-        try updateCompanionPermission(connectionID: connectionID, keyPath: \.decisionsAllowed, value: allowed)
-    }
-
-    public func updateCompanionPaneRenameScope(connectionID: UUID, scope: LocalAPITargetScope?) throws {
-        guard scope == nil || scope == .allWorkspaces else { throw LocalAPIAccessFailure.invalidScope }
-        try updateCompanionPermission(connectionID: connectionID, keyPath: \.paneRenameScope, value: scope)
-    }
-
-    public func updateCompanionTerminalPreviewAllowed(connectionID: UUID, allowed: Bool) throws {
-        try updateCompanionPermission(connectionID: connectionID, keyPath: \.terminalPreviewAllowed, value: allowed)
-    }
-
-    private func updateCompanionPermission<Value: Equatable>(
-        connectionID: UUID, keyPath: WritableKeyPath<LocalAPICompanionMetadata, Value>, value: Value
-    ) throws {
-        try requireWritableAuthority()
-        guard let connection = state.connections.first(where: { $0.id == connectionID }),
-            connection.kind == .companion, let metadata = connection.companion
-        else { throw LocalAPIAccessFailure.connectionNotFound }
-        guard metadata[keyPath: keyPath] != value || persistenceFailureMessage != nil else { return }
-        try updateConnection(connectionID: connectionID, kind: .companion) {
-            $0.companion?[keyPath: keyPath] = value
-        }
-    }
-
-    public func setCompanionTerminalPreviewAllowed(
-        connectionID: UUID, allowed: Bool, certificateFingerprint: Data,
-        expectedLease: LocalAPIAuthorizationLease
-    ) throws -> LocalAPIAuthorizationLease {
-        _ = try runtimeAuthority.authorizeCompanion(
-            connectionID: connectionID, certificateFingerprint: certificateFingerprint,
-            operation: .connectionStatus, matching: expectedLease
-        ).get()
-        try updateCompanionTerminalPreviewAllowed(connectionID: connectionID, allowed: allowed)
-        return try runtimeAuthority.authorizeCompanion(
-            connectionID: connectionID, certificateFingerprint: certificateFingerprint,
-            operation: .connectionStatus
-        ).get()
-    }
-
-    public func updateCompanionAlertPreferences(connectionID: UUID, preferences: CompanionAlertPreferences) throws {
-        try requireWritableAuthority()
-        guard let index = state.connections.firstIndex(where: { $0.id == connectionID }),
-            state.connections[index].kind == .companion,
-            let metadata = state.connections[index].companion
-        else { throw LocalAPIAccessFailure.connectionNotFound }
-        guard (metadata.alertPreferences ?? CompanionAlertPreferences()) != preferences else { return }
-        var candidate = state
-        candidate.connections[index].companion?.alertPreferences = preferences
-        candidate.connections[index].revision = UUID()
-        let directorySynced = try persist(candidate)
-        publish(candidate, invalidating: .connection(connectionID))
-        recordDurabilityWarningIfNeeded(directorySynced)
-    }
-
     public func updateAgentGrant(
         connectionID: UUID, level: LocalAPIAccessLevel, scope: LocalAPITargetScope
     ) throws {
@@ -660,15 +350,11 @@ public final class LocalAPIAccessStore {
 
     private func updateConnection(
         connectionID: UUID,
-        kind: LocalAPIConnectionKind = .outsideApp,
         change: (inout LocalAPIConnectionGrant) -> Void
     ) throws {
         try requireWritableAuthority()
         guard let index = state.connections.firstIndex(where: { $0.id == connectionID }) else {
             throw LocalAPIAccessFailure.connectionNotFound
-        }
-        guard state.connections[index].kind == kind else {
-            throw LocalAPIAccessFailure.invalidScope
         }
         var candidate = state
         change(&candidate.connections[index])
@@ -703,10 +389,8 @@ public final class LocalAPIAccessStore {
         state = candidate
         persistenceFailureMessage = nil
         replaceRuntime(with: candidate, invalidating: .connection(connectionID))
-        if connection.kind == .outsideApp {
-            let url = LocalAPIAgentToken.url(in: agentsDirectory, name: connection.label)
-            try? fileManager.removeItem(at: url)
-        }
+        let url = LocalAPIAgentToken.url(in: agentsDirectory, name: connection.label)
+        try? fileManager.removeItem(at: url)
         do {
             let directorySynced = try persist(candidate)
             runtimeAuthority.replace(with: candidate)
@@ -730,32 +414,25 @@ public final class LocalAPIAccessStore {
     }
 
     private enum Invalidation {
-        case none
         case all
         case connection(UUID)
     }
 
-    private func publish(_ candidate: LocalAPIAccessState, invalidating: Invalidation = .none) {
+    private func publish(_ candidate: LocalAPIAccessState) {
         state = candidate
         persistenceFailureMessage = nil
-        replaceRuntime(with: candidate, invalidating: invalidating)
+        runtimeAuthority.replace(with: candidate)
     }
 
     private func replaceRuntime(with candidate: LocalAPIAccessState, invalidating: Invalidation) {
         var authorized = candidate
-        authorized.connections.removeAll { pendingGrantChanges.contains($0.id) || (migrationPending && $0.kind == .companion) }
+        authorized.connections.removeAll { pendingGrantChanges.contains($0.id) }
         runtimeAuthority.replace(with: authorized)
         switch invalidating {
-        case .none:
-            break
         case .all:
             invalidateRequests(nil)
-            for connection in candidate.connections where connection.kind == .companion {
-                invalidateCompanionRequests(connection.id)
-            }
         case .connection(let connectionID):
             invalidateRequests(connectionID)
-            invalidateCompanionRequests(connectionID)
         }
     }
 
@@ -785,10 +462,6 @@ public final class LocalAPIAccessStore {
             defer { close(directoryFD) }
             try fileManager.writeOwnerOnlyFile(at: fileURL, contents: data)
             pendingGrantChanges.removeAll()
-            if migrationPending {
-                migrationPending = false
-                runtimeAuthority.replace(with: candidate)
-            }
             return fsync(directoryFD) == 0
         } catch let error as LocalAPIAccessFailure {
             throw error
@@ -813,7 +486,7 @@ public final class LocalAPIAccessStore {
         )
         guard let mode = (try fileManager.attributesOfItem(atPath: url.path))[.posixPermissions] as? NSNumber,
             mode.intValue & 0o777 == 0o600,
-            let object = try JSONSerialization.jsonObject(with: contents.data) as? [String: Any],
+            var object = try JSONSerialization.jsonObject(with: contents.data) as? [String: Any],
             object["profile"] as? String == expectedProfile
         else { throw LocalAPIAccessFailure.preservedInvalidState }
         if let version = object["schemaVersion"] as? NSNumber,
@@ -822,83 +495,31 @@ public final class LocalAPIAccessStore {
             needsMigration = true
             return nil
         }
-        guard strictShapeIsValid(object) else { throw LocalAPIAccessFailure.preservedInvalidState }
+        guard Set(object.keys) == Set(["schemaVersion", "profile", "installationID", "globallyEnabled", "globalRevision", "connections"]),
+            let connections = object["connections"] as? [[String: Any]]
+        else { throw LocalAPIAccessFailure.preservedInvalidState }
+        // Schema 2 stored iPhone pairings alongside agent grants. Discard the
+        // retired rows before decoding and validate every remaining grant.
+        let agents = connections.filter { ($0["kind"] as? String) != "companion" }
+        guard
+            agents.allSatisfy({
+                Set($0.keys).isSubset(of: ["id", "label", "createdAt", "credentialVerifier", "revision", "statusScope", "level", "kind"])
+                    && scopeShapeIsValid($0["statusScope"])
+            })
+        else { throw LocalAPIAccessFailure.preservedInvalidState }
+        object["connections"] = agents
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let decoded = try decoder.decode(LocalAPIAccessState.self, from: contents.data)
+        let decoded = try decoder.decode(LocalAPIAccessState.self, from: JSONSerialization.data(withJSONObject: object))
         guard decoded.schemaVersion == LocalAPIAccessState.schemaVersion,
             decoded.profile == expectedProfile,
             Set(decoded.connections.map(\.id)).count == decoded.connections.count,
-            Set(decoded.connections.filter { $0.kind == .outsideApp }.map { $0.label.lowercased() }).count
-                == decoded.connections.count(where: { $0.kind == .outsideApp }),
+            Set(decoded.connections.map { $0.label.lowercased() }).count == decoded.connections.count,
             decoded.connections.allSatisfy({ connection in
-                ((connection.kind == .outsideApp
-                    && connection.credentialVerifier.count == SHA256.byteCount
-                    && connection.companion == nil
-                    && LocalAPIAgentToken.isValidName(connection.label))
-                    || (connection.kind == .companion
-                        && connection.credentialVerifier.isEmpty
-                        && connection.companion?.certificateFingerprint.count == SHA256.byteCount
-                        && connection.companion?.port != 0))
-                    && UnicodeHygiene.sanitize(
-                        connection.label,
-                        maxLength: 80,
-                        stripInvisibleRoutingScalars: true
-                    ) == connection.label
+                connection.credentialVerifier.count == SHA256.byteCount && LocalAPIAgentToken.isValidName(connection.label)
             })
         else { throw LocalAPIAccessFailure.preservedInvalidState }
-        let connections = object["connections"] as? [[String: Any]] ?? []
-        needsMigration = connections.contains {
-            guard let metadata = $0["companion"] as? [String: Any] else { return false }
-            return metadata["decideWorkspaceIDs"] != nil || metadata["decisionsAllowed"] == nil
-        }
         return decoded
-    }
-
-    private static func strictShapeIsValid(_ root: [String: Any]) -> Bool {
-        guard Set(root.keys) == Set(["schemaVersion", "profile", "installationID", "globallyEnabled", "globalRevision", "connections"]),
-            let connections = root["connections"] as? [[String: Any]],
-            connections.allSatisfy({
-                Set($0.keys).isSubset(
-                    of: ["id", "label", "createdAt", "credentialVerifier", "revision", "statusScope", "level", "kind", "companion"]
-                )
-                    && scopeShapeIsValid($0["statusScope"])
-                    && companionShapeIsValid($0["companion"])
-            })
-        else { return false }
-        return true
-    }
-
-    private static func companionShapeIsValid(_ value: Any?) -> Bool {
-        guard let value else { return true }
-        guard let metadata = value as? [String: Any] else { return false }
-        var keys = Set(metadata.keys)
-        if let workspaces = metadata["decideWorkspaceIDs"] {
-            guard let ids = workspaces as? [String],
-                ids.allSatisfy({ UUID(uuidString: $0) != nil }), Set(ids.compactMap(UUID.init(uuidString:))).count == ids.count
-            else { return false }
-            keys.remove("decideWorkspaceIDs")
-        }
-        if let scope = metadata["paneRenameScope"] {
-            guard scopeShapeIsValid(scope) else { return false }
-            keys.remove("paneRenameScope")
-        }
-        for key in ["terminalPreviewAllowed", "decisionsAllowed"] {
-            if let allowed = metadata[key] {
-                guard let number = allowed as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
-                keys.remove(key)
-            }
-        }
-        if let preferences = metadata["alertPreferences"] {
-            guard let object = preferences as? [String: Any], Set(object.keys) == ["categories"],
-                let categories = object["categories"] as? [String],
-                categories.allSatisfy({ CompanionAlertCategory(rawValue: $0) != nil })
-            else { return false }
-            keys.remove("alertPreferences")
-        }
-        let legacy: Set<String> = ["certificateFingerprint", "transport", "pairedAt", "port"]
-        if keys == legacy { return true }
-        return keys == legacy.union(["pairingVersion"]) && (metadata["pairingVersion"] as? Int) == 2
     }
 
     private static func scopeShapeIsValid(_ value: Any?) -> Bool {

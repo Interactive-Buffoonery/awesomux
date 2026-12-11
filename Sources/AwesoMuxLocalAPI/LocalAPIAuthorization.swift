@@ -1,4 +1,3 @@
-import AwesoMuxCompanionProtocol
 import Foundation
 
 public enum LocalAPIAccessLevel: String, Codable, CaseIterable, Sendable {
@@ -21,31 +20,19 @@ public struct LocalAPIAuthorizationLease: Equatable, Sendable {
     public let connectionRevision: UUID
     public let statusScope: LocalAPITargetScope
     public let level: LocalAPIAccessLevel
-    public let companionAlertPreferences: CompanionAlertPreferences?
-    public let paneRenameScope: LocalAPITargetScope?
-    public let decisionsAllowed: Bool
-    public let terminalPreviewAllowed: Bool
 
     public init(
         connectionID: UUID,
         globalRevision: UUID,
         connectionRevision: UUID,
         statusScope: LocalAPITargetScope,
-        level: LocalAPIAccessLevel = .observe,
-        paneRenameScope: LocalAPITargetScope? = nil,
-        terminalPreviewAllowed: Bool = false,
-        companionAlertPreferences: CompanionAlertPreferences? = nil,
-        decisionsAllowed: Bool = false
+        level: LocalAPIAccessLevel = .observe
     ) {
         self.connectionID = connectionID
         self.globalRevision = globalRevision
         self.connectionRevision = connectionRevision
         self.statusScope = statusScope
         self.level = level
-        self.paneRenameScope = paneRenameScope
-        self.terminalPreviewAllowed = terminalPreviewAllowed
-        self.companionAlertPreferences = companionAlertPreferences
-        self.decisionsAllowed = decisionsAllowed
     }
 }
 
