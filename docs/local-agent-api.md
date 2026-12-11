@@ -29,6 +29,9 @@ The helper prints one JSON response and exits 0 on success or 1 on error.
 | `create` | Optional `--name <new title>` |
 | `split` | `--direction up\|down\|left\|right`, a target, and optional `--target-version <UUID>`. To pin the new pane, use `--name <new title>` with a pane ID target or `--new-name <new title>` with a name target. |
 | `focus`, `close` | A target and optional `--target-version <UUID>` |
+| `read` | A target and optional `--target-version <UUID>` |
+| `paste` | `--text <text>`, a target, and optional `--target-version <UUID>` |
+| `key` | `--key <key>`, a target, and optional `--target-version <UUID>` |
 
 Target a pane with `--pane <UUID>` or `--name <pinned title>`. On the wire these
 are `paneID` and `targetName`. The wire fields for a new title, split direction,
@@ -46,6 +49,16 @@ An unavailable target returns `not_found`, multiple matches return `ambiguous`,
 and a changed version returns `stale_target`. Creating a pane with a name
 already pinned in the same workspace returns `duplicate_name`. Splitting a pane
 whose session lives on a remote host returns `unsupported_target`.
+
+`read` returns the pane identity and up to 24 KiB of terminal `text` from
+Ghostty, with `truncated` set when older output was omitted. Observe and Control
+can read. Control can also `paste` and send `key` values `enter`, `tab`,
+`escape`, `up`, `down`, `left`, `right`, `backspace`, `ctrl-c`, and
+`ctrl-d`. A configured Ghostty binding returns `permission_denied`. Without
+bracketed paste, a newline in pasted text arrives as Enter and can run a command.
+These commands target local panes through Ghostty. Control can start a surface
+without selecting its pane or raising the window. Observe gets `unavailable`
+when a pane has no surface, and SSH panes return `unsupported_target`.
 
 ## Credentials and grants
 

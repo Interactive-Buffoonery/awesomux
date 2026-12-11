@@ -27,25 +27,12 @@ public extension SessionStore {
                 guard let paneID = session(id: workspaceID)?.activePaneID else { throw LocalAPIError.staleTarget }
                 pane = try nameLocalAPIPane(paneID, workspaceID: workspaceID, name: request.name)
             } else {
-                let workspaces = groups.flatMap(\.sessions).filter {
-                    lease.statusScope.allows(workspaceID: $0.id)
-                }
                 if operation == .list {
-                    panes = try workspaces.flatMap { workspace in
+                    panes = try localAPIWorkspaces(lease.statusScope).flatMap { workspace in
                         try workspace.panes.map { try localAPIPane($0, workspaceID: workspace.id) }
                     }
                 } else {
-                    let nameKey = request.targetName.map(Self.localAPINameKey)
-                    let matches = workspaces.flatMap { workspace in
-                        workspace.panes.filter { pane in
-                            if let paneID = request.paneID { return pane.id == paneID }
-                            return pane.isTitleUserEdited && Self.localAPINameKey(pane.title) == nameKey
-                        }.map { (workspace, $0) }
-                    }
-                    guard let (workspace, anchor) = matches.first else { throw LocalAPIError.notFound }
-                    guard matches.count == 1 else { throw LocalAPIError.ambiguous }
-                    let target = try localAPIPane(anchor, workspaceID: workspace.id)
-                    if let version = request.targetVersion, version != target.targetVersion { throw LocalAPIError.staleTarget }
+                    let (workspace, anchor, target) = try resolveLocalAPIPane(request, scope: lease.statusScope)
                     pane = try mutateLocalAPIPane(
                         target, in: workspace, anchor: anchor,
                         operation: operation, request: request, didSplit: didSplit, didClose: didClose
@@ -62,6 +49,27 @@ public extension SessionStore {
         } catch {
             return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
         }
+    }
+
+    func resolveLocalAPIPane(
+        _ request: LocalAPIRequest, scope: LocalAPITargetScope
+    ) throws -> (TerminalSession, TerminalPane, LocalAPIPane) {
+        let nameKey = request.targetName.map(Self.localAPINameKey)
+        let matches = localAPIWorkspaces(scope).flatMap { workspace in
+            workspace.panes.filter { pane in
+                if let paneID = request.paneID { return pane.id == paneID }
+                return pane.isTitleUserEdited && Self.localAPINameKey(pane.title) == nameKey
+            }.map { (workspace, $0) }
+        }
+        guard let (workspace, pane) = matches.first else { throw LocalAPIError.notFound }
+        guard matches.count == 1 else { throw LocalAPIError.ambiguous }
+        let target = try localAPIPane(pane, workspaceID: workspace.id)
+        if let version = request.targetVersion, version != target.targetVersion { throw LocalAPIError.staleTarget }
+        return (workspace, pane, target)
+    }
+
+    private func localAPIWorkspaces(_ scope: LocalAPITargetScope) -> [TerminalSession] {
+        groups.flatMap(\.sessions).filter { scope.allows(workspaceID: $0.id) }
     }
 
     private func mutateLocalAPIPane(
@@ -127,7 +135,7 @@ public extension SessionStore {
         return try localAPIPane(pane, workspaceID: workspaceID)
     }
 
-    private func localAPIPane(_ pane: TerminalPane, workspaceID: UUID) throws -> LocalAPIPane {
+    func localAPIPane(_ pane: TerminalPane, workspaceID: UUID) throws -> LocalAPIPane {
         guard let target = localAPITargets[pane.id], target.workspaceID == workspaceID else {
             throw LocalAPIError.staleTarget
         }

@@ -6,6 +6,9 @@ import AwesoMuxLocalAPIAccess
 import AwesoMuxTestSupport
 import Darwin
 import Foundation
+#if DEBUG
+    @testable import awesoMux
+#endif
 
 struct E2EFailure: Error { let message: String }
 
@@ -41,6 +44,11 @@ struct LocalAPIE2E {
         let artifact = URL(fileURLWithPath: args[1], isDirectory: true)
         try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
         var checks = try await runLayoutScenarios(helper: helper)
+        #if DEBUG
+            checks += try await SessionPersistence.withTemporarySupportDirectoryAsync(artifact.appendingPathComponent("support")) {
+                try await runPaneIOScenarios(helper: helper, artifact: artifact)
+            }
+        #endif
         let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
         let first = TerminalPane(title: "Codex", workingDirectory: "/tmp", agentKind: .codex, executionPlan: .local)
         let second = TerminalPane(title: "Claude", workingDirectory: "/tmp", agentKind: .claudeCode, executionPlan: .local)

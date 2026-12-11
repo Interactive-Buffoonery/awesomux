@@ -156,7 +156,7 @@ public final class LocalAPIServer: @unchecked Sendable {
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                 Set(object.keys).isSubset(of: [
                     "schemaVersion", "requestID", "profile", "operation", "connectionID", "credential", "paneID", "targetVersion", "limit",
-                    "source", "cursor", "includeCommandEvents", "targetName", "name", "direction",
+                    "source", "cursor", "includeCommandEvents", "targetName", "name", "direction", "text", "key",
                 ]),
                 let request = try? LocalAPIContract.decoder().decode(LocalAPIRequest.self, from: data)
             else { throw LocalAPIError.invalidRequest }
@@ -167,7 +167,10 @@ public final class LocalAPIServer: @unchecked Sendable {
             guard operation == .attentionEvents || object["includeCommandEvents"] == nil else {
                 throw LocalAPIError.invalidRequest
             }
-            if !operation.isLayout {
+            if !operation.isPaneIO {
+                guard object["text"] == nil, object["key"] == nil else { throw LocalAPIError.invalidRequest }
+            }
+            if !operation.isLayout && !operation.isPaneIO {
                 guard object["targetName"] == nil, object["name"] == nil, object["direction"] == nil else {
                     throw LocalAPIError.invalidRequest
                 }
@@ -186,8 +189,8 @@ public final class LocalAPIServer: @unchecked Sendable {
                 guard request.paneID == nil, request.targetVersion == nil,
                     request.source == nil, request.limit == nil, request.cursor == nil
                 else { throw LocalAPIError.invalidRequest }
-            case .list, .create, .split, .focus, .close:
-                try request.validateLayoutArguments(for: operation)
+            case .list, .create, .split, .focus, .close, .read, .paste, .key:
+                try request.validatePaneArguments(for: operation)
             }
             let lease = try authorization.authorize(request).get()
             lock.withLock { clients[fd]?.connectionID = lease.connectionID }

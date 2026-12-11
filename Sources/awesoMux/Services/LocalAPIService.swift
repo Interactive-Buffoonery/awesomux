@@ -92,6 +92,12 @@ final class LocalAPIService {
                 return response
             }
             store.bindLocalAPIInstance(instance)
+            if let operation, operation.isPaneIO {
+                return await Self.paneIOResponse(
+                    request, operation: operation, instance: instance, lease: lease,
+                    authorization: authority.provider, store: store, runtime: runtime
+                )
+            }
             if operation == .agentContext {
                 return await LocalAPIContextCapture.response(
                     request: request, instanceID: instance, lease: lease,

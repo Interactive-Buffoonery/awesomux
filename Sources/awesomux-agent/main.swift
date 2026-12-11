@@ -20,7 +20,9 @@ if arguments.count >= 5, arguments[0] == "--profile",
         var targetName: String?
         var name: String?
         var direction: String?
-        if operation.isLayout {
+        var text: String?
+        var key: String?
+        if operation.isLayout || operation.isPaneIO {
             guard !arguments.count.isMultiple(of: 2) else { throw LocalAPIError.invalidRequest }
             var options: [String: String] = [:]
             for index in stride(from: 5, to: arguments.count, by: 2) {
@@ -37,6 +39,8 @@ if arguments.count >= 5, arguments[0] == "--profile",
                 targetVersion = version
             }
             direction = options.removeValue(forKey: "--direction")
+            text = options.removeValue(forKey: "--text")
+            key = options.removeValue(forKey: "--key")
             let suppliedName = options.removeValue(forKey: "--name")
             if operation == .create || (operation == .split && paneID != nil) {
                 name = suppliedName
@@ -76,9 +80,9 @@ if arguments.count >= 5, arguments[0] == "--profile",
             connectionID: token.connectionID,
             credential: token.credential,
             paneID: paneID, targetVersion: targetVersion, limit: limit, source: source, cursor: cursor,
-            targetName: targetName, name: name, direction: direction
+            targetName: targetName, name: name, direction: direction, text: text, key: key
         )
-        if operation.isLayout { try request.validateLayoutArguments(for: operation) }
+        if operation.isLayout || operation.isPaneIO { try request.validatePaneArguments(for: operation) }
         do {
             response = try LocalAPIClient.call(request)
         } catch {

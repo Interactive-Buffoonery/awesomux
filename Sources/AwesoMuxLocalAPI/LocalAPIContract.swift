@@ -35,12 +35,19 @@ public enum LocalAPIOperation: String, Codable, CaseIterable, Sendable {
     case split
     case focus
     case close
+    case read
+    case paste
+    case key
 
     public var isLayout: Bool {
         switch self {
         case .list, .create, .split, .focus, .close: true
         default: false
         }
+    }
+
+    public var isPaneIO: Bool {
+        self == .read || self == .paste || self == .key
     }
 }
 
@@ -60,6 +67,8 @@ public struct LocalAPIRequest: Codable, Sendable {
     public let targetName: String?
     public let name: String?
     public let direction: String?
+    public let text: String?
+    public let key: String?
 
     public init(
         profile: String,
@@ -69,7 +78,8 @@ public struct LocalAPIRequest: Codable, Sendable {
         paneID: UUID? = nil, targetVersion: UUID? = nil,
         limit: Int? = nil, source: LocalAPIContextSource? = nil, cursor: String? = nil,
         includeCommandEvents: Bool? = nil,
-        targetName: String? = nil, name: String? = nil, direction: String? = nil
+        targetName: String? = nil, name: String? = nil, direction: String? = nil,
+        text: String? = nil, key: String? = nil
     ) {
         schemaVersion = LocalAPIContract.version
         requestID = UUID()
@@ -86,9 +96,11 @@ public struct LocalAPIRequest: Codable, Sendable {
         self.targetName = targetName
         self.name = name
         self.direction = direction
+        self.text = text
+        self.key = key
     }
 
-    public func validateLayoutArguments(for operation: LocalAPIOperation) throws {
+    public func validatePaneArguments(for operation: LocalAPIOperation) throws {
         let hasTarget = (paneID != nil) != (targetName != nil)
         let valid: Bool
         switch operation {
@@ -96,12 +108,15 @@ public struct LocalAPIRequest: Codable, Sendable {
             valid = paneID == nil && targetName == nil && targetVersion == nil && direction == nil
         case .split:
             valid = hasTarget && ["up", "down", "left", "right"].contains(direction ?? "")
-        case .focus, .close:
+        case .focus, .close, .read, .paste, .key:
             valid = hasTarget && name == nil && direction == nil
         default:
             valid = paneID == nil && targetName == nil && targetVersion == nil && name == nil && direction == nil
         }
-        guard valid, targetName?.isEmpty != true, limit == nil, source == nil, cursor == nil, includeCommandEvents == nil else {
+        guard valid, targetName?.isEmpty != true, limit == nil, source == nil, cursor == nil, includeCommandEvents == nil,
+            (operation == .paste ? text?.isEmpty == false : text == nil),
+            (operation == .key ? key?.isEmpty == false : key == nil)
+        else {
             throw LocalAPIError.invalidRequest
         }
     }
@@ -128,6 +143,7 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case ambiguous
     case duplicateName = "duplicate_name"
     case unsupportedTarget = "unsupported_target"
+    case unavailable
     case transportFailure = "transport_failure"
     case contextUnavailable = "context_unavailable"
     case noSessionIdentity = "no_session_identity"
@@ -242,6 +258,8 @@ public struct LocalAPIResponse: Codable, Sendable {
     public let attentionEvents: LocalAPIAttentionPage?
     public let panes: [LocalAPIPane]?
     public let pane: LocalAPIPane?
+    public let text: String?
+    public let truncated: Bool?
 
     public init(
         requestID: UUID? = nil, error: LocalAPIError? = nil, profile: String? = nil,
@@ -249,7 +267,8 @@ public struct LocalAPIResponse: Codable, Sendable {
         connectionStatus: LocalAPIConnectionStatus? = nil, capabilities: LocalAPICapabilities? = nil, agents: [LocalAPIAgent]? = nil,
         agentContext: LocalAPIAgentContext? = nil,
         attentionEvents: LocalAPIAttentionPage? = nil,
-        panes: [LocalAPIPane]? = nil, pane: LocalAPIPane? = nil
+        panes: [LocalAPIPane]? = nil, pane: LocalAPIPane? = nil,
+        text: String? = nil, truncated: Bool? = nil
     ) {
         schemaVersion = LocalAPIContract.version
         self.requestID = requestID
@@ -264,6 +283,8 @@ public struct LocalAPIResponse: Codable, Sendable {
         self.attentionEvents = attentionEvents
         self.panes = panes
         self.pane = pane
+        self.text = text
+        self.truncated = truncated
     }
 }
 

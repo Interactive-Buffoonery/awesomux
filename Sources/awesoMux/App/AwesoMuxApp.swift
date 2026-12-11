@@ -175,8 +175,7 @@ func shouldAcknowledgeRecoveryWarning(
     decision == .keepSavedFile && allowsAutomaticWritesAfterAcknowledgement
 }
 
-@main
-struct AwesoMuxApp: App {
+package struct AwesoMuxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sessionStore: SessionStore
@@ -292,7 +291,7 @@ struct AwesoMuxApp: App {
         KeyboardShortcutCatalog.resolved(bindings, keyboard: keyboardConfig)
     }
 
-    init() {
+    package init() {
         _ = AwesoMuxApplication.installAsSharedApplicationIfNeeded()
         DesignSystemFonts.registerBundledFonts()
 
@@ -474,7 +473,7 @@ struct AwesoMuxApp: App {
         )
     }
 
-    var body: some Scene {
+    package var body: some Scene {
         let remoteAdditionalSSHFeaturesRequest = remoteAdditionalSSHFeaturesSheetPresenter.request
         let remoteAdditionalSSHFeaturesRequestBinding = Binding(
             get: { remoteAdditionalSSHFeaturesRequest },

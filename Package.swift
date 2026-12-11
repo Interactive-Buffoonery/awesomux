@@ -70,7 +70,7 @@ import PackageDescription
             .macOS(.v15)
         ],
         products: [
-            .executable(name: "awesoMux", targets: ["awesoMux"]),
+            .executable(name: "awesoMux", targets: ["AwesoMuxLauncher"]),
             .executable(name: "awesoMuxAgentHook", targets: ["awesoMuxAgentHook"]),
             .executable(name: "awesoMuxBridgeHelper", targets: ["awesoMuxBridgeHelper"]),
             .executable(name: "awesomux-agent", targets: ["awesomux-agent"]),
@@ -85,6 +85,10 @@ import PackageDescription
         ],
         targets: [
             .executableTarget(
+                name: "AwesoMuxLauncher",
+                dependencies: ["awesoMux"]
+            ),
+            .target(
                 name: "awesoMux",
                 dependencies: [
                     "AwesoMuxBridgeProtocol",
@@ -112,7 +116,8 @@ import PackageDescription
             .executableTarget(
                 name: "local-api-e2e",
                 dependencies: [
-                    "AwesoMuxBridgeProtocol", "AwesoMuxConfig", "AwesoMuxCore", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess",
+                    "awesoMux", "AwesoMuxBridgeProtocol", "AwesoMuxConfig", "AwesoMuxCore", "AwesoMuxLocalAPI",
+                    "AwesoMuxLocalAPIAccess",
                     "AwesoMuxTestSupport",
                 ],
                 path: "Tests/awesoMuxTests/LocalAPIE2E"
