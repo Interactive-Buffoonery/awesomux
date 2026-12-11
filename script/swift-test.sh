@@ -53,7 +53,10 @@ swift test "$@" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
 if ((status != 0)); then
     exit "$status"
 fi
-if ! grep -qE 'Test run with [1-9][0-9]* tests?|Executed [1-9][0-9]* tests?' "$log"; then
+# Swift Testing may prefix the summary with a platform-specific status glyph.
+swift_summary='^([^[:alnum:][:space:]]+[[:space:]]+)?Test run with [1-9][0-9]* tests?( in [0-9]+ suites?)? passed after '
+xctest_summary='^[[:space:]]*Executed [1-9][0-9]* tests?, with ([0-9]+ tests? skipped and )?[0-9]+ failures?'
+if ! grep -qE "$swift_summary|$xctest_summary" "$log"; then
     echo "swift-test.sh: --filter matched 0 tests." >&2
     exit 1
 fi

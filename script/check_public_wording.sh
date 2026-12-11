@@ -9,6 +9,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+PATTERNS_FILE="script/internal-wording-patterns.txt"
+if [[ ! -f "$PATTERNS_FILE" ]]; then
+    echo "check_public_wording: $PATTERNS_FILE absent (public checkout); skipping."
+    exit 0
+fi
+
 PUBLIC_SURFACE_PATHS=(
     Sources
     Tests
@@ -26,13 +32,6 @@ for path in "${PUBLIC_SURFACE_PATHS[@]}"; do
         exit 1
     fi
 done
-
-PATTERNS_FILE="script/internal-wording-patterns.txt"
-if [[ ! -f "$PATTERNS_FILE" ]]; then
-    echo "check_public_wording: $PATTERNS_FILE absent (public checkout); skipping."
-    exit 0
-fi
-
 
 # -w so short names only match as whole words, not inside identifiers.
 matches="$(grep -RInwE \

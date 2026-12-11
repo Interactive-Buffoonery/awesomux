@@ -98,8 +98,8 @@ check_no_tracked_plans() {
 }
 
 check_docs_are_linked() {
-    local doc needle hits=""
-    while IFS= read -r doc; do
+    local doc needle escaped hits=""
+    while IFS= read -r -d '' doc; do
         case "$doc" in
             AGENTS.md | README.md | */LICENSE.md | .github/* | */SKILL.md | Resources/*) continue ;;
             # ADRs are reached through the directory link in AGENTS.md.
@@ -107,10 +107,11 @@ check_docs_are_linked() {
             */README.md) needle="${doc%/README.md}" ;;
             *) needle="${doc##*/}" ;;
         esac
+        escaped="$(printf '%s' "$needle" | sed 's/[][\\.^$*+?(){}|]/\\&/g')"
         [[ "$doc" != docs/adr/* ]] &&
-            git grep -qE "\]\(([^)]*/)?${needle//./\\.}[/#)]" -- '*.md' ':!'"$doc" && continue
+            git grep -qE "\]\(([^)]*/)?${escaped}[/#)]" -- '*.md' ":(exclude,literal)$doc" && continue
         hits+="$doc"$'\n'
-    done < <(git ls-files '*.md' ':!vendor/*')
+    done < <(git ls-files -z '*.md' ':!vendor/*')
     [[ -z "$hits" ]] || fail unlinked-docs \
         "Every doc must be linked from AGENTS.md, README.md or another doc; delete it otherwise." "${hits%$'\n'}"
 }
