@@ -120,6 +120,39 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
     }
 
     final class Outline: NSOutlineView {
+        private var lastHeaderClick: (id: UUID, timestamp: TimeInterval)?
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let hit = super.hitTest(point)
+            guard hit != nil, let event = NSApp.currentEvent, event.type == .leftMouseDown,
+                event.window === window, !event.modifierFlags.contains(.control)
+            else { return hit }
+            let row = self.row(at: convert(event.locationInWindow, from: nil))
+            guard row >= 0, let node = item(atRow: row) as? Node, case let .group(id) = node.key else {
+                lastHeaderClick = nil
+                return hit
+            }
+
+            // A removed header can expose either a hosted close button or the outline's row action.
+            // Keep the rest of that double-click out of both paths.
+            if continuesRemovedHeaderClick(event) { return self }
+            lastHeaderClick = (id, event.timestamp)
+            return hit
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard !continuesRemovedHeaderClick(event) else { return }
+            super.mouseDown(with: event)
+        }
+
+        private func continuesRemovedHeaderClick(_ event: NSEvent) -> Bool {
+            guard event.clickCount > 1, !event.modifierFlags.contains(.control),
+                let previous = lastHeaderClick, event.timestamp - previous.timestamp <= NSEvent.doubleClickInterval,
+                let latest = dragCoordinator?.latest
+            else { return false }
+            return !latest.groups.contains { $0.id == previous.id }
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window != nil { dragCoordinator?.revealKeyboardTarget() }
