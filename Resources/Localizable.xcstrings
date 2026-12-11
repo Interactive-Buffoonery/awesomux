@@ -625,7 +625,7 @@
 
     },
     "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux." : {
-
+      "comment" : "Warning when the app disables agent access but cannot save that change to disk."
     },
     "Accurate remote close warnings" : {
       "comment" : "Benefit listed in the additional SSH features prompt"

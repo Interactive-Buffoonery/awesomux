@@ -222,7 +222,8 @@ public final class LocalAPIAccessStore {
                 try retryPersistence()
             } catch {
                 persistenceFailureMessage = String(
-                    localized: "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux."
+                    localized: "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux.",
+                    comment: "Warning when the app disables agent access but cannot save that change to disk."
                 )
             }
         }
@@ -332,7 +333,8 @@ public final class LocalAPIAccessStore {
             } catch {
                 persistenceFailureMessage =
                     String(
-                        localized: "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux."
+                        localized: "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux.",
+                        comment: "Warning when the app disables agent access but cannot save that change to disk."
                     )
                 throw error
             }
