@@ -106,7 +106,8 @@ A watch can stay open while idle. A grant change, revocation, global off,
 target move, replacement or close can cut the stream at any point. If a
 client stalls a write, the app drops its watch attachment. The helper emits
 an error line with `transport_failure` and exits 1 when the connection closes
-without an `end` frame. When the bridge status feed confirms a clean local
+without an `end` frame. Detaching all clients leaves the session running
+and also reports `transport_failure`. When the bridge status feed confirms a clean local
 shell exit before teardown, the app gives active watches up to one second to
 receive the remaining output and the daemon's session-end message. A missing
 or late status report, a missing session-end message, a stalled drain, or

@@ -220,16 +220,18 @@ public final class LocalAPIServer: @unchecked Sendable {
                     _ = try self.authorization.authorize(request, matching: lease).get()
                     return try await prepareWatch(request, lease, deadline)
                 }
+                let relay = LocalAPIWatchRelay(client: fd, target: target) { [authorization] in
+                    _ = try authorization.commit(request, lease: lease) { 0 }
+                }
                 try DispatchQueue.main.sync {
                     try MainActor.assumeIsolated {
+                        guard !self.isStopped else { throw LocalAPIError.cancelled }
+                        try relay.checkLease()
                         try target.validate()
                         target.setRelayActive(true)
                     }
                 }
                 defer { DispatchQueue.main.async { target.setRelayActive(false) } }
-                let relay = LocalAPIWatchRelay(client: fd, target: target) { [authorization] in
-                    _ = try authorization.commit(request, lease: lease) { 0 }
-                }
                 let response = LocalAPIResponse(
                     requestID: request.requestID, profile: request.profile, appInstanceID: instanceID, capturedAt: Date(), pane: target.pane
                 )

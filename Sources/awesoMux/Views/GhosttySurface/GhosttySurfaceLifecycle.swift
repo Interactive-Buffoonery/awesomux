@@ -159,7 +159,7 @@ extension GhosttySurfaceNSView {
         // discard the session id (plus its recovery record and progress) that
         // `handleProcessExit` needs to treat a dropped ssh as an error instead of
         // a silent close.
-        if !commandBridgeEnabled, !commandBridgeEnactor.errorLatched,
+        if !commandBridgeEnabled, !commandBridgeEnactor.errorLatched, !commandBridgeEnactor.exitProbeInFlight,
             pane.executionPlan.remoteOwnedExecution == nil
         {
             clearCommandBridgeStateForLocalShellFallback()

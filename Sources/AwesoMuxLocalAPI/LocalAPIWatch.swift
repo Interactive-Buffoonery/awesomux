@@ -166,7 +166,9 @@ struct LocalAPIWatchRelay {
             case .sessionEnd where accepted:
                 guard streaming else { throw LocalAPIError.unavailable }
                 guard length == 8 else { throw LocalAPIError.transportFailure }
-                _ = try read(length, by: nil)
+                let payload = try read(length, by: nil)
+                // zmx DetachAll reports reason 2 while the session keeps running.
+                guard payload[0] != 2 else { throw LocalAPIError.transportFailure }
                 try emit(LocalAPIWatchFrame(.end))
                 return
             case .unsupported where !accepted:
