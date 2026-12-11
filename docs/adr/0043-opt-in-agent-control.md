@@ -71,10 +71,13 @@ all of them.
 - `list` includes shell panes.
 - Every response carries a stable ID and a `targetVersion`.
 - `create` and `split` keep what `awesomux-pane` does today: split beside any
-  pane in any direction and return the new pane's ID. Every other command
-  addresses that pane by the ID, so an agent can open a pane and keep
-  driving it.
-- A missing target returns `not_found`.
+  pane in any direction and return the new pane's ID.
+- `create` and `split` take an optional `--name`. It pins the pane's title
+  through the existing pane rename, so live title updates don't change it.
+  A name already pinned in that workspace is refused.
+- Every command targets a pane with `--pane <id>` or `--name <name>`. A name
+  matches only pinned titles in the agent's scope. No match returns
+  `not_found`; more than one returns `ambiguous`. Nothing guesses.
 - No command steals focus or raises the window, except `focus`.
 - `watch` adds a long-lived stream mode on the same socket, outside today's
   one-request, five-second framing. Revocation or the global switch ends it.
