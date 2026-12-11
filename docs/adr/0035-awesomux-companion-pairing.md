@@ -1,6 +1,6 @@
 # 0035 — Pair awesoMux Companion through the local agent API
 
-- **Status:** Proposed
+- **Status:** Accepted (ships in `CompanionSettingsPane.swift` and `CompanionPairingCoordinator.swift`)
 - **Date:** 2026-10-17
 - **Amended:** 2026-10-18 — one pairing with LAN and Tailscale routes (#782)
 - **Amended:** 2026-10-20 — per-device terminal, decision and transcript grants (see Amendment)
@@ -53,39 +53,10 @@ phone grant, and exact runtime profile. The app binds only the listed private
 addresses, never a wildcard, and listens only while a phone is paired or the
 QR code is showing. It does not advertise over Bonjour.
 
-A v2 grant authorizes either eligible route; the address used to pair does not
-restrict it to that transport. Existing v1 grants retain their chosen transport
-and require explicit re-pairing with v2 to authorize both. Persistence must
-distinguish those policies and preserve v1 grants without silently broadening
-their exposure. Route metadata alone cannot upgrade a v1 grant.
-V1 and v2 grants may coexist within one runtime profile, sharing its existing
-stable port; adding a v2 phone must not change a v1 phone's port or transport
-restriction.
-
-LAN eligibility is RFC1918 on an UP, non-loopback, non-tunnel, non-bridge
-interface. Tailscale eligibility is 100.64/10 on an UP, non-loopback `utun`
-interface; this convention is not proof of Tailscale ownership. Both require
-an assigned unicast IPv4 address. Public, wildcard, link-local, multicast,
-broadcast, and other tunnel addresses are excluded. Choose at most one bound,
-advertised address per class, preferring `en0`, then interface name, then
-numeric IPv4 address for stable ties. Re-evaluate network changes and remove
-ineligible or removed addresses; never fall back to a wildcard. IPv6, DNS,
-Bonjour, and other VPN support are outside this decision.
-
-The phone tries LAN first, then Tailscale, verifying the same SPKI pin on either
-route before sending a secret or API request. On network change or foreground,
-it prefers LAN again with a cooldown to prevent flapping. A pinned,
-authenticated `get_connection_status` response updates each route kind it
-reports and keeps the last-known address of any kind it omits, so a DHCP change need not require re-pairing when another saved route is still
-reachable. If all routes are unreachable, the phone remains offline; it does
-not discover arbitrary replacement addresses or change trust after an identity
-failure. The [pairing protocol](../companion-pairing-protocol.md) defines the
-v2 link, route metadata, and legacy v1 rules.
-
-Mac listeners and current-address reporting implement this contract in #783.
-Phone v2 parsing, persistence, and route selection still need phone-side support.
-There is no silent v2 downgrade or reinterpretation. Framed pairing messages
-and the local API schema remain v1.
+A v2 grant authorizes either eligible route; existing v1 grants keep their
+chosen transport until explicitly re-paired. The
+[pairing protocol](../companion-pairing-protocol.md) defines the v2 link, route
+eligibility, phone route selection, and legacy v1 rules.
 
 **Both sides authenticate with pinned keys.** The listener requires mutual
 TLS 1.3. The Mac's identity is a self-signed key in its Keychain. The phone

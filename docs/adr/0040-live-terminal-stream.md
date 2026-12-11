@@ -81,42 +81,13 @@ snapshot, output, input, grid and leadership relay. Only direct-SSH fallback
 panes lack a local stream source and report Watch/`remote_pane` followed by
 `pane_unavailable`.
 
-### Handshake and versioning
-
-- The phone sends a standard v1 request frame, operation `watch_terminal`, with
-  `paneID`, `targetVersion`, `streamVersion` and its preferred grid. The Mac
-  checks the Terminal grant for that device and pane (default Watch, separate
-  input grant), the lease, route rules and the pane's live zmx session, then
-  replies with the standard envelope. On success the reply carries the accepted
-  role and `streamVersion`, and the same TLS connection switches to stream
-  framing; the 5-second request timeout ends with that reply.
-- `get_capabilities` advertises `terminalStream: 1` and the stream limits below.
-  An unknown or unsupported `streamVersion` returns `unsupported_version`. The
-  framed API stays `schemaVersion: 1`; the stream has its own integer version
-  that changes only for an incompatible frame layout. Within a version,
-  unknown control fields are ignored and an unknown frame type closes the
-  stream with an error rather than being skipped.
-- Stream frames reuse the four-byte big-endian length prefix. The first byte
-  of each frame is its type. Control frames (`snapshot_begin`, `snapshot_end`,
-  `grid`, `leader`, `claim`, `heartbeat`, `end`, and `ack`) carry UTF-8 JSON.
-  Data frames (`snapshot` chunk, `output`, `input`, `reply`) carry an eight-byte
-  sequence number and raw bytes; terminal bytes are never base64-encoded or
-  re-framed as JSON. Every frame after `snapshot_begin`, in both directions,
-  carries the four-byte generation ID. `input` is what the person typed or
-  pasted; `reply` is a terminal-generated answer to a query (for example DSR).
-  Only `input` can claim leadership; the Mac forwards a `reply` only from the
-  current leader's stream and drops queued replies when the leader or the
-  stream's role changes (ADR-0036).
-
 ### Snapshot, then output
+
+The [pairing protocol](../companion-pairing-protocol.md#watch_terminal) defines
+the `watch_terminal` handshake, frame types and limits.
 
 - A new **generation** starts whenever the Mac relay attaches a zmx client:
   first attach, reconnect, resync after overflow, and daemon or app restart.
-  `snapshot_begin` carries the generation ID, pane ID, target version, grid,
-  current leader, `historyIncomplete: true` and the daemon's scrollback bound.
-  Snapshot chunks follow, then `snapshot_end`, then `output` frames. No
-  `output` is sent before `snapshot_end`, and sequence numbers restart at zero
-  for each generation.
 - The phone renders into a model at the snapshot grid, labels earlier history
   as incomplete and never infers commands, soft wraps or exit codes from text
   (companion #17). A sequence gap, a frame for an older generation, or a
@@ -227,28 +198,3 @@ resync, revocation mid-stream, heartbeat expiry, route change on both LAN and
 Tailscale, superseding reconnects and the no-replay input rule against real
 TUIs and a real device. These are future acceptance checks; this docs-only
 change provides no runtime evidence.
-
-## Open questions for Sarah
-
-Answered by Sarah on 2026-10-20; the recommendation is accepted as written.
-
-1. Confirm the slow-phone policy: the Mac never stalls the pane, discards the
-   stream's pending buffer at the 4 MiB bound and restarts the stream with a
-   fresh snapshot, rather than pausing output or buffering without limit?
-   **Decision:** yes. Drop the pending buffer at 4 MiB and restart with a
-   fresh snapshot; never stall the pane or buffer without limit.
-2. Confirm that every reconnect, including a LAN-to-Tailscale route change, is
-   a new attach with a new snapshot and "earlier history incomplete", with no
-   resume token or replay journal on the Mac?
-   **Decision:** yes. Every reconnect is a new attach with no replay.
-3. Accept raw daemon bytes on the stream, relying on the phone renderer to
-   suppress replies and ignore host-effect sequences, instead of Mac-side
-   filtering that would need a second emulator in the relay?
-   **Decision:** yes. The stream carries raw daemon bytes; the phone renderer
-   suppresses replies and ignores host-effect sequences. No filtering on the
-   Mac.
-4. End the stream the moment the phone view leaves the foreground, matching
-   ADR-0039, or allow a short grace period (for example 30 seconds) before the
-   Mac detaches the relay client?
-   **Decision:** end the stream the moment the view leaves the foreground,
-   matching ADR-0039. No grace period.

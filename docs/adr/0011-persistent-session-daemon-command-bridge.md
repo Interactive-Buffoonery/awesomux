@@ -1,6 +1,6 @@
 # 0011 — Persistent session daemon via a command-bridge (zmx behind an `amx` seam)
 
-- **Status:** Proposed
+- **Status:** Accepted (ships behind `terminal.command_bridge_enabled`, default off)
 - **Date:** 2026-06-23
 - **Deciders:** eD, Sarah
 
@@ -47,7 +47,10 @@ seams) validated the approach end-to-end and surfaced where it really lives or
 dies. A cross-model adversarial review (Codex, gpt-5.5) pressure-tested the
 conclusions; its central finding — *the bridge can preserve shells while quietly
 breaking the product if terminal semantics don't survive the nested VT* — drove
-the decision below. See **Spike findings** for the evidence.
+the decision below.
+
+`$HOME` does not isolate a launchd-spawned GUI app (`NSHomeDirectory` resolves
+from the user record), so profile isolation needs a code-level state-dir override.
 
 ## Decision
 
@@ -107,47 +110,6 @@ the decision below. See **Spike findings** for the evidence.
    reason in `TerminalAppearancePreferences.swift`) and consider
    `TERM_PROGRAM=awesoMux`.
 
-The deliverable that follows this ADR is the full build, scoped by the follow-ups
-in **Consequences**.
-
-## Spike findings (evidence)
-
-Build/toolchain (Experiment A):
-- zmx and `vendor/ghostty` both pinned `minimum_zig_version = 0.15.2` at the
-  time of the spike; installed `zig 0.15.2`. Current builds select each
-  submodule's declared Zig requirement independently. `zig build` → standalone
-  `amx`/`zmx` binary in one shot.
-- zmx pins its **own** ghostty via the Zig package manager and links **none** of
-  our `vendor/ghostty`. The bridge is two independent VT parsers over a PTY byte
-  stream, so the feared "libghostty-vt version coupling" is **not an ABI coupling
-  at all** — the two ghostty SHAs never have to agree.
-- zmx ships primitives that map onto the roadmap: `wait` (idle → QuitRiskPolicy),
-  `history --vt` (scrollback), `list`/`kill` (orphan GC).
-
-Bridge round-trip (Experiment B), isolated state, verified visually:
-- Surface spawned `amx attach <uuid>` → daemon `clients=1`, rendered.
-- Killed the app → daemon survived (`clients=0`, same pid), `sleep 999` alive,
-  scrollback marker retained.
-- Relaunched → restored pane (same UUID) reattached to the same daemon
-  (`clients=1`), same `sleep 999` pid, marker rendered in the surface.
-
-Semantic-passthrough harness (the real gate):
-- Env propagation works (`TERM_PROGRAM`/`TERM` reached the inner shell).
-- No shell integration in the inner shell (`GHOSTTY_*` absent) → no auto-emitted
-  OSC 7/133.
-- Title (OSC 2) forwards live; cwd (OSC 7) is not forwarded (zmx tracks it via
-  IPC); reattach sends a reconstructed snapshot, not a byte replay → the
-  "reattach OSC cliff," confirmed in zmx source.
-
-Constraints found:
-- **zmx session names cap at 46 bytes** (unix socket path length); a bare UUID
-  (36) fits, prefixes overflow — the id scheme must account for this.
-- Setting `command` auto-sets `wait_after_command=true`; on client/daemon exit the
-  surface shows "Press any key to close" — production must **respawn on detach**
-  and distinguish detach from daemon death.
-- `$HOME` does not isolate a launchd-spawned GUI app (`NSHomeDirectory` resolves
-  from the user record); the spike used a code-level state-dir override.
-
 ## Consequences
 
 - **The differentiator is safer than feared.** Agent state already lives off the
@@ -160,21 +122,10 @@ Constraints found:
 - **Reboot is still not covered** (PTY lives in RAM); a separate, harder problem,
   explicitly out of scope.
 
-Follow-ups to track in Linear before/with the full build (several raised by the
-cross-model review):
-
-- **Lifecycle matrix spike**, not single-kill: crash mid-`session-state` write,
-  stale pane records on relaunch, many panes, rapid create/close, force-killed
-  daemon, duplicate window, resize storms, dotfile startup.
-- **OSC 133 + shell-integration injection** into the daemon shell, verified live
-  and after reattach with real zsh/bash/fish. The **QuitRiskPolicy rewire (INT-217)
-  landed independently** of the shell-integration work: quit-risk now uses libghostty
-  `foreground_pid` + a libproc child check (catching background jobs) with OSC 133
-  kept as corroboration; the `amx wait` idea was rejected (it only tracks `run` tasks,
-  not interactive foreground processes). Shell-integration injection + an `amx`-sourced
-  prompt/idle oracle remain a later increment (PR2).
-- **cwd via `amx`** wired into the path bar (replacing OSC 7 reliance).
-- **Daemon GC as product policy** — daemons outlive the app and otherwise
+- **Reattach drops kitty/sixel graphics.** Placements are not part of the
+  persisted cell grid; an upstream libghostty-vt snapshot limitation shared
+  with tmux and most multiplexers.
+- **Daemon GC is product policy** — daemons outlive the app and otherwise
   accumulate without bound.
   - **Increment 1 — launch-time orphan GC: LANDED (INT-570).** Reaps idle,
     unattached, UUID-named daemons with no owning pane / reopen entry at launch;
@@ -191,53 +142,10 @@ cross-model review):
     Manual stopgap [`script/amx-reap.sh`](../../script/amx-reap.sh) points at
     the production dir by default, accepts `--dev` for the primary dev profile,
     and accepts `--profile development:<worktree-id>` for linked worktrees.
-  - **Still to come:** reap-on-permanent-close (the main bound; ties to the
-    INT-282 soft-close vs permanent-close distinction), an opt-in idle/age cap
-    with a user **pin** (the "forever" backstop), and a session-manager surface
-    for visibility. States: owned / detached-restorable / abandoned / expired /
-    user-pinned; surfaced in UI before any destructive kill. **Accessibility
-    (when the session-manager UI lands):** convey daemon state (idle/busy/owned)
-    with text + icon, not color alone, and announce state changes — the
-    busy/idle/owned classification GC already computes is the data model for it.
   - **Known v1 ceiling:** the process-tree idle check is evidence, not prompt
     state — a shell busy in a builtin/`read`-loop with no child reads as idle;
     acceptable because reaping also requires `clients==0` + the bridge ships off.
     Upgrade path is an `amx`-sourced prompt/idle signal (shared with INT-217).
-- **Durable `TerminalSessionID`** mapping + uniqueness/migration rules; fixed
-  short encoded daemon names (≤46 bytes); zmx ids in a backend-private blob.
-- **Daemon-death supervisor**: turn a dead session into a recoverable error pane,
-  not "press any key"; respawn-on-detach.
-- **Multi-attach semantics** (single-client lock vs read-only mirror vs intentional
-  multi-client) decided before shipping; **resize authority** through attach
-  tested against vim/less/htop/curses across detach/reattach.
-- **Per-session socket security**: `0700` user-owned runtime dir, reject
-  symlink/path tricks, handle stale sockets.
-- **Scrollback fidelity** compared before/after reattach for color/hyperlinks/
-  prompt regions/alt-screen/wrapped lines, not just visible text. Excluded:
-  kitty/sixel graphics placements are not part of the persisted cell grid and
-  are dropped on reattach — an upstream libghostty-vt snapshot limitation
-  shared with tmux and most multiplexers.
-- **Error-reason granularity** before default-on: detach, daemon-loss, and
-  missing `amx` should not collapse to one `.error`; carry a reason enum so UX,
-  accessibility, and recovery can distinguish reconnecting, lost session, and
-  missing backend.
-- **Accessibility of bridge states** before default-on: announce bridge
-  connection-lost / reattach-succeeded with pane title, include pane execution
-  state in title-bar accessibility labels instead of color-only state, move
-  focus off a disposed focused surface when a pane enters `.error`, and consider
-  a retry-reconnect accessibility action.
-- **Preflight probe caching** before default-on: cold restore currently risks one
-  `amx list --short` subprocess per established pane; cache verified-live
-  `TerminalSessionID`s per runtime so many-pane restores and repeated restores do
-  not re-probe every pane.
-- **Config-flip-off policy** before default-on: decide whether flipping
-  `terminal.command_bridge_enabled` off should force live bridged surfaces back
-  to local shells or remain documented as applying on the next surface
-  lifecycle.
-- **Recently-closed reopen dedup** before default-on: verify the reopened
-  workspace path applies the same `TerminalSessionID` uniqueness guarantees as
-  snapshot restore, so reopen cannot collide an active pane and multi-attach a
-  single daemon.
 
 ## Alternatives considered
 
@@ -283,7 +191,7 @@ The "out-of-band semantics" follow-ups are now implemented behind
   fresh-vs-reconnect; bridged non-zero shell-exit error badge; path-bar cwd poll
   interval/backoff. None block the disabled-default merge.
 
-## Update 2026-06-25 — config flip-off policy resolved (§223–226)
+## Update 2026-06-25 — config flip-off policy resolved
 
 **Decision: next-lifecycle, non-destructive.** Flipping
 `terminal.command_bridge_enabled` OFF does **not** tear down live bridged
@@ -314,25 +222,25 @@ Opt-out should leave the user's daemons restorable/reapable via GC and the
 future session-manager surface, never force-kill them. The surviving daemon is
 the feature; a rare, deliberate flag flip is not a reason to destroy it.
 
-This closes the last non-smoke item blocking default-on. Remaining gate: the
-live validation pass in
-[`docs/testing/command-bridge-default-on-smoke.md`](../testing/command-bridge-default-on-smoke.md).
+This closes the last non-smoke item blocking default-on. Remaining gate: a live
+validation pass. A stale bundled `amx` fails it silently; confirm
+`strings <bundled amx> | grep -q AMX_STATUS_FILE` succeeds before starting.
 
 ## Update 2026-07-07 — corrections from the amx automation doc (INT-752)
 
 [`docs/amx-automation.md`](../amx-automation.md) now documents the blessed
 `amx` automation surface and cross-links this ADR; verifying its claims
-against `vendor/zmx` source retired two statements above. Per ADR etiquette
+against `vendor/zmx` source retired earlier statements. Per ADR etiquette
 they stand corrected here rather than edited in place:
 
-- **Decision §5 ("Move QuitRiskPolicy onto `amx wait` (daemon idle)") and the
-  spike finding "`wait` (idle → QuitRiskPolicy)": superseded.** `amx wait`
+- **Decision §5 ("Move QuitRiskPolicy onto `amx wait` (daemon idle)"):
+  superseded.** `amx wait`
   only tracks tasks started with `amx run -d`; it cannot detect pane-idle or
   an interactive foreground process finishing. The QuitRiskPolicy rewire
   (INT-217) landed on libghostty `foreground_pid` + a libproc child check
-  instead — as the Consequences follow-up above already records. Do not point
+  instead. Do not point
   quit-risk or daemon-idle direction at `amx wait`.
-- **"zmx session names cap at 46 bytes": misattributed.** zmx's actual limit
+- **Session-name limit.** zmx's actual limit
   is the total socket path — `$ZMX_DIR` + `/` + name must fit `sockaddr_un`
   (~103 usable bytes; `vendor/zmx/src/socket.zig:77-94,115-120`), so the name
   budget shrinks as `ZMX_DIR` grows. The 46-byte figure is awesoMux's own pin

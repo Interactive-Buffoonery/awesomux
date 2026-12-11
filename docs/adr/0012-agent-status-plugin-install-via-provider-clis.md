@@ -1,6 +1,6 @@
 # 0012 — Agent-status plugin install via provider CLIs (Claude Code + Codex)
 
-- **Status:** Proposed
+- **Status:** Accepted (Claude Code and Codex runners ship in `ProcessAgentPluginRunner+Claude.swift` and `+Codex.swift`)
 - **Date:** 2026-06-25
 - **Deciders:** eD, Sarah
 
@@ -21,9 +21,7 @@ status plugin means shelling the providers' own plugin CLIs (`claude plugin …`
 `codex plugin …`) and, for Codex, driving a `codex app-server` stdio JSON-RPC
 session to read authoritative status and write enabled-state. This is a materially
 larger capability surface than copying a file, and it does not fit the
-file-drop installer as-is. The full command/RPC contract this ADR generalizes
-lives in [`docs/agent-status-plugin-install-contract.md`](../agent-status-plugin-install-contract.md);
-this ADR records the decisions, not the command-level detail.
+file-drop installer as-is.
 
 The defining asymmetry between the two providers — and the reason this is not just
 "two more entries in the existing installer" — is that **install does not mean
@@ -114,7 +112,7 @@ adds the marketplace and installs the plugin. This asymmetry is the origin of th
 - **Version-skew risk.** Older Codex without the `hooks/list` / `config/batchWrite`
   RPCs degrades to coarse present/absent status from `codex plugin list` text, with
   trust reported conservatively. The minimum Codex version that ships these RPCs is
-  an open question to resolve during implementation (contract §4 #3).
+  an open question to resolve during implementation.
 
 - **Reload signal is deferred.** awesoMux currently shows Claude reload and Codex
   fresh-thread advice as post-action guidance rather than a steady status. Live reload
@@ -124,20 +122,6 @@ adds the marketplace and installs the plugin. This asymmetry is the origin of th
 - **Unblocks INT-520.** This installer/status service is the dependency the agent
   settings UI (INT-520) consumes to render Claude Code and Codex cards in place of
   today's `comingSoon` placeholders.
-
-- **DEBUG-only diagnostics preview.** The plugin-card diagnostics disclosure is
-  failure-only by design (it renders only when a failed op attached an
-  `AgentPluginDiagnostics`), which makes it awkward to inspect during development.
-  A `#if DEBUG` toggle in the Agents settings pane can inject a sample
-  `AgentPluginDiagnostics` through the same `diagnostics(provider:)` gate the real
-  path uses, so the production disclosure renders unchanged. It is compiled out of
-  release builds, so regular users never see it. The sample deliberately carries a
-  `$HOME`-prefixed executable path and long stderr to exercise the `~` redaction
-  and length cap [ADR-0008](0008-privacy-boundaries-for-diagnostics-and-feedback.md)
-  requires. Note that `script/build_and_run.sh` defaults to release (which strips
-  the toggle); use `--debug`, or `swift build`/`swift test`, to see it.
-
-Status stays **Proposed** until the runner PRs implementing this contract land.
 
 ## Addendum: instruction injection (INT-684)
 

@@ -128,23 +128,3 @@ needs abuse controls, credential rotation, a deletion path, a named operator and
 hosting provider, and a recorded client cost before release. Encryption limits content exposure, not traffic analysis
 or denial of service. Delivery, retention, unpairing while offline and locked-phone
 key access need future verification; this record supplies no runtime evidence.
-
-## Open questions for Sarah
-
-Answered by Sarah on 2026-10-20; the design is accepted as written, with
-hosting deferred.
-
-1. Choose the opt-in sealed relay, keeping polling as the fallback?
-   **Decision:** yes, as the direction for when push is added.
-2. Accept five-minute alerts, no durable relay queue, 30-day registration expiry
-   and seven-day aggregate metrics, including pending deletion while offline?
-   **Decision:** yes.
-3. Keep unlock-only keys and generic locked-phone previews, accepting that stale
-   generic notifications may still appear? Accept token linkage across Macs and
-   spoofed-push risk on relay compromise?
-   **Decision:** yes.
-4. Use phone-owned renewal (push pauses after 30 days away)?
-   **Decision:** yes. Service ownership and hosting are deferred: no relay is
-   hosted or built for now and alerts stay polling-only. Choosing an operator
-   and hosting provider is the first step if and when Sarah decides to host one;
-   #828 and the relay and phone-receipt implementation wait on that choice.

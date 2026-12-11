@@ -144,17 +144,3 @@ Codex, remote-host providers and transcript-derived controls are deferred. This
 narrows the planned once/session surface to once-only until broader authority
 and native races have their own evidence. No code or provider-race test is
 included in this decision record.
-
-## Open questions for Sarah
-
-Answered by Sarah on 2026-10-20; the recommendation is accepted as written.
-
-1. Start with once-only Claude allow/deny and a separate per-device Decide grant
-   limited to Mac-selected workspaces?
-   **Decision:** yes.
-2. Accept "first core commit wins" and keep remote decisions disabled wherever
-   native-prompt races cannot be reconciled, rather than accept hook precedence?
-   **Decision:** yes. Hook precedence is not authorized by this record.
-3. Choose the proposed 60-second answer window and ten-minute retry retention,
-   with device authentication for every approval interaction?
-   **Decision:** yes.

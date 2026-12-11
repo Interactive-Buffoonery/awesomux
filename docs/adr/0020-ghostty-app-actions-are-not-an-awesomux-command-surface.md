@@ -91,3 +91,4 @@ the SwiftUI menu command owns dispatch.
 - Unknown future Ghostty action tags remain unclaimed until awesoMux makes an
   explicit policy decision for them. This prevents a new libghostty action from
   silently looking supported.
+- `script/check_agent_policy.sh` enforces this (rule `ghostty-app-actions`).

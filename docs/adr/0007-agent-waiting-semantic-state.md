@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted, amended by INT-293, INT-599, and INT-650.
+Accepted, amended by INT-293, INT-599, INT-650, and the 2026-08-17, 2026-08-21,
+and 2026-10-18 amendments.
 
 ## Context
 
@@ -24,15 +25,6 @@ Add `waiting` as a first-class semantic state only:
 - `AgentState.waiting` and `AwState.waiting`.
 - Quiet priority between `output` and `running`.
 - No notifications, unread increments, or quit-risk prompt.
-- A vertical block-cursor glyph (the "awaiting input" terminal cursor) in status
-  dots and agent badges so the state does not rely on color alone. A horizontal
-  caret (`>`) was rejected: it shares the rightward-wedge silhouette of
-  `running`'s play triangle, and `waiting`/`running` sit on the
-  tritanopia-adjacent blue/sapphire pair — so the shape, not the hue, has to
-  carry the distinction. A vertical bar is maximally distinct from a horizontal
-  triangle.
-- Pause remains reserved for a future explicit paused/suspended/interrupted
-  state if the runtime can produce that signal.
 - Preserve persisted `waiting` snapshots on restore instead of clamping them to
   `idle`.
 
@@ -50,17 +42,6 @@ The sidebar footer intentionally does not expose `waiting` as a filter chip.
 It is quiet background context, and making it a footer filter would add
 keyboard and VoiceOver navigation weight for a state that does not need
 attention.
-
-The app includes a DEBUG-only manual smoke test:
-
-- Menu path: Workspace -> Debug: Set Active Workspace Waiting.
-- Implementation: `AwesoMuxApp` updates the selected session through
-  `SessionStore.setDebugAgentState(id:agentState:clearsAttention:)` with `.waiting`.
-- No unread delta is passed, so the notification tracker should stay quiet.
-- The item is guarded by `#if DEBUG`; the default `./script/build_and_run.sh`
-  path builds release for day-to-day performance, so use `./script/build_and_run.sh debug`
-  or stage a debug binary into `dist/awesoMux.app` when testing this visual
-  state without lldb.
 
 Future runtime work must not add broad live viewport polling as the source of
 truth for this state. INT-185 added the explicit runtime side-channel transport
@@ -120,20 +101,6 @@ Status lifecycle:
 | User answers the completed turn | Clear unread / any attention and move back to `thinking` as the new prompt starts |
 | Agent/session exits | Reset to shell `idle` when a trustworthy exit signal exists |
 | Runtime/tool/session failure | `executionState: .error` |
-
-Provider lifecycle mapping:
-
-| Moment | Claude Code | Codex | OpenCode | Pi |
-| --- | --- | --- | --- | --- |
-| Session starts | `SessionStart -> idle` | `SessionStart -> idle` | `session.created -> SessionStart -> idle` | `session_start -> SessionStart -> idle` |
-| User prompt submitted | `UserPromptSubmit -> thinking` | `UserPromptSubmit -> thinking` | `chat.message -> UserPromptSubmit -> thinking` | `before_agent_start -> UserPromptSubmit -> thinking` |
-| Tool/subagent starts | `PreToolUse` / `SubagentStart -> thinking` | same | `tool.execute.before -> PreToolUse -> thinking` | `tool_execution_start -> PreToolUse -> thinking` |
-| Tool/subagent ends | `PostToolUse` / `SubagentStop -> thinking` | same | `tool.execute.after -> PostToolUse -> thinking` | `tool_execution_end -> PostToolUse -> thinking` |
-| Permission or blocking choice | `PermissionRequest -> needsAttention(permissionPrompt)`; notification subtype fallback may also mark attention | `PermissionRequest -> needsAttention(permissionPrompt)` | `permission.ask -> PermissionRequest -> needsAttention(permissionPrompt)` | No current template signal; future Pi permission hooks should map to `needsAttention(permissionPrompt)` |
-| Normal turn completes | `Stop -> waiting` (unfocused: unread / notify) | `Stop -> waiting` (unfocused: unread / notify) | `session.idle -> Stop -> waiting` (unfocused: unread / notify) | `agent_end -> Stop -> waiting` (unfocused: unread / notify) |
-| Prompt-ready quiet signal | `Notification(notification_type=idle_prompt) -> waiting` | No current signal | No current signal separate from `session.idle` | No current signal separate from `agent_end` |
-| Session exits | `SessionEnd -> shell idle` | Codex `SessionEnd` is ignored in v1 | No current normal quit hook; OpenCode may keep its glyph after an agent process exits inside a living shell | `session_shutdown -> SessionEnd -> shell idle` |
-| Failure | `StopFailure -> error` | No current helper signal | `session.error -> StopFailure -> error` | No current template signal |
 
 `waiting` remains a first-class semantic state. It represents "the agent is ready
 for another user turn." It is still safe to persist and restore, and it still
