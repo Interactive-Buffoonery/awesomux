@@ -534,6 +534,41 @@ if command == "dump" {
     })
     exit(0)
 }
+if command == "resize" {
+    requireConsole()
+    guard args.count == 5, let width = Int(args[4]), [776, 1200].contains(width),
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focused = attr(ax, kAXFocusedWindowAttribute), CFEqual(focused, window)
+    else { fail("Expected focused test window and fixture width") }
+    var size = CGSize(width: CGFloat(width), height: 700)
+    guard let value = AXValueCreate(.cgSize, &size),
+        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success
+    else { fail("Could not resize owned test window") }
+    emit(["requestedWidth": width])
+    exit(0)
+}
+if command == "dismiss-details" {
+    requireConsole()
+    func showsDetails() -> Bool {
+        tree(window).contains { string($0, kAXDescriptionAttribute).hasPrefix("Git branch ") }
+    }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, showsDetails()
+    else { fail("Expected the owned path bar foldout") }
+    for down in [true, false] {
+        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)
+        else { fail("Cannot create Escape event") }
+        event.flags = []
+        event.postToPid(pid)
+    }
+    // Keep the sender alive until AppKit has received the asynchronous event.
+    let deadline = ProcessInfo.processInfo.systemUptime + 3
+    while showsDetails() {
+        guard ProcessInfo.processInfo.systemUptime < deadline else { fail("Escape did not dismiss details") }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    }
+    emit(["dismissed": true])
+    exit(0)
+}
 if command == "key" {
     guard args.count == 5, let code = UInt16(args[4]), [UInt16(36), UInt16(53), UInt16(125)].contains(code), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail("Owned keyboard target unavailable") }
     requireConsole()

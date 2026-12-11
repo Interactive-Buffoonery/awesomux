@@ -246,6 +246,7 @@ def main():
     parser.add_argument("--check-prerequisites", action="store_true")
     journeys = parser.add_mutually_exclusive_group()
     journeys.add_argument("--scrollback", action="store_true")
+    journeys.add_argument("--pathbar", action="store_true")
     journeys.add_argument("--project-transcripts", action="store_true")
     parser.add_argument("--diagnose-startup", action="store_true",
                         help="Run one real isolated setup, then stop before the journey")
@@ -662,9 +663,12 @@ def main():
             report["signatureVerification"] = "codesign --verify --deep --strict: passed"
             report["binary"] = {"sourceBundle": str(args.bundle.resolve()), "path": str(binary),
                                 "sha256": digest(binary), "amxSHA256": digest(bundle / "Contents/MacOS/amx")}
+            branch = "feature/resize-the-path-bar-with-a-long-branch-name"
+            setup_repo = f"git init -q -b {branch} && touch change-{{1..12}} || exit 92" if args.pathbar else ""
             startup = f'''PS1='TL_PROMPT_{report["runID"]} '
 [[ "$ZMX_SESSION" =~ '^[0-9a-f-]{{36}}$' ]] || exit 91
 mkdir -m 700 -- "$HOME/panes/$ZMX_SESSION" && cd -P -- "$HOME/panes/$ZMX_SESSION" || exit 91
+{setup_repo}
 {shlex.quote(sys.executable)} {shlex.quote(str(fixture_helper))} register $$
 printf '\\033]7;file://%s%s\\007\\033]2;%s\\007' "$HOST" "$PWD" "$PWD"
 '''
@@ -731,7 +735,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 return len(sessions()) == 1
             poll("first backend", first_backend)
             first = next(iter(sessions()))
-            if args.project_transcripts or args.diagnose_startup or args.scrollback:
+            if args.project_transcripts or args.diagnose_startup or args.scrollback or args.pathbar:
                 data = poll("shell identity", lambda: receipt(fixtures / (first + ".json")))
                 if data["session"] != first or data["profile"] != profile["profile"] \
                         or Path(data["namespace"]).resolve() != socket.resolve() or not alive(data["shellPID"]) \
@@ -745,6 +749,34 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
                 report["reason"] = "Startup ready; lifecycle and transcript journeys not executed"
                 log("startup", "pass")
+            elif args.pathbar:
+                report["mode"] = report["activeScenario"] = "pathbar"
+                branch_label = "Git branch " + branch
+                overflow = "More repository details"
+
+                def bar_matches(show_branch, show_overflow):
+                    buttons = snapshot()["buttons"]
+                    labels = {label for button in buttons for label in button.values()}
+                    return (any(label.startswith("Path Bar, " + first) for label in labels)
+                            and (branch_label in labels) == show_branch
+                            and (overflow in labels) == show_overflow)
+
+                native("resize", window_id, 1200)
+                poll("branch beside path", lambda: bar_matches(True, False))
+                # 296 pt sidebar + 480 pt terminal. Narrowing to 720 collapses
+                # the sidebar to its rail, leaving more room for the branch.
+                native("resize", window_id, 776)
+                poll("branch moved into overflow", lambda: bar_matches(False, True))
+                capture("narrow-path")
+                native("press", window_id, overflow)
+                poll("branch reachable in foldout", lambda: bar_matches(True, True))
+                capture("narrow-details")
+                native("dismiss-details", window_id)
+                poll("Escape dismisses details", lambda: bar_matches(False, True))
+                native("resize", window_id, 1200)
+                poll("inline branch restored", lambda: bar_matches(True, False))
+                capture("wide-path")
+                log("pathbar", "pass")
             elif args.scrollback:
                 report["mode"] = "scrollback"
                 report["activeScenario"] = "scrollback"

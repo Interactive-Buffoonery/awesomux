@@ -832,146 +832,218 @@ struct TerminalPathBarView: View {
         }
     }
 
-    @ViewBuilder
     private var localContent: some View {
-        HStack(spacing: 8) {
+        ViewThatFits(in: .horizontal) {
+            statusRow(showBranch: true, showPR: true, showCI: true)
+            if model.ciStatus != nil {
+                statusRow(showBranch: true, showPR: true, showCI: false)
+            }
+            if model.pullRequest != nil {
+                statusRow(showBranch: true, showPR: false, showCI: false)
+            }
+            statusRow(showBranch: false, showPR: false, showCI: false)
+        }
+    }
+
+    private func statusRow(showBranch: Bool, showPR: Bool, showCI: Bool) -> some View {
+        let hasBranchStatus = model.branch != nil || (model.gitStatus?.dirtyCount ?? 0) > 0
+        let hasOverflow =
+            (!showCI && model.ciStatus != nil) || (!showPR && model.pullRequest != nil)
+            || (!showBranch && hasBranchStatus)
+        return HStack(spacing: 8) {
+            // Reserve room for the project when measuring the chips. A long working
+            // directory can truncate without forcing every status into the overflow.
             openTargetControls
-
-            Spacer(minLength: 8)
-
-            if let branch = model.branch {
+                .frame(minWidth: 0, idealWidth: 160, maxWidth: .infinity, alignment: .leading)
+            if showBranch {
+                branchChip
+                    .overlay(alignment: .bottomTrailing) {
+                        if presentedMenu == .branches { branchList }
+                    }
+                    .zIndex(1)
+                dirtyChip
+            }
+            if showPR { pullRequestChip }
+            if showCI { ciChip }
+            if hasOverflow {
                 Button {
-                    toggleBranchMenu()
+                    presentedMenu = presentedMenu == .overflow ? nil : .overflow
                 } label: {
-                    PathBarChip(
-                        icon: "arrow.triangle.branch",
-                        label: branch,
-                        tone: Color.aw.peach,
-                        hint: aheadBehindHint,
-                        isLoading: branchMenuLoad.isLoading
-                    )
-                    .frame(minHeight: 24)
-                    .contentShape(RoundedRectangle(cornerRadius: AwRadius.pill))
+                    Image(systemName: "ellipsis")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                // Stays enabled even on detached HEAD / no repo: the right-click
-                // Copy Branch action and the a11y action below must survive that
-                // state. `toggleBranchMenu()` already no-ops via its own `guard
-                // let` when `validatedRepoRootPath`/`gitBranch` are nil, so the
-                // button is safely inert rather than actually disabled.
-                .help(branchChipHelp(branch: branch))
-                // Mirrors `PathBarPRChip`/`PathBarCIChip`: the Button carries
-                // accessibility identity and the context menu; the label
-                // (`PathBarChip`) is plain visuals only.
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(branchChipAccessibilityLabel(branch: branch))
-                .accessibilityValue(
-                    Text(
-                        branchMenuLoad.isLoading
-                            ? String(localized: "Loading branches…", comment: "Branch chip status while the branch list is being read") : ""
-                    )
-                )
-                .accessibilityHint(
-                    // A promise of an action that won't fire is a lie to
-                    // VoiceOver users — only advertise the foldout when
-                    // `toggleBranchMenu()` can actually open it.
-                    model.gitBranch != nil && model.validatedRepoRootPath != nil
-                        ? "Opens the branch list."
-                        : ""
-                )
-                .accessibilityAction(named: "Copy Branch") {
-                    copyBranch(branch)
-                }
-                .contextMenu {
-                    Button {
-                        copyBranch(branch)
-                    } label: {
-                        Label("Copy Branch", systemImage: "doc.on.doc")
-                    }
-                }
+                .accessibilityLabel(String(localized: "More repository details", comment: "Path bar status overflow button"))
                 .overlay(alignment: .bottomTrailing) {
-                    if presentedMenu == .branches {
-                        // Same in-place foldout mechanism as the open-target menu:
-                        // menu above the control, spacer providing the shared gap.
+                    if presentedMenu == .overflow {
                         VStack(alignment: .trailing, spacing: 0) {
-                            BranchListMenu(
-                                // The open-time SNAPSHOT, not live model state: a title-churn
-                                // re-resolve while the menu is open must not repin a branch
-                                // the list wasn't computed against.
-                                currentBranch: currentBranchForMenu,
-                                otherBranches: branchesForMenu,
-                                canInsertCheckout: session.activeAgentKind == .shell,
-                                accent: Color.aw.accent(accent),
-                                onSelect: { selected in
-                                    presentedMenu = nil
-                                    if session.activeAgentKind == .shell {
-                                        sendTextToActivePane(
-                                            BranchListMenuModel.checkoutCommand(branch: selected)
-                                        )
-                                    } else {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString(selected, forType: .string)
-                                    }
+                            VStack(alignment: .leading, spacing: 8) {
+                                if !showBranch {
+                                    branchChip
+                                    dirtyChip
                                 }
-                            )
-
+                                if !showPR { pullRequestChip }
+                                if !showCI { ciChip }
+                            }
+                            .fixedSize()
+                            .padding(8)
+                            .modifier(AppMenuChrome(accent: Color.aw.accent(accent)))
                             Color.clear.frame(height: 24 + AwSpacing.overlayGap)
                         }
+                    } else if !showBranch && presentedMenu == .branches {
+                        branchList
                     }
                 }
                 .zIndex(1)
             }
+        }
+        .onChange(of: hasOverflow, initial: true) {
+            if !hasOverflow && presentedMenu == .overflow { presentedMenu = nil }
+        }
+    }
 
-            if let dirtyCount = model.gitStatus?.dirtyCount, dirtyCount > 0 {
-                PathBarDirtyChip(count: dirtyCount)
-            }
-
-            if let pullRequest = model.pullRequest {
-                PathBarPRChip(
-                    pullRequest: pullRequest,
-                    // Gate on a shell session so checkout is never injected into a
-                    // Claude/Codex agent pane (which would corrupt the agent's
-                    // input). agentKind is session-scoped, so this proves "not an
-                    // agent session" — not "the active pane is at a prompt"; a
-                    // shell session's pane could still be in a TUI. The no-newline
-                    // payload (below) is the backstop there: the user sees the
-                    // typed command and chooses whether to run it.
-                    canCheckout: session.activeAgentKind == .shell,
-                    onOpen: { openInBrowser(pullRequest.url) },
-                    onCopyURL: { copyURL(pullRequest.url) },
-                    onCheckout: { sendTextToActivePane("gh pr checkout \(pullRequest.number)") }
+    @ViewBuilder
+    private var branchChip: some View {
+        if let branch = model.branch {
+            Button {
+                toggleBranchMenu()
+            } label: {
+                PathBarChip(
+                    icon: "arrow.triangle.branch",
+                    label: branch,
+                    tone: Color.aw.peach,
+                    hint: aheadBehindHint,
+                    isLoading: branchMenuLoad.isLoading
                 )
+                .frame(minHeight: 24)
+                .contentShape(RoundedRectangle(cornerRadius: AwRadius.pill))
             }
+            .buttonStyle(.plain)
+            // Stays enabled even on detached HEAD / no repo: the right-click
+            // Copy Branch action and the a11y action below must survive that
+            // state. `toggleBranchMenu()` already no-ops via its own `guard
+            // let` when `validatedRepoRootPath`/`gitBranch` are nil, so the
+            // button is safely inert rather than actually disabled.
+            .help(branchChipHelp(branch: branch))
+            // Mirrors `PathBarPRChip`/`PathBarCIChip`: the Button carries
+            // accessibility identity and the context menu; the label
+            // (`PathBarChip`) is plain visuals only.
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(branchChipAccessibilityLabel(branch: branch))
+            .accessibilityValue(
+                Text(
+                    branchMenuLoad.isLoading
+                        ? String(localized: "Loading branches…", comment: "Branch chip status while the branch list is being read") : ""
+                )
+            )
+            .accessibilityHint(
+                // A promise of an action that won't fire is a lie to
+                // VoiceOver users — only advertise the foldout when
+                // `toggleBranchMenu()` can actually open it.
+                model.gitBranch != nil && model.validatedRepoRootPath != nil
+                    ? "Opens the branch list."
+                    : ""
+            )
+            .accessibilityAction(named: "Copy Branch") {
+                copyBranch(branch)
+            }
+            .contextMenu {
+                Button {
+                    copyBranch(branch)
+                } label: {
+                    Label("Copy Branch", systemImage: "doc.on.doc")
+                }
+            }
+        }
+    }
 
-            if let ciStatus = model.ciStatus {
-                PathBarCIChip(
-                    ciStatus: ciStatus,
-                    // Two gates: a shell session (never type into an agent pane), AND
-                    // a validated repo slug (the inserted `gh run` command pins
-                    // `--repo <slug>`; without it there's no safe command to insert,
-                    // so the action must not be advertised). The no-newline payload
-                    // is the backstop — the user sees the command before running it.
-                    canRunInPane: session.activeAgentKind == .shell && ciStatus.repoSlug != nil,
-                    onOpen: { openInBrowser(ciStatus.url) },
-                    onCopyURL: { copyURL(ciStatus.url) },
-                    onRunInPane: {
-                        // Pin the command to the run's own repo with `--repo`: a run
-                        // id is only meaningful within its repo, and the pane's shell
-                        // may be cd'd elsewhere. Without a validated slug, degrade to
-                        // copy rather than insert a repo-ambiguous command.
-                        guard let slug = ciStatus.repoSlug else {
-                            copyURL(ciStatus.url)
-                            return
-                        }
-                        switch ciStatus.state {
-                        case .running:
-                            sendTextToActivePane("gh run watch \(ciStatus.runDatabaseID) --repo \(slug)")
-                        case .failing:
-                            sendTextToActivePane("gh run view \(ciStatus.runDatabaseID) --repo \(slug) --log-failed")
-                        }
+    private var branchList: some View {
+        // Same in-place foldout mechanism as the open-target menu:
+        // menu above the control, spacer providing the shared gap.
+        VStack(alignment: .trailing, spacing: 0) {
+            BranchListMenu(
+                // The open-time SNAPSHOT, not live model state: a title-churn
+                // re-resolve while the menu is open must not repin a branch
+                // the list wasn't computed against.
+                currentBranch: currentBranchForMenu,
+                otherBranches: branchesForMenu,
+                canInsertCheckout: session.activeAgentKind == .shell,
+                accent: Color.aw.accent(accent),
+                onSelect: { selected in
+                    presentedMenu = nil
+                    if session.activeAgentKind == .shell {
+                        sendTextToActivePane(
+                            BranchListMenuModel.checkoutCommand(branch: selected)
+                        )
+                    } else {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(selected, forType: .string)
                     }
-                )
-            }
+                }
+            )
+
+            Color.clear.frame(height: 24 + AwSpacing.overlayGap)
+        }
+    }
+
+    @ViewBuilder
+    private var dirtyChip: some View {
+        if let dirtyCount = model.gitStatus?.dirtyCount, dirtyCount > 0 {
+            PathBarDirtyChip(count: dirtyCount)
+        }
+    }
+
+    @ViewBuilder
+    private var pullRequestChip: some View {
+        if let pullRequest = model.pullRequest {
+            PathBarPRChip(
+                pullRequest: pullRequest,
+                // Gate on a shell session so checkout is never injected into a
+                // Claude/Codex agent pane (which would corrupt the agent's
+                // input). agentKind is session-scoped, so this proves "not an
+                // agent session" — not "the active pane is at a prompt"; a
+                // shell session's pane could still be in a TUI. The no-newline
+                // payload (below) is the backstop there: the user sees the
+                // typed command and chooses whether to run it.
+                canCheckout: session.activeAgentKind == .shell,
+                onOpen: { openInBrowser(pullRequest.url) },
+                onCopyURL: { copyURL(pullRequest.url) },
+                onCheckout: { sendTextToActivePane("gh pr checkout \(pullRequest.number)") }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var ciChip: some View {
+        if let ciStatus = model.ciStatus {
+            PathBarCIChip(
+                ciStatus: ciStatus,
+                // Two gates: a shell session (never type into an agent pane), AND
+                // a validated repo slug (the inserted `gh run` command pins
+                // `--repo <slug>`; without it there's no safe command to insert,
+                // so the action must not be advertised). The no-newline payload
+                // is the backstop — the user sees the command before running it.
+                canRunInPane: session.activeAgentKind == .shell && ciStatus.repoSlug != nil,
+                onOpen: { openInBrowser(ciStatus.url) },
+                onCopyURL: { copyURL(ciStatus.url) },
+                onRunInPane: {
+                    // Pin the command to the run's own repo with `--repo`: a run
+                    // id is only meaningful within its repo, and the pane's shell
+                    // may be cd'd elsewhere. Without a validated slug, degrade to
+                    // copy rather than insert a repo-ambiguous command.
+                    guard let slug = ciStatus.repoSlug else {
+                        copyURL(ciStatus.url)
+                        return
+                    }
+                    switch ciStatus.state {
+                    case .running:
+                        sendTextToActivePane("gh run watch \(ciStatus.runDatabaseID) --repo \(slug)")
+                    case .failing:
+                        sendTextToActivePane("gh run view \(ciStatus.runDatabaseID) --repo \(slug) --log-failed")
+                    }
+                }
+            )
         }
     }
 

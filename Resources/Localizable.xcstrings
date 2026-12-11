@@ -3367,6 +3367,9 @@
     "Mono font" : {
       "comment" : "Accessibility label for the terminal font picker\nSettings field label for the terminal font picker"
     },
+    "More repository details" : {
+      "comment" : "Path bar status overflow button"
+    },
     "More settings…" : {
 
     },
