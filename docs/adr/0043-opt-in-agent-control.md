@@ -58,9 +58,11 @@ In-pane callers find their profile and pane from `AWESOMUX_PROFILE` and
 - The watch and input grants move off the companion metadata and onto this
   per-agent grant before any companion code is deleted.
 
-This stops stray scripts and limits a prompt-injected agent to its own grant.
-It does not stop a hostile process running as the same user, which can read
-the credential file.
+Off turns off the supported agent path: the socket closes and live
+connections end. This is consent for cooperative agents, not containment. An
+agent with shell access runs as the user, so it can read another agent's
+credential file or attach to a pane the way a person does. A hostile process
+running as the same user is not stopped.
 
 ### Commands
 
@@ -80,7 +82,9 @@ all of them.
   `not_found`; more than one returns `ambiguous`. Nothing guesses.
 - No command steals focus or raises the window, except `focus`.
 - `watch` adds a long-lived stream mode on the same socket, outside today's
-  one-request, five-second framing. Revocation or the global switch ends it.
+  one-request, five-second framing, with its own connection limit so watches
+  cannot block other requests. Revocation, the global switch, or the pane
+  moving or being replaced ends it.
 - Run-and-wait is deferred.
 
 ### Terminal input goes through Ghostty
@@ -90,14 +94,17 @@ all of them.
   replaces ESC and other unsafe control bytes with spaces, and never shows a confirmation dialog.
   `ghostty_surface_paste_text` is not used, because it can open one.
 - `key` calls `ghostty_surface_key` with a fixed allowlist of terminal keys
-  (Enter, Tab, Escape, arrows, Backspace, Ctrl-C, Ctrl-D and similar), so a
-  caller cannot fire the user's Ghostty keybindings.
+  (Enter, Tab, Escape, arrows, Backspace, Ctrl-C, Ctrl-D and similar). Right
+  before sending, it refuses any key the user's Ghostty config binds
+  (`ghostty_surface_key_is_binding`), so a caller cannot fire a keybinding.
 - There is no raw-byte send. Writing at the zmx daemon would bypass both
   checks and fail on panes without the command bridge.
 - A local pane with no Ghostty surface yet gets one headlessly, without focus,
   by creating the surface directly. Today's headless path also waits for a zmx
   socket; only `watch` keeps that wait. On a restored pane without the bridge,
-  this starts a fresh shell, the same as clicking it would.
+  this starts a fresh shell, the same as clicking it would, so it needs
+  Control. Observe gets `unavailable` for a pane with no surface. After any
+  wait, the grant, scope, target version and surface are checked again.
 
 ### The command bridge stays off by default
 
@@ -106,25 +113,32 @@ Only `watch` uses the zmx typed watch attachment, so only `watch` needs the
 command bridge. On a pane without it, `watch` returns a clear error. The
 companion TCP and TLS relay is removed; the typed watch attachment is kept.
 
-### zmx automation is gated by two flag files
+### Managed sessions refuse direct automation
 
-awesoMux writes two flag files in `$ZMX_DIR` and the zmx fork checks them:
+awesoMux starts its own zmx daemons in managed mode, a launch option in the
+zmx fork. The rule is fixed in the daemon and does not follow app settings.
+A managed daemon:
 
-- **Observe flag**, present while agent control is on with any grant. Without
-  it, daemons refuse read-back: `Output`, `Tail`, `History`, `Capture`,
-  `EnvGet` and the typed watch role.
-- **Control flag**, present while agent control is on with at least one Control
-  grant. Without it, daemons refuse `Send`, `Run`, `Write`, `WriteSync`,
+- Always refuses automation and read-back: `Send`, `Run`, `Write`,
+  `WriteSync`, client-sent `Output`, `Tail`, `History`, `Capture`, `EnvGet`,
   `DetachAll`, `Switch`, `LabelClear` and the typed interactive requests
   (`UserBatch`, `TakeOver`, `TerminalReply`, `RequestedSize`, `Downgrade`).
-- Always open, so awesoMux and `amx attach` keep working: `Init`, `Input`,
-  `Resize`, `ResizePixels`, `Detach`, `Info`, `CwdQuery`, `Kill`, `LabelGet`,
-  `LabelSet` and `EnvSet`.
+- Allows the typed watch role only with the watch key awesoMux gives the
+  daemon at launch. The key never enters the pane's environment, so
+  `awesomux-agent watch` goes through the app and follows its grants.
+- Keeps open what awesoMux and a person running `amx attach` need: `Init`,
+  `Input`, `Resize`, `ResizePixels`, `Detach`, `Info`, `CwdQuery`, `Kill`,
+  `LabelGet`, `LabelSet` and `EnvSet`.
 
-The flags are a consent switch, not a lock: a process that knows about them
-can create them. They are global, so a workspace-scoped grant does not narrow
-`amx`.
-Daemons for remote SSH panes live on the remote host and are outside this gate.
+Grants, scope and revocation live only in the app, so there is nothing to
+keep in sync with the daemons and nothing to clean up after a crash.
+Standalone `amx` sessions that awesoMux did not start are unchanged.
+
+Daemons started by an older build are not managed. awesoMux detects them
+through `Info` and shows that they need a restart before the rule covers them;
+it never kills a running session to apply it. The local carrier of an SSH pane
+is managed like any other pane. Daemons on a remote host are outside this
+rule.
 
 ## Consequences
 
@@ -139,10 +153,12 @@ Daemons for remote SSH panes live on the remote host and are outside this gate.
 - Agent-needed companion code is re-homed under the local API: the typed watch
   attachment, terminal creation, and the `SessionStore` pane and creation
   helpers.
-- `amx send` and friends stop working without a Control grant. Scripts that
-  relied on them need agent control on.
-- The zmx fork pin moves once for the flag-file gate.
-- `amx history` and `capture` stop working while no agent has a grant.
+- `amx send`, `run`, `history`, `tail` and `capture` stop working on
+  awesoMux panes. Scripts that used them move to `awesomux-agent`. Standalone
+  `amx` sessions are unchanged.
+- The zmx fork pin moves once for managed mode.
+- Sessions started before the upgrade keep running but stay outside the rule
+  until restarted.
 
 ## Supersedes
 
@@ -154,7 +170,7 @@ Daemons for remote SSH panes live on the remote host and are outside this gate.
   Daemon watch and leadership stay; the paired-device grants and the
   phone-leader banner go.
 - [ADR-0011](0011-persistent-session-daemon-command-bridge.md): amended. The
-  bridge stays off by default, and its automation requests follow the flag files.
+  bridge stays off by default, and managed sessions refuse its automation requests.
 - [ADR-0035](0035-awesomux-companion-pairing.md),
   [ADR-0037](0037-sealed-push-relay.md),
   [ADR-0038](0038-phone-as-permission-decision-source.md),
