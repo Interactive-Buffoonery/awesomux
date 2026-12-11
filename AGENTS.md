@@ -47,7 +47,9 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 ## Verification and PRs
 
 - Prefer E2E evidence with a repeatable artifact. `Tests/unit-test-budget.txt`
-  caps the unit suite (rule `unit-suite-budget`). Report E2E, tests, preflight,
+  caps the unit suite (rule `unit-suite-budget`). Add an isolation test only when
+  E2E cannot reach the failure: name the failure mode in the PR and write the
+  Swift Testing test before the production code. Report E2E, tests, preflight,
   native UI and accessibility results separately.
 - `./script/build_and_run.sh` runs the app; `./script/test.sh all` runs tests;
   `./script/swift-test.sh --filter <Suite>/<test>` reruns one (fails on 0 matches).
