@@ -9,12 +9,12 @@ enum PrimaryContentFocusRouter {
         sessionStore: SessionStore
     ) {
         DispatchQueue.main.async {
-            guard
-                PaneFocusCommandHandler.canRequestTerminalFocus(
-                    sessionID: sessionID,
-                    paneID: paneID,
-                    sessionStore: sessionStore
-                ), let window = NSApp.awesoMuxPrimaryContentWindow
+            guard let window = NSApp.awesoMuxPrimaryContentWindow else { return }
+            if PaneFocusCommandHandler.canClearTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore) {
+                _ = clearTerminalFirstResponder(in: window)
+                return
+            }
+            guard PaneFocusCommandHandler.canRequestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
             else { return }
             window.makeFirstResponder(terminalSurface(in: window.contentView, sessionID: sessionID, paneID: paneID))
         }
