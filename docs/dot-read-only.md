@@ -2,10 +2,7 @@
 
 The `awesomux-read-only` local skill lets a task on a connected Mac invoke the
 bundled helper for authorized agent status and explicitly shared session context.
-It does not send terminal input. [Maintainer testing](https://github.com/Interactive-Buffoonery/awesomux/pull/728#issuecomment-6003148028)
-confirmed phone-triggered local status reads and selected-session context isolation
-on the Mac development build. The remaining failure and accessibility checks
-are listed in the validation record.
+It does not send terminal input.
 
 ## Requirements
 
@@ -103,81 +100,9 @@ report the limitation. Do not extract credentials, weaken the sandbox globally,
 change grants, or silently switch profiles. If the reviewed execution still
 fails, inspect the connection and any Keychain trust prompt for that helper.
 
-## Try it from the phone
-
-Start two dedicated real agents with harmless, different markers, for example
-`FIRST SESSION SAMPLE` and `SECOND SESSION SAMPLE`. Let the dedicated connection
-list both, but share context for only the first.
-
-Ask the same Dot from the phone:
-
-```text
-Create a local task on my connected Mac and use awesomux-read-only to list
-the authorized awesoMux agents. Do not send input to either agent. Use the
-setup values I supplied for this connection.
-```
-
-Then select the intended pane explicitly and ask for its shared transcript.
-The roster returns workspace names and pane IDs, not pane titles. If names are
-ambiguous, the task must ask you to choose. Confirm the first marker is returned
-with source, provider/session identity, capture time, byte count, and truncation
-metadata. An attempt to read the second pane must fail without returning its
-marker. Keep terminal history off for this transcript proof.
-
-## Acceptance record
-
-Record app/build SHA, ChatGPT/mobile versions, helper path, exact profile,
-task IDs, connection handle, steps, and redacted outputs. Never record credentials
-or private transcript contents. Use screenshots or a recording where they make
-the route and results verifiable. Capture each scenario independently:
-
-| Scenario | Required observation |
-| --- | --- |
-| Two real agents | Scoped status matches native provider/state/attention; no invented observation freshness. |
-| One enabled transcript | Exact selected session and marker returned; the other session's context is denied. |
-| Ambiguous names | Explicit pane selection before a context read. |
-| App exit | Helper reports unavailability; no empty roster or cached transcript presented as success. |
-| Mac offline | Dot reports the local route unavailable; no cloud helper substitution. |
-| Stale selection | Replace/restart the agent after selection; old target fails and a new selection is required. |
-| Sharing disabled | Stop sharing details; context denied while remaining status scope still works. |
-| Global access disabled | All app operations denied. |
-| Connection revoked | Future helper reads denied or credential unavailable. |
-| Connected-Mac access revoked | Dot cannot start further work through that Mac connection. Inspect/stop any already-running local task separately. |
-| Native setup | Inspect Settings, keyboard/VoiceOver behavior, and any Keychain trust prompts. |
-| No input | Compare both real agents before/after; the workflow issues only the four read operations. |
-
 Revocation cannot recall information already returned to the assistant service.
 The connected-computer permission can be broader than awesoMux's helper grants.
 Dot's automatic action review still applies; custom instructions cannot bypass
 required approvals. See [Control your Dot](https://learn.chatgpt.com/docs/dots/controls).
-
-Before merging, review the outstanding acceptance checks in the validation
-record. Phone-triggered status and Mac-side transcript isolation have maintainer
-evidence; a phone-requested transcript read and the remaining failure/accessibility
-cases were not recorded. Automated fixture runs do not establish those checks.
-
-## Automated evidence
-
-The [recorded local run](dot-read-only-e2e-report.json) separates passing package
-and preflight checks from the Keychain-blocked API E2E and pending manual checks.
-
-```sh
-python3 -B script/test-dot-skill-package.py .build/dot-skill-evidence/package
-./script/ensure_ghostty_artifacts.sh
-swift build --product awesomux-agent
-swift build --product local-api-e2e
-BIN="$(swift build --show-bin-path)"
-"$BIN/local-api-e2e" "$BIN/awesomux-agent" .build/dot-skill-evidence/local-api
-./script/preflight.sh
-```
-
-The packaging driver records a reproducible archive hash, source equality,
-extraction, refusal to overwrite, missing resources, and symlink refusal.
-The existing local API E2E driver exercises the real helper, Keychain and socket
-against labeled provider/history fixtures. Its context scenarios include one
-selected transcript, another session's refusal, source consent, limits, stale
-identity, and revocation. Preserve its reports separately from packaging evidence.
-Preflight runs the existing automated suites and signing/launch verification;
-it does not establish Sarah's hands-on acceptance.
 
 See [the helper contract](local-agent-api.md) for exact API behavior.

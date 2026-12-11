@@ -4,26 +4,9 @@ awesoMux uses English as its development language. `Resources/Localizable.xcstri
 is the source catalog for ordinary user-facing strings, while count-dependent copy
 stays in the locale-specific `Localizable.stringsdict` files under `Resources/`.
 
-The staged macOS app owns localization resources through `Bundle.main`. Core and
-DesignSystem code therefore use the same catalog as SwiftUI views; they do not ship
-separate SwiftPM resource bundles. `script/build_and_run.sh` compiles the string
-catalog and stages both resource formats into `Contents/Resources`.
-
-Run `script/update_string_catalog.sh` after adding or removing localizable Swift
-copy. The script extracts modern Foundation and SwiftUI strings from `Sources/`,
-syncs the catalog, and validates the result. Review generated changes before
-committing, especially merged translator comments and interpolated format strings.
-Local preflight runs the same script with `--check` and fails when extracted source
-strings would change the committed catalog.
-
 Follow [ADR-0014](adr/0014-literal-as-key-localized-strings.md): ordinary strings
 use the English literal as the key and include a translator comment. Plurals use a
 full-sentence `.stringsdict` entry so each locale controls grammar and word order.
-
-INT-612 establishes the English catalog and a synthetic `zz` test fixture. The
-fixture deliberately uses bracketed pseudo-localized text rather than claiming
-to represent a real language: it proves argument reordering, plural lookup, and
-bundle delivery without presenting generated copy as a translation.
 
 ## Contributing translations
 

@@ -20,14 +20,12 @@ native app.
 
 ## Architecture (summary)
 
-- **Stack**: Swift + AppKit/SwiftUI on macOS 15+, libghostty C API for the terminal backend (linked via `GhosttyKit` + `GhosttyKitLinker`; build artifacts staged under `.build/ghostty`).
-- **Layout**: SwiftPM executable **`awesoMux`**, **`AwesoMuxCore`** for testable session/agent logic, **`DesignSystem`** for shared UI surfaces, **`GhosttyKit`** modulemap/shim pointing at packaged Ghostty headers/libs.
 - **Window model**: single window, vertical sidebar of sessions/tabs.
 - **Persistent sessions**: the bundled `amx` backend, built from [`Interactive-Buffoonery/zmx`](https://github.com/Interactive-Buffoonery/zmx), our fork of [`neurosnap/zmx`](https://github.com/neurosnap/zmx) (MIT).
 - **Agent surface**: We currently support Claude Code, Codex, OpenCode, Pi, and Grok. Don't see your agent? Feel free to open a request or a PR. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **License**: MIT.
 
-Full target diagram, persistence, and agent/notification model: [`docs/architecture.md`](docs/architecture.md). Keyboard reference: [`docs/shortcuts.md`](docs/shortcuts.md). Managed Linux SSH destinations offer to install a static helper for activity and file handoffs: [`docs/remote-linux-helper.md`](docs/remote-linux-helper.md). Named remote sessions need `amx` or `zmx` on the remote host: [`docs/remote-session-persistence.md`](docs/remote-session-persistence.md).
+Product goals and the agent-state visual contract: [`docs/architecture.md`](docs/architecture.md). Keyboard reference: [`docs/shortcuts.md`](docs/shortcuts.md). Managed Linux SSH destinations offer to install a static helper for activity and file handoffs: [`docs/remote-linux-helper.md`](docs/remote-linux-helper.md). Named remote sessions need `amx` or `zmx` on the remote host: [`docs/remote-session-persistence.md`](docs/remote-session-persistence.md).
 
 Managed SSH programs that honor `BROWSER` can open web links in your Mac’s default browser after confirmation. Setup, permissions, and limits: [Remote browser forwarding](docs/remote-browser-forwarding.md).
 
@@ -220,7 +218,7 @@ script/terminal-color-probe.sh --label awesomux-installed-open --claude
 ```
 
 The diagnostic loop is documented in
-[`docs/debugging/terminal-color-diagnostics.md`](docs/debugging/terminal-color-diagnostics.md).
+[`docs/terminal-color-diagnostics.md`](docs/terminal-color-diagnostics.md).
 Ghostty integration notes live in [`docs/ghostty-integration.md`](docs/ghostty-integration.md).
 
 Default keyboard shortcuts (workspace, panes, floating panel) are listed in [`docs/shortcuts.md`](docs/shortcuts.md).
@@ -249,12 +247,6 @@ To run the tests without the rest of the preflight:
 ./script/swift-test.sh --filter SomeTests     # one suite, by type name
 ```
 
-`./script/test.sh all` takes no other arguments — it routes the full run through
-the zmx suite and isolated Swift shards so it cannot stall on the libdispatch
-thread limit. Run zmx through this wrapper instead of passing a relative
-`vendor/zmx/build.zig` path to Zig 0.16; that form gives translate-c a relative
-build root and aborts before compilation.
-
 `--filter` matches Swift **identifiers** — a suite's type name or a test's
 function name — and not the display strings in `@Suite("…")` or `@Test("…")`. So
 `--filter AboutWindowInfoTests` and `--filter creditNamesUnique` both work, while
@@ -280,25 +272,7 @@ git diff --check
 ./script/format.sh --lint
 ```
 
-The wrapper excludes vendored and generated sources. Write mode requires
-explicit first-party file paths and rewrites only the lines those files changed
-from the base ref — a file with no tracked history is formatted whole, and one
-with no changed lines is left untouched. `--lint` does not modify files and
-reports formatter findings on the same changed lines. Both modes use
-`merge-base origin/main HEAD`, or the `FORMAT_LINT_BASE` override CI sets.
-Swift and `swift-format` versions are pinned and their update procedure is
-documented in [`docs/toolchain.md`](docs/toolchain.md).
-
-You can also run the contrast gate alone when iterating on design-system
-tokens or sidebar chrome:
-
-```sh
-./script/swift-test.sh --filter SidebarTintContrastTests
-```
-
-Maintainers can manually run this focused test on macOS via
-[`.github/workflows/tint-contrast.yml`](.github/workflows/tint-contrast.yml).
-Pull requests do not allocate a native runner for this workflow.
+Swift and `swift-format` versions are pinned; see [`docs/toolchain.md`](docs/toolchain.md).
 
 ## Contributing
 
