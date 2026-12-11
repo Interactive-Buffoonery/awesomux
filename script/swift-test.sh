@@ -30,10 +30,16 @@ cd "$ROOT_DIR"
 # A --filter that matches nothing exits 0, so a renamed test silently stops
 # running.
 filtered=false
+filter_value=false
 for argument in "$@"; do
+    if [[ "$filter_value" == true ]]; then
+        filter_value=false
+        continue
+    fi
     case "$argument" in
         -h | --help | -l | --list-tests | list | --version) exec swift test "$@" ;;
-        --filter | --filter=*) filtered=true ;;
+        --filter) filtered=true filter_value=true ;;
+        --filter=*) filtered=true ;;
     esac
 done
 if [[ "$filtered" != true ]]; then

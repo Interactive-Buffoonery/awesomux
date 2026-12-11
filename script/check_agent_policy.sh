@@ -68,10 +68,10 @@ check_ssh_credentials() {
 check_ghostty_app_actions() {
     local runtime=Sources/awesoMux/Services/GhosttyRuntime.swift claimed tag count
     [[ -f "$runtime" ]] || return 0
-    claimed="$(sed -n '/func shouldClaimIgnoredGhosttyApplicationAction(/,/return true/p' "$runtime")"
+    claimed="$(sed -n '/func shouldClaimIgnoredGhosttyApplicationAction(/,/return true/p' "$runtime" | sed 's://.*$::')"
     for tag in $GHOSTTY_IGNORED_APP_ACTIONS; do
         tag="GHOSTTY_ACTION_$tag"
-        count="$({ rg -cw "$tag" Sources || true; } | awk -F: '{ total += $NF } END { print total + 0 }')"
+        count="$({ rg -nw "$tag" Sources || true; } | sed 's://.*$::' | { grep -ow "$tag" || true; } | wc -l | tr -d ' ')"
         if ! grep -qw "$tag" <<<"$claimed" || [[ "$count" != 1 ]]; then
             fail ghostty-app-actions \
                 "$tag must stay claimed and ignored; handle the command in KeyboardShortcutCatalog instead (ADR-0020)." \
