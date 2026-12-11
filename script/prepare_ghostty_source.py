@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import tarfile
 import time
@@ -157,7 +158,7 @@ def fetch_libxev(zig, cache, attempts=3):
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
             if attempt == attempts:
                 raise
-            print(f"libxev fetch attempt {attempt} failed; retrying", flush=True)
+            print(f"libxev fetch attempt {attempt} failed; retrying", file=sys.stderr, flush=True)
             time.sleep(15 * attempt)
 
 
