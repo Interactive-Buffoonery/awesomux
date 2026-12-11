@@ -10,7 +10,7 @@ Agents should be able to drive awesoMux when the user turns that on. Some run
 inside a pane (Claude Code, Codex, OpenCode, Pi). Others run outside the app
 as the same macOS user (Hermes, Grok Bot, ChatGPT Dot, T3 Code sessions).
 
-Today there are four overlapping ways in. Only one of them is opt-in.
+Today there are four overlapping ways in.
 
 - The [local agent API](../local-agent-api.md) is read-only. It uses a Keychain
   credential, a subprocess broker, sealed attention cursors, exact-target
@@ -35,8 +35,9 @@ making "off" mean off. It is not a sandbox.
 `awesomux-agent` is the only supported way for an agent to control awesoMux.
 It talks to the existing local API socket (0700 directory, 0600 socket,
 `getpeereid` same-user check). `amx` stays the low-level session tool and is
-not an agent surface. The `awesomux-pane` AppleEvent is removed once
-`awesomux-agent` covers its select and split.
+not an agent surface. The `awesomux-pane` AppleEvent still exists after the
+layout commands land. The later PR that makes `awesomux-agent` the only
+front door removes it.
 
 In-pane callers find their profile and pane from `AWESOMUX_PROFILE` and
 `AWESOMUX_PANE_ID`. Outside callers pass `--profile`.
@@ -50,8 +51,9 @@ In-pane callers find their profile and pane from `AWESOMUX_PROFILE` and
   default is Observe for one workspace.
 - The app stores only a verifier of the credential. The credential lives in a
   0600 file in the profile's Application Support folder, named for the agent.
-  `awesomux-agent --agent <name>` reads it. The Keychain item and the
-  credential broker are removed.
+  `awesomux-agent --agent <name>` reads it. Keychain use and the credential
+  broker end. Old Keychain credentials stay behind unused. The schema-1
+  reset turns access off, and every agent needs fresh approval.
 - Revoking an agent, or changing its level or scope, cuts its live connections.
 - Sealed cursors, incarnation scopes and the separate context grant are
   removed. Observe covers everything an agent may read in its scope.
@@ -72,14 +74,16 @@ all of them.
 
 - `list` includes shell panes.
 - Every response carries a stable ID and a `targetVersion`.
-- `create` and `split` keep what `awesomux-pane` does today: split beside any
-  pane in any direction and return the new pane's ID.
-- `create` and `split` take an optional `--name`. It pins the pane's title
-  through the existing pane rename, so live title updates don't change it.
-  A name already pinned in that workspace is refused.
-- Every command targets a pane with `--pane <id>` or `--name <name>`. A name
+- `list` and `create` take no target. `create` opens a new workspace and
+  requires Control over all workspaces.
+- `split` opens a pane beside its target and returns the new pane's ID.
+  A remote-owned target returns `unsupported_target`.
+- Commands that take a target use `--pane <id>` or `--name <name>`. A name
   matches only pinned titles in the agent's scope. No match returns
-  `not_found`; more than one returns `ambiguous`. Nothing guesses.
+  `not_found`. More than one returns `ambiguous`.
+- `create` and `split` can pin the new pane's title with `--name`. When
+  `split` targets a pane by name, use `--new-name` for the new title.
+  A name already pinned in that workspace is refused.
 - No command steals focus or raises the window, except `focus`.
 - `watch` adds a long-lived stream mode on the same socket, outside today's
   one-request, five-second framing, with its own connection limit so watches
@@ -150,9 +154,8 @@ rule.
   network address, away monitor, diagnostics, the preview cache, phone
   terminal input, the driving banner, pane rename and the
   `companion-pairing-e2e` target.
-- Agent-needed companion code is re-homed under the local API: the typed watch
-  attachment, terminal creation, and the `SessionStore` pane and creation
-  helpers.
+- The zmx daemon's typed watch protocol stays. The app-side watch client is
+  removed with the companion and rebuilt with the `watch` command.
 - `amx send`, `run`, `history`, `tail` and `capture` stop working on
   awesoMux panes. Scripts that used them move to `awesomux-agent`. Standalone
   `amx` sessions are unchanged.
