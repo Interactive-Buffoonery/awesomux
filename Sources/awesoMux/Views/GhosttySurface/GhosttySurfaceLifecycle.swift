@@ -108,7 +108,9 @@ extension GhosttySurfaceNSView {
     }
 
     func updateScrollbar(total: UInt64, offset: UInt64, length: UInt64) {
-        scrollbar = SurfaceScrollbar(total: total, offset: offset, length: length)
+        let next = SurfaceScrollbar(total: total, offset: offset, length: length)
+        if next != scrollbar { terminalAccessibilityScreenContentsCache.invalidate() }
+        scrollbar = next
         scrollContainer?.surfaceMetricsDidChange()
 
         if Self.terminalDiagnosticsEnabled {

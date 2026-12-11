@@ -148,9 +148,6 @@ final class GhosttySurfaceNSView: NSView {
     /// deferred title still reaches a snapshot.
     static let terminalTitleStoreWriteMinInterval: TimeInterval = 0.25
 
-    /// Backs `terminalAccessibilityScreenContents()` — see
-    /// `GhosttySurfaceAccessibilityScreenContentsCache` for why this exists
-    /// and its invalidation triggers.
     var terminalAccessibilityScreenContentsCache = GhosttySurfaceAccessibilityScreenContentsCache()
     var companionPreviewCache = GhosttyCompanionPreviewCache()
 
@@ -451,6 +448,7 @@ final class GhosttySurfaceNSView: NSView {
         }
         if terminalSessionRepointed {
             resetSearchStateForSurfaceTeardown()
+            terminalAccessibilityScreenContentsCache.invalidate()
             scrollbar = nil
             scrollContainer?.surfaceMetricsDidChange()
             widestObservedScrollbackColumns = 0

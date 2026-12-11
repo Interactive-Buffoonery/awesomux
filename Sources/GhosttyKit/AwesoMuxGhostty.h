@@ -24,6 +24,15 @@ int awesomux_surface_read_recent_scrollback(ghostty_surface_t surface,
                                            size_t capacity,
                                            size_t *written);
 
+// One renderer-locked snapshot. Text is UTF-8, selection is measured in UTF-16
+// units in that same text. On failure discard all outputs.
+bool awesomux_surface_read_accessibility_viewport(ghostty_surface_t surface,
+                                                  unsigned char *buffer,
+                                                  size_t capacity,
+                                                  size_t *written,
+                                                  size_t *location,
+                                                  size_t *length);
+
 // Main-thread barrier for advisory OSC 7 reports captured by the IO reader.
 // Zero disables acceptance; callers must never reuse a generation on a surface.
 void awesomux_surface_set_remote_pwd_generation(ghostty_surface_t surface,

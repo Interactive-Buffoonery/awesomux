@@ -107,6 +107,87 @@ pub fn readRecent(screen: *Screen, limits: Limits, buffer: []u8) Error!Recent {
     }
 }
 
+pub const Viewport = struct {
+    written: usize = 0,
+    location: usize = 0,
+    length: usize = 0,
+};
+
+const CellSpan = struct { start: usize, end: usize };
+
+/// Caller holds the renderer mutex. Selection.order and pointFromPin(.screen)
+/// walk history, and reading a user selection can format all of it. Instead,
+/// locate both pins while emitting the viewport in display order. Never follow
+/// a pin outside the viewport, even to decide which endpoint came first.
+pub fn readViewport(screen: *Screen, buffer: []u8) Error!Viewport {
+    if (screen.pages.rows > 8192) return error.TooLarge;
+    var cells_left: usize = 262144;
+    var page_bytes_left: usize = 16 * 1024 * 1024;
+    var writer: std.Io.Writer = .fixed(buffer);
+    var start: ?CellSpan = null;
+    var end: ?CellSpan = null;
+    const top = screen.pages.getTopLeft(.viewport);
+    const bottom = screen.pages.getBottomRight(.viewport) orelse return error.TooLarge;
+    var rows = top.rowIterator(.right_down, bottom);
+    var previous_node: ?@FieldType(PageList.Pin, "node") = null;
+    var newline = false;
+    var written: usize = 0;
+    while (rows.next()) |row| {
+        if (row.node != previous_node) {
+            const bytes = Page.layout(row.node.capacity()).total_size;
+            if (bytes > page_bytes_left) return error.TooLarge;
+            page_bytes_left -= bytes;
+            previous_node = row.node;
+        }
+        const cols = row.node.cols();
+        if (cols > cells_left) return error.TooLarge;
+        cells_left -= cols;
+        if (newline) writer.writeByte('\n') catch return error.TooLarge;
+        newline = !row.rowAndCell().row.wrap;
+        const cells = row.cells(.all);
+        var count = cells.len;
+        while (count > 0 and !cells[count - 1].hasText()) count -= 1;
+        for (cells, 0..) |*cell, x| {
+            if (cell.wide == .spacer_tail) continue;
+            const before = writer.end;
+            if (x < count and cell.wide != .spacer_head) {
+                writer.printUnicodeCodepoint(if (cell.hasText()) cell.codepoint() else ' ') catch return error.TooLarge;
+                if (cell.content_tag == .codepoint_grapheme) {
+                    if (row.grapheme(cell)) |extra| {
+                        for (extra) |cp| writer.printUnicodeCodepoint(cp) catch return error.TooLarge;
+                    }
+                }
+                written = writer.end;
+            }
+            if (screen.selection) |sel| {
+                const span: CellSpan = .{ .start = before, .end = writer.end };
+                if (matchesCell(sel.start(), row, x, cell.gridWidth())) start = span;
+                if (matchesCell(sel.end(), row, x, cell.gridWidth())) end = span;
+            } else if (x >= count) break;
+        }
+    }
+
+    // A partial or multi-row rectangular selection has no single faithful
+    // range in the visible string. Leave both AX selection attributes empty.
+    const result: Viewport = .{ .written = written };
+    const sel = screen.selection orelse return result;
+    const a = start orelse return result;
+    const b = end orelse return result;
+    if (sel.rectangle and (sel.start().node != sel.end().node or sel.start().y != sel.end().y)) return result;
+    const lo = @min(a.start, b.start, written);
+    const hi = @min(@max(a.end, b.end), written);
+    if (lo == hi) return result;
+    return .{
+        .written = written,
+        .location = std.unicode.calcUtf16LeLen(buffer[0..lo]) catch return error.TooLarge,
+        .length = std.unicode.calcUtf16LeLen(buffer[lo..hi]) catch return error.TooLarge,
+    };
+}
+
+fn matchesCell(pin: PageList.Pin, row: PageList.Pin, x: usize, width: usize) bool {
+    return pin.node == row.node and pin.y == row.y and pin.x >= x and pin.x < x + width;
+}
+
 const testing = std.testing;
 const test_limits: Limits = .{ .rows = 8192, .cells = 262144, .page_bytes = 16 * 1024 * 1024 };
 
@@ -186,4 +267,30 @@ test "awesomux-scrollback: compressed history is rejected without restoring its 
     try testing.expectEqual(.compressed, first.storage());
     _ = try read(&screen, test_limits, &buffer);
     try testing.expectEqual(.resident, first.storage());
+}
+
+test "awesomux-scrollback: AX reads only visible rows and maps selection to UTF-16 in history" {
+    var screen = try Screen.init(testing.io, testing.allocator, .{ .cols = 80, .rows = 3, .max_scrollback_bytes = 64 * 1024 * 1024 });
+    defer screen.deinit();
+    for (0..4000) |_| try screen.testWriteString("old output\n");
+    try screen.testWriteString("dup\n\u{1f680} dup e\u{301}\nlast\nnew");
+    screen.scroll(.{ .delta_row = -1 });
+    const top = screen.pages.getTopLeft(.viewport);
+    const second = top.down(1).?;
+    try screen.select(.init(second.right(7), second.right(3), false));
+    const first = screen.pages.pages.first.?;
+    const compressed = screen.pages.compress(.full) != .unsupported;
+    if (compressed) try testing.expectEqual(.compressed, first.storage());
+
+    var buffer: [128]u8 = undefined;
+    const result = try readViewport(&screen, &buffer);
+    try testing.expectEqualStrings("dup\n\u{1f680} dup e\u{301}\nlast", buffer[0..result.written]);
+    try testing.expectEqual(7, result.location);
+    try testing.expectEqual(6, result.length);
+    try testing.expectError(error.TooLarge, readViewport(&screen, buffer[0..5]));
+
+    try screen.select(.init(screen.pages.getTopLeft(.screen), second.right(3), false));
+    const partial = try readViewport(&screen, &buffer);
+    try testing.expectEqual(0, partial.length);
+    if (compressed) try testing.expectEqual(.compressed, first.storage());
 }
