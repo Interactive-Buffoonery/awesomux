@@ -480,7 +480,7 @@ extension ProcessAgentPluginRunner {
             matches.isEmpty
             ? [preferredRef]
             : matches.filter { $0.entry.enabled }.map { $0.ref }
-        // `disable` takes no scope (contract §1.2).
+        // `disable` takes no scope.
         for ref in refs {
             switch await runMutation(
                 executable: executable,
@@ -516,8 +516,8 @@ extension ProcessAgentPluginRunner {
         )
         let refs = matches.isEmpty ? [preferredRef] : matches.map { $0.ref }
 
-        // Full uninstall = uninstall plugin, then de-register marketplace
-        // (contract §1.2). `marketplace remove` takes `--scope user`; `uninstall`
+        // Full uninstall = uninstall plugin, then de-register marketplace.
+        // `marketplace remove` takes `--scope user`; `uninstall`
         // takes `--scope user`.
         let steps =
             refs.map { ref in
@@ -675,7 +675,7 @@ extension ProcessAgentPluginRunner {
         )
     }
 
-    /// Claude needs `claude` resolvable on `PATH` (contract §3), and honors
+    /// Claude needs `claude` resolvable on `PATH`, and honors
     /// `CLAUDE_CONFIG_DIR` for the user settings directory. Forward only those
     /// keys so a custom config home affects every CLI op without inheriting the
     /// rest of the process environment.
@@ -693,7 +693,7 @@ private struct ClaudePluginSettings: Decodable {
 }
 
 /// One entry from `claude plugin list --json`. The shape carries at least a
-/// name/ref, an enabled flag, and an `errors` array (contract §1.3). We tolerate
+/// name/ref, an enabled flag, and an `errors` array. We tolerate
 /// either a flat `name@marketplace` field or split name/marketplace fields.
 struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
     var name: String?

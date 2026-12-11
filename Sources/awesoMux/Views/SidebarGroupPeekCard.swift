@@ -7,7 +7,9 @@ import SwiftUI
 /// chrome (padding, corner radius, border, shadow, left tint stripe) with
 /// `SidebarSessionPeekCard` so the two card types read as one visual
 /// system — only the background differs, washed with the group's own tint
-/// so it's legible at a glance which peek type is showing.
+/// so it's legible at a glance which peek type is showing. It replaces a
+/// native `.help()` tooltip, whose ~2.5s delay `NSInitialToolTipDelay` does not
+/// shorten on macOS 15+; don't re-chase tooltip timing without new evidence.
 ///
 /// Every label on this card draws in `Color.aw.text`, including the ones that
 /// read as secondary. The tint wash spends most of the card's contrast budget,

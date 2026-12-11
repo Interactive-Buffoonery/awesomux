@@ -170,8 +170,7 @@ public struct TerminalAppearancePreferences: Equatable, Sendable {
         // line editor then echoes typed emoji as `<0001f973>` placeholders.
         // (Output is unaffected — libghostty owns its own width tables.) Inject
         // a UTF-8 ctype *only* when the inherited environment provides none, so
-        // a user who already exports a UTF-8 locale is untouched. See
-        // docs/debugging/emoji-input-echo-iswprint.md.
+        // a user who already exports a UTF-8 locale is untouched.
         for (key, value) in Self.localeCtypeFallback(inheritedEnvironment: inheritedEnvironment)
         where merged[key] == nil {
             merged[key] = value

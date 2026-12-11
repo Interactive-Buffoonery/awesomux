@@ -366,6 +366,8 @@ struct AgentActivityPanel: View {
         }
     }
 
+    // No activity age: the pane's freshness timestamp advances on heartbeats, so
+    // it would not mean "last real activity".
     private func row(_ item: AgentActivityPanelItem, available: Bool, active: Bool) -> some View {
         let detail =
             !available

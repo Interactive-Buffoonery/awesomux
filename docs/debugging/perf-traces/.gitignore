@@ -1,5 +1,0 @@
-*.log
-*.logarchive
-*.memgraph
-*.trace
-hang-captures/

@@ -130,7 +130,7 @@ actor ProcessCodexAppServerClient: CodexAppServerClient {
         let deadline = ContinuousClock.now.advanced(by: requestTimeout)
         // Shared deadline flag: closing the transport to unblock a parked read
         // makes `correlate` observe EOF (`connectionClosed`) at almost the same
-        // instant the deadline child throws. To keep the §4 contract surfacing
+        // instant the deadline child throws. To keep the timeout case surfacing
         // `requestTimedOut` deterministically — rather than racing on which child
         // reaches `next()` first — the deadline child sets this before closing, and
         // a `connectionClosed` seen while it is set is reinterpreted as the timeout.

@@ -65,7 +65,7 @@ enum AgentPluginMarketplaceRefError: Error, Equatable, Sendable {
 
 /// One CLI-driven provider's install record. Keyed by `AgentPluginProvider` and
 /// `configHome` (one install per provider config folder), it pins the paths and refs the modified-file safety
-/// invariant on uninstall/repair reads back (contract §3): the executable used,
+/// invariant on uninstall/repair reads back (ADR-0012): the executable used,
 /// the resolved config home, the rendered marketplace root, the baked helper
 /// path, and the marketplace/plugin refs.
 struct AgentPluginInstallRecord: Codable, Equatable, Sendable {

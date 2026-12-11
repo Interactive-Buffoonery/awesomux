@@ -90,6 +90,12 @@ fastlane/test_output
 dist/
 .worktrees/
 
+# Raw perf and hang captures (script/capture-awesomux-hang.sh, Instruments)
+hang-captures/
+*.memgraph
+*.trace
+*.logarchive
+
 # Personal onboarding artifact (generated locally; not a repo file)
 ONBOARDING.md
 

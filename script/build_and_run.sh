@@ -111,7 +111,8 @@ Modes:
     window-diagnostics                enabled and stream only that log category.
   --perf-install, perf-install        Stream performance logs for the installed bundle.
   --malloc-stack-logging,             Launch directly with MallocStackLogging=1.
-    malloc-stack-logging
+    malloc-stack-logging              Stack logs in /tmp/stack-logs.* expose allocation
+                                       history; avoid secrets and trash them afterwards.
   --verify, verify                    Launch, verify the process starts, then quit it.
                                        Exits 1 if the app never starts, 3 if it starts
                                        but cannot be terminated afterwards.

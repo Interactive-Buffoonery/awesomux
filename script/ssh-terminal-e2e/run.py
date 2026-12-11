@@ -203,7 +203,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--integration', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--fish', type=Path, help='Also exercise fish startup resources')
+    parser.add_argument('--fish', type=Path,
+                        help='Also exercise fish startup resources. Not full startup or the line editor: '
+                             'fish 4.9.3 crashed loading the pinned Ghostty fish script, so check that by hand')
     parser.add_argument('--amx', type=Path, help='Also run the existing mouse recovery PTY suite')
     parser.add_argument('--terminfo', type=Path,
                         help='Compiled terminfo directory with xterm-ghostty; enables the setup cases')

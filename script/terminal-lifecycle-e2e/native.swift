@@ -23,6 +23,8 @@ func consoleState() -> [String: Any] {
     if session == nil { errors.append("No Quartz GUI session") }
     let onConsole = boolean(kCGSessionOnConsoleKey as String)
     let loginDone = boolean(kCGSessionLoginDoneKey as String)
+    // Observed key, not an SDK constant: 1 while locked, and absent (not 0)
+    // after a manual unlock, so absence counts as unlocked only on a valid console.
     let lockValue = session?["CGSSessionScreenIsLocked"]
     var locked = lockValue == nil ? nil : boolean("CGSSessionScreenIsLocked", allowNumber: true)
     let sessionUID = session?[kCGSessionUserIDKey as String] as? NSNumber
@@ -480,6 +482,8 @@ if command == "snapshot" {
         "finishedLaunching": app.isFinishedLaunching, "terminated": app.isTerminated,
         "frontmostBefore": NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
     ]
+    // No AXRaise: an unlocked run accepted activation but returned
+    // attributeUnsupported for it, so callers verify the resulting focus instead.
     let requested = app.activate(options: [])
     result["activationRequested"] = requested
     emit(result)

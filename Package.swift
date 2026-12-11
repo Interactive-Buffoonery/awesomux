@@ -233,6 +233,10 @@ import PackageDescription
                     // Because .build/ is user-writable, this linker setup is appropriate
                     // only for trusted local/dev/CI checkouts. The macos-arm64 artifact
                     // path is intentional: awesoMux is Apple Silicon-only for now.
+                    // SwiftPM never stats the -force_load archive, so a rebuilt
+                    // libghostty-fat.a does not relink: delete the stale awesoMux binary.
+                    // Do not reintroduce the deprecated ld_classic without current
+                    // linker output proving a new blocker.
                     .unsafeFlags([
                         "-Xlinker",
                         "-force_load",

@@ -3,8 +3,8 @@ import Foundation
 // MARK: - CodexAppServerClient
 
 /// Codex's authoritative hook status and enabled-state writes live in a
-/// `codex app-server` stdio JSON-RPC session, not in one-shot commands (contract
-/// §2.4). This is the surface the installer reads/writes through.
+/// `codex app-server` stdio JSON-RPC session, not in one-shot commands. This
+/// is the surface the installer reads/writes through.
 protocol CodexAppServerClient: Sendable {
     /// The structured status read: every discovered hook with its trust state.
     func hooksList() async throws -> [HookEntry]
@@ -29,9 +29,8 @@ struct CodexConfigWrite: Codable, Equatable, Sendable {
     var value: JSONValue
     var mergeStrategy: MergeStrategy
 
-    /// The contract (§2.4) drives enabled-state writes with `upsert`; the
-    /// single case pins that exact wire string. Other strategies are added when a
-    /// caller needs them.
+    /// Enabled-state writes use `upsert`; the single case pins that exact wire
+    /// string. Other strategies are added when a caller needs them.
     enum MergeStrategy: String, Codable, Equatable, Sendable {
         case upsert
     }
@@ -41,7 +40,7 @@ struct CodexConfigWrite: Codable, Equatable, Sendable {
 
 /// Failure modes of the app-server session, kept distinct so the caller can
 /// degrade rather than crash. `appServerUnavailable` and `methodNotFound` are the
-/// two version-skew signals (contract §4 #3): an older Codex may lack the
+/// two version-skew signals: an older Codex may lack the
 /// `app-server` subcommand entirely, or run it without the `hooks/list` /
 /// `config/batchWrite` methods.
 enum CodexAppServerError: Error, Equatable, Sendable {
@@ -57,7 +56,7 @@ enum CodexAppServerError: Error, Equatable, Sendable {
     case connectionClosed
     /// The server accepted the request but produced no matching response before
     /// the deadline. A wedged or silent app-server that never replies and never
-    /// closes its stdout is the §4 "no crash/hang" case: the caller degrades
+    /// closes its stdout must not crash or hang: the caller degrades
     /// instead of blocking the actor — and the whole client — forever.
     case requestTimedOut(method: String)
     /// A response framed as JSON-RPC could not be decoded into the expected shape.
