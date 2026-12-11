@@ -33,7 +33,7 @@ extension LocalAPIService {
                     grokIconEnabled: integrations.grok.enabled
                 )
                 created.createSurfaceIfNeeded()
-                if created.window == nil, let surface = created.surface {
+                if !created.terminalIsFocused, let surface = created.surface {
                     ghostty_surface_set_focus(surface, false)
                 }
                 surfaceView = created
@@ -57,12 +57,12 @@ extension LocalAPIService {
                 let result = await view.recentScrollbackText(surface: surface, maximumBytes: LocalAPIContract.maximumContextBytes)
                 guard !Task.isCancelled else { throw LocalAPIError.cancelled }
                 let currentLease = try authorization.authorize(request, matching: lease).get()
-                guard currentLease.statusScope.allows(workspaceID: target.workspaceID),
-                    let currentPane = store.session(id: target.workspaceID)?.layout.pane(id: target.paneID),
-                    try store.localAPIPane(currentPane, workspaceID: target.workspaceID).targetVersion == target.targetVersion,
+                guard
+                    let (_, _, currentTarget) = try? store.resolveLocalAPIPane(request, scope: currentLease.statusScope, matching: target),
                     runtime.cachedSurfaceView(for: pane.id) === view, view.surface == surface,
                     view.lifecycleState.mouseSurfaceIncarnationID == incarnation
                 else { throw LocalAPIError.staleTarget }
+                target = currentTarget
                 switch result {
                 case .loaded(let contents):
                     (text, truncated) = (contents, false)
@@ -79,6 +79,7 @@ extension LocalAPIService {
                 guard !ghostty_surface_key_is_binding(surface, event, nil) else { throw LocalAPIError.permissionDenied }
                 _ = ghostty_surface_key(surface, event)
                 event.action = GHOSTTY_ACTION_RELEASE
+                event.mods = GHOSTTY_MODS_NONE
                 _ = ghostty_surface_key(surface, event)
             default:
                 throw LocalAPIError.unsupportedOperation

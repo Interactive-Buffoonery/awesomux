@@ -52,7 +52,7 @@ public extension SessionStore {
     }
 
     func resolveLocalAPIPane(
-        _ request: LocalAPIRequest, scope: LocalAPITargetScope
+        _ request: LocalAPIRequest, scope: LocalAPITargetScope, matching expectedTarget: LocalAPIPane? = nil
     ) throws -> (TerminalSession, TerminalPane, LocalAPIPane) {
         let nameKey = request.targetName.map(Self.localAPINameKey)
         let matches = localAPIWorkspaces(scope).flatMap { workspace in
@@ -64,7 +64,15 @@ public extension SessionStore {
         guard let (workspace, pane) = matches.first else { throw LocalAPIError.notFound }
         guard matches.count == 1 else { throw LocalAPIError.ambiguous }
         let target = try localAPIPane(pane, workspaceID: workspace.id)
-        if let version = request.targetVersion, version != target.targetVersion { throw LocalAPIError.staleTarget }
+        if let expectedTarget,
+            target.paneID != expectedTarget.paneID || target.workspaceID != expectedTarget.workspaceID
+        {
+            throw LocalAPIError.staleTarget
+        }
+        // A Control read can intentionally replace restored shell metadata on creation.
+        if let version = expectedTarget?.targetVersion ?? request.targetVersion, version != target.targetVersion {
+            throw LocalAPIError.staleTarget
+        }
         return (workspace, pane, target)
     }
 
