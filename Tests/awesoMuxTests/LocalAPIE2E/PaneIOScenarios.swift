@@ -22,6 +22,8 @@
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
             )
             guard appSupport.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
+                let shellHome = ProcessInfo.processInfo.environment["HOME"],
+                URL(fileURLWithPath: shellHome).resolvingSymlinksInPath().path == home.path,
                 let configHome = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"],
                 URL(fileURLWithPath: configHome).resolvingSymlinksInPath().path == artifact.resolvingSymlinksInPath().path
             else {
