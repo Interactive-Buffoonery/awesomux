@@ -1,6 +1,6 @@
 # 0041 — Typing into a pane from a paired device
 
-- **Status:** Accepted (the #788 Mac input path ships in `CompanionTerminalInput.swift` and `CompanionTerminalDrivingBanner.swift`)
+- **Status:** Superseded by [ADR-0043](0043-opt-in-agent-control.md)
 - **Date:** 2026-10-21
 - **Amended:** 2026-10-26 — phone opening and creation defaults (ADR-0042)
 - **Deciders:** Sarah

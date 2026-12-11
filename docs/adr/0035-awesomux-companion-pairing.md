@@ -1,6 +1,6 @@
 # 0035 — Pair awesoMux Companion through the local agent API
 
-- **Status:** Accepted (ships in `CompanionSettingsPane.swift` and `CompanionPairingCoordinator.swift`)
+- **Status:** Deprecated (2026-12-11): the companion is paused; see [ADR-0043](0043-opt-in-agent-control.md)
 - **Date:** 2026-10-17
 - **Amended:** 2026-10-18 — one pairing with LAN and Tailscale routes (#782)
 - **Amended:** 2026-10-20 — per-device terminal, decision and transcript grants (see Amendment)

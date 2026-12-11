@@ -1,6 +1,6 @@
 # 0011 — Persistent session daemon via a command-bridge (zmx behind an `amx` seam)
 
-- **Status:** Accepted (ships behind `terminal.command_bridge_enabled`, default off)
+- **Status:** Accepted (ships behind `terminal.command_bridge_enabled`, default off); amended by [ADR-0043](0043-opt-in-agent-control.md) (automation requests follow the agent-control flag file)
 - **Date:** 2026-06-23
 - **Deciders:** eD, Sarah
 

@@ -1,6 +1,6 @@
 # 0040 — A snapshot-first stream for live terminals
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR-0043](0043-opt-in-agent-control.md) (the typed watch attachment stays, the paired TCP/TLS stream goes)
 - **Date:** 2026-10-20
 - **Accepted:** 2026-10-20 — Sarah accepted the recommendation as written
 - **Amended:** 2026-10-26 — lazy-pane opening and initial phone claims (ADR-0042)
