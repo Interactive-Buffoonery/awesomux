@@ -13,7 +13,7 @@ the exact profile, and the registered name.
 
 ```sh
 "/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
-  --profile production --agent 'My agent' list_agents
+  --profile production --agent 'My agent' list
 ```
 
 The helper prints one JSON response and exits 0 on success or 1 on error.

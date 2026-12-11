@@ -335,10 +335,12 @@ private struct AssistantConnectionEditor: View {
 
             Text(
                 String(
-                    localized: "Observe lets the agent read transcripts and terminal history in its scope.",
-                    comment: "Explains the Observe level in the agent access editor.")
+                    localized:
+                        "Both levels allow reading transcripts and terminal history in scope. Control also allows changes to panes and workspaces.",
+                    comment: "Explains both access levels in the agent access editor.")
             )
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             Picker(String(localized: "Scope"), selection: $draft.scope) {
                 if draft.scope == nil { Text(String(localized: "Choose a workspace")).tag(nil as LocalAPITargetScope?) }

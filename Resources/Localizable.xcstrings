@@ -1034,6 +1034,9 @@
         }
       }
     },
+    "Both levels allow reading transcripts and terminal history in scope. Control also allows changes to panes and workspaces." : {
+      "comment" : "Explains both access levels in the agent access editor."
+    },
     "Bottom" : {
 
     },
@@ -3611,9 +3614,6 @@
     },
     "Observe" : {
 
-    },
-    "Observe lets the agent read transcripts and terminal history in its scope." : {
-      "comment" : "Explains the Observe level in the agent access editor."
     },
     "Off" : {
       "comment" : "Settings label when Open at Login is disabled."
