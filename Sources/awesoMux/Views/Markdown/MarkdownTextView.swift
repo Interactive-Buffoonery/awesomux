@@ -24,6 +24,7 @@ final class SelectionAwareTextView: NSTextView {
     /// Called after mouseDown's tracking loop finalizes the selection. Args: the text view.
     var onSelectionFinished: ((NSTextView) -> Void)? = nil
     var onWindowAttachment: (() -> Void)?
+    weak var documentSearch: DocumentSearch?
     /// Copy Mode publishes only what is visibly selected, without rich-text
     /// attributes that can carry hidden review markup or local file URLs.
     var copiesPlainTextOnly = false
@@ -51,6 +52,10 @@ final class SelectionAwareTextView: NSTextView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == 0x35, let documentSearch, documentSearch.state.isPresented {
+            documentSearch.close()
+            return
+        }
         if DocumentKeyViewTraversal.handle(event, in: window) { return }
         super.keyDown(with: event)
     }
@@ -273,6 +278,7 @@ struct MarkdownTextView: NSViewRepresentable {
     var collapsedSections: Set<String> = []
     /// A heading row was clicked (or its VoiceOver button pressed).
     var onSectionToggled: ((String) -> Void)? = nil
+    var documentSearch: DocumentSearch? = nil
 
     // MARK: - Folding
 
@@ -532,6 +538,7 @@ struct MarkdownTextView: NSViewRepresentable {
         overlay.annotationsInteractive = annotationsInteractive
         context.coordinator.badgeOverlay = overlay
         textView.addSubview(overlay)
+        documentSearch?.attach(to: textView, overlay: overlay)
 
         context.coordinator.textView = textView
         context.coordinator.annotationsInteractive = annotationsInteractive
@@ -859,6 +866,7 @@ struct MarkdownTextView: NSViewRepresentable {
                 context.coordinator.publishSelectionState(in: textView)
             }
         }
+        if didReplaceTextStorage { documentSearch?.documentChanged() }
         if !didDeferSourceUpdate {
             context.coordinator.lastHighlightColor = highlightColor
             context.coordinator.lastHiddenAnnotationIDs = hiddenAnnotationIDs

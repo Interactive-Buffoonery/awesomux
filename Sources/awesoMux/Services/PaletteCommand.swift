@@ -1,3 +1,4 @@
+import AppKit
 import AwesoMuxConfig
 import AwesoMuxCore
 import Foundation
@@ -307,6 +308,9 @@ enum PaletteCommandRegistry {
                 paneID: $0.activePaneID
             )
         }
+        let findDocument =
+            DocumentSearch.focused(in: NSApp?.mainWindow) == nil
+            ? nil : selected?.layout.firstDocumentGroup?.selectedTab
         let selectedHasMultiplePanes = selected?.layout.hasMultiplePanes ?? false
         let selectedHasMultipleDocumentTabs =
             (selected?.layout.firstDocumentGroup?.tabs.count ?? 0) > 1
@@ -562,11 +566,11 @@ enum PaletteCommandRegistry {
             PaletteCommand(
                 id: KeyboardShortcutCatalog.find.id,
                 title: "Find in Pane",
-                subtitle: selected?.activePane?.title,
-                keywords: ["search", "terminal", "scrollback"],
+                subtitle: findDocument?.title ?? selected?.activePane?.title,
+                keywords: ["search", "terminal", "scrollback", "document", "transcript"],
                 shortcut: KeyboardShortcutCatalog.find,
                 isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
-                selectionScope: .pane,
+                selectionScope: findDocument == nil ? .pane : .documentTab,
                 run: actions.find
             ),
             PaletteCommand(

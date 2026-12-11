@@ -1338,6 +1338,7 @@ struct DocumentPaneView: View {
     @State private var nsPopover: NSPopover? = nil
     /// NSTextView reference surfaced from MarkdownTextView for popover anchoring.
     @State private var markdownNSTextView: NSTextView? = nil
+    @State private var documentSearch = DocumentSearch()
 
     /// Task 7: live filesystem watch + source-anchored reload.
     @State private var watcher: DocumentFileWatcher? = nil
@@ -1836,6 +1837,10 @@ struct DocumentPaneView: View {
                             snapshot: snapshot
                         )
                     }
+                    DocumentFindBar(
+                        search: documentSearch,
+                        isTranscript: pane.generatedDocumentKind == .agentTranscript || pane.agentTranscriptIdentity != nil
+                    )
                     // Empty documents still mount the text view so tab-selection
                     // handoff has a key-view target. The overlay is visual only.
                     ZStack {
@@ -1943,7 +1948,8 @@ struct DocumentPaneView: View {
                             hiddenAnnotationIDs: hiddenIDs,
                             sectionIndex: localSectionIndex,
                             collapsedSections: collapsedSections,
-                            onSectionToggled: onSectionToggled
+                            onSectionToggled: onSectionToggled,
+                            documentSearch: documentSearch
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contextMenu {

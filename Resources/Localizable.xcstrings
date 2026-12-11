@@ -3196,6 +3196,9 @@
     "Live processes" : {
       "comment" : "Diagnostics settings section title"
     },
+    "Loaded transcript only" : {
+      "comment" : "Find excludes earlier turns omitted from this transcript."
+    },
     "Loading Markdown files" : {
 
     },

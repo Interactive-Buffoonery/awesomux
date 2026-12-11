@@ -60,7 +60,7 @@ Splitting or closing a terminal pane redistributes space along the affected row 
 | ⇧⌘D | Split Down | Disabled if no session selected |
 | ⌘⌥B | Balance Splits | Requires a visible workspace with splits and no active divider drag |
 | ⌥⌘R | Rename Pane… | Requires multiple panes |
-| ⌘F | Find in Pane | |
+| ⌘F | Find in Pane | Searches the focused terminal or rendered document. Transcripts include only loaded text. Return / Shift-Return move to the next / previous match. |
 | ⇧⌘F | Show Scrollback | Opens the active pane's scrollback dump sheet |
 | ⌥⌘T | Open Agent Transcript | Opens the active pane's exact Claude Code, Codex, OpenCode, or Pi session as a read-only document |
 | ⌥⌘= | Grow Active Pane | Requires multiple panes |

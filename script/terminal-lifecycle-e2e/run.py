@@ -248,10 +248,13 @@ def main():
     journeys.add_argument("--scrollback", action="store_true")
     journeys.add_argument("--pathbar", action="store_true")
     journeys.add_argument("--project-transcripts", action="store_true")
+    parser.add_argument("--document-find", action="store_true")
     parser.add_argument("--diagnose-startup", action="store_true",
                         help="Run one real isolated setup, then stop before the journey")
     parser.add_argument("--check-freshness", type=Path)
     args = parser.parse_args()
+    if args.document_find and (not args.project_transcripts or args.diagnose_startup):
+        parser.error("--document-find requires the project transcript journey")
     if args.diagnose_startup and (args.check_prerequisites or args.check_freshness):
         parser.error("--diagnose-startup requires a real setup")
     if args.check_freshness:
@@ -812,15 +815,16 @@ export GHOSTTY_SHELL_FEATURES=""
                 codex = fixture_home / ".codex/sessions/2026/10/22"
                 claude.mkdir(parents=True); codex.mkdir(parents=True)
                 ids = [f"10000000-0000-4000-8000-{n:012d}" for n in range(1,5)]
+                suffix = " FindMarker" + "\n\nIntervening text." * 80 + "\n\nfindmarker" if args.document_find else ""
                 def write(path, rows):
                     """Write synthetic transcript records with owner-only file permissions."""
                     path.write_text("".join(json.dumps(row)+"\n" for row in rows))
                     path.chmod(0o600)
-                write(claude/(ids[0]+".jsonl"), [{"type":"user", "sessionId":ids[0], "cwd":str(project), "message":{"content":"PR775_CLAUDE_SYNTHETIC"}}])
+                write(claude/(ids[0]+".jsonl"), [{"type":"user", "sessionId":ids[0], "cwd":str(project), "message":{"content":"PR775_CLAUDE_SYNTHETIC" + suffix}}])
                 for i, cwd, extra in [(1,project,{}),(2,project.parent,{}),(3,project,{"source":{"subagent":{}}})]:
                     write(codex/("rollout-"+ids[i]+".jsonl"), [
                         {"type":"session_meta","payload":{"id":ids[i],"cwd":str(cwd),"source":"cli",**extra}},
-                        {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"PR775_CODEX_SYNTHETIC"}]}}])
+                        {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"PR775_CODEX_SYNTHETIC" + suffix}]}}])
                 poll("terminal ready", lambda: any(terminal_matches(t,first) for t in snapshot()["terminals"]))
                 menu("Pane", "Browse Project Transcripts")
                 def listed():
@@ -839,7 +843,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 refresh_id = "10000000-0000-4000-8000-000000000005"
                 if refresh_id in listing_text:
                     raise RuntimeError("Refresh fixture unexpectedly existed before creation")
-                write(claude/(refresh_id+".jsonl"), [{"type":"user", "sessionId":refresh_id, "cwd":str(project), "message":{"content":"PR775_REFRESH_SYNTHETIC"}}])
+                write(claude/(refresh_id+".jsonl"), [{"type":"user", "sessionId":refresh_id, "cwd":str(project), "message":{"content":"PR775_REFRESH_SYNTHETIC" + suffix}}])
                 native("press",window_id,"Refresh")
                 def refreshed():
                     """Return browser contents once Refresh reveals the newly created transcript."""
@@ -868,6 +872,27 @@ export GHOSTTY_SHELL_FEATURES=""
                 if "PR775_" not in focus["focusedValue"]:
                     raise RuntimeError("Opened synthetic transcript did not receive document focus")
                 capture("opened-document")
+                if args.document_find:
+                    report["mode"] = report["activeScenario"] = "document-find"
+                    menu("Pane", "Find in Pane")
+                    poll("document Find field", lambda: snapshot()["focusedDescription"] == "Find")
+                    native("document-query", window_id)
+                    def at_match(index):
+                        nodes = native("dump", window_id)
+                        labels = {value for node in nodes for value in node.values()}
+                        scope = "Loaded transcript only" in labels
+                        position = f"Match {index} of 2" in labels or f"{index} / 2" in labels
+                        return scope and position
+                    poll("first of two matches", lambda: at_match(1))
+                    capture("first-match")
+                    native("press", window_id, "Next match")
+                    poll("second match", lambda: at_match(2))
+                    capture("second-match")
+                    native("press", window_id, "Previous match")
+                    poll("back to first match", lambda: at_match(1))
+                    native("press", window_id, "Close find")
+                    poll("focus restored to transcript", lambda: "PR775_" in snapshot()["focusedValue"])
+                    log("document-find", "pass", positions=[1, 2, 1])
                 report["browserVerification"]={"expectedIDs":ids[:2]+[refresh_id],"excludedIDs":ids[2:],"scale":os.environ.get("PR775_SCALE","1.0"),"font":"Georgia","voiceOverSpeech":"not tested"}
                 log("PR775", "pass", checks=["project and child filtering", "refresh", "cancel and reopen", "open", "document focus"])
             else:

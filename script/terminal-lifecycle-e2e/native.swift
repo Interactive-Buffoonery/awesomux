@@ -458,6 +458,18 @@ func inputAdmission(_ expectedTitle: String) -> [String: Any] {
     return result
 }
 let elements = windows.flatMap { tree($0) }
+if command == "document-query" {
+    requireConsole()
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focus = attr(ax, kAXFocusedUIElementAttribute),
+        let field = tree(window).first(where: { CFEqual($0, focus) }),
+        string(field, kAXRoleAttribute) == kAXTextFieldRole,
+        string(field, kAXDescriptionAttribute) == "Find"
+    else { fail("Expected focus in the owned document Find field") }
+    typeText("findmarker")
+    emit(["typed": true])
+    exit(0)
+}
 if command == "palette-result" || command == "open-scrollback" {
     let panels = windows.filter { ownedWindow($0) && string($0, kAXTitleAttribute) == "Command Palette" }
     guard panels.count == 1, let panel = panels.first,
