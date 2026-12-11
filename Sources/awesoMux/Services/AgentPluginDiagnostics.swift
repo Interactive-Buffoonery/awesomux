@@ -3,7 +3,7 @@ import Foundation
 // MARK: - AgentPluginDiagnostics
 
 /// A capped, redacted capture of a failed CLI/RPC op, surfaced behind an
-/// expandable disclosure on the settings card. The contract (§3) requires a
+/// expandable disclosure on the settings card. ADR-0012 requires a
 /// present-but-errored op to surface its stderr verbatim; this carries that text
 /// while keeping it bounded (so a runaway binary cannot flood the UI) and
 /// home-redacted (so a screenshot of the disclosure does not leak the username).

@@ -16,8 +16,6 @@ import Foundation
 /// - **Close phase** — `closing`/`closed` are transient states the close
 ///   pipeline drives; they have no stored
 ///   representation, so no classifier branch fabricates them.
-///
-/// See `docs/architecture.md` — "Typed workspace-pane model" for the mapping.
 public enum PaneAvailability: String, CaseIterable, Hashable, Sendable {
     /// Restored from disk, not yet attached to a live surface/daemon (lazy
     /// mount). The safe default for a freshly decoded leaf.

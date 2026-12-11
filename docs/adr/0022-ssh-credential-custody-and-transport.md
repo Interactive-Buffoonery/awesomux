@@ -39,3 +39,4 @@ lets the remote host request signatures while the connection is open.
   the OS custodies for us (Secure Enclave keys whose private half never leaves
   the enclave; awesoMux holds only a handle). That requires its own ADR and
   threat model. It must not be back-doored via "temporary" credential handling.
+- `script/check_agent_policy.sh` enforces this (rule `ssh-custody`).

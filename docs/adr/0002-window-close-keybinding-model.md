@@ -58,12 +58,8 @@ User-facing terminology stays `pane` / `session` / `workspace`. The outermost `N
   - **Short-term**: when recycling a pane that has a non-shell foreground process (or unsaved-state hint), show a Warp-style warning toast before terminating. iTerm-style modal prompts are explicitly *not* the model — toast over modal.
   - **Long-term**: the planned session-resume feature (tmux session-restore semantics, no plugin) makes recycling effectively non-destructive — the recycled pane re-attaches to the prior shell state. Once that lands, the toast becomes informational rather than protective.
 - The **shell-exit path** does not need the foreground-process toast — by definition, the foreground process has already exited.
-- The dynamic menu copy bug (`Cmd-W` showing "Close Pane" when it would actually close the workspace) goes away because `Cmd-W` no longer ever closes the workspace *(superseded — see Amendment below: `Cmd-W` on a workspace's last pane now does close the workspace, and menu/palette copy is single-pane-aware for exactly that reason)*. Menu copy stays "Close Pane" while a session is selected. In the empty welcome state (no sessions), the menu copy flips to "Close Window" so the visible label matches what the chord will actually do — a disabled button there would silently swallow Cmd-W (SwiftUI claims the chord even when disabled), which is a worse outcome than briefly retitling.
+- In the empty welcome state (no sessions), the menu copy flips to "Close Window" so the visible label matches what the chord will actually do — a disabled button there would silently swallow Cmd-W (SwiftUI claims the chord even when disabled), which is a worse outcome than briefly retitling.
 - ADR-0001's heuristic ("would someone a year from now ask 'why did we do it this way?'") squarely applies here. The bindings will look wrong to anyone reading the HIG without context — this ADR is the answer.
-
-## Open follow-ups
-
-- Implementation tickets for: removing the fall-through, recycle-on-empty-session, the foreground-process warning toast, and `Ctrl-D` parity.
 
 ## Amendment — 2026-07-14: last-pane `Cmd-W` closes the workspace
 

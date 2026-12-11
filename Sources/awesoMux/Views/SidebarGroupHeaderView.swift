@@ -564,6 +564,8 @@ struct SidebarGroupHeaderRow: View {
                 }
             }
             .frame(width: 40)
+            // The hover hit area comes from this reserved height, not
+            // contentShape; a smaller minimum leaves dead zones around the bar.
             .frame(minHeight: 26)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())

@@ -12,6 +12,11 @@ protocol ConnectivityPathMonitoring: AnyObject {
 
 extension NWPathMonitor: ConnectivityPathMonitoring {}
 
+/// Wake and network-path changes only revoke cached remote liveness evidence;
+/// they never kill or restart user SSH processes. Half-open detection stays
+/// OpenSSH's job: never write `ServerAliveInterval` into the user's
+/// `~/.ssh/config`, because keepalive timing is user policy (amx injects it
+/// only on its own ssh invocations).
 @MainActor
 final class RemoteConnectivityObserver {
     private let notificationCenter: NotificationCenter

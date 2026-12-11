@@ -80,3 +80,4 @@ anchor and the badge overlay outright.
 - Any future need for true `NSTextTable` boxed layout would require re-opening
   this decision and rewriting the scroll-anchor + badge code against
   `NSLayoutManager` — a deliberate, tracked change, not a silent downgrade.
+- `script/check_agent_policy.sh` enforces this (rule `textkit2`).

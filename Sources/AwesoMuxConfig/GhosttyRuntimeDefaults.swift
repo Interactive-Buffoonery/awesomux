@@ -24,9 +24,11 @@ public enum GhosttyRuntimeDefaults {
     // actively scrolled is still the full uncompressed budget;
     // (2) INT-397 recorded sticky GPU-buffer growth (IOAccelerator
     // DIRTY+SWAPPED) from scrollback fill at the OLD cap, and whether that
-    // cost scales with the cap is unanswered — re-run
-    // the one-surface Warm-A capture (docs/debugging/perf-traces/) against
-    // the committed 5MB baselines before raising this further; (3) the
+    // cost scales with the cap is unanswered. The one-surface 5MB baseline
+    // (`--perf` phys_footprint, macOS 26.5): ~220 MiB cold, ~246 MiB after a
+    // ~6MB scrollback fill, with IOAccelerator (graphics) 21 → 41 MiB that
+    // only a later surface close released or swapped. Re-measure that
+    // cold-vs-fill delta before raising this further; (3) the
     // budget is per surface with no app-level total — N concurrently
     // *filled* panes retain N × this cap (8 busy agent panes ≈ 512MB where
     // the old cap held ≈ 40MB), so an app-total policy is the upgrade path

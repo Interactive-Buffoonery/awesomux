@@ -60,49 +60,8 @@ Run focused native groups with:
 
 ## Manual verification harnesses
 
-Run the relevant harness when changing its area and retain its logs, report,
-or screenshots with the review. These are manual gates; preflight and hosted
-CI do not run them. Commands below run from the repository root on macOS;
-linked guides describe prerequisites and the limits of each proof.
-
-- Remote Markdown queued admission: `python3 script/verify_remote_markdown_admission.py`; [proof and UI follow-up](verification/remote-markdown-admission.md).
-- Remote Markdown authorization: `python3 script/verify_remote_markdown_authorization.py`; [proof and limits](verification/remote-markdown-authorization.md).
-- Remote Markdown SSH transport and quoting: `python3 script/verify-remote-markdown-transport.py --host <SSH-alias> --report .build/verification/remote-markdown-transport.json`; [verification guide](verification/unmanaged-ssh-file-links.md).
-- Stale local hostname titles: `python3 script/verify-stale-hostname-title.py --output /tmp/issue-698.log`; [proof and native checklist](verification/stale-local-hostname-title.md).
-- OpenCode V2 shared-server status and managed installation: follow [the isolated checks](../script/opencode-integration-e2e/README.md); the real CLI harness retains `report.json` and per-client helper receipts.
-- Installed Codex plugin discovery: `./script/test_live_codex_plugin.sh` probes hooks through the production app-server client; requires an installed plugin.
-- Companion pairing and authenticated requests: `./script/run_companion_pairing_e2e.sh`; writes per-run logs and `result.json` under `/tmp/companion-pairing-e2e/`.
-- Deterministic native terminal lifecycle: `python3 script/terminal-lifecycle-e2e/run.py --output /tmp/terminal-lifecycle-run`; [prerequisites, contracts, freshness, and evidence](../script/terminal-lifecycle-e2e/README.md).
-- Sidebar attention projections and navigation: `python3 script/sidebar-attention-e2e/run.py --output /tmp/sidebar-attention-run`; retains `journey.log`, `report.json`, and `source.json`; [scope and evidence](../script/sidebar-attention-e2e/README.md). This does not launch the app or verify hook transport.
-- Terminal-file validation, quoting, and simulated default registration: `./script/default-terminal-e2e/run.sh --output /tmp/default-terminal-run`; [deadlines, evidence, and limits](../script/default-terminal-e2e/README.md). This does not change OS associations or verify native consent/Gatekeeper behavior.
-- Floating-panel workspace rebinding: `./script/smoke-floating-rebind.sh`; requires macOS Accessibility access and a staged development app, and prints artifact paths.
-- Unmanaged SSH provider identity: follow [the fixture and screenshot checklist](../script/agent-identity-e2e/README.md), starting with `ssh -t localhost python3 "$PWD/script/agent-identity-e2e/fixture.py"`.
-- Codex subprocess lifecycle and transport: `python3 script/codex-transport-e2e/run.py --contracts`; [cases and report locations](../script/codex-transport-e2e/README.md).
-- Local API client peer closure: `python3 script/local-api-e2e/verify-peer-close.py --output .build/local-api-peer-close`; retain its report; [full local API verification](local-agent-api.md#repeatable-verification).
-- SSH terminal compatibility: follow [the generated-integration run command](../script/ssh-terminal-e2e/README.md) for `python3 script/ssh-terminal-e2e/run.py`; retain `report.txt` and logs.
-- Backend reaping ownership and failures: `./script/amx-reap-e2e.sh`; [scenario report](amx-reap-e2e-report.md).
-- Remote browser forwarding: `./script/test-remote-browser-e2e.sh`; [journey and UI follow-up](remote-browser-forwarding.md#real-ssh-end-to-end-check).
-- Read-only skill archive packaging: `python3 -B script/test-dot-skill-package.py`; retains a reproducible archive and `report.json` under `.build/dot-skill-e2e/`.
-
-The Companion pairing harness checks the macOS firewall after staging the app and
-before launching. With the firewall enabled, the exact staged executable path
-(`dist/awesoMux.app/Contents/MacOS/awesoMux` in that checkout) must have an
-Allow incoming connections record, and Block all incoming connections must be
-off. Missing or blocked entries print shell-quoted commands for manual approval;
-the harness never changes firewall settings. Query failures stop the run.
-
-## Local menu gate
-
-For menu-touching changes, also run the opt-in [launched-app menu check](../script/menu-e2e/README.md).
-It captures the running app's real `NSApp.mainMenu` and compares titles, order,
-separators, enablement and key equivalents against a reviewed observed baseline.
-Capture-only mode does not assert a regression pass. The harness uses a fresh
-bundle/profile and verifies its owned staging/app groups have exited before
-cleanup; it requires no Accessibility grant.
-Workspace and compact-surface transitions remain separate manual/E2E coverage.
-The existing `script/smoke-floating-rebind.sh` covers one floating-panel rebind
-journey and needs existing Accessibility authorization. Neither check runs in
-preflight or hosted CI by default; no paid macOS runner is added.
+The `script/*-e2e` and `script/verify*` harnesses are manual gates; preflight
+and hosted CI do not run them.
 
 ## Advisory native CI
 
@@ -134,76 +93,6 @@ cancels the older native job.
 Maintainers may also dispatch the workflow manually and select `all`, `unit`,
 `adapter`, or `system`. Manual dispatches validate the selected default-branch
 SHA. They are restore-only and do not populate caches.
-
-The `all` scope runs the existing interfaces rather than introducing another
-build system. Hosted native CI and `release.yml` use four parallel test jobs
-plus a release-build job:
-
-```sh
-./script/test.sh zmx         # vendored Zig backend suite
-./script/test.sh timing      # one runner, one swift test process
-./script/test.sh sidebar     # a second runner, AppKit-heavy sidebar suites
-./script/test.sh nontiming   # a third runner, remaining tests minus announcement
-./script/build_and_run.sh --stage-release   # after all test jobs succeed
-codesign --verify --deep --strict --verbose=2 dist/awesoMux.app
-```
-
-Local `./script/test.sh all` also runs `./script/test.sh announcement` between
-`sidebar` and `nontiming`. Hosted `all` does not; `nontiming` skips those
-suites, so announcement tests are uncovered on `/ci all` and the release gate.
-See [`testing.md`](testing.md) for the live group-to-target map.
-
-The zmx job installs the Zig version declared by `vendor/zmx` and runs from the
-package directory. This avoids Zig 0.16's relative `--build-file` build-root
-failure and keeps zmx's toolchain independent from the app's Ghostty toolchain.
-
-`timing` isolates the suites that make real, synchronous, blocking OS calls
-(Unix-socket handshakes, subprocesses, file watchers, file locks) into their
-own `swift test` process. The Pi hook deadline fixture runs in this shard too,
-so its real one-second helper timeout is measured without the bulk suite.
-Swift Testing schedules `@Test`s concurrently within
-one process regardless of the `swift test --parallel` flag; when those
-blocking calls and ~4600 unrelated tests share one process on a
-CPU-constrained hosted runner, the shared Swift Concurrency thread pool starves
-and even unrelated tests can miss real-clock deadlines. Isolating those suites
-removes that cross-suite contention. The timing shard also includes
-`MarkdownDiffLineStylingTests`, whose large-document fold measures real layout
-time against a performance ceiling; running it alongside thousands of tests
-measures contention as well as layout cost. The `sidebar` shard separately bounds
-concurrent AppKit animation waits; those suites can reach the dispatch thread
-soft limit when scheduled with the rest of the target even without the timing
-suites. `nontiming` contains the remaining tests (`all` minus `timing`,
-`sidebar`, and `announcement`). Local `./script/test.sh all` and
-`./script/preflight.sh` run zmx and the four Swift shards sequentially, reusing
-the first Swift shard's build for the others. Hosted `all` omits `announcement`.
-
-The sidebar shard enables the test-only AppKit host with
-`AWESOMUX_APPKIT_TEST_HOST=1`. It starts `NSApplication` before tests run so
-AppKit event-loop stops cannot end Swift's async main loop before the test
-report is written. Use the same environment variable for focused hosted sidebar
-tests through `./script/swift-test.sh`. The host does not run in the app or in
-the separate XCTest process.
-
-The `timing`, `sidebar`, `announcement`, and `nontiming` entry points validate
-reports for both local and CI runs. Without `--xunit-output`, reports go in a
-temporary directory printed at startup; local `all` puts all shard reports in
-one directory.
-Each of those Swift shards must produce a complete report with at least one
-executed Swift Testing case. An exit status of zero without a complete report
-fails the gate; the reports remain available for diagnosis. If a cull empties
-a named shard, update its filter and the local `all` sequence in
-`script/test.sh`, plus the fixed group lists in
-`.github/workflows/native-ci-executor.yml` and `.github/workflows/release.yml`,
-in the same change. Otherwise, a dispatched empty shard fails report validation.
-
-`./script/test.sh all` intentionally rejects additional `swift test` arguments:
-the old fallback ran every test in one process and could exhaust AppKit's
-dispatch-thread limit. Use `zmx`, `timing`, `sidebar`, `announcement`, and
-`nontiming` explicitly when you need custom arguments. Give each shard a
-distinct path when collecting `--xunit-output`.
-
-Manual `unit`/`adapter`/`system` dispatches stay single jobs, unaffected by the
-split.
 
 The workflow also confirms that the staged app has an ad-hoc signature. It does
 not launch the GUI, alter release signing, or run the signed/notarized release
@@ -239,18 +128,7 @@ trusted and untrusted workflow contexts:
 
 ## Native preparation and caching
 
-The shared `.github/actions/prepare-native` action assumes the caller has
-already checked out the exact target. It reads the committed Ghostty gitlink and
-the active Xcode identity, then restores `.build/ghostty` with a cache key that
-includes:
-
-- cache namespace;
-- operating system and architecture;
-- Ghostty SHA and optimize mode;
-- pinned Swift version; and
-- Xcode version and build identity.
-
-On a miss, the action installs pinned Zig and the Metal toolchain as needed,
+On a cache miss, `.github/actions/prepare-native` installs pinned Zig and the Metal toolchain as needed,
 then runs `script/ensure_ghostty_artifacts.sh` with exact-pin enforcement. There
 is no general `.build` cache.
 
@@ -259,19 +137,6 @@ action level and execute in a unique disposable branch cache scope. This second
 boundary matters because a process running in an Actions job can access the
 cache service token even when the workflow never invokes a save action. The signed release workflow keeps its existing provisioning
 and cache behavior.
-
-## Results and artifacts
-
-Every native job uploads `.build/test-results/` for three days. The artifact
-contains:
-
-- `native-ci.xml`, an xUnit report from the selected test group or an explicit
-  infrastructure failure report; and
-- `native-ci.log`, the captured test, staging, and signature output.
-
-The Actions summary records the scope, exact SHA, trigger, duration, result, and
-artifact link. Native CI is advisory; failures should still be investigated and
-classified as product/test, runner, or workflow infrastructure failures.
 
 ## CodeQL policy
 

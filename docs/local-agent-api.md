@@ -15,26 +15,6 @@ section unless a connection already exists, so existing users can still revoke
 it, and omit the optional integration skill bundle. The engine still runs and
 denies every request until a connection and global access exist.
 
-## Components and ownership
-
-```text
-awesomux-agent --profile <exact profile> --credential-handle <connection UUID> <named operation>
-    | bounded length-prefixed JSON; same-user peer check
-    v
-profile endpoint + exclusive instance lock
-    | framing/version/profile/operation validation; authorization
-    v
-MainActor capture -> off-actor process evidence -> identity recheck
-    | native pane snapshots and roster semantics
-    v
-immutable JSON response -> lease recheck per nonblocking write -> bounded socket
-```
-
-`AwesoMuxLocalAPI` owns the contract, endpoint custody, framing, listener, and
-client. `SessionStore` owns the coherent pane projection and target versions.
-`LocalAPIService` connects the live store/runtime to the listener. Socket I/O,
-JSON response encoding, and process probing happen off the UI actor.
-
 ## Helper interface
 
 ```sh
@@ -293,7 +273,7 @@ against a malicious process running as the same macOS user: that process can
 invoke a shared helper with a known handle and already shares awesoMux's terminal
 and amx security domain. Treat a grant as connected-computer access, not account
 identity. See ADR-0019 and
-[amx automation](amx-automation.md#security-boundary).
+[amx automation](amx-automation.md#trust-boundary).
 
 ## Status and target identity
 
@@ -325,63 +305,3 @@ returns `stale_target`. Duplicate pane IDs also return `stale_target` without a
 roster because provider/process evidence cannot be assigned unambiguously.
 Later context/input operations must revalidate at use time;
 a status version alone is not prompt or authorization proof.
-
-## Repeatable verification
-
-```sh
-./script/ensure_ghostty_artifacts.sh
-swift build --product awesomux-agent
-swift build --product local-api-e2e
-BIN="$(swift build --show-bin-path)"
-"$BIN/local-api-e2e" "$BIN/awesomux-agent" .build/local-api-evidence
-```
-
-This driver traverses the helper, standard Keychain, socket listener,
-authorization, profile grant store, and live session store.
-Its provider lifecycle inputs are fixtures, explicitly labeled in `report.json`.
-`initial-roster.json`, `transport.json`, and `grant-report.json` preserve the
-comparison and malformed,
-oversized, version/profile, timeout, disconnect, and saturation checks. It is an
-E2E executable, not a new unit-test suite, and is not bundled with the app. Its
-grant scenarios cover default-off registration, missing/wrong/cross-profile
-credentials, two independent scopes, exact-target expiry, in-flight scope edits,
-independent revocation, a non-reading client, global disable, restart persistence,
-and artifact credential scans. `context-report.json`, `exact-context.json`, and
-`history-context.json` cover exact-session rendering, explicit history consent,
-Unicode limits, stale targets, revocation, and unsafe/unsupported sources. The
-terminal history in this socket driver is a labeled fixture; native history
-capture and manual Settings/VoiceOver validation are separate checks.
-The [recorded fixture run](local-agent-api-e2e-report.json) preserves the passing
-scenario names. It does not claim native real-agent acceptance.
-
-For native validation, use a linked worktree and
-`./script/build_and_run.sh --stage-local-api-e2e`. This stages an ordinary debug
-build with its isolated `development:<worktree>` profile; it has no authorization
-bypass. Open the staged app and Agents settings, leave global access off, add
-two apps with different scopes, then use Copy Setup Command on each.
-Confirm both return `access_disabled`; enable access and compare their rosters.
-Remove the first and confirm its helper returns `credential_unavailable` or a
-denial while the second still works. Disable global access and confirm the second
-returns `access_disabled`. Relaunch the same staged bundle and confirm the saved
-global state and remaining connection are unchanged. Record any Keychain trust
-prompt and verify its helper path belongs to that staged bundle.
-
-For an attention-only socket run that does not require Keychain access:
-
-```sh
-"$BIN/local-api-e2e" --attention-socket-only "$BIN/awesomux-agent" \
-  .build/attention-socket-evidence
-```
-
-This mode uses real connection grants, their credentials, and the socket transport;
-it bypasses only Keychain/helper credential loading in the E2E caller, not app
-authorization. The normal full driver also runs the attention scenarios through
-the helper and Keychain. `attention-report.json`, `attention-between-checks.json`,
-and `attention-gap.json` label the run type and preserve the checks and event
-pages. The [recorded attention run](attention-events-e2e-report.json) lists the
-passing scenarios and separate verification limits. Provider/process inputs remain fixtures. Use a fresh output directory for
-full-driver runs so earlier profile grant fixtures are not reused.
-
-Use two real dedicated agents to compare native status and attention with the
-scoped helper JSON. Manual UI, accessibility, real-agent behavior, full preflight,
-and packaging/signing remain separate evidence; fixture E2E does not prove them.

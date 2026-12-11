@@ -23,7 +23,7 @@ INT-845 revisited whether the two-home design was still justified.
 ## Decision
 
 The sidebar has **one permanent host**: the root-level container (formerly named
-"overlay", renamed to "sidebar host" — see the rename in this branch). The
+"overlay", renamed to "sidebar host"). The
 sidebar view mounts there full-time and never moves. The split-pane slot is an
 **empty width reservation** — a spacer that reserves layout width for the
 detail/terminal pane so the divider math and reclamp policy stay unchanged.
@@ -32,16 +32,11 @@ Reveal is a **layer slide** of the permanent host, not a reparent.
 Reparenting, `moveSidebarHost`, the atomic show/hide handoff, and most of the
 supporting instrumentation are deleted.
 
-### Step-0 experiment
-
-Before committing to the single-host design we animated the real `NSSplitView`
-divider directly. Frame capture showed the divider animation is smooth
-(11–14 frames over a 216ms leg) — the "shimmer" that motivated the old
-two-home overlay architecture does not occur. That premise is **falsified**.
-
-Animating the divider for every reveal was still rejected: a per-frame divider
-animation drives a per-frame terminal resize, and resizing the terminal every
-frame rewraps multi-pane content. So hover-reveal stays an overlap-style layer
+Animating the real `NSSplitView` divider directly is smooth; the "shimmer" that
+motivated the old two-home overlay architecture does not occur. Animating the
+divider for every reveal was still rejected: a per-frame divider animation drives
+a per-frame terminal resize, and resizing the terminal every frame rewraps
+multi-pane content. So hover-reveal stays an overlap-style layer
 slide over a stationary detail pane rather than a live divider animation. The
 one-shot `⌘\` toggle keeps its single, non-animated resize.
 
@@ -64,8 +59,7 @@ The permanent host is therefore the **root container**, and the split pane is th
   existed "only because the view leaves the tree" was falsified during
   implementation. It is live application-activation and cross-window focus
   infrastructure (the Settings window's "hide now, repair later" path, and
-  surface-mount timing), pinned by behavioral tests that require retry-until-
-  success. Only the redundant `didBecomeActive` trigger was safe to delete.
+  surface-mount timing). Only the redundant `didBecomeActive` trigger was safe to delete.
   Deeper removal requires an explicit product/accessibility decision and is not
   taken here.
 
@@ -75,14 +69,7 @@ The permanent host is therefore the **root container**, and the split pane is th
   pending target, deferred-command persistence across host replacement, and
   rejection semantics that a plain optional cannot represent. Resolved: keep it.
 
-- **Titlebar lockstep stays.** ~~The issue assumed the titlebar brand lockup
-  would "move for free" with the sidebar. Under every candidate design it does
-  not: the lockup is SwiftUI titlebar chrome, not part of the sidebar `NSView`,
-  so it is driven in lockstep rather than carried by the host. Moving the
-  lockup into the sidebar view is deferred future work (~250–400 lines) that
-  re-opens the INT-790 titlebar-inset coordinate mapping; gate it on a control
-  experiment.~~ **Superseded (#77, 2026-07-21): the lockstep is deleted, in the
-  opposite direction.** The requirement was re-examined: the slide-along was
+- **Titlebar is static (#77, 2026-07-21).** The requirement was re-examined: the slide-along was
   never the goal, and the workspace title moving during hover-reveal (an 84pt
   anchor shift, existing only because the lockup vacated and reclaimed its
   corner) was the actual irritant. The titlebar is now static: the brand
@@ -98,11 +85,7 @@ The permanent host is therefore the **root container**, and the split pane is th
   the title per platform convention. The move-into-sidebar design and
   its INT-790 coordinate-mapping risk are retired, not deferred.
 
-- **The test suite was renamed, not rewritten.** Review found the prior
-  ~3,968-line suite was roughly 95% behavioral at rewrite time, so the projected
-  large line-count reduction rested on a misclassification. It was renamed to
-  `SidebarPresentationBehaviorTests.swift` with surgical edits (mechanism-only
-  assertions removed), and the behavioral bulk kept passing throughout.
+- This presentation behavior is unenforced; its behavioral test suite was removed.
 
 - Because the sidebar never leaves the view tree, the reveal path no longer
   depends on reparent timing, and the animation runs against a single stable
@@ -112,8 +95,4 @@ The permanent host is therefore the **root container**, and the split pane is th
 
 - Hover-reveal is an overlap slide, not a divider animation, specifically to
   avoid per-frame terminal rewrap. If a future change makes per-frame terminal
-  resize cheap enough, the divider-animation path is available again (Step-0
-  proved it is smooth).
-- ~~The titlebar lockup lockstep remains until the deferred move lands.~~
-  Resolved by #77: the lockstep is deleted and the titlebar is static across
-  hover-reveal (see the superseded consequence above).
+  resize cheap enough, the divider-animation path is available again.

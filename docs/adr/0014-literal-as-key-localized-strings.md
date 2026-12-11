@@ -60,3 +60,4 @@ pluralization.
   an explicit locale is deliberately avoided — label constants carry no
   bundle/locale plumbing, and review findings asking for it are dismissed
   as out of convention.
+- `script/check_agent_policy.sh` enforces this (rule `localized-keys`).

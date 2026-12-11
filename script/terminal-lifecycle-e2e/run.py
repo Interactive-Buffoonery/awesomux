@@ -587,6 +587,8 @@ def main():
         save()
         fixture_home = fixtures / "home"
         fixture_home.mkdir(mode=0o700)
+        # Pane directories stay inside the synthetic HOME: an outside-home CWD trips
+        # WorkingDirectoryValidator.sanitizedRestoredDirectory's recovery warning on relaunch.
         (fixture_home / "panes").mkdir(mode=0o700)
         # These overrides belong only to isolated child processes, never this runner.
         env = {key: os.environ[key] for key in ("PATH", "USER", "LOGNAME", "__CF_USER_TEXT_ENCODING") if key in os.environ}
@@ -664,6 +666,8 @@ mkdir -m 700 -- "$HOME/panes/$ZMX_SESSION" && cd -P -- "$HOME/panes/$ZMX_SESSION
 {shlex.quote(sys.executable)} {shlex.quote(str(fixture_helper))} register $$
 printf '\\033]7;file://%s%s\\007\\033]2;%s\\007' "$HOST" "$PWD" "$PWD"
 '''
+            # libghostty launches shells via `/usr/bin/login -flp`, which resets HOME to the
+            # account home before zmx inherits it, so .zshenv restores the synthetic HOME.
             (fixtures / ".zshenv").write_text(f'''if [[ "$CFFIXED_USER_HOME" != {shlex.quote(str(fixture_home))} || "$TL_FIXTURES" != {shlex.quote(str(fixtures))} || "$ZDOTDIR" != {shlex.quote(str(fixtures))} ]]; then
     print -u2 'Terminal lifecycle fixture startup isolation mismatch'
     exit 90

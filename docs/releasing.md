@@ -77,31 +77,13 @@ that same release if it is accepted, or cut the next numeric version if the
 artifact changes. Do not use tags such as `v0.2.0-rc.1` unless the workflow and
 bundle-version handling are changed to support them first.
 
-## Common setup checklist
+## Create required certificates and credentials
 
-- [ ] Confirm Apple Developer Program team access for release owners.
-- [ ] Decide release owner and backup owner.
-- [ ] Decide the public release cadence: ad hoc, milestone-based, or calendar.
-- [ ] Add release metadata support to the staged `Info.plist`:
-  - [ ] `CFBundleShortVersionString`
-  - [ ] `CFBundleVersion`
-  - [ ] optional channel/build metadata visible in About UI later
-- [ ] Decide bundle IDs:
-  - [ ] Public GitHub release bundle ID.
-  - [ ] Whether Homebrew installs the same bundle ID as manual GitHub downloads.
-- [ ] Decide Homebrew distribution policy:
-  - [ ] Start with an org-owned tap, for example
-        `Interactive-Buffoonery/homebrew-tap`.
-  - [ ] Use `awesomux` as the stable cask token unless it conflicts.
-  - [ ] Add `awesomux@beta` only if beta Homebrew installs are useful.
-  - [ ] Submit to `Homebrew/homebrew-cask` later only after stable public
-        releases have enough public usage and the cask passes audit.
-- [ ] Create required certificates and credentials:
-  - [ ] Developer ID Application certificate for GitHub releases.
-  - [ ] Notary credentials for `xcrun notarytool`.
-  - [ ] Generate one Sparkle EdDSA key pair with Sparkle's `generate_keys` and
-        place it directly into the protected release environment; do not add
-        either key to the repository or release scripts.
+- [ ] Developer ID Application certificate for GitHub releases.
+- [ ] Notary credentials for `xcrun notarytool`.
+- [ ] Generate one Sparkle EdDSA key pair with Sparkle's `generate_keys` and
+      place it directly into the protected release environment; do not add
+      either key to the repository or release scripts.
 - [ ] Decide where secrets live:
   - [ ] GitHub Actions environment secrets for automated GitHub releases.
   - [ ] Local maintainer keychain for manual first releases.
@@ -112,8 +94,6 @@ bundle-version handling are changed to support them first.
       existing updater-enabled installs from accepting future updates; replacing
       either key without a multi-release transition requires users to install a
       new bootstrap release manually.
-- [ ] Add release notes/changelog convention.
-- [ ] Add a rollback policy for bad releases.
 
 ## Pre-release freeze checklist
 
@@ -153,62 +133,6 @@ bundle-version handling are changed to support them first.
 
 Goal: publish a public artifact that macOS opens without unidentified-developer
 warnings and that users can verify.
-
-### One-time implementation checklist
-
-Developer ID signing and notarization implementation is tracked by
-the GitHub issue tracking Developer ID signing for distribution.
-Keep release policy in ADR-0019 and use this section as the build checklist.
-
-- [x] Add a dedicated release build script: script/build_release.sh
-- [x] Keep `script/build_and_run.sh` local-dev focused; do not overload it with
-      release signing. (the release path only adds `--stage-release`, which stops before launch; release signing lives in `script/build_release.sh`)
-- [x] Teach the release script to accept:
-  - [x] version
-  - [x] build number (default: `git rev-list --count HEAD`)
-  - [x] signing identity
-  - [x] output directory
-  - [x] notarization keychain profile (`--notary-profile`)
-- [ ] Build from a clean checkout:
-  - [ ] `git submodule update --init --recursive`
-  - [ ] `./script/ensure_ghostty_artifacts.sh`
-  - [ ] `./script/build_amx.sh`
-  - [ ] `swift build -c release`
-- [ ] Stage `awesoMux.app` exactly like the local script does:
-  - [ ] app executable
-  - [ ] `awesoMuxAgentHook`
-  - [ ] `amx` session-backend binary
-  - [ ] Ghostty `share` resources
-  - [ ] agent integrations
-  - [ ] app icon
-  - [ ] bundled fonts
-  - [ ] license resources
-- [ ] Sign with Developer ID Application:
-  - [ ] app binary
-  - [ ] bundled helper executables (`awesoMuxAgentHook`, `amx`)
-  - [ ] nested code, if any
-  - [ ] Sparkle `Autoupdate`, `Updater.app`, then `Sparkle.framework`, in that
-        order before the outer app; do not use `codesign --deep` for signing
-  - [ ] final app bundle with hardened runtime
-  - [ ] entitlements match ADR-0019
-- [ ] Verify signing:
-  - [ ] `codesign --verify --deep --strict --verbose=2 dist/awesoMux.app`
-  - [ ] inspect entitlements
-  - [ ] confirm Developer ID authority, Hardened Runtime, and empty entitlements
-        on `Autoupdate`, `Updater.app`, and `Sparkle.framework`
-  - [ ] confirm the staged framework has no `XPCServices`
-- [ ] Package the app:
-  - [ ] create the `.dmg`
-  - [ ] preserve the signed bundle exactly
-  - [ ] remove `com.apple.quarantine` from release inputs
-- [ ] Notarize packaged artifact with `xcrun notarytool`.
-- [ ] Staple the notarization ticket.
-- [ ] Verify Gatekeeper assessment:
-  - [ ] `spctl --assess --type execute --verbose dist/awesoMux.app`
-  - [ ] `stapler validate <artifact>`
-- [ ] Generate checksums:
-  - [ ] SHA-256 for every downloadable artifact
-  - [ ] Generate and publish the non-secret verification summary beside the DMG and checksum.
 
 The DMG is the outermost distributed container: sign the app and DMG, submit
 only the DMG to Apple's notary service, then staple and validate the DMG. After
@@ -287,23 +211,6 @@ aarch64, built by the `linux-helper` job (`script/build_linux_helper.sh`) and
 attached alongside their `.sha256` checksums. Verification and manual-install
 instructions live in `docs/remote-linux-helper.md`.
 
-- [x] Add a tag-triggered GitHub Actions workflow:
-  - [x] only runs on protected `v*` tags or manual maintainer dispatch
-        (tag push and `workflow_dispatch` are the only triggers; both gated by
-        the `release` environment and an in-workflow ref assertion)
-  - [ ] checks out submodules
-  - [x] imports signing cert into a temporary keychain
-  - [x] builds and signs
-  - [x] notarizes and staples
-  - [x] uploads the signed DMG, checksum, and verification summary as workflow
-        artifacts (every run, 7-day retention)
-  - [x] can create a draft GitHub Release (`create_draft_release` input,
-        off by default)
-  - [x] never runs signing steps for `pull_request` from forks (the workflow
-        has no `pull_request` trigger at all)
-- [x] Add an unsigned local dry-run mode (`--unsigned`; needs full Xcode + Zig, but no signing credentials)
-- [x] Document maintainer-only release prerequisites.
-
 **Environment/secret names contract:** the workflow runs under the GitHub
 Environment named `release`, which must hold five secrets:
 `RELEASE_P12_BASE64`, `RELEASE_P12_PASSWORD`, `NOTARY_KEY_P8`, `NOTARY_KEY_ID`,
@@ -333,7 +240,7 @@ call as that DMG. Do not create a second archive or a GitHub Pages feed.
 secrets.** Two separate policy rows matter: required reviewers (a human
 approval gate, distinct from who merely has write access to the repo) and
 deployment branch/tag rules that must permit both branch `main` and tag
-pattern `v*` — Phase 1 dispatches from `main`, Phase 2 dispatches from tags.
+pattern `v*`, because manual dispatches run from `main` and releases from tags.
 
 **Every dispatch run distributes the built artifact, regardless of the
 `create_draft_release` toggle.** The signed, notarized DMG is always uploaded
@@ -381,7 +288,7 @@ artifact is published.
   is monotonic along main. Because nightlies replace the stable app in place
   (single bundle id), the build number is monotonic *within* the nightly
   channel but is not globally ordered against a stable release cut from an older
-  commit — acceptable only while there is no auto-update framework.
+  commit.
 - **Publish.** A rolling `nightly` prerelease carries stable-named assets
   `awesoMux-nightly.dmg` + `.sha256`. Each run deletes the prior release and its
   tag, then recreates both at the new commit, so the tag always points at the
@@ -399,13 +306,6 @@ artifact is published.
   then reach the signing/notary secrets automatically.
 
 ### Per-release checklist
-
-The first updater-enabled release is a bootstrap release. It can validate feed
-signatures and bundle policy, but a preceding non-Sparkle build cannot update
-into it. Keep issue #17 open. Before closing it, use the next stable release for
-a real notarized N-to-N+1 test covering discovery, the gentle sidebar notice,
-explicit installation, cancellation through the existing quit-risk sheet,
-successful relaunch, preserved terminal sessions, and the Homebrew path below.
 
 - [ ] Create release branch or use the protected release commit.
 - [ ] Confirm version and build number.
@@ -479,45 +379,6 @@ organization tap. Cask updates never push directly to the tap's `main` branch.
 It declares `auto_updates true` exactly once because Sparkle updates the same
 installed app independently of `brew upgrade`.
 
-### One-time implementation checklist
-
-- [x] Create the public `Interactive-Buffoonery/homebrew-tap` repository.
-- [x] Generate and publish the standard tap structure.
-- [x] Add `Casks/awesomux.rb`.
-- [ ] Prefer generating the initial cask from the release URL:
-      `brew create --cask <release-url> --tap interactive-buffoonery/homebrew-tap --set-name awesomux`
-- [ ] Point the cask at the GitHub Release artifact, not at CI artifacts,
-      TestFlight builds, or unversioned downloads.
-- [ ] Keep the cask URL filename stable and versioned, for example:
-      `awesoMux-0.1.0.dmg`.
-- [ ] Confirm the GitHub artifact is Developer ID signed, notarized, stapled,
-      and Gatekeeper-accepted before updating the cask.
-- [ ] Confirm the release artifact SHA-256 matches the cask `sha256`.
-- [ ] Add a `livecheck` block that tracks stable GitHub releases.
-- [ ] Add macOS and architecture requirements:
-  - [ ] `depends_on macos: ">= :sequoia"` for macOS 15+
-  - [ ] `depends_on arch: :arm64` while the app is Apple Silicon-only
-- [ ] Decide whether to include `zap` paths for user data:
-  - [ ] session restore JSON
-  - [ ] preferences
-  - [ ] saved application state
-  - [ ] agent runtime event files, if stored outside the session state path
-- [ ] Test local cask install and uninstall:
-  - [ ] `HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_FROM_API=1 brew install --cask awesomux`
-  - [ ] launch installed app from `/Applications`
-  - [ ] `brew uninstall --cask awesomux`
-  - [ ] optional `brew zap --cask awesomux`
-- [ ] Run cask hygiene checks:
-  - [ ] `HOMEBREW_NO_INSTALL_FROM_API=1 brew audit --cask --new awesomux`
-  - [ ] `brew style --fix awesomux`
-- [x] Configure update automation:
-  - [x] trigger only after a stable GitHub Release is published
-  - [x] verify the exact release DMG against its published checksum
-  - [x] open a tap pull request so the cask receives tap CI before merge
-  - [x] never push a cask update directly to the tap's `main` branch
-  - [ ] if accepted upstream, use Homebrew's current bump command, for example
-        `brew bump --open-pr --version <version> awesomux`
-
 ### Automated tap pull requests
 
 Store `HOMEBREW_TAP_TOKEN` in the awesoMux repository's protected `release`
@@ -534,39 +395,6 @@ the tap update workflow.
 The generated `chore/awesomux-<version>` branch must pass the tap's ARM64 macOS
 and Ubuntu checks before merge. The tap does not run an Intel lane while the
 cask declares `depends_on arch: :arm64`.
-
-### Draft cask shape
-
-```ruby
-cask "awesomux" do
-  version "0.1.0"
-  sha256 "<sha256-of-release-artifact>"
-  auto_updates true
-
-  url "https://github.com/Interactive-Buffoonery/awesomux/releases/download/v#{version}/awesoMux-#{version}.dmg",
-      verified: "github.com/Interactive-Buffoonery/awesomux/"
-  name "awesoMux"
-  desc "Native macOS terminal built on libghostty with agent-aware sessions"
-  homepage "https://github.com/Interactive-Buffoonery/awesomux"
-
-  livecheck do
-    url :url
-    strategy :github_latest
-  end
-
-  depends_on macos: ">= :sequoia"
-  depends_on arch: :arm64
-
-  app "awesoMux.app"
-
-  # Decide exact zap paths after confirming runtime storage locations.
-  zap trash: [
-    "~/Library/Application Support/awesoMux",
-    "~/Library/Preferences/com.interactivebuffoonery.awesomux.plist",
-    "~/Library/Saved Application State/com.interactivebuffoonery.awesomux.savedState",
-  ]
-end
-```
 
 ### Per-Homebrew-release checklist
 
@@ -598,193 +426,6 @@ brew tap interactive-buffoonery/tap
 brew install --cask awesomux
 ```
 
-### Official Homebrew cask checklist
-
-- [ ] Wait until awesoMux has a stable public release, public homepage, and
-      enough public usage to satisfy Homebrew review.
-- [ ] Confirm the app runs with Gatekeeper enabled on Homebrew-supported macOS
-      versions and platforms.
-- [ ] Confirm the app is not a beta-only, nightly-only, vendorless, or
-      login-walled download.
-- [ ] Confirm the release artifact is built and signed by the awesoMux project.
-- [ ] Confirm the cask is not just a discoverability mechanism; users can verify
-      the app from the homepage/repo/release page.
-- [ ] Check for existing open or closed Homebrew cask PRs for `awesomux`.
-- [ ] Submit the cask to `Homebrew/homebrew-cask`.
-- [ ] For later updates, use:
-
-```sh
-brew bump --open-pr --version <version> awesomux
-```
-
-## TestFlight path
-
-Goal: upload beta builds to App Store Connect so testers can install through
-TestFlight and send feedback.
-
-Treat this as a separate compatibility lane. TestFlight uses App Store Connect,
-so the app must satisfy App Store Connect upload, signing, profile, metadata,
-and beta review constraints.
-
-### One-time feasibility checklist
-
-- [ ] Decide TestFlight bundle ID:
-  - [ ] same as public GitHub app if TestFlight is a pre-release of the same
-        installed app
-  - [ ] separate `.beta` bundle ID if TestFlight should install side-by-side
-        with GitHub releases
-- [ ] Decide displayed app name:
-  - [ ] `awesoMux`
-  - [ ] `awesoMux Beta`
-- [ ] Create App Store Connect app record.
-- [ ] Create App ID and provisioning profile.
-- [ ] Create App Store distribution certificate/identity.
-- [ ] Create App Store Connect API key or other upload credentials.
-- [ ] Decide whether TestFlight is only beta for GitHub releases or a future Mac
-      App Store submission path.
-- [ ] Decide whether TestFlight can install side-by-side with GitHub builds.
-- [ ] Determine required entitlements:
-  - [ ] app sandbox
-  - [ ] file access
-  - [ ] outgoing network, if needed
-  - [ ] notification behavior
-  - [ ] helper executable inheritance, if needed
-  - [ ] temporary exceptions, if any
-- [ ] Run a sandbox compatibility spike:
-  - [ ] login shell starts
-  - [ ] user shell config loads as expected
-  - [ ] cwd inheritance works
-  - [ ] Terminal panes can read/write expected user paths
-  - [ ] Ghostty resources load from the bundle
-  - [ ] `awesoMuxAgentHook` can write runtime event JSONL
-  - [ ] Claude Code/Codex integration can function under the sandbox
-  - [ ] notifications register
-  - [ ] session persistence works
-- [ ] Decide whether sandbox limitations are acceptable for TestFlight.
-- [ ] If command-line upload is not accepted, decide whether to add a thin Xcode
-      wrapper while keeping SwiftPM as the source of truth.
-- [ ] Confirm the upload path:
-  - [ ] Xcode Organizer
-  - [ ] Transporter app
-  - [ ] Transporter command line with App Store Connect API key
-  - [ ] `xcrun altool` only if still acceptable for build upload
-- [ ] Add TestFlight packaging script, for example
-      `script/build_testflight.sh`.
-- [ ] Teach the script to:
-  - [ ] set version/build
-  - [ ] use App Store signing identity
-  - [ ] embed provisioning profile
-  - [ ] sign app and helper with the correct entitlements
-  - [ ] package for App Store Connect upload
-  - [ ] strip/check `com.apple.quarantine`
-  - [ ] validate before upload
-- [ ] Add App Store Connect metadata:
-  - [ ] beta app description
-  - [ ] feedback email
-  - [ ] contact information
-  - [ ] export compliance answers
-  - [ ] privacy/app data answers
-  - [ ] screenshots if external beta review needs them
-- [ ] Create tester groups:
-  - [ ] internal maintainers
-  - [ ] trusted external beta testers
-  - [ ] optional public-link external group
-- [ ] Decide external tester limit for public links.
-- [ ] Decide how TestFlight feedback becomes GitHub issues.
-
-### Per-TestFlight-build checklist
-
-- [ ] Confirm target version and monotonic build number.
-- [ ] Run pre-release freeze checklist or scoped beta verification.
-- [ ] Build and sign TestFlight package.
-- [ ] Validate the package locally.
-- [ ] Upload to App Store Connect.
-- [ ] Wait for processing.
-- [ ] Confirm the build appears under the correct macOS version/build.
-- [ ] Add the build to internal testing.
-- [ ] Fill in "What to Test".
-- [ ] Install from TestFlight internally.
-- [ ] Smoke test the installed TestFlight build:
-  - [ ] launch
-  - [ ] terminal spawn
-  - [ ] session restore
-  - [ ] agent hook behavior
-  - [ ] notification permission behavior
-  - [ ] expected sandbox limitations
-- [ ] For external testing:
-  - [ ] add build to external group
-  - [ ] fill in beta review notes
-  - [ ] submit for beta review when required
-  - [ ] wait for approval
-  - [ ] notify testers or enable automatic notification
-- [ ] Monitor TestFlight:
-  - [ ] crash reports
-  - [ ] feedback submissions
-  - [ ] sessions/installs
-  - [ ] build expiration date
-- [ ] Expire old builds when they should no longer be tested.
-
-## Automation plan
-
-Break this into small PRs. The first automation step should be a GitHub Actions
-workflow file that creates the release shape without taking on every signing and
-distribution concern at once.
-
-### Phase 1: GitHub release workflow skeleton
-
-- [ ] Add `.github/workflows/release-github.yml`.
-- [ ] Trigger only from trusted refs:
-  - [ ] `workflow_dispatch`
-  - [ ] protected `v*` tags once the dry run is proven
-- [ ] Start with least-privilege permissions, for example `contents: read`.
-- [ ] Check out submodules.
-- [ ] Run release-adjacent validation first:
-  - [ ] `./script/test.sh all`
-  - [ ] `./script/build_and_run.sh --verify`
-- [ ] Produce an unsigned or ad-hoc-signed dry-run artifact initially.
-- [ ] Upload the artifact and checksum as workflow artifacts.
-- [ ] Do not import signing certificates yet.
-- [ ] Do not publish a GitHub Release yet.
-- [ ] Document the exact artifact naming convention the later cask will consume.
-
-### Phase 2: Release metadata and local signing
-
-- [ ] Add release metadata support.
-- [ ] Add Developer ID signing/notarization script for local maintainer runs.
-- [ ] Add checksum generation and local Gatekeeper verification.
-- [ ] Run the first real GitHub release locally.
-- [ ] Document command outputs and failure modes.
-
-### Phase 3: Protected signed GitHub release workflow
-
-- [ ] Add GitHub Environment protection for release jobs.
-- [ ] Store certs and notary credentials in release-only secrets.
-- [ ] Import signing certs into a temporary keychain.
-- [ ] Build, sign, package, notarize, staple, and verify.
-- [ ] Raise workflow permissions to `contents: write` only when creating a
-      draft GitHub Release.
-- [ ] Create draft GitHub Releases only.
-- [ ] Keep publication manual.
-- [ ] Ensure every public artifact is built from the tagged commit.
-
-### Phase 4: Homebrew tap workflow
-
-- [x] Add the org tap repository.
-- [x] Open a tap PR after a stable GitHub Release is published.
-- [x] Update cask version and SHA-256 from the verified published artifact.
-- [x] Run tap syntax and changed-cask checks in tap CI.
-- [ ] Keep official `Homebrew/homebrew-cask` updates manual until the project is
-      accepted there and the bump process is boring.
-
-### Later: TestFlight workflow
-
-- [ ] Decide whether TestFlight upload should stay local or move to CI.
-- [ ] If moved to CI, gate it behind `workflow_dispatch` and a protected
-      environment.
-- [ ] Store App Store Connect API credentials in release-only secrets.
-- [ ] Upload only from trusted branches/tags.
-- [ ] Never run TestFlight signing/upload on external PR code.
-
 ## Security checklist
 
 - [ ] Signing secrets never run on `pull_request` from forks.
@@ -801,26 +442,6 @@ distribution concern at once.
 - [x] Homebrew tap automation cannot be triggered from untrusted PR code.
 - [ ] Notarization logs are reviewed when notarization fails.
 - [ ] Public release notes avoid internal reviewer/persona names.
-
-## Follow-up issue checklist
-
-- [ ] Implement release metadata stamping.
-- [ ] Create Developer ID release script.
-- [ ] Create notarized GitHub release workflow.
-- [ ] Add checksum generation and verification docs.
-- [x] Use `.dmg` for the GitHub release artifact.
-- [x] Create a dedicated issue for the Homebrew cask.
-- [x] Create `Interactive-Buffoonery/homebrew-tap`.
-- [x] Add initial `awesomux` cask.
-- [x] Add Homebrew cask release/update workflow.
-- [ ] Decide if/when to submit `awesomux` to `Homebrew/homebrew-cask`.
-- [ ] Create TestFlight App Store Connect app record.
-- [ ] Run TestFlight sandbox/signing feasibility spike.
-- [ ] Create TestFlight packaging/upload script.
-- [ ] Add TestFlight tester group and feedback routing docs.
-- [ ] Decide whether a thin Xcode wrapper is needed for TestFlight.
-- [ ] Add release notes template.
-- [ ] Add rollback/withdrawal playbook.
 
 ## External references
 

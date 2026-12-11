@@ -1,6 +1,6 @@
 # 0041 — Typing into a pane from a paired device
 
-- **Status:** Proposed
+- **Status:** Accepted (the #788 Mac input path ships in `CompanionTerminalInput.swift` and `CompanionTerminalDrivingBanner.swift`)
 - **Date:** 2026-10-21
 - **Amended:** 2026-10-26 — phone opening and creation defaults (ADR-0042)
 - **Deciders:** Sarah
@@ -90,8 +90,8 @@ and bounded on the Mac. Revocation and reconnect never restore a claim.
   current stream without changing any grant (see Revocation). The sidebar
   row and workspace show a matching indicator while a device leads, and the
   pane keeps a "Last typed from iPhone at 14:02" note until the Mac user
-  interacts with it, so typing into an off-screen pane is never invisible
-  (decision 7). The follower Mac
+  interacts with it, so typing into an off-screen pane is never invisible.
+  The follower Mac
   presentation itself (clipped or letterboxed grid, leader indicator) is
   #826/#788 work under ADR-0036, not redefined here.
 - Automation (`amx send`) and Watch streams never claim. A phone whose Input
@@ -344,36 +344,12 @@ and empty frames, a full daemon queue, revocation and lock mid-paste
 the phone drives, and a leaderless reattach against real TUIs. These are
 future acceptance checks; this record provides no runtime evidence.
 
-## Decisions
-
-Recorded on 2026-10-21.
-
-1. **Grant scope:** one device-wide Input switch, not a per-workspace list
-   and not per pane. Input remains a subset of the Terminal grant, whose
-   scope is unchanged. The tradeoffs are recorded under Consequences.
-2. **Banner Disconnect:** ends the current stream only. It is not a
-   persisted revocation and the phone can reattach; revoking stays in the
-   grant settings.
-3. **Paste confirmation:** Ghostty's safety rule (terminator always; line
-   terminators only when bracketed paste is off), not a confirmation for
-   every multi-line paste.
-4. **Frame cap:** 64 KiB per input frame with a refusal on the phone, and
-   `ack` means forwarded, not accepted, until the zmx fork adds a per-batch
-   receipt.
-5. **Escape and query replies:** option B (typed seam for the Mac client)
-   and C are deferred by Sarah for #788 (2026-10-23). Ship the documented
-   lone-Escape limitation and the banner's explicit handback keys.
-6. **Take over gate:** only the ADR-0035 phone-side content gate, with no
-   extra biometric prompt per takeover.
-7. **Driving indicator:** show the sidebar row and workspace indicator while
-   a device leads, plus the "Last typed from iPhone" note on the pane.
-
 ## #788 implementation boundary (2026-10-23)
 
 The initial Mac input path rejects phone `reply` frames until authority epochs
 are available in the shared protocol. The pane banner and its Disconnect action
 ship here; the sidebar/workspace indicator and "Last typed from iPhone" note
-(decision 7) follow separately. Daemon receipts, a per-attachment queue cap and
+follow separately. Daemon receipts, a per-attachment queue cap and
 draining an in-progress batch on close remain zmx follow-ups. An acknowledgement
 means written to the daemon socket, not daemon acceptance or PTY delivery; a
 close may truncate a started paste, even after acknowledgement.

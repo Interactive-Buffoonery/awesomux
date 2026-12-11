@@ -103,8 +103,7 @@ in small utility windows. Their existing typography, gradients, and vertical
 clearance remain unchanged. Measurements in the primary titlebar update
 after native layout, outside SwiftUI's update pass; full-screen transitions
 retain the normal band's geometry while AppKit hides its controls.
-`NativeTitlebarTests` checks the rendered band against native controls and
-verifies auxiliary windows retain toolbar-less placement.
+This placement is unenforced by tests.
 
 ## Consequences
 

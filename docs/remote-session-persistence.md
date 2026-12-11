@@ -282,14 +282,5 @@ work with csh or tcsh. It also fails when `$SHELL` is unset or points to a
 Text printed by the remote login profile appears before the session attaches.
 Keep non-interactive login setup quiet where possible.
 
-## Verified setup
-
-This flow was checked on August 31, 2026, with upstream `zmx` 0.7.1 on Debian
-13, `aarch64`. A running timestamp loop survived a full awesoMux quit and a raw
-OpenSSH `~.` disconnect. Direct `zmx attach` and awesoMux both reconnected to
-the same session and process. Moving the `zmx` binary out of `PATH` produced a
-visible remote-session error with no local-shell fallback. Restoring the binary
-and choosing **Reconnect** attached to the original session again.
-
 See [ADR-0023](adr/0023-remote-workspace-architecture.md) for the full remote
 workspace design and its accepted limits.

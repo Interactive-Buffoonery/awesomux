@@ -82,6 +82,9 @@ public struct WorkspaceNotificationTracker: Sendable {
                         && outputMarksNeedsAttention
                         && turnDoneFocusOK
 
+                    // Agent `done`/`error` deliberately never reach Notification
+                    // Center: completion is not an interruption, and errors
+                    // already have loud in-app chrome.
                     if !attentionEligible && !waitingTurnCompletionCanNotify {
                         // Pane is no longer notification-eligible (e.g. acked into
                         // .running). Reset its baseline so a later attention

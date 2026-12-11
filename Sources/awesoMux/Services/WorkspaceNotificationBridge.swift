@@ -239,7 +239,7 @@ final class WorkspaceNotificationBridge {
     }
 
     /// Foreground presentation contract (INT-598 gap 3, deliberate product
-    /// decision — keep code, tests, and `docs/architecture.md` in sync):
+    /// decision — keep code and tests in sync):
     ///
     /// While awesoMux is the active app, a needs-attention notification —
     /// including one for a workspace other than the selected one — is

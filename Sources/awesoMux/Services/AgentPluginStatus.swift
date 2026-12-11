@@ -6,9 +6,9 @@ import Foundation
 /// distinct from the file-drop `AgentIntegrationSettingsStatus` that OpenCode/Pi
 /// use. These providers install through a provider CLI / app-server and carry a
 /// trust model the file installer has no concept of, so they get their own
-/// status type. See the install contract status table and ADR-0012.
+/// status type. See ADR-0012.
 ///
-/// The three failure channels the contract (§3) requires to stay distinct map to
+/// The three failure channels ADR-0012 requires to stay distinct map to
 /// distinct cases: a CLI that cannot host the plugin at all → `unsupported`; a
 /// present-but-errored op → surfaced via `AgentPluginDiagnostics` on the action
 /// outcome; a manifest/on-disk disagreement → `needsRepair`.
