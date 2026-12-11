@@ -30,6 +30,18 @@ public enum LocalAPIOperation: String, Codable, CaseIterable, Sendable {
     case listAgents = "list_agents"
     case agentContext = "get_agent_context"
     case attentionEvents = "get_attention_events"
+    case list
+    case create
+    case split
+    case focus
+    case close
+
+    public var isLayout: Bool {
+        switch self {
+        case .list, .create, .split, .focus, .close: true
+        default: false
+        }
+    }
 }
 
 public struct LocalAPIRequest: Codable, Sendable {
@@ -45,6 +57,9 @@ public struct LocalAPIRequest: Codable, Sendable {
     public let source: LocalAPIContextSource?
     public let cursor: String?
     public let includeCommandEvents: Bool?
+    public let targetName: String?
+    public let name: String?
+    public let direction: String?
 
     public init(
         profile: String,
@@ -53,7 +68,8 @@ public struct LocalAPIRequest: Codable, Sendable {
         credential: String? = nil,
         paneID: UUID? = nil, targetVersion: UUID? = nil,
         limit: Int? = nil, source: LocalAPIContextSource? = nil, cursor: String? = nil,
-        includeCommandEvents: Bool? = nil
+        includeCommandEvents: Bool? = nil,
+        targetName: String? = nil, name: String? = nil, direction: String? = nil
     ) {
         schemaVersion = LocalAPIContract.version
         requestID = UUID()
@@ -67,6 +83,27 @@ public struct LocalAPIRequest: Codable, Sendable {
         self.source = source
         self.cursor = cursor
         self.includeCommandEvents = includeCommandEvents
+        self.targetName = targetName
+        self.name = name
+        self.direction = direction
+    }
+
+    public func validateLayoutArguments(for operation: LocalAPIOperation) throws {
+        let hasTarget = (paneID != nil) != (targetName != nil)
+        let valid: Bool
+        switch operation {
+        case .create:
+            valid = paneID == nil && targetName == nil && targetVersion == nil && direction == nil
+        case .split:
+            valid = hasTarget && ["up", "down", "left", "right"].contains(direction ?? "")
+        case .focus, .close:
+            valid = hasTarget && name == nil && direction == nil
+        default:
+            valid = paneID == nil && targetName == nil && targetVersion == nil && name == nil && direction == nil
+        }
+        guard valid, targetName?.isEmpty != true, limit == nil, source == nil, cursor == nil, includeCommandEvents == nil else {
+            throw LocalAPIError.invalidRequest
+        }
     }
 }
 
@@ -87,6 +124,10 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case timeout
     case cancelled
     case staleTarget = "stale_target"
+    case notFound = "not_found"
+    case ambiguous
+    case duplicateName = "duplicate_name"
+    case unsupportedTarget = "unsupported_target"
     case transportFailure = "transport_failure"
     case contextUnavailable = "context_unavailable"
     case noSessionIdentity = "no_session_identity"
@@ -173,6 +214,20 @@ public enum LocalAPIConnectionStatus: String, Codable, Sendable {
     case connected
 }
 
+public struct LocalAPIPane: Codable, Equatable, Sendable {
+    public let paneID: UUID
+    public let workspaceID: UUID
+    public let name: String?
+    public let targetVersion: UUID
+
+    public init(paneID: UUID, workspaceID: UUID, name: String?, targetVersion: UUID) {
+        self.paneID = paneID
+        self.workspaceID = workspaceID
+        self.name = name
+        self.targetVersion = targetVersion
+    }
+}
+
 public struct LocalAPIResponse: Codable, Sendable {
     public let schemaVersion: Int
     public let requestID: UUID?
@@ -185,13 +240,16 @@ public struct LocalAPIResponse: Codable, Sendable {
     public let agents: [LocalAPIAgent]?
     public let agentContext: LocalAPIAgentContext?
     public let attentionEvents: LocalAPIAttentionPage?
+    public let panes: [LocalAPIPane]?
+    public let pane: LocalAPIPane?
 
     public init(
         requestID: UUID? = nil, error: LocalAPIError? = nil, profile: String? = nil,
         appInstanceID: UUID? = nil, capturedAt: Date? = nil,
         connectionStatus: LocalAPIConnectionStatus? = nil, capabilities: LocalAPICapabilities? = nil, agents: [LocalAPIAgent]? = nil,
         agentContext: LocalAPIAgentContext? = nil,
-        attentionEvents: LocalAPIAttentionPage? = nil
+        attentionEvents: LocalAPIAttentionPage? = nil,
+        panes: [LocalAPIPane]? = nil, pane: LocalAPIPane? = nil
     ) {
         schemaVersion = LocalAPIContract.version
         self.requestID = requestID
@@ -204,6 +262,8 @@ public struct LocalAPIResponse: Codable, Sendable {
         self.agents = agents
         self.agentContext = agentContext
         self.attentionEvents = attentionEvents
+        self.panes = panes
+        self.pane = pane
     }
 }
 

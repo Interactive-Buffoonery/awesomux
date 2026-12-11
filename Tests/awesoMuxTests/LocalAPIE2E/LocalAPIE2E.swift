@@ -40,6 +40,7 @@ struct LocalAPIE2E {
         let helper = args[0]
         let artifact = URL(fileURLWithPath: args[1], isDirectory: true)
         try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
+        var checks = try await runLayoutScenarios(helper: helper)
         let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
         let first = TerminalPane(title: "Codex", workingDirectory: "/tmp", agentKind: .codex, executionPlan: .local)
         let second = TerminalPane(title: "Claude", workingDirectory: "/tmp", agentKind: .claudeCode, executionPlan: .local)
@@ -54,7 +55,6 @@ struct LocalAPIE2E {
         defer { try? FileManager.default.removeItem(at: supportDirectory) }
         let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
         let fixture = try access.registerAgent(name: "Roster fixture", scope: .workspace(workspace.id))
-        var checks: [String] = []
         func check(_ condition: Bool, _ name: String) throws {
             guard condition else { throw E2EFailure(message: name) }
             checks.append(name)
@@ -743,17 +743,14 @@ struct LocalAPIE2E {
         helper: String,
         profile: String,
         name: String,
-        operation: LocalAPIOperation = .listAgents
+        operation: LocalAPIOperation = .listAgents,
+        extra: [String] = []
     ) async throws -> LocalAPIResponse {
         try await Task.detached {
             let process = Process()
             let output = Pipe()
             process.executableURL = URL(fileURLWithPath: helper)
-            process.arguments = [
-                "--profile", profile,
-                "--agent", name,
-                operation.rawValue,
-            ]
+            process.arguments = ["--profile", profile, "--agent", name, operation.rawValue] + extra
             process.standardOutput = output
             process.standardError = FileHandle.nullDevice
             try process.run()

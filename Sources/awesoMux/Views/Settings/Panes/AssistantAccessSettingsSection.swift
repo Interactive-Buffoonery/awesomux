@@ -202,7 +202,7 @@ struct AssistantAccessSettingsSection: View {
     private func helperCommand(_ connection: LocalAPIConnectionGrant) -> String {
         let helper = Bundle.main.bundleURL.appending(path: "Contents/MacOS/awesomux-agent").path
         return
-            "\(helper.shellQuoted) --profile \(accessStore.state.profile.shellQuoted) --agent \(connection.label.shellQuoted) list_agents"
+            "\(helper.shellQuoted) --profile \(accessStore.state.profile.shellQuoted) --agent \(connection.label.shellQuoted) list"
     }
 
     private func copyHelperCommand(_ connection: LocalAPIConnectionGrant) {

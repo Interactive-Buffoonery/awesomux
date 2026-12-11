@@ -6,7 +6,7 @@ import Foundation
 let arguments = Array(CommandLine.arguments.dropFirst())
 
 let response: LocalAPIResponse
-if [5, 7, 9, 13].contains(arguments.count), arguments[0] == "--profile",
+if arguments.count >= 5, arguments[0] == "--profile",
     let profile = AppRuntimeProfile(localAPIProfile: arguments[1]),
     arguments[2] == "--agent",
     let operation = LocalAPIOperation(rawValue: arguments[4])
@@ -17,7 +17,35 @@ if [5, 7, 9, 13].contains(arguments.count), arguments[0] == "--profile",
         var limit: Int?
         var source: LocalAPIContextSource?
         var cursor: String?
-        if operation == .agentContext {
+        var targetName: String?
+        var name: String?
+        var direction: String?
+        if operation.isLayout {
+            guard !arguments.count.isMultiple(of: 2) else { throw LocalAPIError.invalidRequest }
+            var options: [String: String] = [:]
+            for index in stride(from: 5, to: arguments.count, by: 2) {
+                guard options.updateValue(arguments[index + 1], forKey: arguments[index]) == nil else {
+                    throw LocalAPIError.invalidRequest
+                }
+            }
+            if let value = options.removeValue(forKey: "--pane") {
+                guard let id = UUID(uuidString: value) else { throw LocalAPIError.invalidRequest }
+                paneID = id
+            }
+            if let value = options.removeValue(forKey: "--target-version") {
+                guard let version = UUID(uuidString: value) else { throw LocalAPIError.invalidRequest }
+                targetVersion = version
+            }
+            direction = options.removeValue(forKey: "--direction")
+            let suppliedName = options.removeValue(forKey: "--name")
+            if operation == .create || (operation == .split && paneID != nil) {
+                name = suppliedName
+            } else {
+                targetName = suppliedName
+                if operation == .split { name = options.removeValue(forKey: "--new-name") }
+            }
+            guard options.isEmpty else { throw LocalAPIError.invalidRequest }
+        } else if operation == .agentContext {
             guard arguments.count == 13, arguments[5] == "--pane-id",
                 let parsedPaneID = UUID(uuidString: arguments[6]),
                 arguments[7] == "--target-version", let parsedVersion = UUID(uuidString: arguments[8]),
@@ -47,8 +75,10 @@ if [5, 7, 9, 13].contains(arguments.count), arguments[0] == "--profile",
             operation: operation,
             connectionID: token.connectionID,
             credential: token.credential,
-            paneID: paneID, targetVersion: targetVersion, limit: limit, source: source, cursor: cursor
+            paneID: paneID, targetVersion: targetVersion, limit: limit, source: source, cursor: cursor,
+            targetName: targetName, name: name, direction: direction
         )
+        if operation.isLayout { try request.validateLayoutArguments(for: operation) }
         do {
             response = try LocalAPIClient.call(request)
         } catch {

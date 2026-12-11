@@ -16,8 +16,7 @@ the exact profile, and the registered name.
   --profile production --agent 'My agent' list_agents
 ```
 
-The helper prints one JSON response and exits 0 on success or 1 on error. It
-supports five operations.
+The helper prints one JSON response and exits 0 on success or 1 on error.
 
 | Operation | Arguments |
 | --- | --- |
@@ -26,6 +25,27 @@ supports five operations.
 | `list_agents` | None |
 | `get_attention_events` | `--limit <count>`, optional `--cursor <nextCursor>` |
 | `get_agent_context` | `--pane-id <UUID> --target-version <UUID> --limit <bytes> --source transcript\|terminal_history` |
+| `list` | None |
+| `create` | Optional `--name <new title>` |
+| `split` | `--direction up\|down\|left\|right`, a target, and optional `--target-version <UUID>`. To pin the new pane, use `--name <new title>` with a pane ID target or `--new-name <new title>` with a name target. |
+| `focus`, `close` | A target and optional `--target-version <UUID>` |
+
+Target a pane with `--pane <UUID>` or `--name <pinned title>`. On the wire these
+are `paneID` and `targetName`. The wire fields for a new title, split direction,
+and version are `name`, `direction`, and `targetVersion`.
+
+`list` returns `panes` in the granted workspace layouts, including shell panes. The four mutations return one
+`pane`. Each pane has `paneID`, `workspaceID`, `targetVersion`, and `name` if
+pinned. `close` returns the removed pane's former identity. It closes without
+prompting and soft-closes the workspace when its last terminal pane is removed.
+Only `focus` raises the window. `create` adds an unselected local shell workspace
+and `split` preserves the existing selection.
+
+Names match pinned titles in scope, ignoring case and invisible characters.
+An unavailable target returns `not_found`, multiple matches return `ambiguous`,
+and a changed version returns `stale_target`. Creating a pane with a name
+already pinned in the same workspace returns `duplicate_name`. Splitting a pane
+whose session lives on a remote host returns `unsupported_target`.
 
 ## Credentials and grants
 
@@ -41,9 +61,9 @@ it cannot read it. The app stores only the credential verifier in
 `LocalAPI/access.json`. Processes running as the same macOS user can read the token.
 
 The default is **Observe** for one workspace. A grant can cover that workspace or
-all workspaces. Observe and Control both allow the five reads above, within the
-grant's workspace scope. Control is the level required for terminal input.
-The local helper in this version exposes reads.
+all workspaces. Observe and Control both allow the reads above within the
+grant's workspace scope. The four layout mutations require Control, and
+`create` also requires the all-workspaces scope.
 
 For context, use the pane ID and target version from `list_agents`. Choose
 `transcript` or `terminal_history` explicitly. Reads are limited to 24 KiB and

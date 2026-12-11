@@ -156,30 +156,38 @@ public final class LocalAPIServer: @unchecked Sendable {
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                 Set(object.keys).isSubset(of: [
                     "schemaVersion", "requestID", "profile", "operation", "connectionID", "credential", "paneID", "targetVersion", "limit",
-                    "source", "cursor", "includeCommandEvents",
+                    "source", "cursor", "includeCommandEvents", "targetName", "name", "direction",
                 ]),
                 let request = try? LocalAPIContract.decoder().decode(LocalAPIRequest.self, from: data)
             else { throw LocalAPIError.invalidRequest }
             requestID = request.requestID
             guard request.schemaVersion == LocalAPIContract.version else { throw LocalAPIError.unsupportedVersion }
             guard request.profile == endpoint.profile else { throw LocalAPIError.profileMismatch }
-            guard LocalAPIOperation(rawValue: request.operation) != nil else { throw LocalAPIError.unsupportedOperation }
-            guard request.operation == LocalAPIOperation.attentionEvents.rawValue || object["includeCommandEvents"] == nil else {
+            guard let operation = LocalAPIOperation(rawValue: request.operation) else { throw LocalAPIError.unsupportedOperation }
+            guard operation == .attentionEvents || object["includeCommandEvents"] == nil else {
                 throw LocalAPIError.invalidRequest
             }
-            if request.operation == LocalAPIOperation.agentContext.rawValue {
+            if !operation.isLayout {
+                guard object["targetName"] == nil, object["name"] == nil, object["direction"] == nil else {
+                    throw LocalAPIError.invalidRequest
+                }
+            }
+            switch operation {
+            case .agentContext:
                 guard request.paneID != nil, request.targetVersion != nil,
                     request.source != nil, request.cursor == nil, let limit = request.limit, limit > 0
                 else { throw LocalAPIError.invalidRequest }
-            } else if request.operation == LocalAPIOperation.attentionEvents.rawValue {
+            case .attentionEvents:
                 guard request.paneID == nil, request.targetVersion == nil, request.source == nil,
                     let limit = request.limit, limit > 0,
                     request.cursor.map({ !$0.isEmpty && $0.utf8.count <= 2048 }) ?? true
                 else { throw LocalAPIError.invalidRequest }
-            } else {
+            case .connectionStatus, .capabilities, .listAgents:
                 guard request.paneID == nil, request.targetVersion == nil,
                     request.source == nil, request.limit == nil, request.cursor == nil
                 else { throw LocalAPIError.invalidRequest }
+            case .list, .create, .split, .focus, .close:
+                try request.validateLayoutArguments(for: operation)
             }
             let lease = try authorization.authorize(request).get()
             lock.withLock { clients[fd]?.connectionID = lease.connectionID }

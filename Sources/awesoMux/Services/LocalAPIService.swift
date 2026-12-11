@@ -60,6 +60,8 @@ final class LocalAPIService {
         store: SessionStore,
         runtime: GhosttyRuntime,
         accessStore: LocalAPIAccessStore,
+        raiseWindow: @escaping @MainActor () -> Void,
+        evictFloatingSlot: @escaping @MainActor (UUID) -> Void,
         profile: AppRuntimeProfile = .current
     ) throws {
         let profileValue = profile.environmentValue
@@ -67,8 +69,29 @@ final class LocalAPIService {
         let authority = accessStore.runtimeAuthority
         let capture: LocalAPIServer.Capture = { [weak store, weak runtime] request, instance, lease in
             guard let store, let runtime else { return LocalAPIResponse(requestID: request.requestID, error: .appUnavailable) }
-            store.bindLocalAPIInstance(instance)
             let operation = LocalAPIOperation(rawValue: request.operation)
+            if operation?.isLayout == true {
+                let response = store.localAPILayoutResponse(
+                    request, instance: instance, lease: lease,
+                    didSplit: { runtime.noteInteractiveSplit($0, from: $1) },
+                    didClose: { paneID, closedWorkspace in
+                        if let closedWorkspace {
+                            evictFloatingSlot(closedWorkspace.id)
+                            runtime.discardSurfaces(for: closedWorkspace)
+                        } else {
+                            runtime.discardSurface(for: paneID)
+                        }
+                    }
+                )
+                if operation == .focus, response.error == nil, let pane = response.pane {
+                    raiseWindow()
+                    PrimaryContentFocusRouter.requestTerminalFocus(
+                        sessionID: pane.workspaceID, paneID: pane.paneID, sessionStore: store
+                    )
+                }
+                return response
+            }
+            store.bindLocalAPIInstance(instance)
             if operation == .agentContext {
                 return await LocalAPIContextCapture.response(
                     request: request, instanceID: instance, lease: lease,
@@ -201,11 +224,18 @@ final class LocalAPIService {
     static func start(
         store: SessionStore,
         runtime: GhosttyRuntime,
-        accessStore: LocalAPIAccessStore
+        accessStore: LocalAPIAccessStore,
+        raiseWindow: @escaping @MainActor () -> Void,
+        evictFloatingSlot: @escaping @MainActor (UUID) -> Void
     ) -> LocalAPIService? {
         // Bare SwiftPM test processes have no supported public runtime profile.
         guard case .test = AppRuntimeProfile.current else {
-            do { return try LocalAPIService(store: store, runtime: runtime, accessStore: accessStore) } catch {
+            do {
+                return try LocalAPIService(
+                    store: store, runtime: runtime, accessStore: accessStore,
+                    raiseWindow: raiseWindow, evictFloatingSlot: evictFloatingSlot
+                )
+            } catch {
                 accessStore.relinquishAuthority()
                 logger.error("Local API unavailable: \(String(describing: error), privacy: .public)")
                 return nil

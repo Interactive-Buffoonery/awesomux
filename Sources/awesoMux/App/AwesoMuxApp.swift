@@ -4874,7 +4874,9 @@ struct AwesoMuxApp: App {
         sessionStore.selectedSessionID = target.sessionID
         appDelegate.surfacePrimaryWindow()
         sessionStore.setActivePane(id: target.paneID, in: target.sessionID)
-        requestTerminalFocus(sessionID: target.sessionID, paneID: target.paneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(
+            sessionID: target.sessionID, paneID: target.paneID, sessionStore: sessionStore
+        )
     }
 
     private func selectRecoveredDaemon(_ sessionID: TerminalSession.ID, _ paneID: TerminalPane.ID) {
@@ -4882,7 +4884,7 @@ struct AwesoMuxApp: App {
         sessionStore.selectedSessionID = sessionID
         sessionStore.setActivePane(id: paneID, in: sessionID)
         appDelegate.surfacePrimaryWindow()
-        requestTerminalFocus(sessionID: sessionID, paneID: paneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
     }
 
     private var balanceSplitsMount: PrimaryPaneTree.Mount? {
@@ -4959,7 +4961,9 @@ struct AwesoMuxApp: App {
                 }
                 sessionStore.selectedSessionID = sessionID
                 appDelegate.surfacePrimaryWindow()
-                requestTerminalFocus(sessionID: sessionID, paneID: session.activePaneID)
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
+                )
                 return true
             },
             runCommand: { invocation in
@@ -5234,7 +5238,9 @@ struct AwesoMuxApp: App {
             sessionStore.renameSession(id: sessionID, title: tabTitle)
         }
         appDelegate.surfacePrimaryWindow()
-        requestTerminalFocus(sessionID: sessionID, paneID: session.activePaneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(
+            sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
+        )
         sendQuickRunCommand(command, toPane: session.activePaneID, agentSetup: agentSetup)
     }
 
@@ -5321,7 +5327,9 @@ struct AwesoMuxApp: App {
         let session = TerminalSession(title: request.fileURL.lastPathComponent, workingDirectory: request.workingDirectory)
         sessionStore.insertSession(session, groupName: appSettingsStore.workspaces.value.defaultGroup)
         appDelegate.surfacePrimaryWindow()
-        requestTerminalFocus(sessionID: session.id, paneID: session.activePaneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(
+            sessionID: session.id, paneID: session.activePaneID, sessionStore: sessionStore
+        )
         sendQuickRunCommand(request.command, toPane: session.activePaneID, requiresPromptReadiness: true)
     }
 
@@ -5430,7 +5438,7 @@ struct AwesoMuxApp: App {
         appDelegate.surfacePrimaryWindow()
         sessionStore.setActivePane(id: paneID, in: sessionID)
         // Navigation does not enable approval keys; permission-card focus is a separate command.
-        requestTerminalFocus(sessionID: sessionID, paneID: paneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
         announcePaneFocused(index: index + 1)
     }
 
@@ -6494,41 +6502,14 @@ struct AwesoMuxApp: App {
         }
     }
 
-    private func requestTerminalFocus(
-        sessionID: TerminalSession.ID,
-        paneID: TerminalPane.ID
-    ) {
-        DispatchQueue.main.async {
-            guard
-                PaneFocusCommandHandler.canRequestTerminalFocus(
-                    sessionID: sessionID,
-                    paneID: paneID,
-                    sessionStore: sessionStore
-                )
-            else {
-                return
-            }
-            guard let window = NSApp.awesoMuxPrimaryContentWindow else {
-                return
-            }
-            guard
-                let surface = PrimaryContentFocusRouter.terminalSurface(
-                    in: window.contentView,
-                    sessionID: sessionID,
-                    paneID: paneID
-                )
-            else {
-                window.makeFirstResponder(nil)
-                return
-            }
-            window.makeFirstResponder(surface)
-        }
-    }
-
     private var paneFocusCommandHandler: PaneFocusCommandHandler {
         PaneFocusCommandHandler(
             sessionStore: sessionStore,
-            requestTerminalFocus: requestTerminalFocus,
+            requestTerminalFocus: { sessionID, paneID in
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: paneID, sessionStore: sessionStore
+                )
+            },
             clearTerminalFocus: clearTerminalFocus,
             announcePaneFocused: announcePaneFocused
         )

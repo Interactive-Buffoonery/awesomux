@@ -1010,7 +1010,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         accessStore: LocalAPIAccessStore
     ) {
         guard localAPIService == nil else { return }
-        localAPIService = LocalAPIService.start(store: store, runtime: runtime, accessStore: accessStore)
+        localAPIService = LocalAPIService.start(
+            store: store, runtime: runtime, accessStore: accessStore,
+            raiseWindow: { [weak self] in self?.surfacePrimaryWindow() },
+            evictFloatingSlot: { [weak self] in self?.floatingPanelController?.evictFloatingSlot(for: $0) }
+        )
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

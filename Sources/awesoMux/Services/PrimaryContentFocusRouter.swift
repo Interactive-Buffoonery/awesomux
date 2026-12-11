@@ -3,6 +3,23 @@ import AwesoMuxCore
 
 @MainActor
 enum PrimaryContentFocusRouter {
+    static func requestTerminalFocus(
+        sessionID: TerminalSession.ID,
+        paneID: TerminalPane.ID,
+        sessionStore: SessionStore
+    ) {
+        DispatchQueue.main.async {
+            guard
+                PaneFocusCommandHandler.canRequestTerminalFocus(
+                    sessionID: sessionID,
+                    paneID: paneID,
+                    sessionStore: sessionStore
+                ), let window = NSApp.awesoMuxPrimaryContentWindow
+            else { return }
+            window.makeFirstResponder(terminalSurface(in: window.contentView, sessionID: sessionID, paneID: paneID))
+        }
+    }
+
     static func clearTerminalFirstResponder(in window: NSWindow) -> Bool {
         guard window.firstResponder is GhosttySurfaceNSView else { return false }
         return window.makeFirstResponder(nil)
