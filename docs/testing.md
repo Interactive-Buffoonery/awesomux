@@ -58,3 +58,24 @@ the reasons live beside them.
   hang forever.
 - Never write a bare sentinel spin in a shell fixture. Use
   `ShellWait.untilExists(path:)` or `ShellWait.untilExists(variable:)`.
+
+## Local API end-to-end checks
+
+Build `awesomux-agent` and `local-api-e2e` in the same configuration. Pass
+the helper path and a fresh artifact directory to `local-api-e2e` for the
+contract and transport checks. If the build uses Xcode's dynamic
+`Testing.framework`, symlink that framework into the bin directory beside
+`local-api-e2e` so the harness and its child processes can find it.
+
+The native pane checks use Ghostty and require macOS 26 or newer. Prepare
+Ghostty with `./script/ensure_ghostty_artifacts.sh`, then run the Debug
+fixture with an isolated home directory.
+
+```sh
+swift build --product awesomux-agent
+AWESOMUX_PANE_IO_E2E=1 swift build --product local-api-e2e
+artifacts="$(mktemp -d "$PWD/.build/pane-io-e2e.XXXXXX")"
+mkdir -p "$artifacts/home/Library/Application Support"
+HOME="$artifacts/home" CFFIXED_USER_HOME="$artifacts/home" XDG_CONFIG_HOME="$artifacts" \
+  .build/debug/local-api-e2e --pane-io .build/debug/awesomux-agent "$artifacts"
+```

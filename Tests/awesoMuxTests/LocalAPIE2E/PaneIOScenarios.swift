@@ -1,4 +1,4 @@
-#if DEBUG
+#if PANE_IO_E2E
     import AppKit
     import AwesoMuxBridgeProtocol
     import AwesoMuxCore
@@ -7,6 +7,7 @@
     @testable import awesoMux
 
     extension LocalAPIE2E {
+        @available(macOS 26.0, *)
         @MainActor static func runPaneIOScenarios(helper: String, artifact: URL) async throws -> [String] {
             var checks: [String] = []
             func check(_ condition: Bool, _ name: String) throws {
@@ -15,6 +16,17 @@
                 print("PASS: \(name)")
             }
 
+            let manager = FileManager.default
+            let home = artifact.appendingPathComponent("home", isDirectory: true).resolvingSymlinksInPath()
+            let appSupport = try manager.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+            )
+            guard appSupport.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
+                let configHome = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"],
+                URL(fileURLWithPath: configHome).resolvingSymlinksInPath().path == artifact.resolvingSymlinksInPath().path
+            else {
+                throw E2EFailure(message: "Run --pane-io with isolated HOME, CFFIXED_USER_HOME and XDG_CONFIG_HOME")
+            }
             let configDirectory = artifact.appendingPathComponent("ghostty", isDirectory: true)
             try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
             try """
@@ -24,68 +36,74 @@
             """.write(
                 to: configDirectory.appendingPathComponent("config.ghostty"), atomically: true, encoding: .utf8
             )
-            let previousConfigHome = getenv("XDG_CONFIG_HOME").map { String(cString: $0) }
-            setenv("XDG_CONFIG_HOME", artifact.path, 1)
-            defer {
-                if let previousConfigHome { setenv("XDG_CONFIG_HOME", previousConfigHome, 1) } else { unsetenv("XDG_CONFIG_HOME") }
-            }
-
-            let app = NSApplication.shared
+            _ = NSApplication.shared
             let runtime = GhosttyRuntime()
             guard runtime.isReady else { throw E2EFailure(message: "Ghostty runtime did not initialize") }
             defer { runtime.discardAllSurfaces() }
             let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
             let front = TerminalSession(title: "Front", workingDirectory: artifact.path)
             let pane = TerminalPane(
-                title: "Worker", isTitleUserEdited: true, workingDirectory: artifact.path, executionPlan: .local
+                title: "Worker", isTitleUserEdited: true, workingDirectory: artifact.path, agentKind: .codex, executionPlan: .local
             )
-            let back = TerminalSession(title: "Back", workingDirectory: artifact.path, layout: .pane(pane))
+            let remote = TerminalPane(
+                title: "Remote", isTitleUserEdited: true, workingDirectory: artifact.path,
+                executionPlan: .ssh(SSHExecution(target: RemoteTarget(parsing: "pane-io.invalid")!))
+            )
+            let back = TerminalSession(
+                title: "Back", workingDirectory: artifact.path,
+                layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(pane), second: .pane(remote)))
+            )
             let store = SessionStore(groups: [SessionGroup(name: "Pane I/O E2E", sessions: [front, back])])
             store.selectedSessionID = front.id
-            let keyWindow = app.keyWindow
-            let firstResponder = keyWindow?.firstResponder
 
             let supportDirectory = try fixtureSupportDirectory(profile)
-            defer { try? FileManager.default.removeItem(at: supportDirectory) }
             let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
             defer { access.relinquishAuthority() }
             let observer = try access.registerAgent(name: "Pane observer", scope: .workspace(back.id))
             let controller = try access.registerAgent(name: "Pane controller", level: .control, scope: .workspace(back.id))
             try access.setGloballyEnabled(true)
             let authorization = access.runtimeAuthority.provider
+            var duringRead: (() throws -> Void)?
+            var capture: LocalAPIResponse?
             let server = try LocalAPIServer(profile: profile, authorization: authorization) { request, instance, lease in
                 store.bindLocalAPIInstance(instance)
                 guard let operation = LocalAPIOperation(rawValue: request.operation), operation.isPaneIO else {
                     return LocalAPIResponse(requestID: request.requestID, error: .unsupportedOperation)
                 }
-                let mutation = request.targetVersion.map { _ in
-                    Task { @MainActor in
-                        // Run after native extraction has started, before it returns to the capture.
-                        runtime.scrollbackReadCoordinator.deferReload {
-                            store.applyDetectedAgentState(
-                                id: back.id, paneID: pane.id, detectedState: nil, agentKind: .codex, clearsAttention: false
-                            )
-                        }
+                let mutation = duringRead
+                duringRead = nil
+                let read = Task.immediate { @MainActor in
+                    await LocalAPIService.paneIOResponse(
+                        request, operation: operation, instance: instance, lease: lease,
+                        authorization: authorization, store: store, runtime: runtime
+                    )
+                }
+                if let mutation {
+                    // The task entered the coordinator inline. Its continuation cannot return
+                    // to the main actor until this callback has been registered.
+                    var mutationResult: Result<Void, any Error>?
+                    let scheduled = runtime.scrollbackReadCoordinator.deferReload {
+                        mutationResult = Result { try mutation() }
                     }
+                    let response = await read.value
+                    guard scheduled, case .success? = mutationResult else {
+                        return LocalAPIResponse(requestID: request.requestID, error: .transportFailure)
+                    }
+                    capture = response
+                    return response
                 }
-                let response = await LocalAPIService.paneIOResponse(
-                    request, operation: operation, instance: instance, lease: lease,
-                    authorization: authorization, store: store, runtime: runtime
-                )
-                if let mutation, await !mutation.value {
-                    return LocalAPIResponse(requestID: request.requestID, error: .transportFailure)
-                }
-                return response
+                return await read.value
             }
             server.start()
             defer { server.stop() }
 
             func call(
-                _ operation: LocalAPIOperation, _ options: [String] = [], as grant: LocalAPIConnectionGrant? = nil
+                _ operation: LocalAPIOperation, _ options: [String] = [],
+                target: [String] = ["--name", "Worker"], as grant: LocalAPIConnectionGrant? = nil
             ) async throws -> LocalAPIResponse {
                 try await callHelper(
                     helper: helper, profile: profile, name: (grant ?? controller).label, operation: operation,
-                    extra: ["--name", pane.title] + options
+                    extra: target + options
                 )
             }
 
@@ -94,14 +112,21 @@
                 unavailable.error == .unavailable && runtime.cachedSurfaceView(for: pane.id) == nil,
                 "Observe read leaves a surface-less pane unavailable"
             )
-            let headless = try await call(.read)
+            let restoredVersion = try store.localAPIPane(pane, workspaceID: back.id).targetVersion
+            let headless = try await call(.read, ["--target-version", restoredVersion.uuidString])
+            guard let target = headless.pane else { throw E2EFailure(message: "headless read omitted the target") }
             try check(
-                headless.error == nil && headless.pane?.paneID == pane.id
+                headless.error == nil && target.paneID == pane.id && target.targetVersion != restoredVersion
                     && runtime.cachedSurfaceView(for: pane.id)?.surface != nil
                     && runtime.cachedSurfaceView(for: pane.id)?.window == nil
-                    && store.selectedSessionID == front.id && store.session(id: front.id)?.activePaneID == front.activePaneID
-                    && app.keyWindow === keyWindow && keyWindow?.firstResponder === firstResponder,
-                "Control creates a headless surface without changing focus or the key window"
+                    && store.selectedSessionID == front.id && store.session(id: front.id)?.activePaneID == front.activePaneID,
+                "Control creates an unmounted surface, preserves selection and returns the new shell version"
+            )
+
+            let ssh = try await call(.read, target: ["--pane", remote.id.uuidString])
+            try check(
+                ssh.error == .unsupportedTarget && runtime.cachedSurfaceView(for: remote.id) == nil,
+                "Control refuses SSH panes before creating a surface"
             )
 
             let deniedPaste = try await call(.paste, ["--text", "blocked"], as: observer)
@@ -116,31 +141,101 @@
 
             let paste = try await call(.paste, ["--text", "printf 'PANE_%s\\n' IO > .pane-io && cat .pane-io"])
             let enter = try await call(.key, ["--key", "enter"])
+            func readUntil(_ marker: String) async throws -> LocalAPIResponse {
+                let deadline = ContinuousClock.now.advanced(by: .seconds(4))
+                repeat {
+                    let response = try await call(.read, as: observer)
+                    if response.text?.contains(marker) == true { return response }
+                    try await Task.sleep(for: .milliseconds(25))
+                } while ContinuousClock.now < deadline
+                throw E2EFailure(message: "Terminal output did not include \(marker)")
+            }
+
+            let observed = try await readUntil("PANE_IO")
             let marker = artifact.appendingPathComponent(".pane-io")
-            let deadline = ContinuousClock.now.advanced(by: .seconds(4))
-            var observed: LocalAPIResponse?
-            repeat {
-                observed = try await call(.read, as: observer)
-                if observed?.text?.contains("PANE_IO") == true { break }
-                try await Task.sleep(for: .milliseconds(25))
-            } while ContinuousClock.now < deadline
             try check(
-                paste.pane == headless.pane && enter.pane == headless.pane
+                paste.pane == target && enter.pane == target
                     && (try? String(contentsOf: marker, encoding: .utf8)) == "PANE_IO\n",
                 "Control paste and Enter reach the local shell through its surface"
             )
             try check(
-                observed?.pane == headless.pane && observed?.text?.contains("PANE_IO") == true,
-                "Observe reads terminal output and target identity"
+                observed.pane == target && observed.truncated == false,
+                "Observe reads complete terminal output and target identity"
             )
-            guard let target = headless.pane else { throw E2EFailure(message: "headless read omitted the target") }
-            let stale = try await callHelper(
-                helper: helper, profile: profile, name: observer.label, operation: .read,
-                extra: ["--pane", target.paneID.uuidString, "--target-version", target.targetVersion.uuidString]
+
+            let keyBytes = "\u{1b}[99;5u\u{1b}[99;1:3u\u{1b}[100;5u\u{1b}[100;1:3u"
+            // Kitty event reporting makes both modifier transitions observable on the PTY.
+            let keyProbe = """
+                saved=$(stty -g); stty raw -echo; printf '\\033[>11uKEYS_%s\\r\\n' READY; \
+                dd bs=1 count=\(keyBytes.utf8.count) of=.pane-keys 2>/dev/null; \
+                stty "$saved"; printf '\\033[<uKEYS_%s\\n' DONE
+                """
+            _ = try await call(.paste, ["--text", keyProbe])
+            _ = try await call(.key, ["--key", "enter"])
+            _ = try await readUntil("KEYS_READY")
+            _ = try await call(.key, ["--key", "ctrl-c"])
+            _ = try await call(.key, ["--key", "ctrl-d"])
+            _ = try await readUntil("KEYS_DONE")
+            try check(
+                (try? Data(contentsOf: artifact.appendingPathComponent(".pane-keys"))) == Data(keyBytes.utf8),
+                "Ctrl-C and Ctrl-D press with Ctrl and release without it"
             )
+
+            _ = try await call(
+                .paste, ["--text", "i=0; while [ $i -lt 800 ]; do printf '%040d\\n' \"$i\"; i=$((i+1)); done; printf 'TAIL_%s\\n' IO"])
+            _ = try await call(.key, ["--key", "enter"])
+            let tail = try await readUntil("TAIL_IO")
+            try check(
+                tail.truncated == true
+                    && tail.text.map { $0.utf8.count <= LocalAPIContract.maximumContextBytes && !$0.contains("PANE_IO") } == true,
+                "Read returns a bounded recent suffix and flags dropped scrollback"
+            )
+
+            let pinned = ["--pane", target.paneID.uuidString]
+            let version = ["--target-version", target.targetVersion.uuidString]
+            duringRead = { store.renamePane(sessionID: back.id, paneID: pane.id, title: "worker") }
+            let renamed = try await call(.read, version, target: pinned, as: observer)
+            try check(
+                renamed.pane?.name == "worker" && renamed.pane?.targetVersion == target.targetVersion
+                    && renamed.text?.contains("TAIL_IO") == true,
+                "An ID read returns the current name after an in-flight rename"
+            )
+
+            duringRead = { store.renamePane(sessionID: back.id, paneID: remote.id, title: pane.title) }
+            let duplicate = try await call(.read, as: observer)
+            try check(
+                duplicate.error == .staleTarget && duplicate.pane == nil && duplicate.text == nil,
+                "A name that becomes ambiguous during read returns stale_target"
+            )
+
+            store.renamePane(sessionID: back.id, paneID: remote.id, title: remote.title)
+            duringRead = {
+                store.renamePane(sessionID: back.id, paneID: pane.id, title: "Renamed")
+                store.renamePane(sessionID: back.id, paneID: remote.id, title: pane.title)
+            }
+            let retargeted = try await call(.read, as: observer)
+            try check(
+                retargeted.error == .staleTarget && retargeted.pane == nil && retargeted.text == nil,
+                "A name reassigned during read returns stale_target"
+            )
+
+            duringRead = {
+                store.applyDetectedAgentState(
+                    id: back.id, paneID: pane.id, detectedState: nil, agentKind: .codex, clearsAttention: false
+                )
+            }
+            let stale = try await call(.read, version, target: pinned, as: observer)
             try check(
                 stale.error == .staleTarget && stale.text == nil && runtime.cachedSurfaceView(for: pane.id)?.surface != nil,
-                "a target version changed during the native read returns stale_target"
+                "A target version changed during the native read returns stale_target"
+            )
+
+            duringRead = { try access.revoke(connectionID: observer.id) }
+            let revoked = try await call(.read, target: pinned, as: observer)
+            try check(
+                revoked.error == .permissionDenied && revoked.text == nil
+                    && capture?.error == .permissionDenied && capture?.pane == nil && capture?.text == nil,
+                "Revocation during a native read drops the capture and denies the response"
             )
             return checks
         }

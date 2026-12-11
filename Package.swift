@@ -1,5 +1,6 @@
 // swift-tools-version: 6.3
 
+import Foundation
 import PackageDescription
 
 #if os(Linux)
@@ -63,6 +64,8 @@ import PackageDescription
         ]
     )
 #else
+    let paneIOE2E = ProcessInfo.processInfo.environment["AWESOMUX_PANE_IO_E2E"] == "1"
+
     let package = Package(
         name: "awesoMux",
         defaultLocalization: "en",
@@ -116,11 +119,11 @@ import PackageDescription
             .executableTarget(
                 name: "local-api-e2e",
                 dependencies: [
-                    "awesoMux", "AwesoMuxBridgeProtocol", "AwesoMuxConfig", "AwesoMuxCore", "AwesoMuxLocalAPI",
-                    "AwesoMuxLocalAPIAccess",
-                    "AwesoMuxTestSupport",
-                ],
-                path: "Tests/awesoMuxTests/LocalAPIE2E"
+                    "AwesoMuxBridgeProtocol", "AwesoMuxConfig", "AwesoMuxCore", "AwesoMuxLocalAPI",
+                    "AwesoMuxLocalAPIAccess", "AwesoMuxTestSupport",
+                ] + (paneIOE2E ? ["awesoMux"] : []),
+                path: "Tests/awesoMuxTests/LocalAPIE2E",
+                swiftSettings: paneIOE2E ? [.define("PANE_IO_E2E", .when(configuration: .debug))] : []
             ),
             .executableTarget(
                 name: "awesomux-agent",

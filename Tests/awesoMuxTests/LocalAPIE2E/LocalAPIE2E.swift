@@ -6,7 +6,7 @@ import AwesoMuxLocalAPIAccess
 import AwesoMuxTestSupport
 import Darwin
 import Foundation
-#if DEBUG
+#if PANE_IO_E2E
     @testable import awesoMux
 #endif
 
@@ -39,16 +39,37 @@ struct LocalAPIE2E {
             FileHandle.standardOutput.write(try JSONEncoder().encode(seed.snapshot()))
             return
         }
+        if args.count == 3, args[0] == "--pane-io" {
+            #if PANE_IO_E2E
+                guard #available(macOS 26.0, *) else {
+                    FileHandle.standardError.write(Data("Pane I/O scenarios require macOS 26 or newer.\n".utf8))
+                    exit(EX_UNAVAILABLE)
+                }
+                let artifact = URL(fileURLWithPath: args[2], isDirectory: true).standardizedFileURL
+                do {
+                    let checks = try await SessionPersistence.withTemporarySupportDirectoryAsync(artifact.appendingPathComponent("support"))
+                    {
+                        try await runPaneIOScenarios(helper: args[1], artifact: artifact)
+                    }
+                    try JSONEncoder().encode(checks).write(to: artifact.appendingPathComponent("pane-io.json"))
+                    print("Passed \(checks.count) native pane I/O checks.")
+                    return
+                } catch {
+                    let message = (error as? E2EFailure)?.message ?? String(describing: error)
+                    FileHandle.standardError.write(Data("Pane I/O failed. \(message)\n".utf8))
+                    exit(EX_SOFTWARE)
+                }
+            #else
+                FileHandle.standardError.write(Data("Rebuild local-api-e2e in Debug with AWESOMUX_PANE_IO_E2E=1 to run --pane-io.\n".utf8))
+                exit(EX_UNAVAILABLE)
+            #endif
+        }
         guard args.count == 2 else { throw E2EFailure(message: "Expected helper path and artifact directory") }
         let helper = args[0]
         let artifact = URL(fileURLWithPath: args[1], isDirectory: true)
         try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
+        print("Running local API contract and transport checks. Use --pane-io for native pane I/O.")
         var checks = try await runLayoutScenarios(helper: helper)
-        #if DEBUG
-            checks += try await SessionPersistence.withTemporarySupportDirectoryAsync(artifact.appendingPathComponent("support")) {
-                try await runPaneIOScenarios(helper: helper, artifact: artifact)
-            }
-        #endif
         let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
         let first = TerminalPane(title: "Codex", workingDirectory: "/tmp", agentKind: .codex, executionPlan: .local)
         let second = TerminalPane(title: "Claude", workingDirectory: "/tmp", agentKind: .claudeCode, executionPlan: .local)
