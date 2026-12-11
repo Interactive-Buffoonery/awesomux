@@ -18,6 +18,19 @@ fail() {
     [[ -z "${3:-}" ]] || printf '%s\n' "$3" >&2
 }
 
+# The only XCTest file left; everything else uses Swift Testing.
+XCTEST_FILE=Tests/AwesoMuxCoreTests/SessionSnapshotTests.swift
+
+# ADR-0020: Ghostty must keep claiming and ignoring these app actions.
+# awesoMux owns the matching commands in KeyboardShortcutCatalog.
+GHOSTTY_IGNORED_APP_ACTIONS="QUIT NEW_WINDOW NEW_TAB CLOSE_TAB NEW_SPLIT CLOSE_ALL_WINDOWS
+    TOGGLE_MAXIMIZE TOGGLE_FULLSCREEN TOGGLE_TAB_OVERVIEW TOGGLE_WINDOW_DECORATIONS
+    TOGGLE_QUICK_TERMINAL TOGGLE_COMMAND_PALETTE TOGGLE_VISIBILITY TOGGLE_BACKGROUND_OPACITY
+    MOVE_TAB GOTO_TAB GOTO_SPLIT GOTO_WINDOW RESIZE_SPLIT EQUALIZE_SPLITS TOGGLE_SPLIT_ZOOM
+    PRESENT_TERMINAL RESET_WINDOW_SIZE INITIAL_SIZE INSPECTOR SHOW_GTK_INSPECTOR
+    RENDER_INSPECTOR OPEN_CONFIG RELOAD_CONFIG CONFIG_CHANGE CLOSE_WINDOW FLOAT_WINDOW
+    UNDO REDO CHECK_FOR_UPDATES SHOW_ON_SCREEN_KEYBOARD COPY_TITLE_TO_CLIPBOARD SET_WINDOW_THEME"
+
 # Drops `file:line:` matches whose text starts with a // comment.
 without_comments() { grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' || true; }
 
@@ -47,32 +60,30 @@ check_textkit2_doc_pane() {
 
 check_ssh_credentials() {
     local hits
-    hits="$(rg -n 'SSH_ASKPASS|sshpass|PasswordAuthentication|ForwardAgent' Sources 2>/dev/null || true)"
+    hits="$({ rg -n 'SSH_ASKPASS|sshpass|PasswordAuthentication|ForwardAgent|"-A"' Sources 2>/dev/null || true; } | without_comments)"
     [[ -z "$hits" ]] || fail ssh-custody \
         "awesoMux never handles SSH credentials or agent forwarding (ADR-0022)." "$hits"
 }
 
 check_ghostty_app_actions() {
-    local runtime=Sources/awesoMux/Services/GhosttyRuntime.swift tags tag count
+    local runtime=Sources/awesoMux/Services/GhosttyRuntime.swift claimed tag count
     [[ -f "$runtime" ]] || return 0
-    tags="$(sed -n '/func shouldClaimIgnoredGhosttyApplicationAction(/,/return true/p' "$runtime" \
-        | rg -o 'GHOSTTY_ACTION_[A-Z_]+' || true)"
-    if [[ -z "$tags" ]]; then
-        fail ghostty-app-actions "Claim list not found in $runtime."
-        return
-    fi
-    for tag in $tags; do
+    claimed="$(sed -n '/func shouldClaimIgnoredGhosttyApplicationAction(/,/return true/p' "$runtime")"
+    for tag in $GHOSTTY_IGNORED_APP_ACTIONS; do
+        tag="GHOSTTY_ACTION_$tag"
         count="$({ rg -cw "$tag" Sources || true; } | awk -F: '{ total += $NF } END { print total + 0 }')"
-        [[ "$count" == 1 ]] || fail ghostty-app-actions \
-            "$tag is claimed and ignored; handle the command in KeyboardShortcutCatalog instead (ADR-0020)." \
-            "$(rg -nw "$tag" Sources)"
+        if ! grep -qw "$tag" <<<"$claimed" || [[ "$count" != 1 ]]; then
+            fail ghostty-app-actions \
+                "$tag must stay claimed and ignored; handle the command in KeyboardShortcutCatalog instead (ADR-0020)." \
+                "$(rg -nw "$tag" Sources || true)"
+        fi
     done
 }
 
 check_swift_testing_only() {
     local hits
     hits="$(rg -ln '^import XCTest' Tests Sources 2>/dev/null \
-        | grep -vx 'Tests/AwesoMuxCoreTests/SessionSnapshotTests.swift' || true)"
+        | grep -vx "$XCTEST_FILE" || true)"
     [[ -z "$hits" ]] || fail swift-testing "Write new tests with Swift Testing." "$hits"
 }
 
@@ -96,7 +107,8 @@ check_docs_are_linked() {
             */README.md) needle="${doc%/README.md}" ;;
             *) needle="${doc##*/}" ;;
         esac
-        [[ "$doc" != docs/adr/* ]] && git grep -qF "$needle" -- ':!'"$doc" && continue
+        [[ "$doc" != docs/adr/* ]] &&
+            git grep -qE "\]\(([^)]*/)?${needle//./\\.}[/#)]" -- '*.md' ':!'"$doc" && continue
         hits+="$doc"$'\n'
     done < <(git ls-files '*.md' ':!vendor/*')
     [[ -z "$hits" ]] || fail unlinked-docs \
@@ -107,7 +119,8 @@ check_unit_suite_budget() {
     local budget_file=Tests/unit-test-budget.txt budget count
     [[ -d Tests ]] || return 0
     budget="$(tr -dc '0-9' <"$budget_file" 2>/dev/null || true)"
-    count="$({ rg -c '^\s*@Test\b|^\s*func test[A-Z]' Tests || true; } | awk -F: '{ s += $NF } END { print s + 0 }')"
+    count="$({ rg -c '^\s*@Test\b' Tests || true; rg -c '^\s*func test[A-Z]' "$XCTEST_FILE" 2>/dev/null || true; } |
+        awk -F: '{ s += $NF } END { print s + 0 }')"
     [[ "$count" == "${budget:-missing}" ]] || fail unit-suite-budget \
         "Tests declare $count tests; $budget_file says ${budget:-nothing}. Prefer E2E evidence. Lower the budget after a cull; raise it only for isolation tests written before the code."
 }

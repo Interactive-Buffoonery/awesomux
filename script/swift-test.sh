@@ -31,7 +31,10 @@ cd "$ROOT_DIR"
 # running.
 filtered=false
 for argument in "$@"; do
-    [[ "$argument" == --filter || "$argument" == --filter=* ]] && filtered=true
+    case "$argument" in
+        -h | --help | -l | --list-tests | list | --version) exec swift test "$@" ;;
+        --filter | --filter=*) filtered=true ;;
+    esac
 done
 if [[ "$filtered" != true ]]; then
     exec swift test "$@"
