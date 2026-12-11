@@ -103,6 +103,15 @@ check_docs_are_linked() {
         "Every doc must be linked from AGENTS.md, README.md or another doc; delete it otherwise." "${hits%$'\n'}"
 }
 
+check_unit_suite_budget() {
+    local budget_file=Tests/unit-test-budget.txt budget count
+    [[ -d Tests ]] || return 0
+    budget="$(tr -dc '0-9' <"$budget_file" 2>/dev/null || true)"
+    count="$({ rg -c '^\s*@Test\b|^\s*func test[A-Z]' Tests || true; } | awk -F: '{ s += $NF } END { print s + 0 }')"
+    [[ "$count" == "${budget:-missing}" ]] || fail unit-suite-budget \
+        "Tests declare $count tests; $budget_file says ${budget:-nothing}. Prefer E2E evidence. Lower the budget after a cull; raise it only for isolation tests written before the code."
+}
+
 run_all() {
     check_localized_keys
     check_no_xcode_project
@@ -112,11 +121,12 @@ run_all() {
     check_swift_testing_only
     check_no_tracked_plans
     check_docs_are_linked
+    check_unit_suite_budget
 }
 
 self_check() {
     local expected=(localized-keys swiftpm-only textkit2 ssh-custody ghostty-app-actions
-        swift-testing no-plan-files unlinked-docs) rule
+        swift-testing no-plan-files unlinked-docs unit-suite-budget) rule
     fixture="$(mktemp -d "${TMPDIR:-/tmp}/check_agent_policy.XXXXXX")"
     trap 'rm -rf "$fixture"' EXIT
     cd "$fixture"
@@ -136,7 +146,8 @@ func shouldClaimIgnoredGhosttyApplicationAction(_ tag: T) -> Bool {
 }
 func handle() { if tag == GHOSTTY_ACTION_NEW_SPLIT { split() } }
 SWIFT
-    printf 'import XCTest\n' >Tests/AwesoMuxCoreTests/T.swift
+    printf 'import XCTest\n@Test func a() {}\n' >Tests/AwesoMuxCoreTests/T.swift
+    printf '0\n' >Tests/unit-test-budget.txt
     printf 'plan\n' >docs/plans/next.md
     printf 'orphan\n' >docs/orphan.md
     printf '# root\n' >AGENTS.md

@@ -46,9 +46,9 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
 ## Verification and PRs
 
-- Prefer E2E evidence with a repeatable artifact. Don't grow the unit suite;
-  if isolation tests are needed, write Swift Testing tests first. Report E2E,
-  tests, preflight, native UI and accessibility results separately.
+- Prefer E2E evidence with a repeatable artifact. `Tests/unit-test-budget.txt`
+  caps the unit suite (rule `unit-suite-budget`). Report E2E, tests, preflight,
+  native UI and accessibility results separately.
 - `./script/build_and_run.sh` runs the app; `./script/test.sh all` runs tests;
   `./script/swift-test.sh --filter <Suite>/<test>` reruns one (fails on 0 matches).
 - Each `script/terminal-lifecycle-e2e` run gets a fresh profile it owns.
