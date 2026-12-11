@@ -1,6 +1,6 @@
 # Agent instructions — awesoMux
 
-SwiftPM macOS 15+ terminal on libghostty. Vocabulary: [CONTEXT.md](CONTEXT.md).
+SwiftPM macOS 15+ terminal on libghostty.
 Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
 ## Where to look

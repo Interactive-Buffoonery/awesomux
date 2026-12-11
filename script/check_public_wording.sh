@@ -13,7 +13,6 @@ PUBLIC_SURFACE_PATHS=(
     Sources
     Tests
     AGENTS.md
-    CONTEXT.md
     CONTRIBUTING.md
     README.md
     .github/pull_request_template.md

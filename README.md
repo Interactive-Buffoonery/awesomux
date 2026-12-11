@@ -280,8 +280,7 @@ awesoMux welcomes contributions. We are pro-AI for coding, when it includes a hu
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for the project expectations around pull
 requests, AI disclosure, and local validation.
 
-Start with [`CONTEXT.md`](CONTEXT.md) for orientation and the project glossary,
-and [`AGENTS.md`](AGENTS.md) for the rules that apply to both human and AI
+Start with [`AGENTS.md`](AGENTS.md) for the rules that apply to both human and AI
 contributors — where to look before changing an area, the GPL source firewall,
 and the code-style conventions. Claude Code and Codex both read `AGENTS.md`
 automatically.
