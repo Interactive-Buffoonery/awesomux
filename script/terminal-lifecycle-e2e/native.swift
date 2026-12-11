@@ -358,6 +358,44 @@ func cgID(_ element: AXUIElement, modalEvidence: Bool = false) -> UInt32 {
     } while ProcessInfo.processInfo.systemUptime < deadline
     fail("Exact owned AX/CG window correspondence unavailable")
 }
+func typeText(_ text: String) {
+    // postToPid avoids arbitrary global keystrokes. No clipboard or paste pathway.
+    for unit in text.utf16 {
+        var character = unit
+        let key: CGKeyCode = unit == 13 ? 36 : 0
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
+            let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
+        else { fail("Cannot create keyboard event") }
+        if unit != 13 {
+            down.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
+            up.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
+        }
+        requireConsole()
+        down.postToPid(pid)
+        up.postToPid(pid)
+    }
+}
+if command == "palette-query" {
+    requireConsole()
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focus = attr(ax, kAXFocusedUIElementAttribute),
+        CFGetTypeID(focus) == AXUIElementGetTypeID()
+    else { fail("Missing owned palette focus") }
+    let field = focus as! AXUIElement
+    guard string(field, kAXRoleAttribute) == kAXTextFieldRole,
+        windows.contains(where: { panel in
+            ownedWindow(panel) && string(panel, kAXTitleAttribute) == "Command Palette"
+                && tree(panel).contains(where: { CFEqual($0, field) })
+        })
+    else { fail("Expected focus in the owned command palette search field") }
+    let query = ">dump"
+    guard string(field, kAXValueAttribute).isEmpty else { fail("Expected an empty palette search") }
+    if AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, query as CFString) != .success {
+        typeText(query)
+    }
+    emit(["query": query])
+    exit(0)
+}
 guard mainWindows.count <= 1 else { fail("Ambiguous owned standard AX windows") }
 guard mainWindows.count == 1 else { fail("Expected one owned standard AX/CG window") }
 let window = mainWindows[0]
@@ -420,6 +458,76 @@ func inputAdmission(_ expectedTitle: String) -> [String: Any] {
     return result
 }
 let elements = windows.flatMap { tree($0) }
+if command == "palette-result" || command == "open-scrollback" {
+    let panels = windows.filter { ownedWindow($0) && string($0, kAXTitleAttribute) == "Command Palette" }
+    guard panels.count == 1, let panel = panels.first,
+        let focus = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID(),
+        tree(panel).contains(where: { CFEqual($0, focus) })
+    else { fail("Palette lost focus") }
+    if command == "open-scrollback" {
+        requireConsole()
+        let targets = tree(panel).filter { string($0, kAXDescriptionAttribute).hasPrefix("Action: Show Scrollback,") }
+        guard targets.count == 1, let target = targets.first,
+            string(focus as! AXUIElement, kAXValueAttribute) == ">dump",
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        else { fail("Expected one filtered Show Scrollback result") }
+        var actions: CFArray?
+        if AXUIElementCopyActionNames(target, &actions) == .success,
+            (actions as? [String])?.contains(kAXPressAction) == true
+        {
+            guard AXUIElementPerformAction(target, kAXPressAction as CFString) == .success
+            else { fail("Could not press Show Scrollback") }
+        } else {
+            // SwiftUI may expose the row as AXUnknown without a press action.
+            typeText("\r")
+        }
+        let deadline = ProcessInfo.processInfo.systemUptime + 3
+        while let current = attr(ax, kAXFocusedUIElementAttribute), CFEqual(current, focus) {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { fail("Palette did not relinquish focus") }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+        emit(["opened": true])
+        exit(0)
+    }
+    let rows = tree(panel).map { element in
+        ["role": string(element, kAXRoleAttribute), "title": string(element, kAXTitleAttribute),
+            "description": string(element, kAXDescriptionAttribute), "value": string(element, kAXValueAttribute)]
+    }
+    emit(["query": string(focus as! AXUIElement, kAXValueAttribute), "rows": rows])
+    exit(0)
+}
+if command == "scrollback-state" {
+    requireConsole()
+    guard args.count == 5, ["small", "large"].contains(args[4]) else { fail("Expected scrollback fixture") }
+    let marker = "SCROLLBACK_" + args[4]
+    let sheets = elements.filter { string($0, kAXRoleAttribute) == kAXSheetRole }
+    guard let sheet = sheets.first, let focus = attr(ax, kAXFocusedUIElementAttribute),
+        let rawPosition = attr(sheet, kAXPositionAttribute), let rawSize = attr(sheet, kAXSizeAttribute),
+        CFGetTypeID(rawPosition) == AXValueGetTypeID(), CFGetTypeID(rawSize) == AXValueGetTypeID()
+    else {
+        emit(["ready": false])
+        exit(0)
+    }
+    var point = CGPoint.zero
+    var size = CGSize.zero
+    guard AXValueGetValue(rawPosition as! AXValue, .cgPoint, &point),
+        AXValueGetValue(rawSize as! AXValue, .cgSize, &size)
+    else { fail("Invalid sheet bounds") }
+    // Ask the window server for the visible stack above this specific owner.
+    // The all-windows inventory also contains hidden windows and other spaces.
+    guard let aboveOwner = CGWindowListCopyWindowInfo(
+        [.optionOnScreenAboveWindow, .excludeDesktopElements], windowID
+    ) as? [[String: Any]] else { fail("Window order unavailable") }
+    let matches = matchingCGWindows(aboveOwner, pid: pid, bounds: CGRect(origin: point, size: size), modalEvidence: false)
+    let above = matches.count == 1
+    let content = tree(sheet)
+    let focused = content.contains { CFEqual($0, focus) }
+    let loaded = content.contains {
+        string($0, kAXRoleAttribute) == kAXTextAreaRole && string($0, kAXValueAttribute).contains(marker)
+    }
+    emit(["ready": above && focused && loaded, "aboveOwner": above, "focused": focused, "loaded": loaded])
+    exit(0)
+}
 if command == "dump" {
     emit(elements.map { element in
         ["role": string(element, kAXRoleAttribute), "title": string(element, kAXTitleAttribute), "value": string(element, kAXValueAttribute), "description": string(element, kAXDescriptionAttribute)]
@@ -536,21 +644,7 @@ if command == "snapshot" {
         let data = try? JSONSerialization.data(withJSONObject: admission, options: [.sortedKeys])
         fail("Exact owned focused terminal identity mismatch: " + String(decoding: data ?? Data(), as: UTF8.self))
     }
-    // postToPid avoids arbitrary global keystrokes. No clipboard or paste pathway.
-    for unit in args[5].utf16 {
-        var character = unit
-        let key: CGKeyCode = unit == 13 ? 36 : 0
-        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
-            let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
-        else { fail("Cannot create keyboard event") }
-        if unit != 13 {
-            down.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
-            up.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
-        }
-        requireConsole()
-        down.postToPid(pid)
-        up.postToPid(pid)
-    }
+    typeText(args[5])
     emit(["typed": true])
 } else if command == "screenshot" {
     guard args.count == 5 else { fail("screenshot requires window ID and output PNG") }

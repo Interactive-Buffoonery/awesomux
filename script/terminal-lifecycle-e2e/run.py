@@ -244,7 +244,9 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--bundle", type=Path, default=ROOT / "dist/awesoMux.app")
     parser.add_argument("--check-prerequisites", action="store_true")
-    parser.add_argument("--project-transcripts", action="store_true")
+    journeys = parser.add_mutually_exclusive_group()
+    journeys.add_argument("--scrollback", action="store_true")
+    journeys.add_argument("--project-transcripts", action="store_true")
     parser.add_argument("--diagnose-startup", action="store_true",
                         help="Run one real isolated setup, then stop before the journey")
     parser.add_argument("--check-freshness", type=Path)
@@ -729,7 +731,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 return len(sessions()) == 1
             poll("first backend", first_backend)
             first = next(iter(sessions()))
-            if args.project_transcripts or args.diagnose_startup:
+            if args.project_transcripts or args.diagnose_startup or args.scrollback:
                 data = poll("shell identity", lambda: receipt(fixtures / (first + ".json")))
                 if data["session"] != first or data["profile"] != profile["profile"] \
                         or Path(data["namespace"]).resolve() != socket.resolve() or not alive(data["shellPID"]) \
@@ -743,6 +745,34 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
                 report["reason"] = "Startup ready; lifecycle and transcript journeys not executed"
                 log("startup", "pass")
+            elif args.scrollback:
+                report["mode"] = "scrollback"
+                report["activeScenario"] = "scrollback"
+                poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
+                for label, count in [("small", 4), ("large", 1500000)]:
+                    done = fixtures / ("output-" + label)
+                    type_into(first, f"""LC_ALL=C awk 'BEGIN {{for(i=0;i<{count};i++) printf "%0100d\\n",i}}' && printf 'SCROLLBACK_%s\\n' {label} && touch "$TL_FIXTURES/output-{label}" """)
+                    poll("completed output", done.exists, seconds=150)
+                    menu("View", "Show Command Palette")
+                    poll("palette search focus", lambda: snapshot()["focusedDescription"] == "Command palette search")
+                    query = native("palette-query", window_id)["query"]
+                    def has_result():
+                        palette = native("palette-result", window_id)
+                        report["lastPalette"] = palette
+                        return palette["query"] == query and any(
+                            value.startswith("Action: Show Scrollback")
+                            for row in palette["rows"] for value in row.values())
+                    poll("scrollback result", has_result)
+                    native("open-scrollback", window_id)
+                    def sheet_ready():
+                        state = native("scrollback-state", window_id, label)
+                        report[label] = state
+                        return state["ready"]
+                    poll("loaded sheet above owner with focus", sheet_ready)
+                    capture(label + "-scrollback")
+                    native("press", window_id, "Done")
+                    poll("dismissed sheet", lambda: snapshot()["focusedTerminal"])
+                    log(label, "pass", **report[label])
             elif args.project_transcripts:
                 project = Path(run([helper, "canonical-path", title(first)]))
                 slug = "".join(c if c.isascii() and c.isalnum() else "-" for c in str(project))

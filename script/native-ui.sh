@@ -3,8 +3,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 MODE="${1:-run}"
-if [[ "$#" -gt 1 || ( "$MODE" != run && "$MODE" != --check-prerequisites && "$MODE" != --diagnose-startup ) ]]; then
-    echo "Usage: script/native-ui.sh [--check-prerequisites|--diagnose-startup]" >&2
+if [[ "$#" -gt 1 || ( "$MODE" != run && "$MODE" != --check-prerequisites && "$MODE" != --diagnose-startup && "$MODE" != --scrollback ) ]]; then
+    echo "Usage: script/native-ui.sh [--check-prerequisites|--diagnose-startup|--scrollback]" >&2
     exit 64
 fi
 mkdir -p .build/native-ui
@@ -23,10 +23,14 @@ PY
 if [[ "$MODE" == --check-prerequisites ]]; then
     exit 0
 fi
-if [[ "$MODE" != --diagnose-startup ]]; then
+if [[ "$MODE" == run ]]; then
     ./script/preflight.sh
 fi
 ./script/build_and_run.sh --stage-local-api-e2e
+if [[ "$MODE" == --scrollback ]]; then
+    python3 script/terminal-lifecycle-e2e/run.py "$MODE" --output "$OUTPUT/${MODE#--}"
+    exit 0
+fi
 if [[ "$MODE" == --diagnose-startup ]]; then
     PR775_SCALE=1.0 python3 script/terminal-lifecycle-e2e/run.py --project-transcripts --diagnose-startup --output "$OUTPUT/startup"
     exit 0
