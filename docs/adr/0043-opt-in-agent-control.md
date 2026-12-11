@@ -35,7 +35,8 @@ making "off" mean off. It is not a sandbox.
 `awesomux-agent` is the only supported way for an agent to control awesoMux.
 It talks to the existing local API socket (0700 directory, 0600 socket,
 `getpeereid` same-user check). `amx` stays the low-level session tool and is
-not an agent surface. The `awesomux-pane` AppleEvent is removed.
+not an agent surface. The `awesomux-pane` AppleEvent is removed once
+`awesomux-agent` covers its select and split.
 
 In-pane callers find their profile and pane from `AWESOMUX_PROFILE` and
 `AWESOMUX_PANE_ID`. Outside callers pass `--profile`.
@@ -69,6 +70,10 @@ all of them.
 
 - `list` includes shell panes.
 - Every response carries a stable ID and a `targetVersion`.
+- `create` and `split` keep what `awesomux-pane` does today: split beside any
+  pane in any direction and return the new pane's ID. Every other command
+  addresses that pane by the ID, so an agent can open a pane and keep
+  driving it.
 - A missing target returns `not_found`.
 - No command steals focus or raises the window, except `focus`.
 - `watch` adds a long-lived stream mode on the same socket, outside today's
