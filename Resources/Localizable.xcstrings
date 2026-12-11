@@ -129,9 +129,6 @@
         }
       }
     },
-    "%@ will be able to read up to 24 KB of this agent's conversation. It can include private text, commands, and tool output. Access ends if this pane restarts." : {
-
-    },
     "%@ will lose access right away." : {
       "comment" : "Companion unpair confirmation message."
     },
@@ -545,12 +542,6 @@
     "%arg@awesoMux ~/project\n❯ codex --model gpt-5.5\n✓ background preview text" : {
 
     },
-    "%lld panes" : {
-
-    },
-    "%lld workspaces" : {
-
-    },
     "(empty after sanitizing control characters)" : {
       "comment" : "Clipboard preview fallback when terminal-origin clipboard text contains only unsafe/control characters."
     },
@@ -644,19 +635,7 @@
     "Access change failed" : {
       "comment" : "Assistant access error label."
     },
-    "Access change failed: %@" : {
-
-    },
     "Access changes are active and saved, but awesoMux could not confirm directory durability. Retry Save before restarting." : {
-
-    },
-    "Access ended" : {
-
-    },
-    "Access ended because this pane restarted. Choose a pane to give access again." : {
-
-    },
-    "Access ends if this pane restarts." : {
 
     },
     "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux." : {
@@ -800,9 +779,6 @@
     "All workspaces" : {
       "comment" : "Assistant access all-workspaces scope."
     },
-    "All workspaces are visible." : {
-      "comment" : "Assistant access all-workspaces scope explanation."
-    },
     "Allow" : {
       "comment" : "Allow Companion pairing button.\nButton on the OSC 52 clipboard-read confirmation dialog. Allows the terminal program to read the clipboard.\nButton that allows a remote agent's permission request"
     },
@@ -815,7 +791,7 @@
     "Allow answering permission requests for %@" : {
       "comment" : "Accessibility label for the permission-answering switch. Argument is the paired phone’s name."
     },
-    "Allow enables this iPhone to see every workspace and pane’s status, each terminal’s last output line, and live terminal output. You can turn previews and watching off in Companion settings; this phone can also change its own preview setting. Confirm these words match your iPhone:" : {
+    "Allow enables this iPhone to see every workspace and pane’s status, each terminal’s last output line, and live terminal output. You can turn previews off in Companion settings; this phone can also change its own preview setting. Confirm these words match your iPhone:" : {
       "comment" : "Companion approval content disclosure."
     },
     "Allow notifications first" : {
@@ -859,12 +835,6 @@
     "Allow this iPhone?" : {
       "comment" : "Fallback Companion approval title."
     },
-    "Allow watching terminals" : {
-      "comment" : "Per-phone switch for streaming live terminal output."
-    },
-    "Allow watching terminals for %@" : {
-      "comment" : "Accessibility label for terminal watching. Argument is the paired phone’s name."
-    },
     "Allow “%@” to see panes and watch terminals?" : {
       "comment" : "Companion approval title."
     },
@@ -873,9 +843,6 @@
     },
     "Allowed clipboard read for %arg" : {
       "comment" : "VoiceOver announcement after the user allows a terminal program to read the clipboard. Argument is the bidi-isolated pane title."
-    },
-    "Allows typing into every terminal this device may watch. Turn on terminal watching first." : {
-      "comment" : "Explains the terminal input permission and its terminal watching prerequisite."
     },
     "Allow…" : {
       "comment" : "Setup wizard button that shows the macOS notification prompt"
@@ -888,9 +855,6 @@
     },
     "Also play a sound for the workspace you're currently viewing when its agent finishes a turn." : {
       "comment" : "Notification settings hint shared with accessibility."
-    },
-    "Also share recent terminal output" : {
-
     },
     "Always" : {
       "comment" : "Menu bar visibility choice"
@@ -929,6 +893,9 @@
     },
     "Always show jump numbers" : {
       "comment" : "Settings field label for the sidebar jump numbers toggle"
+    },
+    "An app with this name already has access." : {
+
     },
     "Animate activity indicators" : {
       "comment" : "Settings field label for the agent spinner toggle"
@@ -1180,15 +1147,6 @@
     "CRT scanlines" : {
       "comment" : "Settings field label for the CRT scanlines toggle"
     },
-    "Can read session details" : {
-
-    },
-    "Can see agent status" : {
-
-    },
-    "Can see agent status in" : {
-
-    },
     "Can't Open Pull Request" : {
       "comment" : "Alert title when the connected pull request snapshot could not open"
     },
@@ -1330,9 +1288,6 @@
     "Checking" : {
 
     },
-    "Checking access…" : {
-
-    },
     "Checking folders" : {
       "comment" : "Agent plugin card summary while folder status checks run"
     },
@@ -1387,6 +1342,9 @@
     "Choose a remote base directory" : {
       "comment" : "Label requiring an explicitly chosen remote directory for a relative link"
     },
+    "Choose a workspace" : {
+
+    },
     "Choose an IDE for this project." : {
       "comment" : "IDE picker alert explanatory text."
     },
@@ -1413,6 +1371,9 @@
     },
     "Choose the destination for this read. Existing terminal SSH options and connections cannot be reused; configure an alias in OpenSSH." : {
       "comment" : "Help explaining independent SSH file-read configuration"
+    },
+    "Choose what an outside app can do and which workspaces it can access." : {
+      "comment" : "Outside app access settings subtitle."
     },
     "Choose when the awesoMux smile appears in the macOS menu bar." : {
       "comment" : "General settings menu bar section description"
@@ -1551,7 +1512,7 @@
     "Closed %arg" : {
       "comment" : "VoiceOver announcement after closing a document tab"
     },
-    "Closed pane" : {
+    "Closed workspace" : {
 
     },
     "Closed workspace %arg" : {
@@ -1744,6 +1705,9 @@
     },
     "Continue Without Helper" : {
       "comment" : "Decline remote helper setup while continuing the SSH connection"
+    },
+    "Control" : {
+
     },
     "Copied for Codex — paste when ready" : {
       "comment" : "Visible and spoken confirmation after copying a document prompt"
@@ -2818,9 +2782,6 @@
     "Give it a name and a single-line shell command." : {
       "comment" : "Settings field hint for the add-custom-command button"
     },
-    "Give the setup command to the app so it can check on your agents." : {
-
-    },
     "Glow" : {
       "comment" : "Appearance settings section title"
     },
@@ -2973,9 +2934,6 @@
     "Inactive sessions that emit output get a needs-attention indicator in the sidebar." : {
       "comment" : "Workspace settings hint."
     },
-    "Includes new panes added to these workspaces." : {
-
-    },
     "Includes workspace names and project context in macOS notification previews." : {
       "comment" : "Notification settings hint shared with accessibility."
     },
@@ -2984,12 +2942,6 @@
     },
     "Inline Review Comments" : {
       "comment" : "Section heading in a read-only pull request snapshot"
-    },
-    "Input" : {
-      "comment" : "Per-phone switch for typing into watched terminals."
-    },
-    "Input from %@" : {
-      "comment" : "Accessibility label for terminal input. Argument is the paired phone’s name."
     },
     "Input requested" : {
       "comment" : "Event requesting user input in the companion away activity summary."
@@ -3108,9 +3060,6 @@
     "Keep terminal sessions running in the background" : {
 
     },
-    "Keeps access to these panes." : {
-
-    },
     "Keyboard Shortcuts" : {
       "comment" : "Keyboard cheatsheet panel title bar."
     },
@@ -3163,9 +3112,6 @@
     "Left" : {
       "comment" : "Sidebar position option"
     },
-    "Let AI apps on this Mac, like Claude Desktop or ChatGPT, see what your agents are doing. You choose which panes each app can see." : {
-      "comment" : "Outside app access settings subtitle."
-    },
     "Let awesoMux get my attention" : {
 
     },
@@ -3174,6 +3120,9 @@
     },
     "Lets this phone rename terminal panes in every workspace." : {
       "comment" : "Explains that pane rename permission covers every workspace for this paired phone."
+    },
+    "Level" : {
+
     },
     "License" : {
       "comment" : "About window link to the project's own MIT license\nAdvanced settings label.\nButton opening a bundled third-party license file"
@@ -3642,9 +3591,6 @@
     "Next permission request." : {
       "comment" : "VoiceOver announcement when a queued remote permission prompt becomes active"
     },
-    "No" : {
-
-    },
     "No Agent Transcript" : {
       "comment" : "Alert title shown when awesoMux cannot open a pane's agent transcript."
     },
@@ -3739,9 +3685,6 @@
     "No scrollback to show." : {
       "comment" : "Empty state in the Show Scrollback sheet when the pane returned no scrollback\nVoiceOver announcement when Show Scrollback finishes with no terminal history"
     },
-    "No session ID found" : {
-
-    },
     "No supported editors are installed. Install one, or add it below, for the Open control to work." : {
 
     },
@@ -3813,6 +3756,12 @@
     },
     "OK" : {
       "comment" : "Button title that dismisses an alert.\nDismiss alert button\nDismiss button on the save-failure alert\nDismiss remote handoff busy indication\nDismiss remote handoff error button\nDismiss remote helper installation result\nDismiss remote helper installation success"
+    },
+    "Observe" : {
+
+    },
+    "Observe lets the agent read transcripts and terminal history in its scope." : {
+      "comment" : "Explains the Observe level in the agent access editor."
     },
     "Off" : {
       "comment" : "Settings label when Open at Login is disabled."
@@ -4041,7 +3990,7 @@
     "Paired %@" : {
       "comment" : "Companion paired date."
     },
-    "Paired iPhones can see every workspace and pane’s status. Terminal previews share each terminal’s last output line and may contain sensitive content. Existing phones start with previews off; each phone can also turn its own previews on or off. New phones can also watch live terminal output; you can turn this off for each phone. Pane renaming is available with your permission." : {
+    "Paired iPhones can see every workspace and pane’s status. Terminal previews share each terminal’s last output line and may contain sensitive content. Existing phones start with previews off; each phone can also turn its own previews on or off. New phones can also watch live terminal output. Pane renaming is available with your permission." : {
       "comment" : "Companion settings description."
     },
     "Paired phones" : {
@@ -4447,9 +4396,6 @@
     },
     "Recent output is ready. Older output is omitted. The first line may be incomplete." : {
       "comment" : "VoiceOver announcement when Show Scrollback finishes loading a bounded recent snapshot"
-    },
-    "Recent terminal output" : {
-
     },
     "Recently Closed" : {
 
@@ -5221,6 +5167,9 @@
     "Scheme: %arg" : {
       "comment" : "Line of the OSC 8 confirmation dialog body explicitly calling out the non-standard scheme name."
     },
+    "Scope" : {
+
+    },
     "Scrollback" : {
 
     },
@@ -5275,9 +5224,6 @@
     "Select a local terminal pane, then try again." : {
       "comment" : "Worktree split destination unavailable or changed."
     },
-    "Select a pane running an agent, then try again." : {
-
-    },
     "Select a workspace group, then try again." : {
       "comment" : "Worktree Manager open recovery when no workspace group is selected."
     },
@@ -5286,12 +5232,6 @@
     },
     "Select and copy without creating comments" : {
       "comment" : "Help text for the Copy Mode toggle while it is inactive."
-    },
-    "Selected panes" : {
-
-    },
-    "Selected workspaces" : {
-
     },
     "Selenized" : {
       "comment" : "Name of the Selenized terminal color theme"
@@ -5396,15 +5336,6 @@
     },
     "Settings…" : {
       "comment" : "Dock right-click menu item that opens the Settings window."
-    },
-    "Share Details" : {
-
-    },
-    "Share Session Details" : {
-
-    },
-    "Share Session Details…" : {
-
     },
     "Shares the last output line from every terminal. This iPhone can also change its own preview setting." : {
       "comment" : "Companion terminal preview switch help."
@@ -5636,9 +5567,6 @@
         }
       }
     },
-    "Stop Sharing Details" : {
-
-    },
     "Stop checking %arg status" : {
 
     },
@@ -5656,9 +5584,6 @@
     },
     "Stored in config.toml and applied to menus and the command palette." : {
       "comment" : "Keys settings hint."
-    },
-    "Streams live terminal output, which can include secrets, to this phone." : {
-      "comment" : "Privacy warning for a paired phone’s live terminal watching permission."
     },
     "Style picker lands once the runtime exposes a setter." : {
       "comment" : "Terminal settings hint."
@@ -5781,9 +5706,6 @@
     "Terminal font — SIL OFL 1.1" : {
       "comment" : "About credit for OpenMono Nerd and its license"
     },
-    "Terminal output can include anything printed in this pane, including by earlier programs. awesoMux never sends it in place of the conversation." : {
-
-    },
     "Terminal output wants to replace the macOS clipboard with %arg characters (%arg bytes)." : {
       "comment" : "Body of the OSC 52 clipboard write confirmation dialog. Arguments are character count and byte count.",
       "localizations" : {
@@ -5869,12 +5791,6 @@
     },
     "The annotation couldn't be saved. It may be too long, invalid, or duplicated." : {
       "comment" : "Save failure alert body when the annotation itself is rejected"
-    },
-    "The app may send these details to its assistant service." : {
-
-    },
-    "The app wasn't added, and awesoMux couldn't remove its unused Keychain key." : {
-
     },
     "The badge uses your accent color when a workspace needs acknowledgement or has an unanswered turn." : {
       "comment" : "Menu bar attention badge settings hint"
@@ -6013,9 +5929,6 @@
       "comment" : "Remote Markdown sheet notice when its captured source changes before the read"
     },
     "The pairing link couldn't be copied." : {
-
-    },
-    "The pane changed before saving. Review it and try again." : {
 
     },
     "The pane changed, so Show Scrollback was canceled. Try again." : {
@@ -6182,14 +6095,8 @@
     "This agent doesn't support review annotations" : {
       "comment" : "Disabled annotation handoff reason when the document's agent has no annotation protocol mapping"
     },
-    "This agent's conversation isn't available yet. Wait for a supported agent session, then try again." : {
-
-    },
     "This agy version does not support plugin list --json" : {
       "comment" : "Antigravity integration status or repair guidance"
-    },
-    "This app no longer has access, but awesoMux couldn't finish removing it." : {
-
     },
     "This branch matches %arg. There is nothing to show." : {
       "comment" : "Notice in a rendered branch diff when the branch and its base are identical"
@@ -6203,10 +6110,7 @@
     "This connection is denied for this run, but revocation could not be saved. Retry before restarting awesoMux." : {
 
     },
-    "This connection is denied for this run, but the input permission could not be saved. Retry before restarting awesoMux." : {
-      "comment" : "Durability warning when denying terminal input succeeds for this run but cannot be saved for future launches."
-    },
-    "This connection is denied for this run, but the scope change could not be saved. Retry before restarting awesoMux." : {
+    "This connection is denied for this run, but the permission change could not be saved. Retry before restarting awesoMux." : {
 
     },
     "This destination is already on the list." : {
@@ -6245,12 +6149,6 @@
     "This pairing code expired." : {
 
     },
-    "This pane" : {
-
-    },
-    "This pane changed. Close this sheet and open it again to review access." : {
-
-    },
     "This pane has running activity. Closing the pane will stop it." : {
       "comment" : "Body of the close-pane confirmation dialog when generic activity is running.",
       "localizations" : {
@@ -6275,9 +6173,6 @@
     },
     "This pane reported a session id awesoMux won't use to look up a file. Start a new agent session and try again." : {
       "comment" : "Transcript failure when the reported provider session id failed validation"
-    },
-    "This pane restarted since access was last saved. Saving gives access to the pane as it is now." : {
-
     },
     "This pane runs over SSH, and its repository is on the remote host. Show the changes from a local pane." : {
       "comment" : "Branch diff failure when the pane runs over SSH"
@@ -6563,6 +6458,9 @@
     "Use awesoMux shortcuts" : {
 
     },
+    "Use up to 80 letters A–Z, numbers, spaces, periods, hyphens, or underscores. Start with a character other than a period." : {
+
+    },
     "Used across the sidebar, panels, and settings. Unavailable fonts fall back to the system font. Choose System (SF Pro) to restore the standard font." : {
       "comment" : "Settings field hint for the app UI font picker, including how to recover from a missing font"
     },
@@ -6763,9 +6661,6 @@
         }
       }
     },
-    "Yes" : {
-
-    },
     "You will be asked again next time. Check Settings → Advanced → Latest error for details." : {
       "comment" : "Explanation after a browser permission could not be saved"
     },
@@ -6866,9 +6761,6 @@
     "awesoMux could not read %arg using SSH." : {
       "comment" : "Body of the failed remote Markdown fetch page; the placeholder is the remote origin"
     },
-    "awesoMux couldn't check which panes are available. Try again." : {
-
-    },
     "awesoMux couldn't copy the setup command." : {
 
     },
@@ -6878,7 +6770,7 @@
     "awesoMux couldn't find git. Install the Xcode command line tools, or git through Homebrew, and try again." : {
       "comment" : "Branch diff failure when no git executable was found"
     },
-    "awesoMux couldn't read the agent in the selected pane. Session details work only for agents running on this Mac." : {
+    "awesoMux couldn't finish removing this app." : {
 
     },
     "awesoMux couldn't read this repository's branches. Git didn't finish the lookup." : {
@@ -6896,9 +6788,6 @@
     "awesoMux couldn't save the access setting." : {
 
     },
-    "awesoMux couldn't save the input permission." : {
-      "comment" : "Error shown when saving a paired phone’s terminal input permission fails."
-    },
     "awesoMux couldn't save the pane rename permission." : {
 
     },
@@ -6910,9 +6799,6 @@
     },
     "awesoMux couldn't save the rendered transcript to its cache." : {
       "comment" : "Transcript failure when writing the rendered Markdown to the app cache fails"
-    },
-    "awesoMux couldn't save the terminal watch permission." : {
-      "comment" : "Error shown when saving a paired phone’s terminal watching permission fails."
     },
     "awesoMux couldn't save this app's access." : {
 
@@ -6994,9 +6880,6 @@
     },
     "awesoMux runtime" : {
       "comment" : "Diagnostics app process group"
-    },
-    "awesoMux saves a key for this app in your Keychain. You never need to see or copy it." : {
-      "comment" : "Outside app key disclosure."
     },
     "awesoMux searched the agent's session folder and found nothing recorded for this pane's session. If you've moved the agent's Config home, check it in Settings." : {
       "comment" : "Transcript failure when nothing on disk matched the session"

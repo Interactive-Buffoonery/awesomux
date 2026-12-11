@@ -249,6 +249,13 @@ mkdir -m 700 "$fixture_xdg/ghostty"
 : > "$fixture_xdg/ghostty/config.ghostty"
 fixture_run "$seed_client" --seed-native "$fixture_working_directory" > "$fixture_snapshot" 2>> "$STAGE_LOG"
 cp "$fixture_snapshot" "$fixture_support/session-state.json"
+# Opt this disposable profile into terminal watch.
+mkdir -m 700 "$fixture_support/LocalAPI"
+(
+  umask 077
+  printf '{"schemaVersion":2,"profile":"%s","installationID":"%s","globallyEnabled":true,"globalRevision":"%s","connections":[]}\n' \
+    "$runtime_profile" "$(uuidgen)" "$(uuidgen)" > "$fixture_support/LocalAPI/access.json"
+)
 cat > "$fixture_config/config.toml" <<'EOF'
 [general]
 restore_workspaces = true

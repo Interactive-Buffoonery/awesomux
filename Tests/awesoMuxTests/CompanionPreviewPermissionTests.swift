@@ -38,11 +38,10 @@ struct CompanionPreviewPermissionTests {
             if let id { invalidations.withLock { $0.append(id) } }
         }
         try access.setGloballyEnabled(true)
-        let registration = try access.prepareRegistration(label: "Outside", statusScope: .allWorkspaces)
-        try access.activateRegistration(registration)
+        let registration = try access.registerAgent(name: "Outside", scope: .allWorkspaces)
         let bearerRequest = LocalAPIRequest(
-            profile: "development", operation: .connectionStatus, connectionID: registration.connection.id,
-            credential: LocalAPICredential.encode(registration.credential)
+            profile: "development", operation: .connectionStatus, connectionID: registration.id,
+            credential: try LocalAPIAgentToken.load(name: registration.label, supportDirectory: home).credential
         )
         let bearerLease = try access.runtimeAuthority.provider.authorize(bearerRequest).get()
         let old = try lease(access, phone.id)
@@ -72,7 +71,7 @@ struct CompanionPreviewPermissionTests {
         #expect(invalidations.withLock { $0 } == [phone.id])
         #expect(try access.runtimeAuthority.provider.authorize(bearerRequest).get() == bearerLease)
         #expect(!bearerLease.terminalPreviewAllowed)
-        #expect(access.state.connections.first(where: { $0.id == registration.connection.id })?.companion == nil)
+        #expect(access.state.connections.first(where: { $0.id == registration.id })?.companion == nil)
         let persisted = try Data(contentsOf: home.appending(path: "LocalAPI/access.json"))
         #expect(
             try JSONDecoder.iso8601.decode(LocalAPIAccessState.self, from: persisted).connections.first(where: { $0.id == phone.id })?

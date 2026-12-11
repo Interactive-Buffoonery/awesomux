@@ -8,6 +8,7 @@ struct CompanionTerminalAuthorization {
     let lease: LocalAPIAuthorizationLease
     let accepted: Stream.Accepted
     let local: Bool
+    let workspaceID: UUID
 
     static func accepted(inputAllowed: Bool, local: Bool) -> Stream.Accepted {
         if !local { return .init(role: .watch, watchReason: .remotePane) }
@@ -18,11 +19,11 @@ struct CompanionTerminalAuthorization {
         guard current.connectionID == lease.connectionID,
             current.connectionRevision == lease.connectionRevision,
             current.globalRevision == lease.globalRevision,
-            current.terminalWatchScope != nil,
-            current.terminalWatchScope == lease.terminalWatchScope
+            current.statusScope == lease.statusScope,
+            current.statusScope.allows(workspaceID: workspaceID)
         else { throw Stream.EndReason.revoked }
         guard targetIsCurrent else { throw Stream.EndReason.paneUnavailable }
-        guard Self.accepted(inputAllowed: current.terminalInputAllowed, local: local).role == accepted.role
+        guard Self.accepted(inputAllowed: current.level == .control, local: local).role == accepted.role
         else { throw Stream.EndReason.roleChanged }
     }
 }

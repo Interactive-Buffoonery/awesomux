@@ -100,7 +100,6 @@ struct CompanionPaneAuthorizationTests {
         let lease = try authority.authorizeCompanion(connectionID: phone.id, certificateFingerprint: fingerprint, operation: operation)
             .get()
         #expect(lease.statusScope == .allWorkspaces)
-        #expect(lease.contextGrant == nil)
         #expect(throws: LocalAPIError.permissionDenied) {
             try authority.authorizeCompanion(
                 connectionID: phone.id, certificateFingerprint: Data(repeating: 8, count: 32), operation: operation

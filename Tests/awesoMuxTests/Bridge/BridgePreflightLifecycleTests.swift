@@ -36,7 +36,7 @@ struct BridgePreflightLifecycleTests {
         let task = try #require(fixture.view.lifecycleState.bridgePreflightTask)
         var updated = state
         switch reason {
-        case "revoke": updated.connections[0].companion?.terminalWatchScope = nil
+        case "revoke": updated.connections[0].statusScope = .workspace(UUID())
         case "unpair": updated.connections = []
         case "revision": updated.connections[0].revision = UUID()
         case "cancel": request.cancel()
@@ -88,13 +88,13 @@ struct BridgePreflightLifecycleTests {
             id: UUID(), label: "Phone", createdAt: Date(), credentialVerifier: Data(), revision: UUID(),
             statusScope: .allWorkspaces, kind: .companion,
             companion: .init(
-                certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1234,
-                terminalWatchScope: .allWorkspaces))
+                certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1234))
         var state = LocalAPIAccessState(profile: "development")
+        state.globallyEnabled = true
         state.connections = [grant]
         let authority = LocalAPIRuntimeAuthority(state: state)
         let lease = try authority.authorizeCompanion(
-            connectionID: grant.id, certificateFingerprint: fingerprint, operation: .connectionStatus
+            connectionID: grant.id, certificateFingerprint: fingerprint, operation: .connectionStatus, watchingTerminal: true
         ).get()
         let target = try #require(fixture.store.localAPITerminalWatchTarget(paneID: fixture.pane.id))
         return (

@@ -9,7 +9,7 @@ public final class LocalAPIServer: @unchecked Sendable {
             LocalAPIAuthorizationLease
         ) async -> LocalAPIResponse
     private let endpoint: LocalAPIEndpoint
-    public let instanceID = UUID()
+    public let instanceID: UUID
     private let authorization: LocalAPIAuthorizationProvider
     private let capture: Capture
     private let listener: Int32
@@ -23,10 +23,12 @@ public final class LocalAPIServer: @unchecked Sendable {
 
     public init(
         profile: String,
+        instanceID: UUID = UUID(),
         authorization: LocalAPIAuthorizationProvider = .disabled,
         capture: @escaping Capture
     ) throws {
         let endpoint = try LocalAPIEndpoint(profile: profile, create: true)
+        self.instanceID = instanceID
         self.endpoint = endpoint
         self.authorization = authorization
         self.capture = capture
@@ -61,11 +63,8 @@ public final class LocalAPIServer: @unchecked Sendable {
         acceptSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         acceptSource.setEventHandler { [weak self] in self?.acceptClients() }
         let group = workers
-        let ownedEndpoint = endpoint
         acceptSource.setCancelHandler {
             group.wait()
-            ownedEndpoint.cleanup()
-            ownedEndpoint.releaseOwnership()
             close(fd)
         }
         initialized = true
@@ -85,7 +84,10 @@ public final class LocalAPIServer: @unchecked Sendable {
 
     public func stop() {
         let shouldResume = lock.withLock {
+            guard !stopped else { return false }
             stopped = true
+            endpoint.cleanup()
+            endpoint.releaseOwnership()
             for fd in clients.keys { shutdown(fd, SHUT_RDWR) }
             if !started {
                 started = true
@@ -181,6 +183,7 @@ public final class LocalAPIServer: @unchecked Sendable {
             }
             let lease = try authorization.authorize(request).get()
             lock.withLock { clients[fd]?.connectionID = lease.connectionID }
+            _ = try authorization.authorize(request, matching: lease).get()
             let peerFD = dup(fd)
             guard peerFD >= 0 else { throw LocalAPIError.transportFailure }
             guard fcntl(peerFD, F_SETFD, FD_CLOEXEC) == 0 else {

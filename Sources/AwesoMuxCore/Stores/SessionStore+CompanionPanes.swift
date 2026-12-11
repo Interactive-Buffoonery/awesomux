@@ -1,4 +1,5 @@
 import AwesoMuxCompanionProtocol
+import AwesoMuxLocalAPI
 import Foundation
 import UnicodeHygiene
 
@@ -29,6 +30,7 @@ public extension SessionStore {
     /// A synchronous native-state projection across every workspace,
     /// without mounting panes, reading files, or acknowledging attention.
     func companionWorkspaces(
+        scope: LocalAPITargetScope = .allWorkspaces,
         terminalPreviewAllowed: Bool = false,
         preview: (UUID) -> String?
     ) -> [CompanionAPIResponse.Workspace] {
@@ -38,7 +40,7 @@ public extension SessionStore {
             reconcileLocalAPIAssignments()
         }
         let titles = sidebarResolvedTitles()
-        return groups.flatMap(\.sessions).map { session in
+        return groups.flatMap(\.sessions).filter { scope.allows(workspaceID: $0.id) }.map { session in
             let panes = session.layout.leaves.map { leaf -> CompanionAPIResponse.Pane in
                 let id: UUID
                 switch leaf {

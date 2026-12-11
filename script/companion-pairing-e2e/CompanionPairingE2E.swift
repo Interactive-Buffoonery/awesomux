@@ -456,9 +456,9 @@ struct CompanionPairingE2E {
             attentionRequest["cursor"] = beforeCursor
             let changedPreferences = try await call(attentionRequest, link: link, identity: identity)
             guard let changedPage = changedPreferences["attentionEvents"] as? [String: Any],
-                changedPage["cursorStatus"] as? String == "access_changed",
+                changedPage["cursorStatus"] as? String == "current",
                 let changedCursor = changedPage["nextCursor"] as? String
-            else { throw E2EFailure("TLS preference change did not invalidate cursor") }
+            else { throw E2EFailure("TLS preference change did not preserve cursor") }
             var identical = request("set_alert_preferences")
             identical["alertPreferences"] = ["categories": ["commandFailed", "permission", "permission"]]
             let noOp = try await call(identical, link: link, identity: identity)

@@ -64,12 +64,12 @@ func verifyAlertPreferenceStorageAndJournal() throws {
             targetVersion: version, occurredAt: Date(), reason: reason,
             exitCode: reason == "commandFailed" ? 1 : reason == "commandFinished" ? 0 : nil)
     }
-    let cursor = try journal.page(cursor: nil, limit: 100, lease: original, liveTargetVersions: [:]).nextCursor
+    let cursor = try journal.page(cursor: nil, limit: 100, lease: original).nextCursor
     try store.updateCompanionAlertPreferences(connectionID: grant.id, preferences: .init(categories: []))
     let changed = try lease()
     guard changed != original,
-        try journal.page(cursor: cursor, limit: 100, lease: changed, liveTargetVersions: [:]).cursorStatus == .accessChanged
-    else { throw E2EFailure("preference change did not invalidate cursor") }
+        try journal.page(cursor: cursor, limit: 100, lease: changed).cursorStatus == .current
+    else { throw E2EFailure("preference change did not rotate the lease or preserve the cursor") }
     do {
         _ = try store.runtimeAuthority.commitCompanion(connectionID: grant.id, certificateFingerprint: fingerprint, lease: original) { 0 }
         throw E2EFailure("old lease remained valid")
@@ -77,23 +77,23 @@ func verifyAlertPreferenceStorageAndJournal() throws {
     for reason in [
         "permissionPrompt", "userInputRequired", "waitingForInput", "processError", "agentError", "commandFailed", "commandFinished",
     ] { journal.append(event(reason)) }
-    let empty = try journal.page(cursor: nil, limit: 100, lease: changed, liveTargetVersions: [:], includeCommandEvents: true)
+    let empty = try journal.page(cursor: nil, limit: 100, lease: changed, includeCommandEvents: true)
     guard empty.events.isEmpty, !empty.hasMore else { throw E2EFailure("category-filtered page was not empty") }
     journal.append(event("bell"), companionSuppressed: true)
     journal.append(event("permissionPrompt", change: .resolved))
     for reason in ["bell", "desktopNotification", "unknown"] { journal.append(event(reason)) }
-    let page = try journal.page(cursor: empty.nextCursor, limit: 100, lease: changed, liveTargetVersions: [:], includeCommandEvents: true)
+    let page = try journal.page(cursor: empty.nextCursor, limit: 100, lease: changed, includeCommandEvents: true)
     guard page.events.map(\.reason) == ["permissionPrompt", "bell", "desktopNotification", "unknown"],
         page.events.first?.change == .resolved
     else { throw E2EFailure("resolution or generic eligibility changed") }
     let bearer = LocalAPIAuthorizationLease(
         connectionID: UUID(), globalRevision: UUID(), connectionRevision: UUID(), statusScope: .allWorkspaces)
-    guard try journal.page(cursor: nil, limit: 100, lease: bearer, liveTargetVersions: [:], includeCommandEvents: true).events.count == 12
+    guard try journal.page(cursor: nil, limit: 100, lease: bearer, includeCommandEvents: true).events.count == 12
     else { throw E2EFailure("companion filtering altered bearer journal") }
     let allCategories = LocalAPIAuthorizationLease(
         connectionID: UUID(), globalRevision: UUID(), connectionRevision: UUID(), statusScope: .allWorkspaces,
         companionAlertPreferences: CompanionAlertPreferences())
-    guard try journal.page(cursor: nil, limit: 100, lease: allCategories, liveTargetVersions: [:]).events.count == 9 else {
+    guard try journal.page(cursor: nil, limit: 100, lease: allCategories).events.count == 9 else {
         throw E2EFailure("preferences opted into command events or lost presence suppression")
     }
     let other = try store.registerCompanion(

@@ -1,3 +1,4 @@
+import AwesoMuxConfig
 import AppKit
 import AwesoMuxCompanionProtocol
 import AwesoMuxCore
@@ -287,15 +288,6 @@ final class CompanionPairingCoordinator {
         try accessStore.updateCompanionTerminalPreviewAllowed(connectionID: connectionID, allowed: allowed)
     }
 
-    func setTerminalInputAllowed(_ allowed: Bool, for phone: LocalAPIConnectionGrant) throws {
-        try accessStore.updateCompanionTerminalInputAllowed(connectionID: phone.id, allowed: allowed)
-        invalidateConnections(connectionID: phone.id)
-    }
-
-    func setTerminalWatchAllowed(_ allowed: Bool, for phone: LocalAPIConnectionGrant) throws {
-        try accessStore.updateCompanionTerminalWatchScope(connectionID: phone.id, scope: allowed ? .allWorkspaces : nil)
-    }
-
     func unpair(_ connection: LocalAPIConnectionGrant) throws {
         defer {
             lastSeen.removeValue(forKey: connection.id)
@@ -477,8 +469,7 @@ final class CompanionPairingCoordinator {
                     transport: transport,
                     port: port,
                     pairingVersion: 2,
-                    terminalPreviewAllowed: true,
-                    terminalWatchScope: .allWorkspaces
+                    terminalPreviewAllowed: true
                 )
                 #if DEBUG
                     if service.hasDecisionFixture {
@@ -1175,7 +1166,7 @@ private final class CompanionNetworkServer {
             let lease = try authority.authorizeCompanion(
                 connectionID: connectionID,
                 certificateFingerprint: fingerprint,
-                operation: operation
+                operation: operation, watchingTerminal: isWatch
             ).get()
             markActivity()
             if isWatch {
@@ -1282,13 +1273,16 @@ private final class CompanionNetworkServer {
             if case .cancelled = connection.state { throw LocalAPIError.cancelled }
             let target = try await prepareTerminalWatch(paneID, targetVersion, lease, fingerprint, mutationDeadline)
             let acceptedRole = CompanionTerminalAuthorization.accepted(
-                inputAllowed: lease.terminalInputAllowed, local: target.localSessionName != nil)
-            let authorization = CompanionTerminalAuthorization(lease: lease, accepted: acceptedRole, local: target.localSessionName != nil)
+                inputAllowed: lease.level == .control, local: target.localSessionName != nil)
+            let authorization = CompanionTerminalAuthorization(
+                lease: lease, accepted: acceptedRole, local: target.localSessionName != nil, workspaceID: target.workspaceID
+            )
             let currentLease: @MainActor @Sendable () throws -> LocalAPIAuthorizationLease = { [self] in
                 let current: LocalAPIAuthorizationLease
                 do {
                     current = try self.authority.authorizeCompanion(
-                        connectionID: connectionID, certificateFingerprint: fingerprint, operation: .connectionStatus
+                        connectionID: connectionID, certificateFingerprint: fingerprint, operation: .connectionStatus,
+                        watchingTerminal: true
                     ).get()
                 } catch { throw Stream.EndReason.revoked }
                 try authorization.validate(current, targetIsCurrent: self.terminalWatchTarget(paneID) == target)

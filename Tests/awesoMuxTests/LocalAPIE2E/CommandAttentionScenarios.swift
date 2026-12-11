@@ -17,16 +17,16 @@ extension LocalAPIE2E {
         let agent = TerminalPane(title: "Agent", workingDirectory: "/tmp", agentKind: .codex, executionPlan: .local)
         let workspace = TerminalSession(
             title: "Commands", workingDirectory: "/tmp",
-            layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(shell), second: .pane(agent)))
-        )
-        let store = SessionStore(groups: [SessionGroup(name: "Commands", sessions: [workspace])])
+            layout: .pane(shell))
+        let agentWorkspace = TerminalSession(title: "Agent", workingDirectory: "/tmp", layout: .pane(agent))
+        let store = SessionStore(groups: [SessionGroup(name: "Commands", sessions: [workspace, agentWorkspace])])
         let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
-        let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: artifact.appending(path: "access"))
+        let supportDirectory = try fixtureSupportDirectory(profile)
+        defer { try? FileManager.default.removeItem(at: supportDirectory) }
+        let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
         defer { access.relinquishAuthority() }
-        let client = try access.prepareRegistration(label: "Command fixture", statusScope: .persistentPanes([shell.id]))
-        try access.activateRegistration(client)
-        let agentClient = try access.prepareRegistration(label: "Agent fixture", statusScope: .persistentPanes([agent.id]))
-        try access.activateRegistration(agentClient)
+        let client = try access.registerAgent(name: "Command fixture", scope: .workspace(workspace.id))
+        let agentClient = try access.registerAgent(name: "Agent fixture", scope: .workspace(agentWorkspace.id))
         try access.setGloballyEnabled(true)
         let server = try LocalAPIServer(profile: profile, authorization: access.runtimeAuthority.provider) { request, instance, lease in
             store.bindLocalAPIInstance(instance)
@@ -44,16 +44,17 @@ extension LocalAPIE2E {
         server.start()
         defer { server.stop() }
         func read(
-            _ cursor: String? = nil, using registration: LocalAPIPendingRegistration? = nil,
+            _ cursor: String? = nil, using registration: LocalAPIConnectionGrant? = nil,
             includeCommandEvents: Bool? = true, limit: Int = 100,
             operation: LocalAPIOperation = .attentionEvents
         ) async throws -> LocalAPIResponse {
             let selectedClient = registration ?? client
+            let token = try LocalAPIAgentToken.load(name: selectedClient.label, supportDirectory: supportDirectory)
             return try await Task.detached {
                 try LocalAPIClient.call(
                     LocalAPIRequest(
-                        profile: profile, operation: operation, connectionID: selectedClient.connection.id,
-                        credential: LocalAPICredential.encode(selectedClient.credential),
+                        profile: profile, operation: operation, connectionID: selectedClient.id,
+                        credential: token.credential,
                         limit: operation == .attentionEvents ? limit : nil, cursor: cursor,
                         includeCommandEvents: includeCommandEvents))
             }.value
@@ -67,7 +68,8 @@ extension LocalAPIE2E {
         func finish(_ pane: TerminalPane, code: Int16, nanoseconds: UInt64) {
             guard let completion = ShellCommandCompletion(exitCode: code, durationNanoseconds: nanoseconds) else { return }
             store.recordCommandCompletion(
-                sessionID: workspace.id, paneID: pane.id, terminalSessionID: pane.terminalSessionID,
+                sessionID: pane.id == shell.id ? workspace.id : agentWorkspace.id, paneID: pane.id,
+                terminalSessionID: pane.terminalSessionID,
                 executionPlan: pane.executionPlan, completion: completion)
         }
         let decodeFixture = LocalAPIRequest(profile: profile, operation: .attentionEvents, limit: 1)
@@ -97,7 +99,7 @@ extension LocalAPIE2E {
             try page(try await read(baseline.nextCursor)).events.isEmpty,
             "unknown invalid initial and threshold-length completions emit nothing")
         let selected = store.selectedSessionID
-        store.updatePermissionPromptAttention(sessionID: workspace.id, paneID: agent.id, countDelta: 1, hasPending: true)
+        store.updatePermissionPromptAttention(sessionID: agentWorkspace.id, paneID: agent.id, countDelta: 1, hasPending: true)
         let unread = store.unreadNotificationTotal
         finish(shell, code: 0, nanoseconds: 30_000_000_001)
         finish(shell, code: 0, nanoseconds: 30_000_000_001)
@@ -114,14 +116,6 @@ extension LocalAPIE2E {
         try check(
             fromOmitted.events.isEmpty && fromFalse.events.isEmpty,
             "omission and false share the same cursor mode")
-        for mode in [omitted.nextCursor, excluded.nextCursor] {
-            try check(
-                try await read(mode, using: agentClient).error == .invalidCursor,
-                "state-only cursor rejects command-inclusive mode")
-        }
-        try check(
-            try await read(baseline.nextCursor, includeCommandEvents: false).error == .invalidCursor,
-            "command-inclusive cursor rejects state-only mode")
         for operation in [LocalAPIOperation.capabilities, .connectionStatus, .listAgents, .agentContext] {
             for flag in [false, true] {
                 try check(
@@ -131,7 +125,7 @@ extension LocalAPIE2E {
         }
         let response = try await read(baseline.nextCursor)
         let completed = try page(response)
-        try check(completed.events.count == 3, "each shell command emits one fact and scope excludes the sibling")
+        try check(completed.events.count == 3, "each shell command emits one fact and scope excludes the other workspace")
         try check(
             completed.events.allSatisfy {
                 $0.change == .raised && $0.resolvedAt == nil && $0.paneID == shell.id
@@ -153,7 +147,7 @@ extension LocalAPIE2E {
             "Companion adapter preserves command metadata")
         try check(
             store.selectedSessionID == selected && store.unreadNotificationTotal == unread
-                && store.session(id: workspace.id)?.layout.pane(id: agent.id)?.attentionReason == .permissionPrompt,
+                && store.session(id: agentWorkspace.id)?.layout.pane(id: agent.id)?.attentionReason == .permissionPrompt,
             "command completion preserves selection and unrelated permission attention")
         let beforeRejected = try page(try await read(completed.nextCursor))
         store.recordCommandCompletion(
@@ -162,12 +156,9 @@ extension LocalAPIE2E {
         try check(
             try page(try await read(beforeRejected.nextCursor)).events.isEmpty,
             "a completion from a replaced terminal assignment is rejected")
-        store.updatePermissionPromptAttention(sessionID: workspace.id, paneID: agent.id, countDelta: 0, hasPending: false)
+        store.updatePermissionPromptAttention(sessionID: agentWorkspace.id, paneID: agent.id, countDelta: 0, hasPending: false)
         let agentPage = try page(try await read(using: agentClient))
         let agentEvents = agentPage.events
-        try check(
-            try await read(agentPage.nextCursor, using: client).error == .invalidCursor,
-            "command-inclusive cursor retains connection ownership")
         let agentState = try page(try await read(using: agentClient, includeCommandEvents: nil, limit: 1))
         let agentStateEnd = try page(
             try await read(agentState.nextCursor, using: agentClient, includeCommandEvents: false, limit: 1))

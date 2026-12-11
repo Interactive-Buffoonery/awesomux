@@ -36,81 +36,6 @@ struct CompanionTerminalWatchTests {
         }
     }
 
-    @Test func watchScopeRoundTripsAndInvalidShapeFailsToLoad() throws {
-        let metadata = LocalAPICompanionMetadata(
-            certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1,
-            terminalWatchScope: .persistentWorkspaces([UUID()]))
-        let encoded = try JSONEncoder().encode(metadata)
-        #expect(try JSONDecoder().decode(LocalAPICompanionMetadata.self, from: encoded).terminalWatchScope == metadata.terminalWatchScope)
-        var object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        object.removeValue(forKey: "terminalWatchScope")
-        #expect(
-            try JSONDecoder().decode(LocalAPICompanionMetadata.self, from: JSONSerialization.data(withJSONObject: object))
-                .terminalWatchScope == nil)
-    }
-
-    @Test(arguments: [
-        nil, LocalAPITargetScope.allWorkspaces, .persistentWorkspaces([UUID()]), .persistentPanes([UUID()]),
-        .exactTarget(paneID: UUID(), targetVersion: UUID()),
-    ])
-    func legacyWatchAndRenameScopesMigrateAndPersist(scope: LocalAPITargetScope?) throws {
-        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: home) }
-        var access: LocalAPIAccessStore? = LocalAPIAccessStore(profile: "development", supportDirectoryURL: home)
-        let phone = try #require(access).registerCompanion(
-            phoneName: "Phone", certificateFingerprint: fingerprint, transport: .lan, port: 1, terminalWatchScope: scope)
-        let file = home.appending(path: "LocalAPI/access.json")
-        var object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        var connections = try #require(object["connections"] as? [[String: Any]])
-        var metadata = try #require(connections[0]["companion"] as? [String: Any])
-        metadata["paneRenameScope"] = metadata["terminalWatchScope"]
-        connections[0]["companion"] = metadata
-        object["connections"] = connections
-        access = nil
-        try JSONSerialization.data(withJSONObject: object).write(to: file)
-        let migrated = LocalAPIAccessStore.reopened(profile: "development", supportDirectoryURL: home)
-        let expected: LocalAPITargetScope? = scope == nil ? nil : .allWorkspaces
-        #expect(migrated.loadFailure == nil)
-        #expect(migrated.state.connections.first?.companion?.terminalWatchScope == expected)
-        let saved = try LocalAPIContract.decoder().decode(
-            LocalAPIAccessState.self, from: Data(contentsOf: home.appending(path: "LocalAPI/access.json")))
-        #expect(saved.connections.first?.companion?.terminalWatchScope == expected)
-        #expect(saved.connections.first?.companion?.paneRenameScope == expected)
-        let lease = try migrated.runtimeAuthority.authorizeCompanion(
-            connectionID: phone.id, certificateFingerprint: fingerprint, operation: .connectionStatus
-        ).get()
-        #expect(lease.terminalWatchScope == expected)
-    }
-
-    @Test func grantingWatchRotatesLeaseAndRevokingInvalidatesOldCommits() throws {
-        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let access = LocalAPIAccessStore(profile: "development", supportDirectoryURL: home)
-        let phone = try access.registerCompanion(phoneName: "One", certificateFingerprint: fingerprint, transport: .lan, port: 1)
-        func lease() throws -> LocalAPIAuthorizationLease {
-            try access.runtimeAuthority.authorizeCompanion(
-                connectionID: phone.id, certificateFingerprint: fingerprint, operation: .connectionStatus
-            ).get()
-        }
-        let off = try lease()
-        #expect(off.terminalWatchScope == nil)
-        try access.updateCompanionTerminalWatchScope(connectionID: phone.id, scope: .allWorkspaces)
-        let on = try lease()
-        #expect(on.terminalWatchScope == .allWorkspaces)
-        #expect(on.connectionRevision != off.connectionRevision)
-        #expect(throws: LocalAPIError.permissionDenied) {
-            try access.runtimeAuthority.commitCompanion(connectionID: phone.id, certificateFingerprint: fingerprint, lease: off) { 1 }
-        }
-        #expect(throws: LocalAPIAccessFailure.invalidScope) {
-            try access.updateCompanionTerminalWatchScope(connectionID: phone.id, scope: .persistentPanes([]))
-        }
-        try access.updateCompanionTerminalWatchScope(connectionID: phone.id, scope: nil)
-        #expect(try lease().terminalWatchScope == nil)
-        #expect(throws: LocalAPIError.permissionDenied) {
-            try access.runtimeAuthority.commitCompanion(connectionID: phone.id, certificateFingerprint: fingerprint, lease: on) { 1 }
-        }
-    }
-
     @Test func zmxParserReassemblesSplitMessagesAndRejectsOversize() throws {
         var parser = Relay.ZmxParser()
         let message = Relay.zmxMessage(.output, Data("hello".utf8)) + Relay.zmxMessage(.sessionEnd, Data([1]))
@@ -727,25 +652,6 @@ struct CompanionTerminalWatchLifecycleTests {
             })
         #expect(reason == .revoked)
         #expect(finalReasons == (atFrameBoundary ? [.revoked] : []))
-    }
-
-    @Test func watchSwitchGrantsEveryWorkspaceAndOffDisablesIt() throws {
-        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let access = LocalAPIAccessStore(profile: "development", supportDirectoryURL: home)
-        let fingerprint = Data(repeating: 7, count: 32)
-        let phone = try access.registerCompanion(phoneName: "One", certificateFingerprint: fingerprint, transport: .lan, port: 1)
-        let coordinator = CompanionPairingCoordinator(profile: .development(worktreeID: nil), accessStore: access)
-        try coordinator.setTerminalWatchAllowed(true, for: phone)
-        let lease = try access.runtimeAuthority.authorizeCompanion(
-            connectionID: phone.id, certificateFingerprint: fingerprint, operation: .connectionStatus
-        ).get()
-        #expect(lease.terminalWatchScope == .allWorkspaces)
-        try coordinator.setTerminalWatchAllowed(false, for: phone)
-        let disabled = try access.runtimeAuthority.authorizeCompanion(
-            connectionID: phone.id, certificateFingerprint: fingerprint, operation: .connectionStatus
-        ).get()
-        #expect(disabled.terminalWatchScope == nil)
     }
 
     @Test func watchesHaveSeparateAdmissionBudgetAndHandshakesStayBounded() {

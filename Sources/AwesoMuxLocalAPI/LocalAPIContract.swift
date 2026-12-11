@@ -193,14 +193,13 @@ public struct LocalAPIResponse: Codable, Sendable {
     public let capabilities: LocalAPICapabilities?
     public let agents: [LocalAPIAgent]?
     public let agentContext: LocalAPIAgentContext?
-    public let contextGrant: LocalAPIContextGrant?
     public let attentionEvents: LocalAPIAttentionPage?
 
     public init(
         requestID: UUID? = nil, error: LocalAPIError? = nil, profile: String? = nil,
         appInstanceID: UUID? = nil, capturedAt: Date? = nil,
         connectionStatus: LocalAPIConnectionStatus? = nil, capabilities: LocalAPICapabilities? = nil, agents: [LocalAPIAgent]? = nil,
-        agentContext: LocalAPIAgentContext? = nil, contextGrant: LocalAPIContextGrant? = nil,
+        agentContext: LocalAPIAgentContext? = nil,
         attentionEvents: LocalAPIAttentionPage? = nil
     ) {
         schemaVersion = LocalAPIContract.version
@@ -213,7 +212,6 @@ public struct LocalAPIResponse: Codable, Sendable {
         self.capabilities = capabilities
         self.agents = agents
         self.agentContext = agentContext
-        self.contextGrant = contextGrant
         self.attentionEvents = attentionEvents
     }
 }

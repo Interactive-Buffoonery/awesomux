@@ -63,19 +63,12 @@ public extension SessionStore {
 
     func localAPIAttentionEvents(
         cursor: String?, limit: Int, lease: LocalAPIAuthorizationLease,
-        includeCommandEvents: Bool = false, processIncarnations: [UUID: String] = [:]
+        includeCommandEvents: Bool = false
     ) throws -> LocalAPIAttentionPage {
         _ = try localAPIProviders()
         guard let journal = localAPIAttentionJournal else { throw LocalAPIError.appUnavailable }
-        var liveVersions: [UUID: UUID] = [:]
-        if case .exactTarget(let paneID, let grantedVersion) = lease.statusScope {
-            for agent in localAPIAgents(processIncarnations: processIncarnations, limitedTo: [paneID]) {
-                liveVersions[agent.paneID] = agent.targetVersion
-            }
-            guard liveVersions[paneID] == grantedVersion else { throw LocalAPIError.staleTarget }
-        }
         return try journal.page(
-            cursor: cursor, limit: limit, lease: lease, liveTargetVersions: liveVersions,
+            cursor: cursor, limit: limit, lease: lease,
             includeCommandEvents: includeCommandEvents)
     }
 }

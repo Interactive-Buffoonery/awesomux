@@ -95,7 +95,6 @@ import PackageDescription
                     .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                     "AwesoMuxLocalAPI",
                     "AwesoMuxLocalAPIAccess",
-                    "AwesoMuxLocalAPICredentials",
                     "AwesoMuxCore",
                     "AwesoMuxConfig",
                     "DesignSystem",
@@ -111,17 +110,11 @@ import PackageDescription
                 dependencies: [.product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion")]
             ),
             .target(
-                name: "AwesoMuxLocalAPICredentials",
-                dependencies: ["AwesoMuxLocalAPI"],
-                linkerSettings: [.linkedFramework("Security")]
-            ),
-            .target(
                 name: "AwesoMuxLocalAPIAccess",
                 dependencies: [
                     .product(name: "AwesoMuxCompanionProtocol", package: "awesomux-companion"),
                     "AwesoMuxConfig",
                     "AwesoMuxLocalAPI",
-                    "AwesoMuxLocalAPICredentials",
                     "SecureFileIO",
                     "UnicodeHygiene",
                 ]
@@ -129,8 +122,7 @@ import PackageDescription
             .executableTarget(
                 name: "local-api-e2e",
                 dependencies: [
-                    "AwesoMuxBridgeProtocol", "AwesoMuxCore", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess",
-                    "AwesoMuxLocalAPICredentials",
+                    "AwesoMuxBridgeProtocol", "AwesoMuxConfig", "AwesoMuxCore", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess",
                     "AwesoMuxTestSupport",
                 ],
                 path: "Tests/awesoMuxTests/LocalAPIE2E"
@@ -147,7 +139,7 @@ import PackageDescription
             ),
             .executableTarget(
                 name: "awesomux-agent",
-                dependencies: ["AwesoMuxLocalAPI", "AwesoMuxLocalAPICredentials"]
+                dependencies: ["AwesoMuxConfig", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess"]
             ),
             .target(
                 name: "AwesoMuxConfig",

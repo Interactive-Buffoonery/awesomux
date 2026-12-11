@@ -39,7 +39,7 @@ PRODUCTION = [
     "Sources/awesoMux/Services/SessionPersistence.swift",
     "Sources/AwesoMuxCore/Models/WorkingDirectoryValidator.swift",
     "Sources/AwesoMuxCore/Stores/SessionRestoreReducer.swift",
-    "Sources/awesoMux/Services/AppRuntimeProfile.swift",
+    "Sources/AwesoMuxConfig/AppRuntimeProfile.swift",
     "Sources/awesoMux/Services/AmxBackend.swift",
     "Sources/awesoMux/Services/KeyboardShortcutCatalog.swift",
     "Sources/awesoMux/Services/DestructivePaneActionConfirmationPolicy.swift",

@@ -38,82 +38,32 @@ struct CompanionTerminalInputTests {
         }
     }
 
-    @Test func inputIsDefaultOffPersistsAndRequiresWatch() throws {
-        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let access = LocalAPIAccessStore(profile: "development", supportDirectoryURL: home)
-        let fingerprint = Data(repeating: 7, count: 32)
-        let phone = try access.registerCompanion(phoneName: "iPhone", certificateFingerprint: fingerprint, transport: .lan, port: 1)
-        #expect(phone.companion?.terminalInputAllowed == false)
-        #expect(throws: LocalAPIAccessFailure.invalidScope) {
-            try access.updateCompanionTerminalInputAllowed(connectionID: phone.id, allowed: true)
+    @Test func terminalAuthorityRechecksLevelScopeAndRevision() throws {
+        let workspaceID = UUID()
+        let initial = lease(level: .observe)
+        let local = CompanionTerminalAuthorization(
+            lease: initial, accepted: .init(role: .watch, watchReason: .inputOff), local: true, workspaceID: workspaceID)
+        let remote = CompanionTerminalAuthorization(
+            lease: initial, accepted: .init(role: .watch, watchReason: .remotePane), local: false, workspaceID: workspaceID)
+        #expect(throws: Stream.EndReason.roleChanged) { try local.validate(lease(level: .control), targetIsCurrent: true) }
+        try remote.validate(lease(level: .control), targetIsCurrent: true)
+        #expect(throws: Stream.EndReason.revoked) {
+            try remote.validate(lease(level: .observe, scope: .workspace(UUID())), targetIsCurrent: true)
         }
-        try access.updateCompanionTerminalWatchScope(connectionID: phone.id, scope: .allWorkspaces)
-        try access.updateCompanionTerminalInputAllowed(connectionID: phone.id, allowed: true)
-        let metadata = try #require(access.state.connections.first { $0.id == phone.id }?.companion)
-        #expect(try JSONDecoder().decode(LocalAPICompanionMetadata.self, from: JSONEncoder().encode(metadata)).terminalInputAllowed)
-        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(metadata)) as? [String: Any])
-        old.removeValue(forKey: "terminalInputAllowed")
-        #expect(
-            try !JSONDecoder().decode(LocalAPICompanionMetadata.self, from: JSONSerialization.data(withJSONObject: old))
-                .terminalInputAllowed)
-        access.relinquishAuthority()
-        let restored = LocalAPIAccessStore.reopened(profile: "development", supportDirectoryURL: home)
-        #expect(restored.loadFailure == nil)
-        #expect(restored.state.connections.first { $0.id == phone.id }?.companion?.terminalInputAllowed == true)
-        try restored.updateCompanionTerminalWatchScope(connectionID: phone.id, scope: nil)
-        #expect(restored.state.connections.first { $0.id == phone.id }?.companion?.terminalInputAllowed == true)
-        let retained = try #require(restored.state.connections.first { $0.id == phone.id }?.companion)
-        #expect(try JSONDecoder().decode(LocalAPICompanionMetadata.self, from: JSONEncoder().encode(retained)).terminalInputAllowed)
-        try restored.updateCompanionTerminalInputAllowed(connectionID: phone.id, allowed: false)
-        #expect(restored.state.connections.first { $0.id == phone.id }?.companion?.terminalInputAllowed == false)
-
-    }
-
-    @Test func inputToggleChangesLocalRoleButRetainsRemoteWatchAndGrantLossRevokes() throws {
-        let initial = lease(input: false)
-        let local = CompanionTerminalAuthorization(lease: initial, accepted: .init(role: .watch, watchReason: .inputOff), local: true)
-        #expect(throws: Stream.EndReason.roleChanged) { try local.validate(lease(input: true), targetIsCurrent: true) }
-        let remote = CompanionTerminalAuthorization(lease: initial, accepted: .init(role: .watch, watchReason: .remotePane), local: false)
-        try remote.validate(lease(input: true), targetIsCurrent: true)
-        #expect(throws: Stream.EndReason.revoked) { try remote.validate(lease(input: false, watch: false), targetIsCurrent: true) }
         #expect(throws: Stream.EndReason.paneUnavailable) { try local.validate(initial, targetIsCurrent: false) }
-        #expect(throws: Stream.EndReason.revoked) { try local.validate(lease(input: false, revision: UUID()), targetIsCurrent: true) }
-    }
-
-    @Test func settingsToggleChangesStreamRoleAndTerminalRevocationWins() throws {
-        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let access = LocalAPIAccessStore(profile: "development", supportDirectoryURL: home)
-        let fingerprint = Data(repeating: 8, count: 32)
-        let phone = try access.registerCompanion(phoneName: "iPhone", certificateFingerprint: fingerprint, transport: .lan, port: 1)
-        let coordinator = CompanionPairingCoordinator(profile: .development(worktreeID: nil), accessStore: access)
-        try coordinator.setTerminalWatchAllowed(true, for: phone)
-        func currentLease() throws -> LocalAPIAuthorizationLease {
-            try access.runtimeAuthority.authorizeCompanion(
-                connectionID: phone.id, certificateFingerprint: fingerprint, operation: .connectionStatus
-            ).get()
+        #expect(throws: Stream.EndReason.revoked) {
+            try local.validate(lease(level: .observe, revision: UUID()), targetIsCurrent: true)
         }
-        let initial = try currentLease()
-        let watcher = CompanionTerminalAuthorization(lease: initial, accepted: .init(role: .watch, watchReason: .inputOff), local: true)
-        let remote = CompanionTerminalAuthorization(lease: initial, accepted: .init(role: .watch, watchReason: .remotePane), local: false)
-        try coordinator.setTerminalInputAllowed(true, for: phone)
-        let enabled = try currentLease()
-        #expect(throws: Stream.EndReason.roleChanged) { try watcher.validate(enabled, targetIsCurrent: true) }
-        try remote.validate(enabled, targetIsCurrent: true)
-        let interactive = CompanionTerminalAuthorization(lease: enabled, accepted: .init(role: .interactive), local: true)
-        try coordinator.setTerminalInputAllowed(false, for: phone)
-        #expect(throws: Stream.EndReason.roleChanged) { try interactive.validate(currentLease(), targetIsCurrent: true) }
-        try coordinator.setTerminalWatchAllowed(false, for: phone)
-        #expect(throws: Stream.EndReason.revoked) { try interactive.validate(currentLease(), targetIsCurrent: true) }
     }
 
     private let connectionID = UUID(), revision = UUID()
-    private func lease(input: Bool, watch: Bool = true, revision: UUID? = nil) -> LocalAPIAuthorizationLease {
+    private func lease(
+        level: LocalAPIAccessLevel, scope: LocalAPITargetScope = .allWorkspaces, revision: UUID? = nil
+    ) -> LocalAPIAuthorizationLease {
         let revision = revision ?? self.revision
         return .init(
-            connectionID: connectionID, globalRevision: revision, connectionRevision: revision, statusScope: .allWorkspaces,
-            terminalWatchScope: watch ? .allWorkspaces : nil, terminalInputAllowed: input)
+            connectionID: connectionID, globalRevision: revision, connectionRevision: revision,
+            statusScope: scope, level: level)
     }
 
     @Test func firstFrameAfterSnapshotCanClaimPhoneGridWithoutInput() async throws {

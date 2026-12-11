@@ -1,44 +1,17 @@
 import AwesoMuxCompanionProtocol
 import Foundation
 
-public enum LocalAPITargetScope: Codable, Equatable, Sendable {
+public enum LocalAPIAccessLevel: String, Codable, CaseIterable, Sendable {
+    case observe
+    case control
+}
+
+public enum LocalAPITargetScope: Codable, Equatable, Hashable, Sendable {
     case allWorkspaces
-    case exactTarget(paneID: UUID, targetVersion: UUID)
-    case persistentPanes([UUID])
-    case persistentWorkspaces([UUID])
+    case workspace(UUID)
 
-    public static func currentTarget(
-        activePaneID: UUID?,
-        targetVersions: [UUID: UUID]
-    ) -> LocalAPITargetScope? {
-        guard let activePaneID, let targetVersion = targetVersions[activePaneID] else { return nil }
-        return .exactTarget(paneID: activePaneID, targetVersion: targetVersion)
-    }
-
-    public var isValid: Bool {
-        switch self {
-        case .allWorkspaces:
-            true
-        case .exactTarget:
-            true
-        case .persistentPanes(let paneIDs):
-            !paneIDs.isEmpty && Set(paneIDs).count == paneIDs.count
-        case .persistentWorkspaces(let workspaceIDs):
-            !workspaceIDs.isEmpty && Set(workspaceIDs).count == workspaceIDs.count
-        }
-    }
-
-    public func allows(paneID: UUID, workspaceID: UUID, targetVersion: UUID) -> Bool {
-        switch self {
-        case .allWorkspaces:
-            true
-        case .exactTarget(let allowedPaneID, let allowedTargetVersion):
-            paneID == allowedPaneID && targetVersion == allowedTargetVersion
-        case .persistentPanes(let paneIDs):
-            paneIDs.contains(paneID)
-        case .persistentWorkspaces(let workspaceIDs):
-            workspaceIDs.contains(workspaceID)
-        }
+    public func allows(workspaceID: UUID?) -> Bool {
+        self == .allWorkspaces || workspaceID.map { self == .workspace($0) } == true
     }
 }
 
@@ -47,38 +20,32 @@ public struct LocalAPIAuthorizationLease: Equatable, Sendable {
     public let globalRevision: UUID
     public let connectionRevision: UUID
     public let statusScope: LocalAPITargetScope
-    public let contextGrant: LocalAPIContextGrant?
+    public let level: LocalAPIAccessLevel
     public let companionAlertPreferences: CompanionAlertPreferences?
     public let paneRenameScope: LocalAPITargetScope?
     public let decisionsAllowed: Bool
     public let terminalPreviewAllowed: Bool
-    public let terminalWatchScope: LocalAPITargetScope?
-    public let terminalInputAllowed: Bool
 
     public init(
         connectionID: UUID,
         globalRevision: UUID,
         connectionRevision: UUID,
         statusScope: LocalAPITargetScope,
-        contextGrant: LocalAPIContextGrant? = nil,
+        level: LocalAPIAccessLevel = .observe,
         paneRenameScope: LocalAPITargetScope? = nil,
         terminalPreviewAllowed: Bool = false,
         companionAlertPreferences: CompanionAlertPreferences? = nil,
-        decisionsAllowed: Bool = false,
-        terminalWatchScope: LocalAPITargetScope? = nil,
-        terminalInputAllowed: Bool = false
+        decisionsAllowed: Bool = false
     ) {
         self.connectionID = connectionID
         self.globalRevision = globalRevision
         self.connectionRevision = connectionRevision
         self.statusScope = statusScope
-        self.contextGrant = contextGrant
+        self.level = level
         self.paneRenameScope = paneRenameScope
         self.terminalPreviewAllowed = terminalPreviewAllowed
         self.companionAlertPreferences = companionAlertPreferences
         self.decisionsAllowed = decisionsAllowed
-        self.terminalWatchScope = terminalWatchScope
-        self.terminalInputAllowed = terminalInputAllowed
     }
 }
 

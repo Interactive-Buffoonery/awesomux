@@ -10,21 +10,22 @@ import Testing
 struct CompanionTerminalCreateTests {
     private let fingerprint = Data(repeating: 7, count: 32)
 
-    private func fixture(input: Bool = true, scope: LocalAPITargetScope? = .allWorkspaces) -> (
+    private func fixture(
+        input: Bool = true, scope: LocalAPITargetScope = .allWorkspaces, watchingTerminal: Bool = false
+    ) -> (
         SessionStore, LocalAPIRuntimeAuthority, LocalAPIAuthorizationLease
     ) {
         let store = SessionStore(groups: [])
         let grant = LocalAPIConnectionGrant(
             id: UUID(), label: "Phone", createdAt: Date(), credentialVerifier: Data(), revision: UUID(),
-            statusScope: .allWorkspaces, kind: .companion,
-            companion: .init(
-                certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1234,
-                terminalWatchScope: scope, terminalInputAllowed: input))
+            statusScope: scope, level: input ? .control : .observe, kind: .companion,
+            companion: .init(certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1234))
         var state = LocalAPIAccessState(profile: "development")
+        state.globallyEnabled = watchingTerminal
         state.connections = [grant]
         let authority = LocalAPIRuntimeAuthority(state: state)
         let lease = try! authority.authorizeCompanion(
-            connectionID: grant.id, certificateFingerprint: fingerprint, operation: .connectionStatus
+            connectionID: grant.id, certificateFingerprint: fingerprint, operation: .connectionStatus, watchingTerminal: watchingTerminal
         ).get()
         return (store, authority, lease)
     }
@@ -38,12 +39,10 @@ struct CompanionTerminalCreateTests {
             authority: authority, certificateFingerprint: fingerprint, lease: lease, deadline: deadline)
     }
 
-    @Test func inputOffAndMissingTerminalGrantCannotCreate() {
-        for (input, scope): (Bool, LocalAPITargetScope?) in [(false, .allWorkspaces), (true, nil)] {
-            let (store, authority, lease) = fixture(input: input, scope: scope)
-            #expect(throws: LocalAPIError.permissionDenied) { try create(store, authority, lease) }
-            #expect(store.groups.isEmpty)
-        }
+    @Test func observeGrantCannotCreate() {
+        let (store, authority, lease) = fixture(input: false)
+        #expect(throws: LocalAPIError.permissionDenied) { try create(store, authority, lease) }
+        #expect(store.groups.isEmpty)
     }
 
     @Test func mismatchedCertificateCannotCreate() {
@@ -63,10 +62,8 @@ struct CompanionTerminalCreateTests {
         state.connections = [
             LocalAPIConnectionGrant(
                 id: lease.connectionID, label: "Phone", createdAt: Date(), credentialVerifier: Data(), revision: UUID(),
-                statusScope: lease.statusScope, kind: .companion,
-                companion: .init(
-                    certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1234,
-                    terminalWatchScope: lease.terminalWatchScope, terminalInputAllowed: lease.terminalInputAllowed))
+                statusScope: lease.statusScope, level: lease.level, kind: .companion,
+                companion: .init(certificateFingerprint: fingerprint, transport: .lan, pairedAt: Date(), port: 1234))
         ]
         authority.replace(with: state)
         #expect(throws: LocalAPIError.permissionDenied) { try create(store, authority, lease) }
@@ -93,7 +90,7 @@ struct CompanionTerminalCreateTests {
 
     @Test func workspaceOutsideGrantCannotSplitOrCreateWorkspace() throws {
         let allowed = UUID()
-        let (store, authority, lease) = fixture(scope: .persistentWorkspaces([allowed]))
+        let (store, authority, lease) = fixture(scope: .workspace(allowed))
         let workspaceID = store.addSession()
         #expect(throws: LocalAPIError.permissionDenied) { try create(store, authority, lease, workspaceID: workspaceID) }
         #expect(throws: LocalAPIError.permissionDenied) { try create(store, authority, lease) }
@@ -152,10 +149,10 @@ struct CompanionTerminalCreateTests {
         #expect(store.groups.isEmpty)
     }
 
-    @Test func workspaceGrantAllowsSplitButPaneGrantDoesNot() throws {
+    @Test func workspaceGrantAllowsSplitOnlyInItsWorkspace() throws {
         let workspace = TerminalSession(title: "Shell", workingDirectory: "~")
         for (scope, allowed): (LocalAPITargetScope, Bool) in [
-            (.persistentWorkspaces([workspace.id]), true), (.persistentPanes([workspace.activePaneID]), false),
+            (.workspace(workspace.id), true), (.workspace(UUID()), false),
         ] {
             let (store, authority, lease) = fixture(scope: scope)
             store.insertSession(workspace, groupName: "Work")
@@ -171,7 +168,7 @@ struct CompanionTerminalCreateTests {
     }
 
     @Test func unavailablePanesReturnSpecificReasonsWithoutHydrating() throws {
-        let (_, authority, lease) = fixture()
+        let (_, authority, lease) = fixture(watchingTerminal: true)
         let exited = TerminalPane(title: "Exited", workingDirectory: "~", foregroundProcessLiveness: .exited, executionPlan: .local)
         let host = try #require(RemoteTarget(parsing: "example.test"))
         var disconnected = TerminalPane(title: "Disconnected", workingDirectory: "~", executionPlan: .local)
@@ -213,7 +210,7 @@ struct CompanionTerminalCreateTests {
     }
 
     @Test func restoredUnvisitedPaneIsVersionedAndHydratedWithoutSelection() throws {
-        let (original, authority, lease) = fixture(input: false)
+        let (original, authority, lease) = fixture(input: false, watchingTerminal: true)
         let workspaceID = original.addSession()
         _ = original.addSession()
         let store = SessionStore(restoring: original.snapshot())
@@ -268,7 +265,7 @@ struct CompanionTerminalCreateTests {
     }
 
     @Test func expiredHydrationAuthorityCannotSpawn() throws {
-        let (store, authority, lease) = fixture()
+        let (store, authority, lease) = fixture(watchingTerminal: true)
         let workspaceID = store.addSession()
         let pane = try #require(store.session(id: workspaceID)?.activePane)
         let target = try #require(store.localAPITerminalWatchTarget(paneID: pane.id))
@@ -282,7 +279,14 @@ struct CompanionTerminalCreateTests {
     }
 
     @Test func unauthorizedWatchDoesNotHydrate() throws {
-        let (store, authority, lease) = fixture(scope: nil)
+        let (_, disabled, disabledLease) = fixture(input: false)
+        #expect(throws: LocalAPIError.accessDisabled) {
+            try disabled.authorizeCompanion(
+                connectionID: disabledLease.connectionID, certificateFingerprint: fingerprint,
+                operation: .connectionStatus, watchingTerminal: true
+            ).get()
+        }
+        let (store, authority, lease) = fixture(input: false, scope: .workspace(UUID()), watchingTerminal: true)
         let workspace = store.addSession()
         let pane = try #require(store.session(id: workspace)?.activePane)
         let target = try #require(store.localAPITerminalWatchTarget(paneID: pane.id))
@@ -296,11 +300,10 @@ struct CompanionTerminalCreateTests {
     }
 
     @Test func statusCreateHintsFollowInputAndTerminalScope() {
-        let cases: [(Bool, LocalAPITargetScope?, workspace: Bool, pane: Bool)] = [
+        let cases: [(Bool, LocalAPITargetScope, workspace: Bool, pane: Bool)] = [
             (true, .allWorkspaces, true, true),
-            (true, .persistentWorkspaces([UUID()]), false, true),
-            (true, .persistentPanes([UUID()]), false, false),
-            (true, nil, false, false),
+            (true, .workspace(UUID()), false, true),
+            (false, .workspace(UUID()), false, false),
             (false, .allWorkspaces, false, false),
         ]
         for (input, scope, workspace, pane) in cases {

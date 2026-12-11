@@ -1,26 +1,18 @@
 import AppKit
-import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import AwesoMuxLocalAPI
 import AwesoMuxLocalAPIAccess
-import Combine
 import DesignSystem
 import SwiftUI
 
 struct AssistantAccessSettingsSection: View {
     @Environment(LocalAPIAccessStore.self) private var accessStore
     @Environment(SessionStore.self) private var sessionStore
-    @Environment(GhosttyRuntime.self) private var ghosttyRuntime
-    @State private var contextConsent: AssistantContextConsentRequest?
-    @State private var contextErrorMessage: String?
     @State private var editor: ConnectionEditorRequest?
     @State private var editorErrorMessage: String?
-    @State private var staleEditorScope: LocalAPITargetScope?
     @State private var revoking: LocalAPIConnectionGrant?
     @State private var errorMessage: String?
     @State private var copyErrorMessage: String?
-    @State private var isWorking = false
-    @State private var contextTargetVersions: [UUID: UUID]?
 
     var body: some View {
         SettingsSection(
@@ -28,7 +20,7 @@ struct AssistantAccessSettingsSection: View {
             title: String(localized: "Outside app access", comment: "Agents settings title."),
             subtitle: String(
                 localized:
-                    "Let AI apps on this Mac, like Claude Desktop or ChatGPT, see what your agents are doing. You choose which panes each app can see.",
+                    "Choose what an outside app can do and which workspaces it can access.",
                 comment: "Outside app access settings subtitle."
             )
         ) {
@@ -50,7 +42,7 @@ struct AssistantAccessSettingsSection: View {
                 )
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .disabled(!accessStore.ownsAuthority || accessStore.loadFailure != nil || isWorking)
+                .disabled(!accessStore.ownsAuthority || accessStore.loadFailure != nil)
             }
 
             SettingsField(
@@ -100,32 +92,9 @@ struct AssistantAccessSettingsSection: View {
                 }
             }
         }
-        .task(id: outsideAppConnections.filter { $0.contextGrant != nil }.map(\.id)) {
-            guard outsideAppConnections.contains(where: { $0.contextGrant != nil }) else {
-                contextTargetVersions = [:]
-                return
-            }
-            contextTargetVersions = try? await captureTargetVersions()
-            for await _ in Timer.publish(every: 2, on: .main, in: .common).autoconnect().values {
-                guard !Task.isCancelled else { return }
-                contextTargetVersions = try? await captureTargetVersions()
-            }
-        }
         .sheet(item: $editor) { request in
             AssistantConnectionEditor(
-                request: request,
-                workspaces: workspaces,
-                panes: panes,
-                isWorking: isWorking,
-                errorMessage: editorErrorMessage,
-                staleScope: staleEditorScope,
-                save: save
-            )
-        }
-        .sheet(item: $contextConsent) { request in
-            AssistantContextConsent(
-                request: request, isWorking: isWorking, errorMessage: contextErrorMessage,
-                save: { allowHistory in saveContext(request, allowHistory: allowHistory) }
+                request: request, workspaces: workspaces, errorMessage: editorErrorMessage, save: save
             )
         }
         .confirmationDialog(
@@ -153,7 +122,7 @@ struct AssistantAccessSettingsSection: View {
     }
 
     private var canMutate: Bool {
-        accessStore.ownsAuthority && accessStore.loadFailure == nil && !isWorking
+        accessStore.ownsAuthority && accessStore.loadFailure == nil
     }
 
     private var outsideAppConnections: [LocalAPIConnectionGrant] {
@@ -177,152 +146,36 @@ struct AssistantAccessSettingsSection: View {
         }
     }
 
-    private var panes: [AssistantAccessPane] {
-        sessionStore.groups.flatMap(\.sessions).flatMap { workspace in
-            workspace.panes.map {
-                AssistantAccessPane(id: $0.id, title: $0.title, workspaceTitle: workspace.title)
-            }
-        }
-    }
-
     private func presentEditor(_ connection: LocalAPIConnectionGrant? = nil) {
-        isWorking = true
         editorErrorMessage = nil
-        staleEditorScope = nil
-        Task { @MainActor in
-            defer { isWorking = false }
-            do {
-                let targetVersions = try await captureTargetVersions()
-                let currentTarget = LocalAPITargetScope.currentTarget(
-                    activePaneID: sessionStore.selectedSession?.activePaneID,
-                    targetVersions: targetVersions
-                )
-                let selectedPaneID: UUID? =
-                    switch currentTarget {
-                    case .exactTarget(let paneID, _): paneID
-                    default: nil
-                    }
-                let selectedWorkspace = sessionStore.selectedSessionID ?? workspaces.first?.id
-
-                let request: ConnectionEditorRequest
-                switch connection?.statusScope {
-                case .allWorkspaces:
-                    request = ConnectionEditorRequest(
-                        connectionID: nil,
-                        label: "",
-                        scopeKind: .currentTarget,
-                        selectedPaneIDs: selectedPaneID.map { [$0] } ?? [],
-                        selectedWorkspaceIDs: selectedWorkspace.map { [$0] } ?? [],
-                        targetVersions: targetVersions
-                    )
-                case .exactTarget(let paneID, let targetVersion):
-                    request = ConnectionEditorRequest(
-                        connectionID: connection?.id,
-                        label: connection?.label ?? "",
-                        scopeKind: .currentTarget,
-                        selectedPaneIDs: [paneID],
-                        selectedWorkspaceIDs: [],
-                        targetVersions: targetVersions,
-                        reviewedExactTarget: AssistantAccessReviewedTarget(
-                            paneID: paneID,
-                            targetVersion: targetVersion
-                        )
-                    )
-                case .persistentPanes(let paneIDs):
-                    request = ConnectionEditorRequest(
-                        connectionID: connection?.id,
-                        label: connection?.label ?? "",
-                        scopeKind: .panes,
-                        selectedPaneIDs: Set(paneIDs),
-                        selectedWorkspaceIDs: [],
-                        targetVersions: targetVersions
-                    )
-                case .persistentWorkspaces(let workspaceIDs):
-                    request = ConnectionEditorRequest(
-                        connectionID: connection?.id,
-                        label: connection?.label ?? "",
-                        scopeKind: .workspaces,
-                        selectedPaneIDs: [],
-                        selectedWorkspaceIDs: Set(workspaceIDs),
-                        targetVersions: targetVersions
-                    )
-                case nil:
-                    request = ConnectionEditorRequest(
-                        connectionID: nil,
-                        label: "",
-                        scopeKind: .currentTarget,
-                        selectedPaneIDs: selectedPaneID.map { [$0] } ?? [],
-                        selectedWorkspaceIDs: selectedWorkspace.map { [$0] } ?? [],
-                        targetVersions: targetVersions
-                    )
-                }
-                editor = request
-            } catch {
-                errorMessage = String(localized: "awesoMux couldn't check which panes are available. Try again.")
-            }
-        }
+        editor = ConnectionEditorRequest(
+            connectionID: connection?.id,
+            label: connection?.label ?? "",
+            level: connection?.level ?? .observe,
+            scope: connection?.statusScope ?? (sessionStore.selectedSessionID ?? workspaces.first?.id).map(LocalAPITargetScope.workspace)
+        )
     }
 
-    private func captureTargetVersions() async throws -> [UUID: UUID] {
-        let providers = try sessionStore.localAPIProviders()
-        let keys = sessionStore.localAPIRoutingKeys()
-        let sources = ghosttyRuntime.localAPIProcessSources()
-        let incarnations = await Task.detached(priority: .utility) {
-            sources.reduce(into: [UUID: String]()) { result, item in
-                guard !Task.isCancelled, let provider = providers[item.key], provider != .shell,
-                    let incarnation = item.value.agentIncarnation(provider: provider)
-                else { return }
-                result[item.key] = incarnation
-            }
-        }.value
-        guard providers == (try sessionStore.localAPIProviders()),
-            keys == sessionStore.localAPIRoutingKeys(),
-            sources == ghosttyRuntime.localAPIProcessSources()
-        else { throw LocalAPIError.staleTarget }
-        return Dictionary(
-            uniqueKeysWithValues: sessionStore.localAPIAgents(processIncarnations: incarnations).map {
-                ($0.paneID, $0.targetVersion)
-            })
-    }
-
-    @ViewBuilder
     private func connectionCard(_ connection: LocalAPIConnectionGrant) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(connection.label)
                 .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.text)
 
-            accessRow(
-                name: String(localized: "Can see agent status"),
-                value: scopeSummary(connection.statusScope),
-                detail: scopeExplanation(connection.statusScope),
-                isGranted: true
-            )
-            accessRow(
-                name: String(localized: "Can read session details"),
-                value: contextSummary(connection),
-                isGranted: contextIsCurrent(connection)
-            )
-            if let grant = connection.contextGrant {
-                accessRow(
-                    name: String(localized: "Recent terminal output"),
-                    value: contextIsCurrent(connection)
-                        ? (grant.allowTerminalHistory ? String(localized: "Yes") : String(localized: "No"))
-                        : contextSummary(connection),
-                    isGranted: contextIsCurrent(connection) && grant.allowTerminalHistory
-                )
-            }
+            Text("\(connection.level.title) · \(scopeSummary(connection.statusScope))")
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.text2)
+
+            Text(helperCommand(connection))
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { connectionActions(connection) }
                 VStack(alignment: .leading, spacing: 8) { connectionActions(connection) }
             }
             .buttonStyle(.bordered)
-
-            Text(String(localized: "Give the setup command to the app so it can check on your agents."))
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text3)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: AwRadius.button).fill(Color.aw.surface.elevated))
@@ -335,147 +188,21 @@ struct AssistantAccessSettingsSection: View {
         Button(String(localized: "Copy Setup Command")) { copyHelperCommand(connection) }
         Button(String(localized: "Change Access…")) { presentEditor(connection) }
             .disabled(!canMutate)
-        Button(String(localized: "Share Session Details…")) { presentContextConsent(connection) }
-            .disabled(!canMutate)
-        if connection.contextGrant != nil {
-            Button(String(localized: "Stop Sharing Details")) {
-                do {
-                    try accessStore.updateContextGrant(connectionID: connection.id, contextGrant: nil)
-                    errorMessage = nil
-                } catch {
-                    errorMessage = String(localized: "awesoMux couldn't save this app's access.")
-                }
-            }
-            .disabled(!canMutate)
-        }
         Button(String(localized: "Remove"), role: .destructive) { revoking = connection }
             .disabled(!canMutate)
     }
 
-    private func contextIsCurrent(_ connection: LocalAPIConnectionGrant) -> Bool {
-        guard let grant = connection.contextGrant else { return false }
-        return contextTargetVersions?[grant.paneID] == grant.targetVersion
-    }
-
-    private func contextSummary(_ connection: LocalAPIConnectionGrant) -> String {
-        guard let grant = connection.contextGrant else { return String(localized: "No") }
-        guard contextTargetVersions != nil else { return String(localized: "Checking access…") }
-        guard contextIsCurrent(connection) else { return String(localized: "Access ended") }
-        return paneTitle(grant.paneID)
-    }
-
-    private func presentContextConsent(_ connection: LocalAPIConnectionGrant) {
-        guard let paneID = sessionStore.selectedSession?.activePaneID else {
-            errorMessage = String(localized: "Select a pane running an agent, then try again.")
-            return
-        }
-        isWorking = true
-        contextErrorMessage = nil
-        Task { @MainActor in
-            defer { isWorking = false }
-            do {
-                let agent = try await LocalAPIService.sampleContextTarget(
-                    paneID: paneID, store: sessionStore, runtime: ghosttyRuntime
-                )
-                guard agent.executionLocation == "local", agent.identityEvidence == "local_process_incarnation" else {
-                    throw LocalAPIError.contextUnavailable
-                }
-                guard agent.providerSessionID != nil, let provider = AgentKind(rawValue: agent.provider),
-                    [.claudeCode, .codex, .pi, .openCode, .antigravity].contains(provider)
-                else {
-                    errorMessage = String(
-                        localized: "This agent's conversation isn't available yet. Wait for a supported agent session, then try again.")
-                    return
-                }
-                contextConsent = AssistantContextConsentRequest(
-                    connectionID: connection.id, connectionLabel: connection.label,
-                    paneTitle: paneTitle(agent.paneID), agent: agent
-                )
-            } catch {
-                errorMessage = String(
-                    localized:
-                        "awesoMux couldn't read the agent in the selected pane. Session details work only for agents running on this Mac.")
-            }
-        }
-    }
-
-    private func saveContext(_ request: AssistantContextConsentRequest, allowHistory: Bool) {
-        isWorking = true
-        contextErrorMessage = nil
-        Task { @MainActor in
-            defer { isWorking = false }
-            do {
-                let agent = try await LocalAPIService.sampleContextTarget(
-                    paneID: request.agent.paneID, store: sessionStore, runtime: ghosttyRuntime
-                )
-                guard contextConsent?.id == request.id else { return }
-                guard agent.targetVersion == request.agent.targetVersion else { throw LocalAPIError.staleTarget }
-                try accessStore.updateContextGrant(
-                    connectionID: request.connectionID,
-                    contextGrant: LocalAPIContextGrant(
-                        paneID: agent.paneID, targetVersion: agent.targetVersion, allowTerminalHistory: allowHistory
-                    )
-                )
-                contextTargetVersions = nil
-                contextConsent = nil
-                errorMessage = nil
-            } catch {
-                contextErrorMessage =
-                    accessStore.persistenceFailureMessage
-                    ?? String(localized: "The pane changed before saving. Review it and try again.")
-            }
-        }
-    }
-
-    private func accessRow(name: String, value: String, detail: String? = nil, isGranted: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: isGranted ? "checkmark.circle.fill" : "minus.circle").accessibilityHidden(true)
-            Text(name)
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(value).foregroundStyle(Color.aw.text2)
-                if let detail {
-                    Text(detail).foregroundStyle(Color.aw.text3)
-                }
-            }
-            .multilineTextAlignment(.trailing)
-        }
-        .awFont(AwFont.UI.meta)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func paneTitle(_ paneID: UUID) -> String {
-        panes.first { $0.id == paneID }.map { "\($0.title) — \($0.workspaceTitle)" }
-            ?? String(localized: "Closed pane")
-    }
-
     private func scopeSummary(_ scope: LocalAPITargetScope) -> String {
         switch scope {
-        case .allWorkspaces:
-            String(localized: "All workspaces", comment: "Assistant access all-workspaces scope.")
-        case .exactTarget(let paneID, _):
-            paneTitle(paneID)
-        case .persistentPanes(let paneIDs):
-            String.localizedStringWithFormat(String(localized: "%lld panes"), Int64(paneIDs.count))
-        case .persistentWorkspaces(let workspaceIDs):
-            String.localizedStringWithFormat(String(localized: "%lld workspaces"), Int64(workspaceIDs.count))
-        }
-    }
-
-    private func scopeExplanation(_ scope: LocalAPITargetScope) -> String {
-        switch scope {
-        case .allWorkspaces:
-            String(localized: "All workspaces are visible.", comment: "Assistant access all-workspaces scope explanation.")
-        case .exactTarget: AssistantAccessScopeKind.currentTarget.explanation
-        case .persistentPanes: AssistantAccessScopeKind.panes.explanation
-        case .persistentWorkspaces: AssistantAccessScopeKind.workspaces.explanation
+        case .allWorkspaces: String(localized: "All workspaces")
+        case .workspace(let id): workspaces.first { $0.id == id }?.title ?? String(localized: "Closed workspace")
         }
     }
 
     private func helperCommand(_ connection: LocalAPIConnectionGrant) -> String {
         let helper = Bundle.main.bundleURL.appending(path: "Contents/MacOS/awesomux-agent").path
         return
-            "\(helper.shellQuoted) --profile \(accessStore.state.profile.shellQuoted) --credential-handle \(connection.id.uuidString.lowercased()) list_agents"
+            "\(helper.shellQuoted) --profile \(accessStore.state.profile.shellQuoted) --agent \(connection.label.shellQuoted) list_agents"
     }
 
     private func copyHelperCommand(_ connection: LocalAPIConnectionGrant) {
@@ -500,55 +227,25 @@ struct AssistantAccessSettingsSection: View {
         }
     }
 
-    private func save(_ request: ConnectionEditorRequest, scope: LocalAPITargetScope) {
-        isWorking = true
-        editorErrorMessage = nil
-        Task { @MainActor in
-            defer { isWorking = false }
-            do {
-                try await validateEditor(request, scope: scope)
-                if let connectionID = request.connectionID {
-                    try accessStore.updateStatusScope(connectionID: connectionID, statusScope: scope)
-                } else {
-                    _ = try await LocalAPICredentialBroker().register(
-                        in: accessStore,
-                        label: request.label,
-                        statusScope: scope,
-                        validateBeforeActivation: { try await validateEditor(request, scope: scope) }
-                    )
-                }
-                editor = nil
-                errorMessage = nil
-            } catch LocalAPIError.staleTarget {
-                guard editor?.id == request.id else { return }
-                staleEditorScope = scope
-                editorErrorMessage = String(localized: "This pane changed. Close this sheet and open it again to review access.")
-            } catch LocalAPICredentialBrokerError.cleanupFailed {
-                let message = String(
-                    localized:
-                        "The app wasn't added, and awesoMux couldn't remove its unused Keychain key."
-                )
-                if editor?.id == request.id {
-                    editorErrorMessage = message
-                } else {
-                    errorMessage = message
-                }
-            } catch {
-                guard editor?.id == request.id else { return }
-                editorErrorMessage =
-                    accessStore.persistenceFailureMessage
-                    ?? String(localized: "awesoMux couldn't save this app's access.")
+    private func save(_ request: ConnectionEditorRequest) {
+        guard let scope = request.scope else { return }
+        do {
+            if let connectionID = request.connectionID {
+                try accessStore.updateAgentGrant(connectionID: connectionID, level: request.level, scope: scope)
+            } else {
+                try accessStore.registerAgent(name: request.label, level: request.level, scope: scope)
             }
-        }
-    }
-
-    private func validateEditor(_ request: ConnectionEditorRequest, scope: LocalAPITargetScope) async throws {
-        try Task.checkCancellation()
-        guard editor?.id == request.id else { throw CancellationError() }
-        if case .exactTarget(let paneID, let targetVersion) = scope {
-            let currentVersions = try await captureTargetVersions()
-            guard editor?.id == request.id else { throw CancellationError() }
-            guard currentVersions[paneID] == targetVersion else { throw LocalAPIError.staleTarget }
+            editor = nil
+            errorMessage = nil
+        } catch LocalAPIAccessFailure.invalidLabel {
+            editorErrorMessage = String(
+                localized:
+                    "Use up to 80 letters A–Z, numbers, spaces, periods, hyphens, or underscores. Start with a character other than a period."
+            )
+        } catch LocalAPIAccessFailure.duplicateName {
+            editorErrorMessage = String(localized: "An app with this name already has access.")
+        } catch {
+            editorErrorMessage = accessStore.persistenceFailureMessage ?? String(localized: "awesoMux couldn't save this app's access.")
         }
     }
 
@@ -565,17 +262,13 @@ struct AssistantAccessSettingsSection: View {
 
     private func revoke(_ connection: LocalAPIConnectionGrant) {
         revoking = nil
-        isWorking = true
         errorMessage = nil
-        Task { @MainActor in
-            defer { isWorking = false }
-            do {
-                try await LocalAPICredentialBroker().revoke(connectionID: connection.id, in: accessStore)
-            } catch {
-                errorMessage =
-                    accessStore.persistenceFailureMessage
-                    ?? String(localized: "This app no longer has access, but awesoMux couldn't finish removing it.")
-            }
+        do {
+            try accessStore.revoke(connectionID: connection.id)
+        } catch {
+            errorMessage =
+                accessStore.persistenceFailureMessage
+                ?? String(localized: "awesoMux couldn't finish removing this app.")
         }
     }
 }
@@ -585,32 +278,11 @@ private struct AssistantAccessWorkspace: Identifiable {
     let title: String
 }
 
-private struct AssistantAccessPane: Identifiable {
-    let id: UUID
-    let title: String
-    let workspaceTitle: String
-}
-
-private enum AssistantAccessScopeKind: String, CaseIterable, Identifiable {
-    case currentTarget
-    case panes
-    case workspaces
-
-    var id: Self { self }
-
+private extension LocalAPIAccessLevel {
     var title: String {
         switch self {
-        case .currentTarget: String(localized: "This pane")
-        case .panes: String(localized: "Selected panes")
-        case .workspaces: String(localized: "Selected workspaces")
-        }
-    }
-
-    var explanation: String {
-        switch self {
-        case .currentTarget: String(localized: "Access ends if this pane restarts.")
-        case .panes: String(localized: "Keeps access to these panes.")
-        case .workspaces: String(localized: "Includes new panes added to these workspaces.")
+        case .observe: String(localized: "Observe")
+        case .control: String(localized: "Control")
         }
     }
 }
@@ -619,43 +291,26 @@ private struct ConnectionEditorRequest: Identifiable {
     let id = UUID()
     let connectionID: UUID?
     var label: String
-    var scopeKind: AssistantAccessScopeKind
-    var selectedPaneIDs: Set<UUID>
-    var selectedWorkspaceIDs: Set<UUID>
-    var targetVersions: [UUID: UUID]
-    var reviewedExactTarget: AssistantAccessReviewedTarget? = nil
-}
-
-private struct AssistantAccessReviewedTarget {
-    let paneID: UUID
-    let targetVersion: UUID
+    var level: LocalAPIAccessLevel
+    var scope: LocalAPITargetScope?
 }
 
 private struct AssistantConnectionEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ConnectionEditorRequest
     let workspaces: [AssistantAccessWorkspace]
-    let panes: [AssistantAccessPane]
-    let isWorking: Bool
     let errorMessage: String?
-    let staleScope: LocalAPITargetScope?
-    let save: (ConnectionEditorRequest, LocalAPITargetScope) -> Void
+    let save: (ConnectionEditorRequest) -> Void
 
     init(
         request: ConnectionEditorRequest,
         workspaces: [AssistantAccessWorkspace],
-        panes: [AssistantAccessPane],
-        isWorking: Bool,
         errorMessage: String?,
-        staleScope: LocalAPITargetScope?,
-        save: @escaping (ConnectionEditorRequest, LocalAPITargetScope) -> Void
+        save: @escaping (ConnectionEditorRequest) -> Void
     ) {
         _draft = State(initialValue: request)
         self.workspaces = workspaces
-        self.panes = panes
-        self.isWorking = isWorking
         self.errorMessage = errorMessage
-        self.staleScope = staleScope
         self.save = save
     }
 
@@ -667,81 +322,37 @@ private struct AssistantConnectionEditor: View {
 
             if draft.connectionID == nil {
                 TextField(String(localized: "App name"), text: $draft.label)
-                    .accessibilityLabel(String(localized: "App name"))
-                Text(
-                    String(
-                        localized:
-                            "awesoMux saves a key for this app in your Keychain. You never need to see or copy it.",
-                        comment: "Outside app key disclosure."
-                    )
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(draft.label).font(.headline)
             }
 
-            Picker(String(localized: "Can see agent status in"), selection: $draft.scopeKind) {
-                ForEach(AssistantAccessScopeKind.allCases) { kind in
-                    Text(kind.title).tag(kind)
+            Picker(String(localized: "Level"), selection: $draft.level) {
+                ForEach(LocalAPIAccessLevel.allCases, id: \.self) { level in
+                    Text(level.title).tag(level)
                 }
             }
             .pickerStyle(.segmented)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    switch draft.scopeKind {
-                    case .currentTarget:
-                        LabeledContent(String(localized: "Pane")) {
-                            AppDropdownPicker(
-                                title: String(localized: "Pane"), selection: selectedExactPaneID,
-                                options: panes.filter { draft.targetVersions[$0.id] != nil }.map { pane in
-                                    (Optional(pane.id), "\(pane.title) — \(pane.workspaceTitle)")
-                                })
-                        }
-                    case .panes:
-                        ForEach(panes) { pane in
-                            Toggle(
-                                isOn: setBinding(pane.id, in: $draft.selectedPaneIDs)
-                            ) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(pane.title)
-                                    Text(pane.workspaceTitle).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    case .workspaces:
-                        ForEach(workspaces) { workspace in
-                            Toggle(workspace.title, isOn: setBinding(workspace.id, in: $draft.selectedWorkspaceIDs))
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(minHeight: 140, maxHeight: 280)
-
-            Text(draft.scopeKind.explanation)
-            .font(.caption)
+            Text(
+                String(
+                    localized: "Observe lets the agent read transcripts and terminal history in its scope.",
+                    comment: "Explains the Observe level in the agent access editor.")
+            )
             .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
 
-            if let exactTargetExpiryMessage {
-                Label(
-                    exactTargetExpiryMessage,
-                    systemImage: "exclamationmark.triangle.fill"
-                )
-                .font(.caption)
-                .foregroundStyle(Color.aw.peach)
-                .fixedSize(horizontal: false, vertical: true)
+            Picker(String(localized: "Scope"), selection: $draft.scope) {
+                if draft.scope == nil { Text(String(localized: "Choose a workspace")).tag(nil as LocalAPITargetScope?) }
+                ForEach(workspaces) { workspace in
+                    Text(workspace.title).tag(Optional(LocalAPITargetScope.workspace(workspace.id)))
+                }
+                if case .workspace(let id)? = draft.scope, !workspaces.contains(where: { $0.id == id }) {
+                    Text(String(localized: "Closed workspace")).tag(Optional(LocalAPITargetScope.workspace(id)))
+                }
+                Text(String(localized: "All workspaces")).tag(Optional(LocalAPITargetScope.allWorkspaces))
             }
 
             if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(Color.aw.peach)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(String(format: String(localized: "Access change failed: %@"), errorMessage))
+                Text(errorMessage).foregroundStyle(Color.aw.peach)
             }
 
             HStack {
@@ -749,78 +360,14 @@ private struct AssistantConnectionEditor: View {
                 Button(String(localized: "Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(draft.connectionID == nil ? String(localized: "Add App") : String(localized: "Save")) {
-                    save(draft, selectedScope)
+                    save(draft)
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!canSave || isWorking)
+                .disabled(draft.scope == nil || draft.label.isEmpty)
             }
         }
         .padding(24)
-        .frame(width: 520)
-    }
-
-    private var selectedScope: LocalAPITargetScope {
-        switch draft.scopeKind {
-        case .currentTarget:
-            let paneID = draft.selectedPaneIDs.first!
-            let currentTargetVersion = draft.targetVersions[paneID]!
-            return .exactTarget(paneID: paneID, targetVersion: currentTargetVersion)
-        case .panes:
-            return .persistentPanes(draft.selectedPaneIDs.sorted { $0.uuidString < $1.uuidString })
-        case .workspaces:
-            return .persistentWorkspaces(draft.selectedWorkspaceIDs.sorted { $0.uuidString < $1.uuidString })
-        }
-    }
-
-    private var canSave: Bool {
-        let hasSelection: Bool
-        switch draft.scopeKind {
-        case .currentTarget:
-            hasSelection =
-                draft.selectedPaneIDs.count == 1
-                && draft.selectedPaneIDs.first.flatMap { draft.targetVersions[$0] } != nil
-        case .panes:
-            hasSelection = !draft.selectedPaneIDs.isEmpty
-        case .workspaces:
-            hasSelection = !draft.selectedWorkspaceIDs.isEmpty
-        }
-        return hasSelection && selectedScope != staleScope
-            && (draft.connectionID != nil || !draft.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-    }
-
-    private var exactTargetExpiryMessage: String? {
-        guard draft.scopeKind == .currentTarget,
-            let reviewed = draft.reviewedExactTarget,
-            draft.selectedPaneIDs == [reviewed.paneID]
-        else { return nil }
-        guard let currentTargetVersion = draft.targetVersions[reviewed.paneID] else {
-            return String(localized: "Access ended because this pane restarted. Choose a pane to give access again.")
-        }
-        guard currentTargetVersion != reviewed.targetVersion else { return nil }
-        return String(
-            localized:
-                "This pane restarted since access was last saved. Saving gives access to the pane as it is now."
-        )
-    }
-
-    private var selectedExactPaneID: Binding<UUID?> {
-        Binding(
-            get: { draft.selectedPaneIDs.first },
-            set: { draft.selectedPaneIDs = $0.map { [$0] } ?? [] }
-        )
-    }
-
-    private func setBinding(_ id: UUID, in selection: Binding<Set<UUID>>) -> Binding<Bool> {
-        Binding(
-            get: { selection.wrappedValue.contains(id) },
-            set: { selected in
-                if selected {
-                    selection.wrappedValue.insert(id)
-                } else {
-                    selection.wrappedValue.remove(id)
-                }
-            }
-        )
+        .frame(width: 440)
     }
 }
 

@@ -80,8 +80,7 @@ import Testing
         let fingerprint = Data(repeating: 7, count: 32)
         let phone = try #require(access).registerCompanion(
             phoneName: "Phone", certificateFingerprint: fingerprint, transport: .lan, port: 1234)
-        let outside = try #require(access).prepareRegistration(label: "Outside", statusScope: .allWorkspaces)
-        try #require(access).activateRegistration(outside)
+        let outside = try #require(access).registerAgent(name: "Outside", scope: .allWorkspaces)
         try #require(access).setGloballyEnabled(true)
         let directory = root.appendingPathComponent("LocalAPI")
         let file = directory.appendingPathComponent("access.json")
@@ -101,10 +100,10 @@ import Testing
             ).get()
         }
         let outsideRequest = LocalAPIRequest(
-            profile: "development", operation: .connectionStatus, connectionID: outside.connection.id,
-            credential: LocalAPICredential.encode(outside.credential))
-        #expect(try migrated.runtimeAuthority.provider.authorize(outsideRequest).get().connectionID == outside.connection.id)
-        #expect(throws: LocalAPIAccessFailure.persistenceFailed) { try migrated.revoke(connectionID: outside.connection.id) }
+            profile: "development", operation: .connectionStatus, connectionID: outside.id,
+            credential: try LocalAPIAgentToken.load(name: outside.label, supportDirectory: root).credential)
+        #expect(try migrated.runtimeAuthority.provider.authorize(outsideRequest).get().connectionID == outside.id)
+        #expect(throws: LocalAPIAccessFailure.persistenceFailed) { try migrated.revoke(connectionID: outside.id) }
         #expect(throws: LocalAPIError.permissionDenied) {
             try migrated.runtimeAuthority.authorizeCompanion(
                 connectionID: phone.id, certificateFingerprint: fingerprint, operation: .connectionStatus
