@@ -38,9 +38,8 @@ final class GhosttySurfaceTerminalEventState {
         return true
     }
     var sshForegroundObservation: (pane: PaneStoreWriteKey, command: String, sampledAt: TimeInterval)?
-    /// Visible text as of the last `.valueChanged` accessibility post, so the
-    /// sampler only announces once per distinct change instead of once per
-    /// sample tick. See `scheduleAccessibilityValueChangeAnnouncement()`.
+    /// Last visible sample, independent of the agent's active-screen text.
+    var lastAccessibilityScrollbar: SurfaceScrollbar?
     var lastAccessibilityReportedVisibleText: String?
     var hasObservedAgentActivity = false
     var terminalAttentionDrainTask: Task<Void, Never>?
@@ -99,12 +98,5 @@ final class GhosttySurfaceTerminalEventState {
     var terminalTitleThrottleWorkItem: (item: DispatchWorkItem, pane: PaneStoreWriteKey, title: String)?
     var lastTerminalTitleStoreWrite: (pane: PaneStoreWriteKey, at: TimeInterval)?
 
-    /// Debounces the `.valueChanged` VoiceOver notification posted when the
-    /// passive visible-state sampler detects new terminal output. Same
-    /// cancel-then-reschedule `DispatchWorkItem` pattern as
-    /// `accessibilitySelectionChangeWorkItem` on the view, for the same reason:
-    /// a burst of PTY output (a command's stdout, an agent streaming a
-    /// response) should collapse to one announcement once it settles, not
-    /// one per sample tick.
-    var accessibilityValueChangeWorkItem: DispatchWorkItem?
+    var accessibilityOutputWorkItem: DispatchWorkItem?
 }

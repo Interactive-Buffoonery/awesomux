@@ -3,6 +3,13 @@ import AwesoMuxCore
 
 @MainActor
 enum TerminalAccessibilityAnnouncer {
+    static func announceNewTerminalOutput() {
+        post(
+            String(localized: "New terminal output.", comment: "VoiceOver cue after new lines arrive in the focused terminal."),
+            priority: .low
+        )
+    }
+
     /// Shared loading sentence for remote Markdown fetches (OSC, recent-link,
     /// Md→Md, typed path) and the matching spinner accessibility label. Builders
     /// and both post timings (async hop vs immediate) share this one

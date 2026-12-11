@@ -1,6 +1,20 @@
 import Foundation
 
 enum GhosttySurfaceAccessibilityPolicy {
+    /// At the bottom, history growth indicates output. Before the screen fills,
+    /// require a new line appended to the previous text so editing the prompt,
+    /// redrawing a footer, and replacing a progress row stay quiet.
+    static func hasNewOutput(
+        from oldText: String, to newText: String, previous: SurfaceScrollbar, current: SurfaceScrollbar
+    ) -> Bool {
+        guard previous.rowsBelowVisibleStart == 0, current.rowsBelowVisibleStart == 0,
+            previous.length == current.length
+        else { return false }
+        if current.total != previous.total { return current.total > previous.total }
+        return newText.utf8.starts(with: oldText.utf8)
+            && newText.utf8.dropFirst(oldText.utf8.count).contains(10)
+    }
+
     // Each hard line break in the native snapshot is one LF. AX offsets count
     // UTF-16 code units, including offsets within a composed character.
     static func lineIndex(forCharacterIndex index: Int, in content: String) -> Int {

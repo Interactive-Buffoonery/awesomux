@@ -73,6 +73,7 @@ extension GhosttySurfaceNSView {
 
     private func scrollAccessibilityViewport(_ action: String) -> Bool {
         guard performBindingAction(action) else { return false }
+        cancelAccessibilityOutputAnnouncement()
         terminalAccessibilityScreenContentsCache.invalidate()
         return true
     }
@@ -124,11 +125,13 @@ extension GhosttySurfaceNSView {
 
         terminalAccessibilityScreenContentsCache.invalidate()
 
+        cancelAccessibilityOutputAnnouncement()
         accessibilitySelectionChangeWorkItem?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.accessibilitySelectionChangeWorkItem = nil
+                guard self.terminalIsFocused else { return }
                 NSAccessibility.post(element: self, notification: .selectedTextChanged)
             }
         }
@@ -136,55 +139,44 @@ extension GhosttySurfaceNSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(100), execute: workItem)
     }
 
-    /// Debounced VoiceOver `.valueChanged` announcement, driven by the
-    /// passive visible-state sampler (`sampleAgentStateFromVisibleText()`,
-    /// `GhosttySurfaceTerminalEvents.swift`) noticing that the visible
-    /// terminal content changed since the last sample. This is the only
-    /// signal awesoMux has for "new PTY output arrived" — a command
-    /// finishing, an agent streaming a response — without it a VoiceOver
-    /// user has no proactive cue to re-navigate to the terminal.
-    ///
-    /// Caller-side scoping: `sampleAgentStateFromVisibleText()` only calls
-    /// this for the FOCUSED pane (see its `terminalIsFocused` guard) — a
-    /// background pane streaming output must not interrupt VoiceOver
-    /// reading a different, focused pane.
-    ///
-    /// Uses the cancel-then-reschedule `DispatchWorkItem` pattern from
-    /// `scheduleAccessibilitySelectionChangeAnnouncement()` above, but with
-    /// `accessibilityValueChangeDebounceWindow` (900ms) instead of that
-    /// method's 100ms: PTY output can stream continuously for as long as a
-    /// command runs, and 100ms is shorter than the gap between sampler
-    /// ticks, so it wouldn't debounce a sustained stream at all — every
-    /// tick would fire its own notification instead of collapsing into one.
-    /// See `accessibilityValueChangeDebounceWindow`'s doc comment for the
-    /// derivation.
-    @MainActor
-    func scheduleAccessibilityValueChangeAnnouncement() {
-        // Matches scheduleAccessibilitySelectionChangeAnnouncement(): don't
-        // do surface work, or schedule a work item that outlives it, once
-        // the surface is gone.
-        guard surface != nil else {
-            return
-        }
+    func cancelAccessibilityOutputAnnouncement() {
+        terminalEventState.accessibilityOutputWorkItem?.cancel()
+        terminalEventState.accessibilityOutputWorkItem = nil
+    }
 
-        // Invalidate immediately so any accessor calls that land before the
-        // debounced post still see fresh content — same reasoning as the
-        // selection-change path above.
+    private var canAnnounceTerminalOutput: Bool {
+        guard let surface, terminalIsFocused, windowIsVisible, isAccessibilityElement(),
+            scrollbar?.rowsBelowVisibleStart == 0
+        else { return false }
+        return !ghostty_surface_has_selection(surface)
+    }
+
+    /// Changing AXValue makes VoiceOver read the entire terminal again. Keep
+    /// manual reads fresh on every repaint but speak only a short output cue.
+    func accessibilityViewportChanged(to text: String) {
         terminalAccessibilityScreenContentsCache.invalidate()
+        let previous = terminalEventState.lastAccessibilityReportedVisibleText
+        let previousScrollbar = terminalEventState.lastAccessibilityScrollbar
+        terminalEventState.lastAccessibilityReportedVisibleText = text
+        terminalEventState.lastAccessibilityScrollbar = scrollbar
+        guard let previous, let previousScrollbar, let scrollbar,
+            terminalIsFocused,
+            GhosttySurfaceAccessibilityPolicy.hasNewOutput(
+                from: previous, to: text, previous: previousScrollbar, current: scrollbar
+            ), canAnnounceTerminalOutput
+        else { return }
 
-        terminalEventState.accessibilityValueChangeWorkItem?.cancel()
+        cancelAccessibilityOutputAnnouncement()
         let workItem = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.terminalEventState.accessibilityValueChangeWorkItem = nil
-                NSAccessibility.post(element: self, notification: .valueChanged)
+                self.terminalEventState.accessibilityOutputWorkItem = nil
+                guard self.canAnnounceTerminalOutput else { return }
+                TerminalAccessibilityAnnouncer.announceNewTerminalOutput()
             }
         }
-        terminalEventState.accessibilityValueChangeWorkItem = workItem
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + Self.accessibilityValueChangeDebounceWindow,
-            execute: workItem
-        )
+        terminalEventState.accessibilityOutputWorkItem = workItem
+        // Longer than a sampler step (500 ms) plus one runtime tick (250 ms).
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(900), execute: workItem)
     }
-
 }
