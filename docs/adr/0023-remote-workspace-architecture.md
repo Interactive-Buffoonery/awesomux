@@ -213,10 +213,7 @@ generic shell/agent completion pipeline that an in-band report would trigger on
 its way through.
 
 Exit code 0 closes the pane. Everything else — ssh's own 255, the discovery
-script's 127, and a missing file — latches the disconnected overlay. Telling
-those failures apart *from each other* in the overlay copy is
-[#275](https://github.com/Interactive-Buffoonery/awesomux/issues/275) and is
-not done here; this makes the signal available, nothing consumes it yet.
+script's 127, and a missing file — latches the disconnected overlay.
 
 Accepted cost: a snapshot containing a `.remoteZmx` pane does not decode on a
 pre-#214 build, and a snapshot fails to restore as a whole rather than per

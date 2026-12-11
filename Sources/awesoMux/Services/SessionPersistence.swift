@@ -871,6 +871,10 @@ enum SessionPersistence {
     /// real write. Joins the recovery-archive family — same directory, same
     /// owner-only mode, same ten-file retention cap.
     ///
+    /// A later successful quit adds no archive, so the newest one can be older
+    /// than `session-state.json`: compare timestamps before recovering one by
+    /// hand, and copy it rather than rename it.
+    ///
     /// Ceiling: when `.snapshotTooLarge` came from this store the same cap
     /// blocks the archive too, and on `.writeFailed` it is often targeting the
     /// filesystem that just refused a write. Not always, though — on the

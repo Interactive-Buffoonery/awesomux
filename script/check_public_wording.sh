@@ -19,12 +19,19 @@ PUBLIC_SURFACE_PATHS=(
     Sources
     Tests
     AGENTS.md
-    CONTEXT.md
     CONTRIBUTING.md
     README.md
     .github/pull_request_template.md
-    docs/contributing-ai-research.md
 )
+
+# grep's `|| true` below would swallow a "No such file" for a deleted path, so
+# the list would go stale silently.
+for path in "${PUBLIC_SURFACE_PATHS[@]}"; do
+    if [[ ! -e "$path" ]]; then
+        echo "check_public_wording: listed path '$path' does not exist; update PUBLIC_SURFACE_PATHS." >&2
+        exit 1
+    fi
+done
 
 # -w so short names only match as whole words, not inside identifiers.
 matches="$(grep -RInwE \

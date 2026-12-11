@@ -323,6 +323,8 @@ GHOSTTY_BUILD_DIR="$(python3 "$ROOT_DIR/script/prepare_ghostty_source.py" --dest
 GHOSTTY_EXTENSION_FINGERPRINT="$(python3 "$ROOT_DIR/script/prepare_ghostty_source.py" --fingerprint)"
 cd "$GHOSTTY_BUILD_DIR"
 
+# This wipes in-place diagnostic patches to fetched Zig dependencies under the
+# project-local global cache; skip clearing it for the one run that tests a patch.
 rm -rf "$AWESOMUX_INSTALL_DIR" "$AWESOMUX_ZIG_CACHE_DIR" "$AWESOMUX_ZIG_GLOBAL_CACHE_DIR"
 
 echo "Building Ghostty from vendor/ghostty (Zig optimize=$AWESOMUX_GHOSTTY_OPTIMIZE)."

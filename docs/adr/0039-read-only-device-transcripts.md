@@ -152,21 +152,3 @@ read.
 Future validation must cover every provider's limits, stale identities, revoke
 during response, session switches and malicious rendered text. This docs-only
 record does not claim those device paths exist or have passed tests.
-
-## Open questions for Sarah
-
-Answered by Sarah on 2026-10-20; accepted with the consent change in question 2.
-
-1. Ship bounded read-only text first, deferring bubbles/tool cards and paging?
-   **Decision:** yes.
-2. Require both a device transcript switch and Mac-approved exact-target consent,
-   renewed after a target or app restart, rather than a workspace-wide grant?
-   **Decision:** no. Consent is a workspace-wide grant: the default-off
-   per-device transcript power plus Mac approval for Mac-selected workspaces.
-   Exact target resolution and the per-read identity and process rechecks stay
-   as safety checks but do not require fresh consent per target. Moving a pane
-   out of the granted workspace ends access. App restart does not require
-   re-approval; the grant persists with the pairing until revoked.
-3. Keep transcripts memory-only and clear them on lock/background/disconnect in
-   v1, with no offline transcript cache?
-   **Decision:** yes.

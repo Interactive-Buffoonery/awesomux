@@ -116,6 +116,8 @@ extension ProcessAgentPluginRunner {
             )
         }
 
+        // `plugin list --json` may still report a disabled plugin as "installed";
+        // it is the only non-interactive status source, so installed reads as enabled.
         switch entry.status?.lowercased() {
         case "disabled":
             return AgentPluginStatusReport(status: .disabled)

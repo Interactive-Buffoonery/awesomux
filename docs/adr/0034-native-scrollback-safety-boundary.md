@@ -1,6 +1,6 @@
 # 0034 — Bound Show Scrollback inside the native read
 
-- **Status:** Proposed
+- **Status:** Accepted (ships as `awesomux_surface_read_scrollback` and `awesomux_surface_read_recent_scrollback`)
 - **Date:** 2026-09-04
 - **Issue:** [#227](https://github.com/Interactive-Buffoonery/awesomux/issues/227)
 - **PR:** [#531](https://github.com/Interactive-Buffoonery/awesomux/pull/531)
@@ -55,5 +55,3 @@ a single oversized row still rejects. The same row/cell/page limits, renderer
 mutex, off-main worker and deferred native ownership apply. The sheet reports
 omitted older output explicitly; its Copy action copies only the exact shown
 terminal text. This is a transient snapshot, not a document or a saved history.
-Native responsiveness and accessibility require the focused
-[verification recipe](../verification/recent-scrollback.md).

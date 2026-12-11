@@ -38,8 +38,8 @@ resets on close/dismiss so a fresh summon re-anchors. Each mode remembers its
 size per display bucket via `TerminalPanelSizeStore`.
 
 ADR-0030 remains authoritative for the Escape policy; it is now enforced by
-`TerminalPanelMode.interceptsBareEscape` (companion `false`, floating `true`)
-and guarded by `TerminalPanelModeTests`.
+`TerminalPanelMode.interceptsBareEscape` (companion `false`, floating `true`).
+This rule is unenforced by tests.
 
 ## Consequences
 

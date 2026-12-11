@@ -15,8 +15,8 @@ extension ProcessAgentPluginRunner {
         let executable = resolvedExecutable(provider: .codex, setup: setup)
         let home = codexHome(setup: setup)
 
-        // A configured-but-missing home means nothing is installed there
-        // (contract §2.1): map to repair, not an error. An unset home resolves to
+        // A configured-but-missing home means nothing is installed there:
+        // map to repair, not an error. An unset home resolves to
         // ~/.codex, which we do not require to pre-exist. The guidance points at
         // the CODEX_HOME field, not Repair: Repair re-reads the same configured
         // home and re-hits this guard, so the escape is to fix the path, not retry.
@@ -29,9 +29,9 @@ extension ProcessAgentPluginRunner {
 
         // `allow_managed_hooks_only` makes Codex ignore every user/project/session
         // hook — ours included — so the environment cannot host our hook at all
-        // (contract §2.3/§2.5 → Unsupported). Check before probing: it short-
-        // circuits a pointless app-server spawn, and a healthy-looking hook would
-        // still never run under the policy.
+        // (→ Unsupported). Check before probing: it short-circuits a pointless
+        // app-server spawn, and a healthy-looking hook would still never run
+        // under the policy.
         if codexManagedHooksOnly(home: home) {
             return AgentPluginStatusReport(
                 status: .unsupported(
@@ -76,7 +76,7 @@ extension ProcessAgentPluginRunner {
     }
 
     /// Best-effort read of the documented `allow_managed_hooks_only` flag in the
-    /// user-scope `requirements.toml` under CODEX_HOME (contract §2.3). A missing
+    /// user-scope `requirements.toml` under CODEX_HOME. A missing
     /// file means the policy is off; project/session-scoped requirements are out
     /// of reach here. A naive line scan, not a TOML parse — one boolean flag does
     /// not justify a parser dependency.
@@ -122,8 +122,8 @@ extension ProcessAgentPluginRunner {
             // With a recorded install but no matching hook, the install drifted or
             // was removed out-of-band: repair (or remove) it rather than report
             // not-installed, which hides Remove and traps the user on Install-only
-            // (contract §2.5: pluginId configured but no matching hook → Needs
-            // repair). Without a record, nothing was ever installed here.
+            // (pluginId configured but no matching hook → Needs repair).
+            // Without a record, nothing was ever installed here.
             return AgentPluginStatusReport(
                 status: hasInstallRecord
                     ? .needsRepair("awesoMux's Codex hook was installed but Codex reports no matching hook; repair or remove it")
@@ -133,8 +133,7 @@ extension ProcessAgentPluginRunner {
         }
 
         if matchingHooks.allSatisfy({ !$0.enabled }) {
-            // User disabled it; respect that (contract §2.5). Offer enable, never
-            // auto-flip.
+            // User disabled it; respect that. Offer enable, never auto-flip.
             return AgentPluginStatusReport(status: .disabled)
         }
 

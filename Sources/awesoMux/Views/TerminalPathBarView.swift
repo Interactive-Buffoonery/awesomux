@@ -428,6 +428,8 @@ struct TerminalPathBarView: View {
         model.gitStatus = status
     }
 
+    // The watcher retries an absent HEAD for ~200 ms; a longer absence recovers only
+    // through an existing title/focus/cwd resolve, with no periodic polling.
     @MainActor
     private func watchHead(url: URL, session: TerminalSession) async {
         let events = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))

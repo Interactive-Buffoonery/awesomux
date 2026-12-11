@@ -11,7 +11,7 @@ import Foundation
 /// descendants are not signaled.
 ///
 /// The environment is built explicitly from a minimal base plus the caller's
-/// keys (contract §3): a bundled `.app` inherits launchd's stripped `PATH`, so a
+/// keys: a bundled `.app` inherits launchd's stripped `PATH`, so a
 /// trusted default `PATH` is seeded when the caller did not pin one, letting the
 /// Claude Node CLI resolve its own sub-tools. Nothing else from the host
 /// environment leaks in.
@@ -250,7 +250,7 @@ struct ProcessCommandRunner: CommandRunner {
             // Without this check a cancelled run would hand back a CommandResult whose
             // signal-derived non-zero exit is indistinguishable from a present binary
             // that ran and failed — collapsing two of the three failure channels the
-            // contract (§3) keeps separate. Cancellation must throw, not return.
+            // ADR-0012 keeps separate. Cancellation must throw, not return.
             try Task.checkCancellation()
 
             if timeoutState.didTimeOut {
@@ -279,7 +279,7 @@ struct ProcessCommandRunner: CommandRunner {
     }
 
     /// A minimal base environment plus the caller's keys. `PATH` is always
-    /// present (contract §3) so the spawned CLI can resolve its own sub-tools; the
+    /// present so the spawned CLI can resolve its own sub-tools; the
     /// caller's explicit keys (e.g. `CODEX_HOME`, an overriding `PATH`) win.
     private func resolvedEnvironment(_ callerEnv: [String: String]) -> [String: String] {
         var environment: [String: String] = ["PATH": defaultPath]
@@ -289,7 +289,7 @@ struct ProcessCommandRunner: CommandRunner {
         return environment
     }
 
-    /// Resolve CLI-absent up front: a missing or non-executable target is the §3
+    /// Resolve CLI-absent up front: a missing or non-executable target is the
     /// "Unsupported" signal, kept on a different channel from a binary that
     /// spawns and exits non-zero. Checking here also keeps the pipe-drain tasks
     /// from ever blocking on a child that never started.

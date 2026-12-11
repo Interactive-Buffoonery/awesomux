@@ -20,6 +20,7 @@ The **canonical build description** for the app is **`Package.swift`**. There is
 - **CI simplicity** — GitHub Actions can invoke SwiftPM and shell scripts without resolving an `.xcodeproj` UUID graph.
 - **Onboarding** — new contributors must understand the script stage path for a runnable `.app`, not only ⌘B in Xcode. [`AGENTS.md`](../../AGENTS.md) documents `./script/build_and_run.sh` as the primary dev loop.
 - **Future** — if we later need Xcode-only capabilities (e.g. a complex App Extensions story), we can add a **thin** workspace that references the same SwiftPM package without moving build truth out of the manifest—or we supersede this ADR if we deliberately migrate to a project-first model.
+- `script/check_agent_policy.sh` enforces this (rule `swiftpm-only`).
 
 ## Alternatives considered
 

@@ -4,8 +4,8 @@ import Foundation
 
 /// Outcome of a process that spawned and exited.
 ///
-/// A non-zero `exitCode` is a *returned* result, not a thrown error. Per the
-/// install contract (§3) a present binary that runs and exits non-zero is an
+/// A non-zero `exitCode` is a *returned* result, not a thrown error. Per
+/// ADR-0012 a present binary that runs and exits non-zero is an
 /// operation failure whose `stderr` the caller surfaces verbatim — categorically
 /// different from the binary being absent, which surfaces as
 /// `CommandRunnerError.executableNotFound`. Keeping the two on different channels
@@ -27,7 +27,7 @@ struct CommandResult: Equatable, Sendable {
 /// No shell is involved at any conforming layer: the executable is exec'd
 /// directly, so arguments carry no quoting or injection surface. `env` is the
 /// set of caller-supplied keys (always `PATH` for Claude, `CODEX_HOME` for
-/// Codex, per contract §3); a conforming runner is free to seed a minimal base
+/// Codex); a conforming runner is free to seed a minimal base
 /// environment but must not inherit the full process environment implicitly.
 protocol CommandRunner: Sendable {
     func run(
@@ -42,7 +42,7 @@ protocol CommandRunner: Sendable {
 
 /// Failure modes that are *not* a clean spawn-and-exit.
 ///
-/// The contract (§3) requires these to stay distinguishable from a non-zero exit
+/// ADR-0012 requires these to stay distinguishable from a non-zero exit
 /// (which is a `CommandResult`, never an error): a missing binary is the
 /// CLI-absent signal that maps to `Unsupported`, and must not be confused with a
 /// present binary that spawned but exited non-zero.

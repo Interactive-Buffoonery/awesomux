@@ -191,23 +191,3 @@ or conflicting information is never reported as idle.
 The helper finds session processes through the `AWESOMUX_BRIDGE_SESSION`
 environment variable. If Linux blocks access to a process environment, the
 helper ignores that process instead of assigning it to the wrong session.
-
-## Build from source
-
-Run:
-
-```sh
-./script/build_linux_helper.sh
-```
-
-The script builds both Linux architectures with the Swift Static Linux SDK. It
-needs the swift.org toolchain that matches `.swift-version` - the Xcode
-toolchain can't use this SDK. The binaries and checksum files are written to
-`dist/linux-helper/`.
-
-## CI and releases
-
-`.github/workflows/linux-helper.yml` runs the Linux tests, builds both static
-binaries, and tests file handoff through a real SSH server. Tagged releases
-include both binaries and their checksum files. Nightly releases only include
-the macOS app.

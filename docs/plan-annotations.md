@@ -205,18 +205,6 @@ writer refuses a payload whose escaping expands past the cap, and an oversized m
 fails to parse and stays an inert comment, so a runaway writer can't buy an unbounded
 layout or screen-reader read with one line.
 
-## Rendering rules
-
-- Marker text never reaches rendered runs — same invariant as INT-562: joined run text
-  contains no `<mark>`, `</mark>`, or `<!-- … -->` markup.
-- Span-anchored annotations render as the existing highlight-plus-badge affordance,
-  keyed by string id instead of integer.
-- The single whole-document note renders in pane chrome, not as an inline artifact.
-- Thread notes belong to span annotations and render with their inline annotation UI.
-- Resolved span annotations render visually de-emphasized; a filter control hides their
-  in-document highlights and pills. The document note remains available from pane chrome
-  when resolved so it can be reopened or deleted.
-
 ## Migration from `USER COMMENT`
 
 - `<mark>…</mark><!-- USER COMMENT N: note -->` continues to parse forever, surfacing
@@ -230,24 +218,6 @@ layout or screen-reader read with one line.
   (`nextCommentNumber`) stops being used for inserts.
 - The agent-facing nudge text (`NudgeComposer`) must describe both conventions during
   the transition, and must tell agents about soft resolve (`status=resolved`).
-
-## Write safety
-
-awesoMux reads through the bounded secure-file path and binds the render to its resolved
-URL, device/inode identity, and exact bytes. Save renders the marker-local change without
-merging content, then coordinates the replacement with participating file writers.
-Inside coordination it revalidates that render-time identity and performs one final
-bounded byte comparison before an atomic, metadata-preserving replacement. Any source,
-alias-target, or resolved-file change observed before that replacement refuses the write.
-If that final read finds the file has crossed the document size cap, the pane reloads to
-the retained-render banner and parks the open editor in its copy-only recovery state.
-
-This is not a universal filesystem compare-and-swap. `NSFileCoordinator` serializes
-writers that participate in coordination, but an unrelated process can ignore it and
-race after awesoMux's final comparison. On an observed conflict, the pane reloads and
-keeps the draft. Existing annotation and reply drafts retry against the same stable id
-only when that annotation itself is unchanged after reload. A new text selection cannot
-be remapped safely, so the pane asks the user to copy the draft and select the text again.
 
 ## Privacy boundary
 

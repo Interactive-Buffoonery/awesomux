@@ -56,30 +56,13 @@ Before opening a pull request:
 - Link any issues or prior discussion when one exists.
 - Include screenshots or a short video for visible UI changes.
 - List the commands or manual checks you actually ran.
+- For non-docs changes, run `./script/preflight.sh`, then the
+  [`merge-risk`](.agents/skills/merge-risk/SKILL.md) skill, and add its one-line
+  result to the pull request's Notes. Docs-only changes can use `git diff --check`.
 
 Large features or changes that affect product direction should start with
 discussion before code. A draft pull request is fine for showing work in
 progress, but it should still explain the intended shape and what feedback you
 need.
-
-## Local validation
-
-For app changes, the normal local gate is:
-
-```sh
-./script/preflight.sh
-```
-
-In a headless session, run `./script/preflight.sh --checks-only` for all guards
-and tests. It omits only the final staged-app build, signing, and launch
-verification, so the full native gate remains pending until
-`./script/preflight.sh` can run.
-
-If you work with a coding agent, run the
-[`merge-risk`](.agents/skills/merge-risk/SKILL.md) skill after preflight and add
-its one-line result to the pull request's Notes. This is optional.
-
-For docs-only changes, a lighter check such as `git diff --check` is usually
-enough.
 
 Any other questions? Reach out to [contact@interactivebuffoonery.com](mailto:contact@interactivebuffoonery.com) or open a GitHub issue.

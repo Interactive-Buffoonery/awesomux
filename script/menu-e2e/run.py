@@ -99,7 +99,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True,
                         help='new artifact directory, outside the checkout')
     choice = parser.add_mutually_exclusive_group(required=True)
-    choice.add_argument('--baseline', type=Path, help='reviewed observed baseline.json')
+    choice.add_argument('--baseline', type=Path, help='baseline.json from --capture, reviewed against the source and visible menu, '
+                        'captured on the same macOS version and language')
     choice.add_argument('--capture', action='store_true', help='capture only; no regression verdict')
     args = parser.parse_args()
     output = args.output.resolve()

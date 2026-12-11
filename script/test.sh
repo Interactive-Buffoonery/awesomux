@@ -37,9 +37,11 @@ announcement_pattern='awesoMuxTests\.(RemoteMarkdownTypedPathOpenTests|RemoteMar
 #   adapter  AwesoMuxAgentHookSupportTests AwesoMuxBridgeHelperSupportTests
 #   system   awesoMuxTests
 # AwesoMuxBridgeProtocolTests is not in those three prefixes; it still runs
-# under nontiming/all and Linux `swift test`. Keep docs/testing.md in sync.
+# under nontiming/all and Linux `swift test`.
 # timing/sidebar/announcement are named-suite shards; emptying a named pattern
 # without updating this file fails check_swift_test_report.py (zero tests).
+# unit/adapter/system skip that report gate, so an empty filter there can
+# still exit 0.
 
 group="${1:-}"
 if [[ -z "$group" ]]; then

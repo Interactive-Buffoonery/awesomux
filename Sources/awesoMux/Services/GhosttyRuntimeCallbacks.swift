@@ -505,6 +505,8 @@ extension GhosttyRuntime {
             punycodeHost: punycodeHost,
             includeHostLines: hostComparison == nil
         )
+        // The scroll area shows the full URL with no display length cap; that
+        // cap's removal must never drop the `sanitizedForAlertBody` anti-spoofing scrub.
         let accessoryView = NSHostingView(
             rootView: ConsentScrollView(maximumHeight: 280) {
                 VStack(alignment: .leading, spacing: 12) {

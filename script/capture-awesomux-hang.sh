@@ -10,7 +10,7 @@ SAMPLE_SECONDS="${AWESOMUX_HANG_SAMPLE_SECONDS:-8}"
 SAMPLE_INTERVAL_MS="${AWESOMUX_HANG_SAMPLE_INTERVAL_MS:-2}"
 LOG_WINDOW="${AWESOMUX_HANG_LOG_WINDOW:-10m}"
 CAPTURE_VMMAP=1
-ARTIFACT_ROOT="${AWESOMUX_HANG_CAPTURE_DIR:-$ROOT_DIR/docs/debugging/perf-traces/hang-captures}"
+ARTIFACT_ROOT="${AWESOMUX_HANG_CAPTURE_DIR:-$ROOT_DIR/.build/hang-captures}"
 
 cd "$ROOT_DIR"
 
@@ -27,7 +27,7 @@ Options:
   --duration SECONDS     sample(1) duration. Default: 8.
   --interval-ms MS       sample(1) interval. Default: 2.
   --log-window WINDOW    log show window. Default: 10m.
-  --root DIR             Artifact root. Default: docs/debugging/perf-traces/hang-captures.
+  --root DIR             Artifact root. Default: .build/hang-captures.
   --no-vmmap             Skip vmmap summary capture.
   --help, -h             Show this help.
 

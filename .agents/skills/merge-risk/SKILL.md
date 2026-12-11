@@ -38,8 +38,8 @@ Harnesses are under `script/`.
 | `release.yml`, `build_release.sh`, `UpdateController`, entitlements, keys, workflows | Installs stop updating | Dispatch to a draft; ADR-0019 checks | Key loss needs a manual reinstall |
 | Menus, shortcuts, focus, confirmations, accessibility | Lost command, input in the wrong pane, or unsafe close | `menu-e2e/run.py`, `terminal-lifecycle-e2e/run.py`, a native check; screenshots do not prove input routing or speech | Nothing |
 
-[`docs/ci.md`](../../../docs/ci.md) lists the other harnesses. A harness that
-cannot run here counts as not proved.
+Other harnesses live under `script/*-e2e/`. A harness that cannot run here
+counts as not proved.
 
 ## Judge
 

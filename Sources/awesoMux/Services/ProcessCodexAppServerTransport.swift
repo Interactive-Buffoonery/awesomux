@@ -6,8 +6,8 @@ import Foundation
 
 /// Real `CodexAppServerTransport`: spawns `codex app-server` and frames JSON-RPC
 /// over its stdio as newline-delimited JSON. `CODEX_HOME` is threaded into the
-/// child so the session sees the same config home every other Codex call targets
-/// (contract §2.1). Owns the process lifetime: closed explicitly or on `deinit`.
+/// child so the session sees the same config home every other Codex call targets.
+/// Owns the process lifetime: closed explicitly or on `deinit`.
 final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked Sendable {
     private let process: CodexAppServerProcess
     private let inputPipe = Pipe() // our writes → child stdin

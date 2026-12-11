@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - HookEntry
 
-/// One discovered hook as reported by the Codex app-server `hooks/list` RPC
-/// (contract §2.4). Decodes the subset of the wire `HookMetadata` object the
+/// One discovered hook as reported by the Codex app-server `hooks/list` RPC.
+/// Decodes the subset of the wire `HookMetadata` object the
 /// installer needs to match awesoMux's hook by `pluginId` and read its trust
 /// state. `command` is optional so older app-server output still decodes; it is
 /// used only as a compatibility fallback when `pluginId` is absent. `warnings`

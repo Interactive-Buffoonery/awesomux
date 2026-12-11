@@ -123,6 +123,8 @@ public enum AgentHookEventMapper {
     }
 
     private static func claudeCodeNotificationMapping(notificationType: String?) -> EventMapping {
+        // Best-effort only: Claude Code does not always set `notification_type` on
+        // permission notifications, so the `PermissionRequest` hook is the load-bearing signal.
         switch notificationType {
         case "permission_prompt":
             EventMapping(attentionReason: .permissionPrompt, phase: .notification)

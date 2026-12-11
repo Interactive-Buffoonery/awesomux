@@ -1,83 +1,60 @@
 # Agent instructions — awesoMux
 
-Shared rules for AI agents.
-awesoMux is a SwiftPM macOS 15+ terminal built on libghostty, with a native
-single-window sidebar/session shell.
+SwiftPM macOS 15+ terminal on libghostty.
+Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
-## Context
+## Where to look
 
-Read the docs relevant to your change:
-
-- [CONTEXT.md](CONTEXT.md), [architecture](docs/architecture.md), and [ADRs](docs/adr/).
-- [README](README.md), [contributing](CONTRIBUTING.md), and [CI](docs/ci.md).
-- [Ghostty integration](docs/ghostty-integration.md), [pane automation](docs/amx-automation.md),
-  [signing](docs/adr/0019-macos-distribution-signing-and-sandbox-posture.md),
-  [targets](Package.swift), and [UI tokens](Sources/DesignSystem/), as applicable.
-
-Use [read-awesomux-plan](.agents/skills/read-awesomux-plan/SKILL.md) only when
-asked or when it clearly helps; reconcile it with current code, ADRs, and GitHub.
+- Ghostty build/pin/patches: [ghostty-integration](docs/ghostty-integration.md).
+  `amx` automation: [amx-automation](docs/amx-automation.md). Agent hooks and
+  `AWESOMUX_*` env: [agent-runtime-side-channel](docs/agent-runtime-side-channel.md).
+- Client contracts: [local-agent-api](docs/local-agent-api.md),
+  [companion-pairing-protocol](docs/companion-pairing-protocol.md),
+  [plan-annotations](docs/plan-annotations.md).
+- [ci](docs/ci.md), [releasing](docs/releasing.md), [toolchain](docs/toolchain.md),
+  [testing](docs/testing.md) (test naming, folders, serialization).
+- Commands and shortcuts: `KeyboardShortcutCatalog` + menus/palette, never
+  Ghostty app actions (ADR-0020). UI tokens: `Sources/DesignSystem/`.
+- Private plans: [read-awesomux-plan](.agents/skills/read-awesomux-plan/SKILL.md), only when asked.
 
 ## Guardrails
 
-- Preserve unrelated changes. Do not push to `main` without explicit approval.
-- Get direct human approval of the action and content before publishing issues,
-  pushing commits, opening PRs, or posting comments/replies. During review,
-  report approval violations only with affirmative evidence. Missing public
-  approval notes are not evidence; never require private approval records in PRs.
-- External contributors need issue assignment or an ownership handoff before
-  pushing/updating its PR; maintainers `serabi` and `edequalsawesome` are exempt.
-- GitHub and synced Linear issues are public. Synced issue keys are fine;
-  private notes, links, credentials, and unpublished tracker content are not.
-  Draft roadmap issues for review; preserve labels and get approval before
-  restructuring synced issues. Linear workspace: `interactive-buffoonery`, team `INT`.
-- Use neutral public review wording; omit internal reviewer personas.
-- Never copy or read GPL-3.0 source for implementation references. Use public
-  product docs instead. Ghostty, Ghostling, and zmx are MIT; attribute copied patterns.
-- `vendor/ghostty` and `vendor/zmx` are pinned submodules. Keep local work out;
-  change pins only when explicitly requested. After pulling, reconcile unexpected
-  submodule changes with `git submodule update --init --recursive`; preserve local edits.
-- App/window/workspace commands belong to awesoMux menus, palette, and
-  `KeyboardShortcutCatalog`, not Ghostty app-action bindings ([ADR-0020](docs/adr/0020-ghostty-app-actions-are-not-an-awesomux-command-surface.md)).
-- Local builds are ad-hoc signed. Follow ADR-0019 for distribution; add entitlements
-  only with evidence from a failing signed release build.
-
-### Fork PR reviews
-
-- Before reviewing a fork PR, check `command -v kodus` and ask once for any
-  missing tools. Rebase once, right before the final preflight.
-- Run fork code only in a disposable environment with no access to reviewer
-  credentials. This includes builds, tests, scripts such as preflight, and
-  executables built from the fork. If that environment is unavailable, report
-  the execution checks as pending.
+- Do not push to `main`. Get direct human approval of action and content before
+  publishing issues, pushing, opening PRs, or posting comments. In review, report
+  approval violations only with affirmative evidence.
+- External contributors need issue assignment or a handoff before updating a PR;
+  maintainers `serabi` and `edequalsawesome` are exempt.
+- GitHub and synced Linear issues (workspace `interactive-buffoonery`, team `INT`)
+  are public: no private notes, links, or credentials. Draft roadmap issues for
+  review; get approval before restructuring synced issues. Neutral review wording.
+- Never read or copy GPL-3.0 source. Ghostty, Ghostling and zmx are MIT; attribute.
+- `vendor/ghostty` and `vendor/zmx` are pinned submodules: no local work, pin
+  changes only on request; after pulling run `git submodule update --init --recursive`.
+- Fork PRs: check `command -v kodus` first; run fork code (builds, tests,
+  preflight) only in a disposable environment without reviewer credentials,
+  else report those checks as pending. Rebase once, before the final preflight.
 
 ## Changes
 
-- Keep changes narrow; avoid compatibility shims for nonexistent code paths.
-- Format only changed Swift files: `./script/format.sh path/to/File.swift`.
-  Inspect the diff; `./script/format.sh --lint` is non-mutating.
-- Use literal-as-key `String(localized:)`, never keyed `defaultValue:` calls.
-  Use `Localizable.stringsdict` for plurals ([ADR-0014](docs/adr/0014-literal-as-key-localized-strings.md)).
-- Comments explain non-obvious reasons. Commits use Conventional Commits,
-  imperative lowercase subjects, no trailing period, and at most 72 characters.
+- Narrow changes, no shims for nonexistent paths. Format only changed Swift
+  files: `./script/format.sh path/to/File.swift`.
+- UI copy: literal-as-key `String(localized: "Text")`; counts via `LocalizedPluralStrings`.
+- Comments explain non-obvious reasons. Conventional Commits, imperative
+  lowercase, no period, ≤72 chars.
+- Plans, reports and screenshots go in the issue or PR body, never git.
+  `./script/check_agent_policy.sh` enforces that and the ADR rules.
 
 ## Verification and PRs
 
-- Prefer E2E verification with a repeatable artifact. Do not grow the unit suite
-  or write unit tests after production code. If isolation testing is necessary,
-  document failure modes and write Swift Testing tests first. Preserve existing
-  tests unless changing them or performing a focused cull.
-- Choose proportional checks and report actual results. Keep E2E, automated
-  tests, preflight, native UI, and accessibility evidence separate.
-- Use repository scripts for Ghostty/Zig setup. Never bypass commit or PR hooks.
-- `./script/build_and_run.sh` builds/runs the app; `./script/test.sh all` runs
-  zmx and existing Swift tests. A filter that matches 0 tests is a failure.
-- Rerun one failing test with `./script/swift-test.sh --filter <Suite>/<test>`.
-  Commit once it passes, not once per attempt.
-- Give each `script/terminal-lifecycle-e2e` run a fresh profile. Leave that
-  profile to the harness while the run is active. Use a separate profile for
-  manual UI checks.
-- Before a non-docs PR, run `./script/preflight.sh` directly and preserve its exit
-  status. Docs-only changes can use `git diff --check`.
-- After preflight, run [merge-risk](.agents/skills/merge-risk/SKILL.md) and add its
-  one-line result under Notes in the PR.
-- Link the issue and fill in the [PR template](.github/pull_request_template.md).
+- Prefer E2E evidence with a repeatable artifact. `Tests/unit-test-budget.txt`
+  caps the unit suite (rule `unit-suite-budget`). Add an isolation test only when
+  E2E cannot reach the failure: name the failure mode in the PR and write the
+  Swift Testing test before the production code. Report E2E, tests, preflight,
+  native UI and accessibility results separately.
+- `./script/build_and_run.sh` runs the app; `./script/test.sh all` runs tests;
+  `./script/swift-test.sh --filter <Suite>/<test>` reruns one (fails on 0 matches).
+- Each `script/terminal-lifecycle-e2e` run gets a fresh profile it owns.
+- Non-docs PRs: `./script/preflight.sh` (keep its exit status), then
+  [merge-risk](.agents/skills/merge-risk/SKILL.md) under Notes, and the
+  [PR template](.github/pull_request_template.md) with the linked issue.
+  Never bypass hooks.

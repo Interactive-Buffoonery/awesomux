@@ -3,6 +3,8 @@ import Foundation
 
 /// Best-effort identity from the input/footer region of the active screen.
 /// The caller must prove an unmanaged SSH foreground and exclude hook identity.
+/// Text inference does not establish a provider session identity or permission
+/// to send prompts.
 public enum UnmanagedSSHAgentIdentity {
     public static func detectedKind(inActiveText text: String) -> AgentKind? {
         let lines = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)

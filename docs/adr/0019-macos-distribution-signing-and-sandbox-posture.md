@@ -147,6 +147,9 @@ Because entitlements widen the signed process's capabilities, release failures
 should be debugged before granting exceptions. This keeps Hardened Runtime useful
 instead of turning the entitlement file into a copied allowlist.
 
+`script/check_agent_policy.sh` rejects tracked entitlement files (rule
+`swiftpm-only`).
+
 ## References
 
 - [Apple: Hardened Runtime](https://developer.apple.com/documentation/security/hardened-runtime)

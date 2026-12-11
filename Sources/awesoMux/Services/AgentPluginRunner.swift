@@ -7,8 +7,7 @@ import os
 /// Orchestrates install/status/enable/disable/uninstall for the CLI-driven agent
 /// providers (Claude Code, Codex), composing the INT-519 primitives —
 /// `CommandRunner`, the Codex app-server client, and `AgentPluginTemplateRenderer`
-/// — into the operations the settings cards drive. See ADR-0012 and the
-/// agent-status-plugin-install-contract.
+/// — into the operations the settings cards drive. See ADR-0012.
 ///
 /// The consent boundary (decision 1) lives here: `status(provider:setup:)` runs
 /// only read-only probes (`claude plugin list --json`, Codex `hooks/list`,
@@ -554,7 +553,7 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
 
     /// A single argv-mutation step: whether it changed provider state, so a later
     /// failure can be reported as repairable only when something was actually
-    /// mutated (contract §1.2/§2.5). Providers that mutate at every step pass
+    /// mutated. Providers that mutate at every step pass
     /// `mutates: true` throughout.
     struct MutationStep {
         var args: [String]

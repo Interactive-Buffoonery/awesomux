@@ -44,7 +44,7 @@ Workspace lifecycle, navigation, and notifications. Layout presets live here too
 | ⇧⌘[ | Previous Workspace | |
 | ⇧⌘] | Next Workspace | |
 
-**New Workspace** (⌘N) is in the **File** menu, not here — it replaces the standard New item. **Clear All Notifications** in the Workspace menu has **no shortcut** today—it calls `acknowledgeAllSessions()`. **New Remote Workspace Group…**, **Connect via SSH…**, **Make This Workspace Managed…**, **Manage Worktrees…**, **Save Layout as Preset…**, and **Apply Layout Preset…** are unbound.
+**New Workspace** (⌘N) is in the **File** menu, not here — it replaces the standard New item. **Clear All Notifications** in the Workspace menu has **no shortcut** today. **New Remote Workspace Group…**, **Connect via SSH…**, **Make This Workspace Managed…**, **Manage Worktrees…**, **Save Layout as Preset…**, and **Apply Layout Preset…** are unbound.
 
 ## Pane menu
 
@@ -90,10 +90,8 @@ The sidebar trio, the compact terminal surfaces, the command palette, and Sessio
 | ⇧⌘\\ | Hide/Show Sidebar | Hides the sidebar or restores it persistently |
 | ⌘' | **Show Floating Panel** / **Hide Floating Panel** | Per-workspace temporary shell; disabled while a sheet is open. Appends " (running)" when the target workspace's floating slot has work backgrounded |
 | ⇧⌘' | **Show Terminal Companion** / **Minimize Terminal Companion** | One terminal companion that keeps its process and directory across workspace switches. ⌘W or the minimize control collapses it to the corner tab; Escape stays available to terminal software. The explicit close control ends it |
-| ⌘K | **Show Command Palette** / **Hide Command Palette** | Searches workspaces and actions; disabled while a sheet is open. Registered only as this menu item's key equivalent, which auto-repeats while held, so the menu action carries a repeat guard that swallows the repeats |
+| ⌘K | **Show Command Palette** / **Hide Command Palette** | Searches workspaces and actions; disabled while a sheet is open. |
 | ⇧⌘S | Session Manager | Shows or hides the Session Manager over the main window; disabled while a sheet is open |
-
-⌃⌘S, ⌘\\, and ⇧⌘\\ are intercepted in `AwesoMuxApplication.sendEvent` before main-menu routing, so for those the menu's key equivalent is display-only. Control-Tab and Control-Shift-Tab are handled directly by document key-view traversal. The remaining menu shortcuts register as main-menu key equivalents.
 
 ## Keyboard cheatsheet
 
@@ -102,18 +100,6 @@ The sidebar trio, the compact terminal surfaces, the command palette, and Sessio
 | ⌘/ | **Keyboard Shortcuts** | Native Help-menu key equivalent; opens the searchable shortcuts overlay and is disabled while a sheet is open |
 
 The cheatsheet is also reachable from **Settings → Keys → Show cheatsheet**. Its entries are grouped from `KeyboardShortcutCatalog.settingsSections`, so the Settings pane and overlay share the same shortcut source of truth.
-
-Palette commands can declare `isContextuallyAvailable` separately from
-`isEnabled`. The registry omits commands whose context does not apply: **Resume
-Agent Session** appears only while the selected document tab is a transcript.
-The cheatsheet still lists it, and registry tests construct that transcript
-context to verify discoverability. Its menu item keeps its existing workspace
-and sheet gate so the shortcut is consumed without a transcript selected.
-
-**Rename Workspace** retains its registry entry when no workspace is selected
-or a sheet is open, with `isEnabled` set to false. Those states temporarily
-block execution. The search surface currently filters disabled commands too;
-contextual availability does not change that existing presentation behavior.
 
 ## Ghostty config keybinds
 
@@ -130,17 +116,6 @@ awesoMux loads Ghostty config for terminal behavior and appearance, but Ghostty 
 | ⌥ | Option |
 | ⇧ | Shift |
 | ⌃ | Control |
-
-## Debug-only
-
-In **DEBUG** builds, the Workspace menu may include developer-only items without stable shortcuts. These are test affordances, not user-facing commands.
-
-| Menu item | Notes |
-| --- | --- |
-| Debug: Fire Needs Attention on Active Workspace | Sets the selected workspace to `needsAttention` and increments unread count. |
-| Debug: Set Active Workspace Waiting | Sets the selected workspace to `waiting` without incrementing unread count; use this to inspect the quiet pause glyph and `Waiting` accessibility labels. |
-
-The normal `./script/build_and_run.sh` launch builds release by default, so these menu items are absent there. Use a DEBUG binary, for example `./script/build_and_run.sh debug`, or stage a debug binary into `dist/awesoMux.app` before opening it.
 
 ## Reading documents by keyboard
 

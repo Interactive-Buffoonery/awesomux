@@ -1457,7 +1457,8 @@ struct AwesoMuxApp: App {
                     // Label with the real workspace title ⌘N lands on; both this
                     // list and the jump action resolve through the same lifted-first
                     // order, so index ↔ title stays aligned. Out-of-range slots keep
-                    // the generic "Jump to Workspace N" and stay disabled.
+                    // the generic "Jump to Workspace N" and stay rendered but
+                    // disabled: SwiftUI releases an unrendered row's chord.
                     Button(offset < jumpRows.count ? jumpRows[offset].title : binding.action) {
                         runWorkspaceJumpShortcut(atFlatIndex: offset)
                     }

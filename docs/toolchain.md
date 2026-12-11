@@ -1,24 +1,15 @@
 # Swift toolchain
 
-awesoMux pins its native Apple toolchain separately from the released Linux
-toolchain:
+awesoMux pins its native Apple toolchain (`.swift-version-macos`,
+`.xcode-version`) separately from the released Linux toolchain
+(`.swift-version`); `script/check-toolchain.sh` verifies the installed versions.
+Version managers that read `.swift-version` on macOS still select the Linux
+baseline; native work uses the selected Xcode toolchain instead. `Package.swift`
+keeps tools version 6.3 so the released Linux compiler can build the helper
+targets.
 
-- `.swift-version-macos` pins Apple Swift 6.4.2 for native builds.
-- `.xcode-version` pins Xcode 27.2, with the macOS 27 SDK.
-- `.swift-version` retains Swift 6.3.3 for Linux helpers and Linux formatting CI.
-  Version managers that read this conventional file on macOS still select the
-  OSS baseline; native work uses the selected Xcode toolchain instead.
-- `.swift-format-version` records the toolchain-integrated `swift format`
-  version for each supported host platform. Xcode 27.2 reports `6.4.4`; Linux
-  Swift 6.3.3 reports `6.3.3`. The macOS formatter guard also checks the Xcode,
-  SDK, and compiler pins.
-- `.swift-format` owns formatting behavior.
-- `Package.swift` retains tools version 6.3 so the released Linux compiler can
-  build the helper targets. A compiler upgrade does not require new manifest APIs.
-
-`script/check-toolchain.sh` verifies the installed versions. Cheap guards runs
-inside `swift:6.3.3-noble` on `ubuntu-24.04`, matching the Linux helper and release
-jobs. The container supplies Swift independently of runner image updates; the
+Cheap guards runs inside `swift:6.3.3-noble` on `ubuntu-24.04`, matching the
+Linux helper and release jobs. The container supplies Swift independently of runner image updates; the
 version check still runs before formatting checks.
 
 Local commands validate the selected toolchain and reject mismatches; they do
@@ -111,7 +102,7 @@ Treat a toolchain update as a deliberate maintenance change:
    `swift:X.Y.Z-*` container tags in `.github/workflows/cheap-guards.yml`,
    `.github/workflows/linux-helper.yml`, and `.github/workflows/release.yml`.
    Their `-noble` suffix is an explicit Ubuntu baseline, not derived from the
-   Swift version; update it deliberately across the workflows and parity test.
+   Swift version; update it deliberately across the workflows.
 8. Run `./script/preflight.sh` before opening the pull request.
 9. Read existing hosted results; a human launches any requested native CI.
 

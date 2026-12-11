@@ -36,11 +36,8 @@ reports from non-local hosts for the same anti-spoofing reason.
   must clamp runtime reports so the `.needs` stripe and other focus cues never
   fall below the WCAG 1.4.11 3:1 floor that
   `AwColors.focusAccent(_:terminalBackground:)` enforces. The expected entry
-  point name is `sanitizedRuntimeBackgroundColor`; the guard test keys on it.
-- `FocusCueColorSourceGuardTests` pins both constraints: it fails if
-  `GHOSTTY_ACTION_COLOR_CHANGE` handling appears in `Sources/` without the
-  sanitizer, and if `GhosttyRuntime.terminalBackgroundColor` grows a second
-  write site outside the config build.
+  point name is `sanitizedRuntimeBackgroundColor`.
+- Both constraints are unenforced; the guard test that pinned them was removed.
 
 ## Consequences
 
@@ -48,13 +45,5 @@ reports from non-local hosts for the same anti-spoofing reason.
   theme-switching shells) will not update the focus-cue contrast until the
   next config reload. That staleness is accepted; the cue's legibility floor
   is the safety property, not freshness.
-- Future OSC 11 work must update the guard test deliberately — routing the
-  report through the sanitizer — rather than silently rebinding the cue to an
-  attacker-influenced value.
-- The guard tests enforce token presence — tripwire semantics, not data flow.
-  They prove the sanitizer name appears at a call site in any file touching
-  the color-change action; they cannot prove the report actually flows
-  through it. Routing correctness remains a code-review responsibility. Once
-  OSC 11 handling lands, the string scans should be superseded by a
-  behavioral test that feeds a hostile background through the handler and
-  asserts the `.needs` cue still clears the 3:1 floor.
+- Future OSC 11 work must route the report through the sanitizer deliberately
+  rather than silently rebinding the cue to an attacker-influenced value.

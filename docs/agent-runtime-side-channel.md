@@ -67,37 +67,6 @@ recently applied event for the same pane are also dropped, defending against
 retries and out-of-order delivery. Future-dated timestamps are clamped to
 "now" before being stored, so one bogus event can't poison the cache.
 
-Lifecycle boundaries add an ordering guard that does not depend on timestamps.
-When a pane receives `Stop`, then a newer `SessionStart`, a delayed
-`SessionEnd` from the stopped lifecycle cannot reset the newer agent. Two rules
-decide this, and they have different scopes. Two ids that disagree drop the end
-in any lifecycle state because it provably came from another session. An end
-that neither side can prove, because either id is missing, is dropped only for
-a superseded-but-not-stopped lifecycle. Providers without stable session ids
-therefore still rely on the Stop/Start boundary. The newer lifecycle's own
-`SessionEnd` still applies after its `Stop`, including when timestamps are equal
-or absent.
-
-The same arrival-order boundary protects a `SessionStart` that revives a pane
-after a buffered `SessionEnd`: a delayed end from the prior lifecycle is ignored
-until the restarted lifecycle emits its own `Stop`.
-
-For Grok, a different-session `SessionStart` is still treated as a child and
-dropped while the parent lifecycle is active. Once the parent has emitted
-`Stop`, arrival order is authoritative: a different-session `SessionStart`
-begins the next top-level lifecycle even when its timestamp is equal, absent,
-or behind the prior watermark. The watermark itself never moves backward.
-
-This lifecycle ordering state is runtime-only, like the rest of
-`AgentRuntimeEventReducer`: closing, recycling, or restoring a pane clears it.
-When a new bridge watch starts, it skips buffered activity but inspects the
-bounded existing file for one terminal lifecycle truth: if the last valid event
-is `SessionEnd`, that idempotent reset is applied before later appends are
-drained. Once accepted, visible-text agent-state detection stays disabled until
-a real `SessionStart`, so an initial zmx scrollback replay cannot recreate the
-agent from stale TUI cues. A newer buffered lifecycle event prevents an older
-`SessionEnd` from being applied.
-
 ### Pane rename (`phase=rename`)
 
 A `phase=rename` event lets an in-pane process set that pane's title — e.g. an
@@ -200,21 +169,9 @@ Grok's `awesomux-grok-status` plugin installs and validates cleanly, and the
 helper accepts Grok payloads, but **Grok Build 0.2.x does not invoke plugin
 lifecycle hooks** during interactive or `-p` turns (confirmed with a probe
 plugin that logs every SessionStart / UserPromptSubmit / PreToolUse / Stop
-with zero firings). Sidebar state for Grok therefore depends on:
-
-1. Confident Grok identity + *live* Grok activity cues in the visible-text path
-   (`Subagent running`, status/title `thinking…` / `- thinking -`). Past-tense
-   `Thought for…` scrollback and the always-visible `ctrl+c:cancel` footer are
-   intentionally ignored so the badge does not stick after the turn ends.
-2. Allowing identity-only text → `.waiting` for Grok only, so sticky thinking
-   can clear when live cues leave the viewport (hooks never send Stop today).
-3. Suppressing shell `command-finished` → `.done` while the pane kind is Grok
-   (tool subprocess exits must not paint a checkmark mid-turn).
-4. Leaving Grok on the scraped attention path (`usesReliableAttentionHooks`
-   false) until Permission hooks fire.
-
-When Grok starts firing plugin hooks, the existing `hooks.json` + helper path
-is the preferred source of truth; the text path remains a fallback.
+with zero firings), so sidebar state for Grok falls back to visible-text
+detection. When Grok starts firing plugin hooks, the existing `hooks.json` +
+helper path is the preferred source of truth.
 
 Plugin hooks should invoke the helper with only the provider name and pass the
 provider's native hook JSON on stdin:
@@ -284,66 +241,20 @@ keep scraped attention as a fallback. Codex
 the pane has received a provider hook since its last session end, because hooks
 from a shared app-server never arrive (see below).
 
-### Read model
-
-`AgentRuntimeEventReducer.decision()` turns a parsed `AgentRuntimeEvent` into a
-`WorkspaceAttentionReducer.SessionUpdate`, applied per-pane by `updatePane()`.
-Sidebar, search, and notification consumers do not read that transport-shaped
-update directly; they read `SessionAgentRollup` (folded from per-pane
-`PaneAgentSnapshot`s via `TerminalSession.agentRollup()`), the canonical
-session-level read model for agent state.
-
-Claude Code mapping:
-
-| Claude hook | awesoMux event |
-| --- | --- |
-| `SessionStart` | `kind=Claude Code`, `execution=idle`, `phase=sessionStart` |
-| `UserPromptSubmit` | `kind=Claude Code`, `execution=thinking`, `phase=promptSubmit` |
-| `PreToolUse` | `kind=Claude Code`, `execution=thinking`, `phase=toolStart` |
-| `PostToolUse` | `kind=Claude Code`, `execution=thinking`, `phase=toolEnd` |
-| `SubagentStart` | `kind=Claude Code`, `execution=thinking`, `phase=toolStart` |
-| `SubagentStop` | `kind=Claude Code`, `execution=thinking`, `phase=toolEnd` |
-| `PermissionRequest` | `kind=Claude Code`, `attentionReason=permissionPrompt`, `phase=notification` |
-| `Notification(notification_type=permission_prompt)` | `kind=Claude Code`, `attentionReason=permissionPrompt`, `phase=notification` |
-| `Notification(notification_type=idle_prompt)` | `kind=Claude Code`, `execution=waiting`, `phase=notification` |
-| `Notification` with missing/unknown `notification_type` | `kind=Claude Code`, `attentionReason=userInputRequired`, `phase=notification` |
-| `Stop` | `kind=Claude Code`, `execution=waiting`, `phase=stop` |
-| `SessionEnd` | `kind=Claude Code`, `execution=idle`, `phase=sessionEnd` |
-| `StopFailure` | `kind=Claude Code`, `execution=error`, `phase=stop` |
-
 `PermissionRequest` is the reliable source of permission attention. The
-`Notification(notification_type=permission_prompt)` row is a best-effort
+`Notification(notification_type=permission_prompt)` mapping is a best-effort
 fallback only: Claude Code does not always populate `notification_type` on
 permission notifications (see `anthropics/claude-code#11964`), so such a
-notification can fall through to the missing/unknown row
+notification can fall through to the generic `Notification` mapping
 (`attentionReason=userInputRequired`) instead. Treat the dedicated
 `PermissionRequest` hook, not the notification subtype, as load-bearing.
 
 This JSONL channel carries permission *attention* only, without command content
 or decision returns. Local Claude permission cards use a separate app-owned
 decision core with a local bridge lane and file-pair fallback. See
-[ADR-0028](adr/0028-permission-decision-transport-bridge-primary.md),
-[ADR-0038](adr/0038-phone-as-permission-decision-source.md), and the
-[local permission helper fixtures](../script/local-permission-e2e/README.md)
-for the implemented identity, fall-through, and delivery contract. The earlier
-[implementation research](reference/int-110-implementation-research.md) is
-historical context.
-
-Codex mapping:
-
-| Codex hook | awesoMux event |
-| --- | --- |
-| `SessionStart` | `kind=Codex`, `execution=idle`, `phase=sessionStart` |
-| `UserPromptSubmit` | `kind=Codex`, `execution=thinking`, `phase=promptSubmit` |
-| `PreToolUse` | `kind=Codex`, `execution=thinking`, `phase=toolStart` |
-| `PostToolUse` | `kind=Codex`, `execution=thinking`, `phase=toolEnd` |
-| `SubagentStart` | `kind=Codex`, `execution=thinking`, `phase=toolStart` |
-| `SubagentStop` | `kind=Codex`, `execution=thinking`, `phase=toolEnd` |
-| `PermissionRequest` | `kind=Codex`, `attentionReason=permissionPrompt`, `phase=notification` |
-| `Stop` | `kind=Codex`, `execution=waiting`, `phase=stop` |
-| `SessionEnd` | `kind=Codex`, `execution=idle`, `phase=sessionEnd` |
-| `StopFailure` | `kind=Codex`, `execution=error`, `phase=stop` |
-| `Notification` | `kind=Codex`, `attentionReason=userInputRequired`, `phase=notification` |
+[ADR-0028](adr/0028-permission-decision-transport-bridge-primary.md) and
+[ADR-0038](adr/0038-phone-as-permission-decision-source.md) for the
+identity, fall-through, and delivery contract.
 
 Codex 0.157+ can host hooks in a shared managed `codex app-server` daemon.
 That daemon keeps the environment of the pane that started it, so hooks from
@@ -355,8 +266,7 @@ helper returns success without writing and logs `shared-app-server` at debug
 level. This also drops the founder pane's events. Until a pane receives a Codex
 hook, the app reads done, attention, and waiting from its visible text, including
 Codex's approval prompts. `codex --no-daemon` retains per-pane hook routing. Unreadable
-ancestry fails open and preserves the existing behavior. The repeatable check is
-[`codex-shared-server-e2e`](../script/codex-shared-server-e2e/README.md).
+ancestry fails open and preserves the existing behavior.
 
 Codex currently emits `PreToolUse` before `PermissionRequest`, with no separate
 permission-resolved hook when an approved command begins running. awesoMux keeps
@@ -380,71 +290,9 @@ produce the old behavior. awesoMux does not alter those user sessions. Start a
 new shell or replace the affected daemon manually; for a deliberately independent
 nested Codex command, use `env -u CLAUDE_CODE_CHILD_SESSION codex …`.
 
-`SessionEnd` resets the tile the way it does for every other provider: Codex
-now shares the local-agent mapping, so a quit Codex session drops its glyph and
-state back to shell instead of leaving a stuck agent tile that only the passive
-idle-shell detector could clear. Because Codex shares that mapping, `Notification`
-now resolves to a needs-attention event as well — but the shipped Codex
-`hooks.json` does not register a `Notification` hook, so nothing emits it today;
-it becomes live only if a future template (or a manual config) adds that hook.
-`PreCompact`, `PostCompact`, and unknown Codex hook events remain silent in v1.
-
-Grok mapping:
-
-Grok uses a Claude-shaped hook envelope with CamelCase hook names. The helper
-forwards no prompt or tool content; it reads only `hook_event_name` or
-`hookEventName`, `session_id` or `sessionId`, and, for legacy stop events,
-`reason`. `session_id` is awesoMux's preferred provider session key when present.
-`sessionId` remains accepted so installed Grok script-contract payloads,
-already-installed older plugins, and local test payloads do not break
-immediately.
-
-| Grok hook | awesoMux event |
-| --- | --- |
-| `SessionStart` | `kind=Grok`, `execution=idle`, `phase=sessionStart`, `providerSessionID=session_id` |
-| `UserPromptSubmit` | `kind=Grok`, `execution=thinking`, `phase=promptSubmit`, `providerSessionID=session_id` |
-| `PreToolUse` | `kind=Grok`, `execution=thinking`, `phase=toolStart`, `providerSessionID=session_id` |
-| `PostToolUse` | `kind=Grok`, `execution=thinking`, `phase=toolEnd`, `providerSessionID=session_id` |
-| `SubagentStart` | `kind=Grok`, `execution=thinking`, `phase=toolStart`, `providerSessionID=session_id` |
-| `SubagentStop` | `kind=Grok`, `execution=thinking`, `phase=toolEnd`, `providerSessionID=session_id` |
-| `PermissionDenied` | `kind=Grok`, `execution=error`, `phase=notification`, `providerSessionID=session_id` |
-| `Notification` | `kind=Grok`, `attentionReason=userInputRequired`, `phase=notification`, `providerSessionID=session_id` |
-| `Stop` | `kind=Grok`, `execution=waiting`, `phase=stop`, `providerSessionID=session_id` |
-| `SessionEnd` | `kind=Grok`, `execution=idle`, `phase=sessionEnd`, `providerSessionID=session_id` |
-| `StopFailure` | `kind=Grok`, `execution=error`, `phase=stop`, `providerSessionID=session_id` |
-
-Grok emits hooks for child agents as well as the parent turn. The reducer latches
-the parent Grok `session_id` at `SessionStart`, or at the first parent
-`UserPromptSubmit` if a start hook was missed. Once latched, the id is sticky
-until `SessionEnd`, and Grok events with a different `session_id` are dropped so
-child lifecycle activity cannot flip the parent tile.
-
-The mapper still accepts the older snake_case names, including
-`permission_denied` and `stop(reason=end_turn)`, for compatibility with stale
-installed plugins. New plugin renders use only current CamelCase hook keys.
 Existing Grok processes should be restarted after repairing or reinstalling the
 awesoMux Grok status plugin because a running Grok session may not reload
 changed hook config.
-
-OpenCode and Pi mapping:
-
-OpenCode and Pi templates emit awesoMux-owned synthetic hook event names instead
-of forwarding raw provider payloads. The helper maps those names identically for
-both providers, using `kind=OpenCode` / `source=opencode` or `kind=Pi` /
-`source=pi` as appropriate.
-
-| Synthetic hook | awesoMux event |
-| --- | --- |
-| `SessionStart` | `execution=idle`, `phase=sessionStart` |
-| `UserPromptSubmit` | `execution=thinking`, `phase=promptSubmit` |
-| `PreToolUse` | `execution=thinking`, `phase=toolStart` |
-| `PostToolUse` | `execution=thinking`, `phase=toolEnd` |
-| `SubagentStart` | `execution=thinking`, `phase=toolStart` |
-| `SubagentStop` | `execution=thinking`, `phase=toolEnd` |
-| `PermissionRequest` | `attentionReason=permissionPrompt`, `phase=notification` |
-| `Notification` | `attentionReason=userInputRequired`, `phase=notification` |
-| `Stop` | `execution=waiting`, `phase=stop` |
-| `StopFailure` | `execution=error`, `phase=stop` |
 
 OpenCode and Pi templates must pass only these synthetic hook names plus
 provider-only helper args. They must not pass prompt text, tool args, cwd, file
@@ -457,202 +305,6 @@ filters incoming file-drop provider events at apply time. Bundled templates do
 not use `AWESOMUX_AGENT_ENABLED_SOURCES` as a consent gate because it is fixed
 when the pane's child process starts and can be stale after Settings changes. See
 [ADR 0010](adr/0010-opencode-pi-opt-in-agent-integrations.md).
-
-OpenCode package:
-
-- Source templates: `Resources/AgentIntegrations/open_code/awesomux-opencode-status.js.template`
-  (`index.js`), `awesomux-opencode-tui.js.template` (`tui.js`), and
-  `awesomux-opencode-legacy.js.template` (the V1 discovery entry).
-- Runtime destination: `~/.config/opencode/plugins/awesomux-opencode-status/`.
-- OpenCode 2 loads a default server definition with `id` and `setup`. The server
-  part deliberately emits no status: V2 shares one background server across
-  clients, so its environment cannot identify the pane that owns a session.
-- The TUI part runs in each terminal client and uses that client's awesoMux
-  environment. It follows the selected session's known root; navigating to a
-  child keeps its root identity. Other clients' sessions and child completion
-  cannot stop the pane's root. A missing session or unknown ancestry fails closed.
-- Client state reports running, idle, and failed execution. Pending permissions
-  and forms in the selected root's family take precedence over running state.
-  Resolving the final prompt clears attention and restores the current state.
-  Session switching and unload end the previous pane association.
-- Helper calls pass only `hook_event_name` and `session_id` on stdin, use literal
-  executable/argument tokens without a shell, run in order, and time out after
-  one second. Prompts, questions, tool contents, and server events are never
-  forwarded to the helper.
-
-| OpenCode 2 client state | Synthetic hook |
-| --- | --- |
-| Selected root changes | `SessionEnd` for previous root, `SessionStart` for next |
-| Root running | `UserPromptSubmit` |
-| Root idle | `Stop` |
-| Root execution failed | `StopFailure` |
-| Pending family permission | `PermissionRequest` |
-| Pending family form/question | `Notification` |
-| Last pending attention clears | `PermissionReplied`, then current execution state |
-| TUI unloads or leaves a session | `SessionEnd` |
-
-OpenCode 1.18.29 and newer discover the top-level
-`plugins/awesomux-opencode-status.js` entry, which delegates to the package
-server's V1 implementation. V2 loads this entry as a separate no-op definition
-and loads the package's TUI part for status. Older V1 loaders are not supported.
-The V1 lifecycle uses `session.created`, `session.idle`, and `session.error`;
-`chat.message`, `permission.ask`, and tool execution hooks provide turn activity;
-`permission.asked` and `permission.replied` provide permission transitions.
-
-Repair migrates an unchanged, manifest-owned legacy
-`plugins/awesomux-opencode-status.js` into the package and replaces the old file
-with the V1 discovery entry. Modified legacy files
-are preserved and require manual cleanup. All three managed files participate in
-status comparison, uninstall validation, and rollback. The file-drop manifest
-is written as version 2 so older single-file installers refuse to remove only
-one part of a package. Version 1 records remain readable and upgrade on write.
-
-OpenCode transcript snapshots accept both V1's `session`/`message`/`part` tables
-and V2's `session_v2`/`session_message`/`session_part` tables. V2 prompt text is
-stored inline; assistant content may be inline or split into ordinal rows.
-Split rows precede an inline tail when both are present, matching OpenCode
-history reconstruction. Reads remain session-specific, read-only, and bounded. The storage
-root is still the standard `~/.local/share/opencode`; custom database locations,
-OpenCode Resume, and transcript live refresh are not supported here. V2 status
-reporting requires the terminal UI; headless `opencode run` and desktop clients
-do not load the TUI part.
-
-See [OpenCode integration verification](../script/opencode-integration-e2e/README.md)
-for repeatable isolated checks and their evidence boundaries.
-
-Pi template:
-
-- Source template:
-  `Resources/AgentIntegrations/pi/awesomux-pi-status.ts.template`
-- Runtime destination: `~/.pi/agent/extensions/awesomux-pi-status.ts`
-- Behavior: when awesoMux runtime-event environment is present, maps Pi session,
-  agent, and tool lifecycle events to the synthetic hook names above, then invokes
-  `"${AWESOMUX_AGENT_HOOK:-awesoMuxAgentHook}" --provider pi` with only
-  `{"hook_event_name":"..."}` on stdin.
-
-Grok plugin:
-
-- Source plugin:
-  `Resources/AgentIntegrations/grok/plugins/awesomux-grok-status/`
-- Install path: managed by `grok plugin install` under `GROK_HOME`, defaulting to
-  `~/.grok`.
-- Behavior: Grok passes its native hook JSON on stdin. The hook config invokes
-  the helper with `--provider grok`. The helper reads only lifecycle fields and
-  drops prompt/tool payload details from the normalized event.
-
-## Integration Installer State
-
-User-selected OpenCode, Pi, and Grok setup paths live in the user config:
-
-```toml
-[agent_integrations.open_code]
-enabled = true
-binary_path = "/opt/homebrew/bin/opencode"
-config_home = "/Users/example/.config/opencode"
-
-[agent_integrations.pi]
-enabled = true
-binary_path = "/opt/homebrew/bin/pi"
-config_home = "/Users/example/.pi/agent"
-
-[agent_integrations.grok]
-enabled = true
-binary_path = "/Users/example/.grok/bin/grok"
-config_home = "/Users/example/.grok"
-```
-
-All fields are optional. `enabled` defaults to `false`; `binary_path` and
-`config_home` do not imply consent when `enabled` is absent or false.
-`binary_path` names the provider executable the user wants awesoMux to show for
-setup context. `config_home` names the provider's global config root; OpenCode
-installs below `plugins/`, Pi installs below `extensions/`, and Grok passes it
-as `GROK_HOME` to the provider CLI.
-
-Generated rendered artifacts belong under the active runtime profile:
-
-```text
-~/Library/Application Support/awesoMux/AgentIntegrations/
-```
-
-For the primary checkout's development bundle
-(`com.interactivebuffoonery.awesomux.dev`), the rendered state is under:
-
-```text
-~/Library/Application Support/awesoMux-dev/AgentIntegrations/
-```
-
-Linked worktree builds use
-`~/Library/Application Support/awesoMux-dev-<worktree-id>/AgentIntegrations/`
-instead. The provider targets are global, so the canonical file-drop and
-CLI-managed install manifests are always:
-
-```text
-~/Library/Application Support/awesoMux/AgentIntegrations/install-manifest.json
-~/Library/Application Support/awesoMux/AgentIntegrations/plugin-install-manifest.json
-```
-
-Install, repair, disable, and uninstall remain available in development builds.
-All profiles read the same canonical records and serialize provider mutations
-with a nonblocking cross-process lock. A render changes only its profile cache;
-it does not rewrite global ownership. If no canonical manifest exists, awesoMux
-imports the old `awesoMux-dev` manifest once. When both exist, production state
-wins; use **Repair** to recanonicalize an integration last installed by an older
-development build.
-
-File-drop manifest records are keyed by provider alone, so `binary_path` and
-`config_home` are attributes of that single record; changing the config home
-moves the install. CLI-managed records (Claude Code, Codex, Grok) are keyed by
-provider and config home: each folder keeps its own record, status, and
-actions, and installing into a second folder leaves the first in place.
-Folders beyond the primary `config_home` are listed in
-`additional_config_homes`:
-
-```toml
-[agent_integrations.claude_code]
-enabled = true
-config_home = "/Users/example/.claude"
-additional_config_homes = ["/Users/example/.claude-work"]
-```
-
-Settings > Agents also lists the provider's default folder (`~/.claude`,
-`~/.codex`, `~/.grok`) when `config_home` points elsewhere, and folders that
-have an install record but are no longer configured, so they can still be
-removed. Folders that resolve to the same path appear once. The card summary
-gives an installed count only after every folder has reported; while checks
-run, or when one fails, it says so instead.
-
-The CLI-managed manifest is format version 2. Earlier builds wrote version 1
-with one record per provider and would drop the other folders' records on
-their next save, so they treat version 2 as unsupported and block changes. A
-version 1 manifest is read as-is and rewritten as version 2 on the next change.
-
-Status checks run up to two folders at a time per provider. Changes still run
-one at a time and wait for that provider's checks to finish. A check that
-starts while the canonical manifest is missing and a legacy manifest exists
-imports it under the install-state lock. A concurrent check that finds that
-lock busy does not import or warn: it reads the canonical manifest, or a valid
-legacy manifest when no canonical one exists, read-only. Importing and every
-change still take the lock. When an install writes into a
-provider directory, the manifest records the final installed path as
-`installedPath`. Automatic uninstall removes only manifest-owned files whose
-contents still match awesoMux's rendered template; modified installed files are
-left in place for manual cleanup.
-
-File-drop install destinations are:
-
-```text
-~/.config/opencode/plugins/awesomux-opencode-status.js
-~/.config/opencode/plugins/awesomux-opencode-status/index.js
-~/.config/opencode/plugins/awesomux-opencode-status/tui.js
-~/.pi/agent/extensions/awesomux-pi-status.ts
-```
-
-Grok uses its provider CLI instead of a direct file drop:
-
-```sh
-GROK_HOME=~/.grok grok plugin validate <rendered-plugin-dir>
-GROK_HOME=~/.grok grok plugin install <rendered-plugin-dir> --trust
-```
 
 ## Runtime Health Check
 
@@ -692,10 +344,7 @@ Expected environment outcomes:
 | `sudo` | Usually fails with missing environment or wrong-owner/non-writable file depending on environment preservation. |
 | Nested awesoMux session | The innermost awesoMux process should inject its own environment; inherited outer-pane values should fail as stale when the pane/file pair no longer matches. |
 
-## Legacy Arg-Driven Hook Helper
-
-The prototype `script/agent-hooks/awesomux-agent-event` helper has been removed.
-Hooks use the app-bundled `awesoMuxAgentHook` contract described above.
+## Trust Model
 
 OSC desktop notifications are not an agent runtime-event transport. Arbitrary
 terminal output can forge notification title/body content, so awesoMux treats

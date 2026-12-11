@@ -38,22 +38,14 @@ write arrives:
 
 The generation still bumps for a session with no box: projections cover the
 whole roster, so their invalidation cannot wait for a row to exist. The
-box-side window state (`lastCoarsePublish`, `coarseCoalescingInterval`,
-`resetCoalescingWindow`) is deleted; the interval lives only as
-`SessionStore.liveTitleGenerationInterval`. A bulk restore keeps clearing the
-store-side stamp map, which is now the *only* per-session coalescing state.
+store-side stamp map is the *only* per-session coalescing state.
 
-**One channel for every name.** `SidebarView.body` builds a single
-resolved-title map per roster session from the boxes' coarse mirrors
-(`SessionStore.sidebarResolvedTitles()`, resolved through
-`TerminalSession.displayTitle(overridingRawTitle:)` to preserve the
-synthetic-title localization path) and threads it through the search haystack,
-the duplicate disambiguator, the visible-row and rotor labels, command-palette
-workspace results, and the single-session announcements. The open activity
-panel observes the same map through an ungated child scope; its closed footer
-deliberately excludes title-only changes from its equatable roster key. Unrendered
-sessions seed their box from storage on creation, so "coarse" means "current
-storage" for them.
+**One channel for every name.** Every name-bearing surface (search, duplicate
+ordinals, row and rotor labels, command-palette results, announcements, the
+activity panel) reads one resolved-title map built from the boxes' coarse
+mirrors (`SessionStore.sidebarResolvedTitles()`), never `groups` storage
+directly. Unrendered sessions seed their box from storage on creation, so
+"coarse" means "current storage" for them.
 
 **Provenance on title matches.** `SessionMatch` carries the exact title string
 the projection scored, and the sidebar snapshot uses it for the row, labels,
@@ -95,6 +87,5 @@ highlight ranges are `String.Index`es into the scored string; re-reading a
   spends roster-bounded memory so collapsed or filtered-out workspaces join the
   same title channel before they render; revisit only if large-roster profiling
   shows retained channels matter.
-- Tests drive the window with an injected `now:` as before; the gate having a
-  single owner means the leading-edge, backwards-clock, and no-box behaviors
-  are pinned in exactly one place.
+- The gate having a single owner means the leading-edge, backwards-clock, and
+  no-box behaviors live in exactly one place.

@@ -26,22 +26,12 @@ retired the three-overlapping-rings shape from Codex because, in Codex's context
 it read as a hazard/biohazard symbol, and replaced it with a cloud. The product
 owner asked for that exact ring mark as Grok's icon.
 
-## Original Decision (Superseded In Part)
+## Decision
 
 Grok was added as an `AgentKind` (`Sources/AwesoMuxCore/Models/AgentKind.swift`)
-and drawn with the `AwAgentIcon.grok` glyph. The original decision deliberately
-kept it out of the status-hook integration families:
-
-- No `AgentPluginProvider` / `AgentIntegrationInstallProvider` case, no bundled
-  marketplace/extension tree, no provider-CLI install, no
-  `AWESOMUX_AGENT_ENABLED_SOURCES` source, and no launch/environment/API-key
-  plumbing.
-- Grok's Settings entry (under Agents, below Pi) is a plain toggle, not an
-  install card. It persists as `AgentIntegrationsConfig.grok.enabled`; only
-  `enabled` is read. Turning it on has exactly one effect: a text-detected
-  `grok` session is allowed to adopt the Grok kind and therefore show the Grok
-  sidebar icon. Turning it off strips the detected kind at the surface-view call
-  site, so no Grok icon appears. The toggle promises only what it does.
+and drawn with the `AwAgentIcon.grok` glyph. The original decision kept it out
+of the status-hook integration families as an icon-only agent; the amendments
+below superseded that.
 
 Grok's glyph revives the retired three-ring shape as its own `GrokGlyph`, tinted
 `green`. This is a deliberate exception to ADR 0016's "no shape that reads as a
@@ -51,20 +41,10 @@ lavender spiral, the rings carry no false connotation, and ADR 0016's cross-prov
 ambiguity concern does not arise (different shape and different tint from every
 other provider).
 
-## Original Consequences (Superseded In Part)
+## Consequences
 
-- Grok sessions never report live running/done/needs-attention state, because
-  there is no hook. The icon is identity-only. If Grok Build later ships a hook
-  API, a follow-up ADR can supersede this and promote Grok into the plugin
-  family.
-- The Grok Settings row is intentionally thinner than the install cards above
-  it. That asymmetry is the honest signal that it does less, not a layout bug.
 - ADR 0016's glyph table gains a Grok row (rings / `green`); the rings are no
   longer a retired shape but a reassigned one.
-- Grok's exact headless auth environment variable and a potential `grok` binary
-  name collision with third-party CLIs are not addressed here, because awesoMux
-  adds no launch wiring. They become relevant only if a future ADR expands Grok
-  into a full integration.
 
 ## Amendment (INT-731, 2026-07-06): Grok now has lifecycle hooks
 

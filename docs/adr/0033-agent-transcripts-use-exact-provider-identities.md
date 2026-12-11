@@ -39,8 +39,7 @@ legacy cache keys. Present malformed or null constraints invalidate typed
 provenance; the existing tolerant document decode keeps generated ownership and
 read-only state without starting unconstrained refresh. Decoding validates path
 shape without filesystem I/O or re-resolving a saved alias.
-It does not supply a fallback to the pane command or Resume. Enumeration limits
-and acceptance are recorded in [the browser recipe](../verification/project-transcripts.md).
+It does not supply a fallback to the pane command or Resume.
 
 Transcript adapters are explicit:
 
