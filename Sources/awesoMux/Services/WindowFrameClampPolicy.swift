@@ -2,17 +2,36 @@ import CoreGraphics
 
 /// Pure geometry for keeping a restored window frame usable.
 ///
-/// SwiftUI's window-frame autosave faithfully replays whatever frame the window
-/// last had — including a frame a tiling window manager squeezed to the minimum,
-/// or one anchored to a display that has since been disconnected. The result is
-/// a window that launches off-screen or larger than the current screen. This
-/// clamps such a frame back onto the visible area at a sane minimum size, while
-/// leaving an already-usable frame untouched (so it never fights a window the
-/// user deliberately placed and sized).
-///
-/// Kept AppKit-free (CGRect/CGSize only) so it unit-tests without a real screen.
-/// The thin AppKit caller in `AppDelegate` supplies `NSScreen.visibleFrame`.
+/// Saved and live frames use AppKit global coordinates. Only the final
+/// SwiftUI placement needs a different origin. Screens are in NSScreen order.
 enum WindowFrameClampPolicy {
+    typealias Screen = (frame: CGRect, visibleFrame: CGRect)
+
+    static func placementFrame(
+        for frame: CGRect, screens: [Screen], fallbackVisibleFrame: CGRect?, minSize: CGSize
+    ) -> CGRect? {
+        guard let primary = screens.first, isFinite(primary.frame), !primary.frame.isEmpty,
+            let restored = clampedFrame(for: frame, screens: screens, fallbackVisibleFrame: fallbackVisibleFrame, minSize: minSize)
+        else { return nil }
+
+        // AppKit measures up from the primary display's bottom. SwiftUI places
+        // the window's top-left corner down from that same display's top, even
+        // when the window lives on a different display.
+        return CGRect(x: restored.minX, y: primary.frame.maxY - restored.maxY, width: restored.width, height: restored.height)
+    }
+
+    static func clampedFrame(
+        for frame: CGRect, screens: [Screen], fallbackVisibleFrame: CGRect?, minSize: CGSize
+    ) -> CGRect? {
+        guard isFinite(frame),
+            let visibleFrame = restoreVisibleFrame(
+                forSavedFrame: frame, screens: screens, fallbackVisibleFrame: fallbackVisibleFrame
+            ),
+            isFinite(visibleFrame), !visibleFrame.isEmpty
+        else { return nil }
+        return clamp(frame, into: visibleFrame, minSize: minSize)
+    }
+
     /// Returns `frame` adjusted to fit `visibleFrame` at no smaller than
     /// `minSize`. A frame already within bounds and at/above the minimum is
     /// returned unchanged.
@@ -62,7 +81,7 @@ enum WindowFrameClampPolicy {
     /// is testable without a real screen arrangement.
     static func restoreVisibleFrame(
         forSavedFrame savedFrame: CGRect,
-        screens: [(frame: CGRect, visibleFrame: CGRect)],
+        screens: [Screen],
         fallbackVisibleFrame: CGRect?
     ) -> CGRect? {
         let best = screens.max { lhs, rhs in
@@ -71,7 +90,7 @@ enum WindowFrameClampPolicy {
         if let best, intersectionArea(best.frame, savedFrame) > 0 {
             return best.visibleFrame
         }
-        return fallbackVisibleFrame
+        return fallbackVisibleFrame ?? screens.first?.visibleFrame
     }
 
     /// Area of the overlap of two rects, or 0 when they don't intersect.
