@@ -548,11 +548,20 @@ struct MarkdownTextView: NSViewRepresentable {
             object: scrollView.contentView
         )
 
-        // The branch-changes sticky header, its clipping, and the per-scroll-frame
-        // bounds observer are installed lazily by `installStickyHeaderIfNeeded`
-        // on the first pass that carries a section index. Every other Markdown
-        // pane — transcripts, READMEs, remote snapshots — is the common case and
-        // pays none of it.
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            context.coordinator,
+            selector: #selector(MarkdownTextViewCoordinator.clipViewBoundsDidChange(_:)),
+            name: NSView.boundsDidChangeNotification,
+            object: scrollView.contentView
+        )
+        NotificationCenter.default.addObserver(
+            context.coordinator,
+            selector: #selector(MarkdownTextViewCoordinator.didEndLiveScroll(_:)),
+            name: NSScrollView.didEndLiveScrollNotification,
+            object: scrollView
+        )
+
         overlay.onSectionChromeChanged = { [weak coordinator = context.coordinator] in
             coordinator?.sectionChromeDidChange()
         }
@@ -780,7 +789,6 @@ struct MarkdownTextView: NSViewRepresentable {
                         preserving: preservedRange
                     )
                     context.coordinator.noteStorageReplaced()
-                    didIncrementallyEditFoldStorage = false
                 }
                 context.coordinator.sourceUpdateDidApply()
                 context.coordinator.publishSelectionState(in: textView)
@@ -935,25 +943,9 @@ struct MarkdownTextView: NSViewRepresentable {
                 coordinator?.handleSectionToggle(key)
             }
 
-            // Recompute badge positions only when the text was re-laid-out this pass
-            // (source/textColor rebuild or highlight re-apply — both setAttributedString).
-            // A selection-only update doesn't move any glyphs, so skipping the full
-            // ensureLayout pass here avoids forcing a whole-document layout per selection
-            // event; the add-pill below still follows the selection on every update.
-            // Fix (INT-562 Bug 2): after setAttributedString, TextKit 2 has scheduled but
-            // not yet completed layout. glyphTrailingRectInTextView uses firstRect(for:),
-            // which depends on finalized layout — if called too early it returns .zero and
-            // the pill is skipped. Force a layout pass first so the pill positions are
-            // correct, then dispatch an async recompute for layout that settles afterward.
+            // Both replacement paths already settle geometry before returning.
+            // Selection-only updates only need the add pill below.
             if didReplaceTextStorage, let attr = context.coordinator.currentAttr {
-                // Guard the layout-manager unwrap: a `!` in the argument is evaluated
-                // before `?.` can short-circuit, so a TextKit-1 fallback (nil layout
-                // manager) would crash. Bind it once instead.
-                if !didIncrementallyEditFoldStorage,
-                    let layoutManager = textView.textLayoutManager
-                {
-                    layoutManager.ensureLayout(for: layoutManager.documentRange)
-                }
                 // Badge ordinals for VoiceOver ("Comment 2") come from the doc's
                 // span-annotation order, matching the popover's display number.
                 // One O(n) pass — displayNumber(for:) rescans per call, and a
@@ -1110,11 +1102,8 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     weak var stickyHeader: BranchDiffStickyHeaderView? = nil
 
     /// Built on the first update pass that carries a section index, not in
-    /// `makeNSView`: the header view, the scroll view's clipping, and a
-    /// notification that fires once per scroll frame are all cost every plain
-    /// Markdown pane — transcripts, READMEs, snapshots — would otherwise pay for
-    /// a fold it can never perform (review). The scroll view retains the header,
-    /// so the weak reference above is enough to make this idempotent.
+    /// `makeNSView`: plain Markdown panes need no header or clipping.
+    /// The scroll view retains the header, so the weak reference suffices.
     func installStickyHeaderIfNeeded(in scrollView: NSScrollView) {
         guard stickyHeader == nil else { return }
         // A sibling of the clip view rather than a document subview, so it does
@@ -1138,13 +1127,6 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         // scroll view does not clip by default — without this it would draw over
         // the annotation bar above the pane.
         scrollView.clipsToBounds = true
-        scrollView.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(MarkdownTextViewCoordinator.clipViewBoundsDidChange(_:)),
-            name: NSView.boundsDidChangeNotification,
-            object: scrollView.contentView
-        )
     }
     /// Heading row geometry, rebuilt only when the chrome changes. The bounds
     /// notification fires per scroll frame, so `updateStickyHeader` must not
@@ -1160,6 +1142,8 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     /// Not coalesced onto the next runloop turn, unlike the frame observer: a
     /// pinned header that lags the scroll by a turn visibly jitters.
     @objc func clipViewBoundsDidChange(_ notification: Notification) {
+        scheduleViewportCheck()
+        guard stickyHeader != nil else { return }
         if let clip = notification.object as? NSClipView, clip.bounds.origin.x != lastClipOriginX {
             lastClipOriginX = clip.bounds.origin.x
             // The counts badges are pinned to the clip's trailing edge while the
@@ -1172,6 +1156,54 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
             badgeOverlay?.needsDisplay = true
         }
         updateStickyHeader()
+    }
+
+    private var viewportCheckScheduled = false
+    private var refreshAfterLiveScroll = false
+
+    @objc func didEndLiveScroll(_ notification: Notification) {
+        // A valid range alone cannot tell us whether AppKit has installed
+        // the corresponding drawing surfaces. Refresh once when scrolling stops.
+        refreshAfterLiveScroll = true
+        scheduleViewportCheck()
+    }
+
+    private func scheduleViewportCheck() {
+        guard !viewportCheckScheduled else { return }
+        viewportCheckScheduled = true
+        // Bounds changes also arrive inside layout. Let AppKit finish its own
+        // viewport pass, then check only the final position of the clip.
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                defer {
+                    self.viewportCheckScheduled = false
+                    self.refreshAfterLiveScroll = false
+                }
+                self.refreshVisibleTextIfNeeded()
+            }
+        }
+    }
+
+    private func refreshVisibleTextIfNeeded() {
+        guard let textView, textView.window != nil,
+            let manager = textView.textLayoutManager, !manager.documentRange.isEmpty
+        else { return }
+        let visible = textView.visibleRect
+        guard !visible.isEmpty else { return }
+        let origin = textView.textContainerOrigin
+        let bounds = visible.offsetBy(dx: -origin.x, dy: -origin.y)
+        let viewport = manager.textViewportLayoutController
+        // On long jumps TextKit can lose the viewport even though the
+        // document has settled layout. Repair only the visible fragments,
+        // keeping the existing storage, selection, badges and scroll origin.
+        guard
+            refreshAfterLiveScroll || viewport.viewportRange?.isEmpty != false
+                || !viewport.viewportBounds.intersects(bounds)
+        else { return }
+        manager.ensureLayout(for: bounds)
+        viewport.layoutViewport()
+        textView.setNeedsDisplay(visible)
     }
 
     private var lastClipOriginX: CGFloat = 0
@@ -1795,8 +1827,11 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         let topInContainer = topY - inset.height
 
         var foundUTF16: Int? = nil
+        // Start at the visible paragraph even deep into a transcript. A
+        // point in paragraph spacing can miss, so keep the full walk as a fallback.
+        let first = layoutManager.textLayoutFragment(for: CGPoint(x: 0, y: max(0, topInContainer)))
         layoutManager.enumerateTextLayoutFragments(
-            from: layoutManager.documentRange.location,
+            from: first?.rangeInElement.location ?? layoutManager.documentRange.location,
             options: [.ensuresLayout]
         ) { fragment in
             let fragFrame = fragment.layoutFragmentFrame
