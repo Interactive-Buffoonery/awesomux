@@ -74,10 +74,12 @@ final class CommandBridgeEnactor {
         }
     }
     private var daemonAttachWaiters: [UUID: AsyncStream<Void>.Continuation] = [:]
+    private var localAPIWatches: Set<UUID> = []
+    private var cleanExitWatchDrain: DispatchWorkItem?
 
     /// The attach status is published after the ordinary surface joins zmx.
     func waitForDaemonAttach() async {
-        guard respawnLedger.lastIncarnation == nil, statusWatcher?.isArmed == true else { return }
+        guard !errorLatched, respawnLedger.lastIncarnation == nil, statusWatcher?.isArmed == true else { return }
         let id = UUID()
         let (stream, continuation) = AsyncStream<Void>.makeStream()
         daemonAttachWaiters[id] = continuation
@@ -90,6 +92,30 @@ final class CommandBridgeEnactor {
         for waiter in daemonAttachWaiters.values { waiter.finish() }
         daemonAttachWaiters.removeAll()
     }
+
+    func setLocalAPIWatch(_ id: UUID, active: Bool) {
+        if active {
+            localAPIWatches.insert(id)
+        } else if localAPIWatches.remove(id) != nil, localAPIWatches.isEmpty {
+            finishCleanExitWatchDrain()
+        }
+    }
+
+    private func finishCleanExitWatchDrain() {
+        guard let drain = cleanExitWatchDrain, let sessionID else { return }
+        cleanExitWatchDrain = nil
+        drain.cancel()
+        completeExitSupervision(sessionID: sessionID, exitCode: nil, statusFeedWasArmed: true)
+    }
+
+    private func cancelCleanExitWatchDrain() {
+        localAPIWatches.removeAll()
+        guard let drain = cleanExitWatchDrain else { return }
+        cleanExitWatchDrain = nil
+        drain.cancel()
+        exitProbeInFlight = false
+    }
+
     /// True after the host view has been evicted from `GhosttyRuntime.surfaceViews`
     /// as the stale half of an in-place command-bridge heal. Late libghostty close
     /// callbacks can still target the retained userdata for the old native surface;
@@ -362,6 +388,7 @@ final class CommandBridgeEnactor {
     /// layout pass.
     private func latchErrorDeferringChrome(clearBackendMetadata: Bool = true) {
         errorLatched = true
+        finishDaemonAttachWaits()
         DispatchQueue.main.async { [weak self] in
             self?.markError(clearBackendMetadata: clearBackendMetadata)
         }
@@ -466,6 +493,7 @@ final class CommandBridgeEnactor {
     }
 
     func clearStateForLocalShellFallback() {
+        cancelCleanExitWatchDrain()
         runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)
         let recoverySessionID = recoveryRecord?.terminalSessionID
             ?? sessionID
@@ -934,6 +962,21 @@ final class CommandBridgeEnactor {
             statusWatcher?.drainPendingEvents()
         }
 
+        if statusFeedWasArmed, latestSessionEndReason == .shellExit, latestSessionEndCode == 0,
+            host.pane.executionPlan == .local, !localAPIWatches.isEmpty
+        {
+            // zmx sends SessionEnd to both attaches. Keep the surface alive
+            // briefly so the watch can commit its remaining frames with the
+            // normal grant and target checks before we remove the pane.
+            let drain = DispatchWorkItem { [weak self] in self?.finishCleanExitWatchDrain() }
+            cleanExitWatchDrain = drain
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(1), execute: drain)
+            return
+        }
+        completeExitSupervision(sessionID: sessionID, exitCode: exitCode, statusFeedWasArmed: statusFeedWasArmed)
+    }
+
+    private func completeExitSupervision(sessionID: TerminalSessionID, exitCode: Int16?, statusFeedWasArmed: Bool) {
         // This is deliberately a superset of the remote-owned failure branch:
         // existing-only rejection and clean exit discard the temporary capture.
         let capturesRemoteOutput = host.pane.executionPlan.remoteOwnedExecution != nil
@@ -1198,6 +1241,8 @@ final class CommandBridgeEnactor {
     /// the surface as the FRONT HALF of a respawn and then reads the channel +
     /// reason to make the policy decision.
     func notifyNativeSurfaceDisposed() {
+        cancelCleanExitWatchDrain()
+        finishDaemonAttachWaits()
         statusWatcher?.stop()
         budgetRefillWorkItem?.cancel()
         budgetRefillWorkItem = nil
@@ -1208,6 +1253,7 @@ final class CommandBridgeEnactor {
     /// drop the channel, reason, and recovery record so a stale session-end can't
     /// drive the new session's exit decision.
     func handleSessionRepoint() {
+        cancelCleanExitWatchDrain()
         runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)
         let oldRecoverySessionID = recoveryRecord?.terminalSessionID
             ?? sessionID
@@ -1260,6 +1306,8 @@ final class CommandBridgeEnactor {
     }
 
     func markError(clearBackendMetadata: Bool = true, diagnosticText: String? = nil) {
+        cancelCleanExitWatchDrain()
+        finishDaemonAttachWaits()
         runtime.clearSessionRestartNotice(for: paneID)
         exitResolutionPending = false
         exitProbeInFlight = false

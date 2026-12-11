@@ -26,10 +26,12 @@ package struct LocalAPIWatchTarget: Sendable {
     let daemonPID: pid_t
     let rows: UInt16
     let columns: UInt16
+    let setRelayActive: @MainActor @Sendable (Bool) -> Void
     let validate: @MainActor @Sendable () throws -> Void
 
     package init(
         pane: LocalAPIPane, socketPath: String, daemonPID: pid_t, rows: UInt16, columns: UInt16,
+        setRelayActive: @escaping @MainActor @Sendable (Bool) -> Void,
         validate: @escaping @MainActor @Sendable () throws -> Void
     ) {
         self.pane = pane
@@ -37,6 +39,7 @@ package struct LocalAPIWatchTarget: Sendable {
         self.daemonPID = daemonPID
         self.rows = rows
         self.columns = columns
+        self.setRelayActive = setRelayActive
         self.validate = validate
     }
 }
@@ -89,32 +92,38 @@ struct LocalAPIWatchRelay {
             offset += try LocalAPIIO.writeNonblockingChunk(daemon, frame: attach, offset: offset)
         }
 
+        let unsupportedDeadline = ContinuousClock.now.advanced(by: .seconds(1))
+        let acceptDeadline = min(handshakeDeadline, unsupportedDeadline)
+        var accepted = false
         func read(_ count: Int, by deadline: ContinuousClock.Instant?) throws -> Data {
-            try LocalAPIIO.read(
-                daemon, count: count,
-                awaiting: {
-                    try wait(daemon, events: Int16(POLLIN), deadline: deadline)
-                })
+            do {
+                return try LocalAPIIO.read(
+                    daemon, count: count,
+                    awaiting: {
+                        try wait(daemon, events: Int16(POLLIN), deadline: deadline)
+                    },
+                    endOfFile: accepted ? .transportFailure : .watchUnsupported
+                )
+            } catch LocalAPIError.timeout where !accepted && unsupportedDeadline < handshakeDeadline {
+                throw LocalAPIError.watchUnsupported
+            }
         }
 
         let encoder = LocalAPIContract.encoder()
         func emit(_ frame: LocalAPIWatchFrame, by deadline: ContinuousClock.Instant? = nil) throws {
             let writeDeadline = ContinuousClock.now.advanced(by: .seconds(1))
-            try send(encoder.encode(frame), deadline.map { min($0, writeDeadline) } ?? writeDeadline)
+            do {
+                try send(encoder.encode(frame), deadline.map { min($0, writeDeadline) } ?? writeDeadline)
+            } catch LocalAPIError.timeout {
+                throw LocalAPIError.slowConsumer
+            }
         }
 
-        let acceptDeadline = min(handshakeDeadline, .now.advanced(by: .seconds(1)))
-        var accepted = false
         var initialGrid: LocalAPIWatchFrame?
         var streaming = false
         while true {
             let deadline = streaming ? nil : (accepted ? handshakeDeadline : acceptDeadline)
-            let header: Data
-            do {
-                header = try read(8, by: deadline)
-            } catch let error as LocalAPIError where !accepted && (error == .timeout || error == .cancelled) {
-                throw LocalAPIError.watchUnsupported
-            }
+            let header = try read(8, by: deadline)
             let length = Int(header.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 1, as: UInt32.self) }.littleEndian)
             guard length <= Self.maximumPayload else { throw LocalAPIError.responseTooLarge }
             switch Tag(rawValue: header[0]) {
@@ -154,8 +163,10 @@ struct LocalAPIWatchRelay {
                     try emit(LocalAPIWatchFrame(.snapshotEnd), by: snapshotDeadline)
                     streaming = true
                 }
-            case .sessionEnd:
+            case .sessionEnd where accepted:
                 guard streaming else { throw LocalAPIError.unavailable }
+                guard length == 8 else { throw LocalAPIError.transportFailure }
+                _ = try read(length, by: nil)
                 try emit(LocalAPIWatchFrame(.end))
                 return
             case .unsupported where !accepted:
@@ -170,11 +181,7 @@ struct LocalAPIWatchRelay {
 
     func wait(_ fd: Int32, events: Int16, deadline: ContinuousClock.Instant?) throws {
         let io = LocalAPIIO(deadline: deadline, cancelled: { false })
-        do {
-            try io.wait(fd, events: events, peer: client, revalidate: validate)
-        } catch LocalAPIError.timeout where fd == client {
-            throw LocalAPIError.slowConsumer
-        }
+        try io.wait(fd, events: events, peer: client, revalidate: validate)
     }
 
     private func validate() throws {

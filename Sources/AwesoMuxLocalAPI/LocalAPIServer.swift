@@ -220,6 +220,13 @@ public final class LocalAPIServer: @unchecked Sendable {
                     _ = try self.authorization.authorize(request, matching: lease).get()
                     return try await prepareWatch(request, lease, deadline)
                 }
+                try DispatchQueue.main.sync {
+                    try MainActor.assumeIsolated {
+                        try target.validate()
+                        target.setRelayActive(true)
+                    }
+                }
+                defer { DispatchQueue.main.async { target.setRelayActive(false) } }
                 let relay = LocalAPIWatchRelay(client: fd, target: target) { [authorization] in
                     _ = try authorization.commit(request, lease: lease) { 0 }
                 }

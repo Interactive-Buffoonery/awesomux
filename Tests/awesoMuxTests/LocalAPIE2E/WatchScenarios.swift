@@ -218,11 +218,46 @@
                 try await global.expectError("transport_failure")
                 let stopped = try await call(.list, [])
                 try check(stopped.error == .appUnavailable, "Global off cuts an idle watch and removes the socket")
+                try access.setGloballyEnabled(true)
+                let exiting = try watch("clean-exit", grant: controller.label, id)
+                try await exiting.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                let interrupt = try await call(.key, id + ["--key", "ctrl-c"])
+                guard interrupt.error == nil else { throw E2EFailure(message: "Could not interrupt the idle shell probe") }
+                let releaseExit = artifact.appendingPathComponent("release-shell-exit")
+                let waitForRelease = ShellWait.untilExists(path: releaseExit.path, seconds: 5)
+                try await send("printf 'EXIT_%s\\n' READY; { \(waitForRelease); } || exit 2; printf 'EXIT_%s\\n' FINAL; exit 0")
+                try await exiting.wait { WatchChild.bytes("output", in: $0).range(of: Data("EXIT_READY".utf8)) != nil }
+                guard let bridge = runtime.cachedSurfaceView(for: pane.id)?.commandBridgeEnactor,
+                    let channel = bridge.statusChannel, let watcher = bridge.statusWatcher
+                else { throw E2EFailure(message: "Missing the exiting shell's status feed") }
+                try drainCleanExitBeforeWatchWrites(release: releaseExit, channel: channel, watcher: watcher)
+                try await exiting.expectCleanEnd()
                 await cleanup()
             } catch {
                 await cleanup()
                 throw error
             }
+        }
+
+        @MainActor private static func drainCleanExitBeforeWatchWrites(
+            release: URL, channel: AmxStatusChannel, watcher: AmxStatusFileWatcher
+        ) throws {
+            // Hold this main-actor turn until the real attach reports the exit,
+            // so supervision starts before the watch can commit its last output.
+            try Data().write(to: release)
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            repeat {
+                if let status = try? String(contentsOf: channel.fileURL, encoding: .utf8),
+                    AmxStatusEvent.parseLines(status, expectedToken: channel.token).contains(where: {
+                        $0.kind == .sessionEnd(reason: .shellExit, code: 0)
+                    })
+                {
+                    watcher.drainPendingEvents()
+                    return
+                }
+                usleep(5_000)
+            } while ContinuousClock.now < deadline
+            throw E2EFailure(message: "The zmx attach did not report the clean shell exit")
         }
     }
 
@@ -270,6 +305,20 @@
                 try await Task.sleep(for: .milliseconds(25))
             } while ContinuousClock.now < deadline
             throw E2EFailure(message: "Expected stream frame in \(output.lastPathComponent)")
+        }
+
+        func expectCleanEnd() async throws {
+            try await process.waitUntilExitEventually(deadline: .seconds(3))
+            let received = frames()
+            guard process.terminationReason == .exit, process.terminationStatus == 0, received.last?["type"] as? String == "end",
+                Self.bytes("output", in: received).range(of: Data("EXIT_FINAL".utf8)) != nil
+            else {
+                throw E2EFailure(
+                    message:
+                        "Expected final shell output and end with exit 0 in \(output.lastPathComponent), got exit \(process.terminationStatus)"
+                )
+            }
+            print("PASS: Clean shell exit delivers final output, then end, and exits 0")
         }
 
         func expectError(_ error: String) async throws {

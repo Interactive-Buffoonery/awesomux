@@ -80,10 +80,10 @@ raising the window.
 
 The first line is the usual JSON response. A successful response includes the
 pane ID, workspace ID and target version under `pane`. The handshake takes at
-most five seconds. Up to four watches, including watch handshakes, can run
-alongside the eight one-shot request slots. An additional watch returns
-`endpoint_busy`. An old daemon without typed Watch support returns
-`watch_unsupported`.
+most five seconds. A handshake that runs out of time returns `timeout`.
+Up to four watches, including watch handshakes, can run alongside the eight
+one-shot request slots. An additional watch returns `endpoint_busy`.
+An old daemon without typed Watch support returns `watch_unsupported`.
 
 After success, each line has one of these values in the `type` field.
 
@@ -106,8 +106,12 @@ A watch can stay open while idle. A grant change, revocation, global off,
 target move, replacement or close can cut the stream at any point. If a
 client stalls a write, the app drops its watch attachment. The helper emits
 an error line with `transport_failure` and exits 1 when the connection closes
-without an `end` frame. Discard an incomplete snapshot. To cancel, terminate
-the helper or close the socket.
+without an `end` frame. When the bridge status feed confirms a clean local
+shell exit before teardown, the app gives active watches up to one second to
+receive the remaining output and the daemon's session-end message. A missing
+or late status report, a missing session-end message, a stalled drain, or
+loss of access can close the connection before `end`. Discard an incomplete
+snapshot. To cancel, terminate the helper or close the socket.
 
 The current zmx pin supports typed Watch attachments without a daemon key.
 The app enforces its grants on this socket, including for Control watchers.

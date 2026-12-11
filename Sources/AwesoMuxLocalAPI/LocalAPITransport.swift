@@ -67,7 +67,8 @@ package struct LocalAPIIO {
     }
 
     static func read(
-        _ fd: Int32, count: Int, awaiting: () throws -> Void, cancelled: () -> Bool = { false }
+        _ fd: Int32, count: Int, awaiting: () throws -> Void, cancelled: () -> Bool = { false },
+        endOfFile: LocalAPIError = .transportFailure
     ) throws -> Data {
         var result = Data(count: count)
         var offset = 0
@@ -78,7 +79,8 @@ package struct LocalAPIIO {
             }
             if n < 0, errno == EAGAIN || errno == EINTR { continue }
             guard n > 0 else {
-                throw cancelled() ? LocalAPIError.cancelled : LocalAPIError.transportFailure
+                if cancelled() { throw LocalAPIError.cancelled }
+                throw n == 0 ? endOfFile : LocalAPIError.transportFailure
             }
             offset += n
         }
