@@ -95,8 +95,11 @@ all of them.
 
 - `paste` calls `ghostty_surface_text`. Ghostty wraps the text in
   bracketed-paste markers only when the program has turned that mode on,
-  replaces ESC and other unsafe control bytes with spaces, and never shows a confirmation dialog.
-  `ghostty_surface_paste_text` is not used, because it can open one.
+  replaces ESC and other unsafe control bytes with spaces, and never shows a
+  confirmation dialog. `ghostty_surface_paste_text` is not used, because it
+  can open one. Without bracketed paste, a newline arrives as Enter and can
+  run a command. Control already allows that through `key`, so `paste` sends
+  the text as is.
 - `key` calls `ghostty_surface_key` with a fixed allowlist of terminal keys
   (Enter, Tab, Escape, arrows, Backspace, Ctrl-C, Ctrl-D and similar). Right
   before sending, it refuses any key the user's Ghostty config binds
