@@ -856,17 +856,16 @@ package struct AwesoMuxApp: App {
                     // caller to apply it to.
                     appDelegate.requestNotificationAuthorizationIfNeeded(
                         notificationPrimeInputs(isLaunchEvaluation: true))
-                let terminalSettings = appSettingsStore.terminal.value
-                DaemonGarbageCollector.sweepIfEnabled(
-                    store: sessionStore,
-                    terminalSettings: terminalSettings,
-                    isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
+                    DaemonGarbageCollector.sweepIfEnabled(
+                        store: sessionStore,
+                        terminalSettings: appSettingsStore.terminal.value,
+                        isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
                         hasUnresolvedRecoveryWarning: recoveryWarning != nil
-                )
-                if recoveryWarning?.preventsInitialSave != true {
-                    saveSessionIfRestoreEnabled()
-                }
-                presentRecoveryWarningIfNeeded()
+                    )
+                    if recoveryWarning?.preventsInitialSave != true {
+                        saveSessionIfRestoreEnabled()
+                    }
+                    presentRecoveryWarningIfNeeded()
 
                     // Evaluated once, from this launch's snapshot. Closing the last
                     // group later returns the tree to `.firstLaunch`; that must not

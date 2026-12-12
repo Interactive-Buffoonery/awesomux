@@ -142,7 +142,8 @@ struct TerminalSettingsPane: View {
                             in: 1...90
                         )
                         .disabled(!appSettingsStore.terminal.value.daemonIdleCapEnabled)
-                        .accessibilityLabel("Minimum session age in days")
+                        .accessibilityLabel("Minimum session age")
+                        .accessibilityValue(capDaysLabel)
                         .accessibilityHint("A session must be at least this old and idle at launch to be cleaned up.")
                     }
                 }
@@ -152,14 +153,16 @@ struct TerminalSettingsPane: View {
 
     private var capDaysBinding: Binding<Int> {
         Binding(
-            get: { appSettingsStore.terminal.value.daemonIdleCapMinutes / 1440 },
+            get: { min(90, max(1, appSettingsStore.terminal.value.daemonIdleCapMinutes / 1440)) },
             set: { days in appSettingsStore.terminal.update { $0.daemonIdleCapMinutes = max(1, days) * 1440 } }
         )
     }
 
     private var capDaysLabel: String {
-        let days = appSettingsStore.terminal.value.daemonIdleCapMinutes / 1440
-        return LocalizedPluralStrings.terminalCapDays(count: days)
+        guard let minutes = appSettingsStore.terminal.value.configuredDaemonAgeMinutes else {
+            return String(localized: "Invalid age", comment: "Invalid session cleanup age in the configuration file.")
+        }
+        return LocalizedPluralStrings.terminalCapAge(minutes: minutes)
     }
 
     private var copyOnSelectOptions: [SettingsSegmented<TerminalConfig.CopyOnSelect>.Option] {

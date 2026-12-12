@@ -257,6 +257,9 @@
         }
       }
     },
+    "%arg old" : {
+      "comment" : "Minimum age for session cleanup, such as 7d old."
+    },
     "%arg output exceeded the %arg-byte safety limit; reduce the CLI output before retrying" : {
       "comment" : "Command output safety limit exceeded",
       "localizations" : {
@@ -1366,6 +1369,9 @@
     },
     "Clean up" : {
 
+    },
+    "Clean up idle sessions at least %arg old." : {
+      "comment" : "Session Manager accessibility summary for a custom age, such as 2 hours."
     },
     "Clear" : {
       "comment" : "Clear the active pane remote file context"
@@ -2923,6 +2929,9 @@
     "Invalid Preset Name" : {
       "comment" : "Alert title for a rejected layout preset name."
     },
+    "Invalid age" : {
+      "comment" : "Invalid session cleanup age in the configuration file."
+    },
     "Issues" : {
       "comment" : "Diagnostics severity filter"
     },
@@ -3187,9 +3196,6 @@
     },
     "Minimum session age" : {
       "comment" : "Terminal settings label."
-    },
-    "Minimum session age in days" : {
-
     },
     "Mission Control" : {
 

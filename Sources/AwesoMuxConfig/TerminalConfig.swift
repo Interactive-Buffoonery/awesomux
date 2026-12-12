@@ -47,9 +47,14 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
     @TOMLDefault<DefaultDaemonIdleCapMinutes> public var daemonIdleCapMinutes: Int
 
     /// An invalid or overflowing age must never make all sessions eligible.
+    public var configuredDaemonAgeMinutes: Int? {
+        guard daemonIdleCapMinutes > 0, daemonIdleCapMinutes <= Int.max / 60 else { return nil }
+        return daemonIdleCapMinutes
+    }
+
     public var daemonIdleCapSeconds: Int? {
-        guard daemonIdleCapEnabled, daemonIdleCapMinutes > 0, daemonIdleCapMinutes <= Int.max / 60 else { return nil }
-        return daemonIdleCapMinutes * 60
+        guard daemonIdleCapEnabled, let configuredDaemonAgeMinutes else { return nil }
+        return configuredDaemonAgeMinutes * 60
     }
 
     public var terminalBrowserExecutable: String?

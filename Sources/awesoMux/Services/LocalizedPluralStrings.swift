@@ -394,10 +394,14 @@ enum LocalizedPluralStrings {
         )
     }
 
-    static func terminalCapDays(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
+    static func terminalCapAge(minutes: Int, bundle: Bundle = .main) -> String {
+        // The settings stepper writes whole days, but config.toml accepts minutes.
+        if !minutes.isMultiple(of: 1440) {
+            return Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide))
+        }
+        return localizedPlural(
             key: terminalCapDaysKey,
-            count: count,
+            count: minutes / 1440,
             bundle: bundle,
             comment: "Terminal settings daemon idle-cap label; argument is the day count."
         )

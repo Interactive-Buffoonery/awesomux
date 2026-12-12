@@ -242,15 +242,8 @@ struct SessionManagerPanel: View {
                     list
                 }
             }
-            if let status = model.pinStatus ?? model.activationStatus {
-                Text(status)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, AwSpacing.panelPadding)
-                    .padding(.vertical, 6)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
+            if let message = model.pinStatus { statusLine(message) }
+            if let message = model.activationStatus { statusLine(message) }
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -643,6 +636,16 @@ struct SessionManagerPanel: View {
 
     // MARK: Footer
 
+    private func statusLine(_ message: String) -> some View {
+        Text(message)
+            .awFont(AwFont.UI.meta)
+            .foregroundStyle(Color.aw.text2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, AwSpacing.panelPadding)
+            .padding(.vertical, 6)
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+
     private var footer: some View {
         HStack(spacing: 14) {
             HStack(spacing: 7) {
@@ -717,18 +720,26 @@ struct SessionManagerPanel: View {
     }
 
     private var capChipText: String {
-        let cap = model.capSummary
-        return cap.enabled ? "\(cap.days)d old" : "off"
+        guard let minutes = model.cleanupAgeMinutes else { return "off" }
+        let age = Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .narrow))
+        return String(localized: "\(age) old", comment: "Minimum age for session cleanup, such as 7d old.")
     }
 
     private var autoCleanupAccessibilityLabel: String {
-        let cap = model.capSummary
-        return cap.enabled
-            ? LocalizedPluralStrings.sessionManagerAutoCleanupDays(count: cap.days)
-            : String(
+        guard let minutes = model.cleanupAgeMinutes else {
+            return String(
                 localized: "Auto-cleanup is off.",
                 comment: "Session Manager footer accessibility summary when auto-cleanup is disabled"
             )
+        }
+        if minutes.isMultiple(of: 1440) {
+            return LocalizedPluralStrings.sessionManagerAutoCleanupDays(count: minutes / 1440)
+        }
+        let age = LocalizedPluralStrings.terminalCapAge(minutes: minutes)
+        return String(
+            localized: "Clean up idle sessions at least \(age) old.",
+            comment: "Session Manager accessibility summary for a custom age, such as 2 hours."
+        )
     }
 
     private func announceSearchResults() {

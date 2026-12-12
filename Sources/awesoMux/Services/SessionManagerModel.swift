@@ -116,13 +116,9 @@ final class SessionManagerModel {
         rows = sorted
     }
 
-    /// The real auto-cleanup cap state for the footer + its a11y label. Defaults
-    /// to disabled (`daemonIdleCapEnabled == false`), so the footer must say "off"
-    /// rather than advertising a 7-day reap that never fires. `days` is only
-    /// meaningful when `enabled`.
-    var capSummary: (enabled: Bool, days: Int) {
+    var cleanupAgeMinutes: Int? {
         let config = settings.terminal.value
-        return (pinsReadable && config.daemonIdleCapSeconds != nil, max(1, config.daemonIdleCapMinutes / 1440))
+        return pinsReadable && config.daemonIdleCapEnabled ? config.configuredDaemonAgeMinutes : nil
     }
 
     func setPinned(_ pinned: Bool, for id: TerminalSessionID) {
