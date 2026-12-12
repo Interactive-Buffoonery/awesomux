@@ -6610,7 +6610,7 @@
     "awesoMux Settings" : {
 
     },
-    "awesoMux can’t verify the installed files. Back up any local changes before removing and reinstalling the plugin." : {
+    "awesoMux can’t verify the installed files. To keep local changes, move the Plugin source folder aside before reinstalling." : {
       "comment" : "Keep a customized Claude status plugin intact"
     },
     "awesoMux checked the saved workspace file and couldn't read it, and couldn't archive a copy either, so it was left untouched. Your open workspaces are unaffected. Automatic session saving is paused. Keep that file, or explicitly replace it with the workspaces currently open in awesoMux." : {

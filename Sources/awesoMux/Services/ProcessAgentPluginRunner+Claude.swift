@@ -113,7 +113,7 @@ extension ProcessAgentPluginRunner {
         .needsReview(
             String(
                 localized:
-                    "awesoMux can’t verify the installed files. Back up any local changes before removing and reinstalling the plugin.",
+                    "awesoMux can’t verify the installed files. To keep local changes, move the Plugin source folder aside before reinstalling.",
                 comment: "Keep a customized Claude status plugin intact"
             ))
     }
@@ -397,11 +397,11 @@ extension ProcessAgentPluginRunner {
             return AgentPluginActionOutcome(status: conflict)
         }
         let listed = entries.filter { entry in refs.contains { entry.matches($0) } }
-        if !listed.isEmpty {
-            let caches = listed.compactMap { $0.readFromFolder == nil ? $0.installPath : nil }
-            if case .localChanges = claudeUpdate(setup: setup, cachedCopies: caches) {
-                return AgentPluginActionOutcome(status: unverifiedClaudeFiles)
-            }
+        // Claude may omit a broken plugin. A different config home can also
+        // use this same marketplace even when this home has no installation.
+        let caches = listed.compactMap { $0.readFromFolder == nil ? $0.installPath : nil }
+        if case .localChanges = claudeUpdate(setup: setup, cachedCopies: caches) {
+            return AgentPluginActionOutcome(status: unverifiedClaudeFiles)
         }
 
         let tree: AgentPluginRenderedTree

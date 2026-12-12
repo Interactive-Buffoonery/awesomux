@@ -38,7 +38,7 @@ extension ProcessAgentPluginRunner {
 
         let legacy = AgentPluginMarketplaceRef.legacyClaude
         let hasLegacyFolder =
-            record?.pluginRef == legacy
+            (record == nil || record?.pluginRef == legacy)
             && renderer.fileManager.fileExists(atPath: root.appending(path: "plugins/\(legacy.pluginName)").path)
         let installedRef = hasLegacyFolder ? legacy : ref
         let prefix = "plugins/\(installedRef.pluginName)/"
@@ -115,8 +115,14 @@ extension ProcessAgentPluginRunner {
         let observed = AgentPluginSourceFingerprint.digest(paths: paths, content: source)
         if sameCatalog && observed == current { return .current }
         guard installedRef == ref, sameCatalog, let record, let observed, observed == record.sourceContentDigest else {
-            if let record, record.renderedContentDigest == nil, record.pluginRef == installedRef || record.pluginRef == legacy,
-                AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
+            // Remove leaves the generated marketplace behind. Without a
+            // receipt, only exact shipped bytes qualify for a reviewed install.
+            let matchesOrigin =
+                record.map {
+                    ($0.pluginRef == installedRef || $0.pluginRef == legacy)
+                        && AgentPluginInstallManifest.sameFolder($0.marketplaceRoot, root.path)
+                } ?? true
+            if matchesOrigin, record?.renderedContentDigest == nil,
                 let shipped = AgentPluginSourceFingerprint.digest(paths: allPaths, renderFormatVersion: "1", content: source),
                 AgentPluginSourceFingerprint.earlierClaudeBundles.contains(shipped)
             {

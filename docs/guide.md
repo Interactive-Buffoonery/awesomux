@@ -129,7 +129,9 @@ In **Settings → Agents → Agent integrations**, turn on the provider. Choose 
 
 When a status plugin update is available, choose **Plugin update available** in the sidebar to open **Settings → Agents**. Choose **Update** next to the plugin or **Update…** to review the provider’s installation steps. **Repair** is for a broken installation.
 
-**Automatically update status plugins** is off by default. With one Claude Code config folder, turn it on to keep a verified plugin up to date when Claude loads it directly from awesoMux. If you add a folder or a provider requires installation or trust approval, review the update in Agents. If the plugin has local changes, awesoMux leaves them in place. After a Claude Code update, run `/reload-plugins` in open sessions or restart them.
+**Automatically update status plugins** is off by default. With one Claude Code config folder, turn it on to keep a verified plugin up to date when Claude loads it directly from awesoMux. If you add a folder or a provider requires installation or trust approval, review the update in Agents. After a Claude Code update, run `/reload-plugins` in open sessions or restart them.
+
+If awesoMux can’t verify the files, it leaves them in place. If Claude loads the plugin from another folder, manage that copy in Claude. To reinstall the awesoMux copy, back up local changes and remove the plugin. Once no other profile uses the folder shown under **Plugin source**, move it to a safe location. Choose **Check status**, then **Enable**.
 
 ### Diagnose missing status updates
 
