@@ -24,6 +24,7 @@ struct AgentPluginUpdateChecks: ViewModifier {
                 for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
                     // A Settings action may already be probing the setup it just saved.
                     if let setup = new?.pluginSetup(for: provider), setup.enabled, model.settingsTasks[provider]?.setup == setup {
+                        model.clearCachedState(for: provider, keeping: Set(model.targets(provider: provider, setup: setup)))
                         continue
                     }
                     model.clearCachedState(for: provider)
@@ -197,11 +198,14 @@ final class AgentPluginSettingsViewModel {
 
     /// Clears cached probe/action state so the card does not show a stale status
     /// after an external config change.
-    func clearCachedState(for provider: AgentPluginProvider) {
-        revisions[provider, default: 0] &+= 1
-        reports = reports.filter { $0.key.provider != provider }
-        actionFailures = actionFailures.filter { $0.key.provider != provider }
-        actionGuidance = actionGuidance.filter { $0.key.provider != provider }
+    func clearCachedState(for provider: AgentPluginProvider, keeping active: Set<AgentPluginTarget> = []) {
+        if active.isEmpty { revisions[provider, default: 0] &+= 1 }
+        func keep(_ target: AgentPluginTarget) -> Bool {
+            target.provider != provider || active.contains(target)
+        }
+        reports = reports.filter { keep($0.key) }
+        actionFailures = actionFailures.filter { keep($0.key) }
+        actionGuidance = actionGuidance.filter { keep($0.key) }
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
     }
 
@@ -421,11 +425,13 @@ final class AgentPluginSettingsViewModel {
         // A cancelled probe leaves no report, so the card keeps showing Checking
         // (not a wrong terminal state) until a later probe resolves it.
         guard !Task.isCancelled, revision == revisions[provider] else { return }
+        // Keep reload instructions after a successful action. A previous
+        // update offer can only have transient retry guidance.
+        if !background || report.status != .enabled || reports[target]?.status != .enabled {
+            actionGuidance[target] = nil
+        }
         reports[target] = report
         actionFailures[target] = nil
-        // A launch check queued behind a successful Settings action must
-        // leave its reload instructions visible.
-        if !background || report.status != .enabled { actionGuidance[target] = nil }
     }
 
     /// Returns the outcome, or nil when the action did not run or was cancelled.
