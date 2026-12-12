@@ -12,6 +12,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 
 echo "test-ci-automation: CI and release workflow checks"
+node .github/scripts/check-guide.mjs
 node --test .github/scripts/test/*.test.mjs
 
 echo "test-ci-automation: all passed."
