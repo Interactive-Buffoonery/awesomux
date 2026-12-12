@@ -996,6 +996,9 @@
     "Auto-cleanup is off." : {
       "comment" : "Session Manager footer accessibility summary when auto-cleanup is disabled"
     },
+    "Auto-cleanup is paused." : {
+      "comment" : "Session Manager footer when auto-cleanup is unavailable."
+    },
     "BSD Notice" : {
       "comment" : "Button opening a BSD license notice"
     },
@@ -1931,11 +1934,14 @@
     "Couldn’t load local branches." : {
       "comment" : "Branch loading failure in worktree create form."
     },
-    "Couldn’t read session pins. Automatic cleanup is paused." : {
+    "Couldn’t read session pins. Check daemon-pins.json in Application Support." : {
       "comment" : "Session Manager warning when saved pins cannot be read."
     },
     "Couldn’t refresh worktrees. Check Git and try again." : {
       "comment" : "Worktree Manager open error when repository identity validation fails.\nWorktree Manager refresh error when the Git command fails."
+    },
+    "Couldn’t save settings. Your previous settings are still in effect." : {
+      "comment" : "Settings warning after a write failure."
     },
     "Couldn’t save the managed SSH setting." : {
       "comment" : "Error shown when awesoMux cannot save a managed SSH offer preference"
@@ -5645,7 +5651,7 @@
       "comment" : "VoiceOver announcement when a command palette action is rejected because its captured target or availability changed."
     },
     "The config file on disk is invalid. Changes made here won't be saved until it's fixed." : {
-
+      "comment" : "Settings warning when the config file cannot be loaded."
     },
     "The current directory cannot be used to launch an agent setup. Choose an accessible directory owned by your user." : {
       "comment" : "Agent setup launch rejected by the shared startup directory safety check"
@@ -5836,6 +5842,9 @@
     },
     "The selection is stale. Copy your draft and select the text again." : {
       "comment" : "Annotation save recovery message for a stale selection"
+    },
+    "The session changed. End Session was canceled." : {
+      "comment" : "Session Manager announcement when an open confirmation is no longer valid."
     },
     "The sessions awesoMux runs for it will be terminated." : {
       "comment" : "Clear-workspace confirmation line covering the panes whose sessions a local daemon owns."
@@ -6804,6 +6813,9 @@
     "notifications muted" : {
       "comment" : "Accessibility label fragment for a sidebar workspace whose macOS notifications are muted."
     },
+    "off" : {
+      "comment" : "Session Manager footer when auto-cleanup is disabled."
+    },
     "omitted" : {
       "comment" : "Heading marking one agent transcript record that was too large to display"
     },
@@ -6818,6 +6830,9 @@
     },
     "pastes this session's resume command into the terminal without running it" : {
       "comment" : "Accessibility/tooltip phrase describing what the transcript resume button does"
+    },
+    "paused" : {
+      "comment" : "Session Manager footer when auto-cleanup is temporarily unavailable."
     },
     "permission needed" : {
 

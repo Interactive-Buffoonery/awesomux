@@ -259,8 +259,16 @@ struct SessionManagerPanel: View {
         }
         .onChange(of: query) { _, _ in announceSearchResults() }
         .onChange(of: model.rows) { _, rows in
-            if let pending = inlineRow, !rows.contains(pending) { inlineRow = nil }
-            if let pending = sheetRow, !rows.contains(pending) { sheetRow = nil }
+            let cancelInline = inlineRow.map { !rows.contains($0) } ?? false
+            let cancelSheet = sheetRow.map { !rows.contains($0) } ?? false
+            guard cancelInline || cancelSheet else { return }
+            if cancelInline { inlineRow = nil }
+            if cancelSheet { sheetRow = nil }
+            model.announce(
+                String(
+                    localized: "The session changed. End Session was canceled.",
+                    comment: "Session Manager announcement when an open confirmation is no longer valid."
+                ))
         }
         .onDisappear { searchAnnouncementWorkItem?.cancel() }
         .sheet(item: $sheetRow) { row in
@@ -720,12 +728,20 @@ struct SessionManagerPanel: View {
     }
 
     private var capChipText: String {
-        guard let minutes = model.cleanupAgeMinutes else { return "off" }
+        if model.cleanupPaused {
+            return String(localized: "paused", comment: "Session Manager footer when auto-cleanup is temporarily unavailable.")
+        }
+        guard let minutes = model.cleanupAgeMinutes else {
+            return String(localized: "off", comment: "Session Manager footer when auto-cleanup is disabled.")
+        }
         let age = Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .narrow))
         return String(localized: "\(age) old", comment: "Minimum age for session cleanup, such as 7d old.")
     }
 
     private var autoCleanupAccessibilityLabel: String {
+        if model.cleanupPaused {
+            return String(localized: "Auto-cleanup is paused.", comment: "Session Manager footer when auto-cleanup is unavailable.")
+        }
         guard let minutes = model.cleanupAgeMinutes else {
             return String(
                 localized: "Auto-cleanup is off.",

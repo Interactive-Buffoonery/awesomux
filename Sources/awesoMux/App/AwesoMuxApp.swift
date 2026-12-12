@@ -935,6 +935,9 @@ package struct AwesoMuxApp: App {
                 guard !isVisible else { return }
                 Task { await refreshWorktreeRepositoryContext() }
             }
+                .onChange(of: recoveryWarning != nil, initial: true) { _, hasWarning in
+                    sessionManagerModel.hasRecoveryWarning = hasWarning
+                }
             // Pins live outside the group array, so the groups onChange above
             // never fires for a pin/unpin — persist them on their own signal.
             .onChange(of: sessionStore.pinnedSessionIDs) { _, _ in

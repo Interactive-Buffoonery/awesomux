@@ -24,6 +24,7 @@ final class SessionManagerModel {
     private(set) var activationStatus: String?
     private(set) var pinStatus: String?
     private(set) var pinsReadable = true
+    var hasRecoveryWarning = false
     @ObservationIgnored private var refreshGeneration = 0
 
     @ObservationIgnored private let store: SessionStore
@@ -86,7 +87,7 @@ final class SessionManagerModel {
                 pinsReadable
                 ? nil
                 : String(
-                    localized: "Couldn’t read session pins. Automatic cleanup is paused.",
+                    localized: "Couldn’t read session pins. Check daemon-pins.json in Application Support.",
                     comment: "Session Manager warning when saved pins cannot be read."
                 )
             if let pinStatus { announce(pinStatus) }
@@ -102,7 +103,7 @@ final class SessionManagerModel {
                 pinned: pins ?? [],
                 livePresentation: livePresentations(),
                 snapshotPresentation: snapshotPresentations(),
-                capThresholdSeconds: pinsReadable ? settings.terminal.value.daemonIdleCapSeconds : nil,
+                capThresholdSeconds: cleanupAgeSeconds,
                 now: Int(Date().timeIntervalSince1970)
             )
         )
@@ -116,10 +117,18 @@ final class SessionManagerModel {
         rows = sorted
     }
 
-    var cleanupAgeMinutes: Int? {
-        let config = settings.terminal.value
-        return pinsReadable && config.daemonIdleCapEnabled ? config.configuredDaemonAgeMinutes : nil
+    private var cleanupAgeSeconds: Int? {
+        guard pinsReadable else { return nil }
+        return DaemonGarbageCollector.launchSweepConfiguration(
+            terminalSettings: settings.terminal.value,
+            isRestoreEnabled: settings.general.value.restoreWorkspaces,
+            hasUnresolvedRecoveryWarning: hasRecoveryWarning
+        ).capThresholdSeconds
     }
+
+    var cleanupAgeMinutes: Int? { cleanupAgeSeconds.map { $0 / 60 } }
+
+    var cleanupPaused: Bool { settings.terminal.value.daemonIdleCapEnabled && cleanupAgeSeconds == nil }
 
     func setPinned(_ pinned: Bool, for id: TerminalSessionID) {
         guard policy.setPinned(pinned, for: id) else {
