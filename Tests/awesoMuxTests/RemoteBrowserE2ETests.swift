@@ -58,6 +58,12 @@ struct RemoteBrowserE2ETests {
             fileStore: ConfigFileStore(configURL: artifact.appending(path: "config.toml")),
             legacySnapshotProvider: { nil }
         )
+        // SwiftUI creates its accessibility tree on demand, as in the agent disclosure fixture.
+        let app = NSApplication.shared
+        let enhancedUI = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+        let wasEnhanced = app.accessibilityAttributeValue(enhancedUI) as? Bool ?? false
+        app.accessibilitySetValue(true, forAttribute: enhancedUI)
+        defer { app.accessibilitySetValue(wasEnhanced, forAttribute: enhancedUI) }
         let window = NSWindow(
             contentRect: NSRect(x: 80, y: 80, width: 720, height: 460),
             styleMask: [.titled, .closable], backing: .buffered, defer: false
@@ -248,7 +254,7 @@ struct RemoteBrowserE2ETests {
             }
         }
         let skewedPromptAppeared = await waitUntilEventually(deadline: .seconds(18)) {
-            window.attachedSheet != nil
+            self.findButton("Cancel", in: window.attachedSheet) != nil
         }
         try #require(skewedPromptAppeared)
         if let skewedSheet = window.attachedSheet {
@@ -310,7 +316,7 @@ struct RemoteBrowserE2ETests {
         let ready = await waitUntilEventually(deadline: .seconds(3)) {
             sheet.contentView?.layoutSubtreeIfNeeded()
             sheet.contentView?.displayIfNeeded()
-            return self.findButton("Cancel", in: sheet.contentView) != nil
+            return self.findButton("Cancel", in: sheet) != nil
         }
         try #require(ready, "Browser prompt did not expose its controls")
         return sheet
@@ -329,32 +335,40 @@ struct RemoteBrowserE2ETests {
 
     @MainActor
     private func clickButton(_ title: String, in sheet: NSWindow) throws {
-        let button = try #require(findButton(title, in: sheet.contentView))
-        try #require(button.accessibilityPerformPress())
+        let button = try #require(findButton(title, in: sheet))
+        let pressed = (button as AnyObject).accessibilityPerformPress?()
+        try #require(pressed == true)
     }
 
     @MainActor
     private func assertPromptButtonsAreInsideSheet(in sheet: NSWindow) throws {
-        let content = try #require(sheet.contentView)
         for title in ["Cancel", "Open Link", "Copy Link"] {
-            let button = try #require(findButton(title, in: content))
-            let frame = button.accessibilityFrame()
-            try #require(button.isAccessibilityEnabled() && !frame.isEmpty && sheet.frame.contains(frame))
+            let button = try #require(findButton(title, in: sheet))
+            let frame = try #require(attribute(button, "accessibilityFrame") as? NSValue).rectValue
+            let enabled = attribute(button, "isAccessibilityEnabled") as? Bool
+            try #require(enabled == true && !frame.isEmpty && sheet.frame.contains(frame))
         }
     }
 
     @MainActor
-    private func findButton(_ title: String, in element: Any?) -> (any NSAccessibilityProtocol)? {
-        guard let node = element as? any NSAccessibilityProtocol else { return nil }
-        if node.accessibilityRole() == .button,
-            node.accessibilityLabel() == title || node.accessibilityTitle() == title
+    private func findButton(_ title: String, in element: Any?) -> NSObject? {
+        guard let node = element as? NSObject else { return nil }
+        if attribute(node, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+            attribute(node, "accessibilityLabel") as? String == title || attribute(node, "accessibilityTitle") as? String == title
         {
             return node
         }
-        for child in node.accessibilityChildren() ?? [] {
+        for child in attribute(node, "accessibilityChildren") as? [Any] ?? [] {
             if let match = findButton(title, in: child) { return match }
         }
         return nil
+    }
+
+    // SwiftUI nodes implement the selectors without declaring NSAccessibilityProtocol conformance.
+    @MainActor
+    private func attribute(_ node: NSObject, _ key: String) -> Any? {
+        guard node.responds(to: NSSelectorFromString(key)) else { return nil }
+        return node.value(forKey: key)
     }
 
     @MainActor
