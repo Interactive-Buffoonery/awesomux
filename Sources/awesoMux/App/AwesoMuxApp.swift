@@ -362,9 +362,6 @@ package struct AwesoMuxApp: App {
         appSettingsStore.startWatching()
         let terminalAppearancePreferencesCache = TerminalAppearancePreferencesCache()
         let initialAppearance = appSettingsStore.appearance.value
-        AwUIFontRuntime.current = AwUIFontResolver.resolvedForSystem(
-            rawFamily: initialAppearance.uiFont
-        )
         let persistedTerminalAppearance = TerminalAppearancePreferences(
             appearance: initialAppearance,
             effectiveTheme: terminalEffectiveTheme(for: initialAppearance)
@@ -386,6 +383,7 @@ package struct AwesoMuxApp: App {
             loadResult = SessionPersistence.LoadResult(store: store, recoveryWarning: nil)
         }
         _appSettingsStore = State(initialValue: appSettingsStore)
+        AppDialog.settings = appSettingsStore
         RemoteMarkdownReadRouting.appSettingsStore = appSettingsStore
         _localAPIAccessStore = State(initialValue: localAPIAccessStore)
         loadResult.store.remoteCarrierCloseHandler = {
@@ -999,11 +997,6 @@ package struct AwesoMuxApp: App {
                 // one update per accent change.
                 AwAccentRuntime.current = AwAccent(configAccent: newAccent)
                     appDelegate.menuBarAccentDidChange()
-            }
-            .onChange(of: appSettingsStore.appearance.value.uiFont) { _, newFamily in
-                AwUIFontRuntime.current = AwUIFontResolver.resolvedForSystem(
-                    rawFamily: newFamily
-                )
             }
             .terminalAppearanceSync(
                 appSettingsStore: appSettingsStore,
@@ -2327,18 +2320,15 @@ package struct AwesoMuxApp: App {
 
     @MainActor
     private func showGroupCloseStateChanged() {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Group locations changed",
             comment: "Title of the notice shown when a group changes while its close confirmation is open."
-        )
-        alert.informativeText = String(
+            ),
+            String(
             localized: "Review the group's current local and remote panes, then close it again.",
             comment: "Body of the notice shown when a group changes while its close confirmation is open."
-        )
-        alert.addButton(withTitle: String(localized: "OK", comment: "Dismiss alert button"))
-        alert.runModal()
+            ))
     }
 
     private enum CloseConfirmDecision {
@@ -2523,6 +2513,20 @@ package struct AwesoMuxApp: App {
                 riskReason: inputs.riskReason,
                 riskyPaneCount: inputs.riskyPaneCount
             )
+        }
+
+        if action == .restartShell, let owner = AppDialog.primary {
+            guard owner.attachedSheet == nil else { return .suppressed }
+            let panel = AppDialog.confirmation(
+                AwModalConfiguration(
+                    title: title, body: body, confirmTitle: action.destructiveButtonTitle,
+                    cancelTitle: String(localized: "Cancel"), keyboardHint: action.keyboardHint))
+            guard panel.runAppModal() == .OK,
+                owner.isVisible, sessionStore.selectedSessionID == session.id,
+                let live = sessionStore.session(id: session.id), live.activePaneID == session.activePaneID,
+                live.activePane?.terminalSessionID == session.activePane?.terminalSessionID
+            else { return .userCancelled }
+            return .proceed
         }
 
         return NSAlert.confirmDestructive(
@@ -3146,7 +3150,8 @@ package struct AwesoMuxApp: App {
     }
 
     private var isAnySheetPresented: Bool {
-        workspaceEditRequest != nil
+        AppDialog.primary?.attachedSheet is AwModal
+            || workspaceEditRequest != nil
             || paneEditRequest != nil
             || workspaceGroupCreateRequest != nil
             || remoteWorkspaceGroupCreateRequest != nil
@@ -4259,16 +4264,15 @@ package struct AwesoMuxApp: App {
             {
                 showAgentTranscriptFailureAlert(.unavailable(.remoteExecution))
             } else {
-                let alert = NSAlert()
-                alert.messageText = String(
+                AppDialog.notice(
+                    String(
                     localized: "No Project Directory",
                     comment: "Alert title when project transcripts have no local directory to inspect"
-                )
-                alert.informativeText = String(
+                    ),
+                    String(
                     localized: "Choose a local terminal with a reported working directory, then try again.",
                     comment: "Explanation when project transcript browsing has no local directory"
-                )
-                alert.runModal()
+                    ))
             }
             return
         }
@@ -4685,22 +4689,23 @@ package struct AwesoMuxApp: App {
                     focusIntent = nil
                 }
             } else if case .failure(let failure) = outcome {
-                let alert = NSAlert()
-                alert.messageText = String(
+                let title = String(
                     localized: "Can't Open Pull Request", comment: "Alert title when the connected pull request snapshot could not open")
                 let context = await Task.detached {
                     TerminalPathBarModel.make(pane: pane, session: session, lookupDirectory: lookupDirectory)
                 }.value
                 guard sourceUnchanged() else { return }
-                alert.informativeText =
+                let detail =
                     failure.description + "\n\n" + (context.validatedRepoRootPath ?? context.copyPath)
                     + "\n" + (context.gitBranch ?? context.branch ?? "")
-                alert.alertStyle = .warning
-                alert.addButton(withTitle: String(localized: "OK"))
-                if pane.executionPlan == .local, pane.remotePresentationHost == nil {
-                    alert.addButton(withTitle: String(localized: "Choose Worktree…"))
+                guard stillCurrent() else {
+                    AppDialog.notice(title, detail)
+                    return
                 }
-                if alert.runModal() == .alertSecondButtonReturn, stillCurrent() {
+                if await AppDialog.choose(
+                    title: title, detail: detail, rows: [],
+                    action: String(localized: "Choose Worktree…")) != nil, stillCurrent()
+                {
                     _ = await choosePullRequestWorktree(session: session, pane: pane, stillCurrent: stillCurrent)
                 }
             }
@@ -4724,39 +4729,29 @@ package struct AwesoMuxApp: App {
             sessionStore.session(id: session.id)?.activePaneID == pane.id
         else { return true }
         if onlyIfMultiple, (records?.count ?? 0) <= 1 { return false }
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Open Pull Request from Worktree")
+        let title = String(localized: "Open Pull Request from Worktree")
         guard let records, !records.isEmpty else {
-            alert.informativeText = String(localized: "Could not find available worktrees for this shell's repository.")
-            alert.runModal()
+            AppDialog.notice(title, String(localized: "Could not find available worktrees for this shell's repository."))
             return true
         }
-        alert.informativeText = String(localized: "Choose the checkout to query. The terminal directory stays unchanged.")
-        let chooser = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 560, height: 28), pullsDown: false)
-        chooser.addItems(withTitles: records.map { $0.displayBranch + " — " + $0.canonicalPath.path })
-        chooser.setAccessibilityLabel(String(localized: "Worktree"))
-        alert.accessoryView = chooser
-        alert.addButton(withTitle: String(localized: "Open Pull Request"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        guard alert.runModal() == .alertFirstButtonReturn, stillCurrent(),
-            sessionStore.selectedSessionID == session.id,
-            sessionStore.session(id: session.id)?.activePaneID == pane.id,
-            records.indices.contains(chooser.indexOfSelectedItem)
+        guard
+            let index = await AppDialog.choose(
+                title: title, detail: String(localized: "Choose the checkout to query. The terminal directory stays unchanged."),
+                rows: records.map { DialogChoice(name: $0.displayBranch, detail: $0.canonicalPath.path) },
+                action: String(localized: "Open Pull Request")
+            ), records.indices.contains(index), stillCurrent(), sessionStore.selectedSessionID == session.id,
+            sessionStore.session(id: session.id)?.activePaneID == pane.id
         else { return true }
-        openPullRequestForActivePane(lookupDirectory: records[chooser.indexOfSelectedItem].canonicalPath.path)
+        openPullRequestForActivePane(lookupDirectory: records[index].canonicalPath.path)
         return true
     }
 
     private func showBranchChangesFailureAlert(_ failure: BranchChangesFailure) {
-        let alert = NSAlert()
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Can't Show Branch Changes",
-            comment: "Alert title shown when awesoMux cannot open a pane's branch diff.")
-        alert.informativeText = BranchChangesOpener.failureDescription(for: failure)
-        alert.alertStyle = .warning
-        alert.addButton(
-            withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+                comment: "Alert title shown when awesoMux cannot open a pane's branch diff."),
+            BranchChangesOpener.failureDescription(for: failure))
     }
 
     /// Stages the selected transcript's resume command into its terminal.
@@ -4824,27 +4819,19 @@ package struct AwesoMuxApp: App {
     private func showResumeUnavailableAlert(
         _ reason: AgentTranscriptResumeUnavailableReason
     ) {
-        let alert = NSAlert()
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Can't Resume This Session",
-            comment: "Alert title shown when a transcript's resume command cannot be staged.")
-        alert.informativeText = DocumentPaneSendBar.resumeUnavailableDescription(for: reason)
-        alert.alertStyle = .warning
-        alert.addButton(
-            withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+                comment: "Alert title shown when a transcript's resume command cannot be staged."),
+            DocumentPaneSendBar.resumeUnavailableDescription(for: reason))
     }
 
     private func showAgentTranscriptFailureAlert(_ failure: AgentTranscriptOpenFailure) {
-        let alert = NSAlert()
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "No Agent Transcript",
-            comment: "Alert title shown when awesoMux cannot open a pane's agent transcript.")
-        alert.informativeText = AgentTranscriptOpener.unavailableDescription(for: failure)
-        alert.alertStyle = .warning
-        alert.addButton(
-            withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+                comment: "Alert title shown when awesoMux cannot open a pane's agent transcript."),
+            AgentTranscriptOpener.unavailableDescription(for: failure))
     }
 
     /// Keyboard/VoiceOver route to the disconnected pane's reconnect button
@@ -5248,11 +5235,7 @@ package struct AwesoMuxApp: App {
     }
 
     private func agentSetupError(_ message: String) {
-        announceQuickRun(message)
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Could not launch agent setup")
-        alert.informativeText = message
-        alert.runModal()
+        AppDialog.notice(String(localized: "Could not launch agent setup"), message)
     }
 
     private func runAgentSetup(id: UUID) {
@@ -5317,13 +5300,12 @@ package struct AwesoMuxApp: App {
 
     private func runTerminalFile(_ request: TerminalFileOpenRequest) {
         guard ghosttyRuntime.supportsPromptReadiness else {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Could not run terminal file")
-            alert.informativeText = String(
+            AppDialog.notice(
+                String(localized: "Could not run terminal file"),
+                String(
                 localized:
                     "Opening executable files requires confirm-close-surface = true in Ghostty settings so awesoMux can wait for the shell prompt."
-            )
-            alert.runModal()
+                ))
             return
         }
         // Explicitly local even when the selected workspace or default group uses SSH.
@@ -5360,13 +5342,12 @@ package struct AwesoMuxApp: App {
 
         guard .now < deadline else {
             if requiresPromptReadiness {
-                let alert = NSAlert()
-                alert.messageText = String(localized: "Could not run terminal file")
-                alert.informativeText = String(
+                AppDialog.notice(
+                    String(localized: "Could not run terminal file"),
+                    String(
                     localized:
                         "The shell was not ready. Use sh, bash, zsh, dash, ksh, or fish with shell integration enabled, then open the file again."
-                )
-                alert.runModal()
+                    ))
                 return
             }
             if let agentSetup {
@@ -5783,7 +5764,7 @@ package struct AwesoMuxApp: App {
     private func openURLInIDE(_ targetURL: URL) {
         Task {
             let installed = await installedIDEs()
-            openURLInIDE(targetURL, installed: installed)
+            await openURLInIDE(targetURL, installed: installed)
         }
     }
 
@@ -5798,7 +5779,7 @@ package struct AwesoMuxApp: App {
         }.value
     }
 
-    private func openURLInIDE(_ targetURL: URL, installed: [InstalledIDE]) {
+    private func openURLInIDE(_ targetURL: URL, installed: [InstalledIDE]) async {
         guard !installed.isEmpty else {
             showNoIDEsFoundAlert()
             return
@@ -5816,54 +5797,21 @@ package struct AwesoMuxApp: App {
         case .open(let installedIDE):
             ide = installedIDE
         case .choose(let preselectedBundleIdentifier):
-            ide = chooseIDE(
-                from: ordered,
-                preselectedBundleIdentifier: preselectedBundleIdentifier
-            )
+            let selected = ordered.firstIndex { $0.bundleIdentifier == preselectedBundleIdentifier } ?? 0
+            guard
+                let index = await AppDialog.choose(
+                    title: String(localized: "Open in IDE"), detail: targetURL.path,
+                    rows: ordered.map { DialogChoice(name: $0.displayName, detail: $0.applicationURL.path) },
+                    selected: selected, action: String(localized: "Open")
+                ), ordered.indices.contains(index)
+            else { return }
+            ide = ordered[index]
         }
         guard let ide else {
             return
         }
 
         open(targetURL, with: ide)
-    }
-
-    private func chooseIDE(
-        from installed: [InstalledIDE],
-        preselectedBundleIdentifier: String?
-    ) -> InstalledIDE? {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Open in IDE", comment: "IDE picker alert title.")
-        alert.informativeText = String(localized: "Choose an IDE for this project.", comment: "IDE picker alert explanatory text.")
-        alert.alertStyle = .informational
-
-        let popup = NSPopUpButton(
-            frame: NSRect(x: 0, y: 0, width: 320, height: 26),
-            pullsDown: false
-        )
-        popup.setAccessibilityLabel(String(localized: "IDE", comment: "Accessibility label for the IDE picker popup."))
-        popup.setAccessibilityHelp(
-            String(localized: "Choose the IDE or editor to open this project.", comment: "Accessibility help for the IDE picker popup."))
-        for ide in installed {
-            popup.addItem(withTitle: ide.displayName)
-        }
-        if let preselectedBundleIdentifier,
-            let savedIndex = installed.firstIndex(where: { $0.bundleIdentifier == preselectedBundleIdentifier })
-        {
-            popup.selectItem(at: savedIndex)
-        }
-        alert.accessoryView = popup
-        alert.addButton(withTitle: String(localized: "Open", comment: "Button title that opens the selected IDE."))
-        alert.addButton(withTitle: String(localized: "Cancel", comment: "Button title that cancels choosing an IDE."))
-
-        guard alert.runModal() == .alertFirstButtonReturn else {
-            return nil
-        }
-        let selectedIndex = popup.indexOfSelectedItem
-        guard installed.indices.contains(selectedIndex) else {
-            return nil
-        }
-        return installed[selectedIndex]
     }
 
     private func open(_ targetURL: URL, with ide: InstalledIDE) {
@@ -5888,28 +5836,22 @@ package struct AwesoMuxApp: App {
     }
 
     private func showIDEOpenTargetUnavailableAlert() {
-        let alert = NSAlert()
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Could Not Resolve Project Folder",
-            comment: "Alert title shown when awesoMux cannot resolve a local folder for Open in IDE.")
-        alert.informativeText = String(
+                comment: "Alert title shown when awesoMux cannot resolve a local folder for Open in IDE."),
+            String(
             localized: "awesoMux could not find a local folder to open for the active pane.",
-            comment: "Alert text shown when Open in IDE cannot resolve a target folder.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+                comment: "Alert text shown when Open in IDE cannot resolve a target folder."))
     }
 
     private func showNoIDEsFoundAlert() {
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "No Supported IDEs Found", comment: "Alert title shown when Open in IDE cannot find an installed supported IDE.")
-        alert.informativeText = String(
+        AppDialog.notice(
+            String(
+                localized: "No Supported IDEs Found", comment: "Alert title shown when Open in IDE cannot find an installed supported IDE."),
+            String(
             localized: "Install a supported Mac IDE or editor, then try again.",
-            comment: "Alert text shown when no supported IDE is installed.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+                comment: "Alert text shown when no supported IDE is installed."))
     }
 
     private static func showIDEOpenFailureAlert(
@@ -5917,13 +5859,10 @@ package struct AwesoMuxApp: App {
         targetURL: URL,
         message: String
     ) {
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Could Not Open in \(ideName)", comment: "Alert title shown when opening a project in the selected IDE fails.")
-        alert.informativeText = "\(targetURL.path)\n\n\(message)"
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+        AppDialog.notice(
+            String(
+                localized: "Could Not Open in \(ideName)", comment: "Alert title shown when opening a project in the selected IDE fails."),
+            "\(targetURL.path)\n\n\(message)")
     }
 
     // MARK: - Layout presets (INT-757)
@@ -5952,6 +5891,11 @@ package struct AwesoMuxApp: App {
     private func saveLayoutPresetForSelectedWorkspace() {
         guard !isAnySheetPresented, let selected = sessionStore.selectedSession else { return }
 
+        saveLayoutPreset(for: selected, anchorDirectory: layoutPresetAnchorDirectory(for: selected))
+    }
+
+    private func saveLayoutPreset(for selected: TerminalSession, anchorDirectory: String) {
+        guard let parent = AppDialog.primary, sessionStore.session(id: selected.id) != nil else { return }
         guard let intent = selected.layout.layoutIntent else {
             showLayoutPresetAlert(
                 title: String(
@@ -5967,7 +5911,6 @@ package struct AwesoMuxApp: App {
         // Resolve the destination BEFORE asking for a name, so the dialog can
         // say exactly where the file will land — the root can differ from
         // where the user assumes (default-cwd sessions, worktrees).
-        let anchorDirectory = layoutPresetAnchorDirectory(for: selected)
         guard let projectRoot = LayoutPresetStore.projectRoot(forWorkingDirectory: anchorDirectory)
         else {
             showLayoutPresetAlert(
@@ -5983,153 +5926,59 @@ package struct AwesoMuxApp: App {
             projectRoot
             .appendingPathComponent(".awesomux/layouts", isDirectory: true)
 
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Save Layout as Preset",
-            comment: "Alert title for naming a new layout preset.")
-        alert.informativeText = String(
-            localized:
-                "The preset will be saved to \(destinationDirectory.path), so it can be checked in and shared.",
-            comment: "Alert text naming the folder the layout preset will be saved to.")
-        alert.alertStyle = .informational
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.placeholderString = String(
-            localized: "Preset name",
-            comment: "Placeholder for the layout preset name field.")
-        field.setAccessibilityLabel(
-            String(
-                localized: "Preset name",
-                comment: "Accessibility label for the layout preset name field."))
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        alert.addButton(
-            withTitle: String(localized: "Save", comment: "Button title that saves a layout preset."))
-        alert.addButton(
-            withTitle: String(localized: "Cancel", comment: "Button title that cancels saving a layout preset."))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-
-        guard let name = LayoutPresetStore.sanitizedPresetName(field.stringValue) else {
-            showLayoutPresetAlert(
-                title: String(
-                    localized: "Invalid Preset Name",
-                    comment: "Alert title for a rejected layout preset name."),
-                message: String(
-                    localized:
-                        "Preset names use letters, numbers, spaces, hyphens, and underscores, up to 64 characters.",
-                    comment: "Alert text describing the allowed layout preset name characters."))
-            return
+        let title = String(localized: "Save Layout as Preset")
+        var saved: URL?
+        let panel = AwModal(title: title) { finish in
+            LayoutPresetSheet(
+                destination: destinationDirectory,
+                save: { name, replace in
+                    guard sessionStore.session(id: selected.id) != nil else { throw LayoutPresetStore.PresetError.rootUnavailable }
+                    return try LayoutPresetStore.save(
+                        intent, named: name, forWorkingDirectory: anchorDirectory,
+                        replaceExisting: replace, expectedRoot: projectRoot)
+                }, message: layoutPresetFailureMessage
+            ) { url in
+                saved = url
+                finish(url == nil ? .cancel : .OK)
+            }.dialogAppearance()
         }
-
-        if LayoutPresetStore.presetFileExists(
-            named: name,
-            forWorkingDirectory: anchorDirectory
-        ) {
-            let overwrite = NSAlert()
-            overwrite.messageText = String(
-                localized: "Replace Existing Preset?",
-                comment: "Alert title when saving over an existing layout preset.")
-            overwrite.informativeText = String(
-                localized: "A preset named “\(name)” already exists in this project.",
-                comment: "Alert text when saving over an existing layout preset.")
-            overwrite.alertStyle = .warning
-            overwrite.addButton(
-                withTitle: String(
-                    localized: "Replace", comment: "Button title that overwrites an existing layout preset."))
-            overwrite.addButton(
-                withTitle: String(
-                    localized: "Cancel", comment: "Button title that cancels overwriting a layout preset."))
-            guard overwrite.runModal() == .alertFirstButtonReturn else { return }
-        }
-
-        do {
-            let savedURL = try LayoutPresetStore.save(
-                intent,
-                named: name,
-                forWorkingDirectory: anchorDirectory
-            )
-            postAccessibilityAnnouncement(
-                String(
-                    localized: "Saved layout preset \(name)",
-                    comment: "VoiceOver announcement after saving a layout preset."))
-            // Name the exact file that was written — the resolved root is not
-            // always where the user assumes, and a silent success hides that.
-            let confirmation = NSAlert()
-            confirmation.messageText = String(
-                localized: "Preset Saved",
-                comment: "Alert title confirming a layout preset was saved.")
-            confirmation.informativeText = savedURL.path
-            confirmation.alertStyle = .informational
-            confirmation.addButton(
-                withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-            confirmation.addButton(
-                withTitle: String(
-                    localized: "Reveal in Finder",
-                    comment: "Button title that reveals the saved layout preset in Finder."))
-            if confirmation.runModal() == .alertSecondButtonReturn {
-                NSWorkspace.shared.activateFileViewerSelecting([savedURL])
+        panel.attach(to: parent) { response in
+            guard response == .OK, let saved else { return }
+            AppDialog.notice(
+                String(localized: "Preset Saved"), saved.path, in: parent,
+                actionTitle: String(localized: "Reveal in Finder")
+            ) {
+                NSWorkspace.shared.activateFileViewerSelecting([saved])
             }
-        } catch {
-            showLayoutPresetAlert(
-                title: String(
-                    localized: "Could Not Save Preset",
-                    comment: "Alert title when saving a layout preset fails."),
-                message: layoutPresetFailureMessage(for: error))
         }
     }
 
     private func applyLayoutPresetViaPicker() {
         guard !isAnySheetPresented, let selected = sessionStore.selectedSession else { return }
-
-        // Captured once, before the modal alert runs, and reused verbatim at
-        // apply time below — the picker must load from the anchor its list
-        // came from, not whatever is selected by the time the alert closes.
         let anchor = layoutPresetAnchorDirectory(for: selected)
         let sessionID = selected.id
         let names = LayoutPresetStore.listPresetNames(forWorkingDirectory: anchor)
-        guard !names.isEmpty else {
-            showLayoutPresetAlert(
-                title: String(
-                    localized: "No Layout Presets Found",
-                    comment: "Alert title when the project has no layout presets."),
-                message: String(
-                    localized:
-                        "No presets were found under .awesomux/layouts for this project. Use “Save Layout as Preset…” to create one.",
-                    comment: "Alert text when the project has no layout presets."))
-            return
+        Task { @MainActor in
+            guard
+                let index = await AppDialog.choose(
+                    title: String(localized: "Apply Layout Preset"),
+                    detail: names.isEmpty
+                        ? String(localized: "No presets were found under .awesomux/layouts for this project.")
+                        : String(localized: "The preset opens as a new workspace in this project."),
+                    rows: names.map { DialogChoice(name: $0) },
+                    action: names.isEmpty ? String(localized: "Save Layout as Preset…") : String(localized: "Apply")
+                )
+            else { return }
+            if names.isEmpty {
+                saveLayoutPreset(for: selected, anchorDirectory: anchor)
+            } else if names.indices.contains(index) {
+                applyLayoutPreset(named: names[index], sessionID: sessionID, anchorDirectory: anchor)
+            }
         }
-
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Apply Layout Preset",
-            comment: "Alert title for picking a layout preset to apply.")
-        alert.informativeText = String(
-            localized: "The preset opens as a new workspace in this project.",
-            comment: "Alert text explaining that applying a preset creates a new workspace.")
-        alert.alertStyle = .informational
-        let popup = NSPopUpButton(
-            frame: NSRect(x: 0, y: 0, width: 320, height: 26),
-            pullsDown: false
-        )
-        popup.setAccessibilityLabel(
-            String(
-                localized: "Layout preset",
-                comment: "Accessibility label for the layout preset picker popup."))
-        for name in names {
-            popup.addItem(withTitle: name)
-        }
-        alert.accessoryView = popup
-        alert.addButton(
-            withTitle: String(localized: "Apply", comment: "Button title that applies the selected layout preset."))
-        alert.addButton(
-            withTitle: String(localized: "Cancel", comment: "Button title that cancels applying a layout preset."))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let selectedIndex = popup.indexOfSelectedItem
-        guard names.indices.contains(selectedIndex) else { return }
-        applyLayoutPreset(named: names[selectedIndex], sessionID: sessionID, anchorDirectory: anchor)
     }
 
     /// `sessionID` and `anchorDirectory` are a snapshot taken by the caller at
-    /// listing time (palette row build, or picker pre-alert) — never
+    /// listing time (palette row build, or picker presentation) — never
     /// recomputed from `sessionStore.selectedSession` here. Recomputing would
     /// reintroduce the staleness this is guarding against: the session the
     /// user picked from could differ from whatever is selected by the time
@@ -6172,13 +6021,7 @@ package struct AwesoMuxApp: App {
     }
 
     private func showLayoutPresetAlert(title: String, message: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.alertStyle = .warning
-        alert.addButton(
-            withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+        AppDialog.notice(title, message)
     }
 
     private func layoutPresetFailureMessage(for error: Error) -> String {
@@ -6406,11 +6249,7 @@ package struct AwesoMuxApp: App {
             message = String(localized: "Could not reload Ghostty configuration.")
             details = String(localized: "The required awesoMux configuration could not be rebuilt. Your running configuration was kept.")
         }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = message
-        alert.informativeText = details
-        alert.runModal()
+        AppDialog.notice(message, details)
     }
 
     private func openSettingsWindow(section: SettingsSectionID? = nil) {

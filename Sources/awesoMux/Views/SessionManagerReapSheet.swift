@@ -83,28 +83,12 @@ struct SessionManagerReapSheet: View {
                     .stroke(Color.aw.border2, lineWidth: 0.5)
             }
 
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                Button("Cancel", action: onCancel)
-                    .buttonStyle(SessionManagerGhostButtonStyle())
-                    .keyboardShortcut(.cancelAction)
-                Button(action: onReap) {
-                    Label("End session", systemImage: "trash")
-                }
-                .buttonStyle(SessionManagerDangerButtonStyle())
-                .disabled(reapDisabled)
-                .keyboardShortcut(.defaultAction)
-            }
+            AwDecisionFooter(
+                action: String(localized: "End Session"),
+                hint: String(localized: "Press ⌘Return to end the session. Return or Esc cancels."),
+                disabled: reapDisabled, cancel: onCancel, accept: onReap)
         }
-        .padding(20)
-        .frame(width: 420)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.window))
-        .overlay {
-            RoundedRectangle(cornerRadius: AwRadius.window)
-                .stroke(Color.aw.border, lineWidth: 0.5)
-        }
-        .awShadow(.sheet)
-        .accessibilityElement(children: .contain)
+        .dialogSurface()
         .accessibilityLabel("Confirm ending \(row.owner ?? "this session")")
     }
 
