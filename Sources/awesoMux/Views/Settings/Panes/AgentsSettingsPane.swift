@@ -393,7 +393,9 @@ struct AgentsSettingsPane: View {
         guard pluginTasks[provider] == nil else { return }
         commitPluginSetup(provider)
         startPluginTask(provider: provider) { setup in
-            await pluginViewModel.perform(action: action, target: target, setup: setup)
+            await pluginViewModel.perform(action: action, target: target, setup: setup) { [appSettingsStore] in
+                !appSettingsStore.isDiskConfigInvalid && appSettingsStore.agentIntegrations.value.pluginSetup(for: provider) == setup
+            }
         }
     }
 

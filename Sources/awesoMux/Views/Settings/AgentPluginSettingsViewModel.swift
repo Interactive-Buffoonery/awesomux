@@ -201,10 +201,12 @@ final class AgentPluginSettingsViewModel {
     /// default, then folders that only an install record knows about,
     /// deduplicated by resolved path. The default stays listed when the config
     /// field points elsewhere so an install made there remains manageable.
-    func targets(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> [AgentPluginTarget] {
-        let homes =
-            [setup.configHome] + (setup.additionalConfigHomes ?? []).map(Optional.some) + [nil]
-            + runner.recordedConfigHomes(provider: provider).map(Optional.some)
+    func targets(provider: AgentPluginProvider, setup: AgentIntegrationSetup, configuredOnly: Bool = false) -> [AgentPluginTarget] {
+        var homes = [setup.configHome] + (setup.additionalConfigHomes ?? []).map(Optional.some)
+        if !configuredOnly {
+            homes.append(nil)
+            homes += runner.recordedConfigHomes(provider: provider).map(Optional.some)
+        }
         var seen: Set<String> = []
         return homes.compactMap { home in
             let target = AgentPluginTarget(provider: provider, configHome: home)
@@ -340,14 +342,10 @@ final class AgentPluginSettingsViewModel {
         for provider in AgentPluginProvider.allCases {
             let setup = integrations.pluginSetup(for: provider)
             guard setup.enabled else { continue }
-            let homes = runner.recordedConfigHomes(provider: provider)
-            guard !homes.isEmpty else { continue }
-            for target in targets(provider: provider, setup: setup) {
-                guard !Task.isCancelled, stillCurrent() else { return }
-                let folder = runner.pluginConfigHome(provider: provider, setup: self.setup(for: target, from: setup))
-                guard homes.contains(where: { AgentPluginInstallManifest.sameFolder($0, folder) }) else { continue }
+            for target in targets(provider: provider, setup: setup, configuredOnly: true) {
                 await waitForIdle(provider)
                 guard !Task.isCancelled, stillCurrent() else { return }
+                guard runner.canCheckForUpdates(provider: provider, setup: self.setup(for: target, from: setup)) else { continue }
                 await refreshStatus(target: target, setup: setup, background: true)
                 guard integrations.automaticallyUpdatePlugins, !Task.isCancelled, stillCurrent(),
                     target.configHome == setup.configHome,

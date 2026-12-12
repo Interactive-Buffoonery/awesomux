@@ -3,15 +3,20 @@ import Foundation
 import SecureFileIO
 
 extension ProcessAgentPluginRunner {
+    enum ClaudeUpdate {
+        case reviewedInstall
+        case localChanges
+        case verified(URL)
+    }
+
     /// Only a plugin loaded in place can update without executing an install,
     /// changing provider settings, or making a trust decision. One rendered
     /// tree serves all config homes, so a shared install needs explicit review.
-    func verifiedClaudeUpdate(setup: AgentIntegrationSetup) -> URL? {
+    func claudeUpdate(setup: AgentIntegrationSetup) -> ClaudeUpdate {
         let manifest = loadInstallManifestReadOnly()
         let home = pluginConfigHome(provider: .claudeCode, setup: setup)
         let root = renderer.renderedTreeURL(provider: .claudeCode)
-        guard setup.enabled,
-            manifest.records.count(where: { $0.provider == .claudeCode }) == 1,
+        guard setup.enabled, manifest.version == AgentPluginInstallManifest.currentVersion,
             let record = manifest.record(for: .claudeCode, configHome: home),
             AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
             record.binaryPath == resolvedExecutable(provider: .claudeCode, setup: setup),
@@ -19,9 +24,8 @@ extension ProcessAgentPluginRunner {
             renderer.fileManager.isExecutableFile(atPath: helper.path),
             let ref = try? marketplaceRef(provider: .claudeCode), record.pluginRef == ref,
             let installedDigest = record.sourceContentDigest,
-            let current = AgentPluginSourceFingerprint.digest(provider: .claudeCode, resourcesDirectoryURL: renderer.resourcesDirectoryURL),
-            current != installedDigest
-        else { return nil }
+            let current = AgentPluginSourceFingerprint.digest(provider: .claudeCode, resourcesDirectoryURL: renderer.resourcesDirectoryURL)
+        else { return .reviewedInstall }
 
         let destination = root.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
         var paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
@@ -35,7 +39,7 @@ extension ProcessAgentPluginRunner {
             let catalog = try? SecureFileReader.read(at: root.appending(path: ".claude-plugin/marketplace.json"), maximumBytes: 1_048_576),
             catalog.data
                 == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: ".claude-plugin/marketplace.json")))
-        else { return nil }
+        else { return .localChanges }
 
         let observed = AgentPluginSourceFingerprint.digest(paths: paths) { path in
             guard
@@ -47,7 +51,15 @@ extension ProcessAgentPluginRunner {
             }
             return file.data
         }
-        return observed == installedDigest ? destination : nil
+        guard observed == installedDigest else {
+            // A status check in an earlier version may already have replaced
+            // the loaded copy without updating the receipt.
+            return observed == current ? .reviewedInstall : .localChanges
+        }
+        guard current != installedDigest, manifest.records.count(where: { $0.provider == .claudeCode }) == 1 else {
+            return .reviewedInstall
+        }
+        return .verified(destination)
     }
 
     private func hasOnlyManagedFiles(at root: URL, paths: [String]) -> Bool {
@@ -86,7 +98,7 @@ extension ProcessAgentPluginRunner {
                     localized: "Check status again before updating this plugin.",
                     comment: "A status plugin changed before an in-place update could start"
                 )))
-        guard let helper = helperPathResolver(), let destination = verifiedClaudeUpdate(setup: setup) else { return deferred }
+        guard let helper = helperPathResolver(), case .verified(let destination) = claudeUpdate(setup: setup) else { return deferred }
         let files = renderer.fileManager
         do {
             let stage = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination, create: true)
@@ -99,7 +111,7 @@ extension ProcessAgentPluginRunner {
             let ref = try AgentPluginMarketplaceRef.read(fromRenderedTreeAt: tree.marketplaceRootURL, fileManager: files)
             let plugin = tree.marketplaceRootURL.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
 
-            guard await stillCurrent(), !Task.isCancelled, verifiedClaudeUpdate(setup: setup) == destination else { return deferred }
+            guard await stillCurrent(), !Task.isCancelled, case .verified(destination) = claudeUpdate(setup: setup) else { return deferred }
             _ = try files.replaceItemAt(destination, withItemAt: plugin, options: .usingNewMetadataOnly)
             tree.marketplaceRootURL = renderer.renderedTreeURL(provider: .claudeCode)
             let warning = recordInstallWarning(provider: .claudeCode, setup: setup, tree: tree, ref: ref)

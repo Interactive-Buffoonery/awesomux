@@ -63,6 +63,8 @@ protocol AgentPluginRunner: Sendable {
     /// Folders with an awesoMux install record, so installs outside the
     /// configured folders stay visible and removable.
     func recordedConfigHomes(provider: AgentPluginProvider) -> [String]
+
+    func canCheckForUpdates(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> Bool
 }
 
 // MARK: - AgentPluginAction
@@ -179,6 +181,13 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
 
     // MARK: Status
 
+    /// A background check must not launch a previous install's executable
+    /// after the user has switched to a different one in Settings.
+    func canCheckForUpdates(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> Bool {
+        guard setup.enabled, let record = installRecord(provider: provider, setup: setup) else { return false }
+        return record.binaryPath == resolvedExecutable(provider: provider, setup: setup)
+    }
+
     func status(
         provider: AgentPluginProvider,
         setup: AgentIntegrationSetup
@@ -236,12 +245,10 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
             guard latest.status.hasUpdate, !Task.isCancelled, await stillCurrent() else {
                 return AgentPluginActionOutcome(status: latest.status, diagnostics: latest.diagnostics)
             }
-            if verifiedOnly {
-                guard provider == .claudeCode, latest.canUpdateDirectly else {
-                    return AgentPluginActionOutcome(status: latest.status)
-                }
+            if provider == .claudeCode, latest.canUpdateDirectly {
                 return await updateClaudeInPlace(setup: setup, stillCurrent: stillCurrent)
             }
+            guard !verifiedOnly else { return AgentPluginActionOutcome(status: latest.status) }
             // Only a reviewed provider confirmation can reach this path.
             return await installAssumingLock(provider: provider, setup: setup)
         }
@@ -377,7 +384,7 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
             )
         case .codex:
             let codexHome = codexHome(setup: setup).path
-            let recordedRecord = installRecordReadOnly(provider: .codex, setup: setup)
+            let recordedRecord = installRecord(provider: .codex, setup: setup)
             let staleRecord: AgentPluginInstallRecord?
             switch action {
             case .enableOrInstall, .repair, .update:
@@ -447,7 +454,7 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
     /// Missing or stale digests need an update. An absent record alone
     /// gives no evidence of an installation.
     func outdatedSourceContentGuidance(provider: AgentPluginProvider, configHome: String) -> String? {
-        guard let record = loadInstallManifest().record(for: provider, configHome: configHome) else {
+        guard let record = loadInstallManifestReadOnly().record(for: provider, configHome: configHome) else {
             return nil
         }
         guard

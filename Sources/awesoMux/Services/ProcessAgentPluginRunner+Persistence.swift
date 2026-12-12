@@ -20,28 +20,8 @@ extension ProcessAgentPluginRunner {
         )
     }
 
-    /// Status probes for several folders run concurrently, so a probe can lose
-    /// the legacy-import lock to its sibling. The importer only copies a valid
-    /// legacy file byte-for-byte, so the lock-free view is the same manifest
-    /// the winner is about to publish. Mutations still import under the lock.
-    private func loadInstallManifestState() -> AgentInstallManifestLoadState<AgentPluginInstallManifest> {
-        let state = pluginManifestStore.loadState()
-        guard case .failed(.busy) = state else { return state }
-        return pluginManifestStore.loadStateReadOnly()
-    }
-
-    func loadInstallManifest() -> AgentPluginInstallManifest {
-        switch loadInstallManifestState() {
-        case .missing, .failed:
-            return .empty
-        case .loaded(let manifest):
-            return manifest
-        }
-    }
-
-    /// A canonical-state read for consent copy. Unlike `loadInstallManifest`, it
-    /// intentionally leaves a legacy record in place until an approved mutation
-    /// imports it under the install-state lock.
+    /// Checks and confirmations must not import old install records.
+    /// Only a mutation can import one under the install-state lock.
     func loadInstallManifestReadOnly() -> AgentPluginInstallManifest {
         switch pluginManifestStore.loadStateReadOnly() {
         case .missing, .failed:
@@ -52,7 +32,7 @@ extension ProcessAgentPluginRunner {
     }
 
     func installManifestLoadWarning() -> String? {
-        switch loadInstallManifestState() {
+        switch pluginManifestStore.loadStateReadOnly() {
         case .failed(.unreadable):
             return String(
                 localized: "The install record could not be read. Agent integration changes are blocked until it is accessible.",
@@ -165,10 +145,6 @@ extension ProcessAgentPluginRunner {
     }
 
     func installRecord(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> AgentPluginInstallRecord? {
-        loadInstallManifest().record(for: provider, configHome: pluginConfigHome(provider: provider, setup: setup))
-    }
-
-    func installRecordReadOnly(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> AgentPluginInstallRecord? {
         loadInstallManifestReadOnly().record(for: provider, configHome: pluginConfigHome(provider: provider, setup: setup))
     }
 

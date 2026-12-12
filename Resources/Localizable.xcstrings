@@ -1373,6 +1373,9 @@
     "Chosen remote base directory" : {
       "comment" : "Accessibility label for the explicitly chosen remote base directory"
     },
+    "Claude loads this plugin from another folder or it has local changes. Review those files before updating." : {
+      "comment" : "Keep a customized Claude status plugin intact"
+    },
     "Claude permission needed" : {
       "comment" : "A local Claude hook is waiting for a one-time permission decision."
     },

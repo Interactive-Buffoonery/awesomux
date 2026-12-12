@@ -164,14 +164,25 @@ extension ProcessAgentPluginRunner {
         switch await claudeDeployedFreshness(entry: entry) {
         case .concluded(let status):
             var report = AgentPluginStatusReport(status: status, presence: .present)
-            if status.hasUpdate || status == .enabled, entry.enabled, !entry.projectEnabled, entry.scope == "user",
-                entry.marketplace == currentRef.marketplaceName,
-                entries.count(where: { $0.matches(currentRef) }) == 1,
-                let folder = entry.readFromFolder,
-                let destination = verifiedClaudeUpdate(setup: setup), AgentPluginInstallManifest.sameFolder(destination.path, folder)
-            {
-                report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
-                report.canUpdateDirectly = true
+            if status.hasUpdate || status == .enabled, let folder = entry.readFromFolder {
+                let expected = renderer.renderedTreeURL(provider: .claudeCode).appending(path: "plugins/\(currentRef.pluginName)")
+                let matchesFolder = AgentPluginInstallManifest.sameFolder(expected.path, folder)
+                let update: ClaudeUpdate = matchesFolder ? claudeUpdate(setup: setup) : .localChanges
+                switch update {
+                case .verified
+                where entry.enabled && !entry.projectEnabled && entry.scope == "user"
+                    && entry.marketplace == currentRef.marketplaceName && entries.count(where: { $0.matches(currentRef) }) == 1:
+                    report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
+                    report.canUpdateDirectly = true
+                case .localChanges where status.hasUpdate:
+                    report.status = .needsReview(
+                        String(
+                            localized:
+                                "Claude loads this plugin from another folder or it has local changes. Review those files before updating.",
+                            comment: "Keep a customized Claude status plugin intact"
+                        ))
+                default: break
+                }
             }
             return report
         case .inconclusive:
