@@ -29,8 +29,7 @@ work = Path(tempfile.mkdtemp(prefix='amx-config-home-work-'))
 print(f'Evidence: {out}', flush=True)
 
 services = [
-    'AgentPluginRunner', 'ProcessAgentPluginRunner+Claude', 'ProcessAgentPluginRunner+Codex',
-    'ProcessAgentPluginRunner+Grok', 'ProcessAgentPluginRunner+Persistence', 'AgentPluginStatus',
+    'AgentPluginRunner', 'AgentPluginStatus',
     'AgentPluginDiagnostics', 'AgentPluginInstallManifest', 'AgentPluginSourceFingerprint',
     'AgentPluginTemplateRenderer', 'AgentPluginDeployedCopyInspector', 'AgentConfigHome',
     'AgentHookHelperPath', 'AgentInstallManifestStore', 'AgentIntegrationInstallStateLock',
@@ -83,7 +82,17 @@ def compile_driver(ref, name):
             print(result.stderr, file=sys.stderr)
             sys.exit(f'{name}: module {module} failed to compile')
 
-    app_files = [f'Sources/awesoMux/Services/{service}.swift' for service in services]
+    # Older revisions have different provider and update extensions.
+    directory = 'Sources/awesoMux/Services'
+    if ref:
+        filenames = subprocess.check_output(
+            ['git', 'ls-tree', '--name-only', f'{ref}:{directory}'], cwd=root, text=True
+        ).splitlines()
+    else:
+        filenames = [p.name for p in (root / directory).iterdir()]
+    app_files = [f'{directory}/{service}.swift' for service in services]
+    app_files.extend(f'{directory}/{f}' for f in sorted(filenames)
+                     if f.startswith('ProcessAgentPluginRunner+') and f.endswith('.swift'))
     app_paths = [materialize(f) for f in app_files]
     hashes.update({f: hashlib.sha256(p.read_bytes()).hexdigest() for f, p in zip(app_files, app_paths)})
     command = ['swiftc', '-swift-version', '6', '-package-name', 'awesomux', '-parse-as-library', '-I', str(target), '-L', str(target),
@@ -129,8 +138,8 @@ for step, field, expected in expectations:
     checks.append({'step': step, 'field': field, 'expected': expected, 'observed': observed,
                    'pass': observed == expected})
 
-# Concurrent same-provider probes (fresh folders): legacy import while a
-# sibling holds the install-state lock, then the pane's two-wide folder sweep.
+# Status probes must preserve the shared marketplace and leave legacy
+# receipts alone whether or not another instance holds the lock.
 concurrency_work = Path(tempfile.mkdtemp(prefix='amx-config-home-concurrency-'))
 concurrency = subprocess.run([str(driver), str(concurrency_work), args.claude, str(root / 'Resources'), 'concurrency'],
                              capture_output=True, text=True, timeout=600)
@@ -146,13 +155,15 @@ concurrency_expectations = [
     ('lock-held-probes', 'anyBusyNote', False),
     ('lock-held-probes', 'recordCounts', [2]),
     ('lock-held-probes', 'canonicalExists', False),
+    ('lock-held-probes', 'marketplacePreserved', True),
     ('lock-held-mutation', 'outcome', NEEDS_REPAIR),
     ('lock-held-mutation', 'cliInstalledA', True),
     ('lock-held-mutation', 'canonicalExists', False),
     ('released-probes', 'statuses', enabled_both),
     ('released-probes', 'anyBusyNote', False),
     ('released-probes', 'recordCounts', [2]),
-    ('released-probes', 'canonicalExists', True),
+    ('released-probes', 'canonicalExists', False),
+    ('released-probes', 'marketplacePreserved', True),
     ('imported', 'canonicalEqualsLegacy', True),
     ('sweep', 'completionOrder', ['A', 'B', 'C']),
     ('sweep', 'slowestFolder', 'C'),

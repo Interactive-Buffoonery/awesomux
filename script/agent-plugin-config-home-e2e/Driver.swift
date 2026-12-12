@@ -12,8 +12,8 @@ import Foundation
 // same install state.
 //
 // `driver <work> <claude> <resources> concurrency` exercises concurrent
-// same-provider status probes: legacy import while a sibling holds the
-// install-state lock, and the Settings pane's two-wide folder sweep.
+// same-provider status probes with a legacy receipt, both during and
+// after lock contention, and the Settings pane's two-wide folder sweep.
 
 @main
 struct Driver {
@@ -118,7 +118,7 @@ struct Driver {
             }
             line["runnerStatus"] = runnerStatus
             line["cliInstalled"] = cliTruth
-            let manifest = runner.loadInstallManifest()
+            let manifest = runner.loadInstallManifestReadOnly()
             line["recordedFolders"] = manifest.records
                 .filter { $0.provider == .claudeCode }
                 .map { recorded in
@@ -155,6 +155,12 @@ struct Driver {
         let seedA = await seeder.enableOrInstall(provider: .claudeCode, setup: setup("A"))
         let seedB = await seeder.enableOrInstall(provider: .claudeCode, setup: setup("B"))
         emit(["step": "seed", "outcome": [seedA.status.label, seedB.status.label]])
+
+        // A re-render would remove this file even if the new plugin bytes
+        // matched. Finder metadata lives outside the plugin itself.
+        let marker = seeder.renderer.renderedTreeURL(provider: .claudeCode).appending(path: ".DS_Store")
+        let markerBytes = Data("preserve this file during status checks".utf8)
+        try markerBytes.write(to: marker, options: .withoutOverwriting)
 
         // The seeded manifest becomes the only (legacy) copy; canonical state is empty.
         let manifestName = "plugin-install-manifest.json"
@@ -195,7 +201,7 @@ struct Driver {
                         return Probe(
                             folder: name, status: report.status.label,
                             busyNote: report.note?.contains("Another awesoMux instance") == true,
-                            records: runner.loadInstallManifest().records.count
+                            records: runner.loadInstallManifestReadOnly().records.count
                         )
                     }
                 }
@@ -207,6 +213,7 @@ struct Driver {
                 "anyBusyNote": probes.contains { $0.busyNote },
                 "recordCounts": Set(probes.map(\.records)).sorted(),
                 "canonicalExists": fileManager.fileExists(atPath: canonical.path),
+                "marketplacePreserved": (try? Data(contentsOf: marker)) == markerBytes,
             ])
         }
 
@@ -230,6 +237,8 @@ struct Driver {
         held.release()
 
         await probeBurst("released-probes")
+        // Reading a legacy receipt never imports it. Check the import separately.
+        try store.importLegacyIfNeeded()
         emit([
             "step": "imported",
             "canonicalEqualsLegacy": (try? Data(contentsOf: canonical)) == legacyBytes,
