@@ -1,307 +1,227 @@
-# Shared local agent API
+# Local agent API
 
-For an overview of connections, permissions, supported helper reads, and client
-boundaries, see [Read-only access for external clients](external-client-read-only.md).
+Outside app access is off by default. Open **Settings → Agents → Outside app
+access**, choose **Add App…**, then select a workspace and an access level.
+Turn on **Allow outside apps**. Start with [Observe](external-client-read-only.md#setup)
+if the agent only needs to read output.
 
-The app-owned status transport is opt-in. Installation grants nothing. A user
-adds each local client in **Settings → Agents → Outside app access**, reviews
-the default current-target scope or explicitly chooses a persistent pane or
-workspace scope, and separately enables global access. Each
-connection has an independent credential and can be edited or revoked without
-changing another connection.
+The agent must run the helper under your macOS account and be able to connect
+to a local Unix socket. In our [ChatGPT Dot test](dot-read-only.md), macOS
+blocked the connection before awesoMux could check the agent’s permissions.
 
-Outside app access is unreleased. Production-profile builds hide the Settings
-section unless a connection already exists, so existing users can still revoke
-it, and omit the optional integration skill bundle. The engine still runs and
-denies every request until a connection and global access exist.
+## Helper
 
-## Helper interface
-
-```sh
-"/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
-  --profile production \
-  --credential-handle 01234567-89ab-cdef-0123-456789abcdef \
-  get_connection_status
-"/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
-  --profile development:012345abcdef \
-  --credential-handle 01234567-89ab-cdef-0123-456789abcdef \
-  list_agents
-```
-
-Profiles are required: `production`, `development`, or
-`development:<12 lowercase hexadecimal worktree ID>`. There is no auto-launch,
-profile fallback, arbitrary command execution, amx passthrough, or arbitrary content read.
-Operations are `get_connection_status`, `get_capabilities`, `list_agents`,
-`get_agent_context`, and `get_attention_events`.
-Stdout contains one JSON object plus a newline; success exits 0, all failures
-exit 1. The handle is nonsecret. The helper loads the corresponding credential
-from the standard macOS Keychain and never accepts credential bytes in arguments
-or environment variables. A missing or inaccessible item returns
-`credential_unavailable` without contacting the app.
-
-Registration generates 32 random bytes in the app, sends them only to the exact
-bundled helper over its stdin, and stores only a domain-bound SHA-256 verifier in
-profile metadata. The standard macOS Keychain item is non-synchronizing. Ad-hoc
-development builds can cause macOS Keychain trust prompts when the helper
-identity changes; review the displayed binary path before allowing access.
-Re-register if a rebuilt helper can no longer read an old development item.
-
-## Wire contract v1
-
-One connection carries one request and one response. A frame is a four-byte
-unsigned big-endian payload length followed by UTF-8 JSON. Empty frames and
-unknown request fields are rejected. Requests are limited to 8 KiB; responses to
-256 KiB; at most eight clients are served concurrently. Saturation closes the
-extra connection without an unbounded request/rejection queue. Every client has
-a five-second monotonic deadline. Pending MainActor captures are also bounded to
-eight, including canceled captures awaiting actor execution. Client disconnect and app stop cancel work;
-a timeout error has at most 100 ms additional time to be written. Clients enforce
-bounds independently. Oversized roster responses fail explicitly without truncation.
-
-```json
-{"schemaVersion":1,"requestID":"01234567-89AB-CDEF-0123-456789ABCDEF","profile":"production","operation":"list_agents","connectionID":"01234567-89AB-CDEF-0123-456789ABCDEF","credential":"<redacted>"}
-```
-
-Success returns `schemaVersion`, the same `requestID`, `profile`, a random
-`appInstanceID`, and `capturedAt`. `list_agents` adds `agents` (an empty array is
-success); `get_connection_status` adds `connectionStatus: "connected"`, meaning
-the exact app instance is reachable and the operation is authorized.
-`get_capabilities` adds the limits, supported named operations, and
-supported context and attention-event flags, attention retention/page limits,
-and false instructions/monitoring flags. A denial discloses no roster, app
-instance, or profile metadata. The helper never prints the credential:
-
-```json
-{"error":"access_disabled","requestID":"01234567-89AB-CDEF-0123-456789ABCDEF","schemaVersion":1}
-```
-
-Typed errors include `invalid_request`, `unsupported_version`,
-`unsupported_operation`, `profile_mismatch`, `access_disabled`,
-`permission_denied`, `app_unavailable`, `insecure_endpoint`, `endpoint_busy`,
-`credential_unavailable`, `path_too_long`, `request_too_large`,
-`response_too_large`, `timeout`, `cancelled`,
-`stale_target`, `invalid_cursor`, and `transport_failure`. A malformed request may have no request
-ID. An empty roster must never hide endpoint or authorization failure.
-
-## Grant persistence and revocation
-
-Grant metadata is an owner-only, profile-scoped `LocalAPI/access.json` file. It
-contains labels, connection IDs, credential verifiers, revisions, and status
-scopes; it never contains credential bytes. A lifetime profile authority lock
-prevents two app instances from writing the same grant state. Unknown, malformed,
-oversized, symlinked, incorrectly permissioned, or cross-profile state is
-preserved for review and fails closed.
-
-Status grants can cover selected persistent panes, selected persistent
-workspaces, or one exact pane target incarnation. A persistent workspace grant
-includes panes added to that workspace later. An exact-target grant expires when
-the target version changes and is the registration default; persistent scopes
-require an explicit choice. The app derives the candidate pane set from the
-grant before it probes process identity, then filters again before responding.
-
-Restrictive changes update the in-memory authority and close matching requests
-before persistence. If the metadata write fails, the connection stays denied
-for that app run and Settings reports that the change is not durable. Expansion
-and registration persist before becoming active. Metadata and Keychain items
-survive an app restart; revocation removes the metadata grant and then asks the
-bundled helper to delete its Keychain item.
-
-Admission, capture, and response writes all revalidate the same revisioned
-lease. The server waits for socket writability without holding the authority
-lock, then revalidates and writes at most 16 KiB with `MSG_DONTWAIT`. Revocation
-therefore cannot wait behind a slow reader. If policy changes after part of a
-success frame was written, the server closes the connection instead of appending
-a misleading denial frame; the helper reports `transport_failure` and emits no
-partial JSON.
-
-Context sharing is separately disabled by default for every connection. In
-Settings, select an agent pane and choose **Share Session Details…** on
-its connection. The consent sheet names the exact provider session, explains
-assistant-service sharing, and separately offers terminal history. Saving
-rechecks the reviewed target. **Stop Sharing Details** revokes this grant while
-preserving status access. Context grants expire with the target incarnation and
-never expand to the connection's status scope.
-
-Reviewed instructions, direct delivery, and monitoring remain unavailable.
-Caller-supplied arguments cannot enable them or broaden a grant.
-
-## Recent agent alerts
+Copy the setup command from the agent's entry. It uses the bundled helper,
+the exact profile, and the registered name. Use the absolute helper path from
+that command inside panes too. The app's `Contents/MacOS` directory is not
+added to a pane's `PATH`. In a local pane, `AWESOMUX_PROFILE` identifies the
+profile and `AWESOMUX_PANE_ID` identifies the pane. Pass `--profile` and the
+registered `--agent` name explicitly.
 
 ```sh
 "/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
-  --profile production --credential-handle <connection UUID> \
-  get_attention_events --limit 100
-"/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
-  --profile production --credential-handle <connection UUID> \
-  get_attention_events --limit 100 --cursor '<previous nextCursor>'
+  --profile production --agent 'My agent' list
 ```
 
-`limit` is required and positive, capped at 100 events. `cursor` is optional on
-its first call. Context selectors and sources are rejected for this operation.
-The response's `attentionEvents` contains `events`, `nextCursor`, `cursorStatus`,
-`hasMore`, and `currentStateRecoveryRequired`. Save the cursor only after handling
-the page; while `hasMore` is true, fetch the next page before waiting to check
-again. Each connection keeps its own cursor. Reads do not consume another
-connection's history or change selection, unread counts, or acknowledgement.
+The helper prints one JSON response for each one-shot command and exits 0 on
+success or 1 on error. `watch` emits a stream of JSON lines. Run the helper with
+`--help` by itself for usage and pane examples.
 
-The app records changes synchronously from native attention updates rather than
-sampling them when a client calls. Events have a stable `id`, an `attentionID`
-shared by the raised and resolved records, `change` (`raised` or `resolved`),
-`paneID`, `workspaceID`, `provider`, optional `providerSessionID`, `targetVersion`,
-local `occurredAt`, and `reason`. A resolved record also has `resolvedAt`.
-A raised record describes the alert at that time; clients apply its later
-resolution by `attentionID`. A brief alert therefore remains visible even if
-it clears between two requests. Repeated unchanged state creates no new record.
-Reasons use the native attention vocabulary; waiting without an attention overlay
-uses `waitingForInput`, and error without an overlay uses `agentError`.
-Closing, moving, or replacing an alerted target resolves its old record under the
-original identity. A new target that still needs attention gets a separate alert.
-Event target versions describe captured identity; they do not authorize input.
-
-The existing status grant authorizes alert metadata. Persistent pane/workspace
-scopes filter the identity recorded with each event, including retained events
-from panes that have since closed. Exact-target grants additionally require the
-same live target version; closed, moved, or replaced targets return `stale_target`
-without a page through an expired exact grant. No context or transcript content is included.
-
-Only the latest 512 changes are retained, in memory. Restart discards the old
-history and records the currently visible attention as a new baseline. A first
-request returns retained history, without promising anything older. Cursors are
-authenticated, encrypted, and bound to the app instance, connection, and grant
-revisions; they contain no credential. They cannot broaden access or reveal
-unrelated event positions.
-
-| Cursor status | Meaning and next step |
+| Operation | Arguments |
 | --- | --- |
-| `initial` | First request; process the retained events. |
-| `current` | Continue processing events from the saved position. |
-| `history_gap` | The saved position is older than retained history. |
-| `app_restarted` | The cursor belongs to a different app instance. |
-| `access_changed` | The connection or global access revision changed. |
+| `get_connection_status` | None |
+| `get_capabilities` | None |
+| `list_agents` | None |
+| `get_attention_events` | `--limit <count>`, optional `--cursor <nextCursor>` |
+| `get_agent_context` | `--pane-id <UUID> --target-version <UUID> --limit <bytes> --source transcript\|terminal_history` |
+| `list` | None |
+| `create` | Optional `--name <new title>` |
+| `split` | `--direction up\|down\|left\|right`, a target, and optional `--target-version <UUID>`. To pin the new pane, use `--name <new title>` with a pane ID target or `--new-name <new title>` with a name target. |
+| `focus`, `close` | A target and optional `--target-version <UUID>` |
+| `read`, `watch` | A target and optional `--target-version <UUID>` |
+| `paste` | `--text <text>`, a target, and optional `--target-version <UUID>` |
+| `key` | `--key <key>`, a target, and optional `--target-version <UUID>` |
 
-The last three statuses return no events, `currentStateRecoveryRequired: true`,
-and a fresh cursor at the current end. Call `list_agents` to recover the
-connection's authorized current state, then resume with that fresh cursor.
-Events occurring during recovery remain after the cursor, so they can still be
-read. A malformed cursor, or a same-instance altered, future-position, or
-other-connection cursor, returns `invalid_cursor`; discard it and explicitly start
-again if wanted.
-A revoked connection or disabled global access still returns the normal denial,
-without a page. Authorization is rechecked before every socket write.
+Replace `list` in the setup command with `get_capabilities` to check the
+authenticated agent's current grant. In `capabilities`, `accessLevel` is
+`observe` or `control`. `workspaceScope` is `workspace` or `all_workspaces`,
+and `workspaceID` is present for a single workspace. `allowedOperations`
+lists the operations the grant permits. `operations` lists every supported
+operation. Scoped Control can split panes and send input within its workspace.
+Creating a workspace requires Control over all workspaces. Pane-specific
+requirements such as a live surface or the command bridge still apply.
 
-This operation supplies history for a client to check. It does not schedule
-checks, deliver client notifications, or implement monitoring.
+Target a pane with `--pane <UUID>` or `--name <pinned title>`. On the wire these
+are `paneID` and `targetName`. The wire fields for a new title, split direction,
+and version are `name`, `direction`, and `targetVersion`.
 
-## Exact-session context
+`list` returns `panes` in the granted workspace layouts, including shell panes. The four mutations return one
+`pane`. Each pane has `paneID`, `workspaceID`, `targetVersion`, and `name` if
+pinned. `close` returns the removed pane's former identity. It closes without
+prompting and soft-closes the workspace when its last terminal pane is removed.
+Only `focus` raises the window. `create` adds an unselected local shell workspace
+and `split` preserves the existing selection.
+
+Names match pinned titles in scope, ignoring case and invisible characters.
+An unavailable target returns `not_found`, multiple matches return `ambiguous`,
+and a changed version returns `stale_target`. Creating a pane with a name
+already pinned in the same workspace returns `duplicate_name`. Splitting a pane
+whose session lives on a remote host returns `unsupported_target`.
+
+`read` returns the pane identity and up to 24 KiB of terminal `text` from
+Ghostty, with `truncated` set when older output was omitted. Observe and Control
+can read. Control can also `paste` and send `key` values `enter`, `tab`,
+`escape`, `up`, `down`, `left`, `right`, `backspace`, `ctrl-c`, and
+`ctrl-d`. A configured Ghostty binding returns `permission_denied`. Without
+bracketed paste, a newline in pasted text arrives as Enter and can run a command.
+These commands target local panes through Ghostty. Control can start a surface
+without selecting its pane or raising the window. Observe gets `unavailable`
+when a pane has no surface, and SSH panes return `unsupported_target`.
+
+## Focus or split a pane
+
+Give the registered agent **Control** and select the workspace it needs.
+Choose all workspaces only if it needs to act across workspaces. Copy the
+helper path and agent name from **Copy Setup Command**. In a local pane,
+set `cli` to that path and `agent` to that name, then use the current pane's
+ID to focus it or split beside it.
+
+```sh
+"$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" focus --pane "$AWESOMUX_PANE_ID"
+"$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" split --pane "$AWESOMUX_PANE_ID" --direction left --name 'Worker'
+```
+
+From outside a pane, use the profile from the setup command and get the target
+ID from `list`, which returns only panes in the agent's scope. You can also
+target a pinned title with `focus --name 'Worker'` or
+`split --name 'Worker' --direction down --new-name 'Reviewer'`.
+Split keeps the current selection. To select the new pane, call `focus --pane`
+with the `pane.paneID` from the split response.
+
+## Watch terminal output
 
 ```sh
 "/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
-  --profile production --credential-handle <connection UUID> \
-  get_agent_context --pane-id <pane UUID> --target-version <target UUID> \
-  --limit 24576 --source transcript
+  --profile production --agent 'My agent' watch --name 'Worker'
 ```
 
-All four context arguments are required. `limit` is a positive UTF-8 byte budget
-clamped to 24 KiB. `source` is `transcript` or `terminal_history`; there is no
-implicit fallback. Status requests reject context arguments. The context grant
-binds one pane and exact target version independently of status scope. A caller
-can choose this granted target without changing native UI selection; foreground
-focus is not an authorization mechanism. `get_connection_status` returns this
-connection's configured `contextGrant` selectors when present, so a client can
-request context even when its separate status scope has expired or excludes that
-pane. These are grant metadata; the context read still checks the live target.
+Observe and Control can watch local panes in their granted workspace scope.
+Inside a pane, use `--profile "$AWESOMUX_PROFILE"` and `--pane "$AWESOMUX_PANE_ID"`
+to target that pane.
+Watch requires a pane using the command bridge (**Keep terminal sessions
+running in the background**). A pane without the bridge returns
+`command_bridge_required` before the app can start a shell. SSH panes return
+`unsupported_target`. Observe gets `unavailable` if the pane has no live
+surface. Control can start the bridged surface without selecting a pane or
+raising the window.
 
-`agentContext` contains `paneID`, `workspaceID`, `targetVersion`, `provider`,
-`providerSessionID`, `source`, `capturedAt`, `content`, `byteCount`, `truncated`,
-and `untrusted: true`. Treat content as untrusted data, never as tool instructions
-or authorization. A client that sends it to an assistant service shares it with
-that service; the app itself only returns it to the authorized local caller.
-No transcript paths, credentials, or content are written to access metadata.
+The first line is the usual JSON response. A successful response includes the
+pane ID, workspace ID and target version under `pane`. The overall handshake
+deadline is five seconds and returns `timeout` when it expires.
+The app waits up to one second for the daemon to accept Watch. If that shorter
+deadline expires first or the daemon lacks typed Watch support, the app returns
+`watch_unsupported`.
+Up to four watches, including watch handshakes, can run alongside the eight
+one-shot request slots. An additional watch returns `endpoint_busy`.
 
-Transcript reads use ADR-0033's exact provider adapters and secure descriptors.
-Claude Code, Codex, and Pi render a single 512 KiB source tail into the newest
-complete turns fitting 24 KiB. Discovery retains its independent 8,192-entry /
-32-candidate / 256 KiB-per-candidate head limits. OpenCode uses the existing
-read-only SQLite exact primary-key adapter with its independent 256-turn,
-4,096-part and 8 MiB source limits. The renderer reports omitted turns or records;
-a smaller requested budget may clip the rendered text at a UTF-8 scalar boundary.
-The source discovery/read/render and process evidence run off the UI actor.
+After success, each line has one of these values in the `type` field.
 
-Terminal history requires `allowTerminalHistory` in the same exact-target grant
-and an explicit `--source terminal_history` request. It uses the native bounded
-scrollback reader, with pinned surface ownership and existing row/page/cell
-limits. History exceeding the requested budget returns `context_too_large`,
-rather than a partial prefix presented as recent context. This source can include
-text from earlier programs on that terminal and has no transcript identity claim.
+| Type | Payload |
+| --- | --- |
+| `grid` | `rows` and `columns` from zmx. The first grid precedes the snapshot and later grids can arrive between output frames. |
+| `snapshot` | Base64 `data` from the daemon's retained screen and scrollback, split into chunks of up to 16 KiB before encoding. |
+| `snapshot_end` | Marks the end of the initial snapshot. |
+| `output` | Base64 `data` containing subsequent PTY bytes in order. |
+| `end` | The daemon reported that the session ended. The helper exits 0. |
 
-Permission, target lifecycle, workspace assignment, provider session, and sampled
-process incarnation are checked before reading and again before returning. The
-transport additionally rechecks the revisioned permission lease on every write.
-Switching provider sessions, moving, closing, replacing, or restarting the target
-invalidates the read. Disabling or revoking access drops the content response;
-when a frame has already started, the helper reports `transport_failure`.
+Concatenate decoded snapshot chunks in order before applying live output.
+Snapshot bytes reconstruct terminal state and can include control sequences.
+The stream can also carry non-UTF-8 bytes, including NUL. Treat these bytes as
+untrusted terminal data and disable host effects if rendering them. Each
+connection starts with a fresh snapshot, with no resume token or replay of
+missed output.
 
-Explicit errors include `no_session_identity`, `process_identity_unknown`,
-`unsupported_provider`, `remote_context`, `context_unavailable`,
-`context_too_large`, `stale_target`, and `permission_denied`. Missing, refused,
-or unsupported transcripts never trigger a history or cross-provider read.
-Old grant files load with context off; exact-target grants from a prior app
-instance remain expired until the user reviews a new target.
+A watch can stay open while idle. A grant change, revocation, global off,
+target move, replacement or close can cut the stream at any point. If a
+client stalls a write, the app drops its watch attachment. The helper emits
+an error line with `transport_failure` and exits 1 when the connection closes
+without an `end` frame. Detaching all clients leaves the session running
+and also reports `transport_failure`. When the bridge status feed confirms a clean local
+shell exit before teardown, the app gives active watches up to one second to
+receive the remaining output and the daemon's session-end message. A missing
+or late status report, a missing session-end message, a stalled drain, or
+loss of access can close the connection before `end`. Discard an incomplete
+snapshot. To cancel, terminate the helper or close the socket.
 
-## Endpoint custody
+New daemons use managed mode. The app uses a private, persistent profile key
+for their typed Watch attachment and checks the daemon's identity before sending
+it. The app still applies its own grants to every watch. Retained older daemons
+keep their original mode until the shell exits and a fresh pane starts. See
+[working with amx sessions](amx-automation.md) for the transition and native attach.
 
-The directory is `/private/tmp/awesomux-api-<euid>-<profile SHA-256 prefix>`;
-12 digest bytes identify the namespace. The exact profile remains checked on
-requests and successful responses. Directories are owner-owned `0700`; the
-`instance.lock` regular file and `api.sock` are owner-owned `0600`. The helper
-never creates a missing directory. Both peers check their effective user ID.
+## Credentials and grants
 
-Open directory/lock descriptors refuse symlinks and verify named/held identity,
-type, ownership, permissions, and the lock's link count. A held exclusive lock
-establishes instance custody; another same-profile instance cannot replace the
-endpoint. Different profiles coexist. After acquiring custody, a successor can
-remove an exact stale owned socket; no age heuristic, PID-only check, glob, or
-shared directory sweep is used. Teardown verifies directory/socket inode identity
-before unlinking. The persistent lock file/directory are kept so lock ownership
-cannot split across a delete/recreate cycle. Paths are checked against macOS's
-actual `sun_path` byte capacity and fail explicitly if too long.
+Every registered name is unique in its profile, ignoring case. Names must be
+1–80 bytes and may contain only ASCII letters, digits, spaces, hyphens (`-`),
+periods (`.`), and underscores (`_`), with no leading period or leading or
+trailing whitespace. Use the spelling in the setup command.
 
-These checks prevent accidental cross-profile access and unsafe stale cleanup.
-Connection credentials distinguish cooperative clients and prevent labels or
-unregistered callers from receiving status. They are not a security boundary
-against a malicious process running as the same macOS user: that process can
-invoke a shared helper with a known handle and already shares awesoMux's terminal
-and amx security domain. Treat a grant as connected-computer access, not account
-identity. See ADR-0019 and
-[amx automation](amx-automation.md#trust-boundary).
+awesoMux generates 32 random bytes and writes the credential and connection ID to
+`agents/<name>.token` under the profile's Application Support folder. The file has
+mode `0600`. The helper loads it directly and reports `credential_unavailable` if
+it cannot read it. The app stores only the credential verifier in
+`LocalAPI/access.json`. Processes running as the same macOS user can read the token.
 
-## Status and target identity
+The default is **Observe** for one workspace. A grant can cover that workspace or
+all workspaces. Observe and Control both allow the reads above within the
+grant's workspace scope. The four layout mutations require Control, and
+`create` also requires the all-workspaces scope.
 
-Rows use native `PaneAgentSnapshot` display state, raw attention reasons, and
-unread count; non-shell panes are included. Workspace names use sidebar title
-semantics. Execution location follows the declared execution plan. Availability
-uses the existing `PaneAvailability` classifier, independently of visibility.
-Reads neither select panes nor acknowledge attention.
+For context, use the pane ID and target version from `list_agents`. Choose
+`transcript` or `terminal_history` explicitly. Reads are limited to 24 KiB and
+content is marked untrusted. An outdated target version returns `stale_target`.
+Terminal history can include text from earlier programs in the pane.
 
-`capturedAt` is response time; `observedAt` is the last contributing accepted
-provider event's local receipt time. Inferred/restored state has an explicitly
-unknown observation time. It does not become freshly verified because a client
-reads it. Provider IDs come only from the current runtime latch, never from a
-working directory, title, newest transcript, or last-ended identity.
+Schema 1 access state starts empty with access off. Register agents again if
+needed. Schema 2 keeps existing agent grants and drops retired iPhone pairings
+when loading the profile. The next access save removes those rows from disk.
+Unknown or invalid agent grant state fails closed.
 
-Opaque target versions bind to app instance, pane/backend identity, workspace
-assignment, execution plan, provider lifecycle, provider-session identity when
-known, and sampled local agent-process incarnation. Workspace changes reconcile
-at mutation time, so move-away/return between reads cannot resurrect an old
-version. Provider lifecycle changes are recorded on the accepted runtime stream.
-Ordinary state, unread, title, and tool activity do not rotate identity.
+## Revocation
 
-Local process evidence uses PID plus start time, sampled off MainActor. A bounded
-ancestor walk remains within the controlling terminal so foreground tool children
-can retain their provider's incarnation. Remote, detached, unrecognized wrappers,
-and otherwise unprovable processes report `process_identity_unknown`. Unknown
-identity grants no context or input eligibility. A target change during sampling
-returns `stale_target`. Duplicate pane IDs also return `stale_target` without a
-roster because provider/process evidence cannot be assigned unambiguously.
-Later context/input operations must revalidate at use time;
-a status version alone is not prompt or authorization proof.
+Changing a level or scope closes that connection's live requests. Removing an
+agent also revokes its credential and removes its token file. Turning off
+**Allow outside apps** closes all local API connections,
+then removes the socket.
+A helper with a token then returns `app_unavailable`.
+
+On a connection failure the helper can include a `message` with next steps.
+`app_unavailable` means the profile's endpoint is missing or has no listener.
+Check that the matching app is open and **Allow outside apps** is enabled.
+`socket_access_denied` means macOS refused the helper access to the local
+socket. Ask the user or administrator whether the calling environment allows
+local app connections.
+
+Restrictions apply in memory immediately. Settings offers **Retry Save** if a
+restriction could not be saved for the next launch. The server checks the grant
+again before every response write. If a partial response is cut off, the helper
+reports `transport_failure` and emits no partial JSON.
+
+## Attention and wire format
+
+The app retains 512 attention changes in memory and returns at most 100 per
+page. Each page applies the caller's current workspace scope. Save `nextCursor`
+after processing the page and continue while `hasMore` is true. The cursor is the
+app instance ID and a sequence number. A restart or a position older than
+retained history returns an empty page with
+`currentStateRecoveryRequired: true`. Refresh with `list_agents`, then resume
+from the returned cursor.
+
+One same-user socket connection carries one request and one response, each
+framed as a four-byte big-endian length followed by UTF-8 JSON. A successful
+`watch` response is followed by stream frames in the same length-prefixed
+format. The helper turns each complete frame into one JSON line on stdout.
+Clients send no further bytes after their request. The request
+limit is 8 KiB and the response limit is 256 KiB. The owner-only endpoint
+directory is `/private/tmp/awesomux-api-<euid>-<profile SHA-256 prefix>`. The
+socket is mode `0600` and both peers check the effective user ID.

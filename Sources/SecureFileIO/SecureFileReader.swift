@@ -35,17 +35,20 @@ public final class SecureFileReadHandle: @unchecked Sendable {
     public let resolvedURL: URL
     public let identity: SecureFileIdentity
     public let size: UInt64
+    package let permissions: mode_t
     private let descriptor: Int32
 
     fileprivate init(
         resolvedURL: URL,
         identity: SecureFileIdentity,
         size: UInt64,
+        permissions: mode_t,
         descriptor: Int32
     ) {
         self.resolvedURL = resolvedURL
         self.identity = identity
         self.size = size
+        self.permissions = permissions
         self.descriptor = descriptor
     }
 
@@ -225,6 +228,7 @@ public enum SecureFileReader {
                     inode: UInt64(status.st_ino)
                 ),
                 size: UInt64(status.st_size),
+                permissions: status.st_mode & 0o7777,
                 descriptor: descriptor
             )
         } catch let error as SecureFileReadError {

@@ -175,8 +175,7 @@ func shouldAcknowledgeRecoveryWarning(
     decision == .keepSavedFile && allowsAutomaticWritesAfterAcknowledgement
 }
 
-@main
-struct AwesoMuxApp: App {
+package struct AwesoMuxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sessionStore: SessionStore
@@ -244,7 +243,6 @@ struct AwesoMuxApp: App {
     @State private var terminalAppearancePreferencesCache: TerminalAppearancePreferencesCache
     @State private var appSettingsStore: AppSettingsStore
     @State private var localAPIAccessStore: LocalAPIAccessStore
-    @State private var companionPairingCoordinator: CompanionPairingCoordinator
     @State private var customCommandStore = CustomCommandStore()
     @State private var agentSetupStore = AgentSetupStore()
     @State private var settingsSectionRequest = SettingsSectionRequest()
@@ -293,7 +291,7 @@ struct AwesoMuxApp: App {
         KeyboardShortcutCatalog.resolved(bindings, keyboard: keyboardConfig)
     }
 
-    init() {
+    package init() {
         _ = AwesoMuxApplication.installAsSharedApplicationIfNeeded()
         DesignSystemFonts.registerBundledFonts()
 
@@ -306,10 +304,6 @@ struct AwesoMuxApp: App {
         let localAPIAccessStore = LocalAPIAccessStore(
             profile: runtimeProfile.environmentValue,
             supportDirectoryURL: supportDirectoryURL
-        )
-        let companionPairingCoordinator = CompanionPairingCoordinator(
-            profile: runtimeProfile,
-            accessStore: localAPIAccessStore
         )
         // Detached so synchronous file removal does not inherit MainActor;
         // capture the actor-isolated static logger first because Logger is Sendable.
@@ -394,7 +388,6 @@ struct AwesoMuxApp: App {
         _appSettingsStore = State(initialValue: appSettingsStore)
         RemoteMarkdownReadRouting.appSettingsStore = appSettingsStore
         _localAPIAccessStore = State(initialValue: localAPIAccessStore)
-        _companionPairingCoordinator = State(initialValue: companionPairingCoordinator)
         loadResult.store.remoteCarrierCloseHandler = {
             AmxBackend.killSessionsDetached($0, context: "remote-carrier-close")
         }
@@ -476,13 +469,11 @@ struct AwesoMuxApp: App {
         appDelegate.startLocalAPI(
             store: loadResult.store,
             runtime: ghosttyRuntime,
-            accessStore: localAPIAccessStore,
-            companionPairingCoordinator: companionPairingCoordinator,
-            settings: appSettingsStore
+            accessStore: localAPIAccessStore
         )
     }
 
-    var body: some Scene {
+    package var body: some Scene {
         let remoteAdditionalSSHFeaturesRequest = remoteAdditionalSSHFeaturesSheetPresenter.request
         let remoteAdditionalSSHFeaturesRequestBinding = Binding(
             get: { remoteAdditionalSSHFeaturesRequest },
@@ -1814,7 +1805,6 @@ struct AwesoMuxApp: App {
             AwesoMuxSettingsView()
                 .environment(appSettingsStore)
             .environment(localAPIAccessStore)
-            .environment(companionPairingCoordinator)
             .environment(ghosttyRuntime)
                 .environment(settingsSectionRequest)
                 // Keys pane manages custom command shortcuts (INT-755).
@@ -4887,7 +4877,9 @@ struct AwesoMuxApp: App {
         sessionStore.selectedSessionID = target.sessionID
         appDelegate.surfacePrimaryWindow()
         sessionStore.setActivePane(id: target.paneID, in: target.sessionID)
-        requestTerminalFocus(sessionID: target.sessionID, paneID: target.paneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(
+            sessionID: target.sessionID, paneID: target.paneID, sessionStore: sessionStore
+        )
     }
 
     private func selectRecoveredDaemon(_ sessionID: TerminalSession.ID, _ paneID: TerminalPane.ID) {
@@ -4895,7 +4887,7 @@ struct AwesoMuxApp: App {
         sessionStore.selectedSessionID = sessionID
         sessionStore.setActivePane(id: paneID, in: sessionID)
         appDelegate.surfacePrimaryWindow()
-        requestTerminalFocus(sessionID: sessionID, paneID: paneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
     }
 
     private var balanceSplitsMount: PrimaryPaneTree.Mount? {
@@ -4972,7 +4964,9 @@ struct AwesoMuxApp: App {
                 }
                 sessionStore.selectedSessionID = sessionID
                 appDelegate.surfacePrimaryWindow()
-                requestTerminalFocus(sessionID: sessionID, paneID: session.activePaneID)
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
+                )
                 return true
             },
             runCommand: { invocation in
@@ -5247,7 +5241,9 @@ struct AwesoMuxApp: App {
             sessionStore.renameSession(id: sessionID, title: tabTitle)
         }
         appDelegate.surfacePrimaryWindow()
-        requestTerminalFocus(sessionID: sessionID, paneID: session.activePaneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(
+            sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
+        )
         sendQuickRunCommand(command, toPane: session.activePaneID, agentSetup: agentSetup)
     }
 
@@ -5334,7 +5330,9 @@ struct AwesoMuxApp: App {
         let session = TerminalSession(title: request.fileURL.lastPathComponent, workingDirectory: request.workingDirectory)
         sessionStore.insertSession(session, groupName: appSettingsStore.workspaces.value.defaultGroup)
         appDelegate.surfacePrimaryWindow()
-        requestTerminalFocus(sessionID: session.id, paneID: session.activePaneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(
+            sessionID: session.id, paneID: session.activePaneID, sessionStore: sessionStore
+        )
         sendQuickRunCommand(request.command, toPane: session.activePaneID, requiresPromptReadiness: true)
     }
 
@@ -5443,7 +5441,7 @@ struct AwesoMuxApp: App {
         appDelegate.surfacePrimaryWindow()
         sessionStore.setActivePane(id: paneID, in: sessionID)
         // Navigation does not enable approval keys; permission-card focus is a separate command.
-        requestTerminalFocus(sessionID: sessionID, paneID: paneID)
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
         announcePaneFocused(index: index + 1)
     }
 
@@ -6507,41 +6505,14 @@ struct AwesoMuxApp: App {
         }
     }
 
-    private func requestTerminalFocus(
-        sessionID: TerminalSession.ID,
-        paneID: TerminalPane.ID
-    ) {
-        DispatchQueue.main.async {
-            guard
-                PaneFocusCommandHandler.canRequestTerminalFocus(
-                    sessionID: sessionID,
-                    paneID: paneID,
-                    sessionStore: sessionStore
-                )
-            else {
-                return
-            }
-            guard let window = NSApp.awesoMuxPrimaryContentWindow else {
-                return
-            }
-            guard
-                let surface = PrimaryContentFocusRouter.terminalSurface(
-                    in: window.contentView,
-                    sessionID: sessionID,
-                    paneID: paneID
-                )
-            else {
-                window.makeFirstResponder(nil)
-                return
-            }
-            window.makeFirstResponder(surface)
-        }
-    }
-
     private var paneFocusCommandHandler: PaneFocusCommandHandler {
         PaneFocusCommandHandler(
             sessionStore: sessionStore,
-            requestTerminalFocus: requestTerminalFocus,
+            requestTerminalFocus: { sessionID, paneID in
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: paneID, sessionStore: sessionStore
+                )
+            },
             clearTerminalFocus: clearTerminalFocus,
             announcePaneFocused: announcePaneFocused
         )

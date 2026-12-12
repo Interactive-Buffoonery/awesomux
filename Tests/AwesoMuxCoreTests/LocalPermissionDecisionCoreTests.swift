@@ -282,4 +282,27 @@ struct LocalPermissionDecisionCoreTests {
         #expect(core.admit(recovered, now: now.addingTimeInterval(128), helperAlive: true))
     }
 
+    // Replacing an escaped file must only remove choice authority for the exact
+    // invocation. A generic overwriting writer could replay/substitute choices.
+    @Test func terminalFileReplacementCannotChangeIdentityOrPublishChoice() throws {
+        let (_, request) = fixture()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("terminal-decision-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("decision.json")
+        let original = LocalPermissionOutcome(identity: request.identity, state: .delivering, choice: .allow)
+        #expect(LocalPermissionFiles.write(original, at: file))
+        #expect(!LocalPermissionFiles.replaceWithTerminalOutcome(original, at: file))
+        let foreign = LocalPermissionIdentity(
+            target: request.target, providerSessionID: request.providerSessionID,
+            invocationID: UUID(), revision: 1)
+        #expect(!LocalPermissionFiles.replaceWithTerminalOutcome(.init(identity: foreign, state: .unknown), at: file))
+        #expect(LocalPermissionFiles.read(LocalPermissionOutcome.self, at: file) == original)
+        let terminal = LocalPermissionOutcome(identity: request.identity, state: .unknown)
+        #expect(LocalPermissionFiles.replaceWithTerminalOutcome(terminal, at: file))
+        #expect(LocalPermissionFiles.read(LocalPermissionOutcome.self, at: file) == terminal)
+        #expect(
+            !LocalPermissionFiles.replaceWithTerminalOutcome(.init(identity: request.identity, state: .unknown, choice: .deny), at: file))
+        #expect(LocalPermissionFiles.read(LocalPermissionOutcome.self, at: file) == terminal)
+    }
 }

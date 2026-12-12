@@ -608,7 +608,6 @@ mkdir -p "$APP_MACOS" "$APP_RESOURCES" "$APP_FRAMEWORKS"
 cp "$BUILD_BINARY" "$APP_BINARY"
 cp "$BUILD_AGENT_HOOK_BINARY" "$AGENT_HOOK_BINARY"
 cp "$BUILD_STATUS_HELPER_BINARY" "$STATUS_HELPER_BINARY"
-cp "$ROOT_DIR/script/awesomux-pane" "$APP_RESOURCES/awesomux-pane"
 if [[ ! -d "$DESIGN_SYSTEM_RESOURCE_BUNDLE" ]]; then
   echo "error: DesignSystem resource bundle is missing: $DESIGN_SYSTEM_RESOURCE_BUNDLE" >&2
   exit 1

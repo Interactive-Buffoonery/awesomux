@@ -240,14 +240,16 @@ extension GhosttySurfaceNSView {
         )
     }
 
-    private func recentScrollbackText(surface: ghostty_surface_t) async -> ScrollbackDumpReader.Result {
+    func recentScrollbackText(
+        surface: ghostty_surface_t, maximumBytes: Int = ScrollbackDumpPolicy.maximumRecentTextBytes
+    ) async -> ScrollbackDumpReader.Result {
         // Only the worker dereferences this address. The coordinator defers
         // surface free and app reload until it has returned to the main actor.
         let address = UInt(bitPattern: surface)
         let limits = ScrollbackDumpPolicy.Limits.default
         return await runtime.scrollbackReadCoordinator.read(surfaceID: address) {
             ScrollbackDumpReader.read(
-                maximumBytes: ScrollbackDumpPolicy.maximumRecentTextBytes,
+                maximumBytes: maximumBytes,
                 allowsRecentOutput: true
             ) { buffer, written in
                 awesomux_surface_read_recent_scrollback(

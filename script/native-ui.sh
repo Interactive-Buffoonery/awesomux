@@ -23,7 +23,7 @@ PY
 if [[ "$MODE" == --check-prerequisites ]]; then
     exit 0
 fi
-if [[ "$MODE" == run ]]; then
+if [[ "$MODE" == run || "$MODE" == --scrollback ]]; then
     ./script/preflight.sh
 fi
 ./script/build_and_run.sh --stage-local-api-e2e

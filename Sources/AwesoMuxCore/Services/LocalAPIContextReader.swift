@@ -62,12 +62,9 @@ public enum LocalAPIContextCapture {
             guard let paneID = request.paneID, let targetVersion = request.targetVersion,
                 let source = request.source, let requestedLimit = request.limit, requestedLimit > 0
             else { throw LocalAPIError.invalidRequest }
-            guard let grant = lease.contextGrant, grant.paneID == paneID,
-                grant.targetVersion == targetVersion,
-                source != .terminalHistory || grant.allowTerminalHistory
-            else { throw LocalAPIError.permissionDenied }
             _ = try authorization.authorize(request, matching: lease).get()
             let agent = try await sample()
+            guard lease.statusScope.allows(workspaceID: agent.workspaceID) else { throw LocalAPIError.permissionDenied }
             guard agent.paneID == paneID, agent.targetVersion == targetVersion else { throw LocalAPIError.staleTarget }
             guard agent.executionLocation == "local" else { throw LocalAPIError.remoteContext }
             guard agent.identityEvidence == "local_process_incarnation" else { throw LocalAPIError.processIdentityUnknown }

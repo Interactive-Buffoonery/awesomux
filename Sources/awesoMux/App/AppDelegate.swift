@@ -15,7 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         category: "lifecycle"
     )
     private var localAPIService: LocalAPIService?
-    private var companionPairingCoordinator: CompanionPairingCoordinator?
     var sessionStore: SessionStore?
     private var appSettingsStore: AppSettingsStore?
     private var ghosttyRuntime: GhosttyRuntime?
@@ -529,53 +528,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appKitStateRestorationEnabled
     }
 
-    // The sending process needs macOS Automation access to this app.
-    // The bearer-authenticated status listener never dispatches these events.
-    @objc private func handlePaneEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
-        func respond(_ value: String) {
-            reply.setParam(NSAppleEventDescriptor(string: value), forKeyword: keyDirectObject)
-        }
-        guard let input = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
-            input.utf8.count <= 128
-        else { return respond("invalid_request") }
-        let fields = input.components(separatedBy: " ")
-        guard fields.count >= 2, let paneID = UUID(uuidString: fields[1])
-        else { return respond("invalid_request") }
-        guard let sessionStore else { return respond("app_unavailable") }
-        guard let sessionID = sessionStore.sessionIDContainingPane(paneID)
-        else { return respond("pane_not_found") }
-
-        if fields.count == 2, fields[0] == "select" {
-            sessionStore.setActivePane(id: paneID, in: sessionID)
-            sessionStore.selectedSessionID = sessionID
-            return respond(paneID.uuidString)
-        }
-        guard fields.count == 4, fields[0] == "split",
-            let edge = PaneMoveEdge(rawValue: fields[2]), ["preserve", "focus"].contains(fields[3])
-        else { return respond("invalid_request") }
-        // A remote-owned execution plan names a specific daemon. Copying it
-        // would attach both panes to the same remote session.
-        guard let anchor = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)
-        else { return respond("pane_not_found") }
-        guard anchor.executionPlan.remoteOwnedExecution == nil else { return respond("unsupported_target") }
-        let preserveFocus = fields[3] == "preserve"
-        guard
-            let newPaneID = sessionStore.splitPane(
-                on: edge, relativeTo: paneID, in: sessionID, preserveFocus: preserveFocus
-            )
-        else { return respond("split_failed") }
-        ghosttyRuntime?.noteInteractiveSplit(newPaneID, from: paneID)
-        if !preserveFocus {
-            sessionStore.selectedSessionID = sessionID
-        }
-        respond(newPaneID.uuidString)
-    }
-
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSAppleEventManager.shared().setEventHandler(
-            self, andSelector: #selector(handlePaneEvent(_:reply:)),
-            forEventClass: 0x41574d58, andEventID: 0x50414e45  // AWMX/PANE
-        )
         windowOrderDiagnostics.start()
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -891,7 +844,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ghosttyRuntime?.terminalBrowserBridge?.stop()
         ghosttyRuntime?.terminalBrowserBridge = nil
         localAPIService?.stop()
-        companionPairingCoordinator?.stop()
         windowOrderDiagnostics.stop()
         let riskySessionCount = (sessionStore?.sessionsAtRiskOnQuitCount ?? 0)
             + (floatingPanelController?.sessionsAtRiskOnQuit.count ?? 0)
@@ -1009,14 +961,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func startLocalAPI(
         store: SessionStore,
         runtime: GhosttyRuntime,
-        accessStore: LocalAPIAccessStore,
-        companionPairingCoordinator: CompanionPairingCoordinator,
-        settings: AppSettingsStore
+        accessStore: LocalAPIAccessStore
     ) {
         guard localAPIService == nil else { return }
-        localAPIService = LocalAPIService.start(store: store, runtime: runtime, accessStore: accessStore, settings: settings)
-        self.companionPairingCoordinator = companionPairingCoordinator
-        if let localAPIService { companionPairingCoordinator.configure(service: localAPIService) }
+        localAPIService = LocalAPIService.start(
+            store: store, runtime: runtime, accessStore: accessStore,
+            raiseWindow: { [weak self] in self?.surfacePrimaryWindow() },
+            evictFloatingSlot: { [weak self] in self?.floatingPanelController?.evictFloatingSlot(for: $0) }
+        )
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
