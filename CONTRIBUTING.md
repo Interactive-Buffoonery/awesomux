@@ -171,6 +171,28 @@ git diff --check
 
 Swift and `swift-format` versions are pinned; see [`docs/toolchain.md`](docs/toolchain.md).
 
+## Field guide
+
+Update [the guide](docs/guide.md) in the PR that changes what someone can do.
+Use the labels from the app. Give the shortest path to the result, then say
+how to check it. Mention defaults, prerequisites and what happens to files
+or running processes. Reviewers should try the steps against the change.
+
+- Use `##` for a chapter and `###` for a task. Give each a unique, plain
+  heading and a short introduction. Headings become public links.
+- Link to another heading with `[Panes and splits](#panes-and-splits)`.
+  Run `node .github/scripts/check-guide.mjs` before review.
+- Use real screenshots with sample projects and no personal data. Add the
+  image to the website first, then reference its public asset URL on its own
+  line with descriptive alt text and a useful caption. Keep steps in text.
+  Give a replacement image a new filename so the released guide stays intact.
+
+The required PR check looks for a guide edit on `feat:` and `feat(scope):` PRs.
+For other app changes, update the instructions or explain in **Notes** why
+they still apply. For example, `Docs: No change because this fixes a crash
+while opening an existing workspace.` Release builds publish the guide from
+the same app tag as the download.
+
 ## Pull requests
 
 Before opening a pull request:
