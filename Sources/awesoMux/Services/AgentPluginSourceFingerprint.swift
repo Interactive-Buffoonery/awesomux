@@ -16,6 +16,24 @@ import Foundation
 enum AgentPluginSourceFingerprint {
     static let claudeDocumentSkillPath = "skills/awesomux-documents/SKILL.md"
 
+    static let claudeMarketplacePath = ".claude-plugin/marketplace.json"
+
+    static let snapshotVersion = "rendered-v1"
+
+    /// Hash what an install should contain, independent of the next app's
+    /// renderer. Never adopt the contents of a writable install as the baseline.
+    static func renderedClaudeDigest(renderer: AgentPluginTemplateRenderer, helperPath: String) -> String? {
+        let root = renderer.bundledTreeURL(provider: .claudeCode)
+        return digest(paths: contentRelativePaths(for: .claudeCode) + [claudeMarketplacePath], renderFormatVersion: snapshotVersion) {
+            path in
+            let url = root.appending(path: path)
+            if AgentPluginProvider.claudeCode.helperPathFileRelativePaths.contains(path) {
+                return try? renderer.bakedHooks(at: url, helperPath: helperPath)
+            }
+            return try? Data(contentsOf: url)
+        }
+    }
+
     /// Process-lifetime cache: bundled plugin source is immutable for a running
     /// app (tests inject alternate resource roots via the cache key).
     /// Locked access; `nonisolated(unsafe)` satisfies Swift 6 global-mutable rules.

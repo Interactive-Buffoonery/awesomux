@@ -1373,8 +1373,8 @@
     "Chosen remote base directory" : {
       "comment" : "Accessibility label for the explicitly chosen remote base directory"
     },
-    "Claude loads this plugin from another folder or it has local changes. Review those files before updating." : {
-      "comment" : "Keep a customized Claude status plugin intact"
+    "Claude loads this plugin from another folder. Update it there or remove it in Claude before installing the awesoMux copy." : {
+      "comment" : "Keep a third-party Claude plugin installation intact"
     },
     "Claude permission needed" : {
       "comment" : "A local Claude hook is waiting for a one-time permission decision."
@@ -6609,6 +6609,9 @@
     },
     "awesoMux Settings" : {
 
+    },
+    "awesoMux can’t verify the installed files. Back up any local changes before removing and reinstalling the plugin." : {
+      "comment" : "Keep a customized Claude status plugin intact"
     },
     "awesoMux checked the saved workspace file and couldn't read it, and couldn't archive a copy either, so it was left untouched. Your open workspaces are unaffected. Automatic session saving is paused. Keep that file, or explicitly replace it with the workspaces currently open in awesoMux." : {
       "comment" : "Recovery warning shown mid-session when unreadable workspace data could not be archived"

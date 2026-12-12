@@ -94,7 +94,9 @@ extension ProcessAgentPluginRunner {
                 provider: provider,
                 resourcesDirectoryURL: renderer.resourcesDirectoryURL,
                 fileManager: renderer.fileManager
-            )
+            ),
+            renderedContentDigest: provider == .claudeCode
+                ? AgentPluginSourceFingerprint.renderedClaudeDigest(renderer: renderer, helperPath: tree.helperPath) : nil
         )
 
         var manifest = try pluginManifestStore.loadCurrentAssumingLock()

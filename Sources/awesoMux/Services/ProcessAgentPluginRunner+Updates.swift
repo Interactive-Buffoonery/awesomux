@@ -4,6 +4,7 @@ import SecureFileIO
 
 extension ProcessAgentPluginRunner {
     enum ClaudeUpdate {
+        case current
         case reviewedInstall
         case localChanges
         case verified(URL)
@@ -16,16 +17,10 @@ extension ProcessAgentPluginRunner {
         let manifest = loadInstallManifestReadOnly()
         let home = pluginConfigHome(provider: .claudeCode, setup: setup)
         let root = renderer.renderedTreeURL(provider: .claudeCode)
-        guard setup.enabled, manifest.version == AgentPluginInstallManifest.currentVersion,
-            let record = manifest.record(for: .claudeCode, configHome: home),
-            AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
-            record.binaryPath == resolvedExecutable(provider: .claudeCode, setup: setup),
-            let helper = helperPathResolver(), record.helperPath == helper.path,
-            renderer.fileManager.isExecutableFile(atPath: helper.path),
-            let ref = try? marketplaceRef(provider: .claudeCode), record.pluginRef == ref,
-            let installedDigest = record.sourceContentDigest,
+        let record = manifest.record(for: .claudeCode, configHome: home)
+        guard let ref = try? marketplaceRef(provider: .claudeCode), let helper = helperPathResolver(),
             let current = AgentPluginSourceFingerprint.digest(provider: .claudeCode, resourcesDirectoryURL: renderer.resourcesDirectoryURL)
-        else { return .reviewedInstall }
+        else { return .localChanges }
 
         let destination = root.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
         var paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
@@ -35,30 +30,59 @@ extension ProcessAgentPluginRunner {
         if !renderer.fileManager.fileExists(atPath: destination.appending(path: skill).path) {
             paths.removeAll { $0 == "plugins/\(ref.pluginName)/\(skill)" }
         }
-        guard hasOnlyManagedFiles(at: root, paths: paths + [".claude-plugin/marketplace.json"]),
-            let catalog = try? SecureFileReader.read(at: root.appending(path: ".claude-plugin/marketplace.json"), maximumBytes: 1_048_576),
-            catalog.data
-                == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: ".claude-plugin/marketplace.json")))
-        else { return .localChanges }
-
-        let observed = AgentPluginSourceFingerprint.digest(paths: paths) { path in
-            guard
-                let file = try? SecureFileReader.read(
-                    at: root.appending(path: path), maximumBytes: 1_048_576, symlinkPolicy: .rejectFinalComponent)
-            else { return nil }
-            if AgentPluginProvider.claudeCode.helperPathFileRelativePaths.contains(path) {
-                return renderer.sourceHooks(from: file.data, helperPath: helper.path)
+        let marketplace = AgentPluginSourceFingerprint.claudeMarketplacePath
+        let allPaths = paths + [marketplace]
+        func installed(_ path: String) -> Data? {
+            (try? SecureFileReader.read(at: root.appending(path: path), maximumBytes: 1_048_576, symlinkPolicy: .rejectFinalComponent))?
+                .data
+        }
+        let complete = hasOnlyManagedFiles(at: root, paths: allPaths)
+        if !complete, !hasOnlyManagedFiles(at: root, paths: [marketplace]) {
+            // Only a missing tree may be recreated. An unreadable one might
+            // contain local changes.
+            do {
+                _ = try renderer.fileManager.attributesOfItem(atPath: root.path)
+            } catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
+                return .reviewedInstall
+            } catch {
+                return .localChanges
             }
-            return file.data
+            return .localChanges
         }
-        guard observed == installedDigest else {
-            // A status check in an earlier version may already have replaced
-            // the loaded copy without updating the receipt.
-            return observed == current ? .reviewedInstall : .localChanges
+        let catalog = installed(marketplace)
+        let sameCatalog =
+            catalog != nil
+            && catalog == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: marketplace)))
+        guard complete else { return sameCatalog ? .reviewedInstall : .localChanges }
+        let observed = AgentPluginSourceFingerprint.digest(paths: paths) { path in
+            guard let data = installed(path) else { return nil }
+            if AgentPluginProvider.claudeCode.helperPathFileRelativePaths.contains(path) {
+                return renderer.sourceHooks(from: data, helperPath: record?.helperPath ?? helper.path)
+            }
+            return data
         }
-        guard current != installedDigest, manifest.records.count(where: { $0.provider == .claudeCode }) == 1 else {
-            return .reviewedInstall
+        // Earlier releases could refresh the live files without saving a new receipt.
+        if sameCatalog && observed == current { return .current }
+        guard sameCatalog, let record, let observed, observed == record.sourceContentDigest else {
+            // A changed renderer or catalog requires provider review. An exact
+            // snapshot distinguishes a previous install from a local edit.
+            if let expected = record?.renderedContentDigest,
+                AgentPluginSourceFingerprint.digest(
+                    paths: allPaths, renderFormatVersion: AgentPluginSourceFingerprint.snapshotVersion, content: installed) == expected
+            {
+                return .reviewedInstall
+            }
+            return .localChanges
         }
+        // Check integrity before choosing either update path. The reviewed
+        // installer also replaces the rendered files.
+        guard setup.enabled, manifest.version == AgentPluginInstallManifest.currentVersion,
+            AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
+            record.binaryPath == resolvedExecutable(provider: .claudeCode, setup: setup),
+            record.helperPath == helper.path, renderer.fileManager.isExecutableFile(atPath: helper.path),
+            record.pluginRef == ref, (setup.additionalConfigHomes ?? []).isEmpty,
+            manifest.records.count(where: { $0.provider == .claudeCode }) == 1
+        else { return .reviewedInstall }
         return .verified(destination)
     }
 
@@ -80,10 +104,12 @@ extension ProcessAgentPluginRunner {
         }
         guard let entries = renderer.fileManager.enumerator(atPath: root.path) else { return false }
         for case let path as String in entries {
-            guard expected.remove(path) != nil,
-                let type = entries.fileAttributes?[.type] as? FileAttributeType,
-                type == (paths.contains(path) ? .typeRegular : .typeDirectory)
-            else { return false }
+            guard let type = entries.fileAttributes?[.type] as? FileAttributeType else { return false }
+            // Both are outside the replacement directory. An empty plugins
+            // folder is harmless if a previous installation was interrupted.
+            if path == ".DS_Store", type == .typeRegular { continue }
+            if path == "plugins", type == .typeDirectory, !expected.contains(path) { continue }
+            guard expected.remove(path) != nil, type == (paths.contains(path) ? .typeRegular : .typeDirectory) else { return false }
         }
         return expected.isEmpty
     }

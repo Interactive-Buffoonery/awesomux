@@ -13,10 +13,6 @@ extension ProcessAgentPluginRunner {
     // MARK: Status
 
     func claudeStatus(setup liveSetup: AgentIntegrationSetup) async -> AgentPluginStatusReport {
-        await claudeStatusReport(setup: liveSetup)
-    }
-
-    private func claudeStatusReport(setup liveSetup: AgentIntegrationSetup) async -> AgentPluginStatusReport {
         let setup = effectiveSetupForRecordedInstall(provider: .claudeCode, current: liveSetup)
         let executable = resolvedExecutable(provider: .claudeCode, setup: setup)
         let recordedRef = effectiveRefForRecordedInstall(provider: .claudeCode, setup: setup)
@@ -143,64 +139,71 @@ extension ProcessAgentPluginRunner {
             return AgentPluginStatusReport(status: .disabled)
         }
 
-        let hasLegacyInstall = entries.contains { $0.matches(legacyClaudePluginRef) }
-        if installedRef != currentRef || recordedRef.map({ $0 != currentRef }) == true || hasLegacyInstall {
-            return AgentPluginStatusReport(
-                status: .updateAvailable(
-                    String(
-                        localized: "Update the status plugin to its current identity while keeping the existing marketplace",
-                        comment: "Claude legacy plugin identity update guidance"
-                    )
-                )
-            )
+        let legacy =
+            installedRef != currentRef || recordedRef.map({ $0 != currentRef }) == true
+            || entries.contains { $0.matches(legacyClaudePluginRef) }
+        let status: AgentPluginStatus
+        if legacy {
+            status = .updateAvailable(
+                String(
+                    localized: "Update the status plugin to its current identity while keeping the existing marketplace",
+                    comment: "Claude legacy plugin identity update guidance"
+                ))
+        } else {
+            status = await claudeInstallStatus(entry: entry, setup: setup)
         }
 
-        // Freshness is judged against what Claude actually executes first
-        // (INT-882): the version-keyed cache can serve months-old content while
-        // every record looks current, so the deployed copy is the truthiest
-        // signal. Record bookkeeping (digest vs bundled source) only speaks when
-        // the deployed copy cannot be read — e.g. an older CLI that omits
-        // `installPath`.
-        switch await claudeDeployedFreshness(entry: entry) {
-        case .concluded(let status):
-            var report = AgentPluginStatusReport(status: status, presence: .present)
-            if status.hasUpdate || status == .enabled, let folder = entry.readFromFolder {
-                let expected = renderer.renderedTreeURL(provider: .claudeCode).appending(path: "plugins/\(currentRef.pluginName)")
-                let matchesFolder = AgentPluginInstallManifest.sameFolder(expected.path, folder)
-                let update: ClaudeUpdate = matchesFolder ? claudeUpdate(setup: setup) : .localChanges
-                switch update {
-                case .verified
-                where entry.enabled && !entry.projectEnabled && entry.scope == "user"
-                    && entry.marketplace == currentRef.marketplaceName && entries.count(where: { $0.matches(currentRef) }) == 1:
-                    report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
-                    report.canUpdateDirectly = true
-                case .localChanges where status.hasUpdate:
-                    report.status = .needsReview(
-                        String(
-                            localized:
-                                "Claude loads this plugin from another folder or it has local changes. Review those files before updating.",
-                            comment: "Keep a customized Claude status plugin intact"
-                        ))
-                default: break
-                }
+        var report = AgentPluginStatusReport(status: status, presence: .present)
+        guard status.hasUpdate || status == .enabled else { return report }
+        let root = renderer.renderedTreeURL(provider: .claudeCode)
+        let expected = root.appending(path: "plugins/\(currentRef.pluginName)")
+        let loadsInPlace = entry.readFromFolder.map { AgentPluginInstallManifest.sameFolder(expected.path, $0) } ?? false
+        if !legacy, entry.readFromFolder != nil, !loadsInPlace {
+            if status.hasUpdate {
+                report.status = .needsReview(
+                    String(
+                        localized:
+                            "Claude loads this plugin from another folder. Update it there or remove it in Claude before installing the awesoMux copy.",
+                        comment: "Keep a third-party Claude plugin installation intact"
+                    ))
             }
             return report
-        case .inconclusive:
-            break
         }
+        // A confirmed install also replaces our rendered tree, including when
+        // an older CLI can only identify a cache or an earlier plugin name.
+        switch claudeUpdate(setup: setup) {
+        case .verified
+        where !legacy && loadsInPlace && entry.enabled && !entry.projectEnabled && entry.scope == "user"
+            && entry.marketplace == currentRef.marketplaceName && entries.count(where: { $0.matches(currentRef) }) == 1:
+            report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
+            report.canUpdateDirectly = true
+        case .verified, .reviewedInstall:
+            if loadsInPlace && !legacy {
+                report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
+            }
+        case .localChanges where status.hasUpdate:
+            report.status = .needsReview(
+                String(
+                    localized:
+                        "awesoMux can’t verify the installed files. Back up any local changes before removing and reinstalling the plugin.",
+                    comment: "Keep a customized Claude status plugin intact"
+                ))
+        case .current, .localChanges: break
+        }
+        return report
+    }
 
+    private func claudeInstallStatus(entry: ClaudePluginListEntry, setup: AgentIntegrationSetup) async -> AgentPluginStatus {
+        // Prefer what Claude executes. Only consult the receipt if the
+        // installed copy is unavailable, as on older CLI versions.
+        if case .concluded(let status) = await claudeDeployedFreshness(entry: entry) { return status }
         if let guidance = outdatedSourceContentGuidance(provider: .claudeCode, configHome: claudeConfigHome(setup: setup).path) {
-            return AgentPluginStatusReport(status: .updateAvailable(guidance))
+            return .updateAvailable(guidance)
         }
-
         if entry.installPath == nil, shouldRefreshUnrecordedClaudeInstall(installRecord(provider: .claudeCode, setup: setup)) {
-            return AgentPluginStatusReport(
-                status: .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance),
-                presence: .present
-            )
+            return .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
         }
-
-        return AgentPluginStatusReport(status: .enabled)
+        return .enabled
     }
 
     /// Claude's list is authoritative except for its known omission of an

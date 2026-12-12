@@ -82,6 +82,8 @@ struct AgentPluginInstallRecord: Codable, Equatable, Sendable {
     /// `AgentPluginSourceFingerprint`). Optional so older install records still
     /// decode; a missing value means status cannot prove the install is current.
     var sourceContentDigest: String?
+    /// Expected bytes after baking, including the marketplace catalog.
+    var renderedContentDigest: String?
 
     var pluginRef: AgentPluginMarketplaceRef {
         AgentPluginMarketplaceRef(marketplaceName: marketplaceName, pluginName: pluginName)
