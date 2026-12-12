@@ -305,6 +305,27 @@ artifact is published.
   name. That is a deliberate trust-boundary choice: every merged main commit can
   then reach the signing/notary secrets automatically.
 
+### Publish the field guide
+
+The website builds the [field guide](guide.md) from the latest stable GitHub
+release with a matching DMG. Drafts, nightlies, prereleases and merges to
+`main` do not change it. Check the guide at the release commit before tagging.
+
+Once per repository, configure the `release` environment with the variable
+`GUIDE_WEBSITE_REPOSITORY` (owner/repository) and secret `GUIDE_WORKFLOW_TOKEN`.
+Use a fine-grained token with Actions write access to the website repository
+only. Its `refresh-guide.yml` workflow must already be on the website's main
+branch and configured for the production Space. Website credentials stay there.
+
+On publication **Publish field guide** waits for the existing `release`
+environment review. After approval it requests the website workflow. It
+does not wait for deployment. The website independently reads the latest
+release, rebuilds and compares the live Markdown with the tag. If the request fails,
+fix its configuration and rerun the job. If the site build fails or you
+withdraw a release, run **Refresh field guide** on the website's main branch
+after checking which release is latest. Never substitute the app's main branch
+for a missing tagged guide.
+
 ### Per-release checklist
 
 - [ ] Create release branch or use the protected release commit.
@@ -344,7 +365,10 @@ artifact is published.
 - [ ] Inspect `appcast.xml`: signed feed, no deltas, and one enclosure URL for
       `awesoMux-X.Y.Z.dmg` under the versioned GitHub Release.
 - [ ] Review release notes.
+- [ ] Compare the [guide](guide.md) at the release commit with the release notes.
 - [ ] Publish GitHub Release.
+- [ ] Check **Publish field guide** and the website's **Refresh field guide**.
+      Confirm [the guide](https://awesomux.app/docs/) shows the download version.
 - [ ] Announce release in the chosen channels.
 - [ ] Watch early feedback/crashes/issues.
 - [ ] If broken:
