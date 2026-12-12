@@ -71,34 +71,37 @@ enum PrimaryWindowFramePersistence {
             return WindowPlacement(size: defaultSize)
         }
 
-        // Clamp into the screen the saved frame actually lived on, not the
-        // primary — so a docked relaunch returns to its external monitor instead
-        // of being dragged onto the laptop, while still rescuing a frame saved on
-        // a now-disconnected display. Screen selection is pure + unit-tested in
-        // `WindowFrameClampPolicy`. The saved value is `window.frame` in AppKit
-        // global coords, the same space `NSScreen.frame` and `WindowPlacement` use.
-        let screens = NSScreen.screens.map {
-            (frame: $0.frame, visibleFrame: $0.visibleFrame)
-        }
         guard
-            let visibleFrame = WindowFrameClampPolicy.restoreVisibleFrame(
-                forSavedFrame: savedFrame,
+            let placement = WindowFrameClampPolicy.placementFrame(
+                for: savedFrame,
                 screens: screens,
-                fallbackVisibleFrame: NSScreen.main?.visibleFrame
+                fallbackVisibleFrame: NSScreen.main?.visibleFrame,
+                minSize: minimumSize
             )
         else {
-            return WindowPlacement(savedFrame.origin, size: savedFrame.size)
+            return WindowPlacement(size: savedFrame.size)
         }
+        return WindowPlacement(placement.origin, size: placement.size)
+    }
 
-        let restoredFrame = WindowFrameClampPolicy.clamp(
-            savedFrame,
-            into: visibleFrame,
-            minSize: CGSize(
-                width: ContentView.minimumWindowWidth,
-                height: ContentView.minimumWindowHeight
-            )
+    @MainActor
+    static func clampedFrame(for frame: CGRect) -> CGRect? {
+        WindowFrameClampPolicy.clampedFrame(
+            for: frame,
+            screens: screens,
+            fallbackVisibleFrame: NSScreen.main?.visibleFrame,
+            minSize: minimumSize
         )
-        return WindowPlacement(restoredFrame.origin, size: restoredFrame.size)
+    }
+
+    @MainActor
+    private static var screens: [WindowFrameClampPolicy.Screen] {
+        NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
+    }
+
+    @MainActor
+    private static var minimumSize: CGSize {
+        CGSize(width: ContentView.minimumWindowWidth, height: ContentView.minimumWindowHeight)
     }
 }
 

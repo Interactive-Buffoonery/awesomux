@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var isQuitRiskAlertPresented = false
     private var quitWasCancelledWithNoWindowsOpen = false
     private var lastTerminateTrigger: String = "nil"
-    private var didClampInitialWindowFrame = false
+    private let validatedPrimaryWindows = NSHashTable<NSWindow>.weakObjects()
     private var didInstallPrimaryWindowFrameSaver = false
     /// Coalesce window-frame saves over a live-resize/move stream — only persist
     /// the settled frame once the stream goes quiet.
@@ -553,96 +553,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the per-paste version showed up as a main-thread directory walk.
         ClipboardPasteImageStore.scheduleCleanup()
 
-        installInitialWindowFrameClamp()
+        installWindowFrameObservers()
     }
 
-    /// Rescue the primary window if its autosaved frame restores off-screen or
-    /// larger than the current screen — e.g. a frame a tiling window manager
-    /// squeezed to the minimum, or one anchored to a now-disconnected display.
-    /// One-shot: the clamp runs only for the first explicit primary content
-    /// window at launch so it never fights a frame the user deliberately
-    /// resizes later.
-    ///
-    /// Selector-based (not block-based) on purpose: `AppDelegate` is `@MainActor`,
-    /// so the `@objc` handler receives the notification synchronously on the main
-    /// thread with no `MainActor.assumeIsolated` assertion, and can read the
-    /// just-keyed window straight off `notification.object` instead of guessing
-    /// via `NSApp.keyWindow`.
-    private func installInitialWindowFrameClamp() {
-        NotificationCenter.default.addObserver(
+    private func installWindowFrameObservers() {
+        let center = NotificationCenter.default
+        // SwiftUI can assign the primary role before or after the first key event.
+        for name in [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didDeminiaturizeNotification,
+            Notification.Name.awesoMuxWindowRoleDidChange,
+        ] {
+            center.addObserver(self, selector: #selector(primaryWindowDidAppear(_:)), name: name, object: nil)
+        }
+        center.addObserver(
             self,
-            selector: #selector(initialKeyWindowDidBecomeKey(_:)),
-            name: NSWindow.didBecomeKeyNotification,
+            selector: #selector(screenParametersDidChange(_:)),
+            name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
+        for window in NSApp.windows where window.isVisible {
+            validatePrimaryWindowFrame(window)
+        }
     }
 
     @objc
-    private func initialKeyWindowDidBecomeKey(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        clampInitialWindowFrameIfNeeded(window)
+    private func primaryWindowDidAppear(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow,
+            window.isAwesoMuxPrimaryContentWindow, !validatedPrimaryWindows.contains(window)
+        else { return }
+        // The role can arrive during SwiftUI layout, before the window is ordered in.
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let window, window.isVisible else { return }
+            self?.validatePrimaryWindowFrame(window)
+        }
     }
 
-    private func endInitialWindowFrameClamp() {
-        didClampInitialWindowFrame = true
-        NotificationCenter.default.removeObserver(
-            self, name: NSWindow.didBecomeKeyNotification, object: nil
-        )
+    @objc
+    private func screenParametersDidChange(_ notification: Notification) {
+        // Let AppKit finish moving windows and updating the screen list first.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.validatedPrimaryWindows.removeAllObjects()
+            for window in NSApp.windows where window.isVisible {
+                self.validatePrimaryWindowFrame(window)
+            }
+        }
     }
 
-    private func clampInitialWindowFrameIfNeeded(_ window: NSWindow) {
-        guard !didClampInitialWindowFrame else { return }
-        // The primary content window only. Don't consume the one-shot: keep
-        // waiting for the real window to key.
-        guard window.isAwesoMuxPrimaryContentWindow else { return }
-
-        // Install the frame saver unconditionally, BEFORE the special-state
-        // early return. If the primary window first keys in fullscreen/zoomed/
-        // miniaturized (e.g. macOS restores a fullscreen Space), an install
-        // gated behind that return would never fire — `didInstallPrimaryWindow
-        // FrameSaver` would stay false for the whole process and the window
-        // would silently forget its size once the user left that state.
-        // `persistPrimaryWindowFrame` already skips special-state frames, so
-        // installing here is safe.
+    /// Validate once per opening and display configuration. Ordinary key changes,
+    /// moves and resizes must leave the user's placement alone.
+    private func validatePrimaryWindowFrame(_ window: NSWindow) {
+        guard window.isAwesoMuxPrimaryContentWindow, !validatedPrimaryWindows.contains(window) else { return }
         installPrimaryWindowFrameSaver()
 
-        // A restored full-screen / zoomed window is a deliberate state that
-        // `setFrame` would break, so leave it and consider the rescue done. The
-        // miniaturized check is defensive: a miniaturized window typically does
-        // not key until it is un-minimized (at which point `isMiniaturized` is
-        // already false and the normal clamp runs), so this branch mainly guards
-        // the full-screen / zoomed cases that do key while in their special state.
-        if window.styleMask.contains(.fullScreen) || window.isZoomed || window.isMiniaturized {
-            endInitialWindowFrameClamp()
+        guard !window.isMiniaturized else { return }
+        if window.styleMask.contains(.fullScreen) || window.isZoomed || window.inLiveResize {
+            validatedPrimaryWindows.add(window)
             return
         }
 
-        // A non-finite restored frame (corrupted/hand-edited autosave) can't be
-        // reasoned about geometrically, and NaN would defeat the `!=` guard
-        // below and reach `setFrame` — leave it to AppKit's own constrain pass.
-        // No screen yet (all displays asleep, mid-reconfiguration) is transient.
-        // Neither consumes the one-shot, so a later key transition can still
-        // rescue once the state resolves.
-        guard WindowFrameClampPolicy.isFinite(window.frame) else {
-            logger.warning("skippedInitialWindowFrameClamp reason=nonFiniteFrame")
-            return
-        }
-        guard let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame else {
-            logger.warning("skippedInitialWindowFrameClamp reason=noScreen")
-            return
-        }
-
-        endInitialWindowFrameClamp()
-        let clamped = WindowFrameClampPolicy.clamp(
-            window.frame,
-            into: visibleFrame,
-            minSize: CGSize(
-                width: ContentView.minimumWindowWidth,
-                height: ContentView.minimumWindowHeight
-            )
-        )
+        // A non-finite frame or missing screen may be transient. Leave the
+        // window eligible for another check when it next becomes key.
+        guard let clamped = PrimaryWindowFramePersistence.clampedFrame(for: window.frame) else { return }
+        validatedPrimaryWindows.add(window)
         guard clamped != window.frame else { return }
-        logger.info("clampedInitialWindowFrame reason=offscreenOrOversizedRestore")
+        logger.info("clampedPrimaryWindowFrame reason=offscreenOrOversized")
         window.setFrame(clamped, display: true)
     }
 
@@ -687,10 +663,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc
     private func primaryWindowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow,
-              window.isAwesoMuxPrimaryContentWindow else {
-            return
-        }
+        guard let window = notification.object as? NSWindow else { return }
+        validatedPrimaryWindows.remove(window)
+        if primaryWindowForFrameSave === window { primaryWindowForFrameSave = nil }
+        guard window.isAwesoMuxPrimaryContentWindow else { return }
         pendingPrimaryWindowFrameSave?.cancel()
         pendingPrimaryWindowFrameSave = nil
         guard !window.styleMask.contains(.fullScreen),
@@ -894,16 +870,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.removeObserver(observer)
         }
         focusObservers.removeAll()
-        // Idempotent: removes the initial-frame observer if it never fired (app
-        // quit before any main-eligible window keyed). Scoped by name, so it
-        // can't touch the block-based focus observers above.
-        NotificationCenter.default.removeObserver(
-            self, name: NSWindow.didBecomeKeyNotification, object: nil
-        )
-        // Symmetric with the clamp observer above: remove the frame-saver
-        // observers too. Harmless on process exit, but keeps the cleanup
-        // convention consistent.
         for name in [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didDeminiaturizeNotification,
+            Notification.Name.awesoMuxWindowRoleDidChange,
+            NSApplication.didChangeScreenParametersNotification,
             NSWindow.didResizeNotification,
             NSWindow.didMoveNotification,
             NSWindow.didEndLiveResizeNotification,
