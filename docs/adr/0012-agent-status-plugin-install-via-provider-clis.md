@@ -60,9 +60,11 @@ adds the marketplace and installs the plugin. This asymmetry is the origin of th
    action. Automatic updates require a separate opt-in. Both one-click and
    automatic updates require Claude to load the plugin directly from a
    verified awesoMux folder. The files must match the install record, and
-   only one config home can own that folder. Replace only the plugin directory,
-   without a CLI install, enable, trust decision or session reload. Changes
-   that need provider commands retain their explicit confirmation.
+   there must be just one configured home and one install record. An extra
+   home can share the files even without an install record. Replace only
+   the plugin directory, without a CLI install, enable, trust decision or
+   session reload. Changes that need provider commands retain their
+   explicit confirmation.
 
 3. **Bake the resolved helper path at render time, with an env-var fallback.** The
    rendered hook config carries the running bundle's absolute

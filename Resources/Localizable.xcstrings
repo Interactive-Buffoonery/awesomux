@@ -6310,11 +6310,11 @@
     "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
       "comment" : "Claude status plugin updated in place"
     },
+    "Updates a verified Claude Code plugin when you use one config folder. Review other updates in the sidebar." : {
+      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
+    },
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
-    },
-    "Updates verified Claude Code plugins in place. Other updates appear in the sidebar for review." : {
-      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
     },
     "Update…" : {
       "comment" : "Menu action to start an available app update\nReview a status plugin update"

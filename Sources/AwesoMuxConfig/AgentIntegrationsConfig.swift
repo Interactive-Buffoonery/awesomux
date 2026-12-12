@@ -17,7 +17,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
     @TOMLDefault<AgentIntegrationSetupDefaultProvider>
     public var antigravity: AgentIntegrationSetup
 
-    @TOMLDefault<AgentIntegrationEnabledDefaultProvider>
+    @TOMLDefault<AutomaticPluginUpdatesDefaultProvider>
     public var automaticallyUpdatePlugins: Bool
 
     public static let defaultValue = AgentIntegrationsConfig()
@@ -81,6 +81,10 @@ public struct AgentIntegrationSetup: Codable, Equatable, Sendable {
         case configHome = "config_home"
         case additionalConfigHomes = "additional_config_homes"
     }
+}
+
+public enum AutomaticPluginUpdatesDefaultProvider: DefaultProvider {
+    public static let defaultValue = false
 }
 
 public enum AgentIntegrationEnabledDefaultProvider: DefaultProvider {

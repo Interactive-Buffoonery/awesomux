@@ -22,6 +22,10 @@ struct AgentPluginUpdateChecks: ViewModifier {
         content
             .onChange(of: integrations) { old, new in
                 for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
+                    // A Settings action may already be probing the setup it just saved.
+                    if let setup = new?.pluginSetup(for: provider), setup.enabled, model.settingsTasks[provider]?.setup == setup {
+                        continue
+                    }
                     model.clearCachedState(for: provider)
                 }
             }
@@ -149,6 +153,12 @@ final class AgentPluginSettingsViewModel {
     /// Providers with a mutation in flight. Mutations share one install lock, so
     /// one runs at a time per provider and never alongside that provider's probes.
     private(set) var mutating: Set<AgentPluginProvider> = []
+    struct SettingsTask {
+        let id: UUID
+        let setup: AgentIntegrationSetup
+        let task: Task<Void, Never>
+    }
+    @ObservationIgnored var settingsTasks: [AgentPluginProvider: SettingsTask] = [:]
     @ObservationIgnored private var revisions: [AgentPluginProvider: UInt] = [:]
     @ObservationIgnored private var waitingForIdle: [AgentPluginProvider: [CheckedContinuation<Void, Never>]] = [:]
     /// The op kind in flight per folder, set on entry and cleared alongside
@@ -287,7 +297,7 @@ final class AgentPluginSettingsViewModel {
             inflightOp: inflightOp[target],
             isCheckingInitialStatus: isCheckingInitialStatus,
             statusLabel: isCheckingInitialStatus ? "Checking" : status.label,
-            canUpdateDirectly: report?.canUpdateDirectly == true
+            canUpdateDirectly: report?.canUpdateDirectly == true && target.configHome == setup.configHome
         )
     }
 
@@ -365,8 +375,14 @@ final class AgentPluginSettingsViewModel {
     // A launch check and a visit to Settings can overlap. Let the check
     // finish after the active operation, especially when opting in mid-probe.
     private func waitForIdle(_ provider: AgentPluginProvider) async {
-        while isBusy(provider), !Task.isCancelled {
-            await withCheckedContinuation { waitingForIdle[provider, default: []].append($0) }
+        while !Task.isCancelled {
+            if let request = settingsTasks[provider] {
+                await request.task.value
+            } else if isBusy(provider) {
+                await withCheckedContinuation { waitingForIdle[provider, default: []].append($0) }
+            } else {
+                return
+            }
         }
     }
 
@@ -406,10 +422,10 @@ final class AgentPluginSettingsViewModel {
         // (not a wrong terminal state) until a later probe resolves it.
         guard !Task.isCancelled, revision == revisions[provider] else { return }
         reports[target] = report
-        // A fresh probe supersedes a prior action's transient state: a stale red
-        // failure or reload guidance must not linger over a newly healthy status.
         actionFailures[target] = nil
-        actionGuidance[target] = nil
+        // A launch check queued behind a successful Settings action must
+        // leave its reload instructions visible.
+        if !background || report.status != .enabled { actionGuidance[target] = nil }
     }
 
     /// Returns the outcome, or nil when the action did not run or was cancelled.
@@ -455,6 +471,11 @@ final class AgentPluginSettingsViewModel {
 
         guard !Task.isCancelled, revision == revisions[provider] else { return nil }
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
+        // Lock contention can leave the same update available for retry.
+        if outcome.status.hasUpdate, let guidance = outcome.guidance {
+            actionGuidance[target] = guidance
+            return outcome
+        }
         reports[target] = AgentPluginStatusReport(status: outcome.status, diagnostics: outcome.diagnostics)
         if outcome.diagnostics != nil {
             actionFailures[target] = outcome

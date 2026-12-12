@@ -16,8 +16,6 @@ struct AgentsSettingsPane: View {
     // above; they never share the install machinery (the guard test pins that).
     @Environment(AgentPluginSettingsViewModel.self) private var pluginViewModel
     @State private var pluginDraftSetups: [AgentPluginProvider: AgentIntegrationSetup] = [:]
-    @State private var pluginTasks: [AgentPluginProvider: Task<Void, Never>] = [:]
-    @State private var pluginTaskIDs: [AgentPluginProvider: UUID] = [:]
 
     @State private var cardModel = AgentIntegrationSettingsCardModel(
         viewModel: AgentIntegrationSettingsViewModel(),
@@ -41,7 +39,8 @@ struct AgentsSettingsPane: View {
                 SettingsField(
                     label: String(localized: "Automatically update status plugins", comment: "Agents settings label"),
                     hint: String(
-                        localized: "Updates verified Claude Code plugins in place. Other updates appear in the sidebar for review.",
+                        localized:
+                            "Updates a verified Claude Code plugin when you use one config folder. Review other updates in the sidebar.",
                         comment: "Automatic status plugin updates are optional and never bypass provider approval"),
                     isFirst: true,
                     forwardsAccessibilityToControl: true
@@ -234,7 +233,7 @@ struct AgentsSettingsPane: View {
                 continue
             }
 
-            guard pluginTasks[provider] == nil else { continue }
+            guard pluginViewModel.settingsTasks[provider] == nil else { continue }
             pluginViewModel.clearCachedState(for: provider)
             probePluginFolders(provider)
         }
@@ -281,7 +280,7 @@ struct AgentsSettingsPane: View {
         Binding(
             get: { pluginDraftSetup(for: provider).enabled },
             set: { enabled in
-                guard pluginTasks[provider] == nil else { return }
+                guard pluginViewModel.settingsTasks[provider] == nil else { return }
                 var draft = pluginDraftSetup(for: provider)
                 draft.enabled = enabled
                 pluginDraftSetups[provider] = draft
@@ -325,7 +324,7 @@ struct AgentsSettingsPane: View {
     /// exact non-cancellable-mutation invariant #8 protects. Auto-triggers (appear,
     /// focus) go through here; only idle providers get re-probed.
     private func probeEnabledPluginProviders() {
-        for provider in AgentPluginProvider.allCases where pluginTasks[provider] == nil {
+        for provider in AgentPluginProvider.allCases where pluginViewModel.settingsTasks[provider] == nil {
             if pluginDraftSetup(for: provider).enabled {
                 probePluginFolders(provider)
             }
@@ -335,7 +334,7 @@ struct AgentsSettingsPane: View {
     /// Manual "Check status" from the card. Same busy-skip as the auto-probe: a
     /// mutation in flight is never interrupted by a status refresh.
     private func refreshPluginStatus(_ target: AgentPluginTarget) {
-        guard pluginTasks[target.provider] == nil else { return }
+        guard pluginViewModel.settingsTasks[target.provider] == nil else { return }
         guard pluginDraftSetup(for: target.provider).enabled else { return }
         startPluginTask(provider: target.provider) { setup in
             await pluginViewModel.refreshStatus(target: target, setup: setup)
@@ -343,7 +342,7 @@ struct AgentsSettingsPane: View {
     }
 
     private func addPluginFolder(_ path: String, provider: AgentPluginProvider) {
-        guard pluginTasks[provider] == nil else { return }
+        guard pluginViewModel.settingsTasks[provider] == nil else { return }
         var draft = pluginDraftSetup(for: provider)
         let target = AgentPluginTarget(provider: provider, configHome: path)
         let resolved = pluginViewModel.resolvedFolderPath(target, setup: draft)
@@ -362,7 +361,7 @@ struct AgentsSettingsPane: View {
     /// Drops a folder from the list only; an install there stays visible
     /// through its install record until it is removed.
     private func forgetPluginFolder(_ target: AgentPluginTarget) {
-        guard pluginTasks[target.provider] == nil else { return }
+        guard pluginViewModel.settingsTasks[target.provider] == nil else { return }
         var draft = pluginDraftSetup(for: target.provider)
         let resolved = pluginViewModel.resolvedFolderPath(target, setup: draft)
         draft.additionalConfigHomes = draft.additionalConfigHomes?.filter { home in
@@ -378,9 +377,7 @@ struct AgentsSettingsPane: View {
     /// while a probe is running (probes close their transport cleanly on cancel);
     /// a mutation offers no Cancel, so this never orphans a CLI write.
     private func cancelPluginTask(_ provider: AgentPluginProvider) {
-        pluginTasks[provider]?.cancel()
-        pluginTasks[provider] = nil
-        pluginTaskIDs[provider] = nil
+        pluginViewModel.settingsTasks.removeValue(forKey: provider)?.task.cancel()
     }
 
     private func performPluginAction(_ action: AgentPluginAction, target: AgentPluginTarget) {
@@ -390,7 +387,7 @@ struct AgentsSettingsPane: View {
         // keeps running. The view model already refuses overlapping work and the
         // action controls disable while busy; this guard makes that invariant local
         // to the trigger rather than relying on every control to gate on isBusy.
-        guard pluginTasks[provider] == nil else { return }
+        guard pluginViewModel.settingsTasks[provider] == nil else { return }
         commitPluginSetup(provider)
         startPluginTask(provider: provider) { setup in
             await pluginViewModel.perform(action: action, target: target, setup: setup) { [appSettingsStore] in
@@ -404,26 +401,24 @@ struct AgentsSettingsPane: View {
         operation: @escaping (AgentIntegrationSetup) async -> Void
     ) {
         commitPluginSetup(provider)
-        pluginTasks[provider]?.cancel()
+        let model = pluginViewModel
+        model.settingsTasks[provider]?.task.cancel()
+        let setup = pluginDraftSetup(for: provider)
         let taskID = UUID()
-        pluginTaskIDs[provider] = taskID
         let task = Task { @MainActor in
-            let setup = pluginDraftSetup(for: provider)
             await operation(setup)
-            if pluginTaskIDs[provider] == taskID {
-                pluginTasks[provider] = nil
-                pluginTaskIDs[provider] = nil
+            if model.settingsTasks[provider]?.id == taskID {
+                model.settingsTasks[provider] = nil
             }
         }
-        pluginTasks[provider] = task
+        model.settingsTasks[provider] = .init(id: taskID, setup: setup, task: task)
     }
 
     private func cancelPluginTasks() {
-        for (provider, task) in pluginTasks where !pluginViewModel.mutating.contains(provider) {
-            task.cancel()
+        for (provider, request) in pluginViewModel.settingsTasks where !pluginViewModel.mutating.contains(provider) {
+            request.task.cancel()
         }
-        pluginTasks = [:]
-        pluginTaskIDs = [:]
+        pluginViewModel.settingsTasks = [:]
     }
 
     private func normalizedOptional(_ value: String?) -> String? {
