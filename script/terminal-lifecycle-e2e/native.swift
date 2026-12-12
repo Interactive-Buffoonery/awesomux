@@ -522,8 +522,19 @@ if command == "scrollback-state" {
     let above = matches.count == 1
     let content = tree(sheet)
     let focused = content.contains { CFEqual($0, focus) }
-    let loaded = content.contains {
-        string($0, kAXRoleAttribute) == kAXTextAreaRole && string($0, kAXValueAttribute).contains(marker)
+    let loaded = above && focused && content.contains { element in
+        guard string(element, kAXRoleAttribute) == kAXTextAreaRole,
+            let count = attr(element, kAXNumberOfCharactersAttribute) as? Int, count > 0
+        else { return false }
+        // The fixture writes its marker last. Keep each AX request bounded.
+        let length = min(count, 4096)
+        var tail = CFRange(location: count - length, length: length)
+        guard let range = AXValueCreate(.cfRange, &tail) else { return false }
+        var value: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            element, kAXStringForRangeParameterizedAttribute as CFString, range, &value
+        ) == .success else { return false }
+        return (value as? String)?.contains(marker) == true
     }
     emit(["ready": above && focused && loaded, "aboveOwner": above, "focused": focused, "loaded": loaded])
     exit(0)
