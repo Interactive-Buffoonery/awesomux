@@ -73,14 +73,19 @@ extension LocalAPIService {
                 }
             case .paste:
                 guard let contents = request.text else { throw LocalAPIError.invalidRequest }
-                contents.withCString { ghostty_surface_text(surface, $0, UInt(contents.utf8.count)) }
+                guard !view.inputState.surfaceInputDiscarded, view.sendText(contents) else { throw LocalAPIError.unavailable }
             case .key:
                 guard var event = keyEvent else { throw LocalAPIError.invalidRequest }
                 guard !ghostty_surface_key_is_binding(surface, event, nil) else { throw LocalAPIError.permissionDenied }
-                _ = ghostty_surface_key(surface, event)
+                guard !view.inputState.surfaceInputDiscarded else { throw LocalAPIError.unavailable }
+                let submits = event.keycode == kVK_Return && view.isShellPane
+                view.prepareShellActivityCommandSubmit(shouldRefreshShellActivity: submits)
+                let handled = ghostty_surface_key(surface, event)
                 event.action = GHOSTTY_ACTION_RELEASE
                 event.mods = GHOSTTY_MODS_NONE
                 _ = ghostty_surface_key(surface, event)
+                if handled { view.markNeedsAttentionPromptAnswered() }
+                view.scheduleShellActivityRefreshIfCommandSubmitted(handled: handled, shouldRefreshShellActivity: submits)
             default:
                 throw LocalAPIError.unsupportedOperation
             }
