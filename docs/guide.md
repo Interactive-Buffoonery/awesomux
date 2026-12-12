@@ -340,9 +340,13 @@ Use the same helper path and agent name with **Observe** or **Control**. From a 
 "$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" read --pane "$AWESOMUX_PANE_ID"
 ```
 
-For live output, use `watch` in place of `read`. It requires **Keep sessions running in the background**. Turning off **Allow outside apps** ends active watches.
-
 New local background sessions managed by awesoMux refuse direct `amx history` and `amx send` requests. Older sessions keep running under their previous rules until you restart them. For a named remote session, close and reopen the pane to replace the local connection without ending the remote shell.
+
+### Watch terminal output
+
+In a development build, enable [background sessions](#leave-a-command-running) and open a new local pane. In **Settings → Agents → Outside app access**, add an agent with **Observe** for that workspace, enable **Allow outside apps** and choose **Copy Setup Command**.
+
+Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream.
 
 ### Open Terminal Browser on the right
 
