@@ -64,7 +64,7 @@ enum AgentPluginSourceFingerprint {
         let root =
             resourcesDirectoryURL
             .appending(path: provider.bundledTreeRelativePath, directoryHint: .isDirectory)
-        return digest(provider: provider, renderFormatVersion: renderFormatVersion) { relativePath in
+        return digest(paths: contentRelativePaths(for: provider), renderFormatVersion: renderFormatVersion) { relativePath in
             let url = root.appending(path: relativePath)
             guard fileManager.fileExists(atPath: url.path) else { return nil }
             return try? Data(contentsOf: url)
@@ -72,7 +72,7 @@ enum AgentPluginSourceFingerprint {
     }
 
     static func digest(
-        provider: AgentPluginProvider,
+        paths: [String],
         renderFormatVersion: String = AgentPluginTemplateRenderer.renderFormatVersion,
         content: (String) -> Data?
     ) -> String? {
@@ -84,7 +84,7 @@ enum AgentPluginSourceFingerprint {
         hasher.update(data: Data([0]))
         var hashedAnyFile = false
 
-        for relativePath in contentRelativePaths(for: provider).sorted() {
+        for relativePath in paths.sorted() {
             guard let data = content(relativePath) else { return nil }
             hashedAnyFile = true
             // Path prefix keeps two files with identical bodies from colliding.

@@ -172,7 +172,7 @@ extension ProcessAgentPluginRunner {
         }
 
         // Bundled source moved under the user (app update) outranks "enabled":
-        // Repair reinstalls the new hooks; Codex will then re-ask for trust.
+        // Updating installs the new hooks. Codex will then re-ask for trust.
         // Before offering that update, check the registered plugin directory's
         // deployed hooks: trust hashes are content-keyed, so Codex reports a
         // hook fully healthy even when its baked helper path points at a build

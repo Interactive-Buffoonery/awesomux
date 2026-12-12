@@ -164,12 +164,13 @@ extension ProcessAgentPluginRunner {
         switch await claudeDeployedFreshness(entry: entry) {
         case .concluded(let status):
             var report = AgentPluginStatusReport(status: status, presence: .present)
-            if status.hasUpdate, entry.enabled, !entry.projectEnabled, entry.scope == "user",
+            if status.hasUpdate || status == .enabled, entry.enabled, !entry.projectEnabled, entry.scope == "user",
                 entry.marketplace == currentRef.marketplaceName,
                 entries.count(where: { $0.matches(currentRef) }) == 1,
                 let folder = entry.readFromFolder,
                 let destination = verifiedClaudeUpdate(setup: setup), AgentPluginInstallManifest.sameFolder(destination.path, folder)
             {
+                report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
                 report.canUpdateDirectly = true
             }
             return report

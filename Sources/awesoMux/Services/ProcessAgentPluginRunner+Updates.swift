@@ -24,14 +24,20 @@ extension ProcessAgentPluginRunner {
         else { return nil }
 
         let destination = root.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
-        let paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
+        var paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
+        // Through 0.28 the receipt covered just the manifest and hooks.
+        // Accept that exact layout only if its original digest still matches.
+        let skill = AgentPluginSourceFingerprint.claudeDocumentSkillPath
+        if !renderer.fileManager.fileExists(atPath: destination.appending(path: skill).path) {
+            paths.removeAll { $0 == "plugins/\(ref.pluginName)/\(skill)" }
+        }
         guard hasOnlyManagedFiles(at: root, paths: paths + [".claude-plugin/marketplace.json"]),
             let catalog = try? SecureFileReader.read(at: root.appending(path: ".claude-plugin/marketplace.json"), maximumBytes: 1_048_576),
             catalog.data
                 == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: ".claude-plugin/marketplace.json")))
         else { return nil }
 
-        let observed = AgentPluginSourceFingerprint.digest(provider: .claudeCode) { path in
+        let observed = AgentPluginSourceFingerprint.digest(paths: paths) { path in
             guard
                 let file = try? SecureFileReader.read(
                     at: root.appending(path: path), maximumBytes: 1_048_576, symlinkPolicy: .rejectFinalComponent)
