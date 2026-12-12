@@ -126,3 +126,13 @@ extension AwAccent {
         }
     }
 }
+
+extension AppearanceConfig.Theme {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .dark: .dark
+        case .light: .light
+        }
+    }
+}
