@@ -10,7 +10,13 @@ struct TerminalAccessibilitySnapshot {
 
     @MainActor
     static func read(_ surface: ghostty_surface_t) -> Self {
-        var bytes = [UInt8](repeating: 0, count: 256 * 1024)
+        // Retry a dense Unicode page once, keeping the native work limits intact.
+        read(surface, capacity: 256 * 1024) ?? read(surface, capacity: 2 * 1024 * 1024) ?? .empty
+    }
+
+    @MainActor
+    private static func read(_ surface: ghostty_surface_t, capacity: Int) -> Self? {
+        var bytes = [UInt8](repeating: 0, count: capacity)
         var written = 0
         var location = 0
         var length = 0
@@ -19,7 +25,7 @@ struct TerminalAccessibilitySnapshot {
                 surface, buffer.baseAddress, buffer.count, &written, &location, &length
             )
         }
-        guard success, (0...bytes.count).contains(written) else { return .empty }
+        guard success, (0...bytes.count).contains(written) else { return nil }
         return Self(
             text: String(decoding: bytes.prefix(written), as: UTF8.self),
             selection: NSRange(location: location, length: length)

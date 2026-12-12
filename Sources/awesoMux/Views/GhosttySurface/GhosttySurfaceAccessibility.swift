@@ -75,6 +75,7 @@ extension GhosttySurfaceNSView {
         guard performBindingAction(action) else { return false }
         cancelAccessibilityOutputAnnouncement()
         terminalAccessibilityScreenContentsCache.invalidate()
+        NSAccessibility.post(element: self, notification: .valueChanged)
         return true
     }
 

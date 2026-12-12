@@ -10,7 +10,13 @@ enum GhosttySurfaceAccessibilityPolicy {
         guard previous.rowsBelowVisibleStart == 0, current.rowsBelowVisibleStart == 0,
             previous.length == current.length
         else { return false }
-        if current.total != previous.total { return current.total > previous.total }
+        if current.total != previous.total {
+            guard current.total > previous.total else { return false }
+            // A soft wrap scrolls history too, but extends the same logical line.
+            let prompt = oldText.utf8.reversed().prefix { $0 != 10 }.reversed()
+            let lastLine = newText.utf8.reversed().prefix { $0 != 10 }.reversed()
+            return prompt.isEmpty || !lastLine.starts(with: prompt)
+        }
         return newText.utf8.starts(with: oldText.utf8)
             && newText.utf8.dropFirst(oldText.utf8.count).contains(10)
     }
