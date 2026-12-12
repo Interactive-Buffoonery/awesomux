@@ -14,7 +14,7 @@ struct AgentsSettingsPane: View {
     // The CLI-driven providers (Claude Code, Codex) use a separate, stateful view
     // model and their own draft keyspace, distinct from the file-drop providers
     // above; they never share the install machinery (the guard test pins that).
-    @State private var pluginViewModel = AgentPluginSettingsViewModel()
+    @Environment(AgentPluginSettingsViewModel.self) private var pluginViewModel
     @State private var pluginDraftSetups: [AgentPluginProvider: AgentIntegrationSetup] = [:]
     @State private var pluginTasks: [AgentPluginProvider: Task<Void, Never>] = [:]
     @State private var pluginTaskIDs: [AgentPluginProvider: UUID] = [:]
@@ -38,6 +38,21 @@ struct AgentsSettingsPane: View {
                         "Turn a provider on for status checks and updates. Set up its integration separately for each config folder where shown. This does not install the agent itself.",
                     comment: "Agents settings subtitle.")
             ) {
+                SettingsField(
+                    label: String(localized: "Automatically update status plugins", comment: "Agents settings label"),
+                    hint: String(
+                        localized: "Updates verified Claude Code plugins in place. Other updates appear in the sidebar for review.",
+                        comment: "Automatic status plugin updates are optional and never bypass provider approval"),
+                    isFirst: true,
+                    forwardsAccessibilityToControl: true
+                ) {
+                    Toggle(
+                        "Automatically update status plugins",
+                        isOn: appSettingsStore.agentIntegrations.binding(\.automaticallyUpdatePlugins)
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
                 // Card states come from the cached model; body evaluation never
                 // reads the manifest or byte-compares templates. Before the
                 // first probe lands this returns layout-stable placeholder
@@ -186,16 +201,7 @@ struct AgentsSettingsPane: View {
     // MARK: - CLI-driven (Claude Code / Codex / Grok) plumbing
 
     private func pluginSetup(for provider: AgentPluginProvider) -> AgentIntegrationSetup {
-        switch provider {
-        case .claudeCode:
-            appSettingsStore.agentIntegrations.value.claudeCode
-        case .codex:
-            appSettingsStore.agentIntegrations.value.codex
-        case .grok:
-            appSettingsStore.agentIntegrations.value.grok
-        case .antigravity:
-            appSettingsStore.agentIntegrations.value.antigravity
-        }
+        appSettingsStore.agentIntegrations.value.pluginSetup(for: provider)
     }
 
     private func pluginDraftSetup(for provider: AgentPluginProvider) -> AgentIntegrationSetup {
@@ -211,22 +217,6 @@ struct AgentsSettingsPane: View {
         ]
     }
 
-    private func pluginSetup(
-        for provider: AgentPluginProvider,
-        in integrations: AgentIntegrationsConfig
-    ) -> AgentIntegrationSetup {
-        switch provider {
-        case .claudeCode:
-            integrations.claudeCode
-        case .codex:
-            integrations.codex
-        case .grok:
-            integrations.grok
-        case .antigravity:
-            integrations.antigravity
-        }
-    }
-
     /// Reconcile plugin card state when agent integrations change outside this pane
     /// (e.g. another settings surface or a config file edit). Clears stale status
     /// for disabled providers and re-probes enabled providers whose setup changed.
@@ -235,8 +225,8 @@ struct AgentsSettingsPane: View {
         to newIntegrations: AgentIntegrationsConfig
     ) {
         for provider in AgentPluginProvider.allCases {
-            let oldSetup = pluginSetup(for: provider, in: oldIntegrations)
-            let newSetup = pluginSetup(for: provider, in: newIntegrations)
+            let oldSetup = oldIntegrations.pluginSetup(for: provider)
+            let newSetup = newIntegrations.pluginSetup(for: provider)
             guard oldSetup != newSetup else { continue }
 
             if !newSetup.enabled {
@@ -427,7 +417,7 @@ struct AgentsSettingsPane: View {
     }
 
     private func cancelPluginTasks() {
-        for task in pluginTasks.values {
+        for (provider, task) in pluginTasks where !pluginViewModel.mutating.contains(provider) {
             task.cancel()
         }
         pluginTasks = [:]

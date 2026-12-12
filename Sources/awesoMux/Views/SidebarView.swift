@@ -44,6 +44,7 @@ struct SidebarView: View {
     let canMakeWorkspaceManaged: (TerminalSession) -> Bool
     let onMakeWorkspaceManaged: (TerminalSession) -> Void
     let onOpenQuickSettings: () -> Void
+    let onOpenAgentSettings: () -> Void
     let onShowWelcomeTour: () -> Void
     /// Opens the command palette from the collapsed rail's search button —
     /// the rail is too narrow for the inline search field (INT-537).
@@ -667,6 +668,7 @@ struct SidebarView: View {
             agentPreviewOpen: $agentPreviewOpen,
             workspacePreviewOpen: $workspacePreviewOpen,
             onOpenQuickSettings: onOpenQuickSettings,
+            onOpenAgentSettings: onOpenAgentSettings,
             onShowWelcomeTour: onShowWelcomeTour,
             onFocusPane: onFocusPane
         )
@@ -2085,6 +2087,7 @@ private struct SidebarActivitySection: View, Equatable {
     @State private var footerFocusRequestID = UUID()
     @State private var footerFocusSwitch = false
     let onOpenQuickSettings: () -> Void
+    let onOpenAgentSettings: () -> Void
     let onShowWelcomeTour: () -> Void
     let onFocusPane: (TerminalSession.ID, UUID) -> Void
 
@@ -2166,7 +2169,7 @@ private struct SidebarActivitySection: View, Equatable {
                 .overlay(alignment: .top) { Divider() }
             }
 
-            UpdateAvailableIndicator(displayMode: invalidationKey.displayMode)
+            UpdateAvailableIndicator(displayMode: invalidationKey.displayMode, onOpenAgentSettings: onOpenAgentSettings)
 
             SidebarStatusFooter(
                 counts: counts,

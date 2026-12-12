@@ -591,6 +591,9 @@
     "A native terminal for agents" : {
       "comment" : "About window tagline shown under the app name"
     },
+    "A newer awesoMux status plugin is available. Restart open sessions after updating." : {
+      "comment" : "Status plugin update available in Agents settings"
+    },
     "A newer run of Show Branch Changes replaced this one." : {
       "comment" : "Branch diff outcome when a newer invocation superseded this one"
     },
@@ -999,6 +1002,9 @@
     "Auto-cleanup is paused." : {
       "comment" : "Session Manager footer when auto-cleanup is unavailable."
     },
+    "Automatically update status plugins" : {
+      "comment" : "Agents settings label"
+    },
     "BSD Notice" : {
       "comment" : "Button opening a BSD license notice"
     },
@@ -1216,6 +1222,9 @@
     },
     "Check status" : {
 
+    },
+    "Check status again before updating this plugin." : {
+      "comment" : "A status plugin changed before an in-place update could start"
     },
     "Check that %arg is a valid hostname or SSH config alias and is reachable." : {
       "comment" : "Guidance shown after a managed SSH connection fails"
@@ -1963,6 +1972,9 @@
     },
     "Couldn’t save this destination." : {
       "comment" : "Error shown when awesoMux cannot save a managed SSH destination"
+    },
+    "Couldn’t update the status plugin. %arg" : {
+      "comment" : "The in-place status plugin update failed"
     },
     "Count of malformed or oversized runtime event payloads ignored this launch" : {
       "comment" : "VoiceOver hint for Diagnostics malformed-event count"
@@ -3804,6 +3816,9 @@
     "Opening session" : {
       "comment" : "Fallback Session Manager action while opening a session"
     },
+    "Opens Agents settings" : {
+      "comment" : "Status plugin update button hint"
+    },
     "Opens a menu to create a new workspace group or a workspace in a specific group." : {
 
     },
@@ -4064,6 +4079,9 @@
     },
     "Play the default notification sound." : {
       "comment" : "Notification settings hint shared with accessibility."
+    },
+    "Plugin update available" : {
+      "comment" : "Sidebar button to review status plugin updates"
     },
     "Position" : {
       "comment" : "Settings field label for the sidebar position picker\nSetup wizard label for the sidebar position"
@@ -4894,6 +4912,9 @@
     },
     "Review the group's current local and remote panes, then close it again." : {
       "comment" : "Body of the notice shown when a group changes while its close confirmation is open."
+    },
+    "Review this older installation before updating the status plugin." : {
+      "comment" : "An old plugin install record has no source fingerprint"
     },
     "Reviewed file" : {
       "comment" : "Composer label for the captured absolute document path"
@@ -6244,6 +6265,9 @@
     "Up and Down arrow keys to navigate" : {
 
     },
+    "Update" : {
+      "comment" : "Confirm updating this status plugin\nUpdate the verified status plugin"
+    },
     "Update Available" : {
       "comment" : "Sidebar update reminder title"
     },
@@ -6265,14 +6289,32 @@
     "Update clipboard from terminal escape sequence?" : {
       "comment" : "Title of the confirmation dialog for OSC 52 clipboard writes."
     },
+    "Update the Antigravity status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
+    "Update the Claude Code status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
+    "Update the Codex status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
+    "Update the Grok status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
     "Update the status plugin to its current identity while keeping the existing marketplace" : {
       "comment" : "Claude legacy plugin identity update guidance"
+    },
+    "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
+      "comment" : "Claude status plugin updated in place"
     },
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
     },
+    "Updates verified Claude Code plugins in place. Other updates appear in the sidebar for review." : {
+      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
+    },
     "Update…" : {
-      "comment" : "Menu action to start an available app update"
+      "comment" : "Menu action to start an available app update\nReview a status plugin update"
     },
     "Use Ghostty config to keep imported/user terminal themes, choose a bundled Catppuccin or Selenized theme, or choose an awesoMux color and adjust it if needed." : {
       "comment" : "Settings field hint for the terminal background source picker"

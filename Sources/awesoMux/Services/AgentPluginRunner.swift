@@ -31,6 +31,13 @@ protocol AgentPluginRunner: Sendable {
         setup: AgentIntegrationSetup
     ) async -> AgentPluginActionOutcome
 
+    func update(
+        provider: AgentPluginProvider,
+        setup: AgentIntegrationSetup,
+        verifiedOnly: Bool,
+        stillCurrent: @MainActor @Sendable () -> Bool
+    ) async -> AgentPluginActionOutcome
+
     func disable(
         provider: AgentPluginProvider,
         setup: AgentIntegrationSetup
@@ -64,6 +71,7 @@ protocol AgentPluginRunner: Sendable {
 enum AgentPluginAction: Equatable, Sendable {
     case enableOrInstall
     case repair
+    case update(verifiedOnly: Bool)
     case disable
     case uninstall
 }
@@ -203,16 +211,39 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
         setup: AgentIntegrationSetup
     ) async -> AgentPluginActionOutcome {
         await withInstallStateLock {
-            switch provider {
-            case .claudeCode:
-                await claudeEnableOrInstall(setup: setup)
-            case .codex:
-                await codexEnableOrInstall(setup: setup)
-            case .grok:
-                await grokEnableOrInstall(setup: setup)
-            case .antigravity:
-                await antigravityEnableOrInstall(setup: setup)
+            await installAssumingLock(provider: provider, setup: setup)
+        }
+    }
+
+    private func installAssumingLock(provider: AgentPluginProvider, setup: AgentIntegrationSetup) async -> AgentPluginActionOutcome {
+        switch provider {
+        case .claudeCode: await claudeEnableOrInstall(setup: setup)
+        case .codex: await codexEnableOrInstall(setup: setup)
+        case .grok: await grokEnableOrInstall(setup: setup)
+        case .antigravity: await antigravityEnableOrInstall(setup: setup)
+        }
+    }
+
+    func update(
+        provider: AgentPluginProvider,
+        setup: AgentIntegrationSetup,
+        verifiedOnly: Bool,
+        stillCurrent: @MainActor @Sendable () -> Bool
+    ) async -> AgentPluginActionOutcome {
+        guard setup.enabled else { return AgentPluginActionOutcome(status: .notConfigured) }
+        return await withInstallStateLock {
+            let latest = await status(provider: provider, setup: setup)
+            guard latest.status.hasUpdate, !Task.isCancelled, await stillCurrent() else {
+                return AgentPluginActionOutcome(status: latest.status, diagnostics: latest.diagnostics)
             }
+            if verifiedOnly {
+                guard provider == .claudeCode, latest.canUpdateDirectly else {
+                    return AgentPluginActionOutcome(status: latest.status)
+                }
+                return await updateClaudeInPlace(setup: setup, stillCurrent: stillCurrent)
+            }
+            // Only a reviewed provider confirmation can reach this path.
+            return await installAssumingLock(provider: provider, setup: setup)
         }
     }
 
@@ -348,19 +379,12 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
             let codexHome = codexHome(setup: setup).path
             let recordedRecord = installRecordReadOnly(provider: .codex, setup: setup)
             let staleRecord: AgentPluginInstallRecord?
-            if case .enableOrInstall = action, let helper = helperPathResolver() {
-                staleRecord = staleCachedInstallRecord(
-                    provider: .codex,
-                    record: recordedRecord,
-                    helperPath: helper.path
-                )
-            } else if case .repair = action, let helper = helperPathResolver() {
-                staleRecord = staleCachedInstallRecord(
-                    provider: .codex,
-                    record: recordedRecord,
-                    helperPath: helper.path
-                )
-            } else {
+            switch action {
+            case .enableOrInstall, .repair, .update:
+                staleRecord = helperPathResolver().flatMap {
+                    staleCachedInstallRecord(provider: .codex, record: recordedRecord, helperPath: $0.path)
+                }
+            case .disable, .uninstall:
                 staleRecord = nil
             }
             let recordedSetup =
@@ -420,15 +444,8 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
         return provider.defaultBinaryPath
     }
 
-    /// When the user has an install record whose source digest no longer matches
-    /// the bundled plugin, surface Needs Repair so Settings offers an update path
-    /// after awesoMux ships new hooks.
-    ///
-    /// - No install record → `nil` (nothing we own to update).
-    /// - Record without a digest (pre-fingerprint installs) → one-time Repair
-    ///   prompt so the next install records a digest and future app updates can
-    ///   alert automatically. Safe: Repair reinstalls the current plugin.
-    /// - Recorded digest ≠ current → standard "newer plugin available" Repair.
+    /// Missing or stale digests need an update. An absent record alone
+    /// gives no evidence of an installation.
     func outdatedSourceContentGuidance(provider: AgentPluginProvider, configHome: String) -> String? {
         guard let record = loadInstallManifest().record(for: provider, configHome: configHome) else {
             return nil

@@ -64,6 +64,18 @@ enum AgentPluginSourceFingerprint {
         let root =
             resourcesDirectoryURL
             .appending(path: provider.bundledTreeRelativePath, directoryHint: .isDirectory)
+        return digest(provider: provider, renderFormatVersion: renderFormatVersion) { relativePath in
+            let url = root.appending(path: relativePath)
+            guard fileManager.fileExists(atPath: url.path) else { return nil }
+            return try? Data(contentsOf: url)
+        }
+    }
+
+    static func digest(
+        provider: AgentPluginProvider,
+        renderFormatVersion: String = AgentPluginTemplateRenderer.renderFormatVersion,
+        content: (String) -> Data?
+    ) -> String? {
         var hasher = SHA256()
         // Fold in the render-format version so a change to the baked command
         // shape (bundled bytes unchanged) still shifts the digest and re-delivers
@@ -73,12 +85,7 @@ enum AgentPluginSourceFingerprint {
         var hashedAnyFile = false
 
         for relativePath in contentRelativePaths(for: provider).sorted() {
-            let url = root.appending(path: relativePath)
-            guard fileManager.fileExists(atPath: url.path),
-                let data = try? Data(contentsOf: url)
-            else {
-                return nil
-            }
+            guard let data = content(relativePath) else { return nil }
             hashedAnyFile = true
             // Path prefix keeps two files with identical bodies from colliding.
             hasher.update(data: Data(relativePath.utf8))
@@ -121,12 +128,13 @@ enum AgentPluginSourceFingerprint {
 
     /// Shared Settings copy when the recorded install no longer matches the
     /// bundled source the running app would install.
-    static let outdatedInstallGuidance =
-        "A newer awesoMux status plugin is available. Repair to update, then restart open sessions so they load it"
+    static let outdatedInstallGuidance = String(
+        localized: "A newer awesoMux status plugin is available. Restart open sessions after updating.",
+        comment: "Status plugin update available in Agents settings"
+    )
 
-    /// Installs recorded before awesoMux started storing content digests cannot
-    /// prove freshness. One Repair records a digest and picks up any hook fixes
-    /// shipped since the original install.
-    static let legacyInstallMissingDigestGuidance =
-        "Repair once to refresh this status plugin and enable automatic update alerts when awesoMux ships new hooks"
+    static let legacyInstallMissingDigestGuidance = String(
+        localized: "Review this older installation before updating the status plugin.",
+        comment: "An old plugin install record has no source fingerprint"
+    )
 }

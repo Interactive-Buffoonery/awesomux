@@ -17,6 +17,9 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
     @TOMLDefault<AgentIntegrationSetupDefaultProvider>
     public var antigravity: AgentIntegrationSetup
 
+    @TOMLDefault<AgentIntegrationEnabledDefaultProvider>
+    public var automaticallyUpdatePlugins: Bool
+
     public static let defaultValue = AgentIntegrationsConfig()
 
     public init(
@@ -25,7 +28,8 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
         openCode: AgentIntegrationSetup = .defaultValue,
         pi: AgentIntegrationSetup = .defaultValue,
         grok: AgentIntegrationSetup = .defaultValue,
-        antigravity: AgentIntegrationSetup = .defaultValue
+        antigravity: AgentIntegrationSetup = .defaultValue,
+        automaticallyUpdatePlugins: Bool = false
     ) {
         self.claudeCode = claudeCode
         self.codex = codex
@@ -33,6 +37,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
         self.pi = pi
         self.grok = grok
         self.antigravity = antigravity
+        self.automaticallyUpdatePlugins = automaticallyUpdatePlugins
     }
 
     enum CodingKeys: String, CodingKey {
@@ -42,6 +47,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
         case pi
         case grok
         case antigravity
+        case automaticallyUpdatePlugins = "automatically_update_plugins"
     }
 }
 

@@ -336,6 +336,8 @@ extension ProcessAgentPluginRunner {
             String(
                 localized: "Install the Antigravity status plugin",
                 comment: "Confirmation dialog title for the Antigravity status plugin action")
+        case .update:
+            String(localized: "Update the Antigravity status plugin", comment: "Confirm updating this status plugin")
         case .repair:
             String(
                 localized: "Repair the Antigravity status plugin",
@@ -356,7 +358,7 @@ extension ProcessAgentPluginRunner {
         ref: AgentPluginMarketplaceRef
     ) -> [String] {
         switch action {
-        case .enableOrInstall, .repair:
+        case .enableOrInstall, .repair, .update:
             [
                 "agy plugin validate [generated awesoMux plugin path]",
                 "agy plugin install [generated awesoMux plugin path]",

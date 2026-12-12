@@ -163,7 +163,15 @@ extension ProcessAgentPluginRunner {
         // `installPath`.
         switch await claudeDeployedFreshness(entry: entry) {
         case .concluded(let status):
-            return AgentPluginStatusReport(status: status, presence: .present)
+            var report = AgentPluginStatusReport(status: status, presence: .present)
+            if status.hasUpdate, entry.scope == "user", entry.marketplace == currentRef.marketplaceName,
+                entries.count(where: { $0.matches(currentRef) }) == 1,
+                let folder = entry.readFromFolder,
+                let destination = verifiedClaudeUpdate(setup: setup), destination.path == folder
+            {
+                report.canUpdateDirectly = true
+            }
+            return report
         case .inconclusive:
             break
         }
@@ -540,6 +548,8 @@ extension ProcessAgentPluginRunner {
     func claudeConfirmationTitle(_ action: AgentPluginAction) -> String {
         switch action {
         case .enableOrInstall: "Install the Claude Code status plugin"
+        case .update:
+            String(localized: "Update the Claude Code status plugin", comment: "Confirm updating this status plugin")
         case .repair: "Repair the Claude Code status plugin"
         case .disable: "Disable the Claude Code status plugin"
         case .uninstall: "Remove the Claude Code status plugin"
@@ -549,7 +559,7 @@ extension ProcessAgentPluginRunner {
     func claudeCommandLines(_ action: AgentPluginAction, ref: AgentPluginMarketplaceRef) -> [String] {
         let targetRefs = Self.uniqueRefs([ref, legacyClaudePluginRef])
         switch action {
-        case .enableOrInstall, .repair:
+        case .enableOrInstall, .repair, .update:
             return [
                 "claude plugin validate [generated awesoMux marketplace path]",
                 "claude plugin uninstall \(ref.pluginRef) --scope user (only when replacing a stale install)",

@@ -256,6 +256,8 @@ extension ProcessAgentPluginRunner {
     func grokConfirmationTitle(_ action: AgentPluginAction) -> String {
         switch action {
         case .enableOrInstall: "Install the Grok status plugin"
+        case .update:
+            String(localized: "Update the Grok status plugin", comment: "Confirm updating this status plugin")
         case .repair: "Repair the Grok status plugin"
         case .disable: "Disable the Grok status plugin"
         case .uninstall: "Remove the Grok status plugin"
@@ -264,7 +266,7 @@ extension ProcessAgentPluginRunner {
 
     func grokCommandLines(_ action: AgentPluginAction, ref: AgentPluginMarketplaceRef) -> [String] {
         switch action {
-        case .enableOrInstall, .repair:
+        case .enableOrInstall, .repair, .update:
             [
                 "grok plugin validate [generated awesoMux plugin path]",
                 "grok plugin install [generated awesoMux plugin path] --trust",

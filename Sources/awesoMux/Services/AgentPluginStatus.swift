@@ -108,16 +108,14 @@ enum AgentPluginStatus: Equatable, Sendable {
         }
     }
 
-    /// Repair re-renders and re-installs in place. Offered when the on-disk state
-    /// disagrees with the manifest or a newer deploy is available, but never when
-    /// the CLI cannot host the plugin.
+    var hasUpdate: Bool {
+        if case .updateAvailable = self { return true }
+        return false
+    }
+
     var allowsRepair: Bool {
-        switch self {
-        case .needsRepair, .updateAvailable:
-            true
-        case .notConfigured, .notInstalled, .enabled, .disabled, .needsReview, .unsupported:
-            false
-        }
+        if case .needsRepair = self { return true }
+        return false
     }
 
     /// Disable keeps the plugin installed but turns it off. Offered whenever the
@@ -184,6 +182,7 @@ struct AgentPluginStatusReport: Equatable, Sendable {
     /// the status detail.
     var note: String?
     var presence: AgentPluginPresence
+    var canUpdateDirectly = false
 
     init(
         status: AgentPluginStatus,

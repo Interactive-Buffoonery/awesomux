@@ -2,6 +2,39 @@ import AwesoMuxConfig
 import Foundation
 import SwiftUI
 
+extension AgentIntegrationsConfig {
+    func pluginSetup(for provider: AgentPluginProvider) -> AgentIntegrationSetup {
+        switch provider {
+        case .claudeCode: claudeCode
+        case .codex: codex
+        case .grok: grok
+        case .antigravity: antigravity
+        }
+    }
+}
+
+struct AgentPluginUpdateChecks: ViewModifier {
+    @Environment(AppSettingsStore.self) private var settings
+    @Environment(AgentPluginSettingsViewModel.self) private var model
+
+    func body(content: Content) -> some View {
+        let integrations = settings.isDiskConfigInvalid ? nil : settings.agentIntegrations.value
+        content
+            .onChange(of: integrations) { old, new in
+                for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
+                    model.clearCachedState(for: provider)
+                }
+            }
+            .task(id: integrations) {
+                guard let integrations else { return }
+                await model.checkForUpdates(integrations: integrations, automatically: integrations.automaticallyUpdatePlugins) {
+                    [settings] in
+                    !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
+                }
+            }
+    }
+}
+
 // MARK: - AgentPluginOpKind
 
 /// Which kind of async op is in flight for a provider. A probe is read-only and
@@ -91,6 +124,8 @@ struct AgentPluginCardState: Equatable, Sendable {
 
     private var canMutate: Bool { !isBusy && !isCheckingInitialStatus }
     var allowsEnable: Bool { status.allowsEnable && canMutate }
+    var canUpdateDirectly: Bool
+    var allowsUpdate: Bool { status.hasUpdate && canMutate }
     var allowsRepair: Bool { status.allowsRepair && canMutate }
     var allowsDisable: Bool { status.allowsDisable && canMutate }
     var allowsUninstall: Bool { status.allowsUninstall && canMutate }
@@ -245,7 +280,8 @@ final class AgentPluginSettingsViewModel {
             isBusy: mutating.contains(provider) || probing.contains { $0.provider == provider },
             inflightOp: inflightOp[target],
             isCheckingInitialStatus: isCheckingInitialStatus,
-            statusLabel: isCheckingInitialStatus ? "Checking" : status.label
+            statusLabel: isCheckingInitialStatus ? "Checking" : status.label,
+            canUpdateDirectly: report?.canUpdateDirectly == true
         )
     }
 
@@ -285,6 +321,36 @@ final class AgentPluginSettingsViewModel {
         setup: AgentIntegrationSetup
     ) -> AgentPluginConfirmation {
         runner.confirmation(for: action, provider: target.provider, setup: self.setup(for: target, from: setup))
+    }
+
+    var hasAvailableUpdate: Bool {
+        reports.values.contains { $0.status.hasUpdate }
+    }
+
+    /// Limit background work to enabled providers with an install record.
+    /// Settings also probes new and unrecorded folders on explicit visits.
+    func checkForUpdates(
+        integrations: AgentIntegrationsConfig,
+        automatically: Bool,
+        stillCurrent: @MainActor @Sendable () -> Bool
+    ) async {
+        for provider in AgentPluginProvider.allCases {
+            let setup = integrations.pluginSetup(for: provider)
+            guard setup.enabled else { continue }
+            let homes = runner.recordedConfigHomes(provider: provider)
+            guard !homes.isEmpty else { continue }
+            for target in targets(provider: provider, setup: setup) {
+                guard !Task.isCancelled, stillCurrent() else { return }
+                let folder = runner.pluginConfigHome(provider: provider, setup: self.setup(for: target, from: setup))
+                guard homes.contains(folder) else { continue }
+                await refreshStatus(target: target, setup: setup)
+                guard automatically, !Task.isCancelled, stillCurrent(),
+                    target.configHome == setup.configHome,
+                    reports[target]?.canUpdateDirectly == true
+                else { continue }
+                await perform(action: .update(verifiedOnly: true), target: target, setup: setup, stillCurrent: stillCurrent)
+            }
+        }
     }
 
     // MARK: Async ops
@@ -327,7 +393,8 @@ final class AgentPluginSettingsViewModel {
     func perform(
         action: AgentPluginAction,
         target: AgentPluginTarget,
-        setup: AgentIntegrationSetup
+        setup: AgentIntegrationSetup,
+        stillCurrent: @MainActor @Sendable () -> Bool = { true }
     ) async -> AgentPluginActionOutcome? {
         let provider = target.provider
         let setup = self.setup(for: target, from: setup)
@@ -351,6 +418,9 @@ final class AgentPluginSettingsViewModel {
             outcome = await runner.enableOrInstall(provider: provider, setup: setup)
         case .repair:
             outcome = await runner.repair(provider: provider, setup: setup)
+        case .update(let verifiedOnly):
+            guard reports[target]?.status.hasUpdate == true else { return nil }
+            outcome = await runner.update(provider: provider, setup: setup, verifiedOnly: verifiedOnly, stillCurrent: stillCurrent)
         case .disable:
             outcome = await runner.disable(provider: provider, setup: setup)
         case .uninstall:

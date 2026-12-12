@@ -219,11 +219,18 @@ struct AgentPluginTemplateRenderer: @unchecked Sendable {
         guard original.contains(Self.helperPlaceholderToken) else {
             throw AgentPluginTemplateRendererError.helperPathPlaceholderMissing(fileURL)
         }
-        let baked = original.replacingOccurrences(
-            of: Self.helperPlaceholderToken,
-            with: try jsonEscapedStringContents(helperResolutionSnippet(helperPath: helperPath))
-        )
-        return Data(baked.utf8)
+        let snippet = try jsonEscapedStringContents(helperResolutionSnippet(helperPath: helperPath))
+        return Data(original.replacingOccurrences(of: Self.helperPlaceholderToken, with: snippet).utf8)
+    }
+
+    /// The install record hashes the source before baking. Only undo the
+    /// exact command we generated for this helper and bundle.
+    func sourceHooks(from baked: Data, helperPath: String) -> Data? {
+        guard let hooks = String(data: baked, encoding: .utf8),
+            let snippet = try? jsonEscapedStringContents(helperResolutionSnippet(helperPath: helperPath)),
+            hooks.contains(snippet), !hooks.contains(Self.helperPlaceholderToken)
+        else { return nil }
+        return Data(hooks.replacingOccurrences(of: snippet, with: Self.helperPlaceholderToken).utf8)
     }
 
     /// Runtime resolution ladder baked in place of the shipped assignment
