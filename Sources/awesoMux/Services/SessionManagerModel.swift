@@ -149,8 +149,9 @@ final class SessionManagerModel {
     /// dialog promised was safe. Returns whether `amx kill` exited 0 (not a confirmed
     /// reap — see `AmxBackend.killSession` docs); a guard-aborted reap returns false.
     func reap(_ row: DaemonRow) async -> Bool {
-        let output = await AmxBackend.listSessionsRawOutput()
-        let current = output.flatMap(DaemonGCPlan.parseAmxListStrict)?.first { $0.id == row.id }
+        // An unrelated standalone session may not have an app-compatible
+        // name. Only the confirmed session needs to be present and unchanged.
+        let current = await AmxBackend.listSessions().first { $0.id == row.id }
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
