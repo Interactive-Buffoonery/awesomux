@@ -22,4 +22,6 @@ Models: <!-- e.g. Claude Opus 5.5, or "None" -->
 
 Merge risk: <!-- low / medium / high / unknown, the main reason, and how to recover -->
 
+<!-- Update docs/guide.md for new features. For other app changes that need no edit, explain here with "Docs: No change because …". -->
+
 <!-- Optional: reviewer focus areas or follow-ups. -->

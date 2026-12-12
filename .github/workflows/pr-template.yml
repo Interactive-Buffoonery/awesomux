@@ -30,14 +30,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
           set -euo pipefail
-          files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" --jq '[.[].filename]' | jq -cs 'add // []')"
+          files="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" |
+            jq -ce --argjson count "$CHANGED_FILES" '
+              add | if length != $count then error("Incomplete PR file list") else
+                [.[] | select(.filename != "docs/guide.md" or
+                  ((.status == "added" or .status == "modified") and .changes > 0)) | .filename]
+              end')"
           printf 'files=%s\n' "$files" >> "$GITHUB_OUTPUT"
 
       - name: Validate description
         id: validator
         env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_FILES_JSON: ${{ steps.metadata.outputs.files }}
         run: node .github/scripts/validate-pr-body.mjs
