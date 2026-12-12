@@ -44,6 +44,7 @@ PRODUCTION = [
     "Sources/AwesoMuxConfig/AppRuntimeProfile.swift",
     "Sources/awesoMux/Services/AmxBackend.swift",
     "Sources/awesoMux/Services/AmxWatchKey.swift",
+    "Sources/AwesoMuxLocalAPI/LocalAmxConnection.swift",
     "Sources/awesoMux/Services/KeyboardShortcutCatalog.swift",
     "Sources/awesoMux/Services/DestructivePaneActionConfirmationPolicy.swift",
     "Sources/awesoMux/Views/TerminalSplitLayoutView.swift",
@@ -86,7 +87,10 @@ def output_batches_match(text, batches):
 # snapshot while the app is stopped, and native attach could claim leadership.
 def managed_history(path, key_path, identity):
     def receive(stream):
-        tag, length = struct.unpack("<BI3x", stream.read(8))
+        header = stream.read(8)
+        if len(header) != 8:
+            raise RuntimeError("Incomplete managed Watch header")
+        tag, length = struct.unpack("<BI3x", header)
         if length > 8 * 1024 * 1024:
             raise RuntimeError("Oversized managed Watch response")
         body = stream.read(length)
@@ -493,15 +497,16 @@ def main():
         rows = [dict(field.strip().split("=", 1) for field in row.split("\t"))
                 for row in amx("list").splitlines()]
         by_name = {row["name"]: row for row in rows}
+        if any(not re.fullmatch(r"[0-9a-f-]{36}", name) for name in by_name):
+            raise RuntimeError("Unexpected session inventory")
         if len(by_name) != len(rows):
             raise RuntimeError("Duplicate lifecycle daemon name")
         return by_name
 
-    def history(session, identity=None):
+    def history(session, identity):
         if not re.fullmatch(r"[0-9a-f-]{36}", session):
             raise RuntimeError("Unexpected lifecycle session ID")
-        return managed_history(socket / session, support / "ManagedSessions/watch-key",
-                               identity if identity is not None else backend_rows()[session])
+        return managed_history(socket / session, support / "ManagedSessions/watch-key", identity)
 
     def sessions():
         listing = amx("list", "--short").splitlines()
@@ -543,19 +548,20 @@ def main():
         ledger = report.get("challenges", [])
         if not ledger:
             return
-        current = sessions() if read_history else set()
-        inventory = backend_rows() if current else {}
-        histories = {session: history(session, inventory[session]) for session in current}
+        inventory = backend_rows() if read_history else {}
+        histories = {session: history(session, row) for session, row in inventory.items()}
         for item in ledger:
             prefix = "response-" + item["nonce"] + "-"
             intended = prefix + item["session"] + ".json"
             for path in fixtures.glob(prefix + "*"):
                 if path.name not in (intended, intended + ".next"):
                     raise RuntimeError("Challenge executed in sibling: " + path.name)
-            for sibling in (set(item["siblings"]) | current) - {item["session"]}:
+            for sibling in (set(item["siblings"]) | inventory.keys()) - {item["session"]}:
                 if sibling in histories and any(marker in histories[sibling] for marker in (
                         response_for(item["nonce"], sibling), response_for(item["nonce"], item["session"]))):
                     raise RuntimeError("Challenge response in sibling history: " + sibling)
+
+        return histories
 
     def challenge(session, scenario):
         """Verify and return a session-specific response; reject execution in any sibling."""
@@ -566,16 +572,16 @@ def main():
         type_into(session, f"{shlex.quote(sys.executable)} {shlex.quote(str(fixture_helper))} respond $$ {nonce}")
         response = response_for(nonce, session)
         def received():
-            audit_challenges()
+            histories = audit_challenges()
             data = receipt(fixtures / ("response-" + nonce + "-" + session + ".json"))
-            text = history(session)
+            text = histories.get(session, "")
             return data if same_identity(data, session) \
                 and data["response"] == response and response in text.splitlines() else None
         data = poll("challenge response " + scenario, received)
         poll("synthetic shell prompt ready", lambda: snapshot()["focusedValue"].rstrip().endswith(
             "TL_PROMPT_" + report["runID"]))
-        audit_challenges()
-        (output / (scenario + "-history.txt")).write_text(history(session))
+        histories = audit_challenges()
+        (output / (scenario + "-history.txt")).write_text(histories[session])
         log(scenario, "pass", nonce=nonce, response=response, receipt=data)
         return response
 
@@ -1023,7 +1029,7 @@ export GHOSTTY_SHELL_FEATURES=""
                         raise RuntimeError("Lifecycle job receipt identity changed")
                     before = heartbeat["heartbeat"]
                     poll("lifecycle job heartbeat", lambda: receipt(fixtures / "job.json")["heartbeat"] > before)
-                    text = history(second)
+                    text = history(second, baseline)
                     markers = [job["marker"]] + [item["response"] for item in report["steps"]
                                if item.get("receipt", {}).get("session") == second and "response" in item]
                     if not all(marker in text.splitlines() for marker in markers):
@@ -1076,7 +1082,7 @@ export GHOSTTY_SHELL_FEATURES=""
                     except BaseException:
                         # Diagnose only after the AX assertion failed; never retry it after this read.
                         try:
-                            (output / (scenario + "-after-failed-AX-history.txt")).write_text(history(second))
+                            (output / (scenario + "-after-failed-AX-history.txt")).write_text(history(second, baseline))
                         except Exception as diagnostic_error:
                             report[scenario + "-outputDiagnosticError"] = str(diagnostic_error)
                         raise
@@ -1112,7 +1118,7 @@ export GHOSTTY_SHELL_FEATURES=""
                     report["reopenRetention"][phase] = result
                     def retained():
                         state = snapshot()
-                        text = history(second)
+                        text = history(second, baseline)
                         evidence.update(snapshot=state, history=text, pollCount=evidence["pollCount"] + 1)
                         return state["frontmost"] and state["ownedWindowFocused"] and state["focusedTerminal"] \
                             and len(state["terminals"]) == 1 and terminal_matches(state["focusedDescription"], second) \
