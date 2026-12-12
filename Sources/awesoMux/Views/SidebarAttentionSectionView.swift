@@ -18,20 +18,8 @@ struct SidebarAttentionSectionView: View {
     let jumpIndexBySessionID: [TerminalSession.ID: Int]
     let workspacesWithBackgroundedFloatingWork: Set<TerminalSession.ID>
     let duplicateDisambiguationBySessionID: [TerminalSession.ID: SidebarDuplicateDisambiguation]
-    let onSelect: (TerminalSession) -> Void
-    let onTogglePin: (TerminalSession) -> Void
-    let onClose: (TerminalSession) -> Void
-    let onClear: (TerminalSession) -> Void
-    let onRename: (TerminalSession) -> Void
-    let onSetEmoji: (TerminalSession) -> Void
-    let onRemoveEmoji: (TerminalSession) -> Void
     let markSeenSessionIDs: Set<TerminalSession.ID>
-    let onAcknowledge: (TerminalSession) -> Void
-    let onToggleNotificationsMute: (TerminalSession) -> Void
-    let canMakeWorkspaceManaged: (TerminalSession) -> Bool
-    let onMakeWorkspaceManaged: (TerminalSession) -> Void
-    let onNewSessionHere: (TerminalSession) -> Void
-    let onMoveToGroup: (TerminalSession.ID, SessionGroup.ID) -> Void
+    let actions: SidebarLiftedRowActions
     let onWorkspaceDragStarted: (TerminalSession.ID) -> UUID
     let onDragEnded: () -> Void
     let focusedRowTarget: FocusState<SidebarVisibleRowTarget?>.Binding
@@ -179,23 +167,23 @@ struct SidebarAttentionSectionView: View {
             tintedHighContrast: appSettingsStore.appearance.value.tintedHighContrast,
             alwaysShowJumpNumbers: appSettingsStore.appearance.value.alwaysShowJumpNumbers,
             canReorderWithinGroup: false,
-            onSelect: { onSelect(session) },
-            onNewSessionHere: { onNewSessionHere(session) },
-            onAcknowledge: { onAcknowledge(session) },
+            onSelect: { actions.onSelect(session) },
+            onNewSessionHere: { actions.onNewSessionHere(session) },
+            onAcknowledge: { actions.onAcknowledge(session) },
             onMoveWithinGroup: { _ in },
             onMoveToGroup: { destinationGroupID in
-                onMoveToGroup(session.id, destinationGroupID)
+                actions.onMoveToGroup(session.id, destinationGroupID)
             },
-            onClose: { onClose(session) },
-            onClear: { onClear(session) },
-            onRename: { onRename(session) },
-            onSetEmoji: { onSetEmoji(session) },
-            onRemoveEmoji: { onRemoveEmoji(session) },
-            canMakeWorkspaceManaged: canMakeWorkspaceManaged(session),
-            onMakeWorkspaceManaged: { onMakeWorkspaceManaged(session) },
-            onToggleNotificationsMute: { onToggleNotificationsMute(session) },
+            onClose: { actions.onClose(session) },
+            onClear: { actions.onClear(session) },
+            onRename: { actions.onRename(session) },
+            onSetEmoji: { actions.onSetEmoji(session) },
+            onRemoveEmoji: { actions.onRemoveEmoji(session) },
+            canMakeWorkspaceManaged: actions.canMakeWorkspaceManaged(session),
+            onMakeWorkspaceManaged: { actions.onMakeWorkspaceManaged(session) },
+            onToggleNotificationsMute: { actions.onToggleNotificationsMute(session) },
             isPinned: false,
-            onTogglePin: { onTogglePin(session) },
+            onTogglePin: { actions.onTogglePin(session) },
             originGroupPhrase: originGroupPhrase,
             // A real drag: a lifted tile is an ordinary unpinned workspace, so
             // dragging it into another group must work. Passing an inert stub
