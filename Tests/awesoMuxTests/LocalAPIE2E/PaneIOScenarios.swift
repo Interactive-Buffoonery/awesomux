@@ -194,16 +194,17 @@
             )
 
             guard let view = runtime.cachedSurfaceView(for: pane.id) else { throw E2EFailure(message: "Missing shell surface") }
-            view.shellCommandFinishedIdleLatched = true
+            view.handleCommandFinished(exitCode: 0)
             _ = try await call(.paste, ["--text", "true"])
-            let editing = view.shellCommandFinishedIdleLatched
+            let editing = view.shellActivitySnapshot()?.isBusy
             _ = try await call(.key, ["--key", "enter"])
-            let submitted = !view.shellCommandFinishedIdleLatched
-            view.shellCommandFinishedIdleLatched = true
+            let submitted = view.shellActivitySnapshot()?.isBusy
+            view.handleCommandFinished(exitCode: 0)
+            let finished = view.shellActivitySnapshot()?.isBusy
             _ = try await call(.paste, ["--text", "true\n"])
             try check(
-                editing && submitted && !view.shellCommandFinishedIdleLatched,
-                "Enter and multiline paste clear the previous command's idle state, plain text does not"
+                editing == false && submitted == true && finished == false && view.shellActivitySnapshot()?.isBusy == true,
+                "Headless shells stay idle while editing and become busy on Enter or multiline paste"
             )
 
             let pinned = ["--pane", target.paneID.uuidString]

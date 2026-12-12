@@ -466,7 +466,7 @@ extension GhosttySurfaceNSView {
 
     @MainActor
     func shellActivitySnapshot() -> ShellActivitySnapshot? {
-        guard session.layout.pane(id: paneID)?.agentKind == .shell,
+        guard isShellPane,
             let isAwayFromPrompt = promptMarkerIsAwayFromPrompt()
         else {
             return nil
@@ -821,7 +821,7 @@ extension GhosttySurfaceNSView {
         )
         resetAgentChromeIfEnteringSSH(justObservedSSHClient: justObservedSSHClient)
 
-        let isShellSession = session.layout.pane(id: paneID)?.agentKind == .shell
+        let isShellSession = isShellPane
         if isShellSession {
             shellCommandFinishedIdleLatched = true
         }
