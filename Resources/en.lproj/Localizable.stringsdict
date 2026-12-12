@@ -549,17 +549,17 @@
             <key>NSStringFormatValueTypeKey</key>
             <string>lld</string>
             <key>zero</key>
-            <string>Auto-cleanup after %lld days idle.</string>
+            <string>Clean up idle sessions at least %lld days old.</string>
             <key>one</key>
-            <string>Auto-cleanup after %lld day idle.</string>
+            <string>Clean up idle sessions at least %lld day old.</string>
             <key>two</key>
-            <string>Auto-cleanup after %lld days idle.</string>
+            <string>Clean up idle sessions at least %lld days old.</string>
             <key>few</key>
-            <string>Auto-cleanup after %lld days idle.</string>
+            <string>Clean up idle sessions at least %lld days old.</string>
             <key>many</key>
-            <string>Auto-cleanup after %lld days idle.</string>
+            <string>Clean up idle sessions at least %lld days old.</string>
             <key>other</key>
-            <string>Auto-cleanup after %lld days idle.</string>
+            <string>Clean up idle sessions at least %lld days old.</string>
         </dict>
     </dict>
     <key>accessibility.settings.fontSizePoints</key>

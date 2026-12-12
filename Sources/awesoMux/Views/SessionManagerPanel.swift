@@ -242,7 +242,7 @@ struct SessionManagerPanel: View {
                     list
                 }
             }
-            if let status = model.activationStatus {
+            if let status = model.pinStatus ?? model.activationStatus {
                 Text(status)
                     .awFont(AwFont.UI.meta)
                     .foregroundStyle(Color.aw.text2)
@@ -508,7 +508,7 @@ struct SessionManagerPanel: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.activatingID != nil)
+                    .disabled(model.activatingID != nil || !model.pinsReadable)
                     .accessibilityLabel(row.pinned ? "Unpin session" : "Pin session")
                     .accessibilityHint("Pinned sessions are exempt from auto-cleanup.")
                 }
@@ -710,11 +710,9 @@ struct SessionManagerPanel: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Chip text reflecting the real cap config — "off" on the default (disabled)
-    /// config rather than a fixed "7d idle" that promises a reap that never fires.
     private var capChipText: String {
         let cap = model.capSummary
-        return cap.enabled ? "\(cap.days)d idle" : "off"
+        return cap.enabled ? "\(cap.days)d old" : "off"
     }
 
     private var autoCleanupAccessibilityLabel: String {

@@ -861,8 +861,7 @@ package struct AwesoMuxApp: App {
                     store: sessionStore,
                     terminalSettings: terminalSettings,
                     isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
-                    hasUnresolvedRecoveryWarning: recoveryWarning != nil,
-                    pinned: DaemonPolicyStore().pinnedIDs
+                        hasUnresolvedRecoveryWarning: recoveryWarning != nil
                 )
                 if recoveryWarning?.preventsInitialSave != true {
                     saveSessionIfRestoreEnabled()

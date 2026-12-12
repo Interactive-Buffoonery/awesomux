@@ -603,6 +603,9 @@
     "A session may stop when its terminal closes." : {
       "comment" : "Codex --no-daemon tradeoff."
     },
+    "A session must be at least this old and idle at launch to be cleaned up." : {
+
+    },
     "About" : {
       "comment" : "Advanced settings title."
     },
@@ -704,6 +707,9 @@
     },
     "After Refresh, sampled every 30 seconds while this pane is visible." : {
       "comment" : "Diagnostics settings section subtitle"
+    },
+    "Age is measured from when the session started. It must also be idle at launch." : {
+      "comment" : "Terminal settings hint."
     },
     "Agent" : {
       "comment" : "Diagnostics process type\nGeneric display name for an unsupported AI coding agent\nGeneric name for a non-integrated coding agent in an accessibility label."
@@ -971,6 +977,9 @@
     },
     "Associated terminal" : {
       "comment" : "Composer label for the terminal where the user can manually paste the copied prompt"
+    },
+    "At launch, remove idle, disconnected sessions outside your workspaces and reopen history. Pinned sessions are kept." : {
+      "comment" : "Terminal settings hint."
     },
     "Auto-clean up at launch" : {
       "comment" : "Terminal settings label."
@@ -1916,11 +1925,17 @@
     "Couldn’t load local branches." : {
       "comment" : "Branch loading failure in worktree create form."
     },
+    "Couldn’t read session pins. Automatic cleanup is paused." : {
+      "comment" : "Session Manager warning when saved pins cannot be read."
+    },
     "Couldn’t refresh worktrees. Check Git and try again." : {
       "comment" : "Worktree Manager open error when repository identity validation fails.\nWorktree Manager refresh error when the Git command fails."
     },
     "Couldn’t save the managed SSH setting." : {
       "comment" : "Error shown when awesoMux cannot save a managed SSH offer preference"
+    },
+    "Couldn’t save the pin change. Try again." : {
+      "comment" : "Session Manager error when a pin or unpin could not be saved."
     },
     "Couldn’t save the remote helper setting." : {
       "comment" : "Remote helper preference save error"
@@ -2795,12 +2810,6 @@
     "Idle & Waiting" : {
       "comment" : "Inactive agents without confirmed completion"
     },
-    "Idle threshold" : {
-      "comment" : "Terminal settings label."
-    },
-    "Idle threshold in days" : {
-
-    },
     "Image decoding — MIT or public domain" : {
       "comment" : "About credit for the stb_image library and its license choices"
     },
@@ -3175,6 +3184,12 @@
     },
     "Minimized Terminal Companion" : {
       "comment" : "Accessibility label for the minimized Terminal Companion corner tab window.\nAppKit window title for the minimized Terminal Companion corner tab."
+    },
+    "Minimum session age" : {
+      "comment" : "Terminal settings label."
+    },
+    "Minimum session age in days" : {
+
     },
     "Mission Control" : {
 
@@ -4564,9 +4579,6 @@
     "Removed helper choice for %arg" : {
       "comment" : "Announces successful removal of a remembered SSH helper choice; argument is the SSH destination"
     },
-    "Removes background sessions that have been idle longer than the threshold. Runs once each time awesoMux launches." : {
-      "comment" : "Terminal settings hint."
-    },
     "Removes this folder from the list without changing it" : {
       "comment" : "Accessibility hint for forgetting an additional agent config folder."
     },
@@ -5131,12 +5143,6 @@
     },
     "Sessions can only be resumed in a local terminal" : {
       "comment" : "Unavailable reason for resuming a session into a terminal that runs over SSH"
-    },
-    "Sessions idle for at least this long are eligible for removal on next launch. Only applies when auto-clean up is on." : {
-      "comment" : "Terminal settings hint."
-    },
-    "Sessions idle longer than this threshold are cleaned up at launch." : {
-
     },
     "Set Context" : {
       "comment" : "Save the fixed file-read context without connecting"

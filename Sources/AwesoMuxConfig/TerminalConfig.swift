@@ -46,6 +46,12 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
     @TOMLDefault<DefaultDaemonIdleCapEnabled> public var daemonIdleCapEnabled: Bool
     @TOMLDefault<DefaultDaemonIdleCapMinutes> public var daemonIdleCapMinutes: Int
 
+    /// An invalid or overflowing age must never make all sessions eligible.
+    public var daemonIdleCapSeconds: Int? {
+        guard daemonIdleCapEnabled, daemonIdleCapMinutes > 0, daemonIdleCapMinutes <= Int.max / 60 else { return nil }
+        return daemonIdleCapMinutes * 60
+    }
+
     public var terminalBrowserExecutable: String?
 
     public static let defaultValue = TerminalConfig()

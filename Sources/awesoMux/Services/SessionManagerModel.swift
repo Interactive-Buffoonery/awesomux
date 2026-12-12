@@ -22,6 +22,9 @@ final class SessionManagerModel {
     private(set) var rows: [DaemonRow] = []
     private(set) var activatingID: TerminalSessionID?
     private(set) var activationStatus: String?
+    private(set) var pinStatus: String?
+    private(set) var pinsReadable = true
+    @ObservationIgnored private var refreshGeneration = 0
 
     @ObservationIgnored private let store: SessionStore
     @ObservationIgnored private let settings: AppSettingsStore
@@ -58,8 +61,14 @@ final class SessionManagerModel {
     func refresh() async {
         // An unavailable inventory or process snapshot keeps the last good rows;
         // neither failure proves that every daemon vanished or became idle.
-        guard let live = await AmxBackend.listSessionsResult() else { return }
-        guard let snapshot = await AmxBackend.currentProcessSnapshot() else { return }
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        guard let output = await AmxBackend.listSessionsRawOutput(),
+            let snapshot = await AmxBackend.currentProcessSnapshot(),
+            generation == refreshGeneration, !Task.isCancelled
+        else { return }
+        let inventory = DaemonGCPlan.parseAmxListStrict(output)
+        let live = inventory ?? DaemonGCPlan.parseAmxList(output)
         let reach = DaemonGCPlan.reachability(
             groups: store.groups,
             recentlyClosed: store.recentlyClosed,
@@ -68,26 +77,35 @@ final class SessionManagerModel {
         var idleByID: [TerminalSessionID: Bool] = [:]
         for d in live { idleByID[d.id] = AmxBackend.isIdle(d, snapshot: snapshot) }
 
-        // Prune stale pins each cycle so the file can't grow unbounded.
-        policy.prunePins(keepingOnly: Set(live.map(\.id)))
+        // A skipped row cannot prove that its pin is stale.
+        let pins = inventory == nil ? policy.pinnedIDs : policy.prunePins(keepingOnly: Set(live.map(\.id)))
+        let canReadPins = pins != nil
+        if pinsReadable != canReadPins {
+            pinsReadable = canReadPins
+            pinStatus =
+                pinsReadable
+                ? nil
+                : String(
+                    localized: "Couldn’t read session pins. Automatic cleanup is paused.",
+                    comment: "Session Manager warning when saved pins cannot be read."
+                )
+            if let pinStatus { announce(pinStatus) }
+        }
 
-        let terminalConfig = settings.terminal.value
-        let cap: Int? = terminalConfig.daemonIdleCapEnabled
-            ? terminalConfig.daemonIdleCapMinutes * 60
-            : nil
-
-        let resolved = DaemonStateResolver.resolve(.init(
-            live: live,
-            idleByID: idleByID,
-            ownedByLivePane: reach.livePane,
-            restorable: reach.restorable,
-            owners: ownerLabels(),
-            pinned: policy.pinnedIDs,
+        let resolved = DaemonStateResolver.resolve(
+            .init(
+                live: live,
+                idleByID: idleByID,
+                ownedByLivePane: reach.livePane,
+                restorable: reach.restorable,
+                owners: ownerLabels(),
+                pinned: pins ?? [],
                 livePresentation: livePresentations(),
                 snapshotPresentation: snapshotPresentations(),
-            capThresholdSeconds: cap,
-            now: Int(Date().timeIntervalSince1970)
-        ))
+                capThresholdSeconds: pinsReadable ? settings.terminal.value.daemonIdleCapSeconds : nil,
+                now: Int(Date().timeIntervalSince1970)
+            )
+        )
 
         let sorted = resolved.sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
@@ -104,11 +122,21 @@ final class SessionManagerModel {
     /// meaningful when `enabled`.
     var capSummary: (enabled: Bool, days: Int) {
         let config = settings.terminal.value
-        return (config.daemonIdleCapEnabled, max(1, config.daemonIdleCapMinutes / 1440))
+        return (pinsReadable && config.daemonIdleCapSeconds != nil, max(1, config.daemonIdleCapMinutes / 1440))
     }
 
     func setPinned(_ pinned: Bool, for id: TerminalSessionID) {
-        policy.setPinned(pinned, for: id)
+        guard policy.setPinned(pinned, for: id) else {
+            let message = String(
+                localized: "Couldn’t save the pin change. Try again.",
+                comment: "Session Manager error when a pin or unpin could not be saved."
+            )
+            pinStatus = message
+            announce(message)
+            return
+        }
+        pinStatus = nil
+        refreshGeneration += 1
         Task { await refresh() }
     }
 

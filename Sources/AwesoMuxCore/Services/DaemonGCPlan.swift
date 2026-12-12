@@ -184,37 +184,15 @@ public enum DaemonGCPlan {
         return r.livePane.union(r.restorable)
     }
 
-    /// Launch-GC extension for the opt-in idle/age cap (INT-573). Reaps orphan
-    /// daemons that have aged past the cap and are still idle + unattached +
-    /// unpinned. Shares the orphan fences with `reapable` (UUID-shape, clients==0,
-    /// not owned/busy, created < gcStart); pinning is the "forever" exemption.
-    public static func expiredReapable(
-        live: [LiveDaemon],
-        owned: Set<TerminalSessionID>,
-        busy: Set<TerminalSessionID>,
-        pinned: Set<TerminalSessionID>,
-        idleByID: [TerminalSessionID: Bool],
-        capThresholdSeconds: Int?,
-        now: Int,
-        gcStart: Int
-    ) -> [LiveDaemon] {
-        guard let cap = capThresholdSeconds else { return [] }
-        var result: [LiveDaemon] = []
-        var seen = Set<TerminalSessionID>()
-        for daemon in live where !seen.contains(daemon.id) {
-            guard isUUIDShaped(daemon.id.rawValue),
-                daemon.clients == 0,
-                !owned.contains(daemon.id),
-                !busy.contains(daemon.id),
-                !pinned.contains(daemon.id),
-                idleByID[daemon.id] == true,
-                daemon.createdEpoch < gcStart,
-                now - daemon.createdEpoch >= cap
-            else { continue }
-            seen.insert(daemon.id)
-            result.append(daemon)
-        }
-        return result
+    /// The process tree tells us whether a session is idle now. Its creation
+    /// timestamp measures session age, not how long it has been idle.
+    static func isExpired(
+        _ daemon: LiveDaemon, idle: Bool, pinned: Bool, capThresholdSeconds: Int?, now: Int
+    ) -> Bool {
+        guard let capThresholdSeconds, capThresholdSeconds > 0, idle, !pinned,
+            daemon.createdEpoch >= 0, daemon.createdEpoch <= now
+        else { return false }
+        return now - daemon.createdEpoch >= capThresholdSeconds
     }
 
     /// A file observed in an amx directory, as input to a stale-file sweep
@@ -410,27 +388,30 @@ public enum DaemonGCPlan {
         return (files, sessions.count)
     }
 
+    /// Ordinary sessions require opt-in cleanup. Disposable SSH carriers have
+    /// no restorable shell and only need the shared identity and live-pane checks.
     public static func reapable(
         live: [LiveDaemon],
         owned: Set<TerminalSessionID>,
-        busy: Set<TerminalSessionID>,
-        gcStart: Int,
-        livePane: Set<TerminalSessionID>
+        livePane: Set<TerminalSessionID>,
+        idle: Set<TerminalSessionID>,
+        pinned: Set<TerminalSessionID>,
+        capThresholdSeconds: Int?,
+        gcStart: Int
     ) -> [LiveDaemon] {
-        var result: [LiveDaemon] = []
         var seen = Set<TerminalSessionID>()
-        for daemon in live where !seen.contains(daemon.id) {
-            guard isUUIDShaped(daemon.id.rawValue),
-                daemon.clients == 0,  // never reap a daemon in active use
-                daemon.recoveryMetadata?.isRemoteCarrier == true
-                    ? !livePane.contains(daemon.id)
-                    : !owned.contains(daemon.id) && !busy.contains(daemon.id),
-                daemon.createdEpoch < gcStart
-            else { continue }
-            seen.insert(daemon.id)
-            result.append(daemon)
+        return live.filter { daemon in
+            guard seen.insert(daemon.id).inserted, isUUIDShaped(daemon.id.rawValue),
+                daemon.clients == 0, daemon.createdEpoch < gcStart,
+                !livePane.contains(daemon.id)
+            else { return false }
+            if daemon.recoveryMetadata?.isRemoteCarrier == true { return true }
+            return !owned.contains(daemon.id)
+                && isExpired(
+                    daemon, idle: idle.contains(daemon.id), pinned: pinned.contains(daemon.id),
+                    capThresholdSeconds: capThresholdSeconds, now: gcStart
+                )
         }
-        return result
     }
 
     // MARK: - Orphan attach client GC (Interactive-Buffoonery/awesomux#183)

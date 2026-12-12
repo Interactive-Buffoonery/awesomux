@@ -117,7 +117,7 @@ struct TerminalSettingsPane: View {
                         label: String(localized: "Auto-clean up at launch", comment: "Terminal settings label."),
                         hint: String(
                             localized:
-                                "Removes background sessions that have been idle longer than the threshold. Runs once each time awesoMux launches.",
+                                "At launch, remove idle, disconnected sessions outside your workspaces and reopen history. Pinned sessions are kept.",
                             comment: "Terminal settings hint."),
                         forwardsAccessibilityToControl: true
                     ) {
@@ -130,10 +130,10 @@ struct TerminalSettingsPane: View {
                     }
 
                     SettingsField(
-                        label: String(localized: "Idle threshold", comment: "Terminal settings label."),
+                        label: String(localized: "Minimum session age", comment: "Terminal settings label."),
                         hint: String(
                             localized:
-                                "Sessions idle for at least this long are eligible for removal on next launch. Only applies when auto-clean up is on.",
+                                "Age is measured from when the session started. It must also be idle at launch.",
                             comment: "Terminal settings hint.")
                     ) {
                         Stepper(
@@ -142,8 +142,8 @@ struct TerminalSettingsPane: View {
                             in: 1...90
                         )
                         .disabled(!appSettingsStore.terminal.value.daemonIdleCapEnabled)
-                        .accessibilityLabel("Idle threshold in days")
-                        .accessibilityHint("Sessions idle longer than this threshold are cleaned up at launch.")
+                        .accessibilityLabel("Minimum session age in days")
+                        .accessibilityHint("A session must be at least this old and idle at launch to be cleaned up.")
                     }
                 }
             }
