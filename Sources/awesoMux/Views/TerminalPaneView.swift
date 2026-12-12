@@ -253,7 +253,7 @@ struct TerminalPaneLayoutView: View {
                             case .unmanaged:
                                 String(
                                     localized:
-                                        "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation.",
+                                        "This session still allows direct amx access to terminal history and input. When you’re ready, exit the shell and open a new pane to enable protection.",
                                     comment: "Notice explaining how to replace an unmanaged command bridge session"
                                 )
                             }
