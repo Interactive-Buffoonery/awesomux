@@ -266,6 +266,17 @@ public struct AwColors: Sendable {
     /// active rail, and the selection glow. For the border, use `tintBorder(_:)`.
     public func tint(_ accent: AwTintAccent) -> Color { dynamic(accent.paletteKey) }
 
+    /// Workgroup labels on the sidebar, including the selected row's text wash.
+    public func sidebarTintText(_ accent: AwTintAccent) -> Color {
+        Color(
+            nsColor: NSColor.awDynamic(
+                mocha: mocha[keyPath: accent.paletteKey],
+                latte: accent.latteSidebarTextHex,
+                mochaHC: mochaHC[keyPath: accent.paletteKey],
+                latteHC: accent.latteSidebarTextHex
+            ))
+    }
+
     /// Opaque muted fill for a pane's colored title band when macOS Reduce
     /// Transparency is enabled. Each slot is the precomposited result of the
     /// normal 0.22 accent wash over chrome, preserving pane-color identity and
@@ -629,6 +640,21 @@ public enum AwTintAccent: Sendable, CaseIterable, Hashable {
         case .lavender: "#405cfc"
         case .coral: "#b83e26"
         case .silver: "#66697f"
+        }
+    }
+
+    var latteSidebarTextHex: String {
+        switch self {
+        case .mauve: "#7e35de"
+        case .peach: "#aa3e01"
+        case .green: "#2c701e"
+        case .teal: "#116c72"
+        case .pink: "#b11b89"
+        case .sky: "#036992"
+        case .lavender: "#3851de"
+        case .coral: "#ad3a24"
+        case .silver: "#5e6175"
+        case .blue, .yellow, .red, .gray: latteBorderHex
         }
     }
 
