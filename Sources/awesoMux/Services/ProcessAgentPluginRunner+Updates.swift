@@ -13,7 +13,7 @@ extension ProcessAgentPluginRunner {
     /// Only a plugin loaded in place can update without executing an install,
     /// changing provider settings, or making a trust decision. One rendered
     /// tree serves all config homes, so a shared install needs explicit review.
-    func claudeUpdate(setup: AgentIntegrationSetup) -> ClaudeUpdate {
+    func claudeUpdate(setup: AgentIntegrationSetup, cachedCopies: [String] = []) -> ClaudeUpdate {
         let manifest = loadInstallManifestReadOnly()
         let home = pluginConfigHome(provider: .claudeCode, setup: setup)
         let root = renderer.renderedTreeURL(provider: .claudeCode)
@@ -21,6 +21,20 @@ extension ProcessAgentPluginRunner {
         guard let ref = try? marketplaceRef(provider: .claudeCode), let helper = helperPathResolver(),
             let current = AgentPluginSourceFingerprint.digest(provider: .claudeCode, resourcesDirectoryURL: renderer.resourcesDirectoryURL)
         else { return .localChanges }
+
+        // A missing child is safe to recreate only inside real app-owned
+        // directories. Never follow a link while looking for a missing root.
+        let missing: ClaudeUpdate = cachedCopies.isEmpty ? .reviewedInstall : .localChanges
+        for folder in [renderer.supportDirectoryURL, renderer.rootDirectoryURL, root.deletingLastPathComponent(), root] {
+            do {
+                let attributes = try renderer.fileManager.attributesOfItem(atPath: folder.path)
+                guard attributes[.type] as? FileAttributeType == .typeDirectory else { return .localChanges }
+            } catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
+                return missing
+            } catch {
+                return .localChanges
+            }
+        }
 
         let destination = root.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
         var paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
@@ -32,28 +46,36 @@ extension ProcessAgentPluginRunner {
         }
         let marketplace = AgentPluginSourceFingerprint.claudeMarketplacePath
         let allPaths = paths + [marketplace]
+        func read(_ file: URL) -> Data? {
+            (try? SecureFileReader.read(at: file, maximumBytes: 1_048_576, symlinkPolicy: .rejectFinalComponent))?.data
+        }
         func installed(_ path: String) -> Data? {
-            (try? SecureFileReader.read(at: root.appending(path: path), maximumBytes: 1_048_576, symlinkPolicy: .rejectFinalComponent))?
-                .data
+            read(root.appending(path: path))
         }
         let complete = hasOnlyManagedFiles(at: root, paths: allPaths)
-        if !complete, !hasOnlyManagedFiles(at: root, paths: [marketplace]) {
-            // Only a missing tree may be recreated. An unreadable one might
-            // contain local changes.
-            do {
-                _ = try renderer.fileManager.attributesOfItem(atPath: root.path)
-            } catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
-                return .reviewedInstall
-            } catch {
-                return .localChanges
-            }
-            return .localChanges
-        }
+        guard complete || hasOnlyManagedFiles(at: root, paths: [marketplace]) else { return .localChanges }
         let catalog = installed(marketplace)
         let sameCatalog =
             catalog != nil
             && catalog == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: marketplace)))
-        guard complete else { return sameCatalog ? .reviewedInstall : .localChanges }
+        guard complete else { return sameCatalog ? missing : .localChanges }
+
+        // Older CLIs may uninstall a versioned cache on refresh. A verified
+        // marketplace alone does not prove the copy about to be removed is intact.
+        for path in cachedCopies {
+            guard path.hasPrefix("/") else { return .localChanges }
+            let cache = URL(fileURLWithPath: path, isDirectory: true)
+            let prefix = "plugins/\(ref.pluginName)/"
+            guard paths.allSatisfy({ $0.hasPrefix(prefix) }) else { return .localChanges }
+            let files = paths.map { String($0.dropFirst(prefix.count)) }
+            guard hasOnlyManagedFiles(at: cache, paths: files),
+                files.allSatisfy({ file in
+                    guard let data = read(cache.appending(path: file)) else { return false }
+                    return data == installed(prefix + file)
+                })
+            else { return .localChanges }
+        }
+
         let observed = AgentPluginSourceFingerprint.digest(paths: paths) { path in
             guard let data = installed(path) else { return nil }
             if AgentPluginProvider.claudeCode.helperPathFileRelativePaths.contains(path) {
@@ -87,13 +109,9 @@ extension ProcessAgentPluginRunner {
     }
 
     private func hasOnlyManagedFiles(at root: URL, paths: [String]) -> Bool {
-        // macOS can spell the same home /var or /private/var. Check the
-        // app-owned directories themselves before following any child paths.
-        let folders = [renderer.supportDirectoryURL, renderer.rootDirectoryURL, root.deletingLastPathComponent(), root]
-        for folder in folders {
-            let attributes = try? renderer.fileManager.attributesOfItem(atPath: folder.path)
-            guard attributes?[.type] as? FileAttributeType == .typeDirectory else { return false }
-        }
+        let attributes = try? renderer.fileManager.attributesOfItem(atPath: root.path)
+        guard attributes?[.type] as? FileAttributeType == .typeDirectory else { return false }
+        let marketplace = paths.contains(AgentPluginSourceFingerprint.claudeMarketplacePath)
         var expected = Set(paths)
         for path in paths {
             var parent = (path as NSString).deletingLastPathComponent
@@ -107,8 +125,8 @@ extension ProcessAgentPluginRunner {
             guard let type = entries.fileAttributes?[.type] as? FileAttributeType else { return false }
             // Both are outside the replacement directory. An empty plugins
             // folder is harmless if a previous installation was interrupted.
-            if path == ".DS_Store", type == .typeRegular { continue }
-            if path == "plugins", type == .typeDirectory, !expected.contains(path) { continue }
+            if marketplace, path == ".DS_Store", type == .typeRegular { continue }
+            if marketplace, path == "plugins", type == .typeDirectory, !expected.contains(path) { continue }
             guard expected.remove(path) != nil, type == (paths.contains(path) ? .typeRegular : .typeDirectory) else { return false }
         }
         return expected.isEmpty

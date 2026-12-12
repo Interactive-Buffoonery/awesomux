@@ -158,7 +158,11 @@ extension ProcessAgentPluginRunner {
         let root = renderer.renderedTreeURL(provider: .claudeCode)
         let expected = root.appending(path: "plugins/\(currentRef.pluginName)")
         let loadsInPlace = entry.readFromFolder.map { AgentPluginInstallManifest.sameFolder(expected.path, $0) } ?? false
-        if !legacy, entry.readFromFolder != nil, !loadsInPlace {
+        let listed = entries.filter { candidate in refs.contains { candidate.matches($0) } }
+        if listed.contains(where: { candidate in
+            guard let folder = candidate.readFromFolder else { return false }
+            return !AgentPluginInstallManifest.sameFolder(expected.path, folder)
+        }) {
             if status.hasUpdate {
                 report.status = .needsReview(
                     String(
@@ -171,7 +175,8 @@ extension ProcessAgentPluginRunner {
         }
         // A confirmed install also replaces our rendered tree, including when
         // an older CLI can only identify a cache or an earlier plugin name.
-        switch claudeUpdate(setup: setup) {
+        let caches = listed.compactMap { $0.readFromFolder == nil ? $0.installPath : nil }
+        switch claudeUpdate(setup: setup, cachedCopies: caches) {
         case .verified
         where !legacy && loadsInPlace && entry.enabled && !entry.projectEnabled && entry.scope == "user"
             && entry.marketplace == currentRef.marketplaceName && entries.count(where: { $0.matches(currentRef) }) == 1:
