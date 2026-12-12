@@ -4,8 +4,7 @@ import DesignSystem
 import SwiftUI
 
 /// Full reap-confirm sheet for a *non-orphan* daemon (owned or detached). Names
-/// exactly what is lost — a live pane drops to a recoverable error, a restorable
-/// session loses its reopen entry — so the kill is never a surprise. Orphans use
+/// the shell and scrollback that will be lost, even if an open pane reconnects. Orphans use
 /// the cheaper inline confirm in `SessionManagerPanel`.
 ///
 /// The "clear reopen entry / permanent close" checkbox from the mockup is
@@ -96,7 +95,7 @@ struct SessionManagerReapSheet: View {
         let process = row.activity == .busy ? " and the running process" : ""
         if isOwned {
             return
-                "This session belongs to an open pane. Ending it stops its shell\(process), and the pane will show a recoverable error. Its scrollback will be discarded."
+                "This session belongs to an open pane. Ending it stops its shell\(process) and discards its scrollback."
         }
         return
             "This session is detached but can be restored. Ending it stops the shell\(process) and discards its scrollback — relaunch will no longer bring it back."
