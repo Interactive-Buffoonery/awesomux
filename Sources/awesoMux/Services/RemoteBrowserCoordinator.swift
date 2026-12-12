@@ -15,6 +15,7 @@ final class RemoteBrowserCoordinator {
     private let token: String
     private let session: String
     private weak var settings: AppSettingsStore?
+    private let pasteboard: NSPasteboard
     private let destination: () -> String?
     private let window: () -> NSWindow?
     private let isConnected: (BridgeConnectionActor.Generation) async -> Bool
@@ -26,6 +27,7 @@ final class RemoteBrowserCoordinator {
         token: String,
         session: String,
         settings: AppSettingsStore?,
+        pasteboard: NSPasteboard = .general,
         destination: @escaping () -> String?,
         window: @escaping () -> NSWindow?,
         isConnected: @escaping (BridgeConnectionActor.Generation) async -> Bool,
@@ -34,6 +36,7 @@ final class RemoteBrowserCoordinator {
         self.token = token
         self.session = session
         self.settings = settings
+        self.pasteboard = pasteboard
         self.destination = destination
         self.window = window
         self.isConnected = isConnected
@@ -156,8 +159,8 @@ final class RemoteBrowserCoordinator {
             guard deadline > Date() else { return .expired }
             guard settings.workspaces.value.remoteBrowserEnabled else { return .disabled }
             if response == .alertThirdButtonReturn {
-                NSPasteboard.general.clearContents()
-                return NSPasteboard.general.setString(url.absoluteString, forType: .string) ? .copied : .failed
+                pasteboard.clearContents()
+                return pasteboard.setString(url.absoluteString, forType: .string) ? .copied : .failed
             }
             guard response == .OK else { return .cancelled }
             remember = choice.remember && safeToRemember
