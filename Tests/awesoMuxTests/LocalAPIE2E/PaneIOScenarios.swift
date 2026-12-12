@@ -193,6 +193,20 @@
                 "Read returns a bounded recent suffix and flags dropped scrollback"
             )
 
+            guard let view = runtime.cachedSurfaceView(for: pane.id) else { throw E2EFailure(message: "Missing shell surface") }
+            view.handleCommandFinished(exitCode: 0)
+            _ = try await call(.paste, ["--text", "true"])
+            let editing = view.shellActivitySnapshot()?.isBusy
+            _ = try await call(.key, ["--key", "enter"])
+            let submitted = view.shellActivitySnapshot()?.isBusy
+            view.handleCommandFinished(exitCode: 0)
+            let finished = view.shellActivitySnapshot()?.isBusy
+            _ = try await call(.paste, ["--text", "true\n"])
+            try check(
+                editing == false && submitted == true && finished == false && view.shellActivitySnapshot()?.isBusy == true,
+                "Headless shells stay idle while editing and become busy on Enter or multiline paste"
+            )
+
             let pinned = ["--pane", target.paneID.uuidString]
             let version = ["--target-version", target.targetVersion.uuidString]
             duringRead = { store.renamePane(sessionID: back.id, paneID: pane.id, title: "worker") }
@@ -231,6 +245,22 @@
                 stale.error == .staleTarget && stale.text == nil && runtime.cachedSurfaceView(for: pane.id)?.surface != nil,
                 "A target version changed during the native read returns stale_target"
             )
+
+            for (operation, options) in [(LocalAPIOperation.paste, ["--text", "y"]), (.key, ["--key", "backspace"])] {
+                store.applyDetectedAgentState(
+                    id: back.id, paneID: pane.id, detectedState: .needsAttention, agentKind: .claudeCode,
+                    clearsAttention: false, unreadNotificationDelta: 1
+                )
+                let refused = try await call(.key, ["--key", "escape"], target: pinned)
+                let pending = store.session(id: back.id)?.layout.pane(id: pane.id)
+                let answer = try await call(operation, options, target: pinned)
+                let answered = store.session(id: back.id)?.layout.pane(id: pane.id)
+                try check(
+                    refused.error == .permissionDenied && pending?.agentState == .needsAttention && pending?.unreadNotificationCount == 1
+                        && answer.error == nil && answered?.agentState == .thinking && answered?.unreadNotificationCount == 0,
+                    "Only accepted \(operation.rawValue) input clears a Claude prompt and unread badge"
+                )
+            }
 
             duringRead = { try access.revoke(connectionID: observer.id) }
             let revoked = try await call(.read, target: pinned, as: observer)

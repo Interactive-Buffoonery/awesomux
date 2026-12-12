@@ -783,7 +783,7 @@ final class GhosttyRuntime {
     @discardableResult
     func submitCommand(_ command: String, toPane paneID: TerminalPane.ID) -> Bool {
         guard let surface = surfaceViews[paneID], surface.hasNativeSurface else { return false }
-        let refreshShellActivity = surface.session.layout.pane(id: paneID)?.agentKind == .shell
+        let refreshShellActivity = surface.isShellPane
         guard surface.sendText(command) else { return false }
         surface.prepareShellActivityCommandSubmit(shouldRefreshShellActivity: refreshShellActivity)
         let accepted = surface.performBindingAction("text:\\r")

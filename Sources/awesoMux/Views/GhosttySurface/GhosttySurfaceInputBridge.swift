@@ -1506,13 +1506,18 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         }
     }
 
+    var isShellPane: Bool {
+        // A headless surface can still hold the restored session after a fresh shell starts.
+        sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.agentKind == .shell
+    }
+
     func shouldRefreshShellActivityForCommandSubmit(
         action: ghostty_input_action_e,
         event: NSEvent,
         text: String?
     ) -> Bool {
         action == GHOSTTY_ACTION_PRESS
-            && session.layout.pane(id: paneID)?.agentKind == .shell
+            && isShellPane
             && Self.isCommandSubmitKey(event, text: text)
     }
 
@@ -1657,7 +1662,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // of them answer a pending prompt just as typing would.
         markNeedsAttentionPromptAnswered()
 
-        let shouldRefreshShellActivity = session.layout.pane(id: paneID)?.agentKind == .shell
+        let shouldRefreshShellActivity =
+            isShellPane
             && text.contains(where: { $0 == "\n" || $0 == "\r" })
         prepareShellActivityCommandSubmit(
             shouldRefreshShellActivity: shouldRefreshShellActivity
