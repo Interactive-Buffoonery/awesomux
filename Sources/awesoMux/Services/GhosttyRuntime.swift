@@ -1656,6 +1656,11 @@ final class GhosttyRuntime {
     }
 
     func reload() {
+        // Closing an exited pane can evict its cached view. Finish those
+        // decisions before discarding the rest of the surfaces.
+        for view in Array(surfaceViews.values) {
+            view.commandBridgeEnactor.finishCleanExitWatchDrain()
+        }
         if scrollbackReadCoordinator.deferReload(operation: { [self] in reload() }) {
             discardAllSurfaces()
             return

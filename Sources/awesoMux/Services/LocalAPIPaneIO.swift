@@ -1,3 +1,4 @@
+import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import AwesoMuxLocalAPI
 import Carbon.HIToolbox
@@ -74,17 +75,19 @@ extension LocalAPIService {
         guard ContinuousClock.now < deadline else { throw LocalAPIError.timeout }
         _ = try authorization.authorize(request, matching: lease).get()
         let mounted = try paneIOSurface(request, lease: lease, store: store, runtime: runtime, requiresBridge: true)
-        if let version = request.targetVersion, version != mounted.target.targetVersion {
-            throw LocalAPIError.staleTarget
-        }
         let view = mounted.view
-        let sessionID = view.pane.terminalSessionID
+        let sessionID = mounted.terminalSessionID
         guard view.commandBridgeSessionID == sessionID else { throw LocalAPIError.commandBridgeRequired }
-        await view.commandBridgeEnactor.waitForDaemonAttach()
+        let attachTargetChange = await view.commandBridgeEnactor.waitForDaemonAttach()
         try Task.checkCancellation()
         guard ContinuousClock.now < deadline else { throw LocalAPIError.timeout }
         _ = try authorization.authorize(request, matching: lease).get()
-        let target = try mounted.revalidate(request, scope: lease.statusScope, store: store, runtime: runtime)
+        // The request version was checked before surface creation. Only the Control
+        // watch that started this surface may follow its exact startup transition.
+        let startupTarget =
+            mounted.startedSurface && attachTargetChange?.before.targetVersion == mounted.target.targetVersion
+            ? attachTargetChange?.after : nil
+        let target = try mounted.revalidate(request, scope: lease.statusScope, store: store, runtime: runtime, matching: startupTarget)
         guard runtime.isCommandBridgeEnabled else { throw LocalAPIError.commandBridgeRequired }
         guard view.commandBridgeSessionID == sessionID, !view.commandBridgeErrorLatched else { throw LocalAPIError.staleTarget }
         guard let daemon = view.commandBridgeEnactor.respawnLedger.lastIncarnation else { throw LocalAPIError.unavailable }
@@ -99,7 +102,7 @@ extension LocalAPIService {
             setRelayActive: { [weak view] active in view?.commandBridgeEnactor.setLocalAPIWatch(watchID, active: active) }
         ) { [weak store, weak runtime] in
             guard let store, let runtime else { throw LocalAPIError.appUnavailable }
-            _ = try mounted.revalidate(request, scope: lease.statusScope, store: store, runtime: runtime)
+            _ = try mounted.revalidate(request, scope: lease.statusScope, store: store, runtime: runtime, matching: target)
             guard runtime.isCommandBridgeEnabled, view.commandBridgeSessionID == sessionID,
                 !view.commandBridgeErrorLatched, view.commandBridgeEnactor.respawnLedger.lastIncarnation == daemon
             else { throw LocalAPIError.staleTarget }
@@ -112,11 +115,18 @@ extension LocalAPIService {
         let view: GhosttySurfaceNSView
         let surface: ghostty_surface_t
         let incarnation: UInt64?
+        let terminalSessionID: TerminalSessionID
+        let startedSurface: Bool
 
         func revalidate(
-            _ request: LocalAPIRequest, scope: LocalAPITargetScope, store: SessionStore, runtime: GhosttyRuntime
+            _ request: LocalAPIRequest, scope: LocalAPITargetScope, store: SessionStore, runtime: GhosttyRuntime,
+            matching expected: LocalAPIPane? = nil
         ) throws -> LocalAPIPane {
-            guard let (_, _, current) = try? store.resolveLocalAPIPane(request, scope: scope, matching: target),
+            let expected = expected ?? target
+            guard expected.paneID == target.paneID, expected.workspaceID == target.workspaceID,
+                let (_, pane, current) = try? store.resolveLocalAPIPane(request, scope: scope, matching: expected),
+                pane.terminalSessionID == terminalSessionID, view.pane.terminalSessionID == terminalSessionID,
+                pane.executionPlan == .local, view.pane.executionPlan == .local,
                 runtime.cachedSurfaceView(for: target.paneID) === view, view.surface == surface,
                 view.lifecycleState.mouseSurfaceIncarnationID == incarnation
             else { throw LocalAPIError.staleTarget }
@@ -135,7 +145,8 @@ extension LocalAPIService {
 
         var target = resolved
         var surfaceView = runtime.cachedSurfaceView(for: pane.id)
-        if surfaceView?.surface == nil {
+        let startedSurface = surfaceView?.surface == nil
+        if startedSurface {
             guard lease.level == .control, runtime.isReady else { throw LocalAPIError.unavailable }
             if requiresBridge, AmxBackend.bundledExecutableURL() == nil { throw LocalAPIError.unavailable }
             let integrations = runtime.agentIntegrations
@@ -160,7 +171,10 @@ extension LocalAPIService {
             throw LocalAPIError.staleTarget
         }
         guard !Task.isCancelled else { throw LocalAPIError.cancelled }
-        return PaneIOSurface(target: target, view: view, surface: surface, incarnation: view.lifecycleState.mouseSurfaceIncarnationID)
+        return PaneIOSurface(
+            target: target, view: view, surface: surface, incarnation: view.lifecycleState.mouseSurfaceIncarnationID,
+            terminalSessionID: pane.terminalSessionID, startedSurface: startedSurface
+        )
     }
 
     private static func terminalKeyEvent(_ name: String) throws -> ghostty_input_key_s {

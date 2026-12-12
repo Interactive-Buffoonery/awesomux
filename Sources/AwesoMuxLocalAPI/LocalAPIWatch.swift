@@ -114,7 +114,7 @@ struct LocalAPIWatchRelay {
             let writeDeadline = ContinuousClock.now.advanced(by: .seconds(1))
             do {
                 try send(encoder.encode(frame), deadline.map { min($0, writeDeadline) } ?? writeDeadline)
-            } catch LocalAPIError.timeout {
+            } catch LocalAPIError.timeout where deadline.map({ writeDeadline < $0 }) ?? true {
                 throw LocalAPIError.slowConsumer
             }
         }
