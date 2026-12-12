@@ -9,7 +9,6 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
   `amx` automation: [amx-automation](docs/amx-automation.md). Agent hooks and
   `AWESOMUX_*` env: [agent-runtime-side-channel](docs/agent-runtime-side-channel.md).
 - Client contracts: [local-agent-api](docs/local-agent-api.md),
-  [companion-pairing-protocol](docs/companion-pairing-protocol.md),
   [plan-annotations](docs/plan-annotations.md).
 - [ci](docs/ci.md), [releasing](docs/releasing.md), [toolchain](docs/toolchain.md),
   [testing](docs/testing.md) (test naming, folders, serialization).
@@ -38,6 +37,8 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
 - Narrow changes, no shims for nonexistent paths. Format only changed Swift
   files: `./script/format.sh path/to/File.swift`.
+- Update the [field guide](docs/guide.md) in the same PR as a new feature or
+  changed instructions. See [contributing](CONTRIBUTING.md#field-guide).
 - UI copy: literal-as-key `String(localized: "Text")`; counts via `LocalizedPluralStrings`.
 - Comments explain non-obvious reasons. Conventional Commits, imperative
   lowercase, no period, ≤72 chars.

@@ -436,12 +436,8 @@ public final class SessionStore {
     /// Runtime-only; arrival order is not persisted (a relaunch rebuilds it in
     /// group order from the two attention reasons `SessionRestoreReducer` keeps).
     @ObservationIgnored var localAPITargets: [UUID: LocalAPITargetRecord] = [:]
-    @ObservationIgnored public var reconcileCompanionAwayState: () -> Void = {}
-    @ObservationIgnored public var companionAlertIsSuppressed: (UUID) -> Bool = { _ in false }
     @ObservationIgnored var localAPITracking = false
     @ObservationIgnored var localAPIInstanceID: UUID?
-    public internal(set) var whileAwaySummary: LocalAPIWhileAwaySummary?
-    @ObservationIgnored var pendingWhileAwaySummary: LocalAPIWhileAwaySummary?
     @ObservationIgnored var localAPIAttentionJournal: LocalAPIAttentionJournal?
     @ObservationIgnored var localAPIActiveAttention: [UUID: LocalAPIActiveAttention] = [:]
 
@@ -620,6 +616,7 @@ public final class SessionStore {
 
     /// Advances even if successive selection changes coalesce into one view update.
     @ObservationIgnored public private(set) var selectionRevision: UInt64 = 0
+    @ObservationIgnored package var localAPISelectionRevision: UInt64?
 
     // Same-value writes must keep notifying observers: clicking the already-
     // selected sidebar tile re-assigns the same ID, and that publication re-runs
@@ -1208,7 +1205,8 @@ public final class SessionStore {
         workingDirectory: String? = nil,
         agentKind: AgentKind = .shell,
         groupName: String = "awesoMux",
-        executionPlan: PaneExecutionPlan? = nil
+        executionPlan: PaneExecutionPlan? = nil,
+        select: Bool = true
     ) -> TerminalSession.ID {
         let sessionID = WorkspaceTreeReducer.addSession(
             to: &_groups,
@@ -1222,7 +1220,7 @@ public final class SessionStore {
         commit(
             WorkspaceMutationEffect(
                 needsFullRebuild: true,
-                selection: .set(sessionID)
+                selection: select ? .set(sessionID) : .unchanged
             )
         )
         return sessionID

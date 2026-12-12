@@ -76,7 +76,20 @@ function hasTemplatePlaceholder(body) {
   });
 }
 
-export function validatePullRequest({ body = "", files = [] }) {
+function checkGuide(title, files, notes, errors) {
+  if (files.includes("docs/guide.md")) return;
+  if (/^\s*feat(?:ure)?(?:\([^)]+\))?!?:/i.test(title)) {
+    errors.push("Update `docs/guide.md` in this feature PR. Describe how to use the feature.");
+    return;
+  }
+  const product = files.some((file) => /^(?:Sources\/|Resources\/|native\/|script\/awesomux-pane$)/.test(file));
+  const text = notes.join("\n").replace(/<!--[\s\S]*?-->/g, "").replace(/[*_`]/g, "");
+  if (product && !/^[ \t]*(?:-[ \t]*)?Docs:[ \t]+No change because[ \t]+.*\p{L}/imu.test(text)) {
+    errors.push("Update `docs/guide.md` or explain why the guide still applies under Notes with `Docs: No change because …`.");
+  }
+}
+
+export function validatePullRequest({ title, body = "", files = [] }) {
   const bodyWithoutManagedFooters = body.replace(codesmithFooterPattern, "");
   const sections = parseSections(bodyWithoutManagedFooters);
   const docsOnly = isDocsOnly(files);
@@ -100,6 +113,7 @@ export function validatePullRequest({ body = "", files = [] }) {
   if (notes && !hasModels(notes.join("\n"))) {
     errors.push("List the models used after `Models:` under `Notes`, or write None.");
   }
+  if (title) checkGuide(title, files, notes ?? [], errors);
 
   return { valid: errors.length === 0, docsOnly, errors };
 }
@@ -109,18 +123,12 @@ export function formatFailure(errors) {
   return `${marker}\n## PR description needs attention\n\n${items}\n\nEdit the PR description and this check will run again.`;
 }
 
-function readJsonEnv(name, fallback) {
-  try {
-    return JSON.parse(process.env[name] || JSON.stringify(fallback));
-  } catch {
-    return fallback;
-  }
-}
-
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!process.env.PR_TITLE) throw new Error("Missing pull request title");
   const result = validatePullRequest({
+    title: process.env.PR_TITLE,
     body: process.env.PR_BODY || "",
-    files: readJsonEnv("PR_FILES_JSON", []),
+    files: JSON.parse(process.env.PR_FILES_JSON),
   });
   const output = process.env.GITHUB_OUTPUT;
   if (output) {

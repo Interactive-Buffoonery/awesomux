@@ -1,8 +1,12 @@
-# Read-only awesoMux access from Dot
+# ChatGPT Dot on Mac
 
-The `awesomux-read-only` local skill lets a task on a connected Mac invoke the
-bundled helper for authorized agent status and explicitly shared session context.
-It does not send terminal input.
+In our December 2026 test, Dot ran `awesomux-agent list` on the connected Mac,
+but macOS denied access to the local socket (`socket_access_denied`). The same
+command listed panes from T3 Code on that Mac. Changing the agent’s awesoMux
+permissions won’t resolve a socket denial.
+
+The steps below describe the local skill experiment. The skill can teach a
+task how to call the helper. It cannot grant access to the socket.
 
 ## Requirements
 
@@ -14,7 +18,7 @@ It does not send terminal input.
 - A running awesoMux build with its own reviewed connection and grants.
 - A local Work or Codex task that can discover the skill and execute the exact
   bundled helper. Dot's cloud computer has a separate filesystem and cannot
-  access the Mac's Keychain or socket.
+  access the Mac's token files or socket.
 
 OpenAI documents these requirements in [Connect computers and apps](https://learn.chatgpt.com/docs/dots/computers-and-apps)
 and [Tasks and memory](https://learn.chatgpt.com/docs/dots/tasks-and-memory).
@@ -23,8 +27,7 @@ phone-triggered local task using the compatibility link described below.
 
 ## Prepare the local skill
 
-Development builds bundle the source skill at the path below. Release (production
-profile) builds omit it until outside app access is released.
+Only development builds bundle the optional skill. Its location is
 
 ```text
 awesoMux.app/Contents/Resources/AgentIntegrations/openai/skills/awesomux-read-only/
@@ -40,7 +43,7 @@ python3 -B script/package-dot-skill.py .build/dot-skill/awesomux-read-only.zip
 
 The packaging command refuses existing output files. Choose a new filename for
 another build. The ZIP contains one skill folder and its helper reference; no
-Mac-specific helper path, connection handle, or credential is included.
+Mac-specific helper path, agent name, or credential is included.
 
 For a local Codex task, extract that folder into `~/.agents/skills/` only after
 reviewing its contents. Do not overwrite an existing installation without
@@ -74,31 +77,14 @@ Run the intended awesoMux build. Local repository builds use their development
 profile; installed/release builds use production. Never substitute one profile
 for another. In **Settings → Agents → Outside app access**:
 
-1. Add a dedicated connection and review its status scope.
-2. Enable global access.
+1. Add a dedicated agent with **Observe** and choose one workspace or all workspaces.
+2. Enable **Allow outside apps**.
 3. Use **Copy Setup Command** to obtain the reviewed helper path, profile, and
-   connection UUID. Provide this nonsecret setup data to the local task.
-4. Select one agent and choose **Share Session Details…** for that connection.
-   Leave terminal history off unless it is specifically needed and reviewed.
+   agent name. Provide these setup values to the local task.
 
-Credentials remain in the standard Mac Keychain. Ad-hoc development builds can
-trigger a Keychain trust prompt; inspect the exact helper path before allowing
-it. Registering the connection or installing the skill does not establish Dot's
-computer permission. Both sets of controls are required.
-
-### Restricted execution and Keychain access
-
-The tested restricted task returned `credential_unavailable`; the same exact
-helper succeeded through the host's normal reviewed execution escalation,
-without changing credentials or grants. This error does not distinguish a
-missing credential from one inaccessible to the current execution environment.
-
-If execution is restricted, use the host's supported approval flow for the
-exact helper path, profile, connection, and read operation. Continue only if
-that request is approved. If the host has no such flow or approval is denied,
-report the limitation. Do not extract credentials, weaken the sandbox globally,
-change grants, or silently switch profiles. If the reviewed execution still
-fails, inspect the connection and any Keychain trust prompt for that helper.
+The helper reads its `0600` token file under the profile's Application Support
+folder. Dot also needs its own computer permission. If execution is restricted,
+use the host's approval flow for the configured helper and read operation.
 
 Revocation cannot recall information already returned to the assistant service.
 The connected-computer permission can be broader than awesoMux's helper grants.

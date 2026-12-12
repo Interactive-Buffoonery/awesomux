@@ -236,20 +236,29 @@ struct TerminalPaneLayoutView: View {
                         }
                     }
 
-                    CompanionTerminalDrivingBanner(
-                        paneDescriptor: TerminalAccessibilityAnnouncer.paneDescriptor(for: pane.id, in: session) ?? pane.title,
-                        paneID: pane.id,
-                        sessionName: pane.localTerminalSessionName)
-
-                    if runtime.restartedSessionNotices[pane.id] != nil {
-                        HStack(spacing: 8) {
-                            Text(
+                    if let notice = runtime.restartedSessionNotices[pane.id] {
+                        let message =
+                            switch notice.kind {
+                            case .freshShell:
                                 String(
                                     localized: "This saved pane started a fresh shell instead of reconnecting to its previous session.",
                                     comment: "Nonblocking notice when an established pane starts a newly created persistent shell"
                                 )
-                            )
-                            .fixedSize(horizontal: false, vertical: true)
+                            case .unmanaged where pane.executionPlan.remoteOwnedExecution != nil:
+                                String(
+                                    localized:
+                                        "This pane uses an older connection. Close and reopen the pane to block direct amx automation on this Mac. The remote session will keep running.",
+                                    comment: "Notice for an older local connection to a persistent remote shell"
+                                )
+                            case .unmanaged:
+                                String(
+                                    localized:
+                                        "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation.",
+                                    comment: "Notice explaining how to replace an unmanaged command bridge session"
+                                )
+                            }
+                        HStack(spacing: 8) {
+                            Text(message).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                             Button(String(localized: "Dismiss", comment: "Dismiss a persistent-session restart notice")) {
                                 sessionStore.setActivePane(id: pane.id, in: session.id)

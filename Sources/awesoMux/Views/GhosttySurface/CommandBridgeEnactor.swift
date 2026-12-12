@@ -1,6 +1,7 @@
 import AppKit
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
+import AwesoMuxLocalAPI
 import OSLog
 import UnicodeHygiene
 
@@ -68,7 +69,69 @@ final class CommandBridgeEnactor {
     var statusChannel: AmxStatusChannel?
     /// kqueue watcher feeding `handleStatusEvents`. Stopped (and niled) on
     /// surface disposal and on a session re-point.
-    var statusWatcher: AmxStatusFileWatcher?
+    var statusWatcher: AmxStatusFileWatcher? {
+        didSet {
+            if oldValue !== statusWatcher { finishDaemonAttachWaits() }
+        }
+    }
+    typealias AttachTargetChange = (before: LocalAPIPane, after: LocalAPIPane)
+    private var daemonAttachWaiters: [UUID: AsyncStream<AttachTargetChange>.Continuation] = [:]
+    private var localAPIWatches: Set<UUID> = []
+    private var cleanExitWatchDrain: DispatchWorkItem?
+
+    /// The attach status is published after the ordinary surface joins zmx.
+    func waitForDaemonAttach() async -> AttachTargetChange? {
+        guard !errorLatched, respawnLedger.lastIncarnation == nil, statusWatcher?.isArmed == true else { return nil }
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<AttachTargetChange>.makeStream()
+        daemonAttachWaiters[id] = continuation
+        defer { daemonAttachWaiters[id] = nil }
+        var iterator = stream.makeAsyncIterator()
+        return await iterator.next()
+    }
+
+    private func finishDaemonAttachWaits(targetChange: AttachTargetChange? = nil) {
+        for waiter in daemonAttachWaiters.values {
+            if let targetChange { waiter.yield(targetChange) }
+            waiter.finish()
+        }
+        daemonAttachWaiters.removeAll()
+    }
+
+    private func localAPIPane() -> LocalAPIPane? {
+        guard let pane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID) else { return nil }
+        return try? sessionStore.localAPIPane(pane, workspaceID: hostSessionID)
+    }
+
+    func setLocalAPIWatch(_ id: UUID, active: Bool) {
+        if active {
+            localAPIWatches.insert(id)
+        } else if localAPIWatches.remove(id) != nil, localAPIWatches.isEmpty {
+            finishCleanExitWatchDrain()
+        }
+    }
+
+    func finishCleanExitWatchDrain() {
+        guard let drain = cleanExitWatchDrain else { return }
+        cleanExitWatchDrain = nil
+        drain.cancel()
+        guard let sessionID, let pane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
+            pane.terminalSessionID == sessionID, pane.executionPlan == .local
+        else {
+            exitProbeInFlight = false
+            return
+        }
+        completeExitSupervision(sessionID: sessionID, exitCode: nil, statusFeedWasArmed: true)
+    }
+
+    private func cancelCleanExitWatchDrain() {
+        localAPIWatches.removeAll()
+        guard let drain = cleanExitWatchDrain else { return }
+        cleanExitWatchDrain = nil
+        drain.cancel()
+        exitProbeInFlight = false
+    }
+
     /// True after the host view has been evicted from `GhosttyRuntime.surfaceViews`
     /// as the stale half of an in-place command-bridge heal. Late libghostty close
     /// callbacks can still target the retained userdata for the old native surface;
@@ -341,6 +404,7 @@ final class CommandBridgeEnactor {
     /// layout pass.
     private func latchErrorDeferringChrome(clearBackendMetadata: Bool = true) {
         errorLatched = true
+        finishDaemonAttachWaits()
         DispatchQueue.main.async { [weak self] in
             self?.markError(clearBackendMetadata: clearBackendMetadata)
         }
@@ -445,6 +509,7 @@ final class CommandBridgeEnactor {
     }
 
     func clearStateForLocalShellFallback() {
+        cancelCleanExitWatchDrain()
         runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)
         let recoverySessionID = recoveryRecord?.terminalSessionID
             ?? sessionID
@@ -669,6 +734,9 @@ final class CommandBridgeEnactor {
                     metadata: host.pane.executionPlan.remoteOwnedExecution == nil
                         ? AmxBackend.establishedSessionMetadata : .amxRemoteCarrier
                 )
+                if !created {
+                    checkRetainedDaemonMode(sessionID: sessionID, pid: daemonPid, createdAt: daemonCreatedAt)
+                }
                 if host.pane.executionPlan.remoteOwnedExecution != nil {
                     // A new carrier can rejoin an unchanged remote shell. Its
                     // creation proves neither a fresh shell nor successful SSH.
@@ -684,6 +752,8 @@ final class CommandBridgeEnactor {
                 let didPresentRestart =
                     outcome == .fresh
                     || (created && outcome == .firstAttach && recoveryRecord?.hadEstablishedSessionAtFirstAttach == true)
+                // Record the exact target transition caused by clearing restored agent chrome.
+                let targetBeforeReset = created && outcome == .firstAttach && !daemonAttachWaiters.isEmpty ? localAPIPane() : nil
                 if didPresentRestart {
                     GhosttySurfaceNSView.terminalDiagnosticsLogger.notice(
                         "persistent-session recreated pane=\(self.paneID.uuidString, privacy: .public) outcome=\(String(describing: outcome), privacy: .public) created=\(created, privacy: .public) saved=\(self.recoveryRecord?.hadEstablishedSessionAtFirstAttach == true, privacy: .public)"
@@ -712,6 +782,8 @@ final class CommandBridgeEnactor {
                 if outcome != .reconnect {
                     scheduleBudgetRefill()
                 }
+                let targetChange = targetBeforeReset.flatMap { before in localAPIPane().map { (before, $0) } }
+                finishDaemonAttachWaits(targetChange: targetChange)
 
                 // Confirm a pending manual remote reconnect (INT-697). The
                 // `attached` event is the same recovery signal the heal path
@@ -830,6 +902,22 @@ final class CommandBridgeEnactor {
         )
     }
 
+    private func checkRetainedDaemonMode(sessionID: TerminalSessionID, pid: Int, createdAt: Int) {
+        guard let pid = pid_t(exactly: pid), pid > 0, let statusChannel else { return }
+        let paneID = paneID
+        let socketPath = AmxBackend.sessionSocketDirectory() + "/" + sessionID.rawValue
+        Task { [weak self] in
+            let managed = await Task.detached(priority: .utility) {
+                try? LocalAmxConnection.managedMode(socketPath: socketPath, pid: pid, createdAt: createdAt)
+            }.value
+            guard managed == false, let self, self.statusChannel == statusChannel,
+                self.sessionID == sessionID, self.paneID == paneID, !self.errorLatched,
+                self.statusWatcher != nil
+            else { return }
+            self.runtime.restartedSessionNotices[paneID] = .init(kind: .unmanaged)
+        }
+    }
+
     /// Hook fired when an `attached` event reports a daemon incarnation distinct
     /// from the last one seen — i.e. the session was respawned, not reconnected.
     ///
@@ -843,7 +931,7 @@ final class CommandBridgeEnactor {
         }
         sessionStore.resetPaneAgentChromeToShell(sessionID: hostSessionID, paneID: paneID)
         guard presentRestartNotice else { return }
-        runtime.restartedSessionNotices[paneID] = UUID()
+        runtime.restartedSessionNotices[paneID] = .init(kind: .freshShell)
         let session = sessionStore.session(id: hostSessionID)
         announceSessionRespawnedFresh(
             session?.title ?? host.pane.title,
@@ -912,6 +1000,21 @@ final class CommandBridgeEnactor {
             statusWatcher?.drainPendingEvents()
         }
 
+        if statusFeedWasArmed, latestSessionEndReason == .shellExit, latestSessionEndCode == 0,
+            host.pane.executionPlan == .local, !localAPIWatches.isEmpty
+        {
+            // zmx sends SessionEnd to both attaches. Keep the surface alive
+            // briefly so the watch can commit its remaining frames with the
+            // normal grant and target checks before we remove the pane.
+            let drain = DispatchWorkItem { [weak self] in self?.finishCleanExitWatchDrain() }
+            cleanExitWatchDrain = drain
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(1), execute: drain)
+            return
+        }
+        completeExitSupervision(sessionID: sessionID, exitCode: exitCode, statusFeedWasArmed: statusFeedWasArmed)
+    }
+
+    private func completeExitSupervision(sessionID: TerminalSessionID, exitCode: Int16?, statusFeedWasArmed: Bool) {
         // This is deliberately a superset of the remote-owned failure branch:
         // existing-only rejection and clean exit discard the temporary capture.
         let capturesRemoteOutput = host.pane.executionPlan.remoteOwnedExecution != nil
@@ -1176,6 +1279,8 @@ final class CommandBridgeEnactor {
     /// the surface as the FRONT HALF of a respawn and then reads the channel +
     /// reason to make the policy decision.
     func notifyNativeSurfaceDisposed() {
+        cancelCleanExitWatchDrain()
+        finishDaemonAttachWaits()
         statusWatcher?.stop()
         budgetRefillWorkItem?.cancel()
         budgetRefillWorkItem = nil
@@ -1186,6 +1291,7 @@ final class CommandBridgeEnactor {
     /// drop the channel, reason, and recovery record so a stale session-end can't
     /// drive the new session's exit decision.
     func handleSessionRepoint() {
+        cancelCleanExitWatchDrain()
         runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)
         let oldRecoverySessionID = recoveryRecord?.terminalSessionID
             ?? sessionID
@@ -1238,6 +1344,8 @@ final class CommandBridgeEnactor {
     }
 
     func markError(clearBackendMetadata: Bool = true, diagnosticText: String? = nil) {
+        cancelCleanExitWatchDrain()
+        finishDaemonAttachWaits()
         runtime.clearSessionRestartNotice(for: paneID)
         exitResolutionPending = false
         exitProbeInFlight = false
