@@ -72,7 +72,6 @@ enum AgentHookPermission {
         struct Hook: Encodable {
             struct Decision: Encodable {
                 let behavior: LocalPermissionChoice
-                let message: String?
             }
             var hookEventName = "PermissionRequest"
             let decision: Decision
@@ -80,11 +79,10 @@ enum AgentHookPermission {
         let hookSpecificOutput: Hook
     }
 
-    /// Encoded, never interpolated: a device-written note must stay a string value.
     private static func outputDecision(
-        _ choice: LocalPermissionChoice, note: String?, output: (String) -> Bool
+        _ choice: LocalPermissionChoice, output: (String) -> Bool
     ) -> Bool {
-        let reply = Reply(hookSpecificOutput: .init(decision: .init(behavior: choice, message: choice == .deny ? note : nil)))
+        let reply = Reply(hookSpecificOutput: .init(decision: .init(behavior: choice)))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard let data = try? encoder.encode(reply), let text = String(data: data, encoding: .utf8) else { return false }
@@ -102,7 +100,7 @@ enum AgentHookPermission {
         guard outcome.identity == request.identity else { return false }
         if outcome.state == .delivering, let choice = outcome.choice {
             guard monotonicNow() < deadline, wallNow() < request.expiresAt else { return true }
-            if outputDecision(choice, note: outcome.note, output: output) { acknowledge() }
+            if outputDecision(choice, output: output) { acknowledge() }
         }
         return true
     }

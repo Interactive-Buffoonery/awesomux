@@ -1,6 +1,6 @@
 import Foundation
 
-enum AppRuntimeProfile: Equatable, Sendable {
+public enum AppRuntimeProfile: Equatable, Sendable {
     case production
     case development(worktreeID: String?)
     /// A test process. It carries no bundle identity of its own, so it used to
@@ -21,12 +21,12 @@ enum AppRuntimeProfile: Equatable, Sendable {
     // base ids (and optional worktree suffix) into the staged Info.plist. The
     // `.test` case deliberately has no counterpart there: nothing stamps a
     // bundle for a test process, which is exactly why it needs its own case.
-    static let productionBundleIdentifier = "com.interactivebuffoonery.awesomux"
-    static let developmentBundleIdentifier = "com.interactivebuffoonery.awesomux.dev"
+    public static let productionBundleIdentifier = "com.interactivebuffoonery.awesomux"
+    public static let developmentBundleIdentifier = "com.interactivebuffoonery.awesomux.dev"
 
     // The bundle id can't change mid-process; resolve once so future callers
     // can't accidentally put a Bundle lookup on a hot path.
-    static let current = resolve(
+    public static let current = resolve(
         bundleIdentifier: Bundle.main.bundleIdentifier,
         // XCTest links into the test bundle and never into the app, which makes
         // it the only signal that survives both harnesses. SwiftPM runs
@@ -37,7 +37,7 @@ enum AppRuntimeProfile: Equatable, Sendable {
         isTestRunner: NSClassFromString("XCTestCase") != nil
     )
 
-    static func resolve(
+    public static func resolve(
         bundleIdentifier: String?,
         isTestRunner: Bool = false
     ) -> AppRuntimeProfile {
@@ -67,7 +67,20 @@ enum AppRuntimeProfile: Equatable, Sendable {
         return .development(worktreeID: nil)
     }
 
-    var supportDirectoryName: String {
+    public init?(localAPIProfile: String) {
+        switch localAPIProfile {
+        case "production": self = .production
+        case "development": self = .development(worktreeID: nil)
+        default:
+            let prefix = "development:"
+            guard localAPIProfile.hasPrefix(prefix) else { return nil }
+            let worktreeID = String(localAPIProfile.dropFirst(prefix.count))
+            guard Self.isValidWorktreeID(worktreeID) else { return nil }
+            self = .development(worktreeID: worktreeID)
+        }
+    }
+
+    public var supportDirectoryName: String {
         switch self {
         case .production: "awesoMux"
         case .development(nil): "awesoMux-dev"
@@ -76,7 +89,7 @@ enum AppRuntimeProfile: Equatable, Sendable {
         }
     }
 
-    var configDirectoryName: String {
+    public var configDirectoryName: String {
         switch self {
         case .production: "awesomux"
         case .development(nil): "awesomux-dev"
@@ -85,7 +98,7 @@ enum AppRuntimeProfile: Equatable, Sendable {
         }
     }
 
-    var amxSocketDirectoryName: String {
+    public var amxSocketDirectoryName: String {
         switch self {
         case .production: "amx"
         case .development(nil): "amx-dev"
@@ -94,7 +107,7 @@ enum AppRuntimeProfile: Equatable, Sendable {
         }
     }
 
-    var environmentValue: String {
+    public var environmentValue: String {
         switch self {
         case .production:
             "production"
@@ -110,7 +123,7 @@ enum AppRuntimeProfile: Equatable, Sendable {
     /// ssh ControlMaster socket dir name under `~/.awesomux/`. Profile-split so
     /// a dev build never multiplexes over (or tears down forwards on) the
     /// installed app's masters.
-    var sshControlDirectoryName: String {
+    public var sshControlDirectoryName: String {
         switch self {
         case .production: "ssh"
         case .development: "ssh-dev"
@@ -121,28 +134,29 @@ enum AppRuntimeProfile: Equatable, Sendable {
         }
     }
 
-    var supportDirectoryURL: URL {
+    public var supportDirectoryURL: URL {
         let applicationSupportDirectory = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return supportDirectoryURL(applicationSupportDirectory: applicationSupportDirectory)
     }
 
-    func supportDirectoryURL(applicationSupportDirectory: URL) -> URL {
+    public func supportDirectoryURL(applicationSupportDirectory: URL) -> URL {
         applicationSupportDirectory.appending(path: supportDirectoryName, directoryHint: .isDirectory)
     }
 
-    var amxSocketDirectoryPath: String {
+    public var amxSocketDirectoryPath: String {
         amxSocketDirectoryPath(temporaryDirectory: NSTemporaryDirectory())
     }
 
-    func amxSocketDirectoryPath(temporaryDirectory: String) -> String {
+    public func amxSocketDirectoryPath(temporaryDirectory: String) -> String {
         (temporaryDirectory as NSString).appendingPathComponent(amxSocketDirectoryName)
     }
 
     private static func isValidWorktreeID(_ value: String) -> Bool {
-        value.utf8.count == 12 && value.utf8.allSatisfy { byte in
-            (48 ... 57).contains(byte) || (97 ... 102).contains(byte)
-        }
+        value.utf8.count == 12
+            && value.utf8.allSatisfy { byte in
+                (48...57).contains(byte) || (97...102).contains(byte)
+            }
     }
 
     /// Six bytes, where `socketNamespace(worktreeID:)` is always exactly seven.

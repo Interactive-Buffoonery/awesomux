@@ -1,0 +1,154 @@
+import AwesoMuxLocalAPI
+import Foundation
+import UnicodeHygiene
+
+public extension SessionStore {
+    func localAPILayoutResponse(
+        _ request: LocalAPIRequest,
+        instance: UUID,
+        lease: LocalAPIAuthorizationLease,
+        didSplit: (UUID, UUID) -> Void = { _, _ in },
+        didClose: (UUID, TerminalSession?) -> Void = { _, _ in }
+    ) -> LocalAPIResponse {
+        do {
+            guard let operation = LocalAPIOperation(rawValue: request.operation), operation.isLayout else {
+                throw LocalAPIError.unsupportedOperation
+            }
+            guard !Task.isCancelled else { throw LocalAPIError.cancelled }
+            guard lease.allows(operation: operation) else { throw LocalAPIError.permissionDenied }
+            let previousSelectionRevision = selectionRevision
+            bindLocalAPIInstance(instance)
+            var panes: [LocalAPIPane]?
+            var pane: LocalAPIPane?
+            if operation == .create {
+                try validateLocalAPIName(request.name)
+                let workspaceID = addSession(workingDirectory: "~", executionPlan: .local, select: false)
+                guard let paneID = session(id: workspaceID)?.activePaneID else { throw LocalAPIError.staleTarget }
+                pane = try nameLocalAPIPane(paneID, workspaceID: workspaceID, name: request.name)
+            } else {
+                if operation == .list {
+                    panes = try localAPIWorkspaces(lease.statusScope).flatMap { workspace in
+                        try workspace.panes.map { try localAPIPane($0, workspaceID: workspace.id) }
+                    }
+                } else {
+                    let (workspace, anchor, target) = try resolveLocalAPIPane(request, scope: lease.statusScope)
+                    pane = try mutateLocalAPIPane(
+                        target, in: workspace, anchor: anchor,
+                        operation: operation, request: request, didSplit: didSplit, didClose: didClose
+                    )
+                }
+            }
+            if selectionRevision != previousSelectionRevision {
+                localAPISelectionRevision = selectionRevision
+            }
+            return LocalAPIResponse(
+                requestID: request.requestID, profile: request.profile, appInstanceID: instance,
+                capturedAt: Date(), panes: panes, pane: pane
+            )
+        } catch {
+            return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
+        }
+    }
+
+    func resolveLocalAPIPane(
+        _ request: LocalAPIRequest, scope: LocalAPITargetScope, matching expectedTarget: LocalAPIPane? = nil
+    ) throws -> (TerminalSession, TerminalPane, LocalAPIPane) {
+        let nameKey = request.targetName.map(Self.localAPINameKey)
+        let matches = localAPIWorkspaces(scope).flatMap { workspace in
+            workspace.panes.filter { pane in
+                if let paneID = request.paneID { return pane.id == paneID }
+                return pane.isTitleUserEdited && Self.localAPINameKey(pane.title) == nameKey
+            }.map { (workspace, $0) }
+        }
+        guard let (workspace, pane) = matches.first else { throw LocalAPIError.notFound }
+        guard matches.count == 1 else { throw LocalAPIError.ambiguous }
+        let target = try localAPIPane(pane, workspaceID: workspace.id)
+        if let expectedTarget,
+            target.paneID != expectedTarget.paneID || target.workspaceID != expectedTarget.workspaceID
+        {
+            throw LocalAPIError.staleTarget
+        }
+        // A Control read can intentionally replace restored shell metadata on creation.
+        if let version = expectedTarget?.targetVersion ?? request.targetVersion, version != target.targetVersion {
+            throw LocalAPIError.staleTarget
+        }
+        return (workspace, pane, target)
+    }
+
+    private func localAPIWorkspaces(_ scope: LocalAPITargetScope) -> [TerminalSession] {
+        groups.flatMap(\.sessions).filter { scope.allows(workspaceID: $0.id) }
+    }
+
+    private func mutateLocalAPIPane(
+        _ target: LocalAPIPane,
+        in workspace: TerminalSession,
+        anchor: TerminalPane,
+        operation: LocalAPIOperation,
+        request: LocalAPIRequest,
+        didSplit: (UUID, UUID) -> Void,
+        didClose: (UUID, TerminalSession?) -> Void
+    ) throws -> LocalAPIPane {
+        let workspaceID = target.workspaceID
+        let paneID = target.paneID
+        switch operation {
+        case .split:
+            guard let direction = request.direction, let edge = PaneMoveEdge(rawValue: direction) else {
+                throw LocalAPIError.invalidRequest
+            }
+            // A remote-owned plan points to a particular daemon. Inheriting it would attach twice.
+            guard anchor.executionPlan.remoteOwnedExecution == nil else { throw LocalAPIError.unsupportedTarget }
+            try validateLocalAPIName(request.name, in: workspace)
+            guard let newID = splitPane(on: edge, relativeTo: paneID, in: workspaceID, preserveFocus: true) else {
+                throw LocalAPIError.staleTarget
+            }
+            didSplit(newID, paneID)
+            return try nameLocalAPIPane(newID, workspaceID: workspaceID, name: request.name)
+        case .focus:
+            setActivePane(id: paneID, in: workspaceID)
+            selectedSessionID = workspaceID
+        case .close:
+            guard let result = closePane(id: paneID, in: workspaceID) else { throw LocalAPIError.staleTarget }
+            switch result {
+            case .pane: didClose(paneID, nil)
+            case .session: didClose(paneID, workspace)
+            }
+        default:
+            throw LocalAPIError.unsupportedOperation
+        }
+        return target
+    }
+
+    private func validateLocalAPIName(_ name: String?, in workspace: TerminalSession? = nil) throws {
+        guard let name else { return }
+        let key = Self.localAPINameKey(name)
+        guard !key.isEmpty else { throw LocalAPIError.invalidRequest }
+        guard workspace?.panes.contains(where: { $0.isTitleUserEdited && Self.localAPINameKey($0.title) == key }) != true else {
+            throw LocalAPIError.duplicateName
+        }
+    }
+
+    // Names are routing keys: "Worker", "worker" and "Worker" plus an invisible mark must be one name.
+    private static func localAPINameKey(_ name: String) -> String {
+        UnicodeHygiene.sanitize(
+            SessionStoreText.sanitizedTitle(name),
+            maxLength: SessionStoreText.maxTitleLength,
+            stripInvisibleRoutingScalars: true
+        ).lowercased()
+    }
+
+    private func nameLocalAPIPane(_ paneID: UUID, workspaceID: UUID, name: String?) throws -> LocalAPIPane {
+        if let name { renamePane(sessionID: workspaceID, paneID: paneID, title: name) }
+        guard let pane = session(id: workspaceID)?.layout.pane(id: paneID) else { throw LocalAPIError.staleTarget }
+        return try localAPIPane(pane, workspaceID: workspaceID)
+    }
+
+    func localAPIPane(_ pane: TerminalPane, workspaceID: UUID) throws -> LocalAPIPane {
+        guard let target = localAPITargets[pane.id], target.workspaceID == workspaceID else {
+            throw LocalAPIError.staleTarget
+        }
+        return LocalAPIPane(
+            paneID: pane.id, workspaceID: workspaceID, name: pane.isTitleUserEdited ? pane.title : nil,
+            targetVersion: target.version
+        )
+    }
+}

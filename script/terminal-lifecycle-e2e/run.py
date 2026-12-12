@@ -12,7 +12,9 @@ import selectors
 import shlex
 import shutil
 import signal
+import socket as unix_socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -39,8 +41,10 @@ PRODUCTION = [
     "Sources/awesoMux/Services/SessionPersistence.swift",
     "Sources/AwesoMuxCore/Models/WorkingDirectoryValidator.swift",
     "Sources/AwesoMuxCore/Stores/SessionRestoreReducer.swift",
-    "Sources/awesoMux/Services/AppRuntimeProfile.swift",
+    "Sources/AwesoMuxConfig/AppRuntimeProfile.swift",
     "Sources/awesoMux/Services/AmxBackend.swift",
+    "Sources/awesoMux/Services/AmxWatchKey.swift",
+    "Sources/AwesoMuxLocalAPI/LocalAmxConnection.swift",
     "Sources/awesoMux/Services/KeyboardShortcutCatalog.swift",
     "Sources/awesoMux/Services/DestructivePaneActionConfirmationPolicy.swift",
     "Sources/awesoMux/Views/TerminalSplitLayoutView.swift",
@@ -77,6 +81,57 @@ def output_batches_match(text, batches):
     expected = [line for batch in batches for line in batch["lines"]]
     observed = [line for line in text.replace("\r", "").split("\n") if "TL_OUTPUT_" in line]
     return observed == expected
+
+
+# Used only with fresh, owned fixture profiles. The Local API cannot supply a
+# snapshot while the app is stopped, and native attach could claim leadership.
+def managed_history(path, key_path, identity):
+    def receive(stream):
+        header = stream.read(8)
+        if len(header) != 8:
+            raise RuntimeError("Incomplete managed Watch header")
+        tag, length = struct.unpack("<BI3x", header)
+        if length > 8 * 1024 * 1024:
+            raise RuntimeError("Oversized managed Watch response")
+        body = stream.read(length)
+        if len(body) != length:
+            raise RuntimeError("Incomplete managed Watch response")
+        return tag, body
+
+    with unix_socket.socket(unix_socket.AF_UNIX, unix_socket.SOCK_STREAM) as connection:
+        connection.settimeout(2)
+        connection.connect(str(path))
+        with connection.makefile("rb") as stream:
+            connection.sendall(struct.pack("<BI3x", 6, 0))
+            tag, info = receive(stream)
+            if tag != 6 or len(info) != 552 or info[545] != 1:
+                raise RuntimeError("Expected managed Info from the owned lifecycle daemon")
+            pid = int(identity["daemon_pid"])
+            # Darwin SOL_LOCAL / LOCAL_PEERPID, after the daemon has accepted.
+            if pid <= 0 or connection.getsockopt(0, 2) != pid \
+                    or struct.unpack_from("=i", info, 548)[0] != pid \
+                    or struct.unpack_from("=Q", info, 528)[0] != int(identity["created"]):
+                raise RuntimeError("Lifecycle daemon identity changed before Watch")
+            with os.fdopen(os.open(key_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as key_file:
+                metadata = os.fstat(key_file.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid() \
+                        or stat.S_IMODE(metadata.st_mode) != 0o600 or metadata.st_size != 32:
+                    raise RuntimeError("Invalid lifecycle Watch key file")
+                key = key_file.read(33)
+            if len(key) != 32:
+                raise RuntimeError("Incomplete lifecycle Watch key")
+            connection.sendall(struct.pack("<BI3xBBHH", 26, 38, 2, 1, 24, 80) + key)
+            for expected_tag, expected_length in ((27, 16), (28, 20)):
+                tag, body = receive(stream)
+                if tag != expected_tag or len(body) != expected_length:
+                    raise RuntimeError("Lifecycle Watch handshake failed")
+            tag, snapshot = receive(stream)
+            if tag != 1:
+                raise RuntimeError("Lifecycle Watch snapshot missing")
+    # Strip VT formatting from the serialized snapshot. The fixture emits short
+    # ASCII markers separated by line breaks and asserts their exact lines.
+    formatting = rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[@-~])"
+    return re.sub(formatting, b"", snapshot).decode("utf-8", "replace").replace("\r", "")
 
 
 def run(argv, **kwargs):
@@ -438,6 +493,21 @@ def main():
     def amx(*arguments):
         return run([bundle / "Contents/MacOS/amx", *arguments], env=env)
 
+    def backend_rows():
+        rows = [dict(field.strip().split("=", 1) for field in row.split("\t"))
+                for row in amx("list").splitlines()]
+        by_name = {row["name"]: row for row in rows}
+        if any(not re.fullmatch(r"[0-9a-f-]{36}", name) for name in by_name):
+            raise RuntimeError("Unexpected session inventory")
+        if len(by_name) != len(rows):
+            raise RuntimeError("Duplicate lifecycle daemon name")
+        return by_name
+
+    def history(session, identity):
+        if not re.fullmatch(r"[0-9a-f-]{36}", session):
+            raise RuntimeError("Unexpected lifecycle session ID")
+        return managed_history(socket / session, support / "ManagedSessions/watch-key", identity)
+
     def sessions():
         listing = amx("list", "--short").splitlines()
         if any(not re.fullmatch(r"[0-9a-f-]{36}", item) for item in listing):
@@ -478,18 +548,20 @@ def main():
         ledger = report.get("challenges", [])
         if not ledger:
             return
-        current = sessions() if read_history else set()
-        histories = {session: amx("history", session) for session in current}
+        inventory = backend_rows() if read_history else {}
+        histories = {session: history(session, row) for session, row in inventory.items()}
         for item in ledger:
             prefix = "response-" + item["nonce"] + "-"
             intended = prefix + item["session"] + ".json"
             for path in fixtures.glob(prefix + "*"):
                 if path.name not in (intended, intended + ".next"):
                     raise RuntimeError("Challenge executed in sibling: " + path.name)
-            for sibling in (set(item["siblings"]) | current) - {item["session"]}:
+            for sibling in (set(item["siblings"]) | inventory.keys()) - {item["session"]}:
                 if sibling in histories and any(marker in histories[sibling] for marker in (
                         response_for(item["nonce"], sibling), response_for(item["nonce"], item["session"]))):
                     raise RuntimeError("Challenge response in sibling history: " + sibling)
+
+        return histories
 
     def challenge(session, scenario):
         """Verify and return a session-specific response; reject execution in any sibling."""
@@ -500,16 +572,16 @@ def main():
         type_into(session, f"{shlex.quote(sys.executable)} {shlex.quote(str(fixture_helper))} respond $$ {nonce}")
         response = response_for(nonce, session)
         def received():
-            audit_challenges()
+            histories = audit_challenges()
             data = receipt(fixtures / ("response-" + nonce + "-" + session + ".json"))
-            history = amx("history", session).replace("\r", "")
+            text = histories.get(session, "")
             return data if same_identity(data, session) \
-                and data["response"] == response and response in history.splitlines() else None
+                and data["response"] == response and response in text.splitlines() else None
         data = poll("challenge response " + scenario, received)
         poll("synthetic shell prompt ready", lambda: snapshot()["focusedValue"].rstrip().endswith(
             "TL_PROMPT_" + report["runID"]))
-        audit_challenges()
-        (output / (scenario + "-history.txt")).write_text(amx("history", session))
+        histories = audit_challenges()
+        (output / (scenario + "-history.txt")).write_text(histories[session])
         log(scenario, "pass", nonce=nonce, response=response, receipt=data)
         return response
 
@@ -864,14 +936,12 @@ export GHOSTTY_SHELL_FEATURES=""
                 log("TL04", "pass", jobPID=job["jobPID"])
                 # Preserve the busy fixture across both app boundaries before releasing it for TL05.
                 def backend_identity():
-                    rows = [dict(field.strip().split("=", 1) for field in row.split("\t"))
-                            for row in amx("list").splitlines()]
-                    matches = [row for row in rows if row.get("name") == second]
-                    if len(matches) != 1 or int(matches[0]["pid"]) != identities[second]["shellPID"]:
+                    row = backend_rows().get(second)
+                    if row is None or int(row["pid"]) != identities[second]["shellPID"]:
                         raise RuntimeError("Backend inventory shell identity mismatch")
-                    if int(matches[0]["daemon_pid"]) <= 0:
+                    if int(row["daemon_pid"]) <= 0:
                         raise RuntimeError("Backend inventory lacks daemon identity")
-                    return matches[0]
+                    return row
 
                 baseline = backend_identity()
                 daemon_pid = int(baseline["daemon_pid"])
@@ -959,15 +1029,15 @@ export GHOSTTY_SHELL_FEATURES=""
                         raise RuntimeError("Lifecycle job receipt identity changed")
                     before = heartbeat["heartbeat"]
                     poll("lifecycle job heartbeat", lambda: receipt(fixtures / "job.json")["heartbeat"] > before)
-                    history = amx("history", second).replace("\r", "")
+                    text = history(second, baseline)
                     markers = [job["marker"]] + [item["response"] for item in report["steps"]
                                if item.get("receipt", {}).get("session") == second and "response" in item]
-                    if not all(marker in history.splitlines() for marker in markers):
+                    if not all(marker in text.splitlines() for marker in markers):
                         raise RuntimeError("Lifecycle lost terminal marker")
                     batches = list(report.get("outputBatches", {}).values())
-                    if batches and not output_batches_match(history, batches):
+                    if batches and not output_batches_match(text, batches):
                         raise RuntimeError("Lifecycle backend output batches missing, duplicated or reordered")
-                    (output / (scenario + "-" + phase + "-history.txt")).write_text(history)
+                    (output / (scenario + "-" + phase + "-history.txt")).write_text(text)
                     log(scenario + "-" + phase, "pass", processes=observed, pids=processes, marker=job["marker"])
 
                 def reopened():
@@ -1012,7 +1082,7 @@ export GHOSTTY_SHELL_FEATURES=""
                     except BaseException:
                         # Diagnose only after the AX assertion failed; never retry it after this read.
                         try:
-                            (output / (scenario + "-after-failed-AX-history.txt")).write_text(amx("history", second))
+                            (output / (scenario + "-after-failed-AX-history.txt")).write_text(history(second, baseline))
                         except Exception as diagnostic_error:
                             report[scenario + "-outputDiagnosticError"] = str(diagnostic_error)
                         raise
@@ -1048,11 +1118,11 @@ export GHOSTTY_SHELL_FEATURES=""
                     report["reopenRetention"][phase] = result
                     def retained():
                         state = snapshot()
-                        history = amx("history", second).replace("\r", "")
-                        evidence.update(snapshot=state, history=history, pollCount=evidence["pollCount"] + 1)
+                        text = history(second, baseline)
+                        evidence.update(snapshot=state, history=text, pollCount=evidence["pollCount"] + 1)
                         return state["frontmost"] and state["ownedWindowFocused"] and state["focusedTerminal"] \
                             and len(state["terminals"]) == 1 and terminal_matches(state["focusedDescription"], second) \
-                            and all(marker in state["focusedValue"].splitlines() and marker in history.splitlines()
+                            and all(marker in state["focusedValue"].splitlines() and marker in text.splitlines()
                                     for marker in markers)
                     try:
                         poll("retained terminal markers " + label, retained)

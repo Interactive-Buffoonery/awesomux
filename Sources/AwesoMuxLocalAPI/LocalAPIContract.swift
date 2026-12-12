@@ -1,15 +1,15 @@
-import AwesoMuxCompanionProtocol
 import Foundation
 
 public enum LocalAPIContract {
-    public static let version = CompanionProtocol.version
-    public static let maximumRequestBytes = CompanionProtocol.maximumRequestBytes
-    public static let maximumResponseBytes = CompanionProtocol.maximumResponseBytes
+    public static let version = 1
+    public static let maximumRequestBytes = 8 * 1024
+    public static let maximumResponseBytes = 256 * 1024
     public static let timeout: TimeInterval = 5
     public static let maximumClients = 8
+    public static let maximumWatches = 4
     public static let maximumContextBytes = 24 * 1024
     public static let maximumAttentionEvents = 512
-    public static let maximumAttentionPageSize = CompanionProtocol.maximumAttentionPageSize
+    public static let maximumAttentionPageSize = 100
 
     public static func encoder() -> JSONEncoder {
         let encoder = JSONEncoder()
@@ -31,6 +31,26 @@ public enum LocalAPIOperation: String, Codable, CaseIterable, Sendable {
     case listAgents = "list_agents"
     case agentContext = "get_agent_context"
     case attentionEvents = "get_attention_events"
+    case list
+    case create
+    case split
+    case focus
+    case close
+    case read
+    case watch
+    case paste
+    case key
+
+    public var isLayout: Bool {
+        switch self {
+        case .list, .create, .split, .focus, .close: true
+        default: false
+        }
+    }
+
+    public var isPaneIO: Bool {
+        self == .read || self == .paste || self == .key
+    }
 }
 
 public struct LocalAPIRequest: Codable, Sendable {
@@ -46,7 +66,11 @@ public struct LocalAPIRequest: Codable, Sendable {
     public let source: LocalAPIContextSource?
     public let cursor: String?
     public let includeCommandEvents: Bool?
-    public let terminalPreviewAllowed: Bool?
+    public let targetName: String?
+    public let name: String?
+    public let direction: String?
+    public let text: String?
+    public let key: String?
 
     public init(
         profile: String,
@@ -55,7 +79,9 @@ public struct LocalAPIRequest: Codable, Sendable {
         credential: String? = nil,
         paneID: UUID? = nil, targetVersion: UUID? = nil,
         limit: Int? = nil, source: LocalAPIContextSource? = nil, cursor: String? = nil,
-        includeCommandEvents: Bool? = nil
+        includeCommandEvents: Bool? = nil,
+        targetName: String? = nil, name: String? = nil, direction: String? = nil,
+        text: String? = nil, key: String? = nil
     ) {
         schemaVersion = LocalAPIContract.version
         requestID = UUID()
@@ -69,7 +95,32 @@ public struct LocalAPIRequest: Codable, Sendable {
         self.source = source
         self.cursor = cursor
         self.includeCommandEvents = includeCommandEvents
-        terminalPreviewAllowed = nil
+        self.targetName = targetName
+        self.name = name
+        self.direction = direction
+        self.text = text
+        self.key = key
+    }
+
+    public func validatePaneArguments(for operation: LocalAPIOperation) throws {
+        let hasTarget = (paneID != nil) != (targetName != nil)
+        let valid: Bool
+        switch operation {
+        case .create:
+            valid = paneID == nil && targetName == nil && targetVersion == nil && direction == nil
+        case .split:
+            valid = hasTarget && ["up", "down", "left", "right"].contains(direction ?? "")
+        case .focus, .close, .read, .watch, .paste, .key:
+            valid = hasTarget && name == nil && direction == nil
+        default:
+            valid = paneID == nil && targetName == nil && targetVersion == nil && name == nil && direction == nil
+        }
+        guard valid, targetName?.isEmpty != true, limit == nil, source == nil, cursor == nil, includeCommandEvents == nil,
+            (operation == .paste ? text?.isEmpty == false : text == nil),
+            (operation == .key ? key?.isEmpty == false : key == nil)
+        else {
+            throw LocalAPIError.invalidRequest
+        }
     }
 }
 
@@ -82,6 +133,7 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case permissionDenied = "permission_denied"
     case credentialUnavailable = "credential_unavailable"
     case appUnavailable = "app_unavailable"
+    case socketAccessDenied = "socket_access_denied"
     case insecureEndpoint = "insecure_endpoint"
     case endpointBusy = "endpoint_busy"
     case pathTooLong = "path_too_long"
@@ -89,13 +141,15 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case responseTooLarge = "response_too_large"
     case timeout
     case cancelled
-    case invalidTitle = "invalid_title"
-    case nonterminalTarget = "nonterminal_target"
     case staleTarget = "stale_target"
-    case paneExited = "pane_exited"
-    case paneDisconnected = "pane_disconnected"
-    case terminalUnavailable = "terminal_unavailable"
-    case remoteWorkspaceUnsupported = "remote_workspace_unsupported"
+    case notFound = "not_found"
+    case ambiguous
+    case duplicateName = "duplicate_name"
+    case unsupportedTarget = "unsupported_target"
+    case unavailable
+    case commandBridgeRequired = "command_bridge_required"
+    case watchUnsupported = "watch_unsupported"
+    case slowConsumer = "slow_consumer"
     case transportFailure = "transport_failure"
     case contextUnavailable = "context_unavailable"
     case noSessionIdentity = "no_session_identity"
@@ -107,7 +161,16 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
 }
 
 public struct LocalAPICapabilities: Codable, Sendable {
+    public enum WorkspaceScope: String, Codable, Sendable {
+        case allWorkspaces = "all_workspaces"
+        case workspace
+    }
+
     public let operations: [String]
+    public let accessLevel: LocalAPIAccessLevel?
+    public let workspaceScope: WorkspaceScope?
+    public let workspaceID: UUID?
+    public let allowedOperations: [String]?
     public let maximumRequestBytes: Int
     public let maximumResponseBytes: Int
     public let timeoutSeconds: TimeInterval
@@ -119,8 +182,23 @@ public struct LocalAPICapabilities: Codable, Sendable {
     public let instructions: Bool
     public let monitoring: Bool
 
-    public init() {
+    public init(lease: LocalAPIAuthorizationLease? = nil) {
         operations = LocalAPIOperation.allCases.map(\.rawValue)
+        accessLevel = lease?.level
+        allowedOperations = lease.map { lease in
+            LocalAPIOperation.allCases.filter { lease.allows(operation: $0) }.map(\.rawValue)
+        }
+        switch lease?.statusScope {
+        case .allWorkspaces:
+            workspaceScope = .allWorkspaces
+            workspaceID = nil
+        case .workspace(let id):
+            workspaceScope = .workspace
+            workspaceID = id
+        case nil:
+            workspaceScope = nil
+            workspaceID = nil
+        }
         maximumRequestBytes = LocalAPIContract.maximumRequestBytes
         maximumResponseBytes = LocalAPIContract.maximumResponseBytes
         timeoutSeconds = LocalAPIContract.timeout
@@ -182,10 +260,25 @@ public enum LocalAPIConnectionStatus: String, Codable, Sendable {
     case connected
 }
 
+public struct LocalAPIPane: Codable, Equatable, Sendable {
+    public let paneID: UUID
+    public let workspaceID: UUID
+    public let name: String?
+    public let targetVersion: UUID
+
+    public init(paneID: UUID, workspaceID: UUID, name: String?, targetVersion: UUID) {
+        self.paneID = paneID
+        self.workspaceID = workspaceID
+        self.name = name
+        self.targetVersion = targetVersion
+    }
+}
+
 public struct LocalAPIResponse: Codable, Sendable {
     public let schemaVersion: Int
     public let requestID: UUID?
     public let error: LocalAPIError?
+    public let message: String?
     public let profile: String?
     public let appInstanceID: UUID?
     public let capturedAt: Date?
@@ -193,19 +286,25 @@ public struct LocalAPIResponse: Codable, Sendable {
     public let capabilities: LocalAPICapabilities?
     public let agents: [LocalAPIAgent]?
     public let agentContext: LocalAPIAgentContext?
-    public let contextGrant: LocalAPIContextGrant?
     public let attentionEvents: LocalAPIAttentionPage?
+    public let panes: [LocalAPIPane]?
+    public let pane: LocalAPIPane?
+    public let text: String?
+    public let truncated: Bool?
 
     public init(
-        requestID: UUID? = nil, error: LocalAPIError? = nil, profile: String? = nil,
+        requestID: UUID? = nil, error: LocalAPIError? = nil, message: String? = nil, profile: String? = nil,
         appInstanceID: UUID? = nil, capturedAt: Date? = nil,
         connectionStatus: LocalAPIConnectionStatus? = nil, capabilities: LocalAPICapabilities? = nil, agents: [LocalAPIAgent]? = nil,
-        agentContext: LocalAPIAgentContext? = nil, contextGrant: LocalAPIContextGrant? = nil,
-        attentionEvents: LocalAPIAttentionPage? = nil
+        agentContext: LocalAPIAgentContext? = nil,
+        attentionEvents: LocalAPIAttentionPage? = nil,
+        panes: [LocalAPIPane]? = nil, pane: LocalAPIPane? = nil,
+        text: String? = nil, truncated: Bool? = nil
     ) {
         schemaVersion = LocalAPIContract.version
         self.requestID = requestID
         self.error = error
+        self.message = message
         self.profile = profile
         self.appInstanceID = appInstanceID
         self.capturedAt = capturedAt
@@ -213,8 +312,11 @@ public struct LocalAPIResponse: Codable, Sendable {
         self.capabilities = capabilities
         self.agents = agents
         self.agentContext = agentContext
-        self.contextGrant = contextGrant
         self.attentionEvents = attentionEvents
+        self.panes = panes
+        self.pane = pane
+        self.text = text
+        self.truncated = truncated
     }
 }
 

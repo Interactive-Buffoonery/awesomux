@@ -9,7 +9,6 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
   `amx` automation: [amx-automation](docs/amx-automation.md). Agent hooks and
   `AWESOMUX_*` env: [agent-runtime-side-channel](docs/agent-runtime-side-channel.md).
 - Client contracts: [local-agent-api](docs/local-agent-api.md),
-  [companion-pairing-protocol](docs/companion-pairing-protocol.md),
   [plan-annotations](docs/plan-annotations.md).
 - [ci](docs/ci.md), [releasing](docs/releasing.md), [toolchain](docs/toolchain.md),
   [testing](docs/testing.md) (test naming, folders, serialization).

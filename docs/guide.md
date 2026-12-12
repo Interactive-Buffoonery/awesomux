@@ -318,33 +318,41 @@ Move custom fonts and Ghostty themes separately. Leave host details, trust setti
 
 ## Automation
 
-Use `awesomux-pane` to select or split a terminal by its UI identifier (`AWESOMUX_PANE_ID`). Use the bundled `amx` CLI to read scrollback by background session name (`ZMX_SESSION`).
+Outside app access is off by default. To try it with one workspace, open **Settings → Agents → Outside app access** and choose **Add App…**. Select the workspace and choose **Observe** to let the agent read terminal output. Choose **Control** if you also want it to change panes and send input.
+
+Turn on **Allow outside apps** and choose **Copy Setup Command** next to the agent’s name. Ask the agent to run that command on your Mac. It ends in `list` and shows which panes the agent can see. Replace `list` with `get_capabilities` to check its permissions. Creating a workspace requires **Control** over all workspaces.
+
+If you see `app_unavailable`, check that the copy of awesoMux you used for setup is open and **Allow outside apps** is on.
+
+**ChatGPT Dot on Mac** could run the command in our test, but macOS blocked its connection to awesoMux (`socket_access_denied`). Giving the agent **Control** won’t fix that error.
 
 ### Open a split from a script
 
-Run this inside a local awesoMux pane. The example assumes the release app is in Applications. macOS may ask you to allow Automation.
+Run the copied command to list the panes the agent can access. In a local pane with **Control**, use the helper path and registered agent name from that command.
 
 ```sh
-cli=/Applications/awesoMux.app/Contents/Resources/awesomux-pane
-"$cli" --profile production split "$AWESOMUX_PANE_ID" right --preserve-focus
+cli='/path/to/awesoMux.app/Contents/MacOS/awesomux-agent'
+agent='My agent'
+"$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" split --pane "$AWESOMUX_PANE_ID" --direction right --name Worker
 ```
 
-The new pane opens on the right without taking focus. On success the command exits `0` and prints a JSON object with the new `paneID`. On failure it exits `1` and returns an `error` code.
-
-- For the other directions, use `left`, `up` or `down`. Omit `--preserve-focus` to focus the new pane.
-- To focus a pane, pass its UUID to `"$cli" --profile production select "$pane_id"`.
-- Splitting a named remote session returns `unsupported_target`.
-- If you get `outcome_unknown`, inspect the layout before retrying. The split may already exist.
+The new pane opens on the right without taking focus. The JSON response includes its pane ID. To switch to it, use the same command prefix followed by `focus --name Worker`. A pane that runs a named remote session returns `unsupported_target` for a split.
 
 ### Read output from a background session
 
-In a local [background session](#leave-a-command-running), `AWESOMUX_AMX` points to the bundled executable. This reads the last 50 lines from the current session.
+Use the same helper path and agent name with **Observe** or **Control**. From a local pane, read up to 24 KiB of recent output with this command.
 
 ```sh
-env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" history "$ZMX_SESSION" | tail -n 50
+"$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" read --pane "$AWESOMUX_PANE_ID"
 ```
 
-Clearing `ZMX_SESSION_PREFIX` for this command avoids adding a prefix to an already complete session name. A timeout can produce empty output even with a successful exit status.
+New local background sessions managed by awesoMux refuse direct `amx history` and `amx send` requests. Older sessions keep running under their previous rules until you restart them. For a named remote session, close and reopen the pane to replace the local connection without ending the remote shell.
+
+### Watch terminal output
+
+Enable [background sessions](#leave-a-command-running) and open a new local pane. The agent needs **Observe** or **Control** for that workspace.
+
+Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream.
 
 ### Open Terminal Browser on the right
 

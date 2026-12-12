@@ -7,7 +7,7 @@ import Foundation
 
 extension LocalAPIE2E {
     @MainActor static func runAttentionScenarios(
-        helper: String, artifact: URL, useKeychainHelper: Bool = true
+        helper: String, artifact: URL
     ) async throws -> [String] {
         var checks: [String] = []
         func check(_ condition: Bool, _ name: String) throws {
@@ -25,8 +25,9 @@ extension LocalAPIE2E {
         )
         let secondWorkspace = TerminalSession(title: "Second workspace", workingDirectory: "/tmp/shared", layout: .pane(second))
         let store = SessionStore(groups: [SessionGroup(name: "Attention E2E", sessions: [firstWorkspace, secondWorkspace])])
-        let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: artifact.appending(path: "attention-access-\(profile)"))
-        defer { access.relinquishAuthority() }
+        let supportDirectory = try fixtureSupportDirectory(profile)
+        defer { try? FileManager.default.removeItem(at: supportDirectory) }
+        let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
         let incarnations = [first.id: "fixture:1:100", second.id: "fixture:2:200"]
         var beforeReturn: (() throws -> Void)?
         func startSession(_ paneID: UUID, _ sessionID: String) {
@@ -44,12 +45,12 @@ extension LocalAPIE2E {
                 store.bindLocalAPIInstance(instance)
                 do {
                     let agents = store.localAPIAgents(processIncarnations: incarnations).filter {
-                        lease.statusScope.allows(paneID: $0.paneID, workspaceID: $0.workspaceID, targetVersion: $0.targetVersion)
+                        lease.statusScope.allows(workspaceID: $0.workspaceID)
                     }
                     let page =
                         request.operation == LocalAPIOperation.attentionEvents.rawValue
                         ? try store.localAPIAttentionEvents(
-                            cursor: request.cursor, limit: request.limit ?? 0, lease: lease, processIncarnations: incarnations
+                            cursor: request.cursor, limit: request.limit ?? 0, lease: lease
                         ) : nil
                     try beforeReturn?()
                     return LocalAPIResponse(
@@ -68,43 +69,18 @@ extension LocalAPIE2E {
         }
         var server = try makeServer()
         defer { server.stop() }
-        var registrations: [LocalAPIPendingRegistration] = []
-        func register(_ label: String, _ scope: LocalAPITargetScope) async throws -> LocalAPIPendingRegistration {
-            let pending = try access.prepareRegistration(label: label, statusScope: scope)
-            if useKeychainHelper {
-                try await storeCredential(
-                    helper: helper, profile: profile, connectionID: pending.connection.id, credential: pending.credential)
-            }
-            try access.activateRegistration(pending)
-            registrations.append(pending)
-            return pending
-        }
-        defer {
-            if useKeychainHelper {
-                for pending in registrations {
-                    try? deleteCredential(helper: helper, profile: profile, connectionID: pending.connection.id)
-                }
-            }
-        }
-        let dot = try await register("Dot fixture", .persistentWorkspaces([firstWorkspace.id]))
-        let other = try await register("Second client fixture", .persistentPanes([first.id]))
+        let dot = try access.registerAgent(name: "Dot fixture", scope: .workspace(firstWorkspace.id))
+        let other = try access.registerAgent(name: "Second client fixture", scope: .allWorkspaces)
+        let dotCredential = try LocalAPIAgentToken.load(name: dot.label, supportDirectory: supportDirectory).credential
         func call(
-            _ client: LocalAPIPendingRegistration, cursor: String? = nil, limit: Int = 100,
+            _ client: LocalAPIConnectionGrant, cursor: String? = nil, limit: Int = 100,
             operation: LocalAPIOperation = .attentionEvents, extra: [String] = []
         ) async throws -> LocalAPIResponse {
             try await Task.detached {
-                if !useKeychainHelper && extra.isEmpty {
-                    let request = LocalAPIRequest(
-                        profile: profile, operation: operation, connectionID: client.connection.id,
-                        credential: LocalAPICredential.encode(client.credential),
-                        limit: operation == .attentionEvents ? limit : nil, cursor: cursor
-                    )
-                    return try LocalAPIClient.call(request)
-                }
                 let process = Process()
                 let output = Pipe()
                 process.executableURL = URL(fileURLWithPath: helper)
-                var arguments = ["--profile", profile, "--credential-handle", client.connection.id.uuidString, operation.rawValue]
+                var arguments = ["--profile", profile, "--agent", client.label, operation.rawValue]
                 if operation == .attentionEvents {
                     arguments += ["--limit", String(limit)]
                     if let cursor { arguments += ["--cursor", cursor] }
@@ -124,7 +100,7 @@ extension LocalAPIE2E {
             }
             return page
         }
-        func latestPage(_ client: LocalAPIPendingRegistration) async throws -> LocalAPIAttentionPage {
+        func latestPage(_ client: LocalAPIConnectionGrant) async throws -> LocalAPIAttentionPage {
             var latest = try page(try await call(client))
             while latest.hasMore {
                 latest = try page(try await call(client, cursor: latest.nextCursor))
@@ -175,12 +151,14 @@ extension LocalAPIE2E {
         )
         let betweenChecks = try page(try await call(other, cursor: otherBaseline.nextCursor))
         try check(
-            betweenChecks.events.map(\.change) == [.raised, .resolved]
-                && betweenChecks.events.map(\.id) == raised.events.map(\.id) + resolved.events.map(\.id),
+            betweenChecks.events.filter { $0.workspaceID == firstWorkspace.id }.map(\.change) == [.raised, .resolved]
+                && betweenChecks.events.filter { $0.workspaceID == firstWorkspace.id }.map(\.id) == raised.events.map(\.id)
+                    + resolved.events.map(\.id),
             "two clients independently see an alert that resolves between checks"
         )
         try check(
-            betweenChecks.events.allSatisfy { $0.paneID == first.id }, "persistent pane and workspace scopes exclude unrelated history")
+            betweenChecks.events.contains { $0.workspaceID == secondWorkspace.id },
+            "all-workspaces grant also sees unrelated workspace history")
         let firstPage = try page(try await call(dot, cursor: baseline.nextCursor, limit: 1))
         let secondPage = try page(try await call(dot, cursor: firstPage.nextCursor, limit: 1))
         try check(
@@ -190,15 +168,11 @@ extension LocalAPIE2E {
         )
         let empty = try page(try await call(dot, cursor: secondPage.nextCursor))
         try check(empty.events.isEmpty && !empty.hasMore, "a consumed cursor does not replay events")
-        let foreign = try await call(other, cursor: secondPage.nextCursor)
-        try check(foreign.error == .invalidCursor && foreign.attentionEvents == nil, "a cursor cannot transfer between connections")
         let invalid = try await call(dot, cursor: "invalid")
         try check(invalid.error == .invalidCursor && invalid.attentionEvents == nil, "malformed cursor fails explicitly")
-        var altered = secondPage.nextCursor
-        let replacementIndex = altered.index(altered.startIndex, offsetBy: 45)
-        altered.replaceSubrange(replacementIndex...replacementIndex, with: altered[replacementIndex] == "A" ? "B" : "A")
-        let tampered = try await call(dot, cursor: altered)
-        try check(tampered.error == .invalidCursor && tampered.attentionEvents == nil, "altered cursor fails authentication")
+        let instance = secondPage.nextCursor.split(separator: ".")[0]
+        let future = try await call(dot, cursor: "\(instance).\(UInt64.max)")
+        try check(future.error == .invalidCursor && future.attentionEvents == nil, "future cursor position fails explicitly")
         try check(try await call(dot, limit: 0).error == .invalidRequest, "zero page size is rejected")
         try check(
             try await call(dot, extra: ["--source", "transcript"]).error == .invalidRequest,
@@ -207,8 +181,8 @@ extension LocalAPIE2E {
         let wireInvalid = try await Task.detached {
             try LocalAPIClient.call(
                 LocalAPIRequest(
-                    profile: profile, operation: .attentionEvents, connectionID: dot.connection.id,
-                    credential: LocalAPICredential.encode(dot.credential), paneID: first.id, limit: 1
+                    profile: profile, operation: .attentionEvents, connectionID: dot.id,
+                    credential: dotCredential, paneID: first.id, limit: 1
                 ))
         }.value
         try check(wireInvalid.error == .invalidRequest, "attention wire request rejects context selectors")
@@ -257,13 +231,7 @@ extension LocalAPIE2E {
         let recoveredEvents = try page(try await call(dot, cursor: gap.nextCursor))
         try check(recoveredEvents.events.count == 1, "a fresh recovery cursor resumes with later events")
         attention(first.id, false)
-        let version = store.localAPIAgents(processIncarnations: incarnations).first { $0.paneID == first.id }!.targetVersion
-        let exact = try await register("Exact fixture", .exactTarget(paneID: first.id, targetVersion: version))
         attention(first.id, true)
-        let exactEvents = try await latestPage(exact)
-        try check(
-            exactEvents.events.last?.change == .raised && exactEvents.events.allSatisfy { $0.targetVersion == version },
-            "exact target sees only its incarnation's events")
         store.applyAgentRuntimeEvent(
             AgentRuntimeEvent(
                 source: .codex, phase: .sessionEnd, eventID: UUID().uuidString,
@@ -271,11 +239,6 @@ extension LocalAPIE2E {
             ), to: firstWorkspace.id, paneID: first.id
         )
         startSession(first.id, "replacement-session")
-        let stale = try await call(exact, cursor: exactEvents.nextCursor)
-        try check(
-            stale.error == .staleTarget && stale.attentionEvents == nil,
-            "replaced provider session explicitly expires the exact target's event access"
-        )
         let lifecycle = try page(try await call(dot, cursor: recoveredEvents.nextCursor))
         try check(
             lifecycle.events.contains { $0.change == .resolved && $0.providerSessionID == "first-session" },
@@ -295,11 +258,11 @@ extension LocalAPIE2E {
         let closed = try page(try await call(other, cursor: beforeClose.nextCursor))
         try check(closed.events.last?.change == .resolved, "closing a pane records its final resolution")
         let beforeScopeEdit = try await latestPage(dot)
-        try access.updateStatusScope(connectionID: dot.connection.id, statusScope: .persistentWorkspaces([secondWorkspace.id]))
+        try access.updateAgentGrant(connectionID: dot.id, level: .observe, scope: .workspace(secondWorkspace.id))
         let edited = try page(try await call(dot, cursor: beforeScopeEdit.nextCursor))
         try check(
-            edited.cursorStatus == .accessChanged && edited.events.isEmpty && edited.currentStateRecoveryRequired,
-            "grant edits invalidate old cursor positions without returning history")
+            edited.cursorStatus == .current && edited.events.isEmpty,
+            "cursor continues after a scope change without returning old history")
         attention(second.id, true)
         let secondCurrent = try page(try await call(dot, cursor: edited.nextCursor))
         try check(
@@ -332,13 +295,13 @@ extension LocalAPIE2E {
         try check(
             restartHistory.events.count == 1 && restartHistory.events[0].change == .raised,
             "restart seeds only current attention instead of replaying old history")
-        beforeReturn = { try access.revoke(connectionID: dot.connection.id) }
+        beforeReturn = { try access.revoke(connectionID: dot.id) }
         let revoked = try await call(dot)
         beforeReturn = nil
         try check(revoked.error == .permissionDenied && revoked.attentionEvents == nil, "revocation during capture prevents event return")
-        let otherStillWorks = try await call(other)
+        let otherHistory = try page(try await call(other))
         try check(
-            otherStillWorks.error == nil && otherStillWorks.attentionEvents?.events.isEmpty == true,
+            otherHistory.events.count == 1 && otherHistory.events[0].paneID == second.id,
             "revoking Dot leaves the other connection usable")
         try LocalAPIContract.encoder().encode(LocalAPIResponse(attentionEvents: betweenChecks)).write(
             to: artifact.appending(path: "attention-between-checks.json"))
@@ -346,9 +309,7 @@ extension LocalAPIE2E {
             to: artifact.appending(path: "attention-gap.json"))
         try JSONSerialization.data(
             withJSONObject: [
-                "kind": useKeychainHelper
-                    ? "socket/store/helper attention fixture E2E"
-                    : "socket/store attention fixture E2E; helper credential path not exercised",
+                "kind": "Attention socket and token-file helper E2E",
                 "providerAndProcessEvidence": "labeled fixtures", "checks": checks,
                 "nativeRealAgentAndPhoneAcceptance": "not exercised",
             ], options: [.prettyPrinted, .sortedKeys]
