@@ -5566,7 +5566,7 @@
     "Terminal session unavailable" : {
       "comment" : "Placeholder title in the Terminal Companion when no session exists."
     },
-    "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions. Optionally clean up ones that have been idle too long." : {
+    "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions." : {
       "comment" : "Terminal settings subtitle."
     },
     "Terminal theme" : {

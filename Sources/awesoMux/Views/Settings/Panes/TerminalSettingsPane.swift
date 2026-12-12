@@ -93,7 +93,7 @@ struct TerminalSettingsPane: View {
                 title: String(localized: "Background sessions", comment: "Terminal settings title."),
                 subtitle: String(
                     localized:
-                        "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions. Optionally clean up ones that have been idle too long.",
+                        "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions.",
                     comment: "Terminal settings subtitle.")
             ) {
                 SettingsField(
@@ -136,14 +136,17 @@ struct TerminalSettingsPane: View {
                                 "Age is measured from when the session started. It must also be idle at launch.",
                             comment: "Terminal settings hint.")
                     ) {
+                        // A custom age can fall between whole days. Step to the
+                        // next day boundary in either direction.
+                        let minutes = max(1, appSettingsStore.terminal.value.daemonIdleCapMinutes)
                         Stepper(
-                            capDaysLabel,
-                            value: capDaysBinding,
-                            in: 1...90
+                            cleanupAgeLabel,
+                            onIncrement: setCleanupAgeAction(days: minutes / 1440 + 1),
+                            onDecrement: setCleanupAgeAction(days: min(90, (minutes - 1) / 1440))
                         )
                         .disabled(!appSettingsStore.terminal.value.daemonIdleCapEnabled)
                         .accessibilityLabel("Minimum session age")
-                        .accessibilityValue(capDaysLabel)
+                        .accessibilityValue(cleanupAgeLabel)
                         .accessibilityHint("A session must be at least this old and idle at launch to be cleaned up.")
                     }
                 }
@@ -151,14 +154,12 @@ struct TerminalSettingsPane: View {
         }
     }
 
-    private var capDaysBinding: Binding<Int> {
-        Binding(
-            get: { min(90, max(1, appSettingsStore.terminal.value.daemonIdleCapMinutes / 1440)) },
-            set: { days in appSettingsStore.terminal.update { $0.daemonIdleCapMinutes = max(1, days) * 1440 } }
-        )
+    private func setCleanupAgeAction(days: Int) -> (() -> Void)? {
+        guard (1...90).contains(days) else { return nil }
+        return { appSettingsStore.terminal.update { $0.daemonIdleCapMinutes = days * 1440 } }
     }
 
-    private var capDaysLabel: String {
+    private var cleanupAgeLabel: String {
         guard let minutes = appSettingsStore.terminal.value.configuredDaemonAgeMinutes else {
             return String(localized: "Invalid age", comment: "Invalid session cleanup age in the configuration file.")
         }
