@@ -10,6 +10,7 @@ enum PathBarMenu: Equatable {
     case openTarget
     case branches
     case remoteStatus
+    case overflow
 }
 
 struct ResolveKey: Equatable {

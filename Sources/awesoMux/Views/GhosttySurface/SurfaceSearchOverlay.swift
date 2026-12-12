@@ -31,13 +31,6 @@ private struct SurfaceSearchBar: View {
     let surfaceView: GhosttySurfaceNSView
     @Bindable var searchState: SurfaceSearchState
 
-    @State private var matchAnnouncementWorkItem: DispatchWorkItem?
-    @Environment(\.awAccent) private var accentResolver
-    @FocusState private var isSearchFieldFocused: Bool
-
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
-    private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
-
     var body: some View {
         // Read here, not inside the binding's getter: that getter is an escaping
         // closure run outside the `withObservationTracking` scope wrapping
@@ -60,7 +53,14 @@ private struct SurfaceSearchBar: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             if searchState.isPresented {
-                bar
+                PaneSearchBar(
+                    contentView: surfaceView, searchState: searchState,
+                    updateNeedle: surfaceView.updateSearchNeedle,
+                    navigate: surfaceView.navigateSearch, close: surfaceView.endSearch
+                )
+                .padding(.top, 10)
+                .padding(.trailing, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
         }
         .sheet(
@@ -90,7 +90,65 @@ private struct SurfaceSearchBar: View {
         }
     }
 
-    private var bar: some View {
+}
+
+struct PaneSearchBar: View {
+    let contentView: NSView
+    @Bindable var searchState: SurfaceSearchState
+    let updateNeedle: (String) -> Void
+    let navigate: (SurfaceSearchNavigationDirection) -> Void
+    let close: () -> Void
+    var scope: String? = nil
+    var fieldFocusChanged: (Bool) -> Void = { _ in }
+
+    @State private var matchAnnouncementWorkItem: DispatchWorkItem?
+    @Environment(\.awAccent) private var accentResolver
+    @FocusState private var isSearchFieldFocused: Bool
+
+    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
+    private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            controls
+            if let scope {
+                Text(scope)
+                    .awFont(AwFont.Mono.kbd)
+                    .foregroundStyle(Color.aw.text2)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.aw.surface.chrome.opacity(0.88))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.aw.border, lineWidth: 0.5)
+        }
+        .awShadow(.findBar)
+        .onAppear {
+            focusSearchField()
+        }
+        .onChange(of: searchState.focusRequestSerial) { _, _ in
+            focusSearchField()
+        }
+        .onChange(of: searchState.matchSummary) { _, _ in
+            scheduleSearchSummaryAnnouncement()
+        }
+        .onChange(of: isSearchFieldFocused) { _, focused in
+            fieldFocusChanged(focused)
+        }
+        .onDisappear {
+            fieldFocusChanged(false)
+            matchAnnouncementWorkItem?.cancel()
+            matchAnnouncementWorkItem = nil
+        }
+    }
+
+    private var controls: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
@@ -112,46 +170,18 @@ private struct SurfaceSearchBar: View {
             navButton(
                 systemName: "chevron.up",
                 help: "Previous match",
-                action: { surfaceView.navigateSearch(.previous) }
+                action: { navigate(.previous) }
             )
             navButton(
                 systemName: "chevron.down",
                 help: "Next match",
-                action: { surfaceView.navigateSearch(.next) }
+                action: { navigate(.next) }
             )
             navButton(
                 systemName: "xmark",
                 help: "Close find",
-                action: { surfaceView.endSearch() }
+                action: { close() }
             )
-        }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 10)
-        .background {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.aw.surface.chrome.opacity(0.88))
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.aw.border, lineWidth: 0.5)
-        }
-        .awShadow(.findBar)
-        .padding(.top, 10)
-        .padding(.trailing, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .onAppear {
-            focusSearchField()
-        }
-        .onChange(of: searchState.focusRequestSerial) { _, _ in
-            focusSearchField()
-        }
-        .onChange(of: searchState.matchSummary) { _, _ in
-            scheduleSearchSummaryAnnouncement()
-        }
-        .onDisappear {
-            matchAnnouncementWorkItem?.cancel()
-            matchAnnouncementWorkItem = nil
         }
     }
 
@@ -160,7 +190,7 @@ private struct SurfaceSearchBar: View {
             .textFieldStyle(.plain)
             .font(AwFont.mono(.terminal))
             .foregroundStyle(Color.aw.text)
-            .frame(width: 200)
+            .frame(maxWidth: 200)
             .padding(.vertical, 5)
             .padding(.horizontal, 8)
             .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 4))
@@ -175,7 +205,7 @@ private struct SurfaceSearchBar: View {
             .focused($isSearchFieldFocused)
             .focusEffectDisabled()
             .onChange(of: searchState.needle) { _, newValue in
-                surfaceView.updateSearchNeedle(newValue)
+                updateNeedle(newValue)
                 // Reschedule (not just cancel) past the settle window: the
                 // work item reads state at fire time, so this speaks the new
                 // query's result even when its total equals the old one and
@@ -185,24 +215,24 @@ private struct SurfaceSearchBar: View {
                 )
             }
             .onKeyPress(.return, phases: .down) { keyPress in
-                surfaceView.navigateSearch(keyPress.modifiers.contains(.shift) ? .previous : .next)
+                navigate(keyPress.modifiers.contains(.shift) ? .previous : .next)
                 return .handled
             }
             .onKeyPress(.escape) {
                 if isSearchFieldFocused && !searchState.needle.isEmpty {
                     isSearchFieldFocused = false
-                    surfaceView.window?.makeFirstResponder(surfaceView)
+                    contentView.window?.makeFirstResponder(contentView)
                     return .handled
                 }
-                surfaceView.endSearch()
+                close()
                 return .handled
             }
             .onKeyPress(.upArrow) {
-                surfaceView.navigateSearch(.previous)
+                navigate(.previous)
                 return .handled
             }
             .onKeyPress(.downArrow) {
-                surfaceView.navigateSearch(.next)
+                navigate(.next)
                 return .handled
             }
             .accessibilityLabel("Find")
@@ -211,13 +241,15 @@ private struct SurfaceSearchBar: View {
             )
     }
 
-    /// The terminal NSView is the window's first responder when ⌘F fires;
+    /// The pane's NSView is the window's first responder when ⌘F fires;
     /// claiming SwiftUI focus in the same runloop turn loses that race and
     /// leaves the field needing a manual click. Release AppKit focus to the
     /// window first, then claim on the next turn.
     private func focusSearchField() {
-        surfaceView.window?.makeFirstResponder(nil)
+        guard !isSearchFieldFocused else { return }
+        contentView.window?.makeFirstResponder(nil)
         DispatchQueue.main.async {
+            guard searchState.isPresented, contentView.window != nil else { return }
             isSearchFieldFocused = true
         }
     }
@@ -230,12 +262,12 @@ private struct SurfaceSearchBar: View {
             return
         }
 
-        let workItem = DispatchWorkItem { [weak surfaceView, weak searchState] in
-            guard let surfaceView,
+        let workItem = DispatchWorkItem { [weak contentView, weak searchState] in
+            guard let contentView,
                 let searchState,
                 searchState.isPresented,
                 !searchState.needle.isEmpty,
-                let window = surfaceView.window
+                let window = contentView.window
             else {
                 return
             }

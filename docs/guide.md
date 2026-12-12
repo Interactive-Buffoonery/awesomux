@@ -193,7 +193,7 @@ From a local Git repository, press `⌘K`, type one of these commands and press 
 
 Use **Open in** to choose **New Workspace**, **Split Right** or **Split Down**. **Focus** jumps to a checkout that’s already open.
 
-The branch name in the path bar follows changes in that checkout. Right-click it for **Copy Branch**. To open the project in an editor, turn on **Settings → Workspaces → Show Open in IDE** and choose **Open in IDE…** from the palette.
+The branch name in the path bar follows changes in that checkout. In a narrow window, click the ellipsis (**More repository details**) to see the branch, change count, pull request or CI status when they no longer fit. Right-click the branch for **Copy Branch**. To open the project in an editor, turn on **Settings → Workspaces → Show Open in IDE** and choose **Open in IDE…** from the palette.
 
 ### Check a branch
 
@@ -210,6 +210,8 @@ The document captures check results at the time you open it. Reopen it for the l
 ### Read or resume a conversation
 
 `⌥⌘T` opens a read-only transcript for the active Claude Code, Codex, OpenCode or Pi session when awesoMux can identify it.
+
+Press `⌘F` in a Markdown document or transcript to search its displayed text. Return moves to the next match and Shift-Return moves to the previous one. Transcript search covers only loaded turns.
 
 For earlier work, choose **Browse Project Transcripts** in the command palette. It finds recent Claude Code and Codex conversations for the current project, even after the agent has stopped.
 

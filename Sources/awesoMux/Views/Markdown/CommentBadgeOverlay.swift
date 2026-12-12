@@ -40,6 +40,14 @@ final class CommentBadgeOverlay: NSView {
 
     private var pills: [Pill] = []
 
+    /// Keep Find independent of the selection used by annotations and by
+    /// transcript reload deferral, including when the match crosses a mark.
+    var findMatch: NSRange? {
+        didSet {
+            if findMatch != oldValue { needsDisplay = true }
+        }
+    }
+
     /// Cell border rects to stroke, in overlay (== text-view flipped) space.
     private var tableBorderRects: [NSRect] = []
 
@@ -1295,9 +1303,25 @@ final class CommentBadgeOverlay: NSView {
 
     // MARK: - Drawing
 
+    private func drawFindMatch(in textView: NSTextView) {
+        guard let match = findMatch, let manager = textView.textLayoutManager,
+            let content = textView.textContentStorage,
+            let start = content.location(content.documentRange.location, offsetBy: match.location),
+            let end = content.location(start, offsetBy: match.length),
+            let range = NSTextRange(location: start, end: end)
+        else { return }
+        let origin = textView.textContainerOrigin
+        NSColor.findHighlightColor.withAlphaComponent(0.4).setFill()
+        manager.enumerateTextSegments(in: range, type: .standard, options: [.rangeNotRequired]) { _, rect, _, _ in
+            rect.offsetBy(dx: origin.x, dy: origin.y).fill()
+            return true
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         if let textView = superview as? NSTextView {
+            drawFindMatch(in: textView)
             let rows = Self.diffRows(intersecting: dirtyRect, in: textView, width: bounds.width)
             for tint in rows.tints {
                 tint.color.withAlphaComponent(Self.diffTintAlpha).setFill()

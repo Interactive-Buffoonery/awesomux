@@ -4211,6 +4211,10 @@ package struct AwesoMuxApp: App {
         else {
             return
         }
+        if let search = DocumentSearch.focused(in: NSApp.keyWindow) {
+            search.state.present()
+            return
+        }
         _ = ghosttyRuntime.presentSearch(in: session.activePaneID)
     }
 
