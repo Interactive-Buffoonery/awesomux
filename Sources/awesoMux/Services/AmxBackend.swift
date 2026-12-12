@@ -955,12 +955,13 @@ enum AmxBackend {
         remote: RemoteTarget,
         stateFilePath: String,
         helperPath: String,
-        browserHelperPath: String? = nil
+        browserHelperPath: String? = nil,
+        existingOnly: Bool
     ) -> String? {
         guard let executableURL = bundledExecutableURL() else {
             return nil
         }
-        let watchKeyFile = AmxWatchKey.prepareFile()
+        let watchKeyFile = existingOnly ? nil : AmxWatchKey.prepareFile()
         return bridgeAttachCommand(
             executablePath: executableURL.path,
             sessionID: sessionID,
@@ -971,7 +972,7 @@ enum AmxBackend {
             helperPath: helperPath,
             browserHelperPath: browserHelperPath,
             watchKeyFile: watchKeyFile,
-            existingOnly: watchKeyFile == nil
+            existingOnly: existingOnly || watchKeyFile == nil
         )
     }
 

@@ -5963,6 +5963,9 @@
         }
       }
     },
+    "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation." : {
+      "comment" : "Notice explaining how to replace an unmanaged command bridge session"
+    },
     "This pane reported a session id awesoMux won't use to look up a file. Start a new agent session and try again." : {
       "comment" : "Transcript failure when the reported provider session id failed validation"
     },
@@ -5971,6 +5974,9 @@
     },
     "This pane runs over SSH, and its session log stays on the remote host. Open the transcript from a local pane." : {
       "comment" : "Transcript failure when the pane runs over SSH"
+    },
+    "This pane uses an older connection. Close and reopen the pane to block direct amx automation on this Mac. The remote session will keep running." : {
+      "comment" : "Notice for an older local connection to a persistent remote shell"
     },
     "This pane's working directory isn't inside a git repository, so there is no branch to compare." : {
       "comment" : "Branch diff failure when the pane's directory is not in a repository"
@@ -5989,9 +5995,6 @@
     },
     "This saved copy may be out of date. Use Refresh below to fetch the latest remote file." : {
       "comment" : "Document banner for a remote snapshot restored without an automatic fetch"
-    },
-    "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation." : {
-      "comment" : "Notice explaining how to replace an unmanaged command bridge session"
     },
     "This saved pane started a fresh shell instead of reconnecting to its previous session." : {
       "comment" : "Nonblocking notice when an established pane starts a newly created persistent shell"

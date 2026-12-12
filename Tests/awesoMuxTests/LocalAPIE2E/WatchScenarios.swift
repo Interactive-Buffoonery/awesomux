@@ -16,7 +16,7 @@
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
             )
             let profile = AppRuntimeProfile.current
-            guard case .development(.some) = profile, Bundle.main.bundleURL.path.hasPrefix(artifact.path + "/"),
+            guard case .development(.some) = profile, Bundle.main.bundleURL.resolvingSymlinksInPath().path.hasPrefix(artifact.path + "/"),
                 support.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
                 environment["HOME"] == home.path, environment["XDG_CONFIG_HOME"] == artifact.path,
                 environment["SHELL"] == "/bin/sh", AmxBackend.bundledExecutableURL() != nil
@@ -141,6 +141,14 @@
 
             do {
                 runtime.configureCommandBridgeEnabledProvider { true }
+                let recovery = AmxBackend.bridgeAttachCommand(
+                    for: remote.terminalSessionID, status: nil, remote: remote.executionPlan.remoteTarget!,
+                    stateFilePath: home.appendingPathComponent("state").path, helperPath: "/bin/sh", existingOnly: true
+                )
+                try check(
+                    recovery?.contains("attach --existing ") == true && recovery?.contains("--managed-watch-key-file") == false,
+                    "SSH recovery only attaches to a running carrier"
+                )
                 let original = try await mount(frontPane, workspace: front)
                 for command in [["history"], ["watch"], ["send"]] {
                     let arguments = command + [frontPane.terminalSessionID.rawValue] + (command == ["send"] ? ["forbidden"] : [])
@@ -166,6 +174,14 @@
                     listed?.daemonPID == Int32(exactly: legacyAttach.pid) && history.completeData != nil
                         && runtime.restartedSessionNotices[legacy.id]?.kind == .unmanaged,
                     "A retained standalone daemon keeps its identity and history and shows restart guidance"
+                )
+                runtime.cachedSurfaceView(for: legacy.id)?.sendText("echo")
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+                try check(
+                    runtime.restartedSessionNotices[legacy.id]?.kind == .unmanaged,
+                    "Pasting into an older session preserves its upgrade notice"
                 )
                 runtime.discardSurface(for: legacy.id)
                 runtime.configureCommandBridgeEnabledProvider { false }

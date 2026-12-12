@@ -400,7 +400,8 @@ extension GhosttySurfaceNSView {
         invalidateBridgePreflight()
         lifecycleState.bridgePreflightGeneration &+= 1
         let generation = lifecycleState.bridgePreflightGeneration
-        if pane.terminalBackendMetadata.amxAttachDisposition == .existingOnly,
+        let existingOnly = pane.terminalBackendMetadata.amxAttachDisposition == .existingOnly
+        if existingOnly,
             let expectationToken = SessionRecoveryConfirmationCenter.shared.expectationToken(
                 for: pane.terminalSessionID
             )
@@ -539,7 +540,8 @@ extension GhosttySurfaceNSView {
                         remote: remote,
                         stateFilePath: channel.stateFilePath,
                         helperPath: helperPath,
-                        browserHelperPath: verifiedBrowserHelperPath
+                        browserHelperPath: verifiedBrowserHelperPath,
+                        existingOnly: existingOnly
                     )
                 }
             )

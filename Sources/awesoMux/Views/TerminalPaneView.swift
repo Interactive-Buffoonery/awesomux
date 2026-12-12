@@ -244,6 +244,12 @@ struct TerminalPaneLayoutView: View {
                                     localized: "This saved pane started a fresh shell instead of reconnecting to its previous session.",
                                     comment: "Nonblocking notice when an established pane starts a newly created persistent shell"
                                 )
+                            case .unmanaged where pane.executionPlan.remoteOwnedExecution != nil:
+                                String(
+                                    localized:
+                                        "This pane uses an older connection. Close and reopen the pane to block direct amx automation on this Mac. The remote session will keep running.",
+                                    comment: "Notice for an older local connection to a persistent remote shell"
+                                )
                             case .unmanaged:
                                 String(
                                     localized:

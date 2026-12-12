@@ -10,7 +10,8 @@ AWESOMUX_PANE_IO_E2E=1 swift build --product local-api-e2e
 ./script/build_amx.sh
 
 bin="$root/.build/debug"
-artifacts="$(mktemp -d "$root/.build/watch-e2e.XXXXXX")"
+# Keep the fixture HOME short enough for the OpenSSH control socket.
+artifacts="$(mktemp -d /tmp/amx.XXXXXX)"
 bundle="$artifacts/Watch E2E.app/Contents"
 mkdir -p "$artifacts/home/Library/Application Support" "$bundle/MacOS"
 ln "$bin/local-api-e2e" "$bundle/MacOS/local-api-e2e"
