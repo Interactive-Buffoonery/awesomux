@@ -2,9 +2,9 @@
 
 Outside app access is opt-in and unreleased. In **Settings → Agents → Outside app
 access**, add an agent, choose its permissions, and enable **Allow outside apps**.
-Development profiles expose the settings. Production profiles show them when a
-connection is already saved. For setup steps and trust
-boundaries, see [Read-only access for external clients](external-client-read-only.md).
+Development profiles always show the section. For production visibility,
+setup steps, and trust boundaries, see
+[Read-only access for external clients](external-client-read-only.md#setup).
 
 ## Helper
 

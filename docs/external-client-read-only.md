@@ -12,8 +12,13 @@ workspaces, and enable **Allow outside apps**. Observe allows all five reads
 within the chosen scope. Each agent has its own credential and can be changed
 or revoked independently.
 
-Outside app access is unreleased. Production builds show the settings when a
-connection is already saved and omit the optional integration skill bundle.
+Outside app access is unreleased. Production builds omit the optional
+integration skill bundle. They show **Outside app access** when an app is
+saved, **Allow outside apps** is on, or access settings failed to load or save.
+
+If you revoke the last app and leave **Allow outside apps** on, you can
+reopen **Settings → Agents**. Choose **Add App…** to register another
+client, or turn off **Allow outside apps**.
 
 Use **Copy Setup Command** to get the absolute helper path, exact profile, and
 registered agent name. Pass them as literal arguments.
