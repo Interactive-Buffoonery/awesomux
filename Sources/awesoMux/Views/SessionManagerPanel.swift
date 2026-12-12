@@ -259,8 +259,8 @@ struct SessionManagerPanel: View {
         }
         .onChange(of: query) { _, _ in announceSearchResults() }
         .onChange(of: model.rows) { _, rows in
-            let cancelInline = inlineRow.map { !rows.contains($0) } ?? false
-            let cancelSheet = sheetRow.map { !rows.contains($0) } ?? false
+            let cancelInline = inlineRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
+            let cancelSheet = sheetRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             guard cancelInline || cancelSheet else { return }
             if cancelInline { inlineRow = nil }
             if cancelSheet { sheetRow = nil }
@@ -381,7 +381,7 @@ struct SessionManagerPanel: View {
 
     @ViewBuilder
     private func rowView(_ row: DaemonRow) -> some View {
-        let isConfirming = inlineRow == row
+        let isConfirming = inlineRow?.matchesEndConfirmation(row) == true
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 ActivityIndicator(activity: row.activity)

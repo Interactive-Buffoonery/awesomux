@@ -4,6 +4,16 @@ import AwesoMuxCore
 import Foundation
 import Observation
 
+extension DaemonRow {
+    /// A title or directory can change while the same job is running.
+    /// Keep the confirmation only while its target and consequences match.
+    func matchesEndConfirmation(_ other: DaemonRow) -> Bool {
+        id == other.id && pid == other.pid && daemonPID == other.daemonPID && createdEpoch == other.createdEpoch
+            && lifecycle == other.lifecycle && activity == other.activity && clients == other.clients
+            && pinned == other.pinned && isRemoteCarrier == other.isRemoteCarrier
+    }
+}
+
 /// Owns the panel-open daemon poll, snapshot diffing → a11y announcements, and
 /// the action surface (pin/unpin, reap, jump). Mirrors `DaemonGarbageCollector`'s
 /// role for the launch sweep; all derivation is delegated to the pure
@@ -164,7 +174,7 @@ final class SessionManagerModel {
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
-        guard rows.contains(row), activatingID == nil, current?.daemonPID == row.daemonPID,
+        guard rows.contains(where: row.matchesEndConfirmation), activatingID == nil, current?.daemonPID == row.daemonPID,
             DaemonReapGuard.mayReap(target: target, current: current), ownershipMatches(row)
         else {
             // The daemon is gone, recycled, or got reattached since the user saw the
