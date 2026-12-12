@@ -134,12 +134,17 @@ public struct AwDecisionFooter: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 10) {
-            Spacer(minLength: 12)
-
-            confirmButton.disabled(disabled)
-            cancelButton
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                confirmButton.disabled(disabled)
+                cancelButton
+            }
+            VStack(alignment: .trailing, spacing: 10) {
+                confirmButton.disabled(disabled)
+                cancelButton
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var confirmButton: some View {
@@ -147,25 +152,9 @@ public struct AwDecisionFooter: View {
             onDecision(.confirm)
         } label: {
             Text(configuration.confirmTitle)
-                .awFont(AwFont.UI.label)
                 .foregroundStyle(configuration.isConfirmDestructive ? Color.aw.red : Color.aw.text2)
         }
-        .buttonStyle(.bordered)
-        // No red .tint on the destructive branch: a red tint washes the
-        // bordered bezel to near-invisible on the dark chrome, so Open reads
-        // as disabled. A neutral bezel keeps it clearly an enabled, tappable
-        // control while the red label carries the danger cue; Cancel's filled
-        // accent keeps the emphasis. Pinned to the neutral text3 token rather
-        // than left unset — an unset tint falls back to the user's SYSTEM
-        // accent, and a Red system accent would reproduce the washed-red bezel
-        // this fixes (same .tint-token pattern as SidebarStatusFooter's help
-        // menu). The non-destructive branch keeps
-        // the app accent tint.
-        // ponytail: leans on the native macOS 15 bordered bezel reading as
-        // enabled under a neutral tint; if a future min-OS renders the
-        // destructive-role bezel too subtly, upgrade to a scoped bordered style
-        // built from AwColor/AwRadius tokens (keep the Button role).
-        .tint(configuration.isConfirmDestructive ? Color.aw.text3 : Color.aw.accent)
+        .awButtonStyle(.ghost)
         // No .keyboardShortcut here: the ⌘Return/keypad-Enter accept chord is
         // intercepted by AwDecisionKeys in the owning window, which
         // covers keypad Enter and destructive-role buttons uniformly.
@@ -177,11 +166,9 @@ public struct AwDecisionFooter: View {
             onDecision(.cancel)
         } label: {
             Text(configuration.cancelTitle)
-                .awFont(AwFont.UI.label)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Color.aw.accent)
         .keyboardShortcut(.defaultAction)
+        .awButtonStyle(.primary)
         .accessibilityLabel(configuration.cancelAccessibilityLabel ?? configuration.cancelTitle)
         .accessibilityFocused($cancelButtonFocused)
         .focused($cancelButtonKeyFocused)
