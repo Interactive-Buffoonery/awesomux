@@ -151,13 +151,11 @@ enum DaemonGarbageCollector {
         )
         guard !plan.isEmpty else { return }
 
-        // Re-check identity and attachment against a complete list. A restore
-        // or a new pin during the sweep must also be able to veto cleanup.
+        // Require a fresh, matching row for each target. A standalone session
+        // with an unsupported name says nothing about a different shell.
         let hasOrdinaryTargets = plan.contains { $0.recoveryMetadata?.isRemoteCarrier != true }
         let currentProcesses = hasOrdinaryTargets ? await AmxBackend.currentProcessSnapshot() : nil
-        guard let output = await AmxBackend.listSessionsRawOutput(),
-            let confirmed = DaemonGCPlan.parseAmxListStrict(output)
-        else { return }
+        guard let confirmed = await AmxBackend.listSessionsResult() else { return }
         let byID = Dictionary(uniqueKeysWithValues: confirmed.map { ($0.id, $0) })
         let reach = await MainActor.run {
             DaemonGCPlan.reachability(
