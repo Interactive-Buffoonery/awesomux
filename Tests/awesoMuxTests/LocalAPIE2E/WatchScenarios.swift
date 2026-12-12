@@ -50,14 +50,21 @@
             let runtime = GhosttyRuntime()
             guard runtime.isReady else { throw E2EFailure(message: "Ghostty runtime did not initialize") }
             let front = TerminalSession(title: "Front", workingDirectory: artifact.path)
-            let pane = TerminalPane(title: "Worker", isTitleUserEdited: true, workingDirectory: artifact.path, executionPlan: .local)
+            let pane = TerminalPane(
+                title: "Worker", isTitleUserEdited: true, workingDirectory: artifact.path, agentKind: .codex, executionPlan: .local
+            )
             let remote = TerminalPane(
                 title: "Remote", isTitleUserEdited: true, workingDirectory: artifact.path,
                 executionPlan: .ssh(SSHExecution(target: RemoteTarget(parsing: "watch.invalid")!))
             )
+            let reloadPane = TerminalPane(title: "Reload", workingDirectory: artifact.path, executionPlan: .local)
             let back = TerminalSession(
                 title: "Back", workingDirectory: artifact.path,
-                layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(pane), second: .pane(remote)))
+                layout: .split(
+                    TerminalSplit(
+                        orientation: .horizontal, first: .pane(pane),
+                        second: .split(TerminalSplit(orientation: .vertical, first: .pane(remote), second: .pane(reloadPane)))
+                    ))
             )
             let legacy = TerminalPane(title: "Retained", isTitleUserEdited: true, workingDirectory: artifact.path, executionPlan: .local)
             let legacyWorkspace = TerminalSession(title: "Retained", workingDirectory: artifact.path, layout: .pane(legacy))
@@ -94,7 +101,7 @@
                 for child in children where child.isRunning { child.terminate() }
                 for child in children where child.isRunning { try? await child.waitUntilExitEventually(deadline: .seconds(2)) }
                 runtime.discardAllSurfaces()
-                for owned in [pane, frontPane, legacy] { _ = await AmxBackend.killSession(owned.terminalSessionID) }
+                for owned in [pane, frontPane, legacy, reloadPane] { _ = await AmxBackend.killSession(owned.terminalSessionID) }
             }
 
             func check(_ condition: Bool, _ label: String) throws {
@@ -116,9 +123,10 @@
                 return child
             }
 
-            func send(_ command: String) async throws {
-                let paste = try await call(.paste, id + ["--text", command])
-                let enter = try await call(.key, id + ["--key", "enter"])
+            func send(_ command: String, to paneID: UUID? = nil) async throws {
+                let args = paneID.map { ["--pane", $0.uuidString] } ?? id
+                let paste = try await call(.paste, args + ["--text", command])
+                let enter = try await call(.key, args + ["--key", "enter"])
                 guard paste.error == nil, enter.error == nil else {
                     throw E2EFailure(message: "Control could not send the watch probe via the surface")
                 }
@@ -137,6 +145,22 @@
                     try await Task.sleep(for: .milliseconds(25))
                 } while ContinuousClock.now < deadline
                 throw E2EFailure(message: "Expected a real daemon attach for \(pane.title)")
+            }
+
+            func beginWatchedExit(_ stream: WatchChild, pane: TerminalPane, releaseName: String) async throws {
+                let release = artifact.appendingPathComponent(releaseName)
+                let waitForRelease = ShellWait.untilExists(path: release.path, seconds: 5)
+                try await send(
+                    "printf 'EXIT_%s\\n' READY; { \(waitForRelease); } || exit 2; printf 'EXIT_%s\\n' FINAL; exit 0", to: pane.id
+                )
+                try await stream.wait { WatchChild.bytes("output", in: $0).range(of: Data("EXIT_READY".utf8)) != nil }
+                guard let view = runtime.cachedSurfaceView(for: pane.id),
+                    let channel = view.commandBridgeEnactor.statusChannel, let watcher = view.commandBridgeEnactor.statusWatcher
+                else { throw E2EFailure(message: "Missing the exiting shell's status feed") }
+                try drainCleanExitBeforeWatchWrites(release: release, channel: channel, watcher: watcher)
+                guard view.commandBridgeEnactor.exitProbeInFlight, view.surface != nil else {
+                    throw E2EFailure(message: "Clean exit did not start draining the active watch")
+                }
             }
 
             do {
@@ -202,16 +226,24 @@
                 let outOfScope = try watch("out-of-scope", grant: observer.label, ["--pane", front.activePaneID.uuidString])
                 try await outOfScope.expectError("not_found")
 
-                let bootstrap = try watch("bootstrap", grant: controller.label, name)
+                let restored = try await call(.list, [])
+                guard let restoredTarget = restored.panes?.first(where: { $0.paneID == pane.id }) else {
+                    throw E2EFailure(message: "Restored watch target missing from list")
+                }
+                let bootstrap = try watch(
+                    "bootstrap", grant: controller.label, id + ["--target-version", restoredTarget.targetVersion.uuidString]
+                )
                 try await bootstrap.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
                 let live = try await call(.list, [])
                 guard let target = live.panes?.first(where: { $0.paneID == pane.id }) else {
                     throw E2EFailure(message: "Watch target missing from list")
                 }
                 try check(
-                    bootstrap.pane() == target && runtime.cachedSurfaceView(for: pane.id)?.window == nil
+                    bootstrap.pane() == target && target.targetVersion != restoredTarget.targetVersion
+                        && store.session(id: back.id)?.layout.pane(id: pane.id)?.agentKind == .shell
+                        && runtime.cachedSurfaceView(for: pane.id)?.window == nil
                         && store.selectedSessionID == front.id && store.session(id: front.id)?.activePaneID == front.activePaneID,
-                    "Control watch hydrates a bridged surface headlessly and returns its exact identity"
+                    "Pinned Control watch starts a restored Codex pane headlessly and returns its new shell target"
                 )
                 let pin = id + ["--target-version", target.targetVersion.uuidString]
                 try await send("printf 'FIXTURE_%s:%s\\n' \"$SHELL\" \"$HOME\"")
@@ -296,15 +328,35 @@
                 try await exiting.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
                 let interrupt = try await call(.key, id + ["--key", "ctrl-c"])
                 guard interrupt.error == nil else { throw E2EFailure(message: "Could not interrupt the idle shell probe") }
-                let releaseExit = artifact.appendingPathComponent("release-shell-exit")
-                let waitForRelease = ShellWait.untilExists(path: releaseExit.path, seconds: 5)
-                try await send("printf 'EXIT_%s\\n' READY; { \(waitForRelease); } || exit 2; printf 'EXIT_%s\\n' FINAL; exit 0")
-                try await exiting.wait { WatchChild.bytes("output", in: $0).range(of: Data("EXIT_READY".utf8)) != nil }
-                guard let bridge = runtime.cachedSurfaceView(for: pane.id)?.commandBridgeEnactor,
-                    let channel = bridge.statusChannel, let watcher = bridge.statusWatcher
-                else { throw E2EFailure(message: "Missing the exiting shell's status feed") }
-                try drainCleanExitBeforeWatchWrites(release: releaseExit, channel: channel, watcher: watcher)
+                try await beginWatchedExit(exiting, pane: pane, releaseName: "release-shell-exit")
                 try await exiting.expectCleanEnd()
+
+                let reloading = try watch("reload-during-exit", grant: controller.label, ["--pane", reloadPane.id.uuidString])
+                try await reloading.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
+                try await beginWatchedExit(reloading, pane: reloadPane, releaseName: "release-reload-exit")
+                runtime.reload()
+                try check(
+                    store.session(id: back.id)?.layout.pane(id: reloadPane.id) == nil
+                        && store.session(id: back.id)?.layout.pane(id: remote.id) != nil,
+                    "Reload during clean-exit watch drain closes the exited pane and keeps its sibling"
+                )
+
+                let token = try LocalAPIAgentToken.load(name: controller.label, supportDirectory: profile.supportDirectoryURL)
+                let closeRequest = LocalAPIRequest(
+                    profile: profile.environmentValue, operation: .close, connectionID: token.connectionID,
+                    credential: token.credential, paneID: remote.id
+                )
+                do {
+                    _ = try await Task.detached {
+                        try LocalAPIClient.watch(closeRequest, accepted: { _ in }, receive: { _ in })
+                    }.value
+                    throw E2EFailure(message: "Watch client accepted a close request")
+                } catch LocalAPIError.invalidRequest {
+                    try check(
+                        store.session(id: back.id)?.layout.pane(id: remote.id) != nil,
+                        "Watch client rejects a Control close request before it can close the pane"
+                    )
+                }
                 await cleanup()
             } catch {
                 await cleanup()

@@ -37,6 +37,8 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
 - Narrow changes, no shims for nonexistent paths. Format only changed Swift
   files: `./script/format.sh path/to/File.swift`.
+- Update the [field guide](docs/guide.md) in the same PR as a new feature or
+  changed instructions. See [contributing](CONTRIBUTING.md#field-guide).
 - UI copy: literal-as-key `String(localized: "Text")`; counts via `LocalizedPluralStrings`.
 - Comments explain non-obvious reasons. Conventional Commits, imperative
   lowercase, no period, ≤72 chars.

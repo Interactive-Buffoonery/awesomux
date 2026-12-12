@@ -74,24 +74,33 @@ final class CommandBridgeEnactor {
             if oldValue !== statusWatcher { finishDaemonAttachWaits() }
         }
     }
-    private var daemonAttachWaiters: [UUID: AsyncStream<Void>.Continuation] = [:]
+    typealias AttachTargetChange = (before: LocalAPIPane, after: LocalAPIPane)
+    private var daemonAttachWaiters: [UUID: AsyncStream<AttachTargetChange>.Continuation] = [:]
     private var localAPIWatches: Set<UUID> = []
     private var cleanExitWatchDrain: DispatchWorkItem?
 
     /// The attach status is published after the ordinary surface joins zmx.
-    func waitForDaemonAttach() async {
-        guard !errorLatched, respawnLedger.lastIncarnation == nil, statusWatcher?.isArmed == true else { return }
+    func waitForDaemonAttach() async -> AttachTargetChange? {
+        guard !errorLatched, respawnLedger.lastIncarnation == nil, statusWatcher?.isArmed == true else { return nil }
         let id = UUID()
-        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        let (stream, continuation) = AsyncStream<AttachTargetChange>.makeStream()
         daemonAttachWaiters[id] = continuation
         defer { daemonAttachWaiters[id] = nil }
         var iterator = stream.makeAsyncIterator()
-        _ = await iterator.next()
+        return await iterator.next()
     }
 
-    private func finishDaemonAttachWaits() {
-        for waiter in daemonAttachWaiters.values { waiter.finish() }
+    private func finishDaemonAttachWaits(targetChange: AttachTargetChange? = nil) {
+        for waiter in daemonAttachWaiters.values {
+            if let targetChange { waiter.yield(targetChange) }
+            waiter.finish()
+        }
         daemonAttachWaiters.removeAll()
+    }
+
+    private func localAPIPane() -> LocalAPIPane? {
+        guard let pane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID) else { return nil }
+        return try? sessionStore.localAPIPane(pane, workspaceID: hostSessionID)
     }
 
     func setLocalAPIWatch(_ id: UUID, active: Bool) {
@@ -102,10 +111,16 @@ final class CommandBridgeEnactor {
         }
     }
 
-    private func finishCleanExitWatchDrain() {
-        guard let drain = cleanExitWatchDrain, let sessionID else { return }
+    func finishCleanExitWatchDrain() {
+        guard let drain = cleanExitWatchDrain else { return }
         cleanExitWatchDrain = nil
         drain.cancel()
+        guard let sessionID, let pane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
+            pane.terminalSessionID == sessionID, pane.executionPlan == .local
+        else {
+            exitProbeInFlight = false
+            return
+        }
         completeExitSupervision(sessionID: sessionID, exitCode: nil, statusFeedWasArmed: true)
     }
 
@@ -737,6 +752,8 @@ final class CommandBridgeEnactor {
                 let didPresentRestart =
                     outcome == .fresh
                     || (created && outcome == .firstAttach && recoveryRecord?.hadEstablishedSessionAtFirstAttach == true)
+                // Record the exact target transition caused by clearing restored agent chrome.
+                let targetBeforeReset = created && outcome == .firstAttach && !daemonAttachWaiters.isEmpty ? localAPIPane() : nil
                 if didPresentRestart {
                     GhosttySurfaceNSView.terminalDiagnosticsLogger.notice(
                         "persistent-session recreated pane=\(self.paneID.uuidString, privacy: .public) outcome=\(String(describing: outcome), privacy: .public) created=\(created, privacy: .public) saved=\(self.recoveryRecord?.hadEstablishedSessionAtFirstAttach == true, privacy: .public)"
@@ -765,7 +782,8 @@ final class CommandBridgeEnactor {
                 if outcome != .reconnect {
                     scheduleBudgetRefill()
                 }
-                finishDaemonAttachWaits()
+                let targetChange = targetBeforeReset.flatMap { before in localAPIPane().map { (before, $0) } }
+                finishDaemonAttachWaits(targetChange: targetChange)
 
                 // Confirm a pending manual remote reconnect (INT-697). The
                 // `attached` event is the same recovery signal the heal path

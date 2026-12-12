@@ -52,6 +52,7 @@ package struct LocalAPIIO {
             }
             if cancelled() { throw LocalAPIError.cancelled }
             if outcome == 0 {
+                if let deadline, ContinuousClock.now >= deadline { throw LocalAPIError.timeout }
                 guard let revalidate else { throw LocalAPIError.timeout }
                 try revalidate()
                 continue
@@ -177,7 +178,8 @@ public enum LocalAPIClient {
         accepted: (LocalAPIResponse) throws -> Void,
         receive: (LocalAPIWatchFrame) throws -> Void
     ) throws -> LocalAPIResponse {
-        try exchange(request) { fd, response in
+        guard request.operation == LocalAPIOperation.watch.rawValue else { throw LocalAPIError.invalidRequest }
+        return try exchange(request) { fd, response in
             guard response.error == nil else { return response }
             guard response.pane != nil else { throw LocalAPIError.invalidRequest }
             try accepted(response)

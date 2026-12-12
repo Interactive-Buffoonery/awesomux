@@ -103,11 +103,13 @@ surface. Control can start the bridged surface without selecting a pane or
 raising the window.
 
 The first line is the usual JSON response. A successful response includes the
-pane ID, workspace ID and target version under `pane`. The handshake takes at
-most five seconds. A handshake that runs out of time returns `timeout`.
+pane ID, workspace ID and target version under `pane`. The overall handshake
+deadline is five seconds and returns `timeout` when it expires.
+The app waits up to one second for the daemon to accept Watch. If that shorter
+deadline expires first or the daemon lacks typed Watch support, the app returns
+`watch_unsupported`.
 Up to four watches, including watch handshakes, can run alongside the eight
 one-shot request slots. An additional watch returns `endpoint_busy`.
-An old daemon without typed Watch support returns `watch_unsupported`.
 
 After success, each line has one of these values in the `type` field.
 
