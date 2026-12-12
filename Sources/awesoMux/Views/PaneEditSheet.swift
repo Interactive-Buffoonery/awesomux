@@ -1,4 +1,5 @@
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct PaneEditSheet: View {
@@ -28,15 +29,14 @@ struct PaneEditSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Rename Pane")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             Text("Name")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField("Pane name", text: $draftTitle)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isTitleFocused)
                 .accessibilityLabel("Pane name")
@@ -53,14 +53,14 @@ struct PaneEditSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { onCancel() }
                     .keyboardShortcut(.cancelAction)
+                    .awButtonStyle(.ghost)
                 Button("Save") { save() }
                     .keyboardShortcut(.defaultAction)
+                    .awButtonStyle(.primary)
                     .disabled(trimmedTitle.isEmpty)
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 420)
         .accessibilityLabel("Rename Pane")
         .onAppear { isTitleFocused = true }
     }
