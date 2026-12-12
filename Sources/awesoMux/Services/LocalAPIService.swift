@@ -191,7 +191,7 @@ final class LocalAPIService {
             return LocalAPIResponse(
                 requestID: request.requestID, profile: profileValue, appInstanceID: instance,
                 capturedAt: Date(), connectionStatus: operation == .connectionStatus ? .connected : nil,
-                capabilities: operation == .capabilities ? LocalAPICapabilities() : nil,
+                capabilities: operation == .capabilities ? LocalAPICapabilities(lease: lease) : nil,
                 agents: operation == .listAgents ? agents : nil,
                 attentionEvents: attentionEvents
             )

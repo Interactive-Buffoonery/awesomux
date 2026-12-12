@@ -34,6 +34,17 @@ public struct LocalAPIAuthorizationLease: Equatable, Sendable {
         self.statusScope = statusScope
         self.level = level
     }
+
+    package func allows(operation: LocalAPIOperation) -> Bool {
+        switch operation {
+        case .connectionStatus, .capabilities, .listAgents, .agentContext, .attentionEvents, .list, .read, .watch:
+            true
+        case .split, .focus, .close, .paste, .key:
+            level == .control
+        case .create:
+            level == .control && statusScope == .allWorkspaces
+        }
+    }
 }
 
 public struct LocalAPIAuthorizationProvider: Sendable {

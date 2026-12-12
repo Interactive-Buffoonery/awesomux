@@ -18,7 +18,7 @@ extension LocalAPIService {
         do {
             guard !Task.isCancelled else { throw LocalAPIError.cancelled }
             _ = try authorization.authorize(request, matching: lease).get()
-            guard operation == .read || lease.level == .control else { throw LocalAPIError.permissionDenied }
+            guard lease.allows(operation: operation) else { throw LocalAPIError.permissionDenied }
             let keyEvent = try request.key.map(terminalKeyEvent)
             let mounted = try paneIOSurface(request, lease: lease, store: store, runtime: runtime)
             let view = mounted.view

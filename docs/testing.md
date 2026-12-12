@@ -80,6 +80,10 @@ HOME="$artifacts/home" CFFIXED_USER_HOME="$artifacts/home" XDG_CONFIG_HOME="$art
   .build/debug/local-api-e2e --pane-io .build/debug/awesomux-agent "$artifacts"
 ```
 
+Use `--discovery` in place of `--pane-io` to check helper help, live grant
+changes and connection diagnostics. The fixture uses `sandbox-exec` to
+exercise a real macOS denial against its own listening socket.
+
 Use `./script/local-api-e2e/watch.sh` to exercise the bundled helper, the
 app's Local API service, a native Ghostty surface and the pinned zmx daemon
 together. The script uses a fresh home, API profile and daemon directory.

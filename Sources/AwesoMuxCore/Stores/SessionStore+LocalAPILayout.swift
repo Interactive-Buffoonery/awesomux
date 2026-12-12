@@ -15,13 +15,12 @@ public extension SessionStore {
                 throw LocalAPIError.unsupportedOperation
             }
             guard !Task.isCancelled else { throw LocalAPIError.cancelled }
-            guard operation == .list || lease.level == .control else { throw LocalAPIError.permissionDenied }
+            guard lease.allows(operation: operation) else { throw LocalAPIError.permissionDenied }
             let previousSelectionRevision = selectionRevision
             bindLocalAPIInstance(instance)
             var panes: [LocalAPIPane]?
             var pane: LocalAPIPane?
             if operation == .create {
-                guard lease.statusScope == .allWorkspaces else { throw LocalAPIError.permissionDenied }
                 try validateLocalAPIName(request.name)
                 let workspaceID = addSession(workingDirectory: "~", executionPlan: .local, select: false)
                 guard let paneID = session(id: workspaceID)?.activePaneID else { throw LocalAPIError.staleTarget }

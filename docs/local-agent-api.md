@@ -21,7 +21,8 @@ registered `--agent` name explicitly.
 ```
 
 The helper prints one JSON response for each one-shot command and exits 0 on
-success or 1 on error. `watch` emits a stream of JSON lines.
+success or 1 on error. `watch` emits a stream of JSON lines. Run the helper with
+`--help` by itself for usage and pane examples.
 
 | Operation | Arguments |
 | --- | --- |
@@ -37,6 +38,15 @@ success or 1 on error. `watch` emits a stream of JSON lines.
 | `read`, `watch` | A target and optional `--target-version <UUID>` |
 | `paste` | `--text <text>`, a target, and optional `--target-version <UUID>` |
 | `key` | `--key <key>`, a target, and optional `--target-version <UUID>` |
+
+Replace `list` in the setup command with `get_capabilities` to check the
+authenticated agent's current grant. In `capabilities`, `accessLevel` is
+`observe` or `control`. `workspaceScope` is `workspace` or `all_workspaces`,
+and `workspaceID` is present for a single workspace. `allowedOperations`
+lists the operations the grant permits. `operations` lists every supported
+operation. Scoped Control can split panes and send input within its workspace.
+Creating a workspace requires Control over all workspaces. Pane-specific
+requirements such as a live surface or the command bridge still apply.
 
 Target a pane with `--pane <UUID>` or `--name <pinned title>`. On the wire these
 are `paneID` and `targetName`. The wire fields for a new title, split direction,
@@ -181,6 +191,13 @@ agent also revokes its credential and removes its token file. Turning off
 **Allow outside apps** closes all local API connections,
 then removes the socket.
 A helper with a token then returns `app_unavailable`.
+
+On a connection failure the helper can include a `message` with next steps.
+`app_unavailable` means the profile's endpoint is missing or has no listener.
+Check that the matching app is open and **Allow outside apps** is enabled.
+`socket_access_denied` means macOS refused the helper access to the local
+socket. Ask the user or administrator whether the calling environment allows
+local app connections.
 
 Restrictions apply in memory immediately. Settings offers **Retry Save** if a
 restriction could not be saved for the next launch. The server checks the grant

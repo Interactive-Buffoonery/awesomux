@@ -153,12 +153,19 @@ package struct LocalAPIIO {
             }
         }
         guard outcome != 0 else { return }
-        guard errno == EINPROGRESS else { throw LocalAPIError.appUnavailable }
+        let connectError = errno
+        guard connectError == EINPROGRESS else { throw socketAccessError(connectError, fallback: .appUnavailable) }
         try awaiting()
         var socketError: Int32 = 0
         var length = socklen_t(MemoryLayout<Int32>.size)
-        guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &length) == 0, socketError == 0
-        else { throw LocalAPIError.appUnavailable }
+        guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &length) == 0 else {
+            throw socketAccessError(errno, fallback: .appUnavailable)
+        }
+        guard socketError == 0 else { throw socketAccessError(socketError, fallback: .appUnavailable) }
+    }
+
+    static func socketAccessError(_ code: Int32, fallback: LocalAPIError) -> LocalAPIError {
+        code == EACCES || code == EPERM ? .socketAccessDenied : fallback
     }
 
     static func validatePeer(_ fd: Int32) throws {
@@ -201,7 +208,7 @@ public enum LocalAPIClient {
         let endpoint = try LocalAPIEndpoint(profile: request.profile)
         try endpoint.validateSocket()
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw LocalAPIError.transportFailure }
+        guard fd >= 0 else { throw LocalAPIIO.socketAccessError(errno, fallback: .transportFailure) }
         defer { close(fd) }
         try LocalAPIIO.configure(fd)
         let io = LocalAPIIO(deadline: .now.advanced(by: .seconds(LocalAPIContract.timeout)), cancelled: { false })

@@ -5,10 +5,45 @@ import Foundation
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
+if arguments == ["--help"] {
+    print(
+        """
+        Usage: awesomux-agent --profile <profile> --agent <name> <operation> [options]
+
+        Use the absolute helper path from Copy Setup Command in Settings → Agents.
+        Replace the final list with one of these operations:
+
+          get_capabilities
+          read --pane "$AWESOMUX_PANE_ID"
+          focus --name 'Worker'
+          split --pane "$AWESOMUX_PANE_ID" --direction right --name 'Worker'
+          split --name 'Worker' --direction down --new-name 'Reviewer'
+
+        Inside a local pane, use --profile "$AWESOMUX_PROFILE" for its profile.
+        Outside a pane, use list to find the pane ID.
+        """)
+    exit(0)
+}
+
 func emitLine(_ value: some Encodable) throws {
     var data = try LocalAPIContract.encoder().encode(value)
     data.append(10)
     try FileHandle.standardOutput.write(contentsOf: data)
+}
+
+func failure(_ error: LocalAPIError, requestID: UUID? = nil) -> LocalAPIResponse {
+    let message: String? =
+        switch error {
+        case .appUnavailable:
+            "Open awesoMux for the requested profile. In Settings → Agents, enable Allow outside apps and use Copy Setup Command."
+        case .socketAccessDenied:
+            "macOS denied this process access to the awesoMux socket. Ask the user or administrator whether this environment allows local app connections."
+        case .credentialUnavailable:
+            "Check the profile and registered agent name against Copy Setup Command in Settings → Agents."
+        default:
+            nil
+        }
+    return LocalAPIResponse(requestID: requestID, error: error, message: message)
 }
 
 let response: LocalAPIResponse
@@ -98,14 +133,11 @@ if arguments.count >= 5, arguments[0] == "--profile",
                 response = try LocalAPIClient.call(request)
             }
         } catch {
-            let apiError = error as? LocalAPIError
-            response = LocalAPIResponse(
-                requestID: request.requestID,
-                error: apiError == .cancelled ? .transportFailure : (apiError ?? .transportFailure)
-            )
+            let apiError = (error as? LocalAPIError) ?? .transportFailure
+            response = failure(apiError == .cancelled ? .transportFailure : apiError, requestID: request.requestID)
         }
     } catch {
-        response = LocalAPIResponse(error: error as? LocalAPIError ?? .credentialUnavailable)
+        response = failure(error as? LocalAPIError ?? .credentialUnavailable)
     }
 } else {
     response = LocalAPIResponse(error: .invalidRequest)

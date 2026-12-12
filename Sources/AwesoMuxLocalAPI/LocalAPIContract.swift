@@ -133,6 +133,7 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
     case permissionDenied = "permission_denied"
     case credentialUnavailable = "credential_unavailable"
     case appUnavailable = "app_unavailable"
+    case socketAccessDenied = "socket_access_denied"
     case insecureEndpoint = "insecure_endpoint"
     case endpointBusy = "endpoint_busy"
     case pathTooLong = "path_too_long"
@@ -160,7 +161,16 @@ public enum LocalAPIError: String, Error, Codable, Sendable {
 }
 
 public struct LocalAPICapabilities: Codable, Sendable {
+    public enum WorkspaceScope: String, Codable, Sendable {
+        case allWorkspaces = "all_workspaces"
+        case workspace
+    }
+
     public let operations: [String]
+    public let accessLevel: LocalAPIAccessLevel?
+    public let workspaceScope: WorkspaceScope?
+    public let workspaceID: UUID?
+    public let allowedOperations: [String]?
     public let maximumRequestBytes: Int
     public let maximumResponseBytes: Int
     public let timeoutSeconds: TimeInterval
@@ -172,8 +182,23 @@ public struct LocalAPICapabilities: Codable, Sendable {
     public let instructions: Bool
     public let monitoring: Bool
 
-    public init() {
+    public init(lease: LocalAPIAuthorizationLease? = nil) {
         operations = LocalAPIOperation.allCases.map(\.rawValue)
+        accessLevel = lease?.level
+        allowedOperations = lease.map { lease in
+            LocalAPIOperation.allCases.filter { lease.allows(operation: $0) }.map(\.rawValue)
+        }
+        switch lease?.statusScope {
+        case .allWorkspaces:
+            workspaceScope = .allWorkspaces
+            workspaceID = nil
+        case .workspace(let id):
+            workspaceScope = .workspace
+            workspaceID = id
+        case nil:
+            workspaceScope = nil
+            workspaceID = nil
+        }
         maximumRequestBytes = LocalAPIContract.maximumRequestBytes
         maximumResponseBytes = LocalAPIContract.maximumResponseBytes
         timeoutSeconds = LocalAPIContract.timeout
@@ -253,6 +278,7 @@ public struct LocalAPIResponse: Codable, Sendable {
     public let schemaVersion: Int
     public let requestID: UUID?
     public let error: LocalAPIError?
+    public let message: String?
     public let profile: String?
     public let appInstanceID: UUID?
     public let capturedAt: Date?
@@ -267,7 +293,7 @@ public struct LocalAPIResponse: Codable, Sendable {
     public let truncated: Bool?
 
     public init(
-        requestID: UUID? = nil, error: LocalAPIError? = nil, profile: String? = nil,
+        requestID: UUID? = nil, error: LocalAPIError? = nil, message: String? = nil, profile: String? = nil,
         appInstanceID: UUID? = nil, capturedAt: Date? = nil,
         connectionStatus: LocalAPIConnectionStatus? = nil, capabilities: LocalAPICapabilities? = nil, agents: [LocalAPIAgent]? = nil,
         agentContext: LocalAPIAgentContext? = nil,
@@ -278,6 +304,7 @@ public struct LocalAPIResponse: Codable, Sendable {
         schemaVersion = LocalAPIContract.version
         self.requestID = requestID
         self.error = error
+        self.message = message
         self.profile = profile
         self.appInstanceID = appInstanceID
         self.capturedAt = capturedAt

@@ -16,7 +16,9 @@ package enum LocalAmxConnection {
             return daemon
         } catch {
             close(daemon)
-            if case LocalAPIError.appUnavailable = error { throw LocalAPIError.unavailable }
+            if let apiError = error as? LocalAPIError, apiError == .appUnavailable || apiError == .socketAccessDenied {
+                throw LocalAPIError.unavailable
+            }
             throw error
         }
     }

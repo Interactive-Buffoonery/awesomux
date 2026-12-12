@@ -320,6 +320,10 @@ Move custom fonts and Ghostty themes separately. Leave host details, trust setti
 
 In development builds, use **Settings → Agents → Outside app access** to grant an agent access to one workspace. Access starts off. Choose **Observe** to read output or **Control** to change panes and send input. Enable **Allow outside apps**, then use **Copy Setup Command** on the agent’s entry.
 
+Replace `list` in the copied command with `get_capabilities` to see the agent’s current level, workspace scope and allowed operations. Creating a workspace requires Control over all workspaces. Run the helper path with `--help` for pane command examples.
+
+If the helper reports `app_unavailable`, check that the matching awesoMux profile is open and **Allow outside apps** is on. If it reports `socket_access_denied`, ask the user or administrator whether the calling environment allows local app connections.
+
 ### Open a split from a script
 
 Run the copied command to list the panes the agent can access. In a local pane with **Control**, use the helper path and registered agent name from that command.

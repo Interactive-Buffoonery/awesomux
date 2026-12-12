@@ -21,7 +21,8 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
         if create, mkdir(directoryPath, 0o700) != 0, errno != EEXIST { throw LocalAPIError.insecureEndpoint }
         let opened = open(directoryPath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard opened >= 0 else {
-            throw errno == ENOENT ? LocalAPIError.appUnavailable : LocalAPIError.insecureEndpoint
+            let code = errno
+            throw LocalAPIIO.socketAccessError(code, fallback: code == ENOENT ? .appUnavailable : .insecureEndpoint)
         }
         do { try Self.validateDirectory(fd: opened, path: directoryPath) } catch {
             close(opened)
@@ -42,8 +43,9 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
     private static func validateDirectory(fd: Int32, path: String) throws {
         var held = stat()
         var named = stat()
-        guard fstat(fd, &held) == 0, lstat(path, &named) == 0,
-            held.st_dev == named.st_dev, held.st_ino == named.st_ino,
+        guard fstat(fd, &held) == 0 else { throw LocalAPIError.insecureEndpoint }
+        guard lstat(path, &named) == 0 else { throw LocalAPIIO.socketAccessError(errno, fallback: .insecureEndpoint) }
+        guard held.st_dev == named.st_dev, held.st_ino == named.st_ino,
             held.st_uid == geteuid(), held.st_mode & S_IFMT == S_IFDIR,
             held.st_mode & 0o777 == 0o700
         else { throw LocalAPIError.insecureEndpoint }
@@ -77,8 +79,9 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
     private func socketStat() throws -> stat? {
         var info = stat()
         if fstatat(directoryFD, "api.sock", &info, AT_SYMLINK_NOFOLLOW) != 0 {
-            if errno == ENOENT { return nil }
-            throw LocalAPIError.insecureEndpoint
+            let code = errno
+            if code == ENOENT { return nil }
+            throw LocalAPIIO.socketAccessError(code, fallback: .insecureEndpoint)
         }
         guard info.st_uid == geteuid(), info.st_mode & S_IFMT == S_IFSOCK,
             info.st_mode & 0o777 == 0o600
