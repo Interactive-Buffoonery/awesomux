@@ -39,9 +39,15 @@ public enum DaemonGCPlan {
         var result: [LiveDaemon] = []
         var seen = Set<String>()
         for line in raw.split(whereSeparator: \.isNewline) {
+            // amx writes names verbatim, including whitespace. A tab before
+            // pid or a broken line can make another socket look like this one.
+            let tokens = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard let first = tokens.first, first.drop(while: { $0 == " " }).hasPrefix("name=") else { continue }
+            guard tokens.count > 1 else { return [] }
+            guard tokens[1].hasPrefix("pid=") else { continue }
             var fields: [String: String] = [:]
             var duplicateReservedKey = false
-            for token in line.split(separator: "\t") {
+            for token in tokens {
                 guard let eq = token.firstIndex(of: "=") else { continue }
                 // `amx list` indents each line ("  name=…"), so trim the key.
                 let key = token[..<eq].trimmingCharacters(in: .whitespaces)
@@ -51,12 +57,12 @@ public enum DaemonGCPlan {
                 fields[key] = String(token[token.index(after: eq)...])
             }
             guard !duplicateReservedKey else { continue }
-            guard let name = fields["name"]?.trimmingCharacters(in: .whitespaces),
+            guard let name = fields["name"],
                 let id = TerminalSessionID(rawValue: name),
                 let pidString = fields["pid"], let pid = Int32(pidString), pid > 0,
-                let createdString = fields["created"], let created = Int(createdString),
-                !seen.contains(name)
+                let createdString = fields["created"], let created = Int(createdString)
             else { continue }
+            guard seen.insert(name).inserted else { return [] }
             // Fail safe: if `clients` is absent/unparseable we cannot prove the
             // daemon is unattached, so default to 1 (in use) and spare it.
             let clients = fields["clients"].flatMap(Int.init) ?? 1
@@ -78,7 +84,6 @@ public enum DaemonGCPlan {
             let cwd =
                 fields["cwd_b64"].flatMap(decodeListValue)
                 ?? fields["cwd"] ?? fields["start_dir"]
-            seen.insert(name)
             result.append(
                 LiveDaemon(
                     id: id, pid: pid, createdEpoch: created, clients: clients,
