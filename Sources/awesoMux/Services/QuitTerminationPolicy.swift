@@ -1,3 +1,4 @@
+import AwesoMuxConfig
 enum QuitTerminationPolicy {
     enum Decision: Equatable {
         case terminateNow

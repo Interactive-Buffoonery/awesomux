@@ -18,7 +18,13 @@ final class GhosttyRuntime {
     let paneDragCoordinator = PaneDragCoordinator()
 
     /// Dismissible runtime chrome; never restore a notice from a prior app launch.
-    var restartedSessionNotices: [TerminalPane.ID: UUID] = [:]
+    struct SessionRestartNotice: Equatable {
+        enum Kind { case freshShell, unmanaged }
+        let kind: Kind
+        private let id = UUID()
+    }
+
+    var restartedSessionNotices: [TerminalPane.ID: SessionRestartNotice] = [:]
 
     func clearSessionRestartNotice(for paneID: TerminalPane.ID, afterLayout: Bool = false) {
         guard let noticeID = restartedSessionNotices[paneID] else { return }
@@ -560,10 +566,6 @@ final class GhosttyRuntime {
         }
     }
 
-    func companionLastOutputLine(paneID: UUID) -> String? {
-        surfaceViews[paneID]?.companionLastOutputLine()
-    }
-
     func localAPIHistory(paneID: UUID, limit: Int) async throws -> String {
         guard let view = surfaceViews[paneID], let surface = view.surface else { throw LocalAPIError.contextUnavailable }
         let address = UInt(bitPattern: surface)
@@ -585,19 +587,6 @@ final class GhosttyRuntime {
         case .tooLarge, .recent: throw LocalAPIError.contextTooLarge
         case .busy, .failed: throw LocalAPIError.contextUnavailable
         }
-    }
-
-    func companionAlertIsSuppressed(paneID: UUID) -> Bool {
-        guard NSApp.isActive, !NSApp.isHidden,
-            let session = CGSessionCopyCurrentDictionary() as? [String: Any],
-            session[kCGSessionOnConsoleKey as String] as? Bool == true,
-            session["CGSSessionScreenIsLocked"] as? Bool != true,
-            let view = surfaceViews[paneID], view.hasNativeSurface,
-            !view.isHiddenOrHasHiddenAncestor, !view.visibleRect.isEmpty,
-            let window = view.window, window.isVisible, !window.isMiniaturized,
-            view.windowIsVisible, view.terminalIsFocused
-        else { return false }
-        return true
     }
 
     func localAPIProcessSources() -> [UUID: LocalAPIProcessSource] {
@@ -800,7 +789,7 @@ final class GhosttyRuntime {
     @discardableResult
     func submitCommand(_ command: String, toPane paneID: TerminalPane.ID) -> Bool {
         guard let surface = surfaceViews[paneID], surface.hasNativeSurface else { return false }
-        let refreshShellActivity = surface.session.layout.pane(id: paneID)?.agentKind == .shell
+        let refreshShellActivity = surface.isShellPane
         guard surface.sendText(command) else { return false }
         surface.prepareShellActivityCommandSubmit(shouldRefreshShellActivity: refreshShellActivity)
         let accepted = surface.performBindingAction("text:\\r")
@@ -1673,6 +1662,11 @@ final class GhosttyRuntime {
     }
 
     func reload() {
+        // Closing an exited pane can evict its cached view. Finish those
+        // decisions before discarding the rest of the surfaces.
+        for view in Array(surfaceViews.values) {
+            view.commandBridgeEnactor.finishCleanExitWatchDrain()
+        }
         if scrollbackReadCoordinator.deferReload(operation: { [self] in reload() }) {
             discardAllSurfaces()
             return

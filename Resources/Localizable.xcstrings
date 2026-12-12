@@ -129,12 +129,6 @@
         }
       }
     },
-    "%@ will be able to read up to 24 KB of this agent's conversation. It can include private text, commands, and tool output. Access ends if this pane restarts." : {
-
-    },
-    "%@ will lose access right away." : {
-      "comment" : "Companion unpair confirmation message."
-    },
     "%@ will lose access right away. Other apps keep their access." : {
       "comment" : "Remove outside app confirmation message."
     },
@@ -208,17 +202,6 @@
     },
     "%arg has activity that will be interrupted. The workspace will be closed permanently and can't be reopened." : {
       "comment" : "Opening line of the clear-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-    },
-    "%arg has control · %arg×%arg · type a letter, arrow or Return to take it back" : {
-      "comment" : "Terminal leadership banner. Arguments are the paired device’s name, grid columns, and grid rows. Typing on the Mac takes control back.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg has control · %2$arg×%3$arg · type a letter, arrow or Return to take it back"
-          }
-        }
-      }
     },
     "%arg has not been refreshed." : {
       "comment" : "Accessibility lead for a remote document restored from its saved copy"
@@ -545,12 +528,6 @@
     "%arg@awesoMux ~/project\n❯ codex --model gpt-5.5\n✓ background preview text" : {
 
     },
-    "%lld panes" : {
-
-    },
-    "%lld workspaces" : {
-
-    },
     "(empty after sanitizing control characters)" : {
       "comment" : "Clipboard preview fallback when terminal-origin clipboard text contains only unsafe/control characters."
     },
@@ -644,23 +621,11 @@
     "Access change failed" : {
       "comment" : "Assistant access error label."
     },
-    "Access change failed: %@" : {
-
-    },
     "Access changes are active and saved, but awesoMux could not confirm directory durability. Retry Save before restarting." : {
 
     },
-    "Access ended" : {
-
-    },
-    "Access ended because this pane restarted. Choose a pane to give access again." : {
-
-    },
-    "Access ends if this pane restarts." : {
-
-    },
     "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux." : {
-
+      "comment" : "Warning when the app disables agent access but cannot save that change to disk."
     },
     "Accurate remote close warnings" : {
       "comment" : "Benefit listed in the additional SSH features prompt"
@@ -743,9 +708,6 @@
     "Agent" : {
       "comment" : "Diagnostics process type\nGeneric display name for an unsupported AI coding agent\nGeneric name for a non-integrated coding agent in an accessibility label."
     },
-    "Agent error" : {
-      "comment" : "Agent error event in the companion away activity summary."
-    },
     "Agent integrations" : {
       "comment" : "Agents settings title."
     },
@@ -800,23 +762,11 @@
     "All workspaces" : {
       "comment" : "Assistant access all-workspaces scope."
     },
-    "All workspaces are visible." : {
-      "comment" : "Assistant access all-workspaces scope explanation."
-    },
     "Allow" : {
-      "comment" : "Allow Companion pairing button.\nButton on the OSC 52 clipboard-read confirmation dialog. Allows the terminal program to read the clipboard.\nButton that allows a remote agent's permission request"
+      "comment" : "Button on the OSC 52 clipboard-read confirmation dialog. Allows the terminal program to read the clipboard.\nButton that allows a remote agent's permission request"
     },
     "Allow (Command-Return when focused)" : {
       "comment" : "Tooltip for the allow button on the remote permission banner"
-    },
-    "Allow answering permission requests" : {
-      "comment" : "Per-phone switch for answering agent permission requests in every workspace."
-    },
-    "Allow answering permission requests for %@" : {
-      "comment" : "Accessibility label for the permission-answering switch. Argument is the paired phone’s name."
-    },
-    "Allow enables this iPhone to see every workspace and pane’s status, each terminal’s last output line, and live terminal output. You can turn previews and watching off in Companion settings; this phone can also change its own preview setting. Confirm these words match your iPhone:" : {
-      "comment" : "Companion approval content disclosure."
     },
     "Allow notifications first" : {
       "comment" : "Setup wizard hint under the needs-input switch while notifications are not allowed"
@@ -826,9 +776,6 @@
     },
     "Allow once recorded on Mac" : {
       "comment" : "The Mac recorded a one-time allow; delivery to the hook is not yet confirmed."
-    },
-    "Allow once recorded on paired device %arg" : {
-      "comment" : "A named paired device recorded an allow; provider execution is unconfirmed."
     },
     "Allow once. Command-Return when focused." : {
       "comment" : "Accessible allow action; Command-Return acts only after deliberate permission-card focus.",
@@ -844,29 +791,11 @@
     "Allow outside apps" : {
       "comment" : "Outside app access toggle accessibility label.\nOutside app access toggle label."
     },
-    "Allow pane renaming" : {
-
-    },
-    "Allow pane renaming for %@" : {
-
-    },
     "Allow permission request. Command-Return when focused." : {
       "comment" : "Accessibility label for the allow button on the remote permission banner, including keyboard shortcut"
     },
     "Allow terminal program to read the clipboard" : {
       "comment" : "VoiceOver label for approving an OSC 52 clipboard read."
-    },
-    "Allow this iPhone?" : {
-      "comment" : "Fallback Companion approval title."
-    },
-    "Allow watching terminals" : {
-      "comment" : "Per-phone switch for streaming live terminal output."
-    },
-    "Allow watching terminals for %@" : {
-      "comment" : "Accessibility label for terminal watching. Argument is the paired phone’s name."
-    },
-    "Allow “%@” to see panes and watch terminals?" : {
-      "comment" : "Companion approval title."
     },
     "Allowed" : {
       "comment" : "Settings label when macOS notification permission is granted.\nSetup wizard notification permission status"
@@ -874,23 +803,14 @@
     "Allowed clipboard read for %arg" : {
       "comment" : "VoiceOver announcement after the user allows a terminal program to read the clipboard. Argument is the bidi-isolated pane title."
     },
-    "Allows typing into every terminal this device may watch. Turn on terminal watching first." : {
-      "comment" : "Explains the terminal input permission and its terminal watching prerequisite."
-    },
     "Allow…" : {
       "comment" : "Setup wizard button that shows the macOS notification prompt"
-    },
-    "Alpha" : {
-      "comment" : "Companion prerelease badge."
     },
     "Already checking this session's log." : {
       "comment" : "VoiceOver announcement when Resume is invoked while a session-log probe is already in flight"
     },
     "Also play a sound for the workspace you're currently viewing when its agent finishes a turn." : {
       "comment" : "Notification settings hint shared with accessibility."
-    },
-    "Also share recent terminal output" : {
-
     },
     "Always" : {
       "comment" : "Menu bar visibility choice"
@@ -929,6 +849,9 @@
     },
     "Always show jump numbers" : {
       "comment" : "Settings field label for the sidebar jump numbers toggle"
+    },
+    "An app with this name already has access." : {
+
     },
     "Animate activity indicators" : {
       "comment" : "Settings field label for the agent spinner toggle"
@@ -1049,9 +972,6 @@
     "Associated terminal" : {
       "comment" : "Composer label for the terminal where the user can manually paste the copied prompt"
     },
-    "Attention requested" : {
-      "comment" : "Fallback event description in the companion away activity summary."
-    },
     "Auto-clean up at launch" : {
       "comment" : "Terminal settings label."
     },
@@ -1113,6 +1033,9 @@
           }
         }
       }
+    },
+    "Both levels allow reading transcripts and terminal history in scope. Control also allows changes to panes and workspaces." : {
+      "comment" : "Explains both access levels in the agent access editor."
     },
     "Bottom" : {
 
@@ -1179,15 +1102,6 @@
     },
     "CRT scanlines" : {
       "comment" : "Settings field label for the CRT scanlines toggle"
-    },
-    "Can read session details" : {
-
-    },
-    "Can see agent status" : {
-
-    },
-    "Can see agent status in" : {
-
     },
     "Can't Open Pull Request" : {
       "comment" : "Alert title when the connected pull request snapshot could not open"
@@ -1330,9 +1244,6 @@
     "Checking" : {
 
     },
-    "Checking access…" : {
-
-    },
     "Checking folders" : {
       "comment" : "Agent plugin card summary while folder status checks run"
     },
@@ -1387,6 +1298,9 @@
     "Choose a remote base directory" : {
       "comment" : "Label requiring an explicitly chosen remote directory for a relative link"
     },
+    "Choose a workspace" : {
+
+    },
     "Choose an IDE for this project." : {
       "comment" : "IDE picker alert explanatory text."
     },
@@ -1413,6 +1327,9 @@
     },
     "Choose the destination for this read. Existing terminal SSH options and connections cannot be reused; configure an alias in OpenSSH." : {
       "comment" : "Help explaining independent SSH file-read configuration"
+    },
+    "Choose what an outside app can do and which workspaces it can access." : {
+      "comment" : "Outside app access settings subtitle."
     },
     "Choose when the awesoMux smile appears in the macOS menu bar." : {
       "comment" : "General settings menu bar section description"
@@ -1484,7 +1401,7 @@
       "comment" : "VoiceOver announcement after the user cancels a terminal clipboard read. Argument is the bidi-isolated pane title."
     },
     "Close" : {
-      "comment" : "Close Companion pairing sheet."
+
     },
     "Close %arg" : {
       "comment" : "Accessibility label and tooltip for a document tab's close button"
@@ -1551,7 +1468,7 @@
     "Closed %arg" : {
       "comment" : "VoiceOver announcement after closing a document tab"
     },
-    "Closed pane" : {
+    "Closed workspace" : {
 
     },
     "Closed workspace %arg" : {
@@ -1587,9 +1504,6 @@
     "Color…" : {
       "comment" : "Pane title-bar context-menu submenu for choosing a pane color."
     },
-    "Coming soon to TestFlight" : {
-      "comment" : "Companion iPhone app availability."
-    },
     "Command" : {
 
     },
@@ -1601,12 +1515,6 @@
     },
     "Command activity visible in the sidebar" : {
       "comment" : "Benefit listed in the additional SSH features prompt"
-    },
-    "Command failed (exit %arg)" : {
-      "comment" : "Failed command in the companion away activity summary; the number is the process exit code."
-    },
-    "Command finished" : {
-      "comment" : "Completed command event in the companion away activity summary."
     },
     "Command name" : {
 
@@ -1661,21 +1569,6 @@
     },
     "Compact rows" : {
       "comment" : "Setup wizard switch for sidebar compact mode"
-    },
-    "Companion" : {
-      "comment" : "Companion settings sidebar title."
-    },
-    "Companion access is paused because updated permissions could not be saved. Retry Save to restore access." : {
-      "comment" : "Recoverable warning when device-wide companion permission migration could not be saved."
-    },
-    "Companion is not listening. Open Settings and try pairing again." : {
-
-    },
-    "Companion pairing could not start." : {
-
-    },
-    "Companion unavailable" : {
-      "comment" : "Companion error label."
     },
     "Compared with %arg in %arg." : {
       "comment" : "Line under the heading of a rendered branch diff naming the base ref and repository it is compared against; both arguments are Markdown code spans",
@@ -1745,14 +1638,14 @@
     "Continue Without Helper" : {
       "comment" : "Decline remote helper setup while continuing the SSH connection"
     },
+    "Control" : {
+
+    },
     "Copied for Codex — paste when ready" : {
       "comment" : "Visible and spoken confirmation after copying a document prompt"
     },
     "Copies text you select to the clipboard. Because it's your own selection it copies regardless of the program-writes setting above, and may sync to your other devices via Universal Clipboard. \"System default\" defers to Ghostty (on, for macOS)." : {
       "comment" : "Terminal settings hint."
-    },
-    "Copies the one-time pairing link." : {
-
     },
     "Copy" : {
       "comment" : "Button that copies the text shown in the scrollback sheet\nButton to copy the composed Codex prompt\nTerminal context menu item that copies the selection"
@@ -1767,7 +1660,7 @@
       "comment" : "Button to copy a document note draft after a save conflict\nButton to copy a document note editor draft after a save conflict\nButton to copy a new annotation draft after a save conflict\nButton to copy an annotation draft after a save conflict"
     },
     "Copy Link" : {
-      "comment" : "Copy Companion pairing link button.\nCopy the remote-requested URL without opening it"
+      "comment" : "Copy the remote-requested URL without opening it"
     },
     "Copy Mode" : {
       "comment" : "Stable toggle title for copy-friendly document mode."
@@ -1887,9 +1780,6 @@
     },
     "Could not run terminal file" : {
 
-    },
-    "Could not save terminal preview access. Retry Save before restarting awesoMux." : {
-      "comment" : "Companion preview permission save error."
     },
     "Could not save the pull request document." : {
       "comment" : "Reason a connected pull request document could not open"
@@ -2044,9 +1934,6 @@
     "Create" : {
       "comment" : "Button that creates a remote workspace group\nCreate worktree accessibility label.\nCreate worktree submit button label."
     },
-    "Create New Code" : {
-      "comment" : "Restart Companion pairing button."
-    },
     "Create Worktree…" : {
       "comment" : "Command palette action that opens Worktree Manager for worktree creation."
     },
@@ -2102,9 +1989,6 @@
     },
     "Creates a new workspace in the current group." : {
       "comment" : "Accessibility help for the sidebar New Workspace action."
-    },
-    "Creating pairing code" : {
-
     },
     "Creating…" : {
       "comment" : "Worktree creation in progress accessibility label.\nWorktree creation in progress button label."
@@ -2166,12 +2050,6 @@
     "Delete annotation intent" : {
       "comment" : "Accessibility label for the delete annotation intent option"
     },
-    "Deleted pane" : {
-      "comment" : "Pane heading fallback in the companion away summary when the pane no longer exists."
-    },
-    "Deleted workspace" : {
-      "comment" : "Workspace heading fallback in the companion away summary when the original workspace no longer exists."
-    },
     "Delivery" : {
       "comment" : "Notification settings title."
     },
@@ -2190,9 +2068,6 @@
     "Deny once recorded on Mac" : {
       "comment" : "The Mac recorded a one-time deny; delivery to the hook is not yet confirmed."
     },
-    "Deny once recorded on paired device %arg" : {
-      "comment" : "A named paired device recorded a deny; provider execution is unconfirmed."
-    },
     "Deny once. Escape when focused." : {
       "comment" : "Accessible deny action; Escape acts only after deliberate permission-card focus.",
       "localizations" : {
@@ -2209,9 +2084,6 @@
     },
     "Description" : {
       "comment" : "Section heading in a read-only pull request snapshot"
-    },
-    "Desktop notification" : {
-      "comment" : "Desktop notification event in the companion away activity summary."
     },
     "Destination" : {
       "comment" : "Label for the exact SSH destination in the file-read preview\nRemote helper detail label"
@@ -2278,12 +2150,6 @@
     "Disabling stops awesoMux from probing this provider" : {
       "comment" : "Accessibility hint for an enabled agent integration toggle."
     },
-    "Disconnect" : {
-      "comment" : "Button that ends the paired device’s current terminal stream."
-    },
-    "Disconnect %arg from this terminal" : {
-      "comment" : "Accessibility label for ending a terminal stream. Argument is the paired device’s name."
-    },
     "Disconnected from %arg in %arg. Background sessions are off. Enable them to reconnect." : {
       "comment" : "VoiceOver announcement when a managed SSH pane in a split is blocked because background terminal sessions are disabled",
       "localizations" : {
@@ -2302,7 +2168,7 @@
       "comment" : "Section heading in a read-only pull request snapshot"
     },
     "Dismiss" : {
-      "comment" : "Button that hides the SSH management notice for this connection\nDismiss Companion error.\nDismiss a persistent-session restart notice\nDismiss assistant access error."
+      "comment" : "Button that hides the SSH management notice for this connection\nDismiss a persistent-session restart notice\nDismiss assistant access error."
     },
     "Dismiss attention reminder" : {
       "comment" : "Explicit dismissal of a stale reminder, not permission approval"
@@ -2312,9 +2178,6 @@
     },
     "Dismiss revision indicator" : {
       "comment" : "Tooltip and accessibility label for the button that hides the document revision indicator"
-    },
-    "Dismiss while you were away summary" : {
-      "comment" : "Accessibility label for dismissing the companion away activity summary banner."
     },
     "Dismisses the reminder without approving or denying a permission request" : {
       "comment" : "Attention reminder dismissal boundary"
@@ -2358,11 +2221,8 @@
     "Document tabs" : {
       "comment" : "Accessibility label for the document viewer's tab strip"
     },
-    "Don't Allow" : {
-      "comment" : "Deny Companion pairing button."
-    },
     "Done" : {
-      "comment" : "Agent state label\nButton that closes the companion away activity summary details.",
+      "comment" : "Agent state label",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2626,9 +2486,6 @@
     "Expanded" : {
       "comment" : "Disclosure state.\nExpanded sidebar section\nPreview disclosure state\nVoiceOver state for visible remote connection details"
     },
-    "Expires in %@" : {
-      "comment" : "Companion pairing countdown."
-    },
     "Failed" : {
       "comment" : "Agent attention reason"
     },
@@ -2818,9 +2675,6 @@
     "Give it a name and a single-line shell command." : {
       "comment" : "Settings field hint for the add-custom-command button"
     },
-    "Give the setup command to the app so it can check on your agents." : {
-
-    },
     "Glow" : {
       "comment" : "Appearance settings section title"
     },
@@ -2973,9 +2827,6 @@
     "Inactive sessions that emit output get a needs-attention indicator in the sidebar." : {
       "comment" : "Workspace settings hint."
     },
-    "Includes new panes added to these workspaces." : {
-
-    },
     "Includes workspace names and project context in macOS notification previews." : {
       "comment" : "Notification settings hint shared with accessibility."
     },
@@ -2984,15 +2835,6 @@
     },
     "Inline Review Comments" : {
       "comment" : "Section heading in a read-only pull request snapshot"
-    },
-    "Input" : {
-      "comment" : "Per-phone switch for typing into watched terminals."
-    },
-    "Input from %@" : {
-      "comment" : "Accessibility label for terminal input. Argument is the paired phone’s name."
-    },
-    "Input requested" : {
-      "comment" : "Event requesting user input in the companion away activity summary."
     },
     "Insert Checkout Command" : {
 
@@ -3108,9 +2950,6 @@
     "Keep terminal sessions running in the background" : {
 
     },
-    "Keeps access to these panes." : {
-
-    },
     "Keyboard Shortcuts" : {
       "comment" : "Keyboard cheatsheet panel title bar."
     },
@@ -3119,12 +2958,6 @@
     },
     "Last reported remote directory: %arg. The report may be from an earlier SSH connection." : {
       "comment" : "Help for the cached remote working directory shown in the path bar"
-    },
-    "Last seen %@" : {
-      "comment" : "Companion last-seen date."
-    },
-    "Last seen: not yet this launch" : {
-      "comment" : "Companion last-seen empty value."
     },
     "Latest error" : {
       "comment" : "Advanced settings label."
@@ -3163,17 +2996,11 @@
     "Left" : {
       "comment" : "Sidebar position option"
     },
-    "Let AI apps on this Mac, like Claude Desktop or ChatGPT, see what your agents are doing. You choose which panes each app can see." : {
-      "comment" : "Outside app access settings subtitle."
-    },
     "Let awesoMux get my attention" : {
 
     },
-    "Lets this phone answer permission requests in every workspace, including new workspaces. Access starts off." : {
-      "comment" : "Explains the default-off device-wide grant for answering agent permission requests."
-    },
-    "Lets this phone rename terminal panes in every workspace." : {
-      "comment" : "Explains that pane rename permission covers every workspace for this paired phone."
+    "Level" : {
+
     },
     "License" : {
       "comment" : "About window link to the project's own MIT license\nAdvanced settings label.\nButton opening a bundled third-party license file"
@@ -3183,15 +3010,6 @@
     },
     "Link preview: %arg" : {
       "comment" : "VoiceOver announcement when a hovered hyperlink preview popover appears\nVoiceOver label for the hovered hyperlink preview popover"
-    },
-    "Listening on Tailscale only" : {
-      "comment" : "Companion active Tailscale transport footer."
-    },
-    "Listening on local network and Tailscale" : {
-      "comment" : "Companion active LAN and Tailscale transports footer."
-    },
-    "Listening on local network only" : {
-      "comment" : "Companion active LAN transport footer."
     },
     "Live processes" : {
       "comment" : "Diagnostics settings section title"
@@ -3645,9 +3463,6 @@
     "Next permission request." : {
       "comment" : "VoiceOver announcement when a queued remote permission prompt becomes active"
     },
-    "No" : {
-
-    },
     "No Agent Transcript" : {
       "comment" : "Alert title shown when awesoMux cannot open a pane's agent transcript."
     },
@@ -3690,9 +3505,6 @@
     "No executable was found at %arg" : {
       "comment" : "Missing command executable"
     },
-    "No iPhone paired" : {
-      "comment" : "Companion empty state."
-    },
     "No matches" : {
       "comment" : "Spoken find-bar summary when a search finds nothing."
     },
@@ -3707,17 +3519,6 @@
     },
     "No notification banners or sounds, and the Dock icon won’t bounce." : {
 
-    },
-    "No one has control · %arg×%arg · type a letter, arrow or Return to take it back" : {
-      "comment" : "Terminal leadership banner when no device leads. Arguments are grid columns and rows. Typing on the Mac takes control back.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No one has control · %1$arg×%2$arg · type a letter, arrow or Return to take it back"
-          }
-        }
-      }
     },
     "No open pull request for branch %arg in %arg." : {
       "comment" : "Includes the exact pull request lookup context",
@@ -3741,9 +3542,6 @@
     },
     "No scrollback to show." : {
       "comment" : "Empty state in the Show Scrollback sheet when the pane returned no scrollback\nVoiceOver announcement when Show Scrollback finishes with no terminal history"
-    },
-    "No session ID found" : {
-
     },
     "No supported editors are installed. Install one, or add it below, for the Open control to work." : {
 
@@ -3817,11 +3615,11 @@
     "OK" : {
       "comment" : "Button title that dismisses an alert.\nDismiss alert button\nDismiss button on the save-failure alert\nDismiss remote handoff busy indication\nDismiss remote handoff error button\nDismiss remote helper installation result\nDismiss remote helper installation success"
     },
+    "Observe" : {
+
+    },
     "Off" : {
       "comment" : "Settings label when Open at Login is disabled."
-    },
-    "Older activity unavailable" : {
-      "comment" : "Warning in the companion away summary that older activity exceeded the retained history."
     },
     "On" : {
       "comment" : "Settings label when Open at Login is enabled."
@@ -4035,24 +3833,6 @@
     "PID" : {
       "comment" : "Diagnostics process table column"
     },
-    "Pair iPhone" : {
-      "comment" : "Companion pairing sheet title."
-    },
-    "Pair iPhone…" : {
-      "comment" : "Start Companion pairing button."
-    },
-    "Paired %@" : {
-      "comment" : "Companion paired date."
-    },
-    "Paired iPhones can see every workspace and pane’s status. Terminal previews share each terminal’s last output line and may contain sensitive content. Existing phones start with previews off; each phone can also turn its own previews on or off. New phones can also watch live terminal output; you can turn this off for each phone. Pane renaming is available with your permission." : {
-      "comment" : "Companion settings description."
-    },
-    "Paired phones" : {
-      "comment" : "Companion paired-phone list label."
-    },
-    "Pairing wasn't allowed. Create a new code to try again." : {
-
-    },
     "Pane" : {
 
     },
@@ -4180,7 +3960,7 @@
       "comment" : "VoiceOver announcement when a remote permission prompt expires and is denied"
     },
     "Permission requested" : {
-      "comment" : "Agent attention reason\nPermission request event in the companion away activity summary."
+      "comment" : "Agent attention reason"
     },
     "Permission requested in %arg." : {
       "comment" : "VoiceOver announcement when a remote agent asks for a permission decision in a named split pane\nVoiceOver announcement when a remote agent asks for a permission decision, naming the workspace"
@@ -4379,9 +4159,6 @@
     "Pull request opened." : {
       "comment" : "VoiceOver confirmation after opening a read-only pull request snapshot"
     },
-    "QR code for pairing awesoMux Companion" : {
-
-    },
     "Question mark opens shortcuts when text is not focused. Command slash opens shortcuts anywhere. Up and down arrows select a shortcut. Return runs the selected shortcut. Command C copies the selected shortcut. Escape closes." : {
 
     },
@@ -4450,9 +4227,6 @@
     },
     "Recent output is ready. Older output is omitted. The first line may be incomplete." : {
       "comment" : "VoiceOver announcement when Show Scrollback finishes loading a bounded recent snapshot"
-    },
-    "Recent terminal output" : {
-
     },
     "Recently Closed" : {
 
@@ -4618,9 +4392,6 @@
     },
     "Remote connection details" : {
       "comment" : "VoiceOver label for the remote connection details panel"
-    },
-    "Remote decisions are not available yet." : {
-      "comment" : "Explains that remote permission answers remain unavailable until the production release gate opens."
     },
     "Remote file transfer cancelled" : {
       "comment" : "Remote handoff cancellation accessibility status"
@@ -4924,9 +4695,6 @@
     "Resets theme, accent, fonts, text size, glow, CRT scanlines, terminal background, activity indicators, and all sidebar options to their shipped defaults. Doesn't touch settings on other panes." : {
       "comment" : "Settings field hint for the reset-to-defaults button"
     },
-    "Resolved" : {
-      "comment" : "Status of an attention request that was resolved during the companion away interval."
-    },
     "Resolved annotations hidden" : {
       "comment" : "VoiceOver announcement when the resolved-annotations filter turns on"
     },
@@ -5020,7 +4788,7 @@
       "comment" : "Retry Worktree Manager refresh action."
     },
     "Retry Save" : {
-      "comment" : "Retry Companion metadata save.\nRetry assistant access metadata save."
+      "comment" : "Retry assistant access metadata save."
     },
     "Retry saving the current workspaces" : {
 
@@ -5215,14 +4983,14 @@
     "Scales sidebar, panel, and settings text. macOS has no system control for app text size, so this is awesoMux's. Doesn't affect the terminal grid." : {
       "comment" : "Settings field hint for the app UI text-size slider"
     },
-    "Scan this code with the iPhone Camera app." : {
-
-    },
     "Schema version" : {
       "comment" : "Advanced settings label."
     },
     "Scheme: %arg" : {
       "comment" : "Line of the OSC 8 confirmation dialog body explicitly calling out the non-standard scheme name."
+    },
+    "Scope" : {
+
     },
     "Scrollback" : {
 
@@ -5278,9 +5046,6 @@
     "Select a local terminal pane, then try again." : {
       "comment" : "Worktree split destination unavailable or changed."
     },
-    "Select a pane running an agent, then try again." : {
-
-    },
     "Select a workspace group, then try again." : {
       "comment" : "Worktree Manager open recovery when no workspace group is selected."
     },
@@ -5289,12 +5054,6 @@
     },
     "Select and copy without creating comments" : {
       "comment" : "Help text for the Copy Mode toggle while it is inactive."
-    },
-    "Selected panes" : {
-
-    },
-    "Selected workspaces" : {
-
     },
     "Selenized" : {
       "comment" : "Name of the Selenized terminal color theme"
@@ -5400,18 +5159,6 @@
     "Settings…" : {
       "comment" : "Dock right-click menu item that opens the Settings window."
     },
-    "Share Details" : {
-
-    },
-    "Share Session Details" : {
-
-    },
-    "Share Session Details…" : {
-
-    },
-    "Shares the last output line from every terminal. This iPhone can also change its own preview setting." : {
-      "comment" : "Companion terminal preview switch help."
-    },
     "Shell" : {
       "comment" : "Corner tab command label when the companion runs a plain shell.\nDiagnostics process type\nGeneric agent name for a plain shell in an accessibility label.\nGeneric agent-kind display name for a plain shell session (not an AI agent brand name)",
       "localizations" : {
@@ -5468,9 +5215,6 @@
     "Show Workspaces Sidebar" : {
       "comment" : "Switch sidebar destination"
     },
-    "Show activity by workspace and pane" : {
-      "comment" : "Accessibility hint for opening companion away activity summary details."
-    },
     "Show agent preview" : {
       "comment" : "Footer preview control"
     },
@@ -5500,9 +5244,6 @@
     },
     "Showing recent output. Older output is omitted. This snapshot does not update as the terminal changes. The first line may be incomplete." : {
       "comment" : "Notice above a bounded recent terminal snapshot; the notice is not part of the copied terminal text"
-    },
-    "Shows a QR code and pairing link." : {
-
     },
     "Shows remote connection details" : {
       "comment" : "VoiceOver hint for a collapsed remote connection details button"
@@ -5639,9 +5380,6 @@
         }
       }
     },
-    "Stop Sharing Details" : {
-
-    },
     "Stop checking %arg status" : {
 
     },
@@ -5659,9 +5397,6 @@
     },
     "Stored in config.toml and applied to menus and the command palette." : {
       "comment" : "Keys settings hint."
-    },
-    "Streams live terminal output, which can include secrets, to this phone." : {
-      "comment" : "Privacy warning for a paired phone’s live terminal watching permission."
     },
     "Style picker lands once the runtime exposes a setter." : {
       "comment" : "Terminal settings hint."
@@ -5769,9 +5504,6 @@
     "Terminal background source" : {
 
     },
-    "Terminal bell" : {
-      "comment" : "Terminal bell event in the companion away activity summary."
-    },
     "Terminal color schemes — MIT" : {
       "comment" : "About credit for iTerm2 Color Schemes and its license"
     },
@@ -5784,9 +5516,6 @@
     "Terminal font — SIL OFL 1.1" : {
       "comment" : "About credit for OpenMono Nerd and its license"
     },
-    "Terminal output can include anything printed in this pane, including by earlier programs. awesoMux never sends it in place of the conversation." : {
-
-    },
     "Terminal output wants to replace the macOS clipboard with %arg characters (%arg bytes)." : {
       "comment" : "Body of the OSC 52 clipboard write confirmation dialog. Arguments are character count and byte count.",
       "localizations" : {
@@ -5797,9 +5526,6 @@
           }
         }
       }
-    },
-    "Terminal previews for %@" : {
-      "comment" : "Per-phone Companion terminal preview switch."
     },
     "Terminal runtime failed to initialize" : {
       "comment" : "Diagnostics event summary"
@@ -5872,12 +5598,6 @@
     },
     "The annotation couldn't be saved. It may be too long, invalid, or duplicated." : {
       "comment" : "Save failure alert body when the annotation itself is rejected"
-    },
-    "The app may send these details to its assistant service." : {
-
-    },
-    "The app wasn't added, and awesoMux couldn't remove its unused Keychain key." : {
-
     },
     "The badge uses your accent color when a workspace needs acknowledgement or has an unanswered turn." : {
       "comment" : "Menu bar attention badge settings hint"
@@ -6014,12 +5734,6 @@
     },
     "The originating pane or document changed. Cancel and open the file again." : {
       "comment" : "Remote Markdown sheet notice when its captured source changes before the read"
-    },
-    "The pairing link couldn't be copied." : {
-
-    },
-    "The pane changed before saving. Review it and try again." : {
-
     },
     "The pane changed, so Show Scrollback was canceled. Try again." : {
       "comment" : "VoiceOver announcement when a terminal surface is replaced while Show Scrollback is loading"
@@ -6164,12 +5878,6 @@
     "This Host" : {
       "comment" : "Remember an SSH helper decision only for the current host"
     },
-    "This Mac" : {
-
-    },
-    "This Mac doesn't currently have a local network or Tailscale address." : {
-      "comment" : "Companion pairing start error when no route exists."
-    },
     "This URL parses but has no host. Likely malformed." : {
       "comment" : "Body of the OSC 8 confirmation dialog for an http(s) URL with no host component."
     },
@@ -6185,14 +5893,8 @@
     "This agent doesn't support review annotations" : {
       "comment" : "Disabled annotation handoff reason when the document's agent has no annotation protocol mapping"
     },
-    "This agent's conversation isn't available yet. Wait for a supported agent session, then try again." : {
-
-    },
     "This agy version does not support plugin list --json" : {
       "comment" : "Antigravity integration status or repair guidance"
-    },
-    "This app no longer has access, but awesoMux couldn't finish removing it." : {
-
     },
     "This branch matches %arg. There is nothing to show." : {
       "comment" : "Notice in a rendered branch diff when the branch and its base are identical"
@@ -6206,10 +5908,7 @@
     "This connection is denied for this run, but revocation could not be saved. Retry before restarting awesoMux." : {
 
     },
-    "This connection is denied for this run, but the input permission could not be saved. Retry before restarting awesoMux." : {
-      "comment" : "Durability warning when denying terminal input succeeds for this run but cannot be saved for future launches."
-    },
-    "This connection is denied for this run, but the scope change could not be saved. Retry before restarting awesoMux." : {
+    "This connection is denied for this run, but the permission change could not be saved. Retry before restarting awesoMux." : {
 
     },
     "This destination is already on the list." : {
@@ -6245,15 +5944,6 @@
     "This link prefills the recipient, body, or subject. Verify before opening." : {
       "comment" : "Body summary of the OSC 8 confirmation dialog for a mailto with attacker-controlled prefill parameters."
     },
-    "This pairing code expired." : {
-
-    },
-    "This pane" : {
-
-    },
-    "This pane changed. Close this sheet and open it again to review access." : {
-
-    },
     "This pane has running activity. Closing the pane will stop it." : {
       "comment" : "Body of the close-pane confirmation dialog when generic activity is running.",
       "localizations" : {
@@ -6276,17 +5966,20 @@
         }
       }
     },
+    "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation." : {
+      "comment" : "Notice explaining how to replace an unmanaged command bridge session"
+    },
     "This pane reported a session id awesoMux won't use to look up a file. Start a new agent session and try again." : {
       "comment" : "Transcript failure when the reported provider session id failed validation"
-    },
-    "This pane restarted since access was last saved. Saving gives access to the pane as it is now." : {
-
     },
     "This pane runs over SSH, and its repository is on the remote host. Show the changes from a local pane." : {
       "comment" : "Branch diff failure when the pane runs over SSH"
     },
     "This pane runs over SSH, and its session log stays on the remote host. Open the transcript from a local pane." : {
       "comment" : "Transcript failure when the pane runs over SSH"
+    },
+    "This pane uses an older connection. Close and reopen the pane to block direct amx automation on this Mac. The remote session will keep running." : {
+      "comment" : "Notice for an older local connection to a persistent remote shell"
     },
     "This pane's working directory isn't inside a git repository, so there is no branch to compare." : {
       "comment" : "Branch diff failure when the pane's directory is not in a repository"
@@ -6401,9 +6094,6 @@
     "Transfer file to declared SSH destination" : {
       "comment" : "VoiceOver label for approving remote clipboard handoff"
     },
-    "Try Again" : {
-      "comment" : "Retry starting Companion pairing button."
-    },
     "Try Replace Again" : {
       "comment" : "Retry action after a failed session recovery replacement"
     },
@@ -6469,18 +6159,6 @@
     },
     "Unmute restores macOS banners, sound, and Dock bounces for that workspace." : {
       "comment" : "Muted workspaces settings hint."
-    },
-    "Unpair" : {
-      "comment" : "Confirm Companion unpair button."
-    },
-    "Unpair %@" : {
-
-    },
-    "Unpair iPhone?" : {
-      "comment" : "Companion unpair confirmation title."
-    },
-    "Unpair…" : {
-      "comment" : "Companion unpair button."
     },
     "Unpin" : {
       "comment" : "Sidebar workspace context-menu action that removes the workspace from the pinned section, returning it to its group."
@@ -6566,6 +6244,9 @@
     "Use awesoMux shortcuts" : {
 
     },
+    "Use up to 80 letters A–Z, numbers, spaces, periods, hyphens, or underscores. Start with a character other than a period." : {
+
+    },
     "Used across the sidebar, panels, and settings. Unavailable fonts fall back to the system font. Choose System (SF Pro) to restore the standard font." : {
       "comment" : "Settings field hint for the app UI font picker, including how to recover from a missing font"
     },
@@ -6618,9 +6299,6 @@
         }
       }
     },
-    "Waiting for a local network or Tailscale address…" : {
-      "comment" : "Companion pairing waiting for a network route."
-    },
     "Waiting — turn to review" : {
       "comment" : "Nonblocking finished turn, not a human permission request"
     },
@@ -6672,9 +6350,6 @@
     "When the sidebar is collapsed, show the ⌘1–9 jump number under each workspace. Off by default — the numbers appear while you hold ⌘." : {
       "comment" : "Settings field hint for the sidebar jump numbers toggle"
     },
-    "While you were away" : {
-      "comment" : "Title of the companion away activity summary banner and details, also announced when the banner appears."
-    },
     "Whitespace, control characters, and bidi overrides are normalized on commit." : {
       "comment" : "Workspace settings hint."
     },
@@ -6684,7 +6359,7 @@
     "Why this matters" : {
       "comment" : "Codex shared-server explanation disclosure."
     },
-    "With a remote session name, awesoMux won’t show agent activity in the sidebar, update the Path Bar’s working folder, support amx send or amx history, or warn before closing a pane with a command still running." : {
+    "With a remote session name, awesoMux won’t show agent activity in the sidebar, update the Path Bar’s working folder, or warn before closing a pane with a command still running." : {
       "comment" : "Disclosure listing features unavailable when the remote host owns the named session"
     },
     "Working" : {
@@ -6766,9 +6441,6 @@
         }
       }
     },
-    "Yes" : {
-
-    },
     "You will be asked again next time. Check Settings → Advanced → Latest error for details." : {
       "comment" : "Explanation after a browser permission could not be saved"
     },
@@ -6839,9 +6511,6 @@
     "awesoMux" : {
       "comment" : "Tooltip and accessibility label for the idle menu bar item."
     },
-    "awesoMux Companion" : {
-      "comment" : "Companion settings title."
-    },
     "awesoMux Settings" : {
 
     },
@@ -6869,9 +6538,6 @@
     "awesoMux could not read %arg using SSH." : {
       "comment" : "Body of the failed remote Markdown fetch page; the placeholder is the remote origin"
     },
-    "awesoMux couldn't check which panes are available. Try again." : {
-
-    },
     "awesoMux couldn't copy the setup command." : {
 
     },
@@ -6881,7 +6547,7 @@
     "awesoMux couldn't find git. Install the Xcode command line tools, or git through Homebrew, and try again." : {
       "comment" : "Branch diff failure when no git executable was found"
     },
-    "awesoMux couldn't read the agent in the selected pane. Session details work only for agents running on this Mac." : {
+    "awesoMux couldn't finish removing this app." : {
 
     },
     "awesoMux couldn't read this repository's branches. Git didn't finish the lookup." : {
@@ -6893,20 +6559,8 @@
     "awesoMux couldn't safely read OpenCode's session database. Check that it still exists and is owned by your user." : {
       "comment" : "Transcript failure when OpenCode's SQLite session store cannot be read safely"
     },
-    "awesoMux couldn't save the Companion access change." : {
-
-    },
     "awesoMux couldn't save the access setting." : {
 
-    },
-    "awesoMux couldn't save the input permission." : {
-      "comment" : "Error shown when saving a paired phone’s terminal input permission fails."
-    },
-    "awesoMux couldn't save the pane rename permission." : {
-
-    },
-    "awesoMux couldn't save the permission request access." : {
-      "comment" : "Error shown when saving a paired phone’s permission-answering switch fails."
     },
     "awesoMux couldn't save the rendered diff to its cache." : {
       "comment" : "Branch diff failure when writing the rendered Markdown to the app cache fails"
@@ -6914,13 +6568,7 @@
     "awesoMux couldn't save the rendered transcript to its cache." : {
       "comment" : "Transcript failure when writing the rendered Markdown to the app cache fails"
     },
-    "awesoMux couldn't save the terminal watch permission." : {
-      "comment" : "Error shown when saving a paired phone’s terminal watching permission fails."
-    },
     "awesoMux couldn't save this app's access." : {
-
-    },
-    "awesoMux couldn't unpair this iPhone. Try again." : {
 
     },
     "awesoMux couldn’t determine this pane’s scrollback size safely. Choose Done, then scroll in the terminal or choose Pane > Find in Pane to search its history." : {
@@ -6998,9 +6646,6 @@
     "awesoMux runtime" : {
       "comment" : "Diagnostics app process group"
     },
-    "awesoMux saves a key for this app in your Keychain. You never need to see or copy it." : {
-      "comment" : "Outside app key disclosure."
-    },
     "awesoMux searched the agent's session folder and found nothing recorded for this pane's session. If you've moved the agent's Config home, check it in Settings." : {
       "comment" : "Transcript failure when nothing on disk matched the session"
     },
@@ -7054,12 +6699,6 @@
     },
     "generated document, read-only" : {
       "comment" : "Spoken qualifier on a document tab whose generated provenance is unknown"
-    },
-    "iPhone" : {
-      "comment" : "Fallback paired device name in the terminal leadership banner."
-    },
-    "iPhone app" : {
-      "comment" : "Companion TestFlight row label."
     },
     "in use" : {
 

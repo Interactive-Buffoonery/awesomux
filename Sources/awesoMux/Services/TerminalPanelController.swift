@@ -1152,7 +1152,10 @@ final class TerminalPanelController {
             workspacesWithBackgroundedRunningWork = slots.workspacesWithBackgroundedRunningWork
         }
 
-        if slots.openWorkspaceIDs.contains(workspaceID) {
+        // Agent commands can change selection without requesting floating-panel focus.
+        if slots.openWorkspaceIDs.contains(workspaceID), NSApp.isActive,
+            sessionStore.localAPISelectionRevision != sessionStore.selectionRevision
+        {
             // Switch-restore takes focus, but uses the concise announcement so
             // VoiceOver does not hear the full shortcut reminder each time.
             show(
