@@ -63,31 +63,59 @@ extension ProcessAgentPluginRunner {
             && catalog == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: marketplace)))
         guard complete else { return sameCatalog ? missing : .localChanges }
 
-        // Older CLIs may uninstall a versioned cache on refresh. A verified
-        // marketplace alone does not prove the copy about to be removed is intact.
+        // Older versions rewrote the marketplace on a status check without
+        // updating Claude's versioned cache. Verify that cache separately
+        // against its original receipt before allowing a reviewed reinstall.
+        func cacheMatchesReceipt(_ cache: URL) -> Bool {
+            guard let record, record.renderedContentDigest == nil, let expected = record.sourceContentDigest,
+                record.pluginRef == ref || record.pluginRef == legacy,
+                AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path)
+            else { return false }
+            let cachePaths = AgentPluginSourceFingerprint.claudePaths(
+                pluginName: record.pluginName,
+                includesDocuments: renderer.fileManager.fileExists(
+                    atPath: cache.appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath).path
+                )
+            )
+            let prefix = "plugins/\(record.pluginName)/"
+            func relative(_ path: String) -> String { String(path.dropFirst(prefix.count)) }
+            guard hasOnlyManagedFiles(at: cache, paths: cachePaths.map(relative)) else { return false }
+            let digest = AgentPluginSourceFingerprint.digest(paths: cachePaths, renderFormatVersion: "1") { path in
+                let file = relative(path)
+                guard let data = read(cache.appending(path: file)) else { return nil }
+                return file == "hooks/hooks.json" ? renderer.sourceHooks(from: data, helperPath: record.helperPath) : data
+            }
+            return digest == expected
+        }
+
         for path in cachedCopies {
             guard path.hasPrefix("/") else { return .localChanges }
             let cache = URL(fileURLWithPath: path, isDirectory: true)
             let files = paths.map { String($0.dropFirst(prefix.count)) }
-            guard hasOnlyManagedFiles(at: cache, paths: files),
-                files.allSatisfy({ file in
+            let mirrorsMarket =
+                hasOnlyManagedFiles(at: cache, paths: files)
+                && files.allSatisfy { file in
                     guard let data = read(cache.appending(path: file)) else { return false }
                     return data == installed(prefix + file)
-                })
-            else { return .localChanges }
+                }
+            guard mirrorsMarket || cacheMatchesReceipt(cache) else { return .localChanges }
         }
 
         func source(_ path: String) -> Data? {
             guard let data = installed(path) else { return nil }
             if path == prefix + "hooks/hooks.json" {
-                return renderer.sourceHooks(from: data, helperPath: record?.helperPath ?? helper.path)
+                if let record, record.helperPath != helper.path {
+                    let original = renderer.sourceHooks(from: data, helperPath: record.helperPath)
+                    if original != nil || record.renderedContentDigest != nil { return original }
+                }
+                return renderer.sourceHooks(from: data, helperPath: helper.path)
             }
             return data
         }
         let observed = AgentPluginSourceFingerprint.digest(paths: paths, content: source)
         if sameCatalog && observed == current { return .current }
         guard installedRef == ref, sameCatalog, let record, let observed, observed == record.sourceContentDigest else {
-            if let record, record.renderedContentDigest == nil, record.pluginRef == installedRef,
+            if let record, record.renderedContentDigest == nil, record.pluginRef == installedRef || record.pluginRef == legacy,
                 AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
                 let shipped = AgentPluginSourceFingerprint.digest(paths: allPaths, renderFormatVersion: "1", content: source),
                 AgentPluginSourceFingerprint.earlierClaudeBundles.contains(shipped)
