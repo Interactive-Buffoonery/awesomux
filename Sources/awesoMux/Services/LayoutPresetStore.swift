@@ -179,6 +179,8 @@ enum LayoutPresetStore {
         _ intent: WorkspaceLayoutIntent,
         named name: String,
         forWorkingDirectory workingDirectory: String,
+        replaceExisting: Bool = true,
+        expectedRoot: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> URL {
         guard let clean = sanitizedPresetName(name) else {
@@ -192,6 +194,7 @@ enum LayoutPresetStore {
         else {
             throw PresetError.rootUnavailable
         }
+        guard expectedRoot == nil || expectedRoot == root else { throw PresetError.rootUnavailable }
         let directory = try validatedLayoutsDirectory(
             root: root,
             fileManager: fileManager,
@@ -238,7 +241,7 @@ enum LayoutPresetStore {
             throw PresetError.fileTooLarge
         }
 
-        try writePresetData(data, directoryDescriptor: directoryDescriptor, finalName: fileName)
+        try writePresetData(data, directoryDescriptor: directoryDescriptor, finalName: fileName, replaceExisting: replaceExisting)
         return directory.appendingPathComponent(fileName, isDirectory: false)
     }
 
@@ -396,7 +399,8 @@ enum LayoutPresetStore {
     private static func writePresetData(
         _ data: Data,
         directoryDescriptor: Int32,
-        finalName: String
+        finalName: String,
+        replaceExisting: Bool
     ) throws {
         let tempName = finalName + ".tmp-" + UUID().uuidString
 
@@ -438,7 +442,10 @@ enum LayoutPresetStore {
 
         let renamed = tempName.withCString { tempPointer in
             finalName.withCString { finalPointer in
-                Darwin.renameat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer)
+                // The name may have appeared since validation or while the editor was open.
+                Darwin.renameatx_np(
+                    directoryDescriptor, tempPointer, directoryDescriptor, finalPointer,
+                    replaceExisting ? 0 : UInt32(RENAME_EXCL))
             }
         }
         guard renamed == 0 else {

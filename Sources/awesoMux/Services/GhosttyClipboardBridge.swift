@@ -550,36 +550,13 @@ extension GhosttyRuntime {
         // this as a best-effort hint for "who's asking," never as a verified
         // identity claim or a trust boundary.
         let displayTitle = sanitizedAlertTitle(paneTitle)
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
-            localized: "\(displayTitle) wants to read your clipboard. Allow?",
-            comment: "Title of the OSC 52 clipboard-read confirmation dialog. Argument is the bidi-isolated pane title."
-        )
-
-        alert.addButton(withTitle: String(
-            localized: "Cancel",
-            comment: "Default button on the OSC 52 clipboard-read confirmation dialog. Cancels the read."
-        ))
-        let allowButton = alert.addButton(withTitle: String(
-            localized: "Allow",
-            comment: "Button on the OSC 52 clipboard-read confirmation dialog. Allows the terminal program to read the clipboard."
-        ))
-        allowButton.hasDestructiveAction = true
-        allowButton.setAccessibilityLabel(String(
-            localized: "Allow terminal program to read the clipboard",
-            comment: "VoiceOver label for approving an OSC 52 clipboard read."
-        ))
-        alert.informativeText = String(
-            localized: "Press ⌘Return to allow. Esc cancels.",
-            comment: "Keyboard hint line on the OSC 52 clipboard-read confirmation dialog."
-        )
-
-        return await presentClipboardAlert(
-            alert,
-            parentWindow: parentWindow,
-            keyboardAccept: allowButton
-        )
+        let configuration = AwModalConfiguration(
+            title: String(localized: "Allow clipboard access?"),
+            body: String(localized: "A terminal program wants to read your clipboard. Reported pane title: \(displayTitle)"),
+            confirmTitle: String(localized: "Allow"), cancelTitle: String(localized: "Cancel"),
+            confirmAccessibilityLabel: String(localized: "Allow terminal program to read the clipboard"),
+            keyboardHint: String(localized: "Press ⌘Return to allow. Return or Esc cancels."))
+        return clipboardDecision(for: await AppDialog.confirm(configuration, on: parentWindow))
     }
 
     @MainActor
@@ -587,37 +564,13 @@ extension GhosttyRuntime {
         data: String,
         parentWindow: NSWindow?
     ) async -> ClipboardConfirmationDecision {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
-            localized: "This paste could run a command before you finish pasting. Paste anyway?",
-            comment: "Title of the unsafe-paste confirmation dialog."
-        )
-        alert.informativeText = unsafePasteConfirmationBody(for: data)
-
-        alert.addButton(withTitle: String(
-            localized: "Cancel",
-            comment: "Default button on the unsafe-paste confirmation dialog. Cancels the paste."
-        ))
-        let pasteButton = alert.addButton(withTitle: String(
-            localized: "Paste Anyway",
-            comment: "Button on the unsafe-paste confirmation dialog. Allows the paste."
-        ))
-        pasteButton.hasDestructiveAction = true
-        pasteButton.setAccessibilityLabel(String(
-            localized: "Paste anyway",
-            comment: "VoiceOver label for approving an unsafe paste."
-        ))
-        alert.informativeText += "\n\n" + String(
-            localized: "Press ⌘Return to paste anyway. Esc cancels.",
-            comment: "Keyboard hint line on the unsafe-paste confirmation dialog."
-        )
-
-        return await presentClipboardAlert(
-            alert,
-            parentWindow: parentWindow,
-            keyboardAccept: pasteButton
-        )
+        let configuration = AwModalConfiguration(
+            title: String(localized: "This paste could run a command before you finish pasting. Paste anyway?"),
+            body: unsafePasteConfirmationBody(for: data),
+            confirmTitle: String(localized: "Paste Anyway"), cancelTitle: String(localized: "Cancel"),
+            confirmAccessibilityLabel: String(localized: "Paste anyway"),
+            keyboardHint: String(localized: "Press ⌘Return to paste anyway. Return or Esc cancels."))
+        return clipboardDecision(for: await AppDialog.confirm(configuration, on: parentWindow))
     }
 
     // Mirrors the OSC 52 write-confirm dialog's preview line exactly (same
@@ -632,40 +585,13 @@ extension GhosttyRuntime {
         )
     }
 
-    @MainActor
-    private static func presentClipboardAlert(
-        _ alert: NSAlert,
-        parentWindow: NSWindow?,
-        keyboardAccept acceptButton: NSButton? = nil
-    ) async -> ClipboardConfirmationDecision {
-        // No cancellation handler: unreachable today because nothing cancels
-        // the owning Task, but if pane-teardown ever gets wired into
-        // structured concurrency cancellation, this continuation would wedge
-        // permanently instead of resuming.
-        return await withCheckedContinuation { continuation in
-            let complete: (NSApplication.ModalResponse) -> Void = { response in
-                continuation.resume(returning: clipboardDecision(for: response))
-            }
-
-            if let parentWindow {
-                alert.beginSheetModal(
-                    for: parentWindow,
-                    keyboardAccept: acceptButton,
-                    completionHandler: complete
-                )
-            } else {
-                complete(alert.runModal(keyboardAccept: acceptButton))
-            }
-        }
-    }
-
     private static func clipboardDecision(
         for response: NSApplication.ModalResponse
     ) -> ClipboardConfirmationDecision {
         switch response {
-        case .alertSecondButtonReturn:
+        case .OK:
             return .confirmed
-        case .alertFirstButtonReturn:
+        case .cancel:
             return .cancelled
         default:
             return .dismissed
@@ -986,7 +912,7 @@ extension GhosttyRuntime {
                 comment: "Keyboard hint line on the OSC 52 clipboard-write confirmation dialog."
             )
         )
-        return await AwModal(configuration: configuration, anchorWindow: anchorWindow).run() == .confirm
+        return await AppDialog.confirm(configuration, on: anchorWindow) == .OK
     }
 
     @MainActor
