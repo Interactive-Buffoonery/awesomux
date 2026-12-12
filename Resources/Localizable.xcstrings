@@ -5981,9 +5981,6 @@
         }
       }
     },
-    "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation." : {
-      "comment" : "Notice explaining how to replace an unmanaged command bridge session"
-    },
     "This pane reported a session id awesoMux won't use to look up a file. Start a new agent session and try again." : {
       "comment" : "Transcript failure when the reported provider session id failed validation"
     },
@@ -6019,6 +6016,9 @@
     },
     "This session is still running and can’t be resumed" : {
       "comment" : "Unavailable reason for resuming a session while an agent still holds the terminal"
+    },
+    "This session still allows direct amx access to terminal history and input. When you’re ready, exit the shell and open a new pane to enable protection." : {
+      "comment" : "Notice explaining how to replace an unmanaged command bridge session"
     },
     "This session's log is no longer available, so it can't be resumed" : {
       "comment" : "Unavailable reason for resuming a session whose provider log has been deleted"
