@@ -1,0 +1,251 @@
+import AppKit
+import AwesoMuxConfig
+import DesignSystem
+import SwiftUI
+
+@MainActor
+enum AppDialog {
+    static weak var settings: AppSettingsStore?
+
+    static var primary: NSWindow? {
+        NSApp?.awesoMuxPrimaryContentWindow
+    }
+
+    static func confirmation(_ configuration: AwModalConfiguration) -> AwModal {
+        AwModal(title: configuration.title) { finish in
+            AwModalView(configuration: configuration) { decision in
+                finish(decision == .confirm ? .OK : .cancel)
+            }
+            .dialogAppearance()
+        }
+    }
+
+    static func confirm(_ configuration: AwModalConfiguration, on window: NSWindow?) async -> NSApplication.ModalResponse {
+        await confirmation(configuration).run(on: window ?? primary)
+    }
+
+    static func choose(
+        title: String, detail: String, rows: [DialogChoice], selected: Int = 0,
+        action: String
+    ) async -> Int? {
+        guard let parent = primary else { return nil }
+        var result: Int?
+        let panel = AwModal(title: title) { finish in
+            DialogPicker(
+                title: title, detail: detail, rows: rows, action: action,
+                selection: selected
+            ) { index in
+                result = index
+                finish(index == nil ? .cancel : .OK)
+            }
+            .dialogAppearance()
+        }
+        guard await panel.run(on: parent) == .OK else { return nil }
+        return result
+    }
+
+    /// Keep recovery details selectable until dismissed or superseded in this window.
+    static func notice(
+        _ title: String, _ detail: String = "", in owner: NSWindow? = nil,
+        actionTitle: String? = nil, action: (() -> Void)? = nil
+    ) {
+        guard let content = (owner ?? primary ?? NSApp.keyWindow)?.contentView else {
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = detail
+            alert.runModal()
+            return
+        }
+        let identifier = NSUserInterfaceItemIdentifier("awesoMux.dialogNotice")
+        content.subviews.first { $0.identifier == identifier }?.removeFromSuperview()
+        let width = min(380, max(1, content.bounds.width - 24))
+        let host = NSHostingView(
+            rootView: DialogNotice(title: title, detail: detail, actionTitle: actionTitle, action: action) {
+                [weak content] in
+                content?.subviews.first { $0.identifier == identifier }?.removeFromSuperview()
+            }
+            .frame(width: width)
+            .fixedSize(horizontal: false, vertical: true)
+            .dialogAppearance())
+        host.identifier = identifier
+        // A SwiftUI window manages layout inside its hosting view. Position the
+        // notice in the content view's coordinates and follow its top-right edge.
+        let size = host.fittingSize
+        let safe = content.safeAreaRect
+        let y = content.isFlipped ? safe.minY + 12 : safe.maxY - size.height - 12
+        host.frame = NSRect(origin: NSPoint(x: safe.maxX - size.width - 12, y: y), size: size)
+        host.autoresizingMask = [.minXMargin, content.isFlipped ? .maxYMargin : .minYMargin]
+        content.addSubview(host)
+        AccessibilityNotification.Announcement([title, detail].filter { !$0.isEmpty }.joined(separator: ". ")).post()
+    }
+}
+
+extension View {
+    @MainActor @ViewBuilder
+    func dialogAppearance() -> some View {
+        if let settings = AppDialog.settings {
+            appearanceBridge(settings)
+        } else {
+            self
+        }
+    }
+
+    func dialogSurface(width: CGFloat = 460) -> some View {
+        padding(20)
+            .frame(width: width, alignment: .leading)
+            .background(Color.aw.surface.chrome)
+            .foregroundStyle(Color.aw.text)
+            .tint(Color.aw.accent)
+            .awFont(AwFont.UI.body)
+            .accessibilityElement(children: .contain)
+    }
+
+    func dialogCard(width: CGFloat = 460) -> some View {
+        dialogSurface(width: width)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.aw.border2, lineWidth: 1))
+            .awShadow(.handle)
+            .padding(EdgeInsets(top: 8, leading: 12, bottom: 16, trailing: 12))
+    }
+
+    func dialogField() -> some View {
+        textFieldStyle(.roundedBorder)
+            .controlSize(.large)
+            .awFont(AwFont.UI.body)
+            .tint(Color.aw.accent)
+    }
+
+    func dialogTitle() -> some View {
+        awFont(AwFont.UI.title).foregroundStyle(Color.aw.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct DialogChoice {
+    let name: String
+    var detail: String = ""
+}
+
+private struct DialogPicker: View {
+    let title: String
+    let detail: String
+    let rows: [DialogChoice]
+    let action: String
+    @State var selection: Int?
+    let resolve: (Int?) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).dialogTitle()
+            Text(detail).foregroundStyle(Color.aw.text2).fixedSize(horizontal: false, vertical: true)
+            if !rows.isEmpty {
+                List(rows.indices, id: \.self, selection: $selection) { index in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(rows[index].name).awFont(AwFont.UI.label)
+                        if !rows[index].detail.isEmpty {
+                            Text(rows[index].detail).awFont(AwFont.UI.meta)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 5)
+                    .tag(index)
+                }
+                .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+                .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+                .frame(height: min(300, CGFloat(rows.count) * 64 + 12))
+                .accessibilityLabel(title)
+                .focused($focused)
+                .onAppear { focused = true }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { resolve(nil) }.keyboardShortcut(.cancelAction).awButtonStyle(.ghost)
+                if rows.isEmpty {
+                    Button(action) { resolve(0) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                } else {
+                    Button(action) { resolve(selection) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                        .disabled(selection == nil)
+                }
+            }
+        }
+        .dialogCard(width: 500)
+    }
+}
+
+private struct DialogNotice: View {
+    let title: String
+    let detail: String
+    let actionTitle: String?
+    let action: (() -> Void)?
+    let dismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                Text(title).dialogTitle()
+                Spacer()
+                Button(action: dismiss) { Image(systemName: "xmark") }
+                    .buttonStyle(.plain).accessibilityLabel("Dismiss")
+            }
+            if !detail.isEmpty {
+                ViewThatFits(in: .vertical) {
+                    message
+                    ScrollView { message }
+                }
+                .frame(maxHeight: 180)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if let actionTitle, let action {
+                Button(actionTitle) {
+                    dismiss()
+                    action()
+                }.awButtonStyle(.primary)
+            }
+        }
+        .padding(16)
+        .frame(idealWidth: 380, maxWidth: 420, alignment: .leading)
+        .foregroundStyle(Color.aw.text)
+        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+        .overlay(RoundedRectangle(cornerRadius: AwRadius.panel).stroke(Color.aw.border2))
+        .awShadow(.handle)
+    }
+
+    private var message: some View {
+        Text(detail).awFont(AwFont.UI.body).foregroundStyle(Color.aw.text2)
+            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct DecisionSheet: View {
+    let title: String
+    let detail: String
+    let action: String
+    var destructive = true
+    var cancelTitle = String(localized: "Cancel")
+    let cancel: () -> Void
+    let accept: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).dialogTitle()
+            ViewThatFits(in: .vertical) {
+                description
+                ScrollView { description }
+            }
+            .frame(maxHeight: 280)
+            .fixedSize(horizontal: false, vertical: true)
+            AwDecisionFooter(
+                action: action,
+                hint: String(localized: "Press ⌘Return to confirm. Return or Esc cancels."),
+                destructive: destructive, cancelTitle: cancelTitle, cancel: cancel, accept: accept)
+        }
+        .dialogSurface()
+    }
+
+    private var description: some View {
+        Text(detail).foregroundStyle(Color.aw.text2).fixedSize(horizontal: false, vertical: true)
+    }
+}

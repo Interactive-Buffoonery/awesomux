@@ -1,4 +1,5 @@
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct WorkspaceGroupRenameSheet: View {
@@ -51,12 +52,11 @@ struct WorkspaceGroupRenameSheet: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             Text("Rename '\(groupName)'")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             Text("Name")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField(
                 "Group name",
@@ -65,7 +65,7 @@ struct WorkspaceGroupRenameSheet: View {
                     set: { draftName = WorkspaceGroupNameDraft.clampedInput($0) }
                 )
             )
-                .textFieldStyle(.roundedBorder)
+            .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isNameFocused)
                 .accessibilityLabel("Workspace group name")
@@ -83,11 +83,13 @@ struct WorkspaceGroupRenameSheet: View {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
 
                 let saveButton = Button("Save") {
                     save(nameDraft)
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(!nameDraft.canSubmit)
 
                 if nameDraft.canSubmit {
@@ -100,9 +102,7 @@ struct WorkspaceGroupRenameSheet: View {
                 }
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 420)
         .accessibilityLabel("Rename Workspace Group")
         .onAppear {
             isNameFocused = true

@@ -113,37 +113,15 @@ struct KeysSettingsPane: View {
                 }
             )
         }
-        .confirmationDialog(
-            removalRequest.map { command in
-                String(
-                    localized: "Remove “\(command.name)”?",
-                    comment: "Title of the confirmation dialog before deleting a custom command"
-                )
-            } ?? "",
-            isPresented: Binding(
-                get: { removalRequest != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        removalRequest = nil
-                    }
-                }
-            ),
-            titleVisibility: .visible,
-            presenting: removalRequest
-        ) { command in
-            Button(String(
-                localized: "Remove",
-                comment: "Destructive confirmation button that deletes a custom command"
-            ), role: .destructive) {
+        .sheet(item: $removalRequest) { command in
+            DecisionSheet(
+                title: String(localized: "Remove “\(command.name)”?"),
+                detail: String(localized: "This can't be undone."),
+                action: String(localized: "Remove"), cancel: { removalRequest = nil }
+            ) {
                 customCommandStore.remove(id: command.id)
                 removalRequest = nil
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(String(
-                localized: "This can't be undone.",
-                comment: "Message of the confirmation dialog before deleting a custom command"
-            ))
         }
     }
 
@@ -362,17 +340,16 @@ private struct CustomCommandEditorSheet: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             Text(sheetTitle)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Name")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
                     .accessibilityHidden(true)
 
                 TextField("Command name", text: $draftName)
-                    .textFieldStyle(.roundedBorder)
+                    .dialogField()
                     .autocorrectionDisabled(true)
                     .focused($isNameFocused)
                     .accessibilityLabel("Custom command name")
@@ -392,14 +369,14 @@ private struct CustomCommandEditorSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Command")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
                     .accessibilityHidden(true)
 
                 TextField("Shell command", text: $draftCommand)
-                    .textFieldStyle(.roundedBorder)
+                    .dialogField()
                     .autocorrectionDisabled(true)
-                    .font(.body.monospaced())
+                    .awFont(AwFont.Mono.body)
                     .accessibilityLabel("Shell command")
                     .accessibilityHint(
                         commandValidation ?? "",
@@ -425,7 +402,7 @@ private struct CustomCommandEditorSheet: View {
                     Text(validation)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.caption)
+                .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.red)
             }
 
@@ -436,6 +413,7 @@ private struct CustomCommandEditorSheet: View {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
 
                 Button("Save") {
                     submit(
@@ -446,6 +424,7 @@ private struct CustomCommandEditorSheet: View {
                     )
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(!canSave)
                 // Conditional hint on one stable button identity — an
                 // if/else over two button copies resets focus mid-edit.
@@ -458,9 +437,7 @@ private struct CustomCommandEditorSheet: View {
                 )
             }
         }
-        .padding(20)
-        .frame(minWidth: 420, idealWidth: 480)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 480)
         .accessibilityLabel(sheetTitle)
         .onAppear {
             isNameFocused = true

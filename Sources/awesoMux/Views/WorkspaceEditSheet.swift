@@ -1,4 +1,5 @@
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct WorkspaceEditSheet: View {
@@ -22,15 +23,14 @@ struct WorkspaceEditSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Rename '\(title)'")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             Text("Name")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField("Workspace name", text: $draftTitle)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isTitleFocused)
                 .accessibilityLabel("Workspace name")
@@ -43,11 +43,13 @@ struct WorkspaceEditSheet: View {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
 
                 let saveButton = Button("Save") {
                     save()
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(trimmedTitle.isEmpty)
 
                 if trimmedTitle.isEmpty {
@@ -58,9 +60,7 @@ struct WorkspaceEditSheet: View {
                 }
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 420)
         .accessibilityLabel("Rename Workspace")
         .onAppear {
             isTitleFocused = true

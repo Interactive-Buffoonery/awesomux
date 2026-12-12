@@ -97,27 +97,14 @@ struct AssistantAccessSettingsSection: View {
                 request: request, workspaces: workspaces, errorMessage: editorErrorMessage, save: save
             )
         }
-        .confirmationDialog(
-            String(localized: "Remove app?", comment: "Remove outside app confirmation title."),
-            isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
-            titleVisibility: .visible,
-            presenting: revoking
-        ) { connection in
-            Button(
-                String(format: String(localized: "Remove %@", comment: "Remove named outside app."), connection.label),
-                role: .destructive
+        .sheet(item: $revoking) { connection in
+            DecisionSheet(
+                title: String(localized: "Remove app?"),
+                detail: String(localized: "\(connection.label) will lose access right away. Other apps keep their access."),
+                action: String(localized: "Remove"), cancel: { revoking = nil }
             ) {
                 revoke(connection)
             }
-        } message: { connection in
-            Text(
-                String(
-                    format: String(
-                        localized: "%@ will lose access right away. Other apps keep their access.",
-                        comment: "Remove outside app confirmation message."
-                    ), connection.label
-                )
-            )
         }
     }
 
@@ -317,13 +304,14 @@ private struct AssistantConnectionEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(draft.connectionID == nil ? String(localized: "Add App") : String(localized: "Change Access"))
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             if draft.connectionID == nil {
+                Text("App name").awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
                 TextField(String(localized: "App name"), text: $draft.label)
+                    .dialogField()
             } else {
-                Text(draft.label).font(.headline)
+                Text(draft.label).awFont(AwFont.UI.label)
             }
 
             Picker(String(localized: "Level"), selection: $draft.level) {
@@ -339,7 +327,7 @@ private struct AssistantConnectionEditor: View {
                         "Both levels allow reading transcripts and terminal history in scope. Control also allows changes to panes and workspaces.",
                     comment: "Explains both access levels in the agent access editor.")
             )
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.aw.text2)
             .fixedSize(horizontal: false, vertical: true)
 
             Picker(String(localized: "Scope"), selection: $draft.scope) {
@@ -361,15 +349,16 @@ private struct AssistantConnectionEditor: View {
                 Spacer()
                 Button(String(localized: "Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .awButtonStyle(.ghost)
                 Button(draft.connectionID == nil ? String(localized: "Add App") : String(localized: "Save")) {
                     save(draft)
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(draft.scope == nil || draft.label.isEmpty)
             }
         }
-        .padding(24)
-        .frame(width: 440)
+        .dialogSurface(width: 460)
     }
 }
 

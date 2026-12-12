@@ -1,8 +1,10 @@
 import AppKit
 import AwesoMuxConfig
 import AwesoMuxCore
+import DesignSystem
 import Foundation
 import os
+import SwiftUI
 @preconcurrency import UserNotifications
 
 @MainActor
@@ -22,6 +24,7 @@ final class WorkspaceNotificationBridge {
     /// is async, so without this a burst of group mutations can each start a
     /// round trip and stack multiple explanation modals.
     private(set) var isAuthorizationRequestInFlight = false
+    private var deferredUntilUserRequest = false
     /// Allow clicks that arrived while an automatic lookup or prompt was running.
     private var userAuthorizationCompletions: [@MainActor (Bool) -> Void] = []
 
@@ -104,7 +107,7 @@ final class WorkspaceNotificationBridge {
             return
         }
 
-        guard !isAuthorizationRequestInFlight, !defersAutomaticAuthorization() else {
+        guard !deferredUntilUserRequest, !isAuthorizationRequestInFlight, !defersAutomaticAuthorization() else {
             return
         }
 
@@ -130,7 +133,7 @@ final class WorkspaceNotificationBridge {
     /// constructing a `UNUserNotificationCenter`, same reasoning as the
     /// `nonisolated static foregroundPresentationOptions` above. Only the
     /// `!= .notDetermined` branch is safe to drive from a test: the
-    /// `.notDetermined` branch calls a real, blocking `NSAlert.runModal()`.
+    /// `.notDetermined` branch may present the explanation sheet.
     func handlePrimeStatus(_ status: UNAuthorizationStatus) {
         guard status == .notDetermined else {
             isAuthorizationRequestInFlight = false
@@ -150,7 +153,14 @@ final class WorkspaceNotificationBridge {
             return
         }
 
-        if !userAsked { presentAuthorizationExplanation() }
+        if !userAsked {
+            presentAuthorizationExplanation()
+            return
+        }
+        requestAndFinishAuthorization()
+    }
+
+    private func requestAndFinishAuthorization() {
         requestAuthorization { [weak self] granted in
             self?.handlePrimeRequestResult(granted: granted)
         }
@@ -175,6 +185,7 @@ final class WorkspaceNotificationBridge {
     /// alert first — the system prompt is the whole interaction.
     /// A click during an automatic lookup waits for it and is answered there.
     func requestAuthorizationFromUser(completion: @escaping @MainActor (Bool) -> Void) {
+        deferredUntilUserRequest = false
         userAuthorizationCompletions.append(completion)
         guard !isAuthorizationRequestInFlight else { return }
         isAuthorizationRequestInFlight = true
@@ -207,6 +218,7 @@ final class WorkspaceNotificationBridge {
             // a batch synchronously while `authorizationStatus` updates only on
             // the first completion, once per eligible event. The event waits for
             // the single guarded round trip instead.
+            guard !deferredUntilUserRequest else { return }
             pendingAuthorizationEvents.append(event)
             if pendingAuthorizationEvents.count > Self.pendingAuthorizationEventLimit {
                 pendingAuthorizationEvents.removeFirst()
@@ -316,12 +328,33 @@ final class WorkspaceNotificationBridge {
     private func presentAuthorizationExplanation() {
         explanationPresentationCountForTesting += 1
 
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = "Allow awesoMux notifications?"
-        alert.informativeText = "awesoMux can notify you when a background workspace or agent needs attention."
-        alert.addButton(withTitle: "Continue")
-        alert.runModal()
+        guard let parent = AppDialog.primary, parent.attachedSheet == nil else {
+            isAuthorizationRequestInFlight = false
+            return
+        }
+        let title = String(localized: "Allow awesoMux notifications?")
+        let panel = AwModal(title: title) { finish in
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title).dialogTitle()
+                Text("awesoMux can notify you when a background workspace or agent needs attention.")
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    Button("Not Now") { finish(.cancel) }.keyboardShortcut(.cancelAction).awButtonStyle(.ghost)
+                    Button("Continue") { finish(.OK) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                }
+            }
+            .dialogCard().dialogAppearance()
+        }
+        panel.attach(to: parent) { [weak self] response in
+            guard let self else { return }
+            if response == .OK || !userAuthorizationCompletions.isEmpty {
+                requestAndFinishAuthorization()
+            } else {
+                deferredUntilUserRequest = true
+                handlePrimeRequestResult(granted: false)
+            }
+        }
     }
 
     private func refreshAuthorizationStatus(

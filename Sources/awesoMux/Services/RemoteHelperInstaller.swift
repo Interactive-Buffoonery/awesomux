@@ -3,7 +3,9 @@ import AwesoMuxConfig
 import AwesoMuxCore
 import CryptoKit
 import Darwin
+import DesignSystem
 import Foundation
+import SwiftUI
 import UnicodeHygiene
 
 enum RemoteHelperInstaller {
@@ -731,9 +733,7 @@ enum RemoteHelperInstaller {
         acquisition: @escaping @MainActor (Platform, String) async throws -> AcquiredHelper = {
             try await acquireHelper(for: $0, version: $1)
         },
-        confirmation: @escaping @MainActor (ApprovalAction, RemoteTarget, NSWindow?) async -> Bool = {
-            await presentConfirmation(action: $0, remote: $1, window: $2)
-        },
+        confirmation: (@MainActor (ApprovalAction, RemoteTarget, NSWindow?) async -> Bool)? = nil,
         installOperation: @escaping @MainActor (PreparedHelper, RemoteTarget, String, String) async throws -> Void = {
             try await install(helper: $0, remote: $1, controlPath: $2, remoteHome: $3)
         },
@@ -751,8 +751,13 @@ enum RemoteHelperInstaller {
         guard installPolicy(remote) != .neverAsk else { return .cancelled }
         let platform = try await platformProbe(remote, controlPath)
         try checkAuthority(authorityIsCurrent)
+        var progress: AwModal?
+        defer { progress?.finish(.stop) }
         let outcome = try await performApprovedInstallation(
-            acquisition: { try await acquisition(platform, version) },
+            acquisition: {
+                if let window { progress = presentInstallProgress(remote: remote, window: window) }
+                return try await acquisition(platform, version)
+            },
             action: action,
             remote: remote,
             controlPath: controlPath,
@@ -760,7 +765,9 @@ enum RemoteHelperInstaller {
             helperPath: helperPath,
             window: window,
             authorityIsCurrent: authorityIsCurrent,
-            confirmation: confirmation,
+            confirmation: confirmation ?? { action, remote, window in
+                await presentConfirmation(action: action, remote: remote, window: window, platform: platform)
+            },
             installOperation: installOperation,
             capabilityProbe: capabilityProbe,
             successPresentation: successPresentation
@@ -874,8 +881,8 @@ enum RemoteHelperInstaller {
                 return capability == .supported
             }
             let platform = try await probePlatform(remote: remote, controlPath: controlPath)
-            var progress: RemoteHelperInstallProgress?
-            defer { progress?.dismiss() }
+            var progress: AwModal?
+            defer { progress?.finish(.stop) }
             let outcome = try await performApprovedInstallation(
                 acquisition: {
                     progress = presentInstallProgress(remote: remote, window: window)
@@ -954,182 +961,143 @@ enum RemoteHelperInstaller {
         remote: RemoteTarget,
         platform: Platform
     ) async -> Bool {
-        let platformName =
+        return await RemoteAdditionalSSHFeaturesSheetPresenter.shared.present(
+            action: action == .install ? .install : .update,
+            destination: remote.sshDestination,
+            platform: platformName(platform),
+            installPath: remoteRelativePath
+        )
+    }
+
+    private static func platformName(_ platform: Platform) -> String {
             switch platform {
             case .macOSArm64:
                 "macOS · arm64"
             case .linux(let architecture):
                 "Linux · \(architecture.rawValue)"
             }
-        return await RemoteAdditionalSSHFeaturesSheetPresenter.shared.present(
-            action: action == .install ? .install : .update,
-            destination: remote.sshDestination,
-            platform: platformName,
-            installPath: remoteRelativePath
-        )
     }
 
     @MainActor
     private static func presentInstallProgress(
         remote: RemoteTarget,
         window: NSWindow
-    ) -> RemoteHelperInstallProgress {
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Installing helper on \(remote.sshDestination)…",
-            comment: "Remote helper installation progress title. Argument is the SSH destination."
-        )
-        alert.informativeText = String(
-            localized: "Downloading, verifying, and installing the version matched to this copy of awesoMux.",
-            comment: "Remote helper installation progress explanation")
-        let indicator = NSProgressIndicator()
-        indicator.style = .spinning
-        indicator.controlSize = .small
-        indicator.startAnimation(nil)
-        alert.accessoryView = indicator
-        let progressButton = alert.addButton(
-            withTitle: String(localized: "Installing…", comment: "Remote helper installation progress button")
-        )
-        progressButton.isEnabled = false
-        alert.beginSheetModal(for: window)
-        return RemoteHelperInstallProgress(alert: alert, window: window)
+    ) -> AwModal {
+        let title = String(localized: "Installing helper on \(remote.sshDestination)…")
+        let panel = AwModal(title: title, cancellable: false) { _ in
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title).dialogTitle()
+                ProgressView().controlSize(.small)
+                Text("Downloading, verifying, and installing the version matched to this copy of awesoMux.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .dialogCard().dialogAppearance()
+        }
+        panel.attach(to: window) { _ in }
+        return panel
     }
 
     @MainActor
     private static func presentConfirmation(
         action: ApprovalAction,
         remote: RemoteTarget,
-        window: NSWindow?
+        window: NSWindow?,
+        platform: Platform? = nil
     ) async -> Bool {
         guard let window else { return false }
-        let alert = NSAlert()
+        let title: String
+        let body: String
+        let button: String
         switch action {
         case .install:
-            alert.messageText = String(localized: "Install awesoMux Remote Helper?", comment: "Remote helper installation title")
-            alert.informativeText = String(
+            title = String(localized: "Install awesoMux Remote Helper?", comment: "Remote helper installation title")
+            body = String(
                 localized:
                     "File transfer to \(remote.sshDestination) requires a small helper. awesoMux will install it for your account at \(remoteRelativePath). It receives only files you explicitly approve and does not require administrator access.",
                 comment: "Remote helper installation explanation. Arguments are the declared SSH destination and fixed remote path."
             )
-            alert.addButton(withTitle: String(localized: "Install Helper", comment: "Approve remote helper installation button"))
+            button = String(localized: "Install Helper", comment: "Approve remote helper installation button")
         case .update:
-            alert.messageText = String(localized: "Update awesoMux Remote Helper?", comment: "Remote helper update title")
-            alert.informativeText = String(
+            title = String(localized: "Update awesoMux Remote Helper?", comment: "Remote helper update title")
+            body = String(
                 localized:
                     "The helper at \(remoteRelativePath) on \(remote.sshDestination) is incompatible. awesoMux will replace it for your account. It receives only files you explicitly approve and does not require administrator access.",
                 comment: "Remote helper update explanation. Arguments are the fixed remote path and declared SSH destination."
             )
-            alert.addButton(withTitle: String(localized: "Update Helper", comment: "Approve remote helper update button"))
+            button = String(localized: "Update Helper", comment: "Approve remote helper update button")
         }
-        alert.addButton(withTitle: String(localized: "Not Now", comment: "Decline remote helper installation button"))
-        let cancellation = HandoffSheetCancellation(alert: alert, window: window)
-        let response = await withTaskCancellationHandler {
-            guard cancellation.shouldPresent else { return NSApplication.ModalResponse.abort }
-            return await withCheckedContinuation { continuation in
-                alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
-            }
-        } onCancel: {
-            cancellation.cancel()
-        }
-        return response == .alertFirstButtonReturn
+        let configuration = AwModalConfiguration(
+            title: title, body: body + (platform.map { "\n\n" + platformName($0) } ?? ""), confirmTitle: button,
+            cancelTitle: String(localized: "Not Now"),
+            keyboardHint: String(localized: "Press ⌘Return to confirm. Return or Esc cancels."), isConfirmDestructive: false)
+        return await AppDialog.confirm(configuration, on: window) == .OK
     }
 
     @MainActor
     static func presentFailure(_ failure: Failure, window: NSWindow?) {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
+        let title: String
+        var detail = ""
         switch failure {
         case .helperProbeFailed:
-            alert.messageText = String(localized: "Could not check the remote helper", comment: "Remote helper probe failure title")
-            alert.informativeText = String(
+            title = String(localized: "Could not check the remote helper", comment: "Remote helper probe failure title")
+            detail = String(
                 localized: "Check the SSH connection and try the file transfer again.",
                 comment: "Remote helper probe failure recovery")
         case .unsupportedPlatform:
-            alert.messageText = String(
+            title = String(
                 localized: "Remote helper installation is unavailable", comment: "Unsupported remote helper platform title")
-            alert.informativeText = String(
+            detail = String(
                 localized: "The remote helper supports Apple Silicon Macs running macOS 15 or later, and Linux on aarch64 or x86_64.",
                 comment: "Unsupported remote helper platform explanation")
         case .platformProbeFailed:
-            alert.messageText = String(localized: "Could not check the remote platform", comment: "Remote platform probe failure title")
-            alert.informativeText = String(
+            title = String(localized: "Could not check the remote platform", comment: "Remote platform probe failure title")
+            detail = String(
                 localized: "Check the SSH connection and try the installation again.",
                 comment: "Remote platform probe failure recovery")
         case .bundledHelperUnavailable:
-            alert.messageText = String(localized: "The bundled remote helper is unavailable", comment: "Bundled helper unavailable title")
+            title = String(localized: "The bundled remote helper is unavailable", comment: "Bundled helper unavailable title")
         case .unsafeRemoteLayout:
-            alert.messageText = String(localized: "The remote helper folder is not private", comment: "Unsafe remote helper layout title")
-            alert.informativeText = String(
+            title = String(localized: "The remote helper folder is not private", comment: "Unsafe remote helper layout title")
+            detail = String(
                 localized:
                     "The existing ~/.awesomux and ~/.awesomux/bin paths must be regular folders owned by your remote account with permissions 700.",
                 comment: "Unsafe remote helper layout recovery instructions")
         case .installationFailed:
-            alert.messageText = String(localized: "Remote helper installation failed", comment: "Remote helper installation failure title")
+            title = String(localized: "Remote helper installation failed", comment: "Remote helper installation failure title")
         case .verificationFailed:
-            alert.messageText = String(
+            title = String(
                 localized: "Could not verify the installed remote helper", comment: "Installed helper verification transport failure title")
-            alert.informativeText = String(
+            detail = String(
                 localized: "Check the SSH connection and try the file transfer again.",
                 comment: "Installed helper verification transport failure recovery")
         case .installedHelperIncompatible:
-            alert.messageText = String(
+            title = String(
                 localized: "The installed remote helper is incompatible", comment: "Installed helper verification failure title")
         case .releaseArtifactUnavailable:
-            alert.messageText = String(
+            title = String(
                 localized: "Could not download the remote helper", comment: "Remote helper release download failure title")
-            alert.informativeText = String(
+            detail = String(
                 localized: "Check your internet connection and try again.",
                 comment: "Remote helper release download failure recovery")
         case .releaseArtifactChecksumMismatch:
-            alert.messageText = String(
+            title = String(
                 localized: "The remote helper download could not be verified",
                 comment: "Remote helper release checksum failure title")
-            alert.informativeText = String(
+            detail = String(
                 localized: "The downloaded file was not installed.",
                 comment: "Remote helper release checksum failure recovery")
         }
-        alert.addButton(withTitle: String(localized: "OK", comment: "Dismiss remote helper installation result"))
-        if let window {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
+        AppDialog.notice(title, detail, in: window)
     }
 
     @MainActor
     private static func presentSuccess(window: NSWindow?) {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Remote helper installed", comment: "Remote helper installation success title")
-        alert.informativeText = String(
-            localized: "Paste the file again to continue the transfer.", comment: "Remote helper installation retry instruction")
-        alert.addButton(withTitle: String(localized: "OK", comment: "Dismiss remote helper installation success"))
-        TerminalAccessibilityAnnouncer.announce(
-            String(localized: "Remote helper installed", comment: "Remote helper installation success accessibility status")
-        )
-        if let window {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
+        AppDialog.notice(
+            String(localized: "Remote helper installed"),
+            String(localized: "Paste the file again to continue the transfer."), in: window)
     }
 
     private static func shellQuote(_ value: String) -> String {
         value.isEmpty ? "''" : "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-}
-
-@MainActor
-private final class RemoteHelperInstallProgress {
-    private let alert: NSAlert
-    private weak var window: NSWindow?
-
-    init(alert: NSAlert, window: NSWindow) {
-        self.alert = alert
-        self.window = window
-    }
-
-    func dismiss() {
-        guard let window, window.attachedSheet === alert.window else { return }
-        window.endSheet(alert.window)
     }
 }

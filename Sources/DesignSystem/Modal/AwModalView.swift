@@ -6,13 +6,7 @@ public struct AwModalView<Content: View>: View {
     private let content: Content
     private let onDecision: (AwModalDecision) -> Void
 
-    @AccessibilityFocusState private var cancelButtonFocused: Bool
-    @FocusState private var cancelButtonKeyFocused: Bool
-    @State private var didRequestInitialFocus = false
-
     private var cornerRadius: CGFloat { 14 }
-    private var maxWidth: CGFloat { 420 }
-    private var minWidth: CGFloat { 320 }
 
     /// Creates a modal view with custom content between the body and buttons.
     public init(
@@ -35,26 +29,18 @@ public struct AwModalView<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
 
-                Text(configuration.body)
-                    .awFont(AwFont.UI.body)
-                    .foregroundStyle(Color.aw.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(keyboardHintText)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // VoiceOver's rendering of U+2318 in free text is
-                    // unreliable; speak the spelled-out chord instead.
-                    .accessibilityLabel(spokenKeyboardHintText)
+                ViewThatFits(in: .vertical) {
+                    message
+                    ScrollView { message }
+                }
+                .frame(maxHeight: 280)
+                .fixedSize(horizontal: false, vertical: true)
             }
-
             content
-
-            buttons
+            AwDecisionFooter(configuration: configuration, disabled: false, onDecision: onDecision)
         }
         .padding(AwSpacing.panelPadding)
-        .frame(minWidth: minWidth, maxWidth: maxWidth, alignment: .leading)
+        .frame(width: 460, alignment: .leading)
         .background(panelBackground)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .overlay {
@@ -63,7 +49,6 @@ public struct AwModalView<Content: View>: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
-                // Snapshot-only: AwModal is hosted in a bare NSHostingController and reads the live accent mailbox per summon.
                 .stroke(Color.aw.accent.opacity(0.16), lineWidth: 1)
         }
         .background {
@@ -89,20 +74,77 @@ public struct AwModalView<Content: View>: View {
         .padding(EdgeInsets(top: 8, leading: 12, bottom: 16, trailing: 12))
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
-        .onAppear(perform: announceAndFocusCancelButton)
+        .onAppear { AccessibilityNotification.Announcement(configuration.title).post() }
     }
 
     private var panelBackground: some View {
         Color.aw.surface.chrome
     }
 
-    private var buttons: some View {
-        HStack(spacing: 10) {
-            Spacer(minLength: 12)
+    private var message: some View {
+        Text(configuration.body)
+            .awFont(AwFont.UI.body)
+            .foregroundStyle(Color.aw.text2)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+    }
+}
 
-            confirmButton
-            cancelButton
+/// Shared confirmation controls for a hosted panel or a decision inside an existing sheet.
+public struct AwDecisionFooter: View {
+    private let configuration: AwModalConfiguration
+    private let disabled: Bool
+    private let onDecision: (AwModalDecision) -> Void
+    @AccessibilityFocusState private var cancelButtonFocused: Bool
+    @FocusState private var cancelButtonKeyFocused: Bool
+    @State private var didRequestInitialFocus = false
+
+    init(configuration: AwModalConfiguration, disabled: Bool, onDecision: @escaping (AwModalDecision) -> Void) {
+        self.configuration = configuration
+        self.disabled = disabled
+        self.onDecision = onDecision
+    }
+
+    public init(
+        action: String, hint: String, disabled: Bool = false, destructive: Bool = true,
+        cancelTitle: String = String(localized: "Cancel"), cancel: @escaping () -> Void,
+        accept: @escaping () -> Void
+    ) {
+        self.init(
+            configuration: AwModalConfiguration(
+                title: "", body: "", confirmTitle: action, cancelTitle: cancelTitle,
+                keyboardHint: hint, isConfirmDestructive: destructive),
+            disabled: disabled
+        ) { decision in
+            if decision == .confirm { accept() } else { cancel() }
         }
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(keyboardHintText)
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(spokenKeyboardHintText)
+            buttons
+        }
+        .background(AwDecisionKeys(confirm: { if !disabled { onDecision(.confirm) } }, cancel: { onDecision(.cancel) }))
+        .onAppear(perform: focusCancelButton)
+    }
+
+    private var buttons: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                confirmButton.disabled(disabled)
+                cancelButton
+            }
+            VStack(alignment: .trailing, spacing: 10) {
+                confirmButton.disabled(disabled)
+                cancelButton
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var confirmButton: some View {
@@ -110,27 +152,11 @@ public struct AwModalView<Content: View>: View {
             onDecision(.confirm)
         } label: {
             Text(configuration.confirmTitle)
-                .awFont(AwFont.UI.label)
                 .foregroundStyle(configuration.isConfirmDestructive ? Color.aw.red : Color.aw.text2)
         }
-        .buttonStyle(.bordered)
-        // No red .tint on the destructive branch: a red tint washes the
-        // bordered bezel to near-invisible on the dark chrome, so Open reads
-        // as disabled. A neutral bezel keeps it clearly an enabled, tappable
-        // control while the red label carries the danger cue; Cancel's filled
-        // accent keeps the emphasis. Pinned to the neutral text3 token rather
-        // than left unset — an unset tint falls back to the user's SYSTEM
-        // accent, and a Red system accent would reproduce the washed-red bezel
-        // this fixes (same .tint-token pattern as SidebarStatusFooter's help
-        // menu). The non-destructive branch (no production caller today) keeps
-        // the app accent tint.
-        // ponytail: leans on the native macOS 15 bordered bezel reading as
-        // enabled under a neutral tint; if a future min-OS renders the
-        // destructive-role bezel too subtly, upgrade to a scoped bordered style
-        // built from AwColor/AwRadius tokens (keep the Button role).
-        .tint(configuration.isConfirmDestructive ? Color.aw.text3 : Color.aw.accent)
+        .awButtonStyle(.ghost)
         // No .keyboardShortcut here: the ⌘Return/keypad-Enter accept chord is
-        // intercepted at the ModalPanel window level (AwModal.swift), which
+        // intercepted by AwDecisionKeys in the owning window, which
         // covers keypad Enter and destructive-role buttons uniformly.
         .accessibilityLabel(configuration.confirmAccessibilityLabel ?? configuration.confirmTitle)
     }
@@ -140,23 +166,20 @@ public struct AwModalView<Content: View>: View {
             onDecision(.cancel)
         } label: {
             Text(configuration.cancelTitle)
-                .awFont(AwFont.UI.label)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Color.aw.accent)
         .keyboardShortcut(.defaultAction)
+        .awButtonStyle(.primary)
         .accessibilityLabel(configuration.cancelAccessibilityLabel ?? configuration.cancelTitle)
         .accessibilityFocused($cancelButtonFocused)
         .focused($cancelButtonKeyFocused)
     }
 
-    private func announceAndFocusCancelButton() {
+    private func focusCancelButton() {
         guard !didRequestInitialFocus else {
             return
         }
         didRequestInitialFocus = true
 
-        AccessibilityNotification.Announcement(configuration.title).post()
         Task { @MainActor in
             await Task.yield()
             cancelButtonFocused = true

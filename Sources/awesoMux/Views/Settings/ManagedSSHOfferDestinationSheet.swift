@@ -1,5 +1,6 @@
 import AwesoMuxConfig
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct ManagedSSHOfferDestinationSheet: View {
@@ -133,15 +134,14 @@ struct ManagedSSHOfferDestinationSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(listKind.sheetTitle)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             Text("Enter an OpenSSH alias or destination.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField("my-server", text: $destination)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($destinationFocused)
                 .accessibilityLabel("SSH destination")
@@ -150,14 +150,14 @@ struct ManagedSSHOfferDestinationSheet: View {
 
             if let message = validationMessage ?? submissionError {
                 Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
             }
 
             if let notice = siblingRemovalNotice {
                 Label(notice, systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -165,13 +165,14 @@ struct ManagedSSHOfferDestinationSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .awButtonStyle(.ghost)
                 Button("Add", action: addDestination)
                     .keyboardShortcut(.defaultAction)
+                    .awButtonStyle(.primary)
                     .disabled(validatedDestination == nil || validationMessage != nil)
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
+        .dialogSurface(width: 460)
         .onAppear { destinationFocused = true }
     }
 

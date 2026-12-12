@@ -129,9 +129,6 @@
         }
       }
     },
-    "%@ will lose access right away. Other apps keep their access." : {
-      "comment" : "Remove outside app confirmation message."
-    },
     "%@, setup %@" : {
       "comment" : "Setup name and list position",
       "localizations" : {
@@ -339,11 +336,11 @@
     "%arg usage" : {
 
     },
-    "%arg wants to read your clipboard. Allow?" : {
-      "comment" : "Title of the OSC 52 clipboard-read confirmation dialog. Argument is the bidi-isolated pane title."
-    },
     "%arg will be closed permanently and can't be reopened." : {
       "comment" : "Opening line of the clear-workspace confirmation dialog. Argument is the bidi-isolated workspace title."
+    },
+    "%arg will lose access right away. Other apps keep their access." : {
+
     },
     "%arg · %arg" : {
       "localizations" : {
@@ -580,7 +577,7 @@
       "comment" : "Explanation in the confirmation shown before closing a Terminal Companion with running work."
     },
     "A file transfer is already in progress" : {
-      "comment" : "Remote handoff busy accessibility status\nRemote handoff busy indication"
+      "comment" : "Remote handoff busy accessibility status"
     },
     "A named session is kept alive by the remote host, so check that %arg is reachable and has awesoMux, amx, or zmx installed." : {
       "comment" : "Guidance shown after a remote-owned session fails, naming both possible causes"
@@ -591,9 +588,6 @@
     "A newer run of Show Branch Changes replaced this one." : {
       "comment" : "Branch diff outcome when a newer invocation superseded this one"
     },
-    "A preset named “%arg” already exists in this project." : {
-      "comment" : "Alert text when saving over an existing layout preset."
-    },
     "A previous scrollback read is still finishing. Choose Done, wait a moment, then try again." : {
       "comment" : "Explanation when Show Scrollback is retried before its previous native read finishes"
     },
@@ -602,6 +596,9 @@
     },
     "A session may stop when its terminal closes." : {
       "comment" : "Codex --no-daemon tradeoff."
+    },
+    "A terminal program wants to read your clipboard. Reported pane title: %arg" : {
+
     },
     "About" : {
       "comment" : "Advanced settings title."
@@ -763,10 +760,16 @@
       "comment" : "Assistant access all-workspaces scope."
     },
     "Allow" : {
-      "comment" : "Button on the OSC 52 clipboard-read confirmation dialog. Allows the terminal program to read the clipboard.\nButton that allows a remote agent's permission request"
+      "comment" : "Button that allows a remote agent's permission request"
     },
     "Allow (Command-Return when focused)" : {
       "comment" : "Tooltip for the allow button on the remote permission banner"
+    },
+    "Allow awesoMux notifications?" : {
+
+    },
+    "Allow clipboard access?" : {
+
     },
     "Allow notifications first" : {
       "comment" : "Setup wizard hint under the needs-input switch while notifications are not allowed"
@@ -1144,7 +1147,7 @@
       "comment" : "Unavailable agent integration install state status"
     },
     "Cancel" : {
-      "comment" : "Button title that cancels applying a layout preset.\nButton title that cancels choosing an IDE.\nButton title that cancels overwriting a layout preset.\nButton title that cancels saving a layout preset.\nButton to cancel composing an annotation\nButton to cancel editing a document note\nButton to dismiss the rich-input composer\nCancel editing remote file context\nCancel one remote Markdown file read\nCancel remote clipboard handoff button\nCancel the remote browser request\nCancel worktree creation action.\nClose project transcript browser\nDefault button on a destructive confirmation dialog. Cancels the action.\nDefault button on the OSC 52 clipboard write confirmation dialog.\nDefault button on the OSC 52 clipboard-read confirmation dialog. Cancels the read.\nDefault button on the OSC 8 hyperlink confirmation dialog. Cancels the open.\nDefault button on the quit confirmation dialog. Cancels the quit.\nDefault button on the system quit warning dialog. Cancels the system-initiated quit.\nDefault button on the unsafe-paste confirmation dialog. Cancels the paste.\nDismisses the workspace emoji editor without saving."
+      "comment" : "Button to cancel composing an annotation\nButton to cancel editing a document note\nButton to dismiss the rich-input composer\nCancel editing remote file context\nCancel one remote Markdown file read\nCancel worktree creation action.\nClose project transcript browser\nDefault button on a destructive confirmation dialog. Cancels the action.\nDefault button on the OSC 52 clipboard write confirmation dialog.\nDefault button on the OSC 8 hyperlink confirmation dialog. Cancels the open.\nDefault button on the quit confirmation dialog. Cancels the quit.\nDefault button on the system quit warning dialog. Cancels the system-initiated quit.\nDismisses the workspace emoji editor without saving."
     },
     "Cancel and do not open URL" : {
       "comment" : "VoiceOver label for the Cancel button on the OSC 8 hyperlink confirmation dialog. More descriptive than the visual 'Cancel' so a user who tabs to the button still has context."
@@ -1301,9 +1304,6 @@
     "Choose a workspace" : {
 
     },
-    "Choose an IDE for this project." : {
-      "comment" : "IDE picker alert explanatory text."
-    },
     "Choose an agent provider and an absolute executable path." : {
 
     },
@@ -1318,9 +1318,6 @@
     },
     "Choose or paste a single emoji." : {
       "comment" : "Instruction in the workspace emoji editor."
-    },
-    "Choose the IDE or editor to open this project." : {
-      "comment" : "Accessibility help for the IDE picker popup."
     },
     "Choose the checkout to query. The terminal directory stays unchanged." : {
 
@@ -2346,6 +2343,9 @@
     "Enabling allows status probes; installing the plugin is a separate step" : {
       "comment" : "Accessibility hint for a disabled agent integration toggle."
     },
+    "End Session" : {
+
+    },
     "End session" : {
 
     },
@@ -2778,9 +2778,6 @@
     "Host: ⁨%arg⁩" : {
       "comment" : "Line of the OSC 8 confirmation dialog body showing the bidi-isolated host of a URL flagged for path-content issues."
     },
-    "IDE" : {
-      "comment" : "Accessibility label for the IDE picker popup."
-    },
     "Idle" : {
       "comment" : "Agent state label",
       "localizations" : {
@@ -2896,9 +2893,6 @@
     "Installing the **awesoMux helper** adds:" : {
 
     },
-    "Installing…" : {
-      "comment" : "Remote helper installation progress button"
-    },
     "Installs to" : {
       "comment" : "Remote helper detail label"
     },
@@ -2910,9 +2904,6 @@
     },
     "Interface text size" : {
       "comment" : "Accessibility label for the app UI text-size slider\nSettings field label for the app UI text-size slider"
-    },
-    "Invalid Preset Name" : {
-      "comment" : "Alert title for a rejected layout preset name."
     },
     "Issues" : {
       "comment" : "Diagnostics severity filter"
@@ -2989,9 +2980,6 @@
           }
         }
       }
-    },
-    "Layout preset" : {
-      "comment" : "Accessibility label for the layout preset picker popup."
     },
     "Learn more" : {
       "comment" : "Remote helper setup documentation link"
@@ -3338,7 +3326,7 @@
       "comment" : "Menu bar visibility choice"
     },
     "Never Ask" : {
-      "comment" : "Remember declining remote helper installation\nRemote helper policy: do not offer installation"
+      "comment" : "Remote helper policy: do not offer installation"
     },
     "Never Ask for Any Destination" : {
 
@@ -3475,9 +3463,6 @@
     "No Agent Transcript" : {
       "comment" : "Alert title shown when awesoMux cannot open a pane's agent transcript."
     },
-    "No Layout Presets Found" : {
-      "comment" : "Alert title when the project has no layout presets."
-    },
     "No Layout to Save" : {
       "comment" : "Alert title when the workspace has no preset-eligible panes."
     },
@@ -3540,8 +3525,8 @@
         }
       }
     },
-    "No presets were found under .awesomux/layouts for this project. Use “Save Layout as Preset…” to create one." : {
-      "comment" : "Alert text when the project has no layout presets."
+    "No presets were found under .awesomux/layouts for this project." : {
+
     },
     "No project transcripts found" : {
       "comment" : "Empty transcript browser title"
@@ -3577,7 +3562,7 @@
       "comment" : "Worktree Manager empty-state title."
     },
     "Not Now" : {
-      "comment" : "Button: dismiss the wedged terminal event loop alert without acting\nDecline remote helper installation button"
+      "comment" : "Button: dismiss the wedged terminal event loop alert without acting"
     },
     "Not checked yet" : {
       "comment" : "Diagnostics freshness"
@@ -3621,9 +3606,6 @@
     "Now showing %arg" : {
       "comment" : "VoiceOver announcement when the visible document tab changes"
     },
-    "OK" : {
-      "comment" : "Button title that dismisses an alert.\nDismiss alert button\nDismiss button on the save-failure alert\nDismiss remote handoff busy indication\nDismiss remote handoff error button\nDismiss remote helper installation result\nDismiss remote helper installation success"
-    },
     "Observe" : {
 
     },
@@ -3652,7 +3634,7 @@
       "comment" : "Explanation that a saved browser permission covers only the exact website origin and where to revoke it"
     },
     "Open" : {
-      "comment" : "Accessibility action for opening a worktree workspace.\nButton title that opens the selected IDE.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the selected project transcript"
+      "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the selected project transcript"
     },
     "Open Agent Transcript" : {
       "comment" : "Workspace menu item that opens the active pane's agent session as a document"
@@ -3715,7 +3697,7 @@
 
     },
     "Open in IDE" : {
-      "comment" : "IDE picker alert title.\nWorkspace settings title."
+      "comment" : "Workspace settings title."
     },
     "Open in IDE…" : {
 
@@ -4047,14 +4029,11 @@
     "Preset name" : {
       "comment" : "Accessibility label for the layout preset name field.\nPlaceholder for the layout preset name field."
     },
-    "Preset names use letters, numbers, spaces, hyphens, and underscores, up to 64 characters." : {
-      "comment" : "Alert text describing the allowed layout preset name characters."
-    },
     "Press Command-W or use Minimize to minimize. Use Close to end the terminal." : {
       "comment" : "Accessibility hint on the expanded Terminal Companion window."
     },
-    "Press ⌘Return to allow. Esc cancels." : {
-      "comment" : "Keyboard hint line on the OSC 52 clipboard-read confirmation dialog."
+    "Press ⌘Return to allow. Return or Esc cancels." : {
+
     },
     "Press ⌘Return to clear workspace. Esc cancels." : {
       "comment" : "Keyboard hint line on the clear-workspace confirmation dialog."
@@ -4074,11 +4053,17 @@
     "Press ⌘Return to confirm. Return or Esc cancels." : {
       "comment" : "Generic keyboard hint line on an awModal confirmation dialog."
     },
+    "Press ⌘Return to confirm. Return or Esc continues without installing." : {
+
+    },
+    "Press ⌘Return to end the session. Return or Esc cancels." : {
+
+    },
     "Press ⌘Return to open. Return or Esc cancels." : {
       "comment" : "Keyboard hint line on the OSC 8 hyperlink confirmation dialog."
     },
-    "Press ⌘Return to paste anyway. Esc cancels." : {
-      "comment" : "Keyboard hint line on the unsafe-paste confirmation dialog."
+    "Press ⌘Return to paste anyway. Return or Esc cancels." : {
+
     },
     "Press ⌘Return to quit anyway. Esc cancels." : {
       "comment" : "Keyboard hint line on the quit confirmation dialog."
@@ -4086,11 +4071,17 @@
     "Press ⌘Return to remove group. Esc cancels." : {
       "comment" : "Keyboard hint line on the empty-group removal confirmation dialog."
     },
+    "Press ⌘Return to replace. Return or Esc cancels." : {
+
+    },
     "Press ⌘Return to restart shell. Esc cancels." : {
       "comment" : "Keyboard hint line on the restart-shell confirmation dialog."
     },
     "Press ⌘Return to restart. Esc dismisses." : {
       "comment" : "Keyboard hint on the wedged terminal event loop alert"
+    },
+    "Press ⌘Return to transfer. Return or Esc cancels." : {
+
     },
     "Press ⌘Return to update clipboard. Return or Esc cancels." : {
       "comment" : "Keyboard hint line on the OSC 52 clipboard-write confirmation dialog."
@@ -4497,10 +4488,10 @@
 
     },
     "Remove" : {
-      "comment" : "Button that deletes a custom command\nDestructive confirmation button that deletes a custom command\nRevoke a saved remote browser permission"
+      "comment" : "Button that deletes a custom command\nRevoke a saved remote browser permission"
     },
     "Remove %@" : {
-      "comment" : "Remove named outside app.\nRemove named setup"
+      "comment" : "Remove named setup"
     },
     "Remove %arg" : {
       "comment" : "Accessibility label for the remove button of a named custom command"
@@ -4516,9 +4507,6 @@
     },
     "Remove Group" : {
       "comment" : "Destructive button on the empty-group removal confirmation dialog."
-    },
-    "Remove agent setup?" : {
-
     },
     "Remove app?" : {
       "comment" : "Remove outside app confirmation title."
@@ -4648,7 +4636,7 @@
       "comment" : "Confirmation dialog title for the Antigravity status plugin action"
     },
     "Replace" : {
-      "comment" : "Annotation intent option\nButton title that overwrites an existing layout preset."
+      "comment" : "Annotation intent option"
     },
     "Replace Emoji…" : {
       "comment" : "Opens the emoji editor to replace the workspace emoji."
@@ -4665,6 +4653,9 @@
     "Replace annotation intent" : {
       "comment" : "Accessibility label for the replace annotation intent option"
     },
+    "Replace existing preset?" : {
+
+    },
     "Replacement text…" : {
       "comment" : "Placeholder for a replacement annotation"
     },
@@ -4673,6 +4664,9 @@
     },
     "Replacing saved workspace data" : {
       "comment" : "VoiceOver announcement when a recovery replacement starts"
+    },
+    "Replacing “%arg” overwrites its saved layout." : {
+
     },
     "Reply added" : {
       "comment" : "VoiceOver announcement after replying to an annotation"
@@ -4957,7 +4951,7 @@
       "comment" : "Location summary for panes that all run on one declared SSH destination."
     },
     "Save" : {
-      "comment" : "Button title that saves a layout preset.\nButton to save a new annotation\nSaves or removes the workspace emoji badge."
+      "comment" : "Button to save a new annotation\nSaves or removes the workspace emoji badge."
     },
     "Save Layout as Preset" : {
       "comment" : "Alert title for naming a new layout preset."
@@ -4970,9 +4964,6 @@
     },
     "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another." : {
       "comment" : "Remote browser prompt explanation when saved website permissions reach the configured limit"
-    },
-    "Saved layout preset %arg" : {
-      "comment" : "VoiceOver announcement after saving a layout preset."
     },
     "Saved shell commands that appear in the command palette and run in a new workspace tab." : {
       "comment" : "Keys settings section subtitle explaining custom command shortcuts"
@@ -5780,9 +5771,6 @@
     "The preset uses format version %arg, which this version of awesoMux does not support." : {
       "comment" : "Failure reason for an unsupported layout preset format version."
     },
-    "The preset will be saved to %arg, so it can be checked in and shared." : {
-      "comment" : "Alert text naming the folder the layout preset will be saved to."
-    },
     "The preset's layout has more nested splits than awesoMux supports." : {
       "comment" : "Failure reason when a layout preset exceeds the split depth cap."
     },
@@ -6238,6 +6226,9 @@
     "Update…" : {
       "comment" : "Menu action to start an available app update"
     },
+    "Use A–Z, a–z, 0–9, spaces, hyphens or underscores, up to 64 characters." : {
+
+    },
     "Use Ghostty config to keep imported/user terminal themes, choose a bundled Catppuccin or Selenized theme, or choose an awesoMux color and adjust it if needed." : {
       "comment" : "Settings field hint for the terminal background source picker"
     },
@@ -6421,9 +6412,6 @@
     "Workspaces sidebar opened" : {
       "comment" : "VoiceOver announcement when the sidebar agent activity panel collapses."
     },
-    "Worktree" : {
-
-    },
     "Worktree Manager" : {
       "comment" : "Worktree Manager accessibility title.\nWorktree Manager panel title bar.\nWorktree Manager panel title."
     },
@@ -6527,6 +6515,9 @@
       "comment" : "Tooltip and accessibility label for the idle menu bar item."
     },
     "awesoMux Settings" : {
+
+    },
+    "awesoMux can notify you when a background workspace or agent needs attention." : {
 
     },
     "awesoMux checked the saved workspace file and couldn't read it, and couldn't archive a copy either, so it was left untouched. Your open workspaces are unaffected. Automatic session saving is paused. Keep that file, or explicitly replace it with the workspaces currently open in awesoMux." : {
