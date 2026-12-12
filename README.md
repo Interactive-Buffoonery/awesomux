@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://awesomux.app/assets/img/hero.webp">Codex asks to download offline map tiles. The sidebar lists this session under Needs You while Claude Code works on the honk detector.</a>
+  <img src="https://github.com/user-attachments/assets/4a3b1167-54c2-4796-a1ba-47a2c33e76da" alt="Codex asks to download offline map tiles. The sidebar lists this session under Needs You while Claude Code works on the honk detector." width="900">
 </p>
 
 ## Install
@@ -48,8 +48,8 @@ sessions keep running through
 left off when the remote host has `amx` or `zmx` installed.
 
 <p align="center">
-  <a href="https://awesomux.app/assets/img/agents.webp">Codex needs permission in offline tiles while Claude Code works on honk detector.</a>
-  <a href="https://awesomux.app/assets/img/ssh.webp">The New Remote Workspace Group dialog shows Pond Map Staging with the SSH destination goose@staging.example.com.</a>
+  <img src="https://github.com/user-attachments/assets/7b042184-e187-4e75-ac0f-367cc9303e22" alt="Codex needs permission in offline tiles while Claude Code works on honk detector." width="41%">
+  <img src="https://github.com/user-attachments/assets/882b7934-5f60-4678-8f29-ba53f24c6ba4" alt="The New Remote Workspace Group dialog shows Pond Map Staging with the SSH destination goose@staging.example.com." width="55%">
 </p>
 
 ### Split a terminal or see every workspace
@@ -59,8 +59,8 @@ Press `⌃⌘M` for **Mission Control**, use the arrow keys to pick a pane,
 then press Return to jump in.
 
 <p align="center">
-  <a href="https://awesomux.app/assets/img/splits.webp">Four panes show a development server, Git changes, test results and live bird sightings.</a>
-  <a href="https://awesomux.app/assets/img/mission.webp">Mission Control shows five workspaces, including the four-pane map preview and release notes beside a terminal.</a>
+  <img src="https://github.com/user-attachments/assets/40b11532-94a3-4bce-bbff-61d44c2fe6ab" alt="Four panes show a development server, Git changes, test results and live bird sightings." width="49%">
+  <img src="https://github.com/user-attachments/assets/520eb1c6-058a-432b-aa74-96b348d9518b" alt="Mission Control shows five workspaces, including the four-pane map preview and release notes beside a terminal." width="47%">
 </p>
 
 ### Keep project notes beside your terminal
@@ -71,8 +71,8 @@ leave a comment, and click **Send to Agent**. Your comment lands in the
 terminal prompt so you can review it before pressing Return.
 
 <p align="center">
-  <a href="https://awesomux.app/assets/img/sidebar.webp">The sidebar groups four workspaces under Pond Map and three under Field Guide, with a status icon beside each name.</a>
-  <a href="https://awesomux.app/assets/img/notes.webp">An inline comment in NOTES.md suggests changing “Sort sightings by honk volume” to “Loudest honks first”.</a>
+  <img src="https://github.com/user-attachments/assets/8e510577-7707-44d8-8606-d0ddb45345dc" alt="The sidebar groups four workspaces under Pond Map and three under Field Guide, with a status icon beside each name." width="27%">
+  <img src="https://github.com/user-attachments/assets/b5c9a1b8-983d-4174-aad5-30efd279db3b" alt="An inline comment in NOTES.md suggests changing “Sort sightings by honk volume” to “Loudest honks first”." width="51%">
 </p>
 
 ## Documentation
