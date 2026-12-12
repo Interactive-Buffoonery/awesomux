@@ -62,6 +62,9 @@ public enum DaemonGCPlan {
             // An unreachable socket still owns its name. No other row can
             // safely supply a PID for that name in the same inventory.
             if fields["err"] != nil {
+                // amx emits either pid or err. Both mean the socket name
+                // contains a tab and the parsed name is only a prefix.
+                guard fields["pid"] == nil else { continue }
                 guard seen.insert(name).inserted else { return [] }
                 continue
             }
