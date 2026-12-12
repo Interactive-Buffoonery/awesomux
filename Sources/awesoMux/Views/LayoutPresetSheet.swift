@@ -29,7 +29,7 @@ struct LayoutPresetSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Preset name").awFont(AwFont.UI.label)
                     TextField("Preset name", text: $draft)
-                        .dialogField().labelsHidden().focused($focused)
+                        .dialogField().labelsHidden().accessibilityLabel("Preset name").focused($focused)
                         .onChange(of: draft) { error = nil }
                         .task { focused = true }
                     if name == nil && !draft.isEmpty {

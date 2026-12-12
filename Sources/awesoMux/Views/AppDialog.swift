@@ -58,19 +58,24 @@ enum AppDialog {
         }
         let identifier = NSUserInterfaceItemIdentifier("awesoMux.dialogNotice")
         content.subviews.first { $0.identifier == identifier }?.removeFromSuperview()
+        let width = min(380, max(1, content.bounds.width - 24))
         let host = NSHostingView(
             rootView: DialogNotice(title: title, detail: detail, actionTitle: actionTitle, action: action) {
                 [weak content] in
                 content?.subviews.first { $0.identifier == identifier }?.removeFromSuperview()
-            }.dialogAppearance())
+            }
+            .frame(width: width)
+            .fixedSize(horizontal: false, vertical: true)
+            .dialogAppearance())
         host.identifier = identifier
-        host.translatesAutoresizingMaskIntoConstraints = false
+        // A SwiftUI window manages layout inside its hosting view. Position the
+        // notice in the content view's coordinates and follow its top-right edge.
+        let size = host.fittingSize
+        let safe = content.safeAreaRect
+        let y = content.isFlipped ? safe.minY + 12 : safe.maxY - size.height - 12
+        host.frame = NSRect(origin: NSPoint(x: safe.maxX - size.width - 12, y: y), size: size)
+        host.autoresizingMask = [.minXMargin, content.isFlipped ? .maxYMargin : .minYMargin]
         content.addSubview(host)
-        NSLayoutConstraint.activate([
-            host.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor, constant: 12),
-            host.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            host.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -24),
-        ])
         AccessibilityNotification.Announcement([title, detail].filter { !$0.isEmpty }.joined(separator: ". ")).post()
     }
 }
