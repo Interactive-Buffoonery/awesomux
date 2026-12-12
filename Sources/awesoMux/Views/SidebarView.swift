@@ -2393,10 +2393,6 @@ private struct SidebarActivityPanelTitleScope: View {
             selectedPaneID: selectedPaneID,
             collapsedSections: $collapsedSections,
             tintedHighContrast: tintedHighContrast,
-            tintAccentsByPaneID: Dictionary(
-                sessions.flatMap { session in
-                    session.layout.paneIDs.map { ($0, groupAccentsBySessionID[session.id] ?? .mauve) }
-                }, uniquingKeysWith: { first, _ in first }),
             onSelect: onSelect,
             onMarkSeen: { sessionStore.markPaneSeen(sessionID: $0.sessionID, paneID: $0.paneID) },
             onDismissReminder: { sessionStore.dismissAgentAttentionReminder(paneID: $0.paneID) },
@@ -2437,6 +2433,7 @@ private struct SidebarActivityPanelTitleScope: View {
             title: title,
             locationText: location?.displayText ?? "",
             groupText: groupName ?? "",
+            groupAccent: groupAccentsBySessionID[row.sessionID],
             workspaceText: workspaceTitle == title || workspaceTitle == groupName ? "" : workspaceTitle ?? "",
             remoteHost: pane?.remotePresentationHost
         )
