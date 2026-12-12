@@ -1436,6 +1436,45 @@ struct SidebarView: View {
         )
     }
 
+    private func liftedRowActions(
+        displayedTitles: [TerminalSession.ID: String]
+    ) -> SidebarLiftedRowActions {
+        SidebarLiftedRowActions(
+            onSelect: selectSession,
+            onTogglePin: { session in
+                sessionStore.togglePin(sessionID: session.id)
+            },
+            onClose: {
+                onCloseWorkspace(Self.workspaceActionSession($0, title: displayedTitles[$0.id]))
+            },
+            onClear: {
+                onClearWorkspace(Self.workspaceActionSession($0, title: displayedTitles[$0.id]))
+            },
+            onRename: onRenameWorkspace,
+            onSetEmoji: onSetWorkspaceEmoji,
+            onRemoveEmoji: onRemoveWorkspaceEmoji,
+            onAcknowledge: { session in
+                sessionStore.markWorkspaceSeen(id: session.id)
+            },
+            onToggleNotificationsMute: { session in
+                sessionStore.setNotificationsMuted(
+                    id: session.id,
+                    muted: !session.notificationsMuted
+                )
+            },
+            canMakeWorkspaceManaged: canMakeWorkspaceManaged,
+            onMakeWorkspaceManaged: onMakeWorkspaceManaged,
+            onNewSessionHere: newSessionInLiftedOrigin,
+            onMoveToGroup: { sessionID, destinationGroupID in
+                moveSession(
+                    sessionID,
+                    toGroupID: destinationGroupID,
+                    atIndex: SessionStore.appendIndex
+                )
+            }
+        )
+    }
+
     /// The synthetic Needs Attention section. Extracted from `body` as a
     /// `@ViewBuilder` func (matching `pinnedSection`) so its callback closures
     /// don't push the already-large body expression past the type-checker's
@@ -1460,41 +1499,8 @@ struct SidebarView: View {
             jumpIndexBySessionID: jumpIndexBySessionID,
             workspacesWithBackgroundedFloatingWork: workspacesWithBackgroundedFloatingWork,
             duplicateDisambiguationBySessionID: duplicateDisambiguationBySessionID,
-            onSelect: selectSession,
-            onTogglePin: { session in
-                sessionStore.togglePin(sessionID: session.id)
-            },
-            onClose: {
-                onCloseWorkspace(Self.workspaceActionSession($0, title: displayedTitles[$0.id]))
-            },
-            onClear: {
-                onClearWorkspace(Self.workspaceActionSession($0, title: displayedTitles[$0.id]))
-            },
-            onRename: {
-                onRenameWorkspace($0)
-            },
-            onSetEmoji: onSetWorkspaceEmoji,
-            onRemoveEmoji: onRemoveWorkspaceEmoji,
             markSeenSessionIDs: markSeenSessionIDs,
-            onAcknowledge: { session in
-                sessionStore.markWorkspaceSeen(id: session.id)
-            },
-            onToggleNotificationsMute: { session in
-                sessionStore.setNotificationsMuted(
-                    id: session.id,
-                    muted: !session.notificationsMuted
-                )
-            },
-            canMakeWorkspaceManaged: canMakeWorkspaceManaged,
-            onMakeWorkspaceManaged: onMakeWorkspaceManaged,
-            onNewSessionHere: newSessionInLiftedOrigin,
-            onMoveToGroup: { sessionID, destinationGroupID in
-                moveSession(
-                    sessionID,
-                    toGroupID: destinationGroupID,
-                    atIndex: SessionStore.appendIndex
-                )
-            },
+            actions: liftedRowActions(displayedTitles: displayedTitles),
             onWorkspaceDragStarted: beginWorkspaceDrag,
             onDragEnded: clearSidebarDragState,
             focusedRowTarget: $focusedRowTarget,
@@ -1527,41 +1533,8 @@ struct SidebarView: View {
             jumpIndexBySessionID: jumpIndexBySessionID,
             workspacesWithBackgroundedFloatingWork: workspacesWithBackgroundedFloatingWork,
             duplicateDisambiguationBySessionID: duplicateDisambiguationBySessionID,
-            onSelect: selectSession,
-            onTogglePin: { session in
-                sessionStore.togglePin(sessionID: session.id)
-            },
-            onClose: {
-                onCloseWorkspace(Self.workspaceActionSession($0, title: displayedTitles[$0.id]))
-            },
-            onClear: {
-                onClearWorkspace(Self.workspaceActionSession($0, title: displayedTitles[$0.id]))
-            },
-            onRename: {
-                onRenameWorkspace($0)
-            },
-            onSetEmoji: onSetWorkspaceEmoji,
-            onRemoveEmoji: onRemoveWorkspaceEmoji,
             markSeenSessionIDs: markSeenSessionIDs,
-            onAcknowledge: { session in
-                sessionStore.markWorkspaceSeen(id: session.id)
-            },
-            onToggleNotificationsMute: { session in
-                sessionStore.setNotificationsMuted(
-                    id: session.id,
-                    muted: !session.notificationsMuted
-                )
-            },
-            canMakeWorkspaceManaged: canMakeWorkspaceManaged,
-            onMakeWorkspaceManaged: onMakeWorkspaceManaged,
-            onNewSessionHere: newSessionInLiftedOrigin,
-            onMoveToGroup: { sessionID, destinationGroupID in
-                moveSession(
-                    sessionID,
-                    toGroupID: destinationGroupID,
-                    atIndex: SessionStore.appendIndex
-                )
-            },
+            actions: liftedRowActions(displayedTitles: displayedTitles),
             onMovePinned: { fromIndex, toIndex in
                 movePinnedSession(
                     fromIndex: fromIndex,
