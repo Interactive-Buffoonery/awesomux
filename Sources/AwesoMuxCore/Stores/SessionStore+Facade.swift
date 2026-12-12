@@ -992,9 +992,8 @@ extension SessionStore {
         // staleness, and cross-provider guards. Called before the pane update
         // because an idle prompt usually changes NOTHING about the pane — it
         // re-asserts the `.waiting` a Stop already set — so `didMutate` is false
-        // and no commit follows. Membership must therefore reconcile itself.
+        // and the unread commit is skipped.
         updateUnansweredTurn(paneID: paneID, event: event)
-        defer { recordLocalAPIAttentionChanges(at: now) }
         // Two commits are intentional: unread must land before a nested
         // openDocumentPane full rebuild (so rebuild sees the tree's new badges),
         // and risk reclassify must run after titles/document side effects even
@@ -1004,7 +1003,7 @@ extension SessionStore {
             // runtime event, including a same-state repeat Claude Code emits
             // continuously. Local copy + didMutate gate (see `applyPaneUpdate`)
             // so a same-state repeat skips both the `_groups` write and the
-            // commit, instead of firing a whole-store @Observable publish for
+            // unread commit, instead of firing a whole-store @Observable publish for
             // nothing.
             var session = _groups[position.groupIndex].sessions[position.sessionIndex]
             let outcome = WorkspaceAttentionReducer.updatePane(
@@ -1053,6 +1052,9 @@ extension SessionStore {
             // agent-opened document sends/stages back to the pane whose hook
             // opened it (INT-748).
             guard openDocumentPane(fileURL: url, in: sessionID, associatedWith: paneID) != nil else {
+                // A rejected open skips the final commit. The reducer may
+                // still have changed which conversation owns the alert.
+                recordLocalAPIAttentionChanges(at: now)
                 return false
             }
         case nil:
