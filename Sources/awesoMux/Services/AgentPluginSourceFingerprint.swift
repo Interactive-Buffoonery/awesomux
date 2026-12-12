@@ -116,16 +116,31 @@ enum AgentPluginSourceFingerprint {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    // Before receipts recorded rendered content, a status check could
+    // replace files without refreshing the receipt. These are the four
+    // shipped format-1 trees, hashed with digest(paths:) including the
+    // marketplace. They qualify for confirmation only. New installs
+    // carry their own snapshot and do not need entries here.
+    static let earlierClaudeBundles: Set<String> = [
+        "21dd120a09a2e231ad4a9ec9f3077d7c2c93282658261a61538309d0f07c5bc3",  // v0.8.0 to v0.20.0
+        "acac496133bceb6df457293aadfbcb1d97ebe816ad3660deee14dc3a5e2439f7",  // v0.21.0 to v0.24.0
+        "ae6b547087321a0a6c68c3c53f26cd55c177568138457ed272ee89e7b6035aa2",  // v0.25.0 to v0.28.2
+        "3a1242155e1e9d13cf89539923207b225245f63d5e218cff2af7f2ff94580c50",  // v0.29.0 to v0.30.0
+    ]
+
+    static func claudePaths(pluginName: String, includesDocuments: Bool) -> [String] {
+        let prefix = "plugins/\(pluginName)/"
+        var paths = [prefix + "hooks/hooks.json", prefix + ".claude-plugin/plugin.json"]
+        if includesDocuments { paths.append(prefix + claudeDocumentSkillPath) }
+        return paths
+    }
+
     /// Bundled files that define plugin behavior for a provider. Keep in sync
     /// with the trees under `Resources/AgentIntegrations/{claude_code,codex,grok}`.
     static func contentRelativePaths(for provider: AgentPluginProvider) -> [String] {
         switch provider {
         case .claudeCode:
-            [
-                "plugins/awesomux-runtime-status/hooks/hooks.json",
-                "plugins/awesomux-runtime-status/.claude-plugin/plugin.json",
-                "plugins/awesomux-runtime-status/\(claudeDocumentSkillPath)",
-            ]
+            claudePaths(pluginName: "awesomux-runtime-status", includesDocuments: true)
         case .codex:
             [
                 "plugins/awesomux-codex-status/hooks/hooks.json",

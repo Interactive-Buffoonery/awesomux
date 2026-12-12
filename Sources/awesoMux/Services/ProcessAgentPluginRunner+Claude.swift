@@ -2,11 +2,6 @@ import AwesoMuxConfig
 import Foundation
 import SecureFileIO
 
-private let legacyClaudePluginRef = AgentPluginMarketplaceRef(
-    marketplaceName: "awesomux-claude",
-    pluginName: "awesomux-claude-status"
-)
-
 // MARK: - Claude Code path
 
 extension ProcessAgentPluginRunner {
@@ -19,7 +14,7 @@ extension ProcessAgentPluginRunner {
         guard let currentRef = (try? marketplaceRef(provider: .claudeCode)) ?? recordedRef else {
             return AgentPluginStatusReport(status: .unsupported("Bundled marketplace catalog is missing"))
         }
-        let refs = Self.uniqueRefs([recordedRef, currentRef, legacyClaudePluginRef].compactMap { $0 })
+        let refs = Self.uniqueRefs([recordedRef, currentRef, AgentPluginMarketplaceRef.legacyClaude].compactMap { $0 })
 
         let args = ["plugin", "list", "--json"]
         let result: CommandResult
@@ -141,7 +136,7 @@ extension ProcessAgentPluginRunner {
 
         let legacy =
             installedRef != currentRef || recordedRef.map({ $0 != currentRef }) == true
-            || entries.contains { $0.matches(legacyClaudePluginRef) }
+            || entries.contains { $0.matches(.legacyClaude) }
         let status: AgentPluginStatus
         if legacy {
             status = .updateAvailable(
@@ -161,7 +156,8 @@ extension ProcessAgentPluginRunner {
         let listed = entries.filter { candidate in refs.contains { candidate.matches($0) } }
         if listed.contains(where: { candidate in
             guard let folder = candidate.readFromFolder else { return false }
-            return !AgentPluginInstallManifest.sameFolder(expected.path, folder)
+            let ref = candidate.matches(.legacyClaude) ? AgentPluginMarketplaceRef.legacyClaude : currentRef
+            return !AgentPluginInstallManifest.sameFolder(root.appending(path: "plugins/\(ref.pluginName)").path, folder)
         }) {
             if status.hasUpdate {
                 report.status = .needsReview(
@@ -391,19 +387,19 @@ extension ProcessAgentPluginRunner {
             )
         }
         var installedEntry = entries?.first(where: { $0.matches(probeRef) })
-        let legacyEntry = entries?.first(where: { $0.matches(legacyClaudePluginRef) })
+        let legacyEntry = entries?.first(where: { $0.matches(.legacyClaude) })
         if installedEntry == nil, let legacyEntry {
-            probeRef = legacyClaudePluginRef
+            probeRef = .legacyClaude
             installedEntry = legacyEntry
         }
 
         var steps: [MutationStep] = [
             MutationStep(["plugin", "validate", root], mutates: false)
         ]
-        if probeRef != legacyClaudePluginRef, legacyEntry != nil {
+        if probeRef != .legacyClaude, legacyEntry != nil {
             steps.append(
                 MutationStep(
-                    ["plugin", "uninstall", legacyClaudePluginRef.pluginRef, "--scope", "user"],
+                    ["plugin", "uninstall", AgentPluginMarketplaceRef.legacyClaude.pluginRef, "--scope", "user"],
                     executable: probeExecutable,
                     env: probeEnv
                 )
@@ -578,7 +574,7 @@ extension ProcessAgentPluginRunner {
     }
 
     func claudeCommandLines(_ action: AgentPluginAction, ref: AgentPluginMarketplaceRef) -> [String] {
-        let targetRefs = Self.uniqueRefs([ref, legacyClaudePluginRef])
+        let targetRefs = Self.uniqueRefs([ref, .legacyClaude])
         switch action {
         case .enableOrInstall, .repair, .update:
             return [
@@ -657,7 +653,7 @@ extension ProcessAgentPluginRunner {
             return []
         }
         let currentRef = try? marketplaceRef(provider: .claudeCode)
-        return Self.uniqueRefs([preferred, currentRef, legacyClaudePluginRef].compactMap { $0 }).compactMap { ref in
+        return Self.uniqueRefs([preferred, currentRef, AgentPluginMarketplaceRef.legacyClaude].compactMap { $0 }).compactMap { ref in
             entries.first(where: { $0.matches(ref) }).map { entry in
                 (ref: ref, entry: entry)
             }

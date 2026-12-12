@@ -8,6 +8,8 @@ import Foundation
 /// ref the provider CLIs consume is `<plugin>@<marketplace>` (decision 6,
 /// Context7-confirmed: e.g. `awesomux-runtime-status@awesomux-claude`).
 struct AgentPluginMarketplaceRef: Equatable, Sendable {
+    static let legacyClaude = AgentPluginMarketplaceRef(marketplaceName: "awesomux-claude", pluginName: "awesomux-claude-status")
+
     var marketplaceName: String
     var pluginName: String
 

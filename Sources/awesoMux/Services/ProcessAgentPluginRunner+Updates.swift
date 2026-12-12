@@ -36,14 +36,17 @@ extension ProcessAgentPluginRunner {
             }
         }
 
-        let destination = root.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
-        var paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
-        // Through 0.28 the receipt covered just the manifest and hooks.
-        // Accept that exact layout only if its original digest still matches.
-        let skill = AgentPluginSourceFingerprint.claudeDocumentSkillPath
-        if !renderer.fileManager.fileExists(atPath: destination.appending(path: skill).path) {
-            paths.removeAll { $0 == "plugins/\(ref.pluginName)/\(skill)" }
-        }
+        let legacy = AgentPluginMarketplaceRef.legacyClaude
+        let hasLegacyFolder =
+            record?.pluginRef == legacy
+            && renderer.fileManager.fileExists(atPath: root.appending(path: "plugins/\(legacy.pluginName)").path)
+        let installedRef = hasLegacyFolder ? legacy : ref
+        let prefix = "plugins/\(installedRef.pluginName)/"
+        let destination = root.appending(path: prefix, directoryHint: .isDirectory)
+        let skill = destination.appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath)
+        let paths = AgentPluginSourceFingerprint.claudePaths(
+            pluginName: installedRef.pluginName, includesDocuments: renderer.fileManager.fileExists(atPath: skill.path)
+        )
         let marketplace = AgentPluginSourceFingerprint.claudeMarketplacePath
         let allPaths = paths + [marketplace]
         func read(_ file: URL) -> Data? {
@@ -65,8 +68,6 @@ extension ProcessAgentPluginRunner {
         for path in cachedCopies {
             guard path.hasPrefix("/") else { return .localChanges }
             let cache = URL(fileURLWithPath: path, isDirectory: true)
-            let prefix = "plugins/\(ref.pluginName)/"
-            guard paths.allSatisfy({ $0.hasPrefix(prefix) }) else { return .localChanges }
             let files = paths.map { String($0.dropFirst(prefix.count)) }
             guard hasOnlyManagedFiles(at: cache, paths: files),
                 files.allSatisfy({ file in
@@ -76,16 +77,23 @@ extension ProcessAgentPluginRunner {
             else { return .localChanges }
         }
 
-        let observed = AgentPluginSourceFingerprint.digest(paths: paths) { path in
+        func source(_ path: String) -> Data? {
             guard let data = installed(path) else { return nil }
-            if AgentPluginProvider.claudeCode.helperPathFileRelativePaths.contains(path) {
+            if path == prefix + "hooks/hooks.json" {
                 return renderer.sourceHooks(from: data, helperPath: record?.helperPath ?? helper.path)
             }
             return data
         }
-        // Earlier releases could refresh the live files without saving a new receipt.
+        let observed = AgentPluginSourceFingerprint.digest(paths: paths, content: source)
         if sameCatalog && observed == current { return .current }
-        guard sameCatalog, let record, let observed, observed == record.sourceContentDigest else {
+        guard installedRef == ref, sameCatalog, let record, let observed, observed == record.sourceContentDigest else {
+            if let record, record.renderedContentDigest == nil, record.pluginRef == installedRef,
+                AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
+                let shipped = AgentPluginSourceFingerprint.digest(paths: allPaths, renderFormatVersion: "1", content: source),
+                AgentPluginSourceFingerprint.earlierClaudeBundles.contains(shipped)
+            {
+                return .reviewedInstall
+            }
             // A changed renderer or catalog requires provider review. An exact
             // snapshot distinguishes a previous install from a local edit.
             if let expected = record?.renderedContentDigest,
