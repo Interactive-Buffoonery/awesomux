@@ -50,41 +50,23 @@ struct RemoteAdditionalSSHFeaturesSheet: View {
 
             if let saveError {
                 Text(saveError)
-                    .font(.caption)
+                    .awFont(AwFont.UI.label)
                     .foregroundStyle(Color.aw.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack(spacing: 10) {
-                Spacer(minLength: 12)
-
-                Button(
-                    rememberChoice
-                        ? String(localized: "Never Ask", comment: "Remember declining remote helper installation")
-                        : String(
-                            localized: "Continue Without Helper",
-                            comment: "Decline remote helper setup while continuing the SSH connection"
-                        ),
-                    action: { choose(install: false) }
-                )
-                .buttonStyle(.bordered)
-                .tint(Color.aw.text3)
-                .foregroundStyle(Color.aw.text)
-                .keyboardShortcut(.cancelAction)
-
-                Button(action: { choose(install: true) }) {
-                    Text(confirmTitle)
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.surface.chrome)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.aw.accent)
-                .keyboardShortcut(.defaultAction)
+            if rememberChoice {
+                Button("Never Ask") { choose(install: false) }
+                    .awButtonStyle(.ghost)
             }
+            AwDecisionFooter(
+                action: confirmTitle,
+                hint: String(localized: "Press ⌘Return to confirm. Return or Esc continues without installing."),
+                destructive: false,
+                cancelTitle: String(localized: "Continue Without Helper"),
+                cancel: onContinue, accept: { choose(install: true) })
         }
-        .padding(20)
-        .frame(width: 460, alignment: .leading)
-        .background(Color.aw.surface.chrome)
+        .dialogSurface()
         .interactiveDismissDisabled(true)
         .accessibilityElement(children: .contain)
     }

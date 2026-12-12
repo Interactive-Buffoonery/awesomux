@@ -83,7 +83,7 @@ struct DocumentNoteSheet: View {
     private var header: some View {
         HStack(spacing: 10) {
             Text("Document Note")
-                .font(.system(size: 15, weight: .semibold))
+                .awFont(AwFont.UI.title)
                 .foregroundStyle(Color.aw.text)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -128,7 +128,7 @@ struct DocumentNoteSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 ScrollView {
                     Text(note.payload.isEmpty ? "(No note)" : note.payload)
-                        .font(.system(size: 14))
+                        .awFont(AwFont.UI.body)
                         .foregroundStyle(Color.aw.text)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,7 +245,7 @@ struct DocumentNoteSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Divider().overlay(Color.aw.border2)
             Text(recoveryMessage(outcome))
-                .font(.system(size: 11))
+                .awFont(AwFont.UI.meta)
                 .foregroundStyle(Color.aw.text2)
             if outcome == .copyOnly || outcome == .oversizeCopyOnly, recoveryDraft != nil {
                 Button(
@@ -303,7 +303,7 @@ private struct MultilineDocumentNoteEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.text)
             AnnotationNoteTextView(
                 text: $draft,
@@ -322,7 +322,7 @@ private struct MultilineDocumentNoteEditor: View {
 
             HStack {
                 Text(String(localized: "Return inserts a new line · ⌘Return submits", comment: "Document note editor keyboard help"))
-                    .font(.system(size: 10))
+                    .awFont(AwFont.UI.meta)
                     .foregroundStyle(Color.aw.text3)
                 Spacer()
                 Button(String(localized: "Cancel", comment: "Button to cancel editing a document note"), action: onCancel)
@@ -342,7 +342,7 @@ private struct MultilineDocumentNoteEditor: View {
             if let recovery, recovery != .saved {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(recoveryMessage(recovery))
-                        .font(.system(size: 11))
+                        .awFont(AwFont.UI.meta)
                         .foregroundStyle(Color.aw.text2)
                     if recovery == .copyOnly || recovery == .oversizeCopyOnly, hasRecoveryDraft {
                         Button(

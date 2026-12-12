@@ -341,18 +341,18 @@ struct AgentPluginFolderSection: View {
             // can't auto-reveal a different error's expanded contents.
             diagnosticsExpanded = false
         }
-        .confirmationDialog(
-            pendingConfirmation?.title ?? "",
-            isPresented: confirmationBinding,
-            titleVisibility: .visible,
-            presenting: pendingConfirmation
-        ) { payload in
-            Button(confirmActionLabel(payload.action), role: confirmRole(payload.action)) {
-                onConfirmedAction(payload.action)
+        .sheet(isPresented: confirmationBinding) {
+            if let payload = pendingConfirmation {
+                DecisionSheet(
+                    title: payload.title, detail: payload.message,
+                    action: confirmActionLabel(payload.action),
+                    destructive: confirmRole(payload.action) == .destructive,
+                    cancel: { pendingConfirmation = nil }
+                ) {
+                    pendingConfirmation = nil
+                    onConfirmedAction(payload.action)
+                }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { payload in
-            Text(payload.message)
         }
     }
 

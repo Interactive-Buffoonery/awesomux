@@ -1,5 +1,6 @@
 import AppKit
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct WorkspaceEmojiSheet: View {
@@ -22,8 +23,7 @@ struct WorkspaceEmojiSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Set Emoji for '\(title)'", comment: "Heading of the workspace emoji editor; argument is the workspace name.")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             HStack {
                 WorkspaceEmojiField(
@@ -43,8 +43,8 @@ struct WorkspaceEmojiSheet: View {
                 .overlay {
                     if draftEmoji.isEmpty {
                         Text("Emoji", comment: "Placeholder for a single workspace emoji.")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
+                            .awFont(AwFont.UI.body)
+                            .foregroundStyle(Color.aw.text2)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -56,13 +56,13 @@ struct WorkspaceEmojiSheet: View {
             }
 
             Text("Choose or paste a single emoji.", comment: "Instruction in the workspace emoji editor.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             if isDraftInvalid {
                 Text("Enter one emoji to enable Save.", comment: "Validation feedback for an invalid workspace emoji.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
             }
 
             HStack {
@@ -75,8 +75,10 @@ struct WorkspaceEmojiSheet: View {
                     action: onCancel
                 )
                 .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
                 Button(String(localized: "Save", comment: "Saves or removes the workspace emoji badge."), action: save)
                     .keyboardShortcut(.defaultAction)
+                    .awButtonStyle(.primary)
                     .disabled(!canSave)
                     .accessibilityHint(
                         String(
@@ -84,8 +86,7 @@ struct WorkspaceEmojiSheet: View {
                             comment: "Explains how to save or remove the workspace emoji using the keyboard."))
             }
         }
-        .padding(20)
-        .frame(width: 400)
+        .dialogSurface(width: 400)
         .onChange(of: isDraftInvalid) { _, invalid in
             if invalid {
                 TerminalAccessibilityAnnouncer.announce(

@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 struct WorkspaceGroupNameFeedback: View {
@@ -6,13 +7,13 @@ struct WorkspaceGroupNameFeedback: View {
     var body: some View {
         if let validation = draft.validationMessage {
             Text(validation)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let feedback = draft.visualSanitizationFeedback {
             Label(feedback, systemImage: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
