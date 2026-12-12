@@ -125,14 +125,14 @@ final class RemoteBrowserCoordinator {
                     Text("A program on \(source) wants to open this page in your default browser.")
                         .fixedSize(horizontal: false, vertical: true)
                     RemoteBrowserPromptView(
-                    source: source, url: url, warning: warning, choice: choice,
-                    canRemember: safeToRemember && !settings.isDiskConfigInvalid && permissionCapacityAvailable,
-                    rememberUnavailableReason: safeToRemember && !permissionCapacityAvailable
-                        ? String(
-                            localized:
-                                "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another.",
-                            comment: "Remote browser prompt explanation when saved website permissions reach the configured limit"
-                        ) : nil
+                        source: source, url: url, warning: warning, choice: choice,
+                        canRemember: safeToRemember && !settings.isDiskConfigInvalid && permissionCapacityAvailable,
+                        rememberUnavailableReason: safeToRemember && !permissionCapacityAvailable
+                            ? String(
+                                localized:
+                                    "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another.",
+                                comment: "Remote browser prompt explanation when saved website permissions reach the configured limit"
+                            ) : nil
                     )
                     .frame(height: warning == nil ? 230 : 320)
                     HStack(spacing: 10) {

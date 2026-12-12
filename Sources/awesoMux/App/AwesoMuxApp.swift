@@ -2515,20 +2515,6 @@ package struct AwesoMuxApp: App {
             )
         }
 
-        if action == .restartShell, let owner = AppDialog.primary {
-            guard owner.attachedSheet == nil else { return .suppressed }
-            let panel = AppDialog.confirmation(
-                AwModalConfiguration(
-                    title: title, body: body, confirmTitle: action.destructiveButtonTitle,
-                    cancelTitle: String(localized: "Cancel"), keyboardHint: action.keyboardHint))
-            guard panel.runAppModal() == .OK,
-                owner.isVisible, sessionStore.selectedSessionID == session.id,
-                let live = sessionStore.session(id: session.id), live.activePaneID == session.activePaneID,
-                live.activePane?.terminalSessionID == session.activePane?.terminalSessionID
-            else { return .userCancelled }
-            return .proceed
-        }
-
         return NSAlert.confirmDestructive(
             title: title,
             body: body,

@@ -8,7 +8,7 @@ enum AppDialog {
     static weak var settings: AppSettingsStore?
 
     static var primary: NSWindow? {
-        AwesoMuxWindowRole.primaryContentWindow(mainWindow: NSApp.mainWindow, keyWindow: NSApp.keyWindow, windows: NSApp.windows)
+        NSApp?.awesoMuxPrimaryContentWindow
     }
 
     static func confirmation(_ configuration: AwModalConfiguration) -> AwModal {
@@ -195,7 +195,8 @@ private struct DialogNotice: View {
             }
             if let actionTitle, let action {
                 Button(actionTitle) {
-                    dismiss(); action()
+                    dismiss()
+                    action()
                 }.awButtonStyle(.primary)
             }
         }
