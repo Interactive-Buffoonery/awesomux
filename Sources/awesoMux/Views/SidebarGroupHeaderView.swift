@@ -47,11 +47,8 @@ enum SidebarGroupClosePolicy {
     )
 
     /// This decides both visibility and hit-testing — `SidebarGroupHeaderRow`
-    /// drives them from this one value, because an X that is drawn but ignores
-    /// a click is its own bug. A resting X can therefore be clicked the instant
-    /// a rebuild slides it under a stationary pointer; that is accepted rather
-    /// than guarded, because `removeGroup` registers undo and gating on hover
-    /// does not prevent it (the arriving header gets a real hover-enter).
+    /// drives them from this one value. The native outline handles a double-click
+    /// that spans two different headers when the first group disappears.
     ///
     /// - Parameters:
     ///   - isHeaderHovered: pointer is over the header row. Reveals the X
@@ -929,12 +926,6 @@ struct SidebarGroupHeaderRow: View {
         // Hidden-but-present (not `if`-removed) so the hover morph doesn't
         // insert/remove views.
         .opacity(showsGroupCloseButton ? 1 : 0)
-        // Hit-testing follows visibility exactly: an X that is drawn but
-        // ignores a click is its own bug. A rebuild can slide a resting X under
-        // a stationary pointer, so a repeated click in one spot can close more
-        // than one group — that is recoverable (`removeGroup` registers undo)
-        // and gating on hover does not prevent it, because the arriving header
-        // receives a genuine hover-enter.
         .allowsHitTesting(showsGroupCloseButton)
         .accessibilityHidden(true)
         // Emptied while hidden — AppKit skips empty tooltips, so the count

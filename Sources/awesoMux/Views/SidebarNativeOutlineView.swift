@@ -120,6 +120,41 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
     }
 
     final class Outline: NSOutlineView {
+        private var lastHeaderClick: (id: UUID, timestamp: TimeInterval)?
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let hit = super.hitTest(point)
+            guard hit != nil, let event = NSApp.currentEvent, event.type == .leftMouseDown,
+                event.window === window, !event.modifierFlags.contains(.control)
+            else { return hit }
+            // AppKit can hit-test the same mouse down again after removing its row.
+            if lastHeaderClick?.timestamp == event.timestamp { return hit }
+            let row = self.row(at: convert(event.locationInWindow, from: nil))
+            guard row >= 0, let node = item(atRow: row) as? Node, case let .group(id) = node.key else {
+                lastHeaderClick = nil
+                return hit
+            }
+
+            // A removed header can expose either a hosted close button or the outline's row action.
+            // Keep the rest of that double-click out of both paths.
+            if continuesRemovedHeaderClick(event) { return self }
+            lastHeaderClick = (id, event.timestamp)
+            return hit
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard !continuesRemovedHeaderClick(event) else { return }
+            super.mouseDown(with: event)
+        }
+
+        private func continuesRemovedHeaderClick(_ event: NSEvent) -> Bool {
+            guard event.clickCount > 1, !event.modifierFlags.contains(.control),
+                let previous = lastHeaderClick, event.timestamp - previous.timestamp <= NSEvent.doubleClickInterval,
+                let latest = dragCoordinator?.latest
+            else { return false }
+            return !latest.groups.contains { $0.id == previous.id }
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window != nil { dragCoordinator?.revealKeyboardTarget() }
@@ -517,9 +552,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
                 return (nil, target)
             }
             if let proposed, proposed.isGroup {
-                let count = workspaceCount(in: proposed)
-                let onHeader = outline.isItemExpanded(proposed) ? 0 : count
-                return (proposed, index < 0 ? onHeader : min(index, count))
+                return (proposed, min(max(index, 0), workspaceCount(in: proposed)))
             }
             if let proposed, let group = outline.parent(forItem: proposed) as? Node,
                 let child = group.children.firstIndex(where: { $0 === proposed })
@@ -544,6 +577,17 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
             _ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
         ) -> NSDragOperation {
             guard let (parent, child) = destination(outlineView, info: info, item: item, index: index) else { return [] }
+            // AppKit can propose a gap in the previous group at the edge of a collapsed header.
+            // Target the header itself so opening a child gap doesn't shift it under the pointer.
+            if parent != nil {
+                let row = outlineView.row(at: outlineView.convert(info.draggingLocation, from: nil))
+                if row >= 0, let header = outlineView.item(atRow: row) as? Node, header.isGroup,
+                    !outlineView.isItemExpanded(header)
+                {
+                    outlineView.setDropItem(header, dropChildIndex: -1)
+                    return .move
+                }
+            }
             outlineView.setDropItem(parent, dropChildIndex: child)
             return .move
         }
@@ -560,8 +604,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
                 guard let parent, case let .group(groupID) = parent.key else { return false }
                 let from = parent.children.firstIndex(where: { $0.key == key })
                 let target = from.map { $0 < child ? child - 1 : child } ?? child
-                if target == from { return true }
-                latest.moveWorkspace(id, groupID, target)
+                if target != from { latest.moveWorkspace(id, groupID, target) }
                 latest.collapse(groupID, false)
             case .newWorkspace: return false
             }
