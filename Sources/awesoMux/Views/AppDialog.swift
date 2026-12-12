@@ -1,4 +1,5 @@
 import AppKit
+import AwesoMuxConfig
 import DesignSystem
 import SwiftUI
 
