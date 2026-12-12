@@ -45,3 +45,24 @@
         return if (result.older_output_omitted) 2 else 0;
     }
 
+    export fn awesomux_surface_read_accessibility_viewport(
+        surface: *Surface,
+        buffer: [*]u8,
+        capacity: usize,
+        written: *usize,
+        location: *usize,
+        length: *usize,
+    ) bool {
+        const state = &surface.core_surface.renderer_state;
+        state.mutex.lockUncancelable(global.io());
+        defer state.mutex.unlock(global.io());
+        const result = @import("../terminal/awesomux_scrollback.zig").readViewport(
+            state.terminal.screens.active,
+            buffer[0..capacity],
+        ) catch return false;
+        written.* = result.written;
+        location.* = result.location;
+        length.* = result.length;
+        return true;
+    }
+

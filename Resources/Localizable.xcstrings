@@ -2606,6 +2606,9 @@
     "Folder Name:" : {
       "comment" : "Name field label in the worktree target path picker."
     },
+    "Follow terminal output" : {
+      "comment" : "VoiceOver action to return to the bottom of the terminal."
+    },
     "Font size" : {
       "comment" : "Settings field label for the terminal font size slider"
     },
@@ -3445,6 +3448,9 @@
     "New setup" : {
 
     },
+    "New terminal output." : {
+      "comment" : "VoiceOver cue after new lines arrive in the focused terminal."
+    },
     "New workspace in %arg" : {
       "comment" : "VoiceOver label for the row that creates a workspace in a sidebar group, naming the group so repeated rows are distinguishable."
     },
@@ -4192,8 +4198,14 @@
     "Read File" : {
       "comment" : "Confirm the displayed SSH destination and path for one read"
     },
+    "Read next page" : {
+      "comment" : "VoiceOver action to scroll one terminal page toward live output."
+    },
     "Read one file over SSH as a read-only snapshot." : {
       "comment" : "Caption explaining the one-operation remote Markdown confirmation"
+    },
+    "Read previous page" : {
+      "comment" : "VoiceOver action to scroll one terminal page into history."
     },
     "Read-Only Diff" : {
       "comment" : "Alert title when the user tries to annotate a generated branch diff"

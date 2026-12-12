@@ -78,6 +78,20 @@ Splitting or closing a terminal pane redistributes space along the affected row 
 
 *(**Close Pane** is under Pane; its chord is ⌘W via the File-slot binding described in ADR 0002, so the menu row itself carries no key equivalent.)*
 
+### Reading terminal output with VoiceOver
+
+Read All and text navigation cover the visible terminal page. Use the VoiceOver
+Actions menu on the terminal to **Read previous page**, **Read next page**, or
+**Follow terminal output**. The default Ghostty bindings are Command–Page Up,
+Command–Page Down, and Command–End. Find in Pane also brings older matches into
+view. Show Scrollback opens a separate snapshot of recent output.
+
+Scrolling back pauses following by default. Scroll to the bottom or use Follow
+terminal output to resume. By default, typing into the terminal also returns
+to the bottom. Ghostty's `scroll-to-bottom` setting can change that behavior.
+Selections are reported when they fit on the visible page as one continuous
+range. Copy still uses the full terminal selection.
+
 ## View menu
 
 The sidebar trio, the compact terminal surfaces, the command palette, and Session Manager. AppKit appends its own **Enter Full Screen** below these items.

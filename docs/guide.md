@@ -109,6 +109,8 @@ Enter a command such as `git status --short` in the palette. **Quick Run** appea
 
 `⌘F` searches the active terminal. For fast-moving logs, `⇧⌘F` (**Show Scrollback**) freezes a copy of the current scrollback while the process continues.
 
+In the VoiceOver Actions menu, choose **Read previous page** or **Read next page** to review terminal output. Choose **Follow terminal output** to return to the bottom.
+
 Press `⌘F` in the snapshot to step through matches and copy lines. Reopen the snapshot to include newer output.
 
 ## Coding agents

@@ -115,21 +115,6 @@ final class GhosttySurfaceNSView: NSView {
     /// queue" need without adding it.
     var accessibilitySelectionChangeWorkItem: DispatchWorkItem?
 
-    /// How long `scheduleAccessibilityValueChangeAnnouncement()` waits
-    /// before actually posting, once scheduled. MUST stay longer than the
-    /// worst-case gap between two successive "content changed" detections
-    /// during continuous streaming output — otherwise the debounce doesn't
-    /// debounce: each sampler tick fires its own notification instead of
-    /// the burst collapsing into one. That worst-case gap is
-    /// `GhosttySurfaceTerminalEvents.visibleTextChangeThrottle` (0.5s) plus
-    /// up to one more runtime sampler interval (250ms) of poll jitter
-    /// before the throttle window closes — ~750ms. 900ms clears that with
-    /// margin. (Found in review: the original 100ms — copied from the
-    /// user-driven `.selectedTextChanged` debounce, where it's correct
-    /// because a drag-selection settles in milliseconds — was shorter than
-    /// that gap, so it never actually debounced sustained PTY output.)
-    static let accessibilityValueChangeDebounceWindow: DispatchTimeInterval = .milliseconds(900)
-
     static let progressReportExpiryInterval: DispatchTimeInterval = .seconds(15)
     static let searchNeedleDebounceInterval: DispatchTimeInterval = .milliseconds(300)
 
@@ -148,9 +133,6 @@ final class GhosttySurfaceNSView: NSView {
     /// deferred title still reaches a snapshot.
     static let terminalTitleStoreWriteMinInterval: TimeInterval = 0.25
 
-    /// Backs `terminalAccessibilityScreenContents()` — see
-    /// `GhosttySurfaceAccessibilityScreenContentsCache` for why this exists
-    /// and its invalidation triggers.
     var terminalAccessibilityScreenContentsCache = GhosttySurfaceAccessibilityScreenContentsCache()
 
     // Native callbacks can precede their MainActor UI updates. Keep click
@@ -320,8 +302,7 @@ final class GhosttySurfaceNSView: NSView {
         inputState.leftClickLinkBypassActive = false
         accessibilitySelectionChangeWorkItem?.cancel()
         accessibilitySelectionChangeWorkItem = nil
-        terminalEventState.accessibilityValueChangeWorkItem?.cancel()
-        terminalEventState.accessibilityValueChangeWorkItem = nil
+        cancelAccessibilityOutputAnnouncement()
         terminalEventState.progressReportExpiryWorkItem?.cancel()
         terminalEventState.progressReportExpiryWorkItem = nil
         terminalEventState.progressReportThrottleWorkItem?.item.cancel()
@@ -344,7 +325,7 @@ final class GhosttySurfaceNSView: NSView {
         // stale — a respawned surface whose first sample happens to match
         // the old surface's last text (e.g. both idle at an empty prompt)
         // would return before the accessibility comparison is ever reached,
-        // silently suppressing both the `.valueChanged` post and agent-state
+        // silently suppressing both the accessibility refresh and agent-state
         // re-detection for that first post-respawn tick.
         terminalEventState.lastDetectedVisibleText = ""
         terminalEventState.lastDetectedAgentKind = nil
@@ -353,6 +334,7 @@ final class GhosttySurfaceNSView: NSView {
         terminalEventState.codexQuestion = nil
         terminalEventState.sshForegroundObservation = nil
         terminalEventState.lastAccessibilityReportedVisibleText = nil
+        terminalEventState.lastAccessibilityScrollbar = nil
 
         nativeMouseLink.withLock { $0 = GhosttyNativeLinkState() }
         guard let surface else {
@@ -448,6 +430,9 @@ final class GhosttySurfaceNSView: NSView {
         }
         if terminalSessionRepointed {
             resetSearchStateForSurfaceTeardown()
+            terminalAccessibilityScreenContentsCache.invalidate()
+            cancelAccessibilityOutputAnnouncement()
+            terminalEventState.lastAccessibilityScrollbar = nil
             scrollbar = nil
             scrollContainer?.surfaceMetricsDidChange()
             widestObservedScrollbackColumns = 0
@@ -766,6 +751,7 @@ final class GhosttySurfaceNSView: NSView {
                 return
             }
         }
+        if !accessibilityFocused { cancelAccessibilityOutputAnnouncement() }
         accessibilityFocusRequested = accessibilityFocused
         if accessibilityFocused {
             NSAccessibility.post(element: self, notification: .focusedUIElementChanged)

@@ -32,18 +32,8 @@ public enum GhosttyRuntimeDefaults {
     // budget is per surface with no app-level total — N concurrently
     // *filled* panes retain N × this cap (8 busy agent panes ≈ 512MB where
     // the old cap held ≈ 40MB), so an app-total policy is the upgrade path
-    // if fleet-scale sessions make that bite; (4) the accessibility
-    // full-screen read (GhosttySurfaceAccessibility) and its contents cache
-    // are O(this cap) on the main actor under the renderer mutex — their
-    // cost and retention scale with this number and are queued for the same
-    // measurement pass. Compression makes that ceiling worse, not better:
-    // any full-scrollback read (VoiceOver screen contents, Show Scrollback,
-    // full-scrollback search) walks pins through PageList's `Node.page()`,
-    // which decompresses each cold page synchronously and then leaves it
-    // resident — so the read pays LZ4 decode under the renderer mutex AND
-    // undoes the compression for the range it just read until the next idle
-    // pass. Time a cold full-screen read, not just steady-state RSS, when
-    // that measurement pass happens.
+    // if fleet-scale sessions make that bite. VoiceOver reads
+    // only the viewport. Show Scrollback has separate native admission limits.
     public static let scrollbackLimit = 64_000_000
 
     /// Loaded BEFORE `ghostty_config_load_default_files`, so anything the user

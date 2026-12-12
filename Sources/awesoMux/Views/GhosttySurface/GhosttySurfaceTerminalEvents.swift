@@ -880,11 +880,6 @@ extension GhosttySurfaceNSView {
         sessionStore.clearStaleErrorIfPresent(id: sessionID, paneID: paneID)
     }
 
-    /// Minimum gap between visible-text diff checks. Named (not an inline
-    /// `0.5`) because `scheduleAccessibilityValueChangeAnnouncement()`'s
-    /// debounce window must stay comfortably longer than this — otherwise
-    /// consecutive sampler ticks during sustained streaming output each
-    /// independently fire a notification instead of collapsing into one.
     static let visibleTextChangeThrottle: TimeInterval = 0.5
 
     func sampleAgentStateFromVisibleText() {
@@ -935,10 +930,7 @@ extension GhosttySurfaceNSView {
         let agentTextChanged = agentText != nil && agentText != terminalEventState.lastObservedAgentText
         // Accessibility follows the viewport the user is reading, independently of active Codex controls.
         if visibleTextChanged, let visibleText {
-            terminalEventState.lastAccessibilityReportedVisibleText = visibleText
-            if terminalIsFocused {
-                scheduleAccessibilityValueChangeAnnouncement()
-            }
+            accessibilityViewportChanged(to: visibleText)
         }
         guard let agentText else { return }
         if let question = terminalEventState.codexQuestion,
