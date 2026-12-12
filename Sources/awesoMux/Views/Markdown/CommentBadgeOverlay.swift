@@ -855,7 +855,7 @@ final class CommentBadgeOverlay: NSView {
     /// Resolve one chrome entry per branch-changes file heading. Cheap enough to
     /// run on every layout pass because the heading ranges come from the
     /// per-string cache above: this resolves one rect per heading and touches no
-    /// diff line (see the row-wash note on `diffTintRows` for why those stay
+    /// diff line (see the row-wash note on `diffRows` for why those stay
     /// draw-time only).
     private func updateSectionChrome(attr: NSAttributedString, textView: NSTextView) {
         let previous = sectionChrome
@@ -1068,16 +1068,7 @@ final class CommentBadgeOverlay: NSView {
     /// force full-document layout on every frame of a pane drag. Each diff line
     /// is its own paragraph, so its layout fragment starts at the line's first
     /// character, which is where the tint attribute is read.
-    static func diffTintRows(
-        intersecting rect: NSRect, in textView: NSTextView, width: CGFloat
-    ) -> [(rect: NSRect, color: NSColor)] {
-        diffRows(intersecting: rect, in: textView, width: width).tints
-    }
-
-    /// Both diff row sets from ONE fragment walk. `draw(_:)` needs the washes
-    /// and the hunk rules together, and each set costs a full walk of the
-    /// visible fragments — the tint accessor above exists for tests, which
-    /// can afford the second walk; the draw path cannot (review).
+    /// Collect row washes and hunk rules in one walk of the visible fragments.
     static func diffRows(
         intersecting rect: NSRect, in textView: NSTextView, width: CGFloat
     ) -> (tints: [(rect: NSRect, color: NSColor)], rules: [NSRect]) {
