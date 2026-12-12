@@ -43,8 +43,10 @@ public enum DaemonGCPlan {
             // pid or a broken line can make another socket look like this one.
             let tokens = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard let first = tokens.first, first.drop(while: { $0 == " " }).hasPrefix("name=") else { continue }
-            guard tokens.count > 1 else { return [] }
-            guard tokens[1].hasPrefix("pid=") else { continue }
+            // A fragment without an amx result can continue as a second,
+            // apparently valid name on the next line.
+            guard tokens.dropFirst().contains(where: { $0.hasPrefix("pid=") || $0.hasPrefix("err=") }) else { return [] }
+            guard tokens[1].hasPrefix("pid=") || tokens[1].hasPrefix("err=") else { continue }
             var fields: [String: String] = [:]
             var duplicateReservedKey = false
             for token in tokens {
@@ -56,10 +58,14 @@ public enum DaemonGCPlan {
                 }
                 fields[key] = String(token[token.index(after: eq)...])
             }
-            guard !duplicateReservedKey else { continue }
-            guard let name = fields["name"],
-                let id = TerminalSessionID(rawValue: name),
-                let pidString = fields["pid"], let pid = Int32(pidString), pid > 0,
+            guard !duplicateReservedKey, let name = fields["name"], let id = TerminalSessionID(rawValue: name) else { continue }
+            // An unreachable socket still owns its name. No other row can
+            // safely supply a PID for that name in the same inventory.
+            if fields["err"] != nil {
+                guard seen.insert(name).inserted else { return [] }
+                continue
+            }
+            guard let pidString = fields["pid"], let pid = Int32(pidString), pid > 0,
                 let createdString = fields["created"], let created = Int(createdString)
             else { continue }
             guard seen.insert(name).inserted else { return [] }
