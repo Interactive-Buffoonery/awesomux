@@ -318,11 +318,13 @@ Move custom fonts and Ghostty themes separately. Leave host details, trust setti
 
 ## Automation
 
-In development builds, use **Settings → Agents → Outside app access** to grant an agent access to one workspace. Access starts off. Choose **Observe** to read output or **Control** to change panes and send input. Enable **Allow outside apps**, then use **Copy Setup Command** on the agent’s entry.
+Outside app access is off by default. To try it with one workspace, open **Settings → Agents → Outside app access** and choose **Add App…**. Select the workspace and choose **Observe** to let the agent read terminal output. Choose **Control** if you also want it to change panes and send input.
 
-Replace `list` in the copied command with `get_capabilities` to see the agent’s current level, workspace scope and allowed operations. Creating a workspace requires Control over all workspaces. Run the helper path with `--help` for pane command examples.
+Turn on **Allow outside apps** and choose **Copy Setup Command** next to the agent’s name. Ask the agent to run that command on your Mac. It ends in `list` and shows which panes the agent can see. Replace `list` with `get_capabilities` to check its permissions. Creating a workspace requires **Control** over all workspaces.
 
-If the helper reports `app_unavailable`, check that the matching awesoMux profile is open and **Allow outside apps** is on. If it reports `socket_access_denied`, ask the user or administrator whether the calling environment allows local app connections.
+If you see `app_unavailable`, check that the copy of awesoMux you used for setup is open and **Allow outside apps** is on.
+
+**ChatGPT Dot on Mac** could run the command in our test, but macOS blocked its connection to awesoMux (`socket_access_denied`). Giving the agent **Control** won’t fix that error.
 
 ### Open a split from a script
 
@@ -348,7 +350,7 @@ New local background sessions managed by awesoMux refuse direct `amx history` an
 
 ### Watch terminal output
 
-In a development build, enable [background sessions](#leave-a-command-running) and open a new local pane. In **Settings → Agents → Outside app access**, add an agent with **Observe** for that workspace, enable **Allow outside apps** and choose **Copy Setup Command**.
+Enable [background sessions](#leave-a-command-running) and open a new local pane. The agent needs **Observe** or **Control** for that workspace.
 
 Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream.
 

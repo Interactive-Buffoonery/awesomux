@@ -1,10 +1,13 @@
 # Local agent API
 
-Outside app access is opt-in and unreleased. In **Settings → Agents → Outside app
-access**, add an agent, choose its permissions, and enable **Allow outside apps**.
-Development profiles always show the section. For production visibility,
-setup steps, and trust boundaries, see
-[Read-only access for external clients](external-client-read-only.md#setup).
+Outside app access is off by default. Open **Settings → Agents → Outside app
+access**, choose **Add App…**, then select a workspace and an access level.
+Turn on **Allow outside apps**. Start with [Observe](external-client-read-only.md#setup)
+if the agent only needs to read output.
+
+The agent must run the helper under your macOS account and be able to connect
+to a local Unix socket. In our [ChatGPT Dot test](dot-read-only.md), macOS
+blocked the connection before awesoMux could check the agent’s permissions.
 
 ## Helper
 

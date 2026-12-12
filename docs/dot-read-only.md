@@ -1,8 +1,12 @@
-# Read-only awesoMux access from Dot
+# ChatGPT Dot on Mac
 
-The `awesomux-read-only` local skill lets a task on a connected Mac invoke the
-bundled helper for scoped agent status, attention events, and session context.
-It does not send terminal input.
+In our December 2026 test, Dot ran `awesomux-agent list` on the connected Mac,
+but macOS denied access to the local socket (`socket_access_denied`). The same
+command listed panes from T3 Code on that Mac. Changing the agent’s awesoMux
+permissions won’t resolve a socket denial.
+
+The steps below describe the local skill experiment. The skill can teach a
+task how to call the helper. It cannot grant access to the socket.
 
 ## Requirements
 
@@ -23,8 +27,7 @@ phone-triggered local task using the compatibility link described below.
 
 ## Prepare the local skill
 
-Development builds bundle the source skill at the path below. Release (production
-profile) builds omit it until outside app access is released.
+Only development builds bundle the optional skill. Its location is
 
 ```text
 awesoMux.app/Contents/Resources/AgentIntegrations/openai/skills/awesomux-read-only/

@@ -6,19 +6,10 @@ defines the operations, response fields, and limits.
 
 ## Setup
 
-In **Settings → Agents → Outside app access**, add the client as an agent,
-choose **Observe** or **Control**, set its scope to one workspace or all
-workspaces, and enable **Allow outside apps**. Observe allows all five reads
-within the chosen scope. Each agent has its own credential and can be changed
-or revoked independently.
-
-Outside app access is unreleased. Production builds omit the optional
-integration skill bundle. They show **Outside app access** when an app is
-saved, **Allow outside apps** is on, or access settings failed to load or save.
-
-If you revoke the last app and leave **Allow outside apps** on, you can
-reopen **Settings → Agents**. Choose **Add App…** to register another
-client, or turn off **Allow outside apps**.
+In **Settings → Agents → Outside app access**, choose **Add App…**. Give
+the client **Observe** access to the workspace you want it to read, then
+turn on **Allow outside apps**. Observe includes terminal history and
+transcripts in that workspace. You can revoke each client separately.
 
 Use **Copy Setup Command** to get the absolute helper path, exact profile, and
 registered agent name. Pass them as literal arguments.
@@ -32,8 +23,7 @@ agent's `0600` token file in the profile's Application Support folder. It prints
 one JSON object and exits 0 on success or 1 on failure. Keep credentials out of
 arguments and diagnostics. Use the configured profile for every call.
 
-The [Dot integration guide](dot-read-only.md) covers local skill discovery,
-computer access, and acceptance checks for that client.
+See [ChatGPT Dot on Mac](dot-read-only.md) for the connection limit we encountered.
 
 ## Supported reads
 
