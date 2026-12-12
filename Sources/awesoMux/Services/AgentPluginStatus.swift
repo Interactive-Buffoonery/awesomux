@@ -23,9 +23,8 @@ enum AgentPluginStatus: Equatable, Sendable {
     /// Installed but the user turned it off (Claude `disable` / Codex
     /// `enabled:false`). Respect the user; offer enable, never auto-flip.
     case disabled
-    /// Installed but awaiting an explicit trust/approval step before it runs
-    /// (Codex `trustStatus ∈ {untrusted, modified}`). The associated
-    /// value is the operator guidance ("Approve the hook in Codex").
+    /// Requires manual review, such as a Codex trust decision or a Claude
+    /// installation that awesoMux cannot verify as its own.
     case needsReview(String)
     /// Manifest/config claims it is installed but on-disk reality disagrees
     /// (missing, modified, CLI error entry, configured-but-missing CODEX_HOME,

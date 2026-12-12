@@ -88,6 +88,36 @@ extension ProcessAgentPluginRunner {
         }
     }
 
+    /// Check every matching entry, including disabled and broken copies.
+    /// An error must never turn a different installation into a Repair target.
+    private func claudeFolderConflict(
+        _ entries: [ClaudePluginListEntry], refs: [AgentPluginMarketplaceRef]
+    ) -> AgentPluginStatus? {
+        let root = renderer.renderedTreeURL(provider: .claudeCode)
+        for entry in entries {
+            guard let folder = entry.readFromFolder, let ref = refs.first(where: { entry.matches($0) }) else { continue }
+            let expected = root.appending(path: "plugins/\(ref.pluginName)")
+            if !AgentPluginInstallManifest.sameFolder(expected.path, folder) {
+                return .needsReview(
+                    String(
+                        localized:
+                            "Claude loads this plugin from another folder. Update it there or remove it in Claude before installing the awesoMux copy.",
+                        comment: "Keep a third-party Claude plugin installation intact"
+                    ))
+            }
+        }
+        return nil
+    }
+
+    private var unverifiedClaudeFiles: AgentPluginStatus {
+        .needsReview(
+            String(
+                localized:
+                    "awesoMux can’t verify the installed files. Back up any local changes before removing and reinstalling the plugin.",
+                comment: "Keep a customized Claude status plugin intact"
+            ))
+    }
+
     private func claudeMapList(
         _ stdout: String,
         setup: AgentIntegrationSetup,
@@ -120,6 +150,9 @@ extension ProcessAgentPluginRunner {
             return AgentPluginStatusReport(status: .notInstalled)
         }
 
+        if let conflict = claudeFolderConflict(entries, refs: refs) {
+            return AgentPluginStatusReport(status: conflict, presence: .present)
+        }
         let (installedRef, entry) =
             matches.first(where: { $0.0 == currentRef })
             ?? matches[0]
@@ -154,21 +187,6 @@ extension ProcessAgentPluginRunner {
         let expected = root.appending(path: "plugins/\(currentRef.pluginName)")
         let loadsInPlace = entry.readFromFolder.map { AgentPluginInstallManifest.sameFolder(expected.path, $0) } ?? false
         let listed = entries.filter { candidate in refs.contains { candidate.matches($0) } }
-        if listed.contains(where: { candidate in
-            guard let folder = candidate.readFromFolder else { return false }
-            let ref = candidate.matches(.legacyClaude) ? AgentPluginMarketplaceRef.legacyClaude : currentRef
-            return !AgentPluginInstallManifest.sameFolder(root.appending(path: "plugins/\(ref.pluginName)").path, folder)
-        }) {
-            if status.hasUpdate {
-                report.status = .needsReview(
-                    String(
-                        localized:
-                            "Claude loads this plugin from another folder. Update it there or remove it in Claude before installing the awesoMux copy.",
-                        comment: "Keep a third-party Claude plugin installation intact"
-                    ))
-            }
-            return report
-        }
         // A confirmed install also replaces our rendered tree, including when
         // an older CLI can only identify a cache or an earlier plugin name.
         let caches = listed.compactMap { $0.readFromFolder == nil ? $0.installPath : nil }
@@ -183,12 +201,7 @@ extension ProcessAgentPluginRunner {
                 report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
             }
         case .localChanges where status.hasUpdate:
-            report.status = .needsReview(
-                String(
-                    localized:
-                        "awesoMux can’t verify the installed files. Back up any local changes before removing and reinstalling the plugin.",
-                    comment: "Keep a customized Claude status plugin intact"
-                ))
+            report.status = unverifiedClaudeFiles
         case .current, .localChanges: break
         }
         return report
@@ -310,18 +323,9 @@ extension ProcessAgentPluginRunner {
     func claudeEnableOrInstall(setup: AgentIntegrationSetup) async -> AgentPluginActionOutcome {
         let executable = resolvedExecutable(provider: .claudeCode, setup: setup)
 
-        let tree: AgentPluginRenderedTree
-        let ref: AgentPluginMarketplaceRef
-        do {
-            tree = try renderedTree(provider: .claudeCode, setup: setup)
-            ref = try AgentPluginMarketplaceRef.read(fromRenderedTreeAt: tree.marketplaceRootURL, fileManager: renderer.fileManager)
-        } catch AgentPluginRunnerError.helperPathUnavailable {
-            return AgentPluginActionOutcome(status: .unsupported("The bundled status helper could not be resolved"))
-        } catch {
-            return AgentPluginActionOutcome(status: .needsRepair("Rendering the plugin tree failed: \(error.localizedDescription)"))
+        guard let ref = try? marketplaceRef(provider: .claudeCode) else {
+            return AgentPluginActionOutcome(status: .unsupported("Bundled marketplace catalog is missing"))
         }
-
-        let root = tree.marketplaceRootURL.path
         let env = claudeEnvironment(setup: setup)
 
         // validate → [uninstall stale install] → marketplace add → install. Each
@@ -376,7 +380,7 @@ extension ProcessAgentPluginRunner {
         }
 
         let firstRecord = shouldRefreshUnrecordedClaudeInstall(record)
-        if firstRecord, entries == nil {
+        guard let entries else {
             return AgentPluginActionOutcome(
                 status: .needsRepair(
                     String(
@@ -386,8 +390,31 @@ extension ProcessAgentPluginRunner {
                 )
             )
         }
-        var installedEntry = entries?.first(where: { $0.matches(probeRef) })
-        let legacyEntry = entries?.first(where: { $0.matches(.legacyClaude) })
+        // A confirmation can outlive the status report. Probe again before
+        // rendering, since rendering itself replaces the shared marketplace.
+        let refs = [ref, probeRef, .legacyClaude]
+        if let conflict = claudeFolderConflict(entries, refs: refs) {
+            return AgentPluginActionOutcome(status: conflict)
+        }
+        let listed = entries.filter { entry in refs.contains { entry.matches($0) } }
+        if !listed.isEmpty {
+            let caches = listed.compactMap { $0.readFromFolder == nil ? $0.installPath : nil }
+            if case .localChanges = claudeUpdate(setup: setup, cachedCopies: caches) {
+                return AgentPluginActionOutcome(status: unverifiedClaudeFiles)
+            }
+        }
+
+        let tree: AgentPluginRenderedTree
+        do {
+            tree = try renderedTree(provider: .claudeCode, setup: setup)
+        } catch AgentPluginRunnerError.helperPathUnavailable {
+            return AgentPluginActionOutcome(status: .unsupported("The bundled status helper could not be resolved"))
+        } catch {
+            return AgentPluginActionOutcome(status: .needsRepair("Rendering the plugin tree failed: \(error.localizedDescription)"))
+        }
+        let root = tree.marketplaceRootURL.path
+        var installedEntry = entries.first(where: { $0.matches(probeRef) })
+        let legacyEntry = entries.first(where: { $0.matches(.legacyClaude) })
         if installedEntry == nil, let legacyEntry {
             probeRef = .legacyClaude
             installedEntry = legacyEntry
@@ -434,8 +461,7 @@ extension ProcessAgentPluginRunner {
         // later status reads can use the newly written record.
         let needsFirstRecord = firstRecord && installedEntry != nil && installedEntry?.installPath == nil
         let identityDrift = probeRef != ref
-        // An unreadable list can still justify refreshing a known stale record.
-        if recordStale != nil || deployedDrift || needsFirstRecord || identityDrift, installedEntry != nil || entries == nil {
+        if recordStale != nil || deployedDrift || needsFirstRecord || identityDrift, installedEntry != nil {
             if identityDrift {
                 steps.append(
                     MutationStep(

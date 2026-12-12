@@ -92,9 +92,10 @@ adds the marketplace and installs the plugin. This asymmetry is the origin of th
 
 6. **Runtime states with per-provider semantics.** Beyond installed/enabled/
    disabled, the resolver reports `Needs review`, `Needs repair`, and
-   `Unsupported`. `Needs review` is Codex-specific (untrusted/modified trust hash);
-   Claude reaches it only if a future CLI surfaces a marketplace-grain pending
-   trust state. Live reload detection is deferred: reload/restart advice is shown
+   `Unsupported`. `Needs review` covers a Codex trust decision and Claude
+   installations that load from another folder or have unverified files.
+   Check the provider listing again before replacing files, even for Repair.
+   Live reload detection is deferred. Reload advice is shown
    as post-action guidance after install/enable/trust, not as a steady status.
    `Needs repair` covers manifest-claims-installed-but-disk-disagrees, including
    Codex trust-hash drift that is *our* render drifting rather than the user's
