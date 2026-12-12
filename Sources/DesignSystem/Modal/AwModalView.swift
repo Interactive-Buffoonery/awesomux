@@ -49,7 +49,6 @@ public struct AwModalView<Content: View>: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
-                // Snapshot-only: AwModal is hosted in a bare NSHostingController and reads the live accent mailbox per summon.
                 .stroke(Color.aw.accent.opacity(0.16), lineWidth: 1)
         }
         .background {
@@ -160,7 +159,7 @@ public struct AwDecisionFooter: View {
         // than left unset — an unset tint falls back to the user's SYSTEM
         // accent, and a Red system accent would reproduce the washed-red bezel
         // this fixes (same .tint-token pattern as SidebarStatusFooter's help
-        // menu). The non-destructive branch (no production caller today) keeps
+        // menu). The non-destructive branch keeps
         // the app accent tint.
         // ponytail: leans on the native macOS 15 bordered bezel reading as
         // enabled under a neutral tint; if a future min-OS renders the
