@@ -1,7 +1,6 @@
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import AwesoMuxConfig
-import AwesoMuxCompanionProtocol
 import AwesoMuxLocalAPI
 import AwesoMuxLocalAPIAccess
 import Darwin
@@ -50,47 +49,64 @@ enum LocalAPIProcessSource: Sendable, Equatable {
 }
 
 @MainActor
-struct CompanionDecisionResponse {
-    let response: CompanionAPIResponse
-    let validate: @MainActor () throws -> Void
-}
-
-@MainActor
 final class LocalAPIService {
-    private var awayMonitor: CompanionAwayMonitor?
-    #if DEBUG
-        private var decisionFixture: CompanionDecisionFixture?
-        var hasDecisionFixture: Bool { decisionFixture != nil }
-    #endif
-    private let server: LocalAPIServer
+    private var server: LocalAPIServer?
+    let instanceID = UUID()
     private let capture: LocalAPIServer.Capture
-    private weak var renameStore: SessionStore?
-    private let renameAuthority: LocalAPIRuntimeAuthority
+    private let prepareWatch: LocalAPIServer.PrepareWatch
     private let profileValue: String
-    private weak var store: SessionStore?
-    private weak var runtime: GhosttyRuntime?
-    private weak var settings: AppSettingsStore?
     private static let logger = Logger(subsystem: "com.interactivebuffoonery.awesomux", category: "LocalAPI")
 
     init(
         store: SessionStore,
         runtime: GhosttyRuntime,
         accessStore: LocalAPIAccessStore,
-        profile: AppRuntimeProfile = .current,
-        settings: AppSettingsStore? = nil
+        raiseWindow: @escaping @MainActor () -> Void,
+        evictFloatingSlot: @escaping @MainActor (UUID) -> Void,
+        profile: AppRuntimeProfile = .current
     ) throws {
         let profileValue = profile.environmentValue
         guard accessStore.ownsAuthority, accessStore.loadFailure == nil else { throw LocalAPIError.accessDisabled }
+        let authority = accessStore.runtimeAuthority
         let capture: LocalAPIServer.Capture = { [weak store, weak runtime] request, instance, lease in
             guard let store, let runtime else { return LocalAPIResponse(requestID: request.requestID, error: .appUnavailable) }
-            store.bindLocalAPIInstance(instance)
             let operation = LocalAPIOperation(rawValue: request.operation)
+            if operation?.isLayout == true {
+                let response = store.localAPILayoutResponse(
+                    request, instance: instance, lease: lease,
+                    didSplit: { runtime.noteInteractiveSplit($0, from: $1) },
+                    didClose: { paneID, closedWorkspace in
+                        if let closedWorkspace {
+                            evictFloatingSlot(closedWorkspace.id)
+                            runtime.discardSurfaces(for: closedWorkspace)
+                        } else {
+                            runtime.discardSurface(for: paneID)
+                        }
+                    }
+                )
+                if operation == .focus, response.error == nil, let pane = response.pane {
+                    raiseWindow()
+                    PrimaryContentFocusRouter.requestTerminalFocus(
+                        sessionID: pane.workspaceID, paneID: pane.paneID, sessionStore: store
+                    )
+                }
+                return response
+            }
+            store.bindLocalAPIInstance(instance)
+            if let operation, operation.isPaneIO {
+                return await Self.paneIOResponse(
+                    request, operation: operation, instance: instance, lease: lease,
+                    authorization: authority.provider, store: store, runtime: runtime
+                )
+            }
             if operation == .agentContext {
                 return await LocalAPIContextCapture.response(
                     request: request, instanceID: instance, lease: lease,
-                    authorization: accessStore.runtimeAuthority.provider,
+                    authorization: authority.provider,
                     sample: {
                         guard let paneID = request.paneID else { throw LocalAPIError.invalidRequest }
+                        guard let workspaceID = store.sessionIDContainingPane(paneID) else { throw LocalAPIError.staleTarget }
+                        guard lease.statusScope.allows(workspaceID: workspaceID) else { throw LocalAPIError.permissionDenied }
                         return try await Self.sampleContextTarget(paneID: paneID, store: store, runtime: runtime)
                     },
                     read: { agent, source, limit in
@@ -125,8 +141,7 @@ final class LocalAPIService {
                 )
             }
             var agents: [LocalAPIAgent]?
-            var sampledIncarnations: [UUID: String] = [:]
-            if operation == .listAgents || operation == .attentionEvents {
+            if operation == .listAgents {
                 let providers: [UUID: AgentKind]
                 do {
                     providers = try store.localAPIProviders()
@@ -134,11 +149,10 @@ final class LocalAPIService {
                     return LocalAPIResponse(requestID: request.requestID, error: .staleTarget)
                 }
                 let workspaceIDs = store.localAPIWorkspaceIDs()
-                let candidatePaneIDs = Self.candidatePaneIDs(
-                    for: lease.statusScope,
-                    providers: providers,
-                    workspaceIDs: workspaceIDs
-                )
+                let candidatePaneIDs = Set(
+                    workspaceIDs.compactMap { paneID, workspaceID in
+                        lease.statusScope.allows(workspaceID: workspaceID) ? paneID : nil
+                    })
                 let keys = store.localAPIRoutingKeys().filter { candidatePaneIDs.contains($0.key) }
                 let sources = runtime.localAPIProcessSources().filter { candidatePaneIDs.contains($0.key) }
                 let probeTask = Task.detached(priority: .utility) {
@@ -159,18 +173,8 @@ final class LocalAPIService {
                     keys == store.localAPIRoutingKeys().filter({ candidatePaneIDs.contains($0.key) }),
                     sources == runtime.localAPIProcessSources().filter({ candidatePaneIDs.contains($0.key) })
                 else { return LocalAPIResponse(requestID: request.requestID, error: .staleTarget) }
-                sampledIncarnations = incarnations
-                if operation == .listAgents {
-                    agents = store.localAPIAgents(
-                        processIncarnations: incarnations,
-                        limitedTo: candidatePaneIDs
-                    ).filter {
-                        lease.statusScope.allows(
-                            paneID: $0.paneID,
-                            workspaceID: $0.workspaceID,
-                            targetVersion: $0.targetVersion
-                        )
-                    }
+                agents = store.localAPIAgents(processIncarnations: incarnations, limitedTo: candidatePaneIDs).filter {
+                    lease.statusScope.allows(workspaceID: $0.workspaceID)
                 }
             }
             var attentionEvents: LocalAPIAttentionPage?
@@ -178,7 +182,7 @@ final class LocalAPIService {
                 do {
                     attentionEvents = try store.localAPIAttentionEvents(
                         cursor: request.cursor, limit: request.limit ?? 0, lease: lease,
-                        includeCommandEvents: request.includeCommandEvents ?? false, processIncarnations: sampledIncarnations
+                        includeCommandEvents: request.includeCommandEvents ?? false
                     )
                 } catch {
                     return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
@@ -187,211 +191,64 @@ final class LocalAPIService {
             return LocalAPIResponse(
                 requestID: request.requestID, profile: profileValue, appInstanceID: instance,
                 capturedAt: Date(), connectionStatus: operation == .connectionStatus ? .connected : nil,
-                capabilities: operation == .capabilities ? LocalAPICapabilities() : nil,
+                capabilities: operation == .capabilities ? LocalAPICapabilities(lease: lease) : nil,
                 agents: operation == .listAgents ? agents : nil,
-                contextGrant: operation == .connectionStatus ? lease.contextGrant : nil,
                 attentionEvents: attentionEvents
             )
         }
         self.profileValue = profileValue
-        self.store = store
-        self.runtime = runtime
         self.capture = capture
-        self.settings = settings
-        renameStore = store
-        renameAuthority = accessStore.runtimeAuthority
-        server = try LocalAPIServer(
-            profile: profileValue,
-            authorization: accessStore.runtimeAuthority.provider,
-            capture: capture
-        )
-        accessStore.setInvalidationHandler { [weak server] connectionID in
-            server?.invalidate(connectionID: connectionID)
+        self.prepareWatch = { [weak store, weak runtime] request, lease, deadline in
+            guard let store, let runtime else { throw LocalAPIError.appUnavailable }
+            return try await Self.prepareWatch(
+                request, lease: lease, authorization: authority.provider, store: store, runtime: runtime, deadline: deadline
+            )
         }
-        store.companionAlertIsSuppressed = { [weak runtime] paneID in
-            runtime?.companionAlertIsSuppressed(paneID: paneID) ?? false
+        store.bindLocalAPIInstance(instanceID)
+        try setOutsideAppAccess(accessStore.state.globallyEnabled, accessStore: accessStore)
+        accessStore.setGlobalAccessHandler { [weak self, weak accessStore] enabled in
+            guard let self, let accessStore else { return }
+            try self.setOutsideAppAccess(enabled, accessStore: accessStore)
         }
-        store.bindLocalAPIInstance(server.instanceID)
-        awayMonitor = CompanionAwayMonitor(store: store)
-        #if DEBUG
-            if case .development = profile,
-                let path = ProcessInfo.processInfo.environment["AWESOMUX_COMPANION_DECISION_FIXTURE"],
-                let session = store.groups.flatMap(\.sessions).first
-            {
-                decisionFixture = try CompanionDecisionFixture(directory: URL(fileURLWithPath: path), workspaceID: session.id)
+    }
+
+    private func setOutsideAppAccess(_ enabled: Bool, accessStore: LocalAPIAccessStore) throws {
+        if enabled {
+            let server = try LocalAPIServer(
+                profile: profileValue, instanceID: instanceID,
+                authorization: accessStore.runtimeAuthority.provider, prepareWatch: prepareWatch, capture: capture
+            )
+            self.server = server
+            accessStore.setInvalidationHandler { [weak server] connectionID in
+                server?.invalidate(connectionID: connectionID)
             }
-        #endif
-        server.start()
+            server.start()
+        } else {
+            server?.stop()
+            server = nil
+        }
     }
 
     func stop() {
-        awayMonitor = nil
-        server.stop()
-    }
-
-    func recordAuthenticatedCompanionActivity() {
-        awayMonitor?.recordAuthenticatedActivity()
-    }
-
-    var instanceID: UUID { server.instanceID }
-
-    func renameCompanionPane(
-        request: CompanionPaneRenameRequest, lease: LocalAPIAuthorizationLease,
-        certificateFingerprint: Data, deadline: ContinuousClock.Instant
-    ) throws {
-        guard let store = renameStore else { throw LocalAPIError.appUnavailable }
-        try CompanionPaneRename.apply(
-            request: request, store: store, authority: renameAuthority,
-            certificateFingerprint: certificateFingerprint, lease: lease, deadline: deadline)
-    }
-
-    func createCompanionTerminal(
-        request: CompanionTerminalCreateRequest, lease: LocalAPIAuthorizationLease,
-        certificateFingerprint: Data, deadline: ContinuousClock.Instant
-    ) throws -> CompanionTerminalCreated {
-        guard let store else { throw LocalAPIError.appUnavailable }
-        return try CompanionTerminalCreate.apply(
-            request: request, store: store,
-            defaultGroup: settings?.workspaces.value.defaultGroup ?? WorkspaceConfig.defaultValue.defaultGroup,
-            authority: renameAuthority, certificateFingerprint: certificateFingerprint, lease: lease, deadline: deadline)
-    }
-
-    func prepareCompanionTerminal(
-        paneID: UUID, targetVersion: UUID, lease: LocalAPIAuthorizationLease,
-        certificateFingerprint: Data, deadline: ContinuousClock.Instant
-    ) async throws -> LocalAPITerminalWatchTarget {
-        guard let store, let runtime else { throw LocalAPIError.appUnavailable }
-        let spawnAuthority = CompanionTerminalOpen.SpawnAuthority(
-            paneID: paneID, targetVersion: targetVersion, store: store, authority: renameAuthority,
-            certificateFingerprint: certificateFingerprint, lease: lease, deadline: deadline)
-        return try await withTaskCancellationHandler {
-            defer { spawnAuthority.cancel() }
-            let target = try CompanionTerminalOpen.prepare(
-                paneID: paneID, targetVersion: targetVersion, store: store, authority: renameAuthority,
-                certificateFingerprint: certificateFingerprint, lease: lease, deadline: deadline
-            ) { workspace, pane in
-                guard runtime.isReady, runtime.isCommandBridgeEnabled else { throw LocalAPIError.terminalUnavailable }
-                let integrations = settings?.agentIntegrations.value ?? .defaultValue
-                let surface = runtime.surfaceView(
-                    sessionStore: store, session: workspace, pane: pane,
-                    enabledAgentRuntimeFileDropSources: AgentRuntimeConsent.enabledFileDropSources(from: integrations),
-                    grokIconEnabled: integrations.grok.enabled)
-                // Use the same launch/preflight path as a native mount without
-                // selecting the workspace or moving the Mac's first responder.
-                surface.createSurfaceIfNeeded(companionAuthority: spawnAuthority)
-                guard !surface.commandBridgeEnactor.errorLatched else { throw LocalAPIError.paneDisconnected }
-                guard surface.surface != nil || surface.commandBridgeEnactor.bridgePreflightInFlight else {
-                    throw LocalAPIError.terminalUnavailable
-                }
-            }
-            guard let sessionName = target.localSessionName else { throw LocalAPIError.terminalUnavailable }
-            try await CompanionTerminalOpen.waitForSocket(
-                at: AmxBackend.sessionSocketDirectory() + "/" + sessionName, deadline: deadline)
-            return try CompanionTerminalOpen.prepare(
-                paneID: paneID, targetVersion: targetVersion, store: store, authority: renameAuthority,
-                certificateFingerprint: certificateFingerprint, lease: lease, deadline: deadline,
-                hydrate: { _, _ in })
-        } onCancel: {
-            spawnAuthority.cancel()
-        }
-    }
-
-    func companionDecisions(
-        answer: CompanionDecisionAnswer?, lease: LocalAPIAuthorizationLease,
-        fingerprint: Data, authority: LocalAPIRuntimeAuthority, deviceName: String,
-        requestID: UUID
-    ) throws -> CompanionDecisionResponse {
-        guard let store, let runtime, lease.decisionsAllowed else {
-            throw LocalAPIError.permissionDenied
-        }
-        #if DEBUG
-            let coordinator = decisionFixture?.coordinator ?? runtime.localPermissionCoordinator
-            let fixture = decisionFixture != nil
-        #else
-            let coordinator = runtime.localPermissionCoordinator
-            let fixture = false
-        #endif
-        let eligible: (LocalPermissionTarget) -> Bool = { [weak self, weak store] target in
-            #if DEBUG
-                if self?.decisionFixture != nil { return true }
-            #endif
-            guard let store, let session = store.session(id: target.workspaceID),
-                let pane = session.layout.pane(id: target.paneID)
-            else { return false }
-            return LocalPermissionPresentation.isEligible(
-                executionPlan: pane.executionPlan, compactTerminalKind: store.compactTerminalKind)
-        }
-        let result = try coordinator.remoteResponse(
-            answer: answer, deviceID: lease.connectionID, deviceName: deviceName,
-            authorize: { body in
-                try authority.performCompanionDecision(certificateFingerprint: fingerprint, lease: lease, body: body)
-            },
-            eligible: eligible, fixture: fixture)
-        let response = CompanionAPIResponse(
-            requestID: requestID, profile: profileValue,
-            appInstanceID: server.instanceID, capturedAt: Date(), pendingDecisions: result.pending,
-            decisionOutcomes: result.outcomes, decisionReceipt: result.receipt,
-            remoteDecisionsEnabled: LocalPermissionCoordinator.remoteDecisionsEnabled(provider: "claudeCode", version: nil))
-        let identities = result.pending.map(\.identity) + result.outcomes.map(\.identity) + (result.receipt.map { [$0.identity] } ?? [])
-        return CompanionDecisionResponse(
-            response: response,
-            validate: {
-                try coordinator.validateRemoteTargets(identities, eligible: eligible)
-            })
-    }
-
-    func terminalWatchTarget(paneID: UUID) -> LocalAPITerminalWatchTarget? {
-        // Live-stream identity only; open-time health refusals stay in `prepareCompanionTerminal`.
-        store?.localAPITerminalWatchTarget(paneID: paneID)
-    }
-
-    func companionResponse(
-        request: LocalAPIRequest,
-        lease: LocalAPIAuthorizationLease,
-        routes: CompanionRoutes? = nil
-    ) async -> CompanionAPIResponse {
-        if request.operation == CompanionOperation.connectionStatus.rawValue
-            || request.operation == CompanionOperation.capabilities.rawValue
-        {
-            return CompanionAPIResponse(
-                requestID: request.requestID, profile: profileValue,
-                appInstanceID: server.instanceID, capturedAt: Date(),
-                connectionStatus: request.operation == CompanionOperation.connectionStatus.rawValue ? "connected" : nil, routes: routes,
-                terminalPreviewAllowed: lease.terminalPreviewAllowed,
-                terminalInputAllowed: request.operation == CompanionOperation.connectionStatus.rawValue ? lease.terminalInputAllowed : nil,
-                createWorkspaceAllowed: request.operation == CompanionOperation.connectionStatus.rawValue
-                    ? lease.companionCanCreateWorkspace : nil,
-                createPaneAllowed: request.operation == CompanionOperation.connectionStatus.rawValue ? lease.companionCanCreatePane : nil,
-                remoteDecisionsEnabled: LocalPermissionCoordinator.remoteDecisionsEnabled(provider: "claudeCode", version: nil),
-                terminalStream: request.operation == CompanionOperation.capabilities.rawValue || lease.terminalWatchScope != nil
-                    ? CompanionTerminalStream.Capabilities() : nil
-            )
-        }
-        if request.operation == CompanionOperation.listPanes.rawValue {
-            guard let store, let runtime else {
-                return CompanionAPIResponse(requestID: request.requestID, error: LocalAPIError.appUnavailable.rawValue)
-            }
-            let workspaces = store.companionWorkspaces(terminalPreviewAllowed: lease.terminalPreviewAllowed) {
-                paneID in
-                runtime.companionLastOutputLine(paneID: paneID)
-            }
-            return CompanionAPIResponse(
-                requestID: request.requestID, profile: profileValue,
-                appInstanceID: server.instanceID, capturedAt: Date(), workspaces: workspaces
-            )
-        }
-        return await capture(request, server.instanceID, lease).companionResponse
+        server?.stop()
+        server = nil
     }
 
     static func start(
         store: SessionStore,
         runtime: GhosttyRuntime,
         accessStore: LocalAPIAccessStore,
-        settings: AppSettingsStore? = nil
+        raiseWindow: @escaping @MainActor () -> Void,
+        evictFloatingSlot: @escaping @MainActor (UUID) -> Void
     ) -> LocalAPIService? {
         // Bare SwiftPM test processes have no supported public runtime profile.
         guard case .test = AppRuntimeProfile.current else {
-            do { return try LocalAPIService(store: store, runtime: runtime, accessStore: accessStore, settings: settings) } catch {
+            do {
+                return try LocalAPIService(
+                    store: store, runtime: runtime, accessStore: accessStore,
+                    raiseWindow: raiseWindow, evictFloatingSlot: evictFloatingSlot
+                )
+            } catch {
                 accessStore.relinquishAuthority()
                 logger.error("Local API unavailable: \(String(describing: error), privacy: .public)")
                 return nil
@@ -425,45 +282,4 @@ final class LocalAPIService {
         return agent
     }
 
-    private static func candidatePaneIDs(
-        for scope: LocalAPITargetScope,
-        providers: [UUID: AgentKind],
-        workspaceIDs: [UUID: UUID]
-    ) -> Set<UUID> {
-        switch scope {
-        case .allWorkspaces:
-            return Set(providers.keys)
-        case .exactTarget(let paneID, _):
-            return providers[paneID] == nil ? [] : [paneID]
-        case .persistentPanes(let paneIDs):
-            return Set(paneIDs.filter { providers[$0] != nil })
-        case .persistentWorkspaces(let allowedWorkspaceIDs):
-            let allowed = Set(allowedWorkspaceIDs)
-            return Set(workspaceIDs.compactMap { allowed.contains($0.value) ? $0.key : nil })
-        }
-    }
 }
-
-#if DEBUG
-    /// Pairing transport proof only. This coordinator has no real hook or shell
-    /// targets, and cannot enable the production provider/version release gate.
-    @MainActor
-    private final class CompanionDecisionFixture {
-        let coordinator = LocalPermissionCoordinator(announcement: { _ in })
-        init(directory: URL, workspaceID: UUID) throws {
-            var identities: [String: CompanionDecisionIdentity] = [:]
-            let paneID = UUID()
-            for (name, workspace, expiry) in [
-                ("live", workspaceID, 120.0), ("queued", workspaceID, 120.0), ("expired", workspaceID, 59.0), ("outside", UUID(), 120.0),
-            ] {
-                let event = directory.appendingPathComponent("decision-fixture-\(name).jsonl")
-                identities[name] = try coordinator.seedRemoteFixture(
-                    workspaceID: workspace, paneID: workspace == workspaceID ? paneID : UUID(), eventFile: event,
-                    expiresIn: expiry
-                ).companionIdentity
-            }
-            try CompanionProtocol.encoder().encode(identities).write(
-                to: directory.appendingPathComponent("decision-identities.json"), options: .atomic)
-        }
-    }
-#endif

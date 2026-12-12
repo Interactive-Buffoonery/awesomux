@@ -149,7 +149,8 @@ def main():
     cap = re.search(r"static let maxFileSizeBytes[^\n]*", (ROOT / "Sources/AwesoMuxCore/Markdown/DocumentURLValidator.swift").read_text()).group()
     transport = re.search(r"enum RemoteMarkdownTransport.*?\n}", fetcher, re.S).group()
     code = "import Foundation\nimport OSLog\nimport Darwin\n"
-    code += (services / "AppRuntimeProfile.swift").read_text()
+    runtime_profile = ROOT / "Sources/AwesoMuxConfig/AppRuntimeProfile.swift"
+    code += runtime_profile.read_text()
     code += (ROOT / "Sources/AwesoMuxConfig/FileManager+OwnerOnly.swift").read_text()
     code += (services / "RemoteMarkdownPath.swift").read_text() + transport
     code += "\nenum AmxBackend {\n" + control
@@ -188,8 +189,9 @@ print(String(data: try JSONSerialization.data(withJSONObject: value, options: [.
     report["fixtureParentPolicy"] = "POSIX root/current owner and private or sticky; pinned parent descriptor"
     report["sourceRevision"] = run(["git", "-C", str(ROOT), "rev-parse", "HEAD"]).stdout.strip()
     report["sourceSHA256"] = {
-        name: hashlib.sha256((services / name).read_bytes()).hexdigest()
-        for name in ["AmxBackend.swift", "RemoteMarkdownSnapshotFetcher.swift", "RemoteMarkdownPath.swift", "AppRuntimeProfile.swift"]
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in [services / "AmxBackend.swift", services / "RemoteMarkdownSnapshotFetcher.swift",
+                     services / "RemoteMarkdownPath.swift", runtime_profile]
     }
     remote_fixture = None
     with tempfile.TemporaryDirectory(prefix="amx-markdown-proof-") as directory:

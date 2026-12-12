@@ -145,7 +145,7 @@ struct PrimaryContentFocusRouterTests {
         ])
     func reconnectCoveredSelectedSurfaceRejectsFocus(
         testCase: ReconnectFocusCase
-    ) throws {
+    ) async throws {
         let target = try #require(RemoteTarget(user: "deploy", host: "prod.example"))
         var pane = TerminalPane(
             title: "remote",
@@ -249,7 +249,19 @@ struct PrimaryContentFocusRouterTests {
                 == testCase.requiresAccessibilityFocus)
 
         if testCase.requiresKeyboardFocus {
-            #expect(PrimaryContentFocusRouter.clearTerminalFirstResponder(in: window))
+            var destination = TerminalPane(
+                title: "reconnecting", workingDirectory: pane.workingDirectory, executionPlan: pane.executionPlan)
+            destination.remoteReconnect = .disconnected(.init(target: target))
+            let split = TerminalSession(
+                title: "split", workingDirectory: pane.workingDirectory,
+                layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(reconnectedPane), second: .pane(destination))),
+                activePaneID: destination.id)
+            let splitStore = SessionStore(groups: [SessionGroup(name: "remote", sessions: [split])], selectedSessionID: split.id)
+            #expect(window.firstResponder === surface)
+            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: split.id, paneID: destination.id, sessionStore: splitStore)
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
             #expect(window.firstResponder !== surface)
             #expect(window.makeFirstResponder(surface))
         }

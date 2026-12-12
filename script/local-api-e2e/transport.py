@@ -80,24 +80,38 @@ with open(sys.argv[2], "w") as output:
     json.dump(dict(checks=checks, profile=profile), output, indent=2)
 
 # Client-side negotiation is checked against a separate same-user fixture peer.
+import base64
 import pathlib
 import selectors
 import subprocess
 
 helper, host = sys.argv[3:5]
+
+
+def write_fixture_token(profile):
+    support = pathlib.Path.home() / "Library" / "Application Support" / ("awesoMux-dev-" + profile.split(":")[1])
+    support.mkdir(mode=0o700)
+    agents = support / "agents"
+    agents.mkdir(mode=0o700)
+    token = agents / "fixture.token"
+    with os.fdopen(os.open(token, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as output:
+        json.dump(dict(connectionID=str(uuid.uuid4()), credential=base64.b64encode(os.urandom(32)).decode()), output)
+    return token
+
+
+def remove_fixture_token(token):
+    token.unlink()
+    token.parent.rmdir()
+    token.parent.parent.rmdir()
+
+
 for change, expected in [
     (dict(profile="production"), "profile_mismatch"),
     (dict(requestID=str(uuid.uuid4())), "invalid_request"),
     (dict(schemaVersion=99), "invalid_request"),
 ]:
     fixture_profile = "development:" + uuid.uuid4().hex[:12]
-    credential_handle = str(uuid.uuid4())
-    subprocess.run(
-        [helper, "credential", "store", "--profile", fixture_profile,
-         "--credential-handle", credential_handle],
-        input=os.urandom(32), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        check=True, timeout=7,
-    )
+    token = write_fixture_token(fixture_profile)
     directory = pathlib.Path(f"/private/tmp/awesomux-api-{os.geteuid()}-{hashlib.sha256(fixture_profile.encode()).hexdigest()[:24]}")
     directory.mkdir(mode=0o700)
     try:
@@ -106,7 +120,7 @@ for change, expected in [
             (directory / "api.sock").chmod(0o600)
             fixture.listen(1)
             process = subprocess.Popen(
-                [helper, "--profile", fixture_profile, "--credential-handle", credential_handle, "list_agents"],
+                [helper, "--profile", fixture_profile, "--agent", "fixture", "list_agents"],
                 stdout=subprocess.PIPE,
             )
             with fixture.accept()[0] as peer:
@@ -125,20 +139,12 @@ for change, expected in [
             output, _ = process.communicate(timeout=7)
             check(f"helper rejects peer {list(change)[0]} mismatch", json.loads(output)["error"] == expected)
     finally:
-        subprocess.run(
-            [helper, "credential", "delete", "--profile", fixture_profile,
-             "--credential-handle", credential_handle],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=7,
-        )
+        remove_fixture_token(token)
+        (directory / "api.sock").unlink(missing_ok=True)
+        directory.rmdir()
 
 crash_profile = "development:" + uuid.uuid4().hex[:12]
-crash_credential_handle = str(uuid.uuid4())
-subprocess.run(
-    [helper, "credential", "store", "--profile", crash_profile,
-     "--credential-handle", crash_credential_handle],
-    input=os.urandom(32), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    check=True, timeout=7,
-)
+crash_token = write_fixture_token(crash_profile)
 
 def start_host():
     child = subprocess.Popen([host, "--crash-host", crash_profile], stdout=subprocess.PIPE)
@@ -153,23 +159,21 @@ def start_host():
         child.wait(timeout=5)
         raise
 
-child = start_host()
-child.kill()
-child.wait(timeout=5)
-successor = start_host()
 try:
-    result = subprocess.run(
-        [helper, "--profile", crash_profile, "--credential-handle", crash_credential_handle, "list_agents"],
-        capture_output=True, timeout=7,
-    )
-    check("crash successor safely replaces its exact stale socket", json.loads(result.stdout)["error"] == "access_disabled")
+    child = start_host()
+    child.kill()
+    child.wait(timeout=5)
+    successor = start_host()
+    try:
+        result = subprocess.run(
+            [helper, "--profile", crash_profile, "--agent", "fixture", "list_agents"],
+            capture_output=True, timeout=7,
+        )
+        check("crash successor safely replaces its exact stale socket", json.loads(result.stdout)["error"] == "access_disabled")
+    finally:
+        successor.terminate()
+        successor.wait(timeout=5)
 finally:
-    successor.terminate()
-    successor.wait(timeout=5)
-    subprocess.run(
-        [helper, "credential", "delete", "--profile", crash_profile,
-         "--credential-handle", crash_credential_handle],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=7,
-    )
+    remove_fixture_token(crash_token)
 with open(sys.argv[2], "w") as output:
     json.dump(dict(checks=checks, profile=profile), output, indent=2)

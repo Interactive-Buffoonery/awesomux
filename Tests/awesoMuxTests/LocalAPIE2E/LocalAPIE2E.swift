@@ -1,11 +1,14 @@
 import AwesoMuxBridgeProtocol
+import AwesoMuxConfig
 import AwesoMuxCore
 import AwesoMuxLocalAPI
 import AwesoMuxLocalAPIAccess
-import AwesoMuxLocalAPICredentials
 import AwesoMuxTestSupport
 import Darwin
 import Foundation
+#if PANE_IO_E2E
+    @testable import awesoMux
+#endif
 
 struct E2EFailure: Error { let message: String }
 
@@ -13,21 +16,10 @@ struct E2EFailure: Error { let message: String }
 struct LocalAPIE2E {
     @MainActor static func main() async throws {
         let args = Array(CommandLine.arguments.dropFirst())
-        if args.count == 2, args[0] == "--while-away-only" {
-            try runWhileAwayScenarios(artifact: URL(fileURLWithPath: args[1], isDirectory: true))
-            return
-        }
         if args.count == 2, args[0] == "--command-attention-only" {
             let artifact = URL(fileURLWithPath: args[1], isDirectory: true)
             try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
             _ = try await runCommandAttentionScenarios(artifact: artifact)
-            try runWhileAwayScenarios(artifact: artifact)
-            return
-        }
-        if args.count == 3, args[0] == "--attention-socket-only" {
-            let artifact = URL(fileURLWithPath: args[2], isDirectory: true)
-            try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
-            _ = try await runAttentionScenarios(helper: args[1], artifact: artifact, useKeychainHelper: false)
             return
         }
         if args.count == 2, args[0] == "--crash-host" {
@@ -47,10 +39,72 @@ struct LocalAPIE2E {
             FileHandle.standardOutput.write(try JSONEncoder().encode(seed.snapshot()))
             return
         }
+        if args.count == 3, args[0] == "--discovery" {
+            #if PANE_IO_E2E
+                let artifact = URL(fileURLWithPath: args[2], isDirectory: true).standardizedFileURL
+                do {
+                    try await runDiscoveryScenarios(helper: args[1], artifact: artifact)
+                    return
+                } catch {
+                    let message = (error as? E2EFailure)?.message ?? String(describing: error)
+                    FileHandle.standardError.write(Data("Discovery failed. \(message)\n".utf8))
+                    exit(EX_SOFTWARE)
+                }
+            #else
+                FileHandle.standardError.write(
+                    Data("Rebuild local-api-e2e in Debug with AWESOMUX_PANE_IO_E2E=1 to run --discovery.\n".utf8))
+                exit(EX_UNAVAILABLE)
+            #endif
+        }
+        if args.count == 3, args[0] == "--watch" {
+            #if PANE_IO_E2E
+                let artifact = URL(fileURLWithPath: args[2], isDirectory: true).standardizedFileURL
+                do {
+                    try await SessionPersistence.withTemporarySupportDirectoryAsync(artifact.appendingPathComponent("support")) {
+                        try await runWatchScenarios(helper: args[1], artifact: artifact)
+                    }
+                    return
+                } catch {
+                    let message = (error as? E2EFailure)?.message ?? String(describing: error)
+                    FileHandle.standardError.write(Data("Watch failed. \(message)\n".utf8))
+                    exit(EX_SOFTWARE)
+                }
+            #else
+                FileHandle.standardError.write(Data("Rebuild local-api-e2e in Debug with AWESOMUX_PANE_IO_E2E=1 to run --watch.\n".utf8))
+                exit(EX_UNAVAILABLE)
+            #endif
+        }
+        if args.count == 3, args[0] == "--pane-io" {
+            #if PANE_IO_E2E
+                guard #available(macOS 26.0, *) else {
+                    FileHandle.standardError.write(Data("Pane I/O scenarios require macOS 26 or newer.\n".utf8))
+                    exit(EX_UNAVAILABLE)
+                }
+                let artifact = URL(fileURLWithPath: args[2], isDirectory: true).standardizedFileURL
+                do {
+                    let checks = try await SessionPersistence.withTemporarySupportDirectoryAsync(artifact.appendingPathComponent("support"))
+                    {
+                        try await runPaneIOScenarios(helper: args[1], artifact: artifact)
+                    }
+                    try JSONEncoder().encode(checks).write(to: artifact.appendingPathComponent("pane-io.json"))
+                    print("Passed \(checks.count) native pane I/O checks.")
+                    return
+                } catch {
+                    let message = (error as? E2EFailure)?.message ?? String(describing: error)
+                    FileHandle.standardError.write(Data("Pane I/O failed. \(message)\n".utf8))
+                    exit(EX_SOFTWARE)
+                }
+            #else
+                FileHandle.standardError.write(Data("Rebuild local-api-e2e in Debug with AWESOMUX_PANE_IO_E2E=1 to run --pane-io.\n".utf8))
+                exit(EX_UNAVAILABLE)
+            #endif
+        }
         guard args.count == 2 else { throw E2EFailure(message: "Expected helper path and artifact directory") }
         let helper = args[0]
         let artifact = URL(fileURLWithPath: args[1], isDirectory: true)
         try FileManager.default.createDirectory(at: artifact, withIntermediateDirectories: true)
+        print("Running local API contract and transport checks. Use --pane-io for native pane I/O.")
+        var checks = try await runLayoutScenarios(helper: helper)
         let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
         let first = TerminalPane(title: "Codex", workingDirectory: "/tmp", agentKind: .codex, executionPlan: .local)
         let second = TerminalPane(title: "Claude", workingDirectory: "/tmp", agentKind: .claudeCode, executionPlan: .local)
@@ -61,17 +115,10 @@ struct LocalAPIE2E {
                     orientation: .horizontal, first: .pane(first), second: .pane(second)
                 )))
         var store = SessionStore(groups: [SessionGroup(name: "E2E", sessions: [workspace])])
-        let fixtureConnectionID = UUID()
-        try await storeCredential(
-            helper: helper,
-            profile: profile,
-            connectionID: fixtureConnectionID,
-            credential: try LocalAPICredentialKeychain.generate()
-        )
-        defer {
-            try? deleteCredential(helper: helper, profile: profile, connectionID: fixtureConnectionID)
-        }
-        var checks: [String] = []
+        let supportDirectory = try fixtureSupportDirectory(profile)
+        defer { try? FileManager.default.removeItem(at: supportDirectory) }
+        let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
+        let fixture = try access.registerAgent(name: "Roster fixture", scope: .workspace(workspace.id))
         func check(_ condition: Bool, _ name: String) throws {
             guard condition else { throw E2EFailure(message: name) }
             checks.append(name)
@@ -91,7 +138,7 @@ struct LocalAPIE2E {
         event(.claudeCode, pane: second.id, phase: .sessionStart, session: "claude-e2e", state: .thinking, attention: .permissionPrompt)
         let server = try LocalAPIServer(
             profile: profile,
-            authorization: .unrestricted(scope: .persistentWorkspaces([workspace.id]))
+            authorization: .unrestricted(scope: .workspace(workspace.id))
         ) { request, instance, _ in
             if request.operation == "list_agents" {
                 do { _ = try store.localAPIProviders() } catch {
@@ -109,21 +156,7 @@ struct LocalAPIE2E {
         server.start()
         defer { server.stop() }
         func call(_ operation: LocalAPIOperation = .listAgents) async throws -> LocalAPIResponse {
-            try await Task.detached {
-                let process = Process()
-                let output = Pipe()
-                process.executableURL = URL(fileURLWithPath: helper)
-                process.arguments = [
-                    "--profile", profile,
-                    "--credential-handle", fixtureConnectionID.uuidString.lowercased(),
-                    operation.rawValue,
-                ]
-                process.standardOutput = output
-                try process.run()
-                let data = output.fileHandleForReading.readDataToEndOfFile()
-                try process.waitUntilExitEventually()
-                return try LocalAPIContract.decoder().decode(LocalAPIResponse.self, from: data)
-            }.value
+            try await callHelper(helper: helper, profile: profile, name: fixture.label, operation: operation)
         }
         let selected = store.selectedSessionID
         let initial = try await call()
@@ -222,7 +255,7 @@ struct LocalAPIE2E {
         let row = initial.agents![0]
         let large = try LocalAPIServer(
             profile: largeProfile,
-            authorization: .unrestricted(scope: .persistentWorkspaces([workspace.id]))
+            authorization: .unrestricted(scope: .workspace(workspace.id))
         ) { request, instance, _ in
             LocalAPIResponse(
                 requestID: request.requestID, profile: largeProfile, appInstanceID: instance,
@@ -243,7 +276,7 @@ struct LocalAPIE2E {
         try check(unavailable.error == .appUnavailable, "stopped app is unavailable without profile fallback")
         let restarted = try LocalAPIServer(
             profile: profile,
-            authorization: .unrestricted(scope: .persistentWorkspaces([workspace.id]))
+            authorization: .unrestricted(scope: .workspace(workspace.id))
         ) { request, instance, _ in
             do { _ = try store.localAPIProviders() } catch {
                 return LocalAPIResponse(requestID: request.requestID, error: .staleTarget)
@@ -286,7 +319,7 @@ struct LocalAPIE2E {
         guard unlink(unsafe.socketPath) == 0 else { throw E2EFailure(message: "Could not remove E2E socket symlink") }
         let recovered = try LocalAPIServer(
             profile: unsafeProfile,
-            authorization: .unrestricted(scope: .persistentWorkspaces([workspace.id]))
+            authorization: .unrestricted(scope: .workspace(workspace.id))
         ) { request, instance, _ in
             LocalAPIResponse(
                 requestID: request.requestID, profile: unsafeProfile, appInstanceID: instance,
@@ -298,15 +331,6 @@ struct LocalAPIE2E {
             try LocalAPIClient.call(LocalAPIRequest(profile: unsafeProfile, operation: .connectionStatus))
         }.value
         try check(recoveredResponse.connectionStatus == .connected, "failed startup releases ownership for same-process retry")
-        checks.append(
-            contentsOf: try await runScopedProjectionGrantScenarios(
-                helper: helper,
-                artifact: artifact,
-                workspace: workspace,
-                firstPaneID: first.id,
-                secondPaneID: second.id
-            )
-        )
         checks.append(contentsOf: try await runGrantScenarios(helper: helper, artifact: artifact, agents: store.localAPIAgents()))
         checks.append(contentsOf: try await runContextScenarios(helper: helper, artifact: artifact))
         checks.append(contentsOf: try await runAttentionScenarios(helper: helper, artifact: artifact))
@@ -321,198 +345,24 @@ struct LocalAPIE2E {
 
     static func throwawayResponse() -> LocalAPIResponse { LocalAPIResponse(error: .transportFailure) }
 
-    static func storeCredential(
-        helper: String,
-        profile: String,
-        connectionID: UUID,
-        credential: Data
-    ) async throws {
-        try await Task.detached {
-            let process = Process()
-            let input = Pipe()
-            process.executableURL = URL(fileURLWithPath: helper)
-            process.arguments = [
-                "credential", "store",
-                "--profile", profile,
-                "--credential-handle", connectionID.uuidString.lowercased(),
-            ]
-            process.standardInput = input
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-            try process.run()
-            try input.fileHandleForWriting.write(contentsOf: credential)
-            try input.fileHandleForWriting.close()
-            try process.waitUntilExitEventually()
-            guard process.terminationStatus == 0 else {
-                throw E2EFailure(message: "helper could not store a Keychain credential")
-            }
-        }.value
-    }
-
-    static func deleteCredential(helper: String, profile: String, connectionID: UUID) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: helper)
-        process.arguments = [
-            "credential", "delete",
-            "--profile", profile,
-            "--credential-handle", connectionID.uuidString.lowercased(),
-        ]
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        try process.waitUntilExitEventually()
-        guard process.terminationStatus == 0 else {
-            throw E2EFailure(message: "helper could not delete a Keychain credential")
-        }
-    }
-
-    @MainActor
-    static func runScopedProjectionGrantScenarios(
-        helper: String,
-        artifact: URL,
-        workspace: TerminalSession,
-        firstPaneID: UUID,
-        secondPaneID: UUID
-    ) async throws -> [String] {
-        let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
-        let supportDirectory = artifact.appending(path: "projection-grant-profile", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
-        let store = SessionStore(groups: [SessionGroup(name: "Projection grants", sessions: [workspace])])
-        let incarnations = [
-            firstPaneID: "local:303:3003",
-            secondPaneID: "local:404:4004",
-        ]
-        let reviewed = store.localAPIAgents(processIncarnations: incarnations)
-        guard
-            let firstAgent = reviewed.first(where: { $0.paneID == firstPaneID }),
-            let secondAgent = reviewed.first(where: { $0.paneID == secondPaneID })
-        else { throw E2EFailure(message: "projection grant scenarios need both agents") }
-
-        let accessStore = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
-        defer { accessStore.relinquishAuthority() }
-        let firstPending = try accessStore.prepareRegistration(
-            label: "Exact client A",
-            statusScope: .exactTarget(paneID: firstPaneID, targetVersion: firstAgent.targetVersion)
-        )
-        let secondPending = try accessStore.prepareRegistration(
-            label: "Exact client B",
-            statusScope: .exactTarget(paneID: secondPaneID, targetVersion: secondAgent.targetVersion)
-        )
-        let registrations = [firstPending, secondPending]
-        var storedCredentialIDs: [UUID] = []
-        defer {
-            for connectionID in storedCredentialIDs {
-                try? deleteCredential(helper: helper, profile: profile, connectionID: connectionID)
-            }
-        }
-        for pending in registrations {
-            try await storeCredential(
-                helper: helper,
-                profile: profile,
-                connectionID: pending.connection.id,
-                credential: pending.credential
-            )
-            storedCredentialIDs.append(pending.connection.id)
-            try accessStore.activateRegistration(pending)
-        }
-        try accessStore.setGloballyEnabled(true)
-
-        let server = try LocalAPIServer(
-            profile: profile,
-            authorization: accessStore.runtimeAuthority.provider
-        ) { request, instance, lease in
-            guard case .exactTarget(let paneID, _) = lease.statusScope,
-                let incarnation = incarnations[paneID]
-            else {
-                return LocalAPIResponse(requestID: request.requestID, error: .staleTarget)
-            }
-            let agents = store.localAPIAgents(
-                processIncarnations: [paneID: incarnation],
-                limitedTo: [paneID]
-            ).filter {
-                lease.statusScope.allows(
-                    paneID: $0.paneID,
-                    workspaceID: $0.workspaceID,
-                    targetVersion: $0.targetVersion
-                )
-            }
-            return LocalAPIResponse(
-                requestID: request.requestID,
-                profile: profile,
-                appInstanceID: instance,
-                capturedAt: Date(),
-                agents: agents
-            )
-        }
-        accessStore.setInvalidationHandler { [weak server] connectionID in
-            server?.invalidate(connectionID: connectionID)
-        }
-        server.start()
-        defer { server.stop() }
-
-        let first = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: firstPending.connection.id
-        )
-        let second = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: secondPending.connection.id
-        )
-        let firstAgain = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: firstPending.connection.id
-        )
-        let secondAgain = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: secondPending.connection.id
-        )
-        let passed =
-            first.agents?.map(\.targetVersion) == [firstAgent.targetVersion]
-            && second.agents?.map(\.targetVersion) == [secondAgent.targetVersion]
-            && firstAgain.agents?.map(\.targetVersion) == [firstAgent.targetVersion]
-            && secondAgain.agents?.map(\.targetVersion) == [secondAgent.targetVersion]
-        guard passed else {
-            throw E2EFailure(message: "credentialed disjoint exact grants preserve both target versions")
-        }
-        let projectionCheck = "credentialed disjoint exact grants preserve both target versions"
-        print("PASS: \(projectionCheck)")
-
-        let credentialNeedles = registrations.flatMap { pending -> [Data] in
-            let encoded = LocalAPICredential.encode(pending.credential) ?? ""
-            return [pending.credential, Data(encoded.utf8)]
-        }
-        let artifactFiles =
-            (FileManager.default.enumerator(at: supportDirectory, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
-        let artifactData = try artifactFiles.filter(\.isFileURL).reduce(into: Data()) { aggregate, url in
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
-                return
-            }
-            aggregate.append(try Data(contentsOf: url))
-        }
-        guard credentialNeedles.allSatisfy({ !artifactData.contains($0) }) else {
-            throw E2EFailure(message: "scoped projection artifacts contain no credentials")
-        }
-        let artifactCheck = "scoped projection artifacts contain no credentials"
-        print("PASS: \(artifactCheck)")
-        return [projectionCheck, artifactCheck]
+    static func fixtureSupportDirectory(_ profile: String) throws -> URL {
+        guard let directory = AppRuntimeProfile(localAPIProfile: profile)?.supportDirectoryURL,
+            !FileManager.default.fileExists(atPath: directory.path)
+        else { throw E2EFailure(message: "Expected a fresh helper profile") }
+        return directory
     }
 
     @MainActor
     static func runGrantScenarios(
         helper: String,
         artifact: URL,
-        agents: [LocalAPIAgent]
+        agents inputAgents: [LocalAPIAgent]
     ) async throws -> [String] {
-        guard agents.count >= 2 else { throw E2EFailure(message: "grant scenarios need two agents") }
+        guard inputAgents.count == 2 else { throw E2EFailure(message: "grant scenarios need two agents") }
         let profile = "development:" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
-        let supportDirectory = artifact.appending(path: "grant-profile", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+        let supportDirectory = try fixtureSupportDirectory(profile)
+        defer { try? FileManager.default.removeItem(at: supportDirectory) }
+        let agents = [inputAgents[0], Self.inAnotherWorkspace(inputAgents[1])]
         var checks: [String] = []
         func check(_ condition: Bool, _ name: String) throws {
             guard condition else { throw E2EFailure(message: name) }
@@ -522,77 +372,76 @@ struct LocalAPIE2E {
 
         let roster = E2EAgentRoster(agents)
         let captureGate = E2ECaptureGate()
-        var accessStore: LocalAPIAccessStore? = LocalAPIAccessStore(
+        let initialStore = LocalAPIAccessStore(
             profile: profile,
             supportDirectoryURL: supportDirectory
         )
-        guard let initialStore = accessStore else { throw E2EFailure(message: "access store unavailable") }
         try check(initialStore.ownsAuthority && initialStore.loadFailure == nil, "isolated grant store owns its profile authority")
-        try check(
-            LocalAPITargetScope.currentTarget(
-                activePaneID: UUID(),
-                targetVersions: [agents[0].paneID: agents[0].targetVersion]
-            ) == nil,
-            "ineligible current target does not select another pane"
-        )
-
-        let firstPending = try initialStore.prepareRegistration(
-            label: "Client A",
-            statusScope: .persistentPanes([agents[0].paneID])
-        )
-        let secondPending = try initialStore.prepareRegistration(
-            label: "Client B",
-            statusScope: .persistentWorkspaces([agents[0].workspaceID])
-        )
-        let exactPending = try initialStore.prepareRegistration(
-            label: "Current target",
-            statusScope: .exactTarget(paneID: agents[0].paneID, targetVersion: agents[0].targetVersion)
-        )
-        let slowPending = try initialStore.prepareRegistration(
-            label: "Slow reader",
-            statusScope: .persistentWorkspaces([agents[0].workspaceID])
-        )
-        let registrations = [firstPending, secondPending, exactPending, slowPending]
-        for pending in registrations {
-            try await storeCredential(
-                helper: helper,
-                profile: profile,
-                connectionID: pending.connection.id,
-                credential: pending.credential
-            )
-            try initialStore.activateRegistration(pending)
+        let firstGrant = try initialStore.registerAgent(name: "Client A", scope: .workspace(agents[0].workspaceID))
+        let secondGrant = try initialStore.registerAgent(name: "Client B", scope: .allWorkspaces)
+        let slowGrant = try initialStore.registerAgent(name: "Slow reader", scope: .allWorkspaces)
+        let registrations = [firstGrant, secondGrant, slowGrant]
+        let firstTokenURL = supportDirectory.appending(path: "agents/Client A.token")
+        let mode = try FileManager.default.attributesOfItem(atPath: firstTokenURL.path)[.posixPermissions] as? NSNumber
+        try check(firstGrant.level == .observe && mode?.intValue == 0o600, "registration defaults to Observe and writes a 0600 token")
+        do {
+            _ = try initialStore.registerAgent(name: "client a", scope: .allWorkspaces)
+            throw E2EFailure(message: "Duplicate agent name was accepted")
+        } catch LocalAPIAccessFailure.duplicateName {
+            try check(initialStore.state.connections == registrations, "case-insensitive duplicate registration leaves grants intact")
         }
-        defer {
-            for pending in registrations {
-                try? deleteCredential(helper: helper, profile: profile, connectionID: pending.connection.id)
+        do {
+            _ = try initialStore.registerAgent(name: ".hidden", scope: .allWorkspaces)
+            throw E2EFailure(message: "agent name with a leading period is refused")
+        } catch LocalAPIAccessFailure.invalidLabel {
+            try check(initialStore.state.connections == registrations, "agent name with a leading period is refused")
+        }
+        let credentials = try registrations.map {
+            try LocalAPIAgentToken.load(name: $0.label, supportDirectory: supportDirectory).credential
+        }
+        let savedState = try Data(contentsOf: supportDirectory.appending(path: "LocalAPI/access.json"))
+        try check(
+            credentials.allSatisfy { credential in
+                let raw = LocalAPICredential.decode(credential)!
+                return !savedState.contains(Data(raw.base64EncodedString().utf8)) && !savedState.contains(Data(credential.utf8))
+            },
+            "saved grants contain no agent tokens"
+        )
+        let retainedFirstCredential = credentials[0]
+        let slowCredential = credentials[2]
+
+        var server: LocalAPIServer?
+        initialStore.setGlobalAccessHandler { [weak initialStore] enabled in
+            guard let initialStore else { return }
+            if enabled {
+                let listener = try makeGrantServer(
+                    profile: profile, accessStore: initialStore, roster: roster, captureGate: captureGate
+                )
+                initialStore.setInvalidationHandler { [weak listener] connectionID in
+                    listener?.invalidate(connectionID: connectionID)
+                }
+                listener.start()
+                server = listener
+            } else {
+                server?.stop()
+                server = nil
             }
         }
-
-        var server: LocalAPIServer? = try makeGrantServer(
-            profile: profile,
-            accessStore: initialStore,
-            roster: roster,
-            captureGate: captureGate
-        )
-        guard let initialServer = server else { throw E2EFailure(message: "grant server unavailable") }
-        initialStore.setInvalidationHandler { [weak initialServer] connectionID in
-            initialServer?.invalidate(connectionID: connectionID)
-        }
-        initialServer.start()
+        defer { initialStore.relinquishAuthority() }
 
         let disabled = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: firstPending.connection.id
+            name: firstGrant.label
         )
-        try check(disabled.error == .accessDisabled && disabled.agents == nil, "registration grants nothing while global access is off")
+        try check(disabled.error == .appUnavailable && disabled.agents == nil, "registration leaves the socket closed while access is off")
 
         let missing = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: UUID()
+            name: "Missing agent"
         )
-        try check(missing.error == .credentialUnavailable && missing.agents == nil, "unregistered handle fails before requesting content")
+        try check(missing.error == .credentialUnavailable && missing.agents == nil, "unregistered name fails before requesting content")
 
         try initialStore.setGloballyEnabled(true)
         let labelOnly = try await Task.detached {
@@ -600,19 +449,19 @@ struct LocalAPIE2E {
                 LocalAPIRequest(
                     profile: profile,
                     operation: .listAgents,
-                    connectionID: firstPending.connection.id
+                    connectionID: firstGrant.id
                 )
             )
         }.value
         try check(labelOnly.error == .permissionDenied && labelOnly.agents == nil, "connection identity without its credential is denied")
 
-        let wrongCredential = try LocalAPICredentialKeychain.generate()
+        let wrongCredential = try LocalAPIAgentToken.generate()
         let wrong = try await Task.detached {
             try LocalAPIClient.call(
                 LocalAPIRequest(
                     profile: profile,
                     operation: .listAgents,
-                    connectionID: firstPending.connection.id,
+                    connectionID: firstGrant.id,
                     credential: LocalAPICredential.encode(wrongCredential)
                 )
             )
@@ -623,36 +472,48 @@ struct LocalAPIE2E {
         let crossProfileResponse = try await callHelper(
             helper: helper,
             profile: crossProfile,
-            connectionID: firstPending.connection.id
+            name: firstGrant.label
         )
         try check(
             crossProfileResponse.error == .credentialUnavailable && crossProfileResponse.agents == nil,
-            "credential handles are isolated by profile"
+            "token files are isolated by profile"
         )
 
         let first = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: firstPending.connection.id
+            name: firstGrant.label
         )
         let second = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: secondPending.connection.id
+            name: secondGrant.label
         )
         try check(
             first.error == nil && first.agents?.map(\.paneID) == [agents[0].paneID],
-            "Client A receives only its selected pane"
+            "Client A receives only its selected workspace"
         )
         try check(
             second.error == nil && Set(second.agents?.map(\.paneID) ?? []) == Set(agents.map(\.paneID)),
-            "Client B receives its independently selected workspace"
+            "Client B receives all workspaces"
         )
+        let agentDirectory = supportDirectory.appending(path: "agents")
+        try FileManager.default.createSymbolicLink(
+            at: agentDirectory.appending(path: "Linked agent.token"),
+            withDestinationURL: agentDirectory.appending(path: "Client B.token")
+        )
+        let linked = try await callHelper(helper: helper, profile: profile, name: "Linked agent")
+        try check(linked.error == .credentialUnavailable && linked.agents == nil, "helper refuses a symlinked token file")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: firstTokenURL.path)
+        let permissive = try await callHelper(helper: helper, profile: profile, name: firstGrant.label)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: firstTokenURL.path)
+        try check(permissive.error == .credentialUnavailable && permissive.agents == nil, "helper refuses a 0644 token file")
 
         let capabilities = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: secondPending.connection.id,
+            name: secondGrant.label,
             operation: .capabilities
         )
         try check(
@@ -662,55 +523,32 @@ struct LocalAPIE2E {
             "context is supported while instructions and monitoring remain unavailable"
         )
 
-        let exactInitial = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: exactPending.connection.id
-        )
-        try check(exactInitial.agents?.map(\.paneID) == [agents[0].paneID], "exact grant starts at the reviewed target incarnation")
-        roster.replaceTargetVersion(for: agents[0].paneID)
-        let exactExpired = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: exactPending.connection.id
-        )
-        try check(
-            exactExpired.error == nil && exactExpired.agents?.isEmpty == true, "exact grant expires when the target incarnation changes")
-
-        captureGate.arm()
-        let editing = Task.detached {
-            try await callHelper(
-                helper: helper,
-                profile: profile,
-                connectionID: firstPending.connection.id
+        for (scope, level): (LocalAPITargetScope, LocalAPIAccessLevel) in [
+            (.workspace(agents[1].workspaceID), .observe), (.workspace(agents[1].workspaceID), .control),
+        ] {
+            captureGate.arm()
+            let editing = Task.detached {
+                try await callHelper(helper: helper, profile: profile, name: firstGrant.label)
+            }
+            await captureGate.waitUntilEntered()
+            try initialStore.updateAgentGrant(connectionID: firstGrant.id, level: level, scope: scope)
+            captureGate.release()
+            let editedInFlight = try await editing.value
+            try check(
+                editedInFlight.error != nil && editedInFlight.agents == nil,
+                "\(level.rawValue) grant edit during capture cuts the live connection"
             )
         }
-        await captureGate.waitUntilEntered()
-        try initialStore.updateStatusScope(
-            connectionID: firstPending.connection.id,
-            statusScope: .persistentPanes([agents[1].paneID])
-        )
-        captureGate.release()
-        let editedInFlight = try await editing.value
-        try check(
-            editedInFlight.error != nil && editedInFlight.agents == nil,
-            "scope edit during capture prevents the old response"
-        )
-        let edited = try await callHelper(
-            helper: helper,
-            profile: profile,
-            connectionID: firstPending.connection.id
-        )
-        try check(edited.agents?.map(\.paneID) == [agents[1].paneID], "scope edit applies to the next read")
+        let edited = try await callHelper(helper: helper, profile: profile, name: firstGrant.label)
+        try check(edited.agents?.map(\.paneID) == [agents[1].paneID], "updated workspace scope applies to the next read")
 
         let accessDirectory = supportDirectory.appending(path: "LocalAPI", directoryHint: .isDirectory)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: accessDirectory.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: accessDirectory.path) }
         var scopeSaveFailed = false
         do {
-            try initialStore.updateStatusScope(
-                connectionID: firstPending.connection.id,
-                statusScope: .persistentPanes([agents[0].paneID])
+            try initialStore.updateAgentGrant(
+                connectionID: firstGrant.id, level: .control, scope: .workspace(agents[0].workspaceID)
             )
         } catch LocalAPIAccessFailure.persistenceFailed {
             scopeSaveFailed = true
@@ -722,7 +560,7 @@ struct LocalAPIE2E {
         let deniedAfterFailedSave = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: firstPending.connection.id
+            name: firstGrant.label
         )
         try check(
             deniedAfterFailedSave.error == .permissionDenied && deniedAfterFailedSave.agents == nil,
@@ -733,7 +571,7 @@ struct LocalAPIE2E {
         let retried = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: firstPending.connection.id
+            name: firstGrant.label
         )
         let persistedData = try Data(contentsOf: accessDirectory.appending(path: "access.json"))
         let persistedDecoder = JSONDecoder()
@@ -742,48 +580,49 @@ struct LocalAPIE2E {
         try check(
             initialStore.persistenceFailureMessage == nil
                 && retried.agents?.map(\.paneID) == [agents[0].paneID]
-                && persistedState.connections.first(where: { $0.id == firstPending.connection.id })?.statusScope
-                    == .persistentPanes([agents[0].paneID]),
+                && persistedState.connections.first(where: { $0.id == firstGrant.id })?.statusScope
+                    == .workspace(agents[0].workspaceID),
             "retry persists and restores the requested scope"
         )
 
-        let retainedFirstCredential = LocalAPICredential.encode(firstPending.credential)
-        try initialStore.revoke(connectionID: firstPending.connection.id)
+        try initialStore.revoke(connectionID: firstGrant.id)
         let revoked = try await Task.detached {
             try LocalAPIClient.call(
                 LocalAPIRequest(
                     profile: profile,
                     operation: .listAgents,
-                    connectionID: firstPending.connection.id,
+                    connectionID: firstGrant.id,
                     credential: retainedFirstCredential
                 )
             )
         }.value
-        try check(revoked.error == .permissionDenied && revoked.agents == nil, "revoked credential is denied even before Keychain deletion")
-        try deleteCredential(helper: helper, profile: profile, connectionID: firstPending.connection.id)
+        try check(
+            revoked.error == .permissionDenied && revoked.agents == nil
+                && !FileManager.default.fileExists(atPath: firstTokenURL.path),
+            "revocation denies a retained credential and removes its token file"
+        )
         let secondAfterRevoke = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: secondPending.connection.id
+            name: secondGrant.label
         )
         try check(secondAfterRevoke.error == nil && secondAfterRevoke.agents != nil, "revoking Client A leaves Client B working")
 
         roster.repeatCurrentAgents(count: 350)
         let slowClient = try E2ESlowClient(
             profile: profile,
-            connectionID: slowPending.connection.id,
-            credential: slowPending.credential
+            connectionID: slowGrant.id,
+            credential: LocalAPICredential.decode(slowCredential)!
         )
         try await Task.detached { try slowClient.waitForResponseStart() }.value
-        try initialStore.revoke(connectionID: slowPending.connection.id)
+        try initialStore.revoke(connectionID: slowGrant.id)
         roster.setAgents(agents)
         let independentRead = try await callHelper(
-            helper: helper, profile: profile, connectionID: secondPending.connection.id
+            helper: helper, profile: profile, name: secondGrant.label
         )
         try check(independentRead.error == nil && independentRead.agents != nil, "another client progresses after slow-reader revocation")
         let completeFrame = try await Task.detached { try slowClient.receivedCompleteFrameAfterEOF() }.value
         try check(!completeFrame, "slow reader cannot complete a response after revocation")
-        try deleteCredential(helper: helper, profile: profile, connectionID: slowPending.connection.id)
         roster.setAgents(agents)
 
         captureGate.arm()
@@ -791,7 +630,7 @@ struct LocalAPIE2E {
             try await callHelper(
                 helper: helper,
                 profile: profile,
-                connectionID: secondPending.connection.id
+                name: secondGrant.label
             )
         }
         await captureGate.waitUntilEntered()
@@ -805,20 +644,21 @@ struct LocalAPIE2E {
         let disabledNewRead = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: secondPending.connection.id
+            name: secondGrant.label
         )
-        try check(disabledNewRead.error == .accessDisabled && disabledNewRead.agents == nil, "global disable blocks new reads")
+        try check(
+            disabledNewRead.error == .appUnavailable && disabledNewRead.agents == nil,
+            "global disable removes the socket and blocks new reads")
         try initialStore.setGloballyEnabled(true)
 
-        initialServer.stop()
-        try await waitForStoppedEndpoint(profile: profile)
         initialStore.relinquishAuthority()
-        server = nil
-        accessStore = nil
+        try await waitForStoppedEndpoint(profile: profile)
         let restartedStore = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
         try check(
             restartedStore.ownsAuthority && restartedStore.loadFailure == nil
-                && restartedStore.state.globallyEnabled && restartedStore.state.connections.count == 2,
+                && restartedStore.state.globallyEnabled && restartedStore.state.connections.map(\.id) == [secondGrant.id]
+                && restartedStore.state.connections.first?.level == .observe
+                && restartedStore.state.connections.first?.statusScope == .allWorkspaces,
             "global state and remaining grants persist across restart"
         )
         let restartedServer = try makeGrantServer(
@@ -838,13 +678,61 @@ struct LocalAPIE2E {
         let afterRestart = try await callHelper(
             helper: helper,
             profile: profile,
-            connectionID: secondPending.connection.id
+            name: secondGrant.label
         )
         try check(afterRestart.error == nil && afterRestart.agents != nil, "remaining helper credential works after app restart")
 
-        let credentialNeedles = registrations.flatMap { pending -> [Data] in
-            let encoded = LocalAPICredential.encode(pending.credential) ?? ""
-            return [pending.credential, Data(encoded.utf8)]
+        restartedServer.stop()
+        restartedStore.relinquishAuthority()
+        let accessFile = accessDirectory.appending(path: "access.json")
+        let currentData = try Data(contentsOf: accessFile)
+        guard var mixed = try JSONSerialization.jsonObject(with: currentData) as? [String: Any],
+            var mixedRows = mixed["connections"] as? [[String: Any]], var phone = mixedRows.first
+        else { throw E2EFailure(message: "Could not prepare mixed access state fixture") }
+        phone["id"] = UUID().uuidString
+        phone["kind"] = "companion"
+        phone["companion"] = ["port": 12345]
+        mixedRows.insert(phone, at: 0)
+        mixed["connections"] = mixedRows
+        try JSONSerialization.data(withJSONObject: mixed).write(to: accessFile)
+        let mixedStore = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
+        try check(
+            mixedStore.loadFailure == nil
+                && mixedStore.state == (try LocalAPIContract.decoder().decode(LocalAPIAccessState.self, from: currentData)),
+            "retired phone pairings drop on load and agent grants survive"
+        )
+        mixedStore.relinquishAuthority()
+        guard var legacy = try JSONSerialization.jsonObject(with: currentData) as? [String: Any],
+            var legacyConnections = legacy["connections"] as? [[String: Any]]
+        else { throw E2EFailure(message: "Could not prepare legacy access state fixture") }
+        for index in legacyConnections.indices { legacyConnections[index].removeValue(forKey: "level") }
+        legacy["connections"] = legacyConnections
+        for (version, failure, name): (Any, LocalAPIAccessFailure?, String) in [
+            (1, nil, "schema-1 access state starts empty and disabled"),
+            (true, .preservedInvalidState, "boolean schema version is rejected as invalid state"),
+        ] {
+            legacy["schemaVersion"] = version
+            try JSONSerialization.data(withJSONObject: legacy).write(to: accessFile)
+            let loaded = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
+            try check(
+                loaded.ownsAuthority && loaded.loadFailure == failure
+                    && !loaded.state.globallyEnabled && loaded.state.connections.isEmpty,
+                name
+            )
+            if failure == nil {
+                let persisted = try JSONSerialization.jsonObject(with: Data(contentsOf: accessFile)) as? [String: Any]
+                try check(
+                    persisted?["schemaVersion"] as? Int == 2
+                        && persisted?["globallyEnabled"] as? Bool == false
+                        && (persisted?["connections"] as? [Any])?.isEmpty == true,
+                    "schema-1 access state is replaced on disk with disabled schema 2"
+                )
+            }
+            loaded.relinquishAuthority()
+        }
+
+        let credentialNeedles = credentials.flatMap { encoded -> [Data] in
+            [LocalAPICredential.decode(encoded)!, Data(encoded.utf8)]
         }
         let artifactFiles = (FileManager.default.enumerator(at: artifact, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
         let artifactData = try artifactFiles.filter(\.isFileURL).reduce(into: Data()) { aggregate, url in
@@ -858,7 +746,7 @@ struct LocalAPIE2E {
         )
 
         let grantReport: [String: Any] = [
-            "kind": "profile-scoped grant authorization through helper Keychain handles",
+            "kind": "profile-scoped grant authorization through helper token files",
             "profile": profile,
             "checks": checks,
             "credentials": "omitted",
@@ -867,6 +755,28 @@ struct LocalAPIE2E {
             to: artifact.appending(path: "grant-report.json")
         )
         return checks
+    }
+
+    @MainActor
+    private static func inAnotherWorkspace(_ agent: LocalAPIAgent) -> LocalAPIAgent {
+        return LocalAPIAgent(
+            paneID: agent.paneID,
+            workspaceID: UUID(),
+            workspaceName: agent.workspaceName,
+            provider: agent.provider,
+            executionLocation: agent.executionLocation,
+            availability: agent.availability,
+            state: agent.state,
+            attentionReason: agent.attentionReason,
+            unreadCount: agent.unreadCount,
+            stateProvenance: agent.stateProvenance,
+            observedAt: agent.observedAt,
+            capturedAt: Date(),
+            targetVersion: agent.targetVersion,
+            identityEvidence: agent.identityEvidence,
+            providerSessionID: agent.providerSessionID,
+            capabilities: agent.capabilities
+        )
     }
 
     @MainActor
@@ -879,11 +789,7 @@ struct LocalAPIE2E {
         try LocalAPIServer(profile: profile, authorization: accessStore.runtimeAuthority.provider) { request, instance, lease in
             await captureGate.enterIfArmed()
             let scopedAgents = roster.current.filter {
-                lease.statusScope.allows(
-                    paneID: $0.paneID,
-                    workspaceID: $0.workspaceID,
-                    targetVersion: $0.targetVersion
-                )
+                lease.statusScope.allows(workspaceID: $0.workspaceID)
             }
             return LocalAPIResponse(
                 requestID: request.requestID,
@@ -900,18 +806,15 @@ struct LocalAPIE2E {
     static func callHelper(
         helper: String,
         profile: String,
-        connectionID: UUID,
-        operation: LocalAPIOperation = .listAgents
+        name: String,
+        operation: LocalAPIOperation = .listAgents,
+        extra: [String] = []
     ) async throws -> LocalAPIResponse {
         try await Task.detached {
             let process = Process()
             let output = Pipe()
             process.executableURL = URL(fileURLWithPath: helper)
-            process.arguments = [
-                "--profile", profile,
-                "--credential-handle", connectionID.uuidString.lowercased(),
-                operation.rawValue,
-            ]
+            process.arguments = ["--profile", profile, "--agent", name, operation.rawValue] + extra
             process.standardOutput = output
             process.standardError = FileHandle.nullDevice
             try process.run()
@@ -929,32 +832,6 @@ private final class E2EAgentRoster: @unchecked Sendable {
     init(_ agents: [LocalAPIAgent]) { self.agents = agents }
 
     var current: [LocalAPIAgent] { lock.withLock { agents } }
-
-    func replaceTargetVersion(for paneID: UUID) {
-        lock.withLock {
-            agents = agents.map { agent in
-                guard agent.paneID == paneID else { return agent }
-                return LocalAPIAgent(
-                    paneID: agent.paneID,
-                    workspaceID: agent.workspaceID,
-                    workspaceName: agent.workspaceName,
-                    provider: agent.provider,
-                    executionLocation: agent.executionLocation,
-                    availability: agent.availability,
-                    state: agent.state,
-                    attentionReason: agent.attentionReason,
-                    unreadCount: agent.unreadCount,
-                    stateProvenance: agent.stateProvenance,
-                    observedAt: agent.observedAt,
-                    capturedAt: Date(),
-                    targetVersion: UUID(),
-                    identityEvidence: agent.identityEvidence,
-                    providerSessionID: agent.providerSessionID,
-                    capabilities: agent.capabilities
-                )
-            }
-        }
-    }
 
     func repeatCurrentAgents(count: Int) {
         lock.withLock {
@@ -1159,7 +1036,7 @@ private final class E2EAuthorization: @unchecked Sendable {
         connectionID: UUID(),
         globalRevision: UUID(),
         connectionRevision: UUID(),
-        statusScope: .persistentPanes([UUID()])
+        statusScope: .workspace(UUID())
     )
     var provider: LocalAPIAuthorizationProvider {
         LocalAPIAuthorizationProvider(

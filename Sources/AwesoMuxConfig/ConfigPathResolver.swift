@@ -6,8 +6,7 @@ public struct ConfigPathResolver: Equatable, Sendable {
 
     /// Production-pinned resolver (`~/.config/awesomux`). App-target callers
     /// must inject the active profile's directory name instead (see
-    /// `AppRuntimeProfile.configDirectoryName`) — this module can't see the
-    /// profile type, so this default can't be profile-aware.
+    /// `AppRuntimeProfile.configDirectoryName`).
     public static let `default` = ConfigPathResolver(
         homeDirectory: FileManager.default.homeDirectoryForCurrentUser
     )
