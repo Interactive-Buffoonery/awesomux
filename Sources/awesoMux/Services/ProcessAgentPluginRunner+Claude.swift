@@ -55,7 +55,7 @@ extension ProcessAgentPluginRunner {
 
         return await claudeMapList(
             result.stdout,
-            setup: setup,
+            setup: liveSetup,
             refs: refs,
             currentRef: currentRef,
             recordedRef: recordedRef,
@@ -164,10 +164,11 @@ extension ProcessAgentPluginRunner {
         switch await claudeDeployedFreshness(entry: entry) {
         case .concluded(let status):
             var report = AgentPluginStatusReport(status: status, presence: .present)
-            if status.hasUpdate, entry.scope == "user", entry.marketplace == currentRef.marketplaceName,
+            if status.hasUpdate, entry.enabled, !entry.projectEnabled, entry.scope == "user",
+                entry.marketplace == currentRef.marketplaceName,
                 entries.count(where: { $0.matches(currentRef) }) == 1,
                 let folder = entry.readFromFolder,
-                let destination = verifiedClaudeUpdate(setup: setup), destination.path == folder
+                let destination = verifiedClaudeUpdate(setup: setup), AgentPluginInstallManifest.sameFolder(destination.path, folder)
             {
                 report.canUpdateDirectly = true
             }
@@ -713,6 +714,7 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
     var installPath: String?
     var readFromFolder: String?
     var scope: String?
+    var projectEnabled = false
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -722,6 +724,7 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
         case errors
         case installPath
         case readFromFolder
+        case projectEnabled
         case scope
     }
 
@@ -759,6 +762,7 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
         installPath = try container.decodeIfPresent(String.self, forKey: .installPath)
         readFromFolder = try container.decodeIfPresent(String.self, forKey: .readFromFolder)
         scope = try container.decodeIfPresent(String.self, forKey: .scope)
+        projectEnabled = try container.decodeIfPresent(Bool.self, forKey: .projectEnabled) ?? false
     }
 
     init(

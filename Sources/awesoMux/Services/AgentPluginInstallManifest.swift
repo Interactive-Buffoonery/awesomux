@@ -117,7 +117,7 @@ struct AgentPluginInstallManifest: AgentInstallManifest, Equatable, Sendable {
         records.removeAll { $0.provider == provider && Self.sameFolder($0.configHome, configHome) }
     }
 
-    private static func sameFolder(_ lhs: String, _ rhs: String) -> Bool {
+    static func sameFolder(_ lhs: String, _ rhs: String) -> Bool {
         URL(fileURLWithPath: lhs).resolvingSymlinksInPath().path == URL(fileURLWithPath: rhs).resolvingSymlinksInPath().path
     }
 }

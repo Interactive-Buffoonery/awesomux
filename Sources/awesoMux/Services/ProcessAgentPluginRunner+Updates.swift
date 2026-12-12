@@ -13,7 +13,7 @@ extension ProcessAgentPluginRunner {
         guard setup.enabled,
             manifest.records.count(where: { $0.provider == .claudeCode }) == 1,
             let record = manifest.record(for: .claudeCode, configHome: home),
-            record.configHome == home, record.marketplaceRoot == root.path,
+            AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path),
             record.binaryPath == resolvedExecutable(provider: .claudeCode, setup: setup),
             let helper = helperPathResolver(), record.helperPath == helper.path,
             renderer.fileManager.isExecutableFile(atPath: helper.path),
@@ -25,8 +25,7 @@ extension ProcessAgentPluginRunner {
 
         let destination = root.appending(path: "plugins/\(ref.pluginName)", directoryHint: .isDirectory)
         let paths = AgentPluginSourceFingerprint.contentRelativePaths(for: .claudeCode)
-        guard destination.resolvingSymlinksInPath().path == destination.path,
-            hasOnlyManagedFiles(at: root, paths: paths + [".claude-plugin/marketplace.json"]),
+        guard hasOnlyManagedFiles(at: root, paths: paths + [".claude-plugin/marketplace.json"]),
             let catalog = try? SecureFileReader.read(at: root.appending(path: ".claude-plugin/marketplace.json"), maximumBytes: 1_048_576),
             catalog.data
                 == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: ".claude-plugin/marketplace.json")))
@@ -46,6 +45,13 @@ extension ProcessAgentPluginRunner {
     }
 
     private func hasOnlyManagedFiles(at root: URL, paths: [String]) -> Bool {
+        // macOS can spell the same home /var or /private/var. Check the
+        // app-owned directories themselves before following any child paths.
+        let folders = [renderer.supportDirectoryURL, renderer.rootDirectoryURL, root.deletingLastPathComponent(), root]
+        for folder in folders {
+            let attributes = try? renderer.fileManager.attributesOfItem(atPath: folder.path)
+            guard attributes?[.type] as? FileAttributeType == .typeDirectory else { return false }
+        }
         var expected = Set(paths)
         for path in paths {
             var parent = (path as NSString).deletingLastPathComponent
