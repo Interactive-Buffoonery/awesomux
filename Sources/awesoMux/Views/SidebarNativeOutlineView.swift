@@ -127,6 +127,8 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
             guard hit != nil, let event = NSApp.currentEvent, event.type == .leftMouseDown,
                 event.window === window, !event.modifierFlags.contains(.control)
             else { return hit }
+            // AppKit can hit-test the same mouse down again after removing its row.
+            if lastHeaderClick?.timestamp == event.timestamp { return hit }
             let row = self.row(at: convert(event.locationInWindow, from: nil))
             guard row >= 0, let node = item(atRow: row) as? Node, case let .group(id) = node.key else {
                 lastHeaderClick = nil
