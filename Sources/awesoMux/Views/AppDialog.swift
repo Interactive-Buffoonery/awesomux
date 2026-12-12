@@ -21,7 +21,42 @@ enum AppDialog {
     }
 
     static func confirm(_ configuration: AwModalConfiguration, on window: NSWindow?) async -> NSApplication.ModalResponse {
-        await confirmation(configuration).run(on: window ?? primary)
+        let parent = window ?? primary
+        while let parent, !parent.isVisible || parent.attachedSheet != nil {
+            guard await waitForSheetSlot(on: parent) else { return .abort }
+        }
+        return await confirmation(configuration).run(on: parent)
+    }
+
+    /// A clipboard or transfer request can arrive while another decision owns
+    /// the window. Keep the original owner, and stop waiting if it closes.
+    static func waitForSheetSlot(on parent: NSWindow) async -> Bool {
+        let center = NotificationCenter.default
+        let (events, continuation) = AsyncStream<Void>.makeStream()
+        let changes = [
+            NSWindow.didEndSheetNotification, NSWindow.didDeminiaturizeNotification,
+            NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeKeyNotification,
+        ]
+        var observers = changes.map { name in
+            center.addObserver(forName: name, object: parent, queue: .main) { _ in
+                continuation.yield(())
+            }
+        }
+        observers.append(
+            center.addObserver(forName: NSWindow.willCloseNotification, object: parent, queue: .main) { _ in
+                continuation.finish()
+            })
+        defer {
+            for observer in observers { center.removeObserver(observer) }
+            continuation.finish()
+        }
+        var iterator = events.makeAsyncIterator()
+        while !parent.isVisible || parent.attachedSheet != nil {
+            guard parent.isVisible || parent.isMiniaturized || NSApp.isHidden,
+                await iterator.next() != nil
+            else { return false }
+        }
+        return !Task.isCancelled
     }
 
     static func choose(

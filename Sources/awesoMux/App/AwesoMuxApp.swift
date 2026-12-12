@@ -4684,7 +4684,7 @@ package struct AwesoMuxApp: App {
                 let detail =
                     failure.description + "\n\n" + (context.validatedRepoRootPath ?? context.copyPath)
                     + "\n" + (context.gitBranch ?? context.branch ?? "")
-                guard stillCurrent() else {
+                guard stillCurrent(), let parent = AppDialog.primary, parent.isVisible, parent.attachedSheet == nil else {
                     AppDialog.notice(title, detail)
                     return
                 }

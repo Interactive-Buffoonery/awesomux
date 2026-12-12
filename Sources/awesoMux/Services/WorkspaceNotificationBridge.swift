@@ -25,6 +25,7 @@ final class WorkspaceNotificationBridge {
     /// round trip and stack multiple explanation modals.
     private(set) var isAuthorizationRequestInFlight = false
     private var deferredUntilUserRequest = false
+    private var explanationRetry: Task<Void, Never>?
     /// Allow clicks that arrived while an automatic lookup or prompt was running.
     private var userAuthorizationCompletions: [@MainActor (Bool) -> Void] = []
 
@@ -85,6 +86,7 @@ final class WorkspaceNotificationBridge {
     }
 
     isolated deinit {
+        explanationRetry?.cancel()
         if let didBecomeActiveObserver {
             NotificationCenter.default.removeObserver(didBecomeActiveObserver)
         }
@@ -110,6 +112,8 @@ final class WorkspaceNotificationBridge {
         guard !deferredUntilUserRequest, !isAuthorizationRequestInFlight, !defersAutomaticAuthorization() else {
             return
         }
+
+        guard explanationRetry == nil else { return }
 
         // Priming is driven off session-store mutations, which tick on ordinary
         // agent state changes. Without this, a settled answer is re-fetched
@@ -186,6 +190,8 @@ final class WorkspaceNotificationBridge {
     /// A click during an automatic lookup waits for it and is answered there.
     func requestAuthorizationFromUser(completion: @escaping @MainActor (Bool) -> Void) {
         deferredUntilUserRequest = false
+        explanationRetry?.cancel()
+        explanationRetry = nil
         userAuthorizationCompletions.append(completion)
         guard !isAuthorizationRequestInFlight else { return }
         isAuthorizationRequestInFlight = true
@@ -326,12 +332,21 @@ final class WorkspaceNotificationBridge {
     }
 
     private func presentAuthorizationExplanation() {
-        explanationPresentationCountForTesting += 1
-
-        guard let parent = AppDialog.primary, parent.attachedSheet == nil else {
+        guard let parent = AppDialog.primary else {
             isAuthorizationRequestInFlight = false
             return
         }
+        guard parent.attachedSheet == nil else {
+            isAuthorizationRequestInFlight = false
+            explanationRetry = Task { [weak self] in
+                let available = await AppDialog.waitForSheetSlot(on: parent)
+                guard !Task.isCancelled, let self else { return }
+                self.explanationRetry = nil
+                if available { self.requestAuthorizationWithExplanationIfNeeded() }
+            }
+            return
+        }
+        explanationPresentationCountForTesting += 1
         let title = String(localized: "Allow awesoMux notifications?")
         let panel = AwModal(title: title) { finish in
             VStack(alignment: .leading, spacing: 14) {
