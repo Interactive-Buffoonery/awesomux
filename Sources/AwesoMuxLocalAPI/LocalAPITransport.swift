@@ -15,6 +15,9 @@ package struct LocalAPIIO {
     }
 
     func wait(_ fd: Int32, events: Int16, peer: Int32?, revalidate: (() throws -> Void)?) throws {
+        guard fd >= 0, (peer ?? 0) >= 0 else {
+            throw cancelled() ? LocalAPIError.cancelled : LocalAPIError.transportFailure
+        }
         let queue = kqueue()
         guard queue >= 0 else { throw LocalAPIError.transportFailure }
         defer { close(queue) }
