@@ -35,19 +35,17 @@ public struct AwDecisionKeys: NSViewRepresentable {
             stop()
             guard window != nil else { return }
             token = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                MainActor.assumeIsolated {
-                    guard let self, let window, event.window === window, window.isKeyWindow,
-                        window.attachedSheet == nil, let actions,
-                        [36, 76, 53].contains(event.keyCode)
-                    else { return event }
-                    guard !event.isARepeat else { return nil }
-                    if AwKeyboardAcceptChord.isKeyboardAcceptKeyDown(keyCode: event.keyCode, modifiers: event.modifierFlags) {
-                        actions.confirm()
-                    } else {
-                        actions.cancel()
-                    }
-                    return nil
+                guard let self, let window = self.window, event.window === window, window.isKeyWindow,
+                    window.attachedSheet == nil, let actions = self.actions,
+                    [36, 76, 53].contains(event.keyCode)
+                else { return event }
+                guard !event.isARepeat else { return nil }
+                if AwKeyboardAcceptChord.isKeyboardAcceptKeyDown(keyCode: event.keyCode, modifiers: event.modifierFlags) {
+                    actions.confirm()
+                } else {
+                    actions.cancel()
                 }
+                return nil
             }
         }
 
