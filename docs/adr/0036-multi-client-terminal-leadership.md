@@ -1,6 +1,6 @@
 # 0036 — Many terminal clients, last typer leads
 
-- **Status:** Accepted (amended 2026-10-29: a Mac pane recovers a leaderless session — see Amendment)
+- **Status:** Accepted (amended 2026-10-29: a Mac pane recovers a leaderless session — see Amendment); superseded in part by [ADR-0043](0043-opt-in-agent-control.md) (daemon watch and leadership stay, paired-device grants and the phone-leader banner go)
 - **Date:** 2026-10-20
 - **Accepted:** 2026-10-20 — Sarah accepted the recommendation as written
 - **Deciders:** Sarah

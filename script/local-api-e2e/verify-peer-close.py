@@ -19,11 +19,8 @@ args.output.mkdir(parents=True, exist_ok=True)
 driver = args.output.resolve() / "peer-close-driver"
 sources = root / "Sources/AwesoMuxLocalAPI"
 subprocess.run([
-    "xcrun", "swiftc", "-swift-version", "6", "-o", str(driver),
-    *[str(sources / name) for name in (
-        "LocalAPIContract.swift", "LocalAPIContext.swift", "LocalAPIAttention.swift",
-        "LocalAPIAuthorization.swift", "LocalAPIEndpoint.swift", "LocalAPITransport.swift",
-    )], str(Path(__file__).with_name("peer-close.swift")),
+    "xcrun", "swiftc", "-swift-version", "6", "-package-name", "awesomux", "-o", str(driver),
+    *sorted(sources.glob("*.swift")), Path(__file__).with_name("peer-close.swift"),
 ], check=True)
 
 results = []

@@ -1,3 +1,4 @@
+import AwesoMuxConfig
 import Foundation
 import Observation
 import Sparkle

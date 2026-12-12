@@ -90,7 +90,6 @@ struct SessionDetailView: View {
                         )
                         .overlay(alignment: .top) {
                             VStack(spacing: 8) {
-                                whileAwaySummary
                                 if let row = AgentActivityRoster.build(sessions: [session], includingShells: true)
                                     .orderedRows(orderedPaneIDs: sessionStore.actionableAgentPaneIDs)
                                     .first(where: { $0.section == .needsYou && $0.paneID != session.activePaneID })
@@ -225,21 +224,9 @@ struct SessionDetailView: View {
                     terminalBackground: Color.aw.surface.terminal
                 )
             }
-            .overlay(alignment: .top) {
-                whileAwaySummary
-            }
             .onAppear {
                 onFooterHeightChange(0)
             }
-        }
-    }
-
-    @ViewBuilder
-    private var whileAwaySummary: some View {
-        if let summary = sessionStore.whileAwaySummary {
-            WhileAwaySummaryView(store: sessionStore, summary: summary)
-                .liveTitleChannels(from: sessionStore)
-                .padding(12)
         }
     }
 
