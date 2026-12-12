@@ -3509,9 +3509,9 @@ package struct AwesoMuxApp: App {
     private func restartActiveShell() {
         guard let actionSession = selectedWorkspaceActionSession() else { return }
         ghosttyRuntime.refreshTerminalQuitConfirmationRisks(in: sessionStore)
-        guard let refreshed = sessionStore.session(id: actionSession.id) else { return }
+        guard let refreshed = sessionStore.session(id: actionSession.id), let target = refreshed.activePane else { return }
         let now = Date()
-        let riskReason = refreshed.activePane.flatMap { $0.closeRiskReason(at: now) }
+        let riskReason = target.closeRiskReason(at: now)
 
         switch confirmDestructivePaneActionIfNeeded(
             .restartShell,
@@ -3527,6 +3527,15 @@ package struct AwesoMuxApp: App {
             return
         case .proceed:
             break
+        }
+        // The modal alert runs a nested event loop. An exit can select a
+        // surviving split or replace the shell in the same pane.
+        guard let selected = sessionStore.selectedSession, selected.id == refreshed.id,
+            let current = selected.activePane, current.id == target.id,
+            current.terminalSessionID == target.terminalSessionID
+        else {
+            announcePaneActionCancelled(.restartShell)
+            return
         }
         GhosttySurfaceNSView.recycleAndAnnounce(
             sessionID: refreshed.id,
