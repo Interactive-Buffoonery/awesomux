@@ -11,7 +11,7 @@ import os
 ///
 /// The consent boundary (decision 1) lives here: `status(provider:setup:)` runs
 /// only read-only probes (`claude plugin list --json`, Codex `hooks/list`,
-/// `codex doctor`) and renders into awesoMux's own support dir; mutations
+/// `codex doctor`) and compares bundled hooks in memory. Mutations
 /// (`marketplace add`, `install`, `enable`/`disable`, `uninstall`,
 /// `config/batchWrite`) happen only through the explicit action ops. Nothing in a
 /// status read writes provider state.

@@ -161,7 +161,7 @@ extension ProcessAgentPluginRunner {
         // signal. Record bookkeeping (digest vs bundled source) only speaks when
         // the deployed copy cannot be read — e.g. an older CLI that omits
         // `installPath`.
-        switch await claudeDeployedFreshness(entry: entry, setup: setup) {
+        switch await claudeDeployedFreshness(entry: entry) {
         case .concluded(let status):
             return AgentPluginStatusReport(status: status, presence: .present)
         case .inconclusive:
@@ -216,21 +216,18 @@ extension ProcessAgentPluginRunner {
     }
 
     private func claudeDeployedFreshness(
-        entry: ClaudePluginListEntry,
-        setup: AgentIntegrationSetup
+        entry: ClaudePluginListEntry
     ) async -> ClaudeDeployedCheck {
-        guard let installPath = entry.installPath else {
-            return .inconclusive
-        }
-        // Folder probes run concurrently and each re-renders the shared tree, so
-        // the read must not interleave with another probe's re-copy.
-        let renderedData = renderer.withRenderLock { () -> Data? in
-            guard let tree = try? renderedTree(provider: .claudeCode, setup: setup),
-                let hookURL = tree.hookConfigURLs.first
-            else { return nil }
-            return try? Data(contentsOf: hookURL)
-        }
-        guard let renderedData else {
+        // Recent Claude versions load a local marketplace in place. Rendering
+        // into that folder during a probe would install the update on check.
+        guard let installPath = entry.readFromFolder ?? entry.installPath,
+            let helper = helperPathResolver(),
+            let hook = AgentPluginProvider.claudeCode.helperPathFileRelativePaths.first,
+            let renderedData = try? renderer.bakedHooks(
+                at: renderer.bundledTreeURL(provider: .claudeCode).appending(path: hook),
+                helperPath: helper.path
+            )
+        else {
             return .inconclusive
         }
         let skillIsOutdated = claudeDocumentSkillDiffers(at: installPath)
@@ -239,8 +236,9 @@ extension ProcessAgentPluginRunner {
             .appending(path: "hooks", directoryHint: .isDirectory)
             .appending(path: "hooks.json")
         guard
+            let hooks = try? SecureFileReader.read(at: deployedURL, maximumBytes: 1_048_576),
             let finding = await AgentPluginDeployedCopyInspector.assess(
-                deployedHooksURL: deployedURL,
+                deployedHooksData: hooks.data,
                 renderedHooksData: renderedData,
                 fileManager: renderer.fileManager,
                 ladderProbe: ladderProbe
@@ -277,11 +275,9 @@ extension ProcessAgentPluginRunner {
     }
 
     private func claudeDocumentSkillDiffers(at installPath: String) -> Bool {
-        let fileManager = renderer.fileManager
-        let bundledPath = bundledClaudeDocumentSkillURL.path
-        guard fileManager.isReadableFile(atPath: bundledPath) else { return false }
+        guard let bundled = try? Data(contentsOf: bundledClaudeDocumentSkillURL) else { return false }
         let deployedURL = URL(fileURLWithPath: installPath).appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath)
-        return !fileManager.contentsEqual(atPath: bundledPath, andPath: deployedURL.path)
+        return (try? SecureFileReader.read(at: deployedURL, maximumBytes: 1_048_576))?.data != bundled
     }
 
     // MARK: Enable / install
@@ -705,6 +701,8 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
     /// Optional: older CLI versions omit it, and absence simply disables
     /// deployed-copy verification rather than inventing a failure.
     var installPath: String?
+    var readFromFolder: String?
+    var scope: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -713,6 +711,8 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
         case enabled
         case errors
         case installPath
+        case readFromFolder
+        case scope
     }
 
     init(from decoder: Decoder) throws {
@@ -747,6 +747,8 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
         errors = try container.decodeIfPresent([String].self, forKey: .errors) ?? []
         installPath = try container.decodeIfPresent(String.self, forKey: .installPath)
+        readFromFolder = try container.decodeIfPresent(String.self, forKey: .readFromFolder)
+        scope = try container.decodeIfPresent(String.self, forKey: .scope)
     }
 
     init(
