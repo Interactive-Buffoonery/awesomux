@@ -21,6 +21,14 @@ The `Require fast CI` repository ruleset requires these stable check names:
   failure, the run summary lists the corrections. Dependabot pull requests skip
   this check because GitHub owns their generated bodies.
 
+The field guide is part of both checks. `Validate PR metadata` checks the
+title, file changes and [guide note](../CONTRIBUTING.md#field-guide) without
+running PR code. Feature titles require an actual guide change. Other PRs
+touching `Sources/`, `Resources/`, `native/` or `script/awesomux-pane` can
+explain why the instructions still apply. `Fast deterministic guards` checks
+the Markdown headings, screenshot syntax and internal links. Reviewers verify
+the steps and any new screenshots.
+
 The fast guard job runs independent checks in parallel after setup. The
 formatter fixtures remain sequential because they modify the checkout and Git
 index. Changed-line wait and format checks run in parallel only after

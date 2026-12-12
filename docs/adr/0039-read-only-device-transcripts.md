@@ -1,6 +1,6 @@
 # 0039 — A bounded read-only transcript for devices
 
-- **Status:** Accepted
+- **Status:** Deprecated (2026-12-11): the companion is paused; see [ADR-0043](0043-opt-in-agent-control.md)
 - **Date:** 2026-10-20
 - **Accepted:** 2026-10-20 — Sarah accepted with one change: workspace-wide consent
 - **Deciders:** Sarah

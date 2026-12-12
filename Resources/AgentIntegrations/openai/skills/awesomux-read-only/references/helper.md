@@ -3,11 +3,11 @@
 ## Setup
 
 Run the intended awesoMux build. In **Settings → Agents → Outside app access**,
-add a dedicated connection, review its status scope, and enable global access.
-Use **Copy Setup Command** to obtain the exact helper path, runtime profile,
-and connection UUID. Do not infer these from an app name or another connection.
-For context, select the intended agent and choose **Share Session Details…** on
-that connection. Terminal history requires separate consent.
+add a dedicated agent, choose **Observe** or **Control** and one workspace or
+all workspaces, and enable **Allow outside apps**. **Copy Setup Command**
+supplies the exact helper path, profile, and registered agent name. The helper
+reads the agent's `0600` token file in the profile's Application Support folder.
+Observe allows all five reads within scope.
 
 Dot needs its own connected-Mac permission: in Dot's profile in ChatGPT on the
 Mac, choose **Computers → Your computer → Allow access**. Keep the Mac online
@@ -36,17 +36,19 @@ tool is available, quote each literal argument safely; do not interpolate
 untrusted names/content or evaluate the copied setup command.
 
 ```text
-<absolute helper path> --profile <exact profile> --credential-handle <connection UUID> get_connection_status
-<absolute helper path> --profile <exact profile> --credential-handle <connection UUID> get_capabilities
-<absolute helper path> --profile <exact profile> --credential-handle <connection UUID> list_agents
-<absolute helper path> --profile <exact profile> --credential-handle <connection UUID> get_agent_context --pane-id <pane UUID> --target-version <target UUID> --limit 24576 --source transcript
+<absolute helper path> --profile <exact profile> --agent <name> get_connection_status
+<absolute helper path> --profile <exact profile> --agent <name> get_capabilities
+<absolute helper path> --profile <exact profile> --agent <name> list_agents
+<absolute helper path> --profile <exact profile> --agent <name> get_attention_events --limit <count>
+<absolute helper path> --profile <exact profile> --agent <name> get_agent_context --pane-id <pane UUID> --target-version <target UUID> --limit 24576 --source transcript
 ```
 
 The helper is inside `awesoMux.app/Contents/MacOS/awesomux-agent`.
 Profiles are `production`, `development`, or
 `development:<12 lowercase hexadecimal worktree ID>`; there is no fallback.
-`--source terminal_history` is valid only for an explicitly requested and
-separately permitted terminal-history read.
+Use `--source terminal_history` when the user requests terminal history.
+Pass `--cursor <nextCursor>` to continue an attention page. On a gap or
+restart, refresh with `list_agents` and resume from its cursor.
 
 The helper prints one JSON object and exits 0 on success, 1 on failure. Parse
 that JSON even when the execution tool reports a nonzero exit. Never substitute
@@ -58,13 +60,8 @@ output is a local execution failure, not an awesoMux success.
 Successful responses identify `schemaVersion`, `requestID`, `profile`,
 `appInstanceID`, and `capturedAt`. Preserve these when recording evidence.
 Status rows include `paneID`, `workspaceID`, `workspaceName`, `targetVersion`,
-provider/session identity, state, attention, and observation metadata. Pane
-titles are not included. Names are
-display values, not identity or authorization.
-
-`get_connection_status` may return `contextGrant` with `paneID`, `targetVersion`,
-and `allowTerminalHistory`. These configure the permitted target independently
-of the roster; they do not prove it is still live. The content read revalidates it.
+provider/session identity, state, attention, and observation metadata. Use the
+pane ID and target version from the scoped roster for context reads.
 
 `agentContext` returns `paneID`, `workspaceID`, `targetVersion`, `provider`,
 `providerSessionID`, `source`, `capturedAt`, `content`, `byteCount`, `truncated`,
@@ -78,8 +75,8 @@ identity. Missing transcripts never imply permission to read history.
 | --- | --- |
 | Local task/Mac unavailable | Report the route failure; the user can bring the Mac online with ChatGPT open or review Dot's connected-Mac permission. |
 | `app_unavailable` | The user can open the intended build; retain the configured profile. |
-| `credential_unavailable` | A credential may be missing or inaccessible under restricted execution. Review the execution environment and connection; see below. Never extract Keychain credentials. |
-| `access_disabled` / `permission_denied` | The user can review global access, status scope, or session sharing in awesoMux. Do not expand access automatically. |
+| `credential_unavailable` | Review the registered agent and whether the helper can access its token file. Leave credentials in the file. |
+| `access_disabled` / `permission_denied` | The user can review global access and the agent’s workspace scope in awesoMux. |
 | `stale_target` | Refresh authorized metadata, then ask for a new explicit selection. |
 | `no_session_identity` / `process_identity_unknown` | Explain that exact live session identity is unavailable. |
 | `unsupported_provider` / `remote_context` | Explain that this context source is unsupported; do not read files or use SSH instead. |
@@ -87,15 +84,6 @@ identity. Missing transcripts never imply permission to read history.
 | `transport_failure` / `timeout` | Report the failed read; no partial content or stale cached success. |
 | Profile/endpoint/schema errors | Report the exact error and have the user review setup; do not probe other profiles. |
 
-Ad-hoc builds may cause Keychain trust prompts when the helper identity changes.
-The user should inspect the displayed binary path. Dot's automatic action review
-also applies; the skill cannot suppress platform-required approvals.
-
-In the maintainer run, restricted execution returned `credential_unavailable`,
-but normal reviewed escalation of the same helper succeeded with unchanged
-credentials and grants. If the host supports execution approval, request its
-normal approval for the exact configured helper and named read operation.
-Proceed only when approved; if unavailable or denied, stop and report the
-limitation. Do not weaken the sandbox globally, broaden grants, change profiles,
-or use a credential export to make a denied call succeed. Persistent failure
-after approved execution requires reviewing the connection and helper trust.
+If the host restricts execution, use its normal approval flow for the exact
+helper, setup arguments, and read operation. Retry only after approval. If the
+retry fails, report the error and keep the configured profile and scope.
