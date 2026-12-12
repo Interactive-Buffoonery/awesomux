@@ -18,6 +18,14 @@ Product direction and the agent-state visual contract. Code and [ADRs](adr/) own
 
 Native UI work should follow the shipped SwiftUI/AppKit patterns and shared tokens under [`Sources/DesignSystem/`](../Sources/DesignSystem/). Ghostty's own `macos/Sources/Ghostty/` tree is the upstream reference for Cocoa + libghostty patterns (MIT); attribute ported patterns.
 
+### Dialogs and feedback
+
+Use SwiftUI sheets with `dialogSurface` for editing. Keep validation and recovery beside the draft. For app-owned windows outside the scene, apply `dialogAppearance()` to the hosted root so the theme, accent, font and scale follow Settings. Use `AppDialog.notice` for selectable, nonblocking results. Each window keeps its latest notice until dismissal.
+
+Use `AwDecisionFooter` for a sensitive two-way choice. The rightmost action is safe. Return and Escape decline, while Command-Return or Command–keypad Enter accepts. Keep the target and consequences readable above the actions. A three-way permission prompt needs separate controls and no approval shortcut. The caller owns the target, checks its validity again before acting, and treats a closed window or cancelled task as dismissal.
+
+Keep native file panels, macOS permissions, quit and shutdown, recovery and conflict choices, unresponsive-engine recovery and the suspicious-link comparison. A file opened before the workspace exists still needs an app-modal decision. Synchronous close warnings retain their native presenter and keyboard policy.
+
 ## Agent state visual contract
 
 `AgentState` is the vocabulary for agent execution and attention. Shell command activity is tracked separately, so a live login shell does not read as an agent in `running`.

@@ -77,9 +77,13 @@ To isolate a running pane, open the command palette (`⌘K`) and choose **Move P
 
 ### Reuse the layout
 
-**Workspace → Save Layout as Preset…** writes `.awesomux/layouts/<name>.json` at the Git root, or in the working directory outside a repository. Commit the file to share the layout.
+**Workspace → Save Layout as Preset…** writes `.awesomux/layouts/<name>.json` at the Git root, or in the working directory outside a repository. Check **Destination** before saving. If the name is taken, press `Return` or `Esc` to edit it, or `⌘Return` to replace the saved layout. Choose **Reveal in Finder** in the save notice to locate the file. Commit the file to share the layout.
 
 **Workspace → Apply Layout Preset…** opens the saved splits in a new workspace in the current group. Each pane starts a fresh local shell. Presets exclude commands, SSH connections and documents.
+
+### End a session
+
+In **View → Session Manager**, choose **End session** to review the session and what will be lost. For a live or detached session, press `Return` or `Esc` to cancel. Choose **End Session** or press `⌘Return` or Command–keypad Enter to stop the shell and discard its scrollback.
 
 ### Floating panel
 
@@ -138,6 +142,8 @@ If the check passes but the sidebar still isn’t updating, check that the agent
 **Codex with multiple panes.** A shared `codex app-server` can run hooks with another pane’s environment. awesoMux falls back to reading status from visible output in that case. Run `codex --no-daemon` for per-pane hooks. The session may end when the terminal closes. Use the shared server for `codex agents` and remote control.
 
 ### Handle permission requests
+
+When awesoMux offers to notify you about background work, **Continue** opens the macOS permission prompt. **Not Now** pauses automatic requests for this launch. You can still request permission in setup.
 
 **Needs You** lists pending questions and approvals. Press `⌥⌘J` repeatedly to cycle through them in arrival order. **Mark Workspace as Seen** (`⇧⌘K`) clears notifications. Pending requests stay open until you respond.
 
