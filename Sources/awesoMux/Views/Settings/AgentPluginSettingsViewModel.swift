@@ -411,7 +411,6 @@ final class AgentPluginSettingsViewModel {
             return
         }
         guard !mutating.contains(provider), !probing.contains(target) else { return }
-        let revision = revisions[provider]
         probing.insert(target)
         inflightOp[target] = background ? .backgroundProbe : .probe
         defer {
@@ -421,6 +420,12 @@ final class AgentPluginSettingsViewModel {
         }
 
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
+        await readStatus(target: target, setup: setup, background: background)
+    }
+
+    private func readStatus(target: AgentPluginTarget, setup: AgentIntegrationSetup, background: Bool) async {
+        let provider = target.provider
+        let revision = revisions[provider]
         let report = await runner.status(provider: provider, setup: setup)
         // A cancelled probe leaves no report, so the card keeps showing Checking
         // (not a wrong terminal state) until a later probe resolves it.
@@ -439,11 +444,11 @@ final class AgentPluginSettingsViewModel {
     func perform(
         action: AgentPluginAction,
         target: AgentPluginTarget,
-        setup: AgentIntegrationSetup,
+        setup providerSetup: AgentIntegrationSetup,
         stillCurrent: @MainActor @Sendable () -> Bool = { true }
     ) async -> AgentPluginActionOutcome? {
         let provider = target.provider
-        let setup = self.setup(for: target, from: setup)
+        let setup = self.setup(for: target, from: providerSetup)
         // Every action is chosen from an observed status; an unresolved folder
         // (queued, cancelled, or reset) must be checked first.
         guard setup.enabled, reports[target] != nil else { return nil }
@@ -487,6 +492,15 @@ final class AgentPluginSettingsViewModel {
             actionFailures[target] = outcome
         } else if let guidance = outcome.guidance {
             actionGuidance[target] = guidance
+        }
+        // A reviewed install can replace files that another Claude home
+        // also loads. Recheck its offer while we still own the mutation.
+        if provider == .claudeCode, action == .update(verifiedOnly: false), outcome.status == .enabled {
+            for sibling in targets(provider: provider, setup: providerSetup)
+            where sibling != target && reports[sibling]?.status.hasUpdate == true {
+                guard !Task.isCancelled, revision == revisions[provider], stillCurrent() else { break }
+                await readStatus(target: sibling, setup: self.setup(for: sibling, from: providerSetup), background: true)
+            }
         }
         return outcome
     }
