@@ -36,14 +36,16 @@ public enum DaemonReapGuard {
     /// - `.owned` / `.detachedRestorable`: the reap *intends* to kill a live
     ///   session, so identity is checked but `clients` is not.
     public static func mayReap(target: Target, current: LiveDaemon?) -> Bool {
-        guard let current else { return false }
+        guard let current, current.id == target.id else { return false }
         guard current.pid == target.pid, current.createdEpoch == target.createdEpoch else { return false }
 
         switch target.lifecycle {
         case .abandoned, .expired:
             return current.clients == 0
-        case .owned, .detachedRestorable, .inUseElsewhere:
+        case .owned, .detachedRestorable:
             return true
+        case .inUseElsewhere:
+            return false
         }
     }
 }

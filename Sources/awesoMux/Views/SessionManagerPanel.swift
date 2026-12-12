@@ -192,7 +192,7 @@ struct SessionManagerPanel: View {
     let onConfigureAutoCleanup: () -> Void
 
     /// Orphan (abandoned/expired) row awaiting the cheap inline confirm.
-    @State private var inlineConfirmID: TerminalSessionID?
+    @State private var inlineRow: DaemonRow?
     /// Live/restorable row awaiting the full confirm sheet.
     @State private var sheetRow: DaemonRow?
     @State private var query = ""
@@ -265,6 +265,10 @@ struct SessionManagerPanel: View {
                 .stroke(Color.aw.border2, lineWidth: 0.5)
         }
         .onChange(of: query) { _, _ in announceSearchResults() }
+        .onChange(of: model.rows) { _, rows in
+            if let pending = inlineRow, !rows.contains(pending) { inlineRow = nil }
+            if let pending = sheetRow, !rows.contains(pending) { sheetRow = nil }
+        }
         .onDisappear { searchAnnouncementWorkItem?.cancel() }
         .sheet(item: $sheetRow) { row in
             SessionManagerReapSheet(
@@ -376,7 +380,7 @@ struct SessionManagerPanel: View {
 
     @ViewBuilder
     private func rowView(_ row: DaemonRow) -> some View {
-        let isConfirming = inlineConfirmID == row.id
+        let isConfirming = inlineRow == row
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 ActivityIndicator(activity: row.activity)
@@ -408,8 +412,8 @@ struct SessionManagerPanel: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
 
-            if isConfirming {
-                inlineConfirm(row)
+            if isConfirming, let inlineRow {
+                inlineConfirm(inlineRow)
             }
         }
         .focusable(row.primaryAction != nil)
@@ -559,9 +563,11 @@ struct SessionManagerPanel: View {
     private func confirmOrReap(_ row: DaemonRow) {
         switch row.lifecycle {
         case .abandoned, .expired:
-            inlineConfirmID = row.id
-        default:
+            inlineRow = row
+        case .owned, .detachedRestorable:
             sheetRow = row
+        case .inUseElsewhere:
+            return
         }
     }
 
@@ -574,12 +580,12 @@ struct SessionManagerPanel: View {
                 + Text(" daemon? This discards its scrollback.")
                 .foregroundStyle(Color.aw.text2)
             Spacer(minLength: 0)
-            Button("Cancel") { inlineConfirmID = nil }
+            Button("Cancel") { inlineRow = nil }
                 .buttonStyle(SessionManagerGhostButtonStyle())
             Button {
                 guard model.activatingID == nil else { return }
                 Task { _ = await model.reap(row) }
-                inlineConfirmID = nil
+                inlineRow = nil
             } label: {
                 Label("Clean up", systemImage: "trash")
             }

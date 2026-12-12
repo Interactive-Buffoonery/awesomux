@@ -153,11 +153,14 @@ final class SessionManagerModel {
     /// dialog promised was safe. Returns whether `amx kill` exited 0 (not a confirmed
     /// reap — see `AmxBackend.killSession` docs); a guard-aborted reap returns false.
     func reap(_ row: DaemonRow) async -> Bool {
-        let current = await AmxBackend.listSessions().first { $0.id == row.id }
+        let output = await AmxBackend.listSessionsRawOutput()
+        let current = output.flatMap(DaemonGCPlan.parseAmxListStrict)?.first { $0.id == row.id }
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
-        guard DaemonReapGuard.mayReap(target: target, current: current) else {
+        guard rows.contains(row), activatingID == nil, current?.daemonPID == row.daemonPID,
+            DaemonReapGuard.mayReap(target: target, current: current), ownershipMatches(row)
+        else {
             // The daemon is gone, recycled, or got reattached since the user saw the
             // row — re-render its true current state instead of killing it.
             await refresh()
@@ -166,6 +169,21 @@ final class SessionManagerModel {
         let ok = await AmxBackend.killSession(row.id)
         await refresh()
         return ok
+    }
+
+    /// Reopening a workspace can precede attachment. Don't rely on the
+    /// client count alone to decide whether the original confirmation applies.
+    private func ownershipMatches(_ row: DaemonRow) -> Bool {
+        let reach = DaemonGCPlan.reachability(
+            groups: store.groups, recentlyClosed: store.recentlyClosed,
+            lastClosedTransient: store.lastClosedTransient
+        )
+        switch row.lifecycle {
+        case .owned: return reach.livePane.contains(row.id)
+        case .detachedRestorable: return reach.restorable.contains(row.id)
+        case .abandoned, .expired: return !reach.livePane.contains(row.id) && !reach.restorable.contains(row.id)
+        case .inUseElsewhere: return false
+        }
     }
 
     func activate(_ row: DaemonRow) async -> ActivationResult {
