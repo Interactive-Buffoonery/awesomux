@@ -789,6 +789,7 @@ struct MarkdownTextView: NSViewRepresentable {
                         preserving: preservedRange
                     )
                     context.coordinator.noteStorageReplaced()
+                    didIncrementallyEditFoldStorage = false
                 }
                 context.coordinator.sourceUpdateDidApply()
                 context.coordinator.publishSelectionState(in: textView)
@@ -943,9 +944,25 @@ struct MarkdownTextView: NSViewRepresentable {
                 coordinator?.handleSectionToggle(key)
             }
 
-            // Both replacement paths already settle geometry before returning.
-            // Selection-only updates only need the add pill below.
+            // Recompute badge positions only when the text was re-laid-out this pass
+            // (source/textColor rebuild or highlight re-apply — both setAttributedString).
+            // A selection-only update doesn't move any glyphs, so skipping the full
+            // ensureLayout pass here avoids forcing a whole-document layout per selection
+            // event; the add-pill below still follows the selection on every update.
+            // Fix (INT-562 Bug 2): after setAttributedString, TextKit 2 has scheduled but
+            // not yet completed layout. glyphTrailingRectInTextView uses firstRect(for:),
+            // which depends on finalized layout — if called too early it returns .zero and
+            // the pill is skipped. Force a layout pass first so the pill positions are
+            // correct, then dispatch an async recompute for layout that settles afterward.
             if didReplaceTextStorage, let attr = context.coordinator.currentAttr {
+                // Guard the layout-manager unwrap: a `!` in the argument is evaluated
+                // before `?.` can short-circuit, so a TextKit-1 fallback (nil layout
+                // manager) would crash. Bind it once instead.
+                if !didIncrementallyEditFoldStorage,
+                    let layoutManager = textView.textLayoutManager
+                {
+                    layoutManager.ensureLayout(for: layoutManager.documentRange)
+                }
                 // Badge ordinals for VoiceOver ("Comment 2") come from the doc's
                 // span-annotation order, matching the popover's display number.
                 // One O(n) pass — displayNumber(for:) rescans per call, and a
