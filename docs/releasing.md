@@ -308,8 +308,10 @@ artifact is published.
 ### Publish the field guide
 
 The website builds the [field guide](guide.md) from the latest stable GitHub
-release with a matching DMG. Drafts, nightlies, prereleases and merges to
-`main` do not change it. Check the guide at the release commit before tagging.
+release with a matching DMG. The launch copy says **Next release** while
+`v0.29.1` is current. Drafts, nightlies, prereleases and merges to `main`
+do not change the public guide. Check the guide at the release commit
+before tagging.
 
 Once per repository, configure the `release` environment with the variable
 `GUIDE_WEBSITE_REPOSITORY` (owner/repository) and secret `GUIDE_WORKFLOW_TOKEN`.

@@ -77,8 +77,8 @@ terminal prompt so you can review it before pressing Return.
 
 ## Documentation
 
-Start with the [awesoMux field guide](docs/guide.md) to open your first
-workspace, connect an agent or review a plan.
+The [awesoMux field guide](https://awesomux.app/docs/) covers workspace layouts, agent
+integrations, code review, SSH and automation.
 
 - [Keyboard shortcuts](docs/shortcuts.md) · [Terminal and agent settings](docs/settings.md) · [Move your setup to another Mac](docs/portable-terminal-setup.md)
 - [Markdown, annotations and code review](docs/markdown.md) · [Open remote Markdown over SSH](docs/markdown.md#open-remote-markdown-over-ssh)

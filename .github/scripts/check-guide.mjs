@@ -26,8 +26,8 @@ for (const [index, line] of lines.entries()) {
       fail(index, "Start each chapter or task with a blank line and a short introduction.");
     }
   }
-  if (line.includes("![") && !/^!\[[^\]]+\]\(https:\/\/awesomux\.app\/assets\/img\/[\w-]+\.(png|webp|jpg) "[^"]+"\)$/.test(line)) {
-    fail(index, "Use a screenshot on awesomux.app with alt text and a caption on its own line.");
+  if (line.includes("![") && !/^!\[(?!\s*\])[^\]]+\]\(https:\/\/awesomux\.app\/assets\/img\/[\w-]+\.(png|webp|jpg)(?: "[^"]+")?\)$/.test(line)) {
+    fail(index, "Put each screenshot on its own line with alt text and an awesomux.app image URL.");
   }
   for (const [, url] of line.matchAll(/\]\(([^ )]+)/g)) {
     if (url.startsWith("#")) links.push({ index, id: url.slice(1) });

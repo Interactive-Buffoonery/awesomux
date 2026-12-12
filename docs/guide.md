@@ -1,216 +1,223 @@
 # awesoMux field guide
 
-awesoMux is a terminal for Mac.
+awesoMux is a macOS terminal built on libghostty. This guide covers local and SSH workspaces, coding agents, code review and automation.
 
-## Your first workspace
+## Quick start
 
-A workspace is one row in the sidebar. It holds terminals and documents in panes. Start with two shells, one for a server and one for commands.
-
-### Install awesoMux
-
-You need an Apple Silicon Mac running macOS 15 or later. [Download the DMG](https://github.com/Interactive-Buffoonery/awesomux/releases/latest), open it and drag awesoMux to Applications. If you use Homebrew, run this instead.
+Install with Homebrew or [download the DMG](https://github.com/Interactive-Buffoonery/awesomux/releases/latest). Requires macOS 15 or later on Apple Silicon.
 
 ```sh
 brew install --cask interactive-buffoonery/tap/awesomux
 ```
 
-### Open two shells side by side
+### First launch
 
-![The welcome goose above the choices Keep my Ghostty background and Use an awesoMux theme.](https://awesomux.app/assets/img/first-workspace.png "If you already use Ghostty, you can keep its background. Otherwise setup starts with Appearance.")
+Choose whether to open the sidebar on **Workspaces** or **Agents**. You can configure [agent integrations](#coding-agents) during setup or later in **Settings → Agents**. Select **Create first workspace** to open a terminal.
 
-1. Open awesoMux. Pick a theme and a sidebar. You can skip agent setup and come back to it in **Settings → Agents**.
-2. Choose **Create first workspace**. If you’ve already finished setup, press `⌘N`.
-3. Press `⇧⌘R` and name the workspace **Pond Map**.
-4. In the terminal, change to your project directory. Press `⌘D` to open a second shell to the right.
+![The welcome goose above the choices Keep my Ghostty background and Use an awesoMux theme.](https://awesomux.app/assets/img/first-workspace.png "If awesoMux finds a Ghostty config, it offers to keep your terminal background. Otherwise setup starts with Appearance.")
 
-You should see one workspace in the sidebar and two prompts. Run `pwd` in each pane to check the directory. To run setup again, click **?** at the bottom of the sidebar.
+### Work in an existing checkout
 
-### Where to go next
+| Task | Action |
+| --- | --- |
+| Run tests beside the code you’re editing | [Split right](#panes-and-splits) with `⌘D` or down with `⇧⌘D`. |
+| Open a separate layout in the same directory | Press `⌥⌘N` for **New Workspace in Current Directory**. |
+| [Check out a second branch](#choose-a-worktree) | Press `⌘K`, type `>create worktree` and press `Return`. |
+| Review a plan beside an agent | Open the [Markdown file](#markdown-review) with `⌘O`. |
 
-- [Arrange four panes](#panes-and-splits) for a server, a diff, tests and logs.
-- [Connect a coding agent](#coding-agents) and jump to a question.
-- [Keep a process running](#sessions-and-recovery) when you quit awesoMux.
+To keep local processes running **after you quit awesoMux**, enable [background sessions](#leave-a-command-running) before starting them.
 
 ## Workspaces and groups
 
-Use a workspace for one task. Use a group for related workspaces. In Pond Map, the map preview and release notes each get their own row.
+Workspace groups are the collapsible sections in the **Workspaces** sidebar. In the screenshot, **Pond Map** groups four workspaces that share a checkout. Selecting **map preview** brings all four of its panes into view.
 
-![The Workspaces sidebar with four rows in Pond Map and three in Field Guide.](https://awesomux.app/assets/img/sidebar.webp "Select a row to open it. The map preview row holds four panes.")
+![Pond Map contains offline tiles, map preview, release notes and pin clustering. The selected map preview workspace shows a pane count beside its path.](https://awesomux.app/assets/img/sidebar.webp "The number beside Pond Map counts workspaces. The number beside the path in map preview counts panes.")
 
 ### Group a project
 
-1. Choose **Workspace → New Workspace Group…** (`⌃⌘N`). Name the group **Pond Map** and choose a color.
-2. Drag related workspaces into the group. To add a workspace there, open the menu beside **+** and choose the group.
-3. Use `⇧⌘R` to rename a workspace, or `⌥⌘P` to pin one you visit often.
+Create a group with `⌃⌘N` (**Workspace → New Workspace Group…**). Drag existing workspaces into it or right-click a workspace and choose **Move to Group…**. To create a workspace in a specific group, choose the group from the menu beside **+**.
 
-Press `⌥⌘N` to open another workspace in the current directory. Press `⇧⌘[` or `⇧⌘]` to move between workspaces. The first nine also have numbered shortcuts, `⌘1` through `⌘9`.
+`⌘N` creates a workspace. `⌥⌘N` uses the active terminal’s directory. Rename the workspace with `⇧⌘R` or pin it to the top of the sidebar with `⌥⌘P`.
 
 ### Find a workspace
 
-Press `⌃⌘S` to search the sidebar. Clear the search to bring back previews. Press `⌘\` to collapse the sidebar to a narrow strip or `⇧⌘\` to hide it. Press the same shortcut again to bring it back.
+Press `⌃⌘S` to search the sidebar. Switch workspaces with `⇧⌘[` and `⇧⌘]`, or jump directly to the first nine with `⌘1` through `⌘9`. Hover over a workspace with multiple panes to select a specific pane from its preview.
 
-In the sidebar footer, use **Show agent preview** to check on agents without leaving Workspaces. Select a preview row to jump to its pane. In Agents, **Show workspace preview** also lets you reach ordinary terminals.
+In the sidebar footer, **Show agent preview** adds agent activity below your workspaces. **Show workspace preview** does the reverse in the Agents sidebar. Search temporarily hides these previews.
 
-Use the separate sidebar switch to change views. Set **Settings → Appearance → Sidebar → Default sidebar** to choose which opens next time.
+Use the footer switch to change views, or set **Settings → Appearance → Sidebar → Default sidebar** for the next launch. `⌘\` collapses the sidebar to a strip of icons. `⇧⌘\` hides it.
 
 ### See every layout in Mission Control
 
 Press `⌃⌘M`. Click a terminal once or use the arrow keys to inspect it. Press Return or Space to open that pane, or double-click it. Escape takes you back to where you started.
 
-![Mission Control shows Pond Map and Field Guide with the offline tiles terminal selected and a four-pane map preview beside it.](https://awesomux.app/assets/img/mission.webp "Documents help you recognize a layout. Pick a terminal to jump into it.")
+![Mission Control shows Pond Map and Field Guide with the offline tiles terminal selected and a four-pane map preview beside it.](https://awesomux.app/assets/img/mission.webp)
 
 ## Panes and splits
 
-Each terminal pane has its own shell. Split a workspace when you want to watch one command while typing another.
+Split the active pane to the right with `⌘D` or down with `⇧⌘D`. A local split inherits the source pane’s launch directory. For an SSH split, the remote shell determines the starting directory.
 
-![Four panes show a development server, a Git diff summary, passing tests and a live count of geese at Willow Pond.](https://awesomux.app/assets/img/splits.webp "Keep the server above the tests on the left. Use the right side for changes and live sightings.")
+![Four panes show a development server, a Git diff summary, passing tests and a live count of geese at Willow Pond.](https://awesomux.app/assets/img/splits.webp "The map preview workspace in Pond Map. Each side has its own horizontal divider.")
 
 ### Make a four-pane layout
 
-1. Start with one terminal. Press `⌘D` to split right.
-2. With the right pane active, press `⇧⌘D` to split down.
-3. Click the left pane and press `⇧⌘D` again.
-4. Drag a divider to make room for long lines. Press `⌥⌘B` to **Balance Splits** if you want even sizes again.
+To reproduce the layout above, split right (`⌘D`), then split down (`⇧⌘D`). Focus the left pane and split down again.
 
-When you add or close a pane, awesoMux shares the space along that row or column. Dividers you’ve moved keep their proportions.
+Adding or closing a pane redistributes space along that row or column. Dividers you’ve dragged keep their proportions. Press `⌥⌘B` to **Balance Splits** across the layout.
 
-### Put the next pane where you want it
+### Target a specific pane
 
-Choose **Pane → Split Relative to Pane**, pick a pane by number and title, then choose a side. The new pane takes focus. For the active pane, **Split Left** and **Split Up** are also in the Pane menu.
+**Pane → Split Relative to Pane** lists existing panes by number and title. Choose the source pane and a direction. Focus moves to the new pane. **Split Left** and **Split Up** also work directly on the active pane.
 
-- Rename the active pane with `⌥⌘R`. This helps when several panes run the same command.
+- In a split layout, rename the active pane with `⌥⌘R`.
 - Move focus with `⌥⌘[` and `⌥⌘]`, or jump to panes 1 through 6 with `⌥⌘1` through `⌥⌘6`.
-- Press Option and Command with an arrow key to move a pane to that edge. Use `⌥⌘S` to swap it with the next pane.
+- Use `⌥⌘` with an arrow key to move the active pane to that edge, or `⌥⌘S` to swap it with the next pane.
 
-If a pane needs more room, focus it and choose **Move Pane to New Workspace** in `⌘K`. To put it back, look for **Return Pane to Source Workspace**.
+To isolate a running pane, open the command palette (`⌘K`) and choose **Move Pane to New Workspace**. **Return Pane to Source Workspace** moves it back.
 
 ### Reuse the layout
 
-Choose **Workspace → Save Layout as Preset…** in a local terminal workspace. The preset lives in `.awesomux/layouts/` in your project. You can check the JSON file into Git.
+**Workspace → Save Layout as Preset…** writes `.awesomux/layouts/<name>.json` at the Git root, or in the working directory outside a repository. Commit the file to share the layout.
 
-**Workspace → Apply Layout Preset…** creates a new workspace with that arrangement. You’ll get fresh shells. Commands, running processes, SSH connections and documents stay out of the preset.
+**Workspace → Apply Layout Preset…** opens the saved splits in a new workspace in the current group. Each pane starts a fresh local shell. Presets exclude commands, SSH connections and documents.
 
-### Keep a small terminal handy
+### Floating panel
 
-Press `⌘'` for a **Floating Panel** that belongs to this workspace. To keep a small terminal with you as you switch workspaces, press `⇧⌘'`.
-
-With the small terminal in front, `⌘W` hides the workspace panel or tucks the shared terminal into a corner tab. Its shell keeps running. Use the close button to end it.
+`⌘'` toggles a terminal over the current workspace without changing the split layout. With the **Floating Panel** in front, `⌘W` hides it and leaves its process running. The close button ends the session.
 
 ## Commands and search
 
-Press `⌘K` to open the command palette. Type a workspace name to switch to it, or search for an action by what you want to do.
+`⌘K` searches workspaces and app commands. Prefix a query with `>` to restrict results to commands and exclude shell executables.
 
 ### Look up a command
 
-Type `>review` to see review actions only. Choose **Show Branch Changes**, **Open Pull Request** or **Open Agent Transcript**. [Review code and transcripts](#code-and-transcripts) explains what each one opens.
+For example, `>review` lists **Show Branch Changes**, **Open Pull Request** and **Open Agent Transcript**. A plain `review` can match an executable on your path. See [Code and transcripts](#code-and-transcripts) for the three review views.
 
-If a shell gets stuck, look for **Restart Shell**. It replaces the shell in that pane, so check what’s running before you restart it.
+**Restart Shell** replaces the active shell in place. This can interrupt a running command but preserves the pane’s position.
 
 ### Run a short command
 
-Try `pwd` in the palette. When awesoMux finds an executable and no matching workspace or action, it offers **Quick Run**. Check the selected result before pressing Return.
+Enter a command such as `git status --short` in the palette. **Quick Run** appears when awesoMux can resolve the executable, no workspace matches and no enabled app command starts with the query.
 
-| Shortcut | Where the command runs |
+| Shortcut | Quick Run behavior |
 | --- | --- |
 | `Return` | Show brief output in a notification |
 | `⌘Return` | Run in the floating panel |
 | `⇧⌘Return` | Run in a new tab |
 
-### Find a line that scrolled past
+### Search live output or a scrollback snapshot
 
-Press `⌘F` to search the active terminal. If the output keeps moving, press `⇧⌘F` for **Show Scrollback**. This captures the available lines at that moment.
+`⌘F` searches the active terminal. For fast-moving logs, `⇧⌘F` (**Show Scrollback**) freezes a copy of the current scrollback while the process continues.
 
-Press `⌘F` in the snapshot, type a word and step through matches. Select and copy the lines you need. Close and reopen the snapshot for newer output.
+Press `⌘F` in the snapshot to step through matches and copy lines. Reopen the snapshot to include newer output.
 
 ## Coding agents
 
-Use the Agents sidebar to find the terminal waiting for an answer. Leave the honk detector running while you check on the map.
+The **Agents** sidebar groups sessions by status across workspaces. Press `⌥⌘J` to focus the next pane waiting for input or permission.
 
 ![The Agents sidebar puts offline tiles under Needs You with a permission request and honk detector under Working.](https://awesomux.app/assets/img/agents.webp "Codex is waiting for permission. Claude Code is still working.")
 
 ### Connect an agent
 
-1. Install the command-line tool you use. awesoMux recognizes **Claude Code**, **Codex**, **OpenCode**, **Pi**, **Grok** and **Antigravity**.
-2. In **Settings → Agents**, enable your provider. If you see **Install**, use it to add the status integration. Review the changes before confirming.
-3. Open a new shell in your project and start the agent as usual. Switch to **Agents** in the sidebar footer.
+awesoMux recognizes Claude Code, Codex, OpenCode, Pi, Grok and Antigravity CLIs.
 
-The integration reports activity to awesoMux. If you can run the agent but its status is missing, check the installation for that provider in **Settings → Agents** and start a fresh session.
+In **Settings → Agents → Agent integrations**, turn on the provider. Choose **Enable** or **Install** for its status integration. If you use multiple config directories, choose **Add folder…** where available and enable each one separately. Start a new session and switch to **Agents** in the sidebar footer.
 
-If several Codex panes show the wrong status, try `codex --no-daemon` for a more accurate view per pane. A session started this way may stop when its terminal closes. Use the normal shared server for `codex agents` and remote control.
+### Diagnose missing status updates
 
-### Answer the next question
+Run this in the affected local pane to check whether it can write to its event file.
 
-Press `⌥⌘J` to jump to the next agent that needs you, even in another workspace. Read the request in its terminal and answer there. **Mark Workspace as Seen** clears notifications while leaving open questions and permission requests for you to answer.
+```sh
+"${AWESOMUX_AGENT_HOOK:-awesoMuxAgentHook}" --health-check
+```
 
-![The offline tiles pane asks to download 36 map tiles for Willow Pond. The sidebar still shows the honk detector working.](https://awesomux.app/assets/img/hero.webp "Check the command and destination in the terminal before you decide.")
+If the check passes but the sidebar still isn’t updating, check that the agent’s hooks are enabled for the config folder you’re using.
 
-Click a status heading to fold that section. You can tuck away **Idle & Waiting** and leave **Needs You** open.
+**Codex with multiple panes.** A shared `codex app-server` can run hooks with another pane’s environment. awesoMux falls back to reading status from visible output in that case. Run `codex --no-daemon` for per-pane hooks. The session may end when the terminal closes. Use the shared server for `codex agents` and remote control.
 
-### Start another agent
+### Handle permission requests
 
-In **Agents**, click **+** and choose a group under **New Agent in**. This opens a new shell in that group. Start the agent you want there.
+**Needs You** lists pending questions and approvals. Press `⌥⌘J` repeatedly to cycle through them in arrival order. **Mark Workspace as Seen** (`⇧⌘K`) clears notifications. Pending requests stay open until you respond.
 
-For a command you use often, save a named setup in **Settings → Agents**. Enter the absolute path to the executable and add each argument separately. Keep credentials out of the arguments. Choose the enabled setup from `⌘K` to open a new tab in the active local directory.
+![The offline tiles pane asks to download 36 map tiles for Willow Pond. The sidebar still shows the honk detector working.](https://awesomux.app/assets/img/hero.webp "Selecting offline tiles opens the Codex prompt in its original workspace.")
+
+Click a status heading to collapse it. For example, collapse **Idle & Waiting** to keep outstanding requests in view.
+
+### Launch agents with saved arguments
+
+In **Agents**, **+ → New Agent in** opens a terminal in the selected group. Start the CLI there, or save a launch configuration for commands you use repeatedly.
+
+1. Choose **Settings → Agents → Launch setups → Add Agent Setup…**.
+2. Name the setup, choose a provider, enter the absolute executable path and add each argument separately. Use a wrapper script for environment variables. Keep credentials out of saved arguments.
+3. Press `⌘K` and choose the setup by name. It opens a new tab in the current directory. Launch setups work only in local workspaces.
+
+awesoMux waits for a shell prompt before starting the agent. This requires shell integration and Ghostty’s default `confirm-close-surface = true`.
 
 ## Markdown review
 
-Open the plan beside the terminal that’s doing the work. Leave feedback on a sentence and the agent can find the exact passage in the file.
+Review a Markdown file alongside the agent that wrote it. awesoMux saves annotations in the file itself, so the agent can read the exact passage and the proposed change from the checkout.
 
 ### Open a local document
 
-Press `⌘O` and choose a `.md` or `.markdown` file up to 2 MiB. You can also click a Markdown link in terminal output or press `⌘K` and choose **View Files**.
+`⌘O` opens a `.md` or `.markdown` file up to 2 MiB. The file picker starts in the active pane’s working directory when available. Markdown links in terminal output open in awesoMux. To browse the project alongside the terminal, choose **View Files** in `⌘K`.
 
-Use `⌃⌘[` and `⌃⌘]` to switch document tabs. Close just the document with `⌃⌘W`. To read remote files, see [SSH workspaces](#ssh-workspaces).
+Switch document tabs with `⌃⌘[` and `⌃⌘]`. `⌃⌘W` closes the current document tab. [Remote files](#read-a-file-over-ordinary-ssh) open as read-only snapshots.
 
 ### Suggest a change
 
 ![The Comment editor on the sentence Sort sightings by honk volume suggests Loudest honks first.](https://awesomux.app/assets/img/notes.webp "Ask a question with Comment or propose exact wording with Replace.")
 
-1. Select the text you want to discuss.
-2. Choose **Comment**, **Replace** or **Delete**. For a replacement, type the wording you want.
-3. Save with `⌘Return`. For feedback about the whole file, use **Add Document Note**.
+Select a passage, choose **Comment**, **Replace** or **Delete**, and save with `⌘Return` or Command–keypad Enter. **Replace** and **Delete** record proposed edits. The original passage remains in the file. Use **Add Document Note** for feedback on the whole plan.
 
-**Saving feedback changes the Markdown file.** awesoMux writes markers around the passage so the comments travel with the file. Check the diff before committing it.
+In the Git diff, `<mark>` identifies the selected passage and an adjacent `<!-- AMX … -->` comment stores the annotation. Resolving it adds `status=resolved`. Remove the annotation if you want the markers out of the commit.
 
 ### Hand the review to an agent
 
-Choose **Send to Agent** and check the prompt. Send puts the prompt in the adjacent agent’s terminal. Press Return there when you’re ready. The bundled Claude Code plugin includes a skill for reading and resolving these notes.
+**Send to Agent** opens an editable prompt. **Send** places it in the associated terminal, where you press Return to submit it. The bundled Claude Code plugin includes a skill for reading and resolving annotations.
 
-For **Codex**, choose **Copy for Codex**, review the prompt and click **Copy**. Paste it into Codex yourself, then submit it.
+With Codex, the action is **Copy for Codex**. Review the prompt, click **Copy** and paste it into the intended Codex session.
 
 ## Code and transcripts
 
-Press `⌘K` and type `>review`. Choose the branch diff to see what changed, the pull request to check its status or the transcript to see how the agent got there.
+Type `>review` in the command palette (`⌘K`) to inspect a branch diff, GitHub pull request or agent transcript alongside the terminal.
 
 ### Choose a worktree
 
-From a local Git project, choose **Workspace → Manage Worktrees…**. Use **New Worktree** to work on another branch alongside the current one. **Open** puts an existing checkout in a new workspace. **Focus** takes you to one that’s already open.
+From a local Git repository, press `⌘K`, type one of these commands and press `Return`.
+
+| Command | Action |
+| --- | --- |
+| `>create worktree` | Open the **New Worktree** form for an existing branch or a new branch from `origin/main`. |
+| `>open worktree` | Choose an existing checkout. |
+| `>manage worktrees` | Open the worktree manager, also available under **Workspace → Manage Worktrees…**. |
+
+Use **Open in** to choose **New Workspace**, **Split Right** or **Split Down**. **Focus** jumps to a checkout that’s already open.
 
 The branch name in the path bar follows changes in that checkout. Right-click it for **Copy Branch**. To open the project in an editor, turn on **Settings → Workspaces → Show Open in IDE** and choose **Open in IDE…** from the palette.
 
 ### Check a branch
 
-In a local Git checkout, choose **Show Branch Changes**. Check the comparison branch at the top of the document. The diff starts at the common ancestor and includes committed changes and edits to tracked files. Look at `git status` separately for untracked files.
+**Show Branch Changes** compares the working tree with the merge base of `HEAD` and the ref shown at the top of the document. The diff includes commits on the branch and staged and unstaged edits to tracked files. Use `git status` to check for untracked files.
 
-The diff is a snapshot. Open the command again after further edits.
+The comparison uses `origin/HEAD` when available, then tries `origin/main`, `origin/master`, `main` and `master` in order. Run **Show Branch Changes** again after further edits to refresh the snapshot.
 
 ### Open a pull request
 
-Sign in to the GitHub CLI (`gh`) on your Mac. In the local repository, choose **Open Pull Request**. If you have linked worktrees, select the branch and path the agent used. Your shell stays in its current directory.
+**Open Pull Request** uses the authenticated GitHub CLI (`gh`) on your Mac to show the pull request associated with the local branch. With linked worktrees, select the branch and path the agent used. Your shell stays in its current directory.
 
-Checks show their state when the snapshot opened. If the pull request is missing, check the repository and branch in the message and try the other worktree.
+The document captures check results at the time you open it. Reopen it for the latest CI status.
 
 ### Read or resume a conversation
 
-With the agent’s pane active, press `⌥⌘T` to open its transcript as a read-only document. An ordinary shell may have no conversation to open.
+`⌥⌘T` opens a read-only transcript for the active Claude Code, Codex, OpenCode or Pi session when awesoMux can identify it.
 
 For earlier work, choose **Browse Project Transcripts** in the command palette. It finds recent Claude Code and Codex conversations for the current project, even after the agent has stopped.
 
-To continue a supported conversation, select its transcript and press `⌃⌘R`. Review the resume command in the terminal and press Return to run it.
+Select a supported transcript and press `⌃⌘R` to stage the provider’s resume command in the terminal. Press Return to run it.
 
 ## Sessions and recovery
 
-A restored layout can look exactly as you left it, even if the server in it stopped. Two settings control what comes back.
+Layout restoration and process persistence are independent. By default, awesoMux reopens your workspaces on launch. To reconnect to the same running processes after quitting, enable background sessions before you start them.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -219,11 +226,9 @@ A restored layout can look exactly as you left it, even if the server in it stop
 
 ### Leave a command running
 
-1. Turn on **Settings → Terminal → Keep sessions running in the background**.
-2. Open a **new** local pane or workspace. Existing shells keep the behavior they started with.
-3. Start your server there. Leave **Restore workspaces** on so awesoMux can reconnect when you return.
+Enable **Settings → Terminal → Keep sessions running in the background**, then start the command in a new local pane. Existing panes keep their current mode. Leave **Restore workspaces** on for automatic reattachment at launch.
 
-awesoMux includes `amx` for this. You don’t need tmux. Restarting your Mac ends local processes. For a job that should survive losing your SSH connection, use a [named remote session](#keep-a-remote-job-running).
+The bundled `amx` process keeps the session alive while awesoMux is closed. Restarting the Mac ends local sessions. To survive an SSH disconnect, use a [named remote session](#keep-a-remote-job-running).
 
 ### Reopen a workspace
 
@@ -233,65 +238,77 @@ Press `⇧⌘T` to reopen the last closed workspace, or choose **Workspace → R
 
 ### Find a background session
 
-Press `⇧⌘S` for **Session Manager**. Open a live workspace, restore a closed one or recover a session that’s still running without its workspace. Check the session name and directory before using **Clean up**.
+Press `⇧⌘S` for **Session Manager**. The available action depends on whether awesoMux can match a running session to a workspace.
 
-If you want idle sessions removed automatically, set **Auto-clean up at launch** and the idle time in **Settings → Terminal**.
+- **Open** focuses a pane in an existing workspace.
+- **Restore** reattaches to a recently closed layout.
+- **Recover** opens a surviving session in a new single-pane workspace.
+
+Use **Clean up** to end a session. For automatic cleanup, set **Auto-clean up at launch** and **Idle threshold** in **Settings → Terminal**.
 
 ## SSH workspaces
 
-For a one-off connection, run `ssh` in a terminal as usual. For a workspace that remembers its destination, choose **Workspace → Connect via SSH…**. Enter your SSH host or alias. OpenSSH handles sign-in.
+Run `ssh` directly for an ad hoc connection. **Workspace → Connect via SSH…** saves the destination with the workspace and uses your OpenSSH config, keys and host aliases.
+
+| Connection | Use it for |
+| --- | --- |
+| Plain `ssh` | Existing shell scripts, custom flags and [remote Markdown snapshots](#read-a-file-over-ordinary-ssh). |
+| Managed SSH with the helper | Activity status, file transfers and [opening web links on your Mac](#open-a-remote-link-on-your-mac). |
+| Named remote session | [Reattaching to a running process](#keep-a-remote-job-running) after a disconnect. |
 
 ### Group work on a remote machine
 
-Choose **Workspace → New Remote Workspace Group…**. Give it a name and enter the host. New workspaces in this group connect there. Managed SSH needs background sessions, so **Enable and Create** turns that setting on if needed.
+Set the destination in **Workspace → New Remote Workspace Group…**. New workspaces in the group connect to that host. If background sessions are off, **Enable and Create** turns them on for managed SSH.
 
-![New Remote Workspace Group with Pond Map Staging as the name and goose@staging.example.com as the host.](https://awesomux.app/assets/img/ssh.webp "Use your own SSH destination in Host. The group name only appears in awesoMux.")
+![New Remote Workspace Group with Pond Map Staging as the name and goose@staging.example.com as the host.](https://awesomux.app/assets/img/ssh.webp "Pond Map Staging is the sidebar label. Host accepts an SSH alias or a user and hostname.")
 
-To move an existing connection into a managed workspace, choose **Workspace → Make This Workspace Managed…**. This reconnects, so finish any work that depends on the current connection first.
+**Workspace → Make This Workspace Managed…** converts an ordinary SSH workspace by reconnecting. Finish or detach jobs that depend on the current connection first.
 
 ### Open a remote link on your Mac
 
-Leave **Remote session name** empty and approve the helper installation when offered. Check **Settings → Workspaces → Managed SSH → Open remote web links on your Mac**.
+Leave **Remote session name** empty and approve the helper installation on the host. Enable **Settings → Workspaces → Managed SSH → Open remote web links on your Mac** and reconnect if you changed the setting.
 
-Programs that use `BROWSER` can now ask to open a page on your Mac. Check the destination and URL before choosing **Open Link**. **Copy Link** lets you inspect it first. A link to `localhost` opens on your Mac.
+Programs that honor `BROWSER` can request a URL in your Mac’s default browser. The confirmation shows the SSH destination and URL. Choose **Open Link** or **Copy Link**.
+
+Browser forwarding opens a URL. It doesn’t create an SSH tunnel. A URL pointing at `localhost` reaches your Mac, so a remote dev server or OAuth callback may need separate port forwarding.
 
 ### Keep a remote job running
 
-Install `amx` or `zmx` on the remote host for your SSH user. In **Connect via SSH…**, enter a short **Remote session name** such as `pond-build`. Connect again with the same host, user and name to reattach after a dropped connection.
+Install `amx` or `zmx` on the remote host for your SSH user. awesoMux checks the remote login shell’s `PATH` for `amx` first, then `zmx`. On a Mac it also checks the awesoMux app bundle in `~/Applications` and `/Applications`.
 
-The remote machine owns this session. A restart there can end it. Named sessions skip the helper, so they lack remote agent status and browser forwarding.
+In **Connect via SSH…**, set **Remote session name** to a name such as `pond-build`. Reconnect with the same host, user and name to reattach. The process lives on the remote host and ends if that host restarts. Named sessions bypass the helper, so remote agent status and browser forwarding are unavailable.
 
 ### Read a file over ordinary SSH
 
-Choose **File → Set Remote File Context…**. Select a host alias from your SSH config and set the remote project directory. Click a Markdown filename in the terminal and confirm the host and path to read a snapshot.
+Choose **File → Set Remote File Context…**. Select a host alias from `~/.ssh/config` and set an absolute or `~/` project directory on that host. Click a Markdown filename in the terminal and confirm the destination and resolved path to fetch a snapshot.
 
-The directory stays fixed. Update it if you change directories or hosts. **Refresh** asks before fetching another copy.
+The file context stays fixed across `cd` and nested SSH connections. Use **Edit** in the path bar when the base directory or host changes. **Refresh** asks before fetching a new snapshot.
 
-### Fix missing terminal features
+### Install Ghostty terminfo
 
-New managed connections use `xterm-256color` for compatibility. For full Ghostty support on a host, open `⌘K` in an SSH pane and choose **Set Up Ghostty Terminal on Remote Host…**. Review the destination, approve setup and start a new connection.
+New SSH workspaces default to `TERM=xterm-256color`. To use `xterm-ghostty`, open `⌘K` in an SSH pane and choose **Set Up Ghostty Terminal on Remote Host…**. With your approval, awesoMux installs the definition in `~/.terminfo` for your remote user if needed and verifies it with `infocmp`.
+
+Reconnect for the new `TERM` value. Reattaching to a running session preserves its original environment.
 
 ## Appearance and settings
 
-Press `⌘,` to open Settings. Use **Appearance** to change the theme, accent, font and sidebar. The default terminal font is **Hack Nerd Font Mono**. **OpenMono Nerd** is also included.
+`⌘,` opens Settings. **Appearance** controls the app theme, accent, terminal font and sidebar. The default terminal font is **Hack Nerd Font Mono**. **OpenMono Nerd** is also bundled.
 
 ### Use your Ghostty colors
 
-1. Set **Appearance → Terminal background** to **Ghostty**.
-2. Choose the theme in your Ghostty configuration.
-3. Press `⇧⌘,` for **Reload Ghostty Configuration**. This keeps your running commands and scrollback.
+Set **Appearance → Terminal background** to **Ghostty**. Choose a theme in your Ghostty config, usually `~/.config/ghostty/config.ghostty`. Press `⇧⌘,` (**Reload Ghostty Configuration**) to apply changes without restarting processes or clearing scrollback.
 
-Choose **Theme** in the same control to go back to awesoMux colors. To stop the spinning activity circles, turn off **Animate activity indicators**. You’ll still see the status icons and counts.
+Select **Theme** to return to awesoMux colors. The app uses its own font and size in either mode. Turn off **Animate activity indicators** to keep the status icons and counts without the spinning indicators.
 
 ### Change a shortcut
 
-Open **Settings → Keys** and find the action you want. Set app commands here, including workspace and pane shortcuts. Press `⌘/` to check your current bindings.
+Configure workspace, pane and app shortcuts in **Settings → Keys**. Ghostty `keybind` entries for app actions such as `new_split` don’t control awesoMux. Press `⌘/` to search the active bindings.
 
 ### Open executable files from Finder
 
 Move awesoMux to its permanent location. Choose **Settings → General → Default terminal → Make awesoMux the default terminal**. macOS may ask you to confirm the change.
 
-When you open a Unix executable or executable `.command` file from Finder, awesoMux asks before running it in a new local workspace. This leaves ordinary `.sh` source files and other apps’ terminal preferences alone.
+Opening a Unix executable or executable `.command` file from Finder prompts for confirmation before running it in a new local workspace. This requires shell integration and Ghostty’s default `confirm-close-surface = true`. Ordinary `.sh` source files and other apps’ terminal preferences are unaffected.
 
 ### Move preferences to another Mac
 
@@ -301,7 +318,7 @@ Move custom fonts and Ghostty themes separately. Leave host details, trust setti
 
 ## Automation
 
-From a local terminal, you can address a specific pane by its ID. This is useful when a script needs to put logs next to the shell you’re using.
+Use `awesomux-pane` to select or split a terminal by its UI identifier (`AWESOMUX_PANE_ID`). Use the bundled `amx` CLI to read scrollback by background session name (`ZMX_SESSION`).
 
 ### Open a split from a script
 
@@ -312,26 +329,26 @@ cli=/Applications/awesoMux.app/Contents/Resources/awesomux-pane
 "$cli" --profile production split "$AWESOMUX_PANE_ID" right --preserve-focus
 ```
 
-The command opens a pane on the right and leaves focus where it was. The result is JSON. Save the returned `paneID` if you want to select that new pane later.
+The new pane opens on the right without taking focus. On success the command exits `0` and prints a JSON object with the new `paneID`. On failure it exits `1` and returns an `error` code.
 
 - For the other directions, use `left`, `up` or `down`. Omit `--preserve-focus` to focus the new pane.
-- To focus the original pane, run `"$cli" --profile production select "$AWESOMUX_PANE_ID"` from the original shell.
-- Use the UI identifier in `AWESOMUX_PANE_ID`. `ZMX_SESSION` names a background session.
+- To focus a pane, pass its UUID to `"$cli" --profile production select "$pane_id"`.
+- Splitting a named remote session returns `unsupported_target`.
 - If you get `outcome_unknown`, inspect the layout before retrying. The split may already exist.
 
 ### Read output from a background session
 
-In a local pane with background sessions enabled, the shell has a path to the bundled `amx` executable and a session name. Use them together to read the last 50 lines.
+In a local [background session](#leave-a-command-running), `AWESOMUX_AMX` points to the bundled executable. This reads the last 50 lines from the current session.
 
 ```sh
 env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" history "$ZMX_SESSION" | tail -n 50
 ```
 
-If the output is empty, check the pane. A session that doesn’t respond in time can return no text even when the command succeeds.
+Clearing `ZMX_SESSION_PREFIX` for this command avoids adding a prefix to an already complete session name. A timeout can produce empty output even with a successful exit status.
 
 ### Open Terminal Browser on the right
 
-Install [Terminal Browser](https://terminal-browser.com/) separately. Add its executable path to the existing `[terminal]` section of `~/.config/awesomux/config.toml`. For the default installation, the section looks like this.
+Install [Terminal Browser](https://terminal-browser.com/) separately. Set `terminal_browser_executable` in the existing `[terminal]` section of `~/.config/awesomux/config.toml`. The default installation uses this path.
 
 ```toml
 [terminal]
@@ -344,7 +361,7 @@ Relaunch awesoMux. With **Keep sessions running in the background** off, open a 
 terminal-browser open https://example.com --split right
 ```
 
-This allows processes in that pane to request a browser split with the configured executable. Remove the setting and relaunch to turn it off.
+Local HTML files also work. While enabled, a process in the active pane can request a right split with the configured executable. Remove the setting and relaunch to disable the integration.
 
 ## Keyboard shortcuts
 
@@ -380,9 +397,8 @@ These are the defaults. Press `⌘/` to search the shortcuts in your app, includ
 | Swap with next pane | `⌥⌘S` |
 | Find in pane | `⌘F` |
 | Show scrollback | `⇧⌘F` |
-| Close pane or last workspace | `⌘W` |
+| Close pane, or workspace on the last pane | `⌘W` |
 | Floating Panel | `⌘'` |
-| Small terminal across workspaces | `⇧⌘'` |
 
 ### Agents and documents
 

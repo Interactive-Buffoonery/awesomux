@@ -174,9 +174,11 @@ Swift and `swift-format` versions are pinned; see [`docs/toolchain.md`](docs/too
 ## Field guide
 
 Update [the guide](docs/guide.md) in the PR that changes what someone can do.
-Use the labels from the app. Give the shortest path to the result, then say
-how to check it. Mention defaults, prerequisites and what happens to files
-or running processes. Reviewers should try the steps against the change.
+Write for developers who already use a terminal and Git. Explain what
+awesoMux does, using the labels from the app. Include the keybinding or
+command palette route alongside the action. Mention relevant defaults and
+what happens to files or running processes. Keep examples optional.
+Reviewers should try the steps against the change.
 
 - Use `##` for a chapter and `###` for a task. Give each a unique, plain
   heading and a short introduction. Headings become public links.
@@ -184,7 +186,8 @@ or running processes. Reviewers should try the steps against the change.
   Run `node .github/scripts/check-guide.mjs` before review.
 - Use real screenshots with sample projects and no personal data. Add the
   image to the website first, then reference its public asset URL on its own
-  line with descriptive alt text and a useful caption. Keep steps in text.
+  line with descriptive alt text. Add a caption only when it explains
+  something the screenshot doesn’t show. Keep steps in text.
   Give a replacement image a new filename so the released guide stays intact.
 
 The required PR check looks for a guide edit on `feat:` and `feat(scope):` PRs.
