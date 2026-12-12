@@ -342,6 +342,12 @@ env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" history "$ZMX_SESSION" | tail -n 50
 
 Clearing `ZMX_SESSION_PREFIX` for this command avoids adding a prefix to an already complete session name. A timeout can produce empty output even with a successful exit status.
 
+### Watch terminal output
+
+In a development build, enable [background sessions](#leave-a-command-running) and open a new local pane. In **Settings → Agents → Outside app access**, add an agent with **Observe** for that workspace, enable **Allow outside apps** and choose **Copy Setup Command**.
+
+Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream.
+
 ### Open Terminal Browser on the right
 
 Install [Terminal Browser](https://terminal-browser.com/) separately. Set `terminal_browser_executable` in the existing `[terminal]` section of `~/.config/awesomux/config.toml`. The default installation uses this path.
