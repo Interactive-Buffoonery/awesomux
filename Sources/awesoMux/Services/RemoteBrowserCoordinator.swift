@@ -2,6 +2,7 @@ import AppKit
 import AwesoMuxBridgeProtocol
 import AwesoMuxConfig
 import AwesoMuxCore
+import DesignSystem
 import Foundation
 import SwiftUI
 import UnicodeHygiene
@@ -20,7 +21,6 @@ final class RemoteBrowserCoordinator {
     private let reply: (BridgeEnvelope, BridgeConnectionActor.Generation) async -> Void
     private var pending: Task<Void, Never>?
     private var generation: BridgeConnectionActor.Generation?
-    private var alert: NSAlert?
 
     init(
         token: String,
@@ -67,9 +67,6 @@ final class RemoteBrowserCoordinator {
         pending?.cancel()
         pending = nil
         generation = nil
-        if let alert, let parent = alert.window.sheetParent {
-            parent.endSheet(alert.window, returnCode: .alertFirstButtonReturn)
-        }
     }
 
     private func send(_ outcome: BrowserOpenOutcome, id: String, generation: BridgeConnectionActor.Generation) async {
@@ -121,20 +118,13 @@ final class RemoteBrowserCoordinator {
             Self.presentedRequest = presentationID
             defer { if Self.presentedRequest == presentationID { Self.presentedRequest = nil } }
             let choice = RemoteBrowserPromptChoice()
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Open this link on your Mac?", comment: "Remote browser request confirmation title")
-            alert.informativeText = String(
-                localized: "A program on \(source) wants to open this page in your default browser.",
-                comment: "Remote browser confirmation explanation; argument is the configured SSH destination"
-            )
-            alert.addButton(withTitle: String(localized: "Cancel", comment: "Cancel the remote browser request"))
-            alert.addButton(withTitle: String(localized: "Open Link", comment: "Open the remote-requested URL in the Mac browser"))
-            alert.addButton(withTitle: String(localized: "Copy Link", comment: "Copy the remote-requested URL without opening it"))
-            alert.buttons[0].keyEquivalent = "\r"
-            alert.buttons[1].keyEquivalent = ""
-            alert.buttons[2].keyEquivalent = ""
-            let view = NSHostingView(
-                rootView: RemoteBrowserPromptView(
+            let title = String(localized: "Open this link on your Mac?")
+            let panel = AwModal(title: title) { finish in
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(title).dialogTitle()
+                    Text("A program on \(source) wants to open this page in your default browser.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    RemoteBrowserPromptView(
                     source: source, url: url, warning: warning, choice: choice,
                     canRemember: safeToRemember && !settings.isDiskConfigInvalid && permissionCapacityAvailable,
                     rememberUnavailableReason: safeToRemember && !permissionCapacityAvailable
@@ -143,22 +133,24 @@ final class RemoteBrowserCoordinator {
                                 "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another.",
                             comment: "Remote browser prompt explanation when saved website permissions reach the configured limit"
                         ) : nil
-                ).appearanceBridge(settings))
-            view.setFrameSize(NSSize(width: 420, height: warning == nil ? 180 : 300))
-            alert.accessoryView = view
-            self.alert = alert
-            let expiry = DispatchWorkItem { [weak alert] in
-                MainActor.assumeIsolated {
-                    guard let alert, let parent = alert.window.sheetParent else { return }
-                    parent.endSheet(alert.window, returnCode: .alertFirstButtonReturn)
+                    )
+                    .frame(height: warning == nil ? 230 : 320)
+                    HStack(spacing: 10) {
+                        Button("Copy Link") { finish(.alertThirdButtonReturn) }.awButtonStyle(.ghost)
+                        Spacer()
+                        Button("Open Link") { finish(.OK) }.awButtonStyle(.ghost)
+                        Button("Cancel") { finish(.cancel) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                    }
                 }
+                .dialogCard(width: 460)
+                .appearanceBridge(settings)
+            }
+            let expiry = DispatchWorkItem { [weak panel] in
+                MainActor.assumeIsolated { panel?.finish(.abort) }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + max(0, deadline.timeIntervalSinceNow), execute: expiry)
-            let response = await withCheckedContinuation { continuation in
-                alert.beginSheetModal(for: parent) { continuation.resume(returning: $0) }
-            }
+            let response = await panel.run(on: parent)
             expiry.cancel()
-            self.alert = nil
             let connected = await isConnected(generation)
             guard !Task.isCancelled, connected, destination() == source else { return .disconnected }
             guard deadline > Date() else { return .expired }
@@ -167,7 +159,7 @@ final class RemoteBrowserCoordinator {
                 NSPasteboard.general.clearContents()
                 return NSPasteboard.general.setString(url.absoluteString, forType: .string) ? .copied : .failed
             }
-            guard response == .alertSecondButtonReturn else { return .cancelled }
+            guard response == .OK else { return .cancelled }
             remember = choice.remember && safeToRemember
         }
 
@@ -191,17 +183,10 @@ final class RemoteBrowserCoordinator {
             if !settings.workspaces.value.remoteBrowserAllowedOrigins[source, default: []].contains(origin),
                 let parent = window(), parent.attachedSheet == nil
             {
-                let saveAlert = NSAlert()
-                saveAlert.messageText = String(
-                    localized: "Link opened, permission not saved",
-                    comment: "Warning title after opening a website when saving its browser permission fails"
-                )
-                saveAlert.informativeText = String(
-                    localized: "You will be asked again next time. Check Settings → Advanced → Latest error for details.",
-                    comment: "Explanation after a browser permission could not be saved"
-                )
-                saveAlert.addButton(withTitle: String(localized: "OK"))
-                saveAlert.beginSheetModal(for: parent) { _ in }
+                AppDialog.notice(
+                    String(localized: "Link opened, permission not saved"),
+                    String(localized: "You will be asked again next time. Check Settings → Advanced → Latest error for details."),
+                    in: parent)
             }
         }
         return .opened
