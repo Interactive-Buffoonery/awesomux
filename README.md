@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://awesomux.app/assets/img/hero.webp" alt="Codex asks to download offline map tiles. The sidebar lists this session under Needs You while Claude Code works on the honk detector." width="900">
+  <a href="https://awesomux.app/assets/img/hero.webp">Codex asks to download offline map tiles. The sidebar lists this session under Needs You while Claude Code works on the honk detector.</a>
 </p>
 
 ## Install
@@ -48,8 +48,8 @@ sessions keep running through
 left off when the remote host has `amx` or `zmx` installed.
 
 <p align="center">
-  <img src="https://awesomux.app/assets/img/agents.webp" alt="Codex needs permission in offline tiles while Claude Code works on honk detector." width="41%">
-  <img src="https://awesomux.app/assets/img/ssh.webp" alt="The New Remote Workspace Group dialog shows Pond Map Staging with the SSH destination goose@staging.example.com." width="55%">
+  <a href="https://awesomux.app/assets/img/agents.webp">Codex needs permission in offline tiles while Claude Code works on honk detector.</a>
+  <a href="https://awesomux.app/assets/img/ssh.webp">The New Remote Workspace Group dialog shows Pond Map Staging with the SSH destination goose@staging.example.com.</a>
 </p>
 
 ### Split a terminal or see every workspace
@@ -59,8 +59,8 @@ Press `⌃⌘M` for **Mission Control**, use the arrow keys to pick a pane,
 then press Return to jump in.
 
 <p align="center">
-  <img src="https://awesomux.app/assets/img/splits.webp" alt="Four panes show a development server, Git changes, test results and live bird sightings." width="49%">
-  <img src="https://awesomux.app/assets/img/mission.webp" alt="Mission Control shows five workspaces, including the four-pane map preview and release notes beside a terminal." width="47%">
+  <a href="https://awesomux.app/assets/img/splits.webp">Four panes show a development server, Git changes, test results and live bird sightings.</a>
+  <a href="https://awesomux.app/assets/img/mission.webp">Mission Control shows five workspaces, including the four-pane map preview and release notes beside a terminal.</a>
 </p>
 
 ### Keep project notes beside your terminal
@@ -71,8 +71,8 @@ leave a comment, and click **Send to Agent**. Your comment lands in the
 terminal prompt so you can review it before pressing Return.
 
 <p align="center">
-  <img src="https://awesomux.app/assets/img/sidebar.webp" alt="The sidebar groups four workspaces under Pond Map and three under Field Guide, with a status icon beside each name." width="27%">
-  <img src="https://awesomux.app/assets/img/notes.webp" alt="An inline comment in NOTES.md suggests changing “Sort sightings by honk volume” to “Loudest honks first”." width="51%">
+  <a href="https://awesomux.app/assets/img/sidebar.webp">The sidebar groups four workspaces under Pond Map and three under Field Guide, with a status icon beside each name.</a>
+  <a href="https://awesomux.app/assets/img/notes.webp">An inline comment in NOTES.md suggests changing “Sort sightings by honk volume” to “Loudest honks first”.</a>
 </p>
 
 ## Documentation
