@@ -38,8 +38,9 @@ It talks to the existing local API socket (0700 directory, 0600 socket,
 `focus` and `split` commands replace the `awesomux-pane` AppleEvent and
 bundled script.
 
-In-pane callers find their profile and pane from `AWESOMUX_PROFILE` and
-`AWESOMUX_PANE_ID`. Outside callers pass `--profile`.
+Every caller passes `--profile` and `--agent` explicitly. Inside a local pane,
+callers can read the profile from `AWESOMUX_PROFILE` and the pane ID from
+`AWESOMUX_PANE_ID`.
 
 ### Consent: approve once per agent
 

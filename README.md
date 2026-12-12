@@ -80,7 +80,8 @@ user ownership. Launches require shell integration and the default Ghostty
 Wrappers should launch the real provider executable so its existing runtime
 recognition and status hooks continue to identify the provider.
 
-To give a launched agent permission to focus or split panes, register it under
+Outside app access is unreleased. Only development profiles show it by default.
+To let an agent focus or split panes, register it under
 **Settings → Agents → Outside app access**. Choose **Control** and a workspace
 scope, enable **Allow outside apps**, and use **Copy Setup Command** to configure
 the helper path, profile, and registered name. See
