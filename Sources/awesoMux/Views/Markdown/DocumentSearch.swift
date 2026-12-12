@@ -10,6 +10,7 @@ final class DocumentSearch {
     private weak var overlay: CommentBadgeOverlay?
     private static weak var focusedFieldOwner: DocumentSearch?
     private var searchTask: Task<Void, Never>?
+    private var anchor: (snapshot: String, range: NSRange)?
     private var matches: [NSRange] = []
 
     deinit { searchTask?.cancel() }
@@ -45,6 +46,7 @@ final class DocumentSearch {
     func close() {
         searchTask?.cancel()
         fieldFocusChanged(false)
+        anchor = nil
         matches = []
         overlay?.findMatch = nil
         state.hide()
@@ -65,7 +67,8 @@ final class DocumentSearch {
 
     private func search(_ needle: String, revealingFirst: Bool) {
         searchTask?.cancel()
-        let priorMatch = overlay?.findMatch
+        if revealingFirst { anchor = nil }
+        let previous = anchor
         overlay?.findMatch = nil
         matches = []
         guard state.isPresented, !needle.isEmpty, let snapshot = textView?.string else { return }
@@ -82,7 +85,27 @@ final class DocumentSearch {
                 ranges.append(range)
                 start = NSMaxRange(range)
             }
-            let selected = revealingFirst ? ranges.indices.first : priorMatch.flatMap { ranges.firstIndex(of: $0) }
+            let selected: Int?
+            if let previous {
+                // Reloads and folds can shift every later UTF-16 offset. Keep a
+                // match in the unchanged prefix or suffix, even across rapid edits.
+                let old = previous.snapshot as NSString
+                let range = previous.range
+                let shifted = range.location + text.length - old.length
+                if NSMaxRange(range) <= text.length,
+                    text.substring(to: NSMaxRange(range)).utf16.elementsEqual(old.substring(to: NSMaxRange(range)).utf16)
+                {
+                    selected = ranges.firstIndex(of: range)
+                } else if shifted >= 0,
+                    text.substring(from: shifted).utf16.elementsEqual(old.substring(from: range.location).utf16)
+                {
+                    selected = ranges.firstIndex(of: NSRange(location: shifted, length: range.length))
+                } else {
+                    selected = ranges.firstIndex(of: range)
+                }
+            } else {
+                selected = revealingFirst ? ranges.indices.first : nil
+            }
             await self?.install(ranges, needle: needle, selected: selected, reveal: revealingFirst)
         }
     }
@@ -91,6 +114,7 @@ final class DocumentSearch {
         guard !Task.isCancelled, state.isPresented, state.needle == needle else { return }
         matches = ranges
         state.updateTotal(ranges.count)
+        anchor = nil
         state.selected = selected
         if let selected { highlight(selected, reveal: reveal) }
     }
@@ -108,6 +132,7 @@ final class DocumentSearch {
 
     private func highlight(_ index: Int, reveal: Bool) {
         let match = matches[index]
+        if let snapshot = textView?.string { anchor = (snapshot, match) }
         overlay?.findMatch = match
         guard reveal, let textView else { return }
         textView.scrollRangeToVisible(match)

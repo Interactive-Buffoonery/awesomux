@@ -211,6 +211,8 @@ The document captures check results at the time you open it. Reopen it for the l
 
 `⌥⌘T` opens a read-only transcript for the active Claude Code, Codex, OpenCode or Pi session when awesoMux can identify it.
 
+Press `⌘F` in a Markdown document or transcript to search its displayed text. Return moves to the next match and Shift-Return moves to the previous one. Transcript search covers only loaded turns.
+
 For earlier work, choose **Browse Project Transcripts** in the command palette. It finds recent Claude Code and Codex conversations for the current project, even after the agent has stopped.
 
 Select a supported transcript and press `⌃⌘R` to stage the provider’s resume command in the terminal. Press Return to run it.
