@@ -1,6 +1,6 @@
 # 0040 — A snapshot-first stream for live terminals
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR-0043](0043-opt-in-agent-control.md) (the typed watch attachment stays, the paired TCP/TLS stream goes)
 - **Date:** 2026-10-20
 - **Accepted:** 2026-10-20 — Sarah accepted the recommendation as written
 - **Amended:** 2026-10-26 — lazy-pane opening and initial phone claims (ADR-0042)
@@ -11,7 +11,7 @@
 
 The companion wire is one request and one reply per connection, with a
 5-second timeout, an 8 KiB request limit and a 256 KiB response limit
-(`LocalAPIContract.swift`, [pairing protocol](../companion-pairing-protocol.md#framing)).
+(`LocalAPIContract.swift`, pairing protocol).
 A live terminal cannot fit that shape: output is unbounded in time and size,
 and the phone must learn about grid and leader changes as they happen.
 
@@ -83,7 +83,7 @@ panes lack a local stream source and report Watch/`remote_pane` followed by
 
 ### Snapshot, then output
 
-The [pairing protocol](../companion-pairing-protocol.md#watch_terminal) defines
+The pairing protocol defines
 the `watch_terminal` handshake, frame types and limits.
 
 - A new **generation** starts whenever the Mac relay attaches a zmx client:

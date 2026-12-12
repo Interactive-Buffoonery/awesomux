@@ -1,6 +1,6 @@
 # 0042 — Your Mac's terminals, usable from your phone
 
-- **Status:** Accepted
+- **Status:** Deprecated (2026-12-11): the companion is paused; see [ADR-0043](0043-opt-in-agent-control.md)
 - **Date:** 2026-10-26
 - **Deciders:** Sarah
 - **Issue:** [#892](https://github.com/Interactive-Buffoonery/awesomux/issues/892)

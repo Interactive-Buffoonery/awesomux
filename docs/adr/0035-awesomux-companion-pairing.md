@@ -1,6 +1,6 @@
 # 0035 — Pair awesoMux Companion through the local agent API
 
-- **Status:** Accepted (ships in `CompanionSettingsPane.swift` and `CompanionPairingCoordinator.swift`)
+- **Status:** Deprecated (2026-12-11): the companion is paused; see [ADR-0043](0043-opt-in-agent-control.md)
 - **Date:** 2026-10-17
 - **Amended:** 2026-10-18 — one pairing with LAN and Tailscale routes (#782)
 - **Amended:** 2026-10-20 — per-device terminal, decision and transcript grants (see Amendment)
@@ -55,7 +55,7 @@ QR code is showing. It does not advertise over Bonjour.
 
 A v2 grant authorizes either eligible route; existing v1 grants keep their
 chosen transport until explicitly re-paired. The
-[pairing protocol](../companion-pairing-protocol.md) defines the v2 link, route
+pairing protocol defines the v2 link, route
 eligibility, phone route selection, and legacy v1 rules.
 
 **Both sides authenticate with pinned keys.** The listener requires mutual
@@ -87,7 +87,7 @@ the bearer credential. The #785 amendment adds an ordered workspace/pane roster
 and a bounded last-output preview from each terminal's active screen; it does
 not expose previews through the local bearer API or grant context/history.
 The shared wire DTOs and current payload/privacy rules are defined in the
-[pairing protocol](../companion-pairing-protocol.md#pane-roster-and-terminal-content-access).
+pairing protocol.
 Terminal previews default off for existing pairings. Explicit Mac pairing
 approval or the named per-phone Mac switch can enable them; an authenticated
 phone can also enable or disable only its own previews through

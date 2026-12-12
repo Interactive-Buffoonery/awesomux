@@ -5,18 +5,6 @@ public enum LocalAPIContextSource: String, Codable, Sendable {
     case terminalHistory = "terminal_history"
 }
 
-public struct LocalAPIContextGrant: Codable, Equatable, Sendable {
-    public let paneID: UUID
-    public let targetVersion: UUID
-    public let allowTerminalHistory: Bool
-
-    public init(paneID: UUID, targetVersion: UUID, allowTerminalHistory: Bool = false) {
-        self.paneID = paneID
-        self.targetVersion = targetVersion
-        self.allowTerminalHistory = allowTerminalHistory
-    }
-}
-
 public struct LocalAPIAgentContext: Codable, Sendable {
     public let paneID: UUID
     public let workspaceID: UUID

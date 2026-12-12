@@ -1,6 +1,6 @@
 # 0038 — The phone as a permission decision source
 
-- **Status:** Accepted
+- **Status:** Deprecated (2026-12-11): the companion is paused; see [ADR-0043](0043-opt-in-agent-control.md)
 - **Date:** 2026-10-20
 - **Accepted:** 2026-10-20 — Sarah accepted the recommendation as written
 - **Amended:** 2026-10-30 — deny with a note to Claude (see Amendment)
