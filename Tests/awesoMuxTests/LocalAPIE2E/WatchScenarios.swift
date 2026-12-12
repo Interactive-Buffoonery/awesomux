@@ -59,7 +59,9 @@
                 title: "Back", workingDirectory: artifact.path,
                 layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(pane), second: .pane(remote)))
             )
-            let store = SessionStore(groups: [SessionGroup(name: "Watch E2E", sessions: [front, back])])
+            let legacy = TerminalPane(title: "Retained", isTitleUserEdited: true, workingDirectory: artifact.path, executionPlan: .local)
+            let legacyWorkspace = TerminalSession(title: "Retained", workingDirectory: artifact.path, layout: .pane(legacy))
+            let store = SessionStore(groups: [SessionGroup(name: "Watch E2E", sessions: [front, back, legacyWorkspace])])
             store.selectedSessionID = front.id
             let access = LocalAPIAccessStore(
                 profile: profile.environmentValue, supportDirectoryURL: try fixtureSupportDirectory(profile.environmentValue)
@@ -73,7 +75,17 @@
                 profile: profile
             )
             defer { service.stop() }
-            try access.setGloballyEnabled(true)
+
+            guard let frontPane = front.layout.pane(id: front.activePaneID) else {
+                throw E2EFailure(message: "Missing the foreground fixture pane")
+            }
+            let amx = BoundedCommandRunner(
+                executableCandidates: [AmxBackend.bundledExecutableURL()!.path], timeout: .seconds(3),
+                environment: [
+                    "ZMX_DIR": daemonDirectory, "ZMX_DIR_MODE": "700", "HOME": home.path,
+                    "CFFIXED_USER_HOME": home.path, "SHELL": "/bin/sh",
+                ]
+            )
 
             let name = ["--name", "Worker"]
             let id = ["--pane", pane.id.uuidString]
@@ -82,7 +94,7 @@
                 for child in children where child.isRunning { child.terminate() }
                 for child in children where child.isRunning { try? await child.waitUntilExitEventually(deadline: .seconds(2)) }
                 runtime.discardAllSurfaces()
-                _ = await AmxBackend.killSession(pane.terminalSessionID)
+                for owned in [pane, frontPane, legacy] { _ = await AmxBackend.killSession(owned.terminalSessionID) }
             }
 
             func check(_ condition: Bool, _ label: String) throws {
@@ -112,7 +124,52 @@
                 }
             }
 
+            func mount(_ pane: TerminalPane, workspace: TerminalSession) async throws -> AmxDaemonIncarnation {
+                let surface = runtime.surfaceView(
+                    sessionStore: store, session: workspace, pane: pane,
+                    enabledAgentRuntimeFileDropSources: [], grokIconEnabled: false
+                )
+                surface.createSurfaceIfNeeded()
+                let bridge = surface.commandBridgeEnactor
+                let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+                repeat {
+                    if let incarnation = bridge.respawnLedger.lastIncarnation { return incarnation }
+                    try await Task.sleep(for: .milliseconds(25))
+                } while ContinuousClock.now < deadline
+                throw E2EFailure(message: "Expected a real daemon attach for \(pane.title)")
+            }
+
             do {
+                runtime.configureCommandBridgeEnabledProvider { true }
+                let original = try await mount(frontPane, workspace: front)
+                for command in [["history"], ["watch"], ["send"]] {
+                    let arguments = command + [frontPane.terminalSessionID.rawValue] + (command == ["send"] ? ["forbidden"] : [])
+                    let result = await amx.runDetailed(arguments: arguments, inDirectory: home.path)
+                    try check(result == .nonZeroExit(1), "Fresh daemon with API off refuses amx \(command[0])")
+                }
+                runtime.discardSurface(for: frontPane.id)
+                let retained = try await mount(frontPane, workspace: front)
+                try check(retained == original, "Native attach reuses the managed daemon with API off")
+
+                let standalone = await amx.runDetailed(
+                    arguments: ["create", legacy.terminalSessionID.rawValue, "/bin/sh"], inDirectory: home.path
+                )
+                try check(standalone.completeData != nil, "Create a standalone daemon without a managed key")
+                let listed = await AmxBackend.listSessions().first { $0.id == legacy.terminalSessionID }
+                let legacyAttach = try await mount(legacy, workspace: legacyWorkspace)
+                let noticeDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+                while runtime.restartedSessionNotices[legacy.id] == nil, ContinuousClock.now < noticeDeadline {
+                    try await Task.sleep(for: .milliseconds(25))
+                }
+                let history = await amx.runDetailed(arguments: ["history", legacy.terminalSessionID.rawValue], inDirectory: home.path)
+                try check(
+                    listed?.daemonPID == Int32(exactly: legacyAttach.pid) && history.completeData != nil
+                        && runtime.restartedSessionNotices[legacy.id]?.kind == .unmanaged,
+                    "A retained standalone daemon keeps its identity and history and shows restart guidance"
+                )
+                runtime.discardSurface(for: legacy.id)
+                runtime.configureCommandBridgeEnabledProvider { false }
+                try access.setGloballyEnabled(true)
                 let off = try watch("bridge-off", grant: controller.label, name)
                 try await off.expectError("command_bridge_required")
                 try check(runtime.cachedSurfaceView(for: pane.id) == nil, "Bridge-off watch does not start a shell")

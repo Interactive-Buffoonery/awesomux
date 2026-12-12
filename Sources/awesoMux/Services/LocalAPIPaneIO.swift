@@ -94,8 +94,10 @@ extension LocalAPIService {
         let size = ghostty_surface_size(mounted.surface)
         let watchID = UUID()
         return LocalAPIWatchTarget(
-            pane: target, socketPath: AmxBackend.sessionSocketDirectory() + "/" + sessionID.rawValue, daemonPID: pid,
+            pane: target, socketPath: AmxBackend.sessionSocketDirectory() + "/" + sessionID.rawValue,
+            daemonPID: pid, daemonCreatedAt: daemon.createdAt,
             rows: (1...4096).contains(size.rows) ? size.rows : 24, columns: (1...4096).contains(size.columns) ? size.columns : 80,
+            readWatchKey: { AmxWatchKey.read() },
             setRelayActive: { [weak view] active in view?.commandBridgeEnactor.setLocalAPIWatch(watchID, active: active) }
         ) { [weak store, weak runtime] in
             guard let store, let runtime else { throw LocalAPIError.appUnavailable }

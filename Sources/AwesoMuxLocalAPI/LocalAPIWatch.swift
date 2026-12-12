@@ -24,19 +24,24 @@ package struct LocalAPIWatchTarget: Sendable {
     let pane: LocalAPIPane
     let socketPath: String
     let daemonPID: pid_t
+    let daemonCreatedAt: Int
+    let readWatchKey: @Sendable () -> Data?
     let rows: UInt16
     let columns: UInt16
     let setRelayActive: @MainActor @Sendable (Bool) -> Void
     let validate: @MainActor @Sendable () throws -> Void
 
     package init(
-        pane: LocalAPIPane, socketPath: String, daemonPID: pid_t, rows: UInt16, columns: UInt16,
+        pane: LocalAPIPane, socketPath: String, daemonPID: pid_t, daemonCreatedAt: Int, rows: UInt16, columns: UInt16,
+        readWatchKey: @escaping @Sendable () -> Data?,
         setRelayActive: @escaping @MainActor @Sendable (Bool) -> Void,
         validate: @escaping @MainActor @Sendable () throws -> Void
     ) {
         self.pane = pane
         self.socketPath = socketPath
         self.daemonPID = daemonPID
+        self.daemonCreatedAt = daemonCreatedAt
+        self.readWatchKey = readWatchKey
         self.rows = rows
         self.columns = columns
         self.setRelayActive = setRelayActive
@@ -61,36 +66,46 @@ struct LocalAPIWatchRelay {
         case unsupported = 255
     }
 
-    private static let maximumPayload = 8 * 1024 * 1024
     private static let chunkBytes = 16 * 1024
 
     func relay(
         handshakeDeadline: ContinuousClock.Instant, response: LocalAPIResponse,
         send: (Data, ContinuousClock.Instant) throws -> Void
     ) throws {
-        let daemon = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard daemon >= 0 else { throw LocalAPIError.unavailable }
-        defer { close(daemon) }
-        try LocalAPIIO.configure(daemon)
-        do {
-            try LocalAPIIO.connect(daemon, to: LocalAPIEndpoint.address(path: target.socketPath)) {
-                try wait(daemon, events: Int16(POLLOUT), deadline: handshakeDeadline)
-            }
-            try LocalAPIIO.validatePeer(daemon)
-        } catch LocalAPIError.appUnavailable {
-            throw LocalAPIError.unavailable
+        let daemon = try LocalAmxConnection.open(target.socketPath) {
+            try wait($0, events: Int16(POLLOUT), deadline: handshakeDeadline)
         }
+        defer { close(daemon) }
+
+        func write(_ frame: Data) throws {
+            var offset = 0
+            while offset < frame.count {
+                try wait(daemon, events: Int16(POLLOUT), deadline: handshakeDeadline)
+                try validate()
+                offset += try LocalAPIIO.writeNonblockingChunk(daemon, frame: frame, offset: offset)
+            }
+        }
+
+        let managed = try LocalAmxConnection.queryManagedMode(
+            daemon, pid: target.daemonPID, createdAt: target.daemonCreatedAt, write: write,
+            read: { count in
+                try LocalAPIIO.read(
+                    daemon, count: count,
+                    awaiting: {
+                        try wait(daemon, events: Int16(POLLIN), deadline: handshakeDeadline)
+                    })
+            }
+        )
         try validate()
-        var attach = Data([Tag.attachRole.rawValue, 6, 0, 0, 0, 0, 0, 0, 1, 1])
+        var attach = Data([Tag.attachRole.rawValue, managed ? 38 : 6, 0, 0, 0, 0, 0, 0, managed ? 2 : 1, 1])
         for dimension in [target.rows, target.columns] {
             withUnsafeBytes(of: dimension.littleEndian) { attach.append(contentsOf: $0) }
         }
-        var offset = 0
-        while offset < attach.count {
-            try wait(daemon, events: Int16(POLLOUT), deadline: handshakeDeadline)
-            try validate()
-            offset += try LocalAPIIO.writeNonblockingChunk(daemon, frame: attach, offset: offset)
+        if managed {
+            guard let key = target.readWatchKey(), key.count == 32 else { throw LocalAPIError.watchUnsupported }
+            attach.append(key)
         }
+        try write(attach)
 
         let unsupportedDeadline = ContinuousClock.now.advanced(by: .seconds(1))
         let acceptDeadline = min(handshakeDeadline, unsupportedDeadline)
@@ -123,20 +138,11 @@ struct LocalAPIWatchRelay {
         var streaming = false
         while true {
             let deadline = streaming ? nil : (accepted ? handshakeDeadline : acceptDeadline)
-            let header = try read(8, by: deadline)
-            let length = Int(header.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 1, as: UInt32.self) }.littleEndian)
-            guard length <= Self.maximumPayload else { throw LocalAPIError.responseTooLarge }
-            switch Tag(rawValue: header[0]) {
+            let (tag, length) = try LocalAmxConnection.header(read(8, by: deadline))
+            switch Tag(rawValue: tag) {
             case .attachAccepted:
                 guard !accepted, length == 16 else { throw LocalAPIError.watchUnsupported }
                 _ = try read(length, by: deadline)
-                // zmx creates the listener before forking. The kernel reports
-                // the accepting daemon's PID once that daemon accepts.
-                var peerPID: pid_t = 0
-                var peerLength = socklen_t(MemoryLayout<pid_t>.size)
-                guard getsockopt(daemon, SOL_LOCAL, LOCAL_PEERPID, &peerPID, &peerLength) == 0,
-                    peerPID == target.daemonPID
-                else { throw LocalAPIError.staleTarget }
                 try validate()
                 accepted = true
             case .authority where accepted:

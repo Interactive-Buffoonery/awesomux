@@ -1,15 +1,19 @@
-# Automating awesoMux panes with `amx`
+# Working with `amx` sessions
 
-Every daemon-backed awesoMux pane is an `amx` session (the vendored zmx behind
-the command bridge, [ADR-0011](adr/0011-persistent-session-daemon-command-bridge.md)).
-That makes the bundled `amx` CLI a ready-made automation surface: a process
-inside a pane — or a second terminal — can inject keystrokes into a pane and
-read its scrollback without any GUI scripting.
+awesoMux uses `amx`, its bundled zmx fork, for the command bridge. Newly
+started local daemons and local SSH carriers are managed, even with agent
+control turned off. They refuse direct `amx send`, `run`, `history`, `tail`,
+`capture`, and `watch` requests. Use the [opt-in agent helper](local-agent-api.md)
+for pane automation. For local panes, use `paste` and `key` to send input,
+`read` to inspect recent text, and `watch` to stream terminal output.
 
-This document covers the blessed subset and its exact semantics. Everything
-here is verified against `vendor/zmx` and awesoMux source, plus live
-transcripts where noted; commands or flags not listed are unsupported for
-automation and may change with the vendored pin.
+Keep working in retained sessions after upgrading. awesoMux identifies an older
+unmanaged daemon when it reattaches and displays a restart notice in that pane.
+Exit the shell when ready and open a fresh pane to apply managed mode. Quitting
+and reopening awesoMux reattaches to live daemons and preserves their mode.
+Standalone `amx` sessions keep their existing commands. For SSH, managed mode
+applies to the carrier on the Mac. A far host's zmx daemon follows that host's
+own configuration. See [ADR-0043](adr/0043-opt-in-agent-control.md).
 
 ## The binary: `$AWESOMUX_AMX`
 
@@ -60,34 +64,27 @@ setup.
 **Remote-owned panes:** a pane declaring `PersistenceOwner.remoteZmx` still
 sets `$ZMX_SESSION`, but it names a session in the *far* host's `ZMX_DIR`,
 owned by the remote zmx. When bundled amx is available, a local carrier
-named by the pane's `terminalSessionID` holds SSH. From the Mac, `send` and
-`history` reach that carrier using the profile's socket directory and local
-session ID, not the far host's `ZMX_SESSION`. Carrier history begins at its
-creation; full history remains remote. Direct-SSH fallback has no local socket. See
-[Remote session persistence](remote-session-persistence.md) for remote backend
-installation and recovery commands.
+named by the pane's `terminalSessionID` holds SSH. Use the profile's socket
+directory and the local session ID to identify the carrier. Direct-SSH fallback
+has no local socket. See [Remote session persistence](remote-session-persistence.md)
+for remote backend installation and recovery commands.
 
 **`ZMX_SESSION_PREFIX` warning:** zmx prepends `$ZMX_SESSION_PREFIX` to
 **every** session argument — including an explicit `"$ZMX_SESSION"`
 (`vendor/zmx/src/socket.zig:12-17`). A stray `export ZMX_SESSION_PREFIX=…` in
-a user rc silently re-addresses every snippet in this doc (and `send` still
-exits 0). The snippets below run through `env -u ZMX_SESSION_PREFIX` wherever
-a session argument is passed to defuse this.
+a user rc re-addresses these commands. Use `env -u ZMX_SESSION_PREFIX` when
+passing an explicit session name.
 
 If `$ZMX_SESSION` is unset, you are not in a daemon-backed pane (see
-[Shadow paths](#shadow-paths)) — skip amx automation.
+[Session variants](#session-variants)).
 
-## Blessed surface
+## Session commands
 
 | Command | Session argument | Purpose |
 | --- | --- | --- |
-| `amx send <name>` | **required** | Send bytes to the pane's PTY without claiming size leadership (include your own trailing `\r`) |
-| `amx history <name> [--vt\|--html]` | optional — defaults to `$ZMX_SESSION` | Dump the pane's scrollback |
 | `amx list [--short]` | n/a | List sessions in `$ZMX_DIR` |
 | `amx attach --existing <name>` | **required** | Attach only if the named daemon is already responsive; never create or replace it |
-| `amx watch <name>` | **required** | Watch an existing session without input or resize authority; requires typed capability acceptance |
 | `amx cwd <name>` | **required** | Print the active terminal job's cwd, falling back to the session root shell |
-| `amx wait <name>` | **required** | Block until an `amx run -d` **task** completes — see below |
 
 Verbose `amx list` is also the Session Manager's recovery inventory. It emits
 tab-separated fields including `name`, `cwd`, and app-owned `awesomux.*`
@@ -113,54 +110,13 @@ An agent's background tool subprocesses never take the terminal, so they are
 not followed; a foreground child that does take it is reported while it holds
 the terminal. This keeps every consumer on the same out-of-band cwd oracle.
 
-Session-argument precision (`vendor/zmx/src/main.zig`): only `history` falls
-back to `$ZMX_SESSION` when the argument is omitted (line 136-137); `send`
-(line 245) and `cwd` (line 145) error with `SessionNameRequired` without an
-explicit name. Don't rely on the default even for `history` — passing
-`"$ZMX_SESSION"` explicitly keeps all four calls uniform.
+## Standalone session automation
 
-**`wait` is task tracking only.** It waits for a command started with
-`amx run -d <name> <cmd>` to finish (verified: `run -d sleep 3` then `wait`
-returned after ~3 s with `exit_code=0`). It is **not** a pane-idle or
-agent-completion detector — it cannot tell you when an interactive foreground
-process (a shell at prompt, a running Claude session) is done; that use was
-evaluated and rejected in [ADR-0011](adr/0011-persistent-session-daemon-command-bridge.md).
-
-## `send` byte semantics
-
-`send` uses the dedicated automation `Send` message. The daemon queues these
-bytes without the interactive-input heuristic, changing leadership, or changing
-the authoritative terminal size. A lone Ctrl-C and terminal-shaped bytes are
-therefore eligible for forwarding. The bounded PTY queue can reject input when
-full; a successful CLI exit does not prove that a command ran.
-
-Text arguments are joined with single spaces. With no text arguments, `send`
-reads stdin and strips one trailing newline. It appends no carriage return.
-Include `\r` to submit a command:
-
-```sh
-printf 'git status\r' | env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" send "$ZMX_SESSION"
-```
-
-Confirm execution with an application receipt or `history`. Older installed
-backends may still use the interactive-input heuristic; rebuild the bundled
-backend when updating its pin.
-
-## Reading a pane
-
-```sh
-env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" history "$ZMX_SESSION" | tail -50  # plain text
-env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" history "$ZMX_SESSION" --vt        # with VT escapes
-env -u ZMX_SESSION_PREFIX "$AWESOMUX_AMX" history "$ZMX_SESSION" --html      # styled HTML dump
-```
-
-Plain output preserves `\r\n` line endings; pipe through `tr -d '\r'` if that
-matters to your consumer. `history` against a nonexistent name exits 1 with
-`error: session "<name>" does not exist` — and that is the **only** nonzero
-exit: a present-but-unresponsive daemon, and the internal 5 s response
-timeout, both exit 0 with **empty stdout** (`main.zig:2029-2050`). Since
-`history` is this doc's recommended verification channel for `send`, verify
-by content, not exit code.
+`amx send`, `history`, `run`, `tail`, `capture`, and the diagnostic `watch`
+continue to work on standalone sessions. Pass the standalone session name
+explicitly. `send` queues raw bytes and leaves size leadership alone. Pass a
+trailing carriage return to submit a command. Use `history` to check the
+actual output. `wait` tracks tasks started by `amx run -d`.
 
 ## From a second terminal
 
@@ -189,7 +145,7 @@ export ZMX_DIR_MODE=700          # every amx run mkdirs $ZMX_DIR, default 0750
                                  # tighten a dir your invocation created first
 AMX=/Applications/awesoMux.app/Contents/MacOS/amx   # wherever the .app lives
 "$AMX" list                      # one UUID-named session per live pane
-env -u ZMX_SESSION_PREFIX "$AMX" history <pane-session-uuid> | tail -50
+env -u ZMX_SESSION_PREFIX -u ZMX_SESSION "$AMX" attach --existing <pane-session-uuid>
 ```
 
 Empty `list` output means no daemons are running **or** the app has never run
@@ -200,12 +156,6 @@ Inside an awesoMux pane, `AWESOMUX_PROFILE` carries the exact active profile and
 `script/amx-reap.sh` uses it automatically. Outside a pane, use `--prod`,
 `--dev` for the primary dev profile, or
 `--profile development:<worktree-id>` for a linked worktree.
-
-Verified live: `ZMX_DIR="${TMPDIR}amx" amx list` from a shell listed every
-production pane daemon (UUID names, pids, `start_dir`), and `history <uuid>`
-read another pane's scrollback. Mind the profile pairing: a dev-profile `amx`
-invocation cannot see (or touch) the production app's daemons and vice versa —
-that isolation is the GC ownership boundary, not a bug.
 
 Note `$TMPDIR` ends with a slash on macOS and is per-user; both sides of the
 pairing must be the same user.
@@ -234,28 +184,22 @@ final list; an unavailable or malformed final list reports an unknown outcome.
 Attach-client summaries count successful TERM signals, not confirmed exits.
 Errors include failed reap dispatches and failed signals.
 
-Cleanup records do not restore a terminated process or its scrollback. If a
-session is still listed, the profile-scoped `history` command above can inspect
-its surviving scrollback. Retain relevant log records when reporting an
-unexpected session loss.
+Use native attach or the Session Manager to inspect a surviving session.
+Retain relevant log records when reporting an unexpected session loss.
 
 ## Trust boundary
 
-All panes of one user + app profile are a single security domain: the sockets
-in `$ZMX_DIR` carry no per-pane authorization, so any same-UID process —
-including a prompt-injected agent running in one pane — can `send` input to
-and read `history` from every other pane of that profile. Agents should treat
-sibling panes as untrusted input and must not exfiltrate scrollback from
-workloads they don't own. A remote-owned pane's session lives in the remote
-user's zmx domain instead, outside this local single-user domain entirely.
+Managed mode enforces the supported opt-in automation path for cooperative
+agents. The app owns agent grants and revokes live watches when access changes.
+The daemon blocks direct automation for its lifetime. Same-user processes
+can still access same-user files and use native attach, just as a person can.
 
-## Shadow paths
+## Session variants
 
 - **Local-shell fallback pane** — bridge disabled, or `amx` missing at spawn:
   the pane runs a plain login shell, `ZMX_SESSION` is unset, and there is no
   daemon to address. `AWESOMUX_AMX` may still be set (the binary can exist
-  while the bridge is off), so gate on `$ZMX_SESSION`, not on `$AWESOMUX_AMX`,
-  when deciding whether the *current pane* is automatable.
+  while the bridge is off). `$ZMX_SESSION` identifies a bridged pane.
 - **Reattached shells** — hold spawn-time snapshots of every `AWESOMUX_*`
   variable (see the staleness caveat above). `ZMX_SESSION` and `ZMX_DIR` remain
   valid because they describe the daemon, not the attach client.
@@ -268,9 +212,9 @@ user's zmx domain instead, outside this local single-user domain entirely.
   `ZMX_DIR` grows. Bare UUIDs (36 bytes) always fit awesoMux's dirs — keep
   custom socket dirs short.
 - **Remote-owned pane** (`PersistenceOwner.remoteZmx`) — a local amx carrier
-  supports `send`/`history` while persistence remains
-  remote. Direct-SSH fallback has no local socket. Neither path has the agent
-  status side channel or path-bar `amx cwd` polling.
+  keeps the SSH process alive while persistence remains remote. Direct-SSH
+  fallback has no local socket. Neither path has the agent status side channel
+  or Path Bar `amx cwd` polling.
 
 ## Focus or split a pane
 

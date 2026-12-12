@@ -18,7 +18,13 @@ final class GhosttyRuntime {
     let paneDragCoordinator = PaneDragCoordinator()
 
     /// Dismissible runtime chrome; never restore a notice from a prior app launch.
-    var restartedSessionNotices: [TerminalPane.ID: UUID] = [:]
+    struct SessionRestartNotice: Equatable {
+        enum Kind { case freshShell, unmanaged }
+        let kind: Kind
+        private let id = UUID()
+    }
+
+    var restartedSessionNotices: [TerminalPane.ID: SessionRestartNotice] = [:]
 
     func clearSessionRestartNotice(for paneID: TerminalPane.ID, afterLayout: Bool = false) {
         guard let noticeID = restartedSessionNotices[paneID] else { return }

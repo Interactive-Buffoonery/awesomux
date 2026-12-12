@@ -63,7 +63,7 @@ struct CommandBridgeEnactorTests {
             DispatchQueue.main.async { continuation.resume() }
         }
         #expect(!(candidate.runtime.restartedSessionNotices[pane.id] != nil))
-        candidate.runtime.restartedSessionNotices[pane.id] = UUID()
+        candidate.runtime.restartedSessionNotices[pane.id] = .init(kind: .freshShell)
         bridge.markError()
         #expect(!(candidate.runtime.restartedSessionNotices[pane.id] != nil))
     }
@@ -76,7 +76,7 @@ struct CommandBridgeEnactorTests {
         enactor.onFreshDaemonIncarnation()
         let noticeID = try #require(fixture.runtime.restartedSessionNotices[fixture.paneID])
         let siblingID = UUID()
-        let siblingNoticeID = UUID()
+        let siblingNoticeID = GhosttyRuntime.SessionRestartNotice(kind: .freshShell)
         fixture.runtime.restartedSessionNotices[siblingID] = siblingNoticeID
 
         fixture.view.observeBindingAction("paste_from_clipboard", accepted: false, hasContent: true)

@@ -138,11 +138,11 @@ or late status report, a missing session-end message, a stalled drain, or
 loss of access can close the connection before `end`. Discard an incomplete
 snapshot. To cancel, terminate the helper or close the socket.
 
-The current zmx pin supports typed Watch attachments without a daemon key.
-The app enforces its grants on this socket, including for Control watchers.
-Same-user processes can still use the existing direct zmx paths. The daemon
-watch key and direct automation restrictions in
-[ADR-0043](adr/0043-opt-in-agent-control.md) require the later zmx pin update.
+New daemons use managed mode. The app uses a private, persistent profile key
+for their typed Watch attachment and checks the daemon's identity before sending
+it. The app still applies its own grants to every watch. Retained older daemons
+keep their original mode until the shell exits and a fresh pane starts. See
+[working with amx sessions](amx-automation.md) for the transition and native attach.
 
 ## Credentials and grants
 

@@ -5990,6 +5990,9 @@
     "This saved copy may be out of date. Use Refresh below to fetch the latest remote file." : {
       "comment" : "Document banner for a remote snapshot restored without an automatic fetch"
     },
+    "This pane is still running an older session. When you’re ready, exit the shell and open a new pane to block direct amx automation." : {
+      "comment" : "Notice explaining how to replace an unmanaged command bridge session"
+    },
     "This saved pane started a fresh shell instead of reconnecting to its previous session." : {
       "comment" : "Nonblocking notice when an established pane starts a newly created persistent shell"
     },
@@ -6350,7 +6353,7 @@
     "Why this matters" : {
       "comment" : "Codex shared-server explanation disclosure."
     },
-    "With a remote session name, awesoMux won’t show agent activity in the sidebar, update the Path Bar’s working folder, support amx send or amx history, or warn before closing a pane with a command still running." : {
+    "With a remote session name, awesoMux won’t show agent activity in the sidebar, update the Path Bar’s working folder, or warn before closing a pane with a command still running." : {
       "comment" : "Disclosure listing features unavailable when the remote host owns the named session"
     },
     "Working" : {

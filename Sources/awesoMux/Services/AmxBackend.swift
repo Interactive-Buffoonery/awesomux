@@ -489,6 +489,7 @@ enum AmxBackend {
         guard let executableURL = bundledExecutableURL() else {
             return nil
         }
+        let watchKeyFile = mode == .existingOnly ? nil : AmxWatchKey.prepareFile()
         let inputs = Self.shellIntegrationInputs(from: ProcessInfo.processInfo.environment)
         return attachCommand(
             executablePath: executableURL.path,
@@ -497,7 +498,9 @@ enum AmxBackend {
             status: status,
             remote: remote,
             remoteSessionName: remoteSessionName,
-            mode: mode,
+            // If the key is unavailable, native reattach still works and may not create a daemon.
+            mode: watchKeyFile == nil ? .existingOnly : mode,
+            watchKeyFile: watchKeyFile,
             ghosttyResourcesDir: inputs.ghosttyResourcesDir,
             inheritedZDOTDIR: inputs.inheritedZDOTDIR,
             inheritedXDGDataDirs: inputs.inheritedXDGDataDirs,
@@ -523,6 +526,7 @@ enum AmxBackend {
             metadata: .init(
                 workspaceTitle: nil, paneTitle: nil, groupID: nil, groupName: nil,
                 groupRemote: nil, agentKind: nil)),
+        watchKeyFile: URL? = nil,
         ghosttyResourcesDir: String? = nil,
         inheritedZDOTDIR: String? = nil,
         inheritedXDGDataDirs: String? = nil,
@@ -559,6 +563,7 @@ enum AmxBackend {
                 .encodedLabelAssignments.sorted { $0.key < $1.key }
                 .map { "\($0.key)=\($0.value)" }.joined(separator: " ")
             tokens += ["--labels", shellQuote(labels)]
+            if let watchKeyFile { tokens += managedWatchKeyArguments(watchKeyFile) }
         case .existingOnly:
             tokens += ["--existing"]
         }
@@ -902,7 +907,9 @@ enum AmxBackend {
         remote: RemoteTarget,
         stateFilePath: String,
         helperPath: String,
-        browserHelperPath: String? = nil
+        browserHelperPath: String? = nil,
+        watchKeyFile: URL? = nil,
+        existingOnly: Bool = false
     ) -> String? {
         guard TerminalSessionID.isValid(sessionID.rawValue) else {
             return nil
@@ -921,11 +928,13 @@ enum AmxBackend {
                 shellQuote("AMX_STATUS_TOKEN=" + status.token),
             ]
         }
-        tokens += [
-            shellQuote(executablePath),
-            "attach",
-            shellQuote(sessionID.rawValue),
-        ]
+        tokens += [shellQuote(executablePath), "attach"]
+        if existingOnly {
+            tokens += ["--existing"]
+        } else if let watchKeyFile {
+            tokens += managedWatchKeyArguments(watchKeyFile)
+        }
+        tokens += [shellQuote(sessionID.rawValue)]
 
         let remoteShell = bridgeEnvironmentPrefixedRemoteCommand(
             stateFilePath: stateFilePath,
@@ -951,6 +960,7 @@ enum AmxBackend {
         guard let executableURL = bundledExecutableURL() else {
             return nil
         }
+        let watchKeyFile = AmxWatchKey.prepareFile()
         return bridgeAttachCommand(
             executablePath: executableURL.path,
             sessionID: sessionID,
@@ -959,8 +969,14 @@ enum AmxBackend {
             remote: remote,
             stateFilePath: stateFilePath,
             helperPath: helperPath,
-            browserHelperPath: browserHelperPath
+            browserHelperPath: browserHelperPath,
+            watchKeyFile: watchKeyFile,
+            existingOnly: watchKeyFile == nil
         )
+    }
+
+    private static func managedWatchKeyArguments(_ file: URL) -> [String] {
+        ["--managed-watch-key-file", shellQuote(file.path)]
     }
 
     /// Pure assembly of the ssh command for a pane whose persistence the REMOTE

@@ -1,6 +1,7 @@
 import AppKit
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
+import AwesoMuxLocalAPI
 import OSLog
 import UnicodeHygiene
 
@@ -718,6 +719,9 @@ final class CommandBridgeEnactor {
                     metadata: host.pane.executionPlan.remoteOwnedExecution == nil
                         ? AmxBackend.establishedSessionMetadata : .amxRemoteCarrier
                 )
+                if !created {
+                    checkRetainedDaemonMode(sessionID: sessionID, pid: daemonPid, createdAt: daemonCreatedAt)
+                }
                 if host.pane.executionPlan.remoteOwnedExecution != nil {
                     // A new carrier can rejoin an unchanged remote shell. Its
                     // creation proves neither a fresh shell nor successful SSH.
@@ -880,6 +884,22 @@ final class CommandBridgeEnactor {
         )
     }
 
+    private func checkRetainedDaemonMode(sessionID: TerminalSessionID, pid: Int, createdAt: Int) {
+        guard let pid = pid_t(exactly: pid), pid > 0, let statusChannel else { return }
+        let paneID = paneID
+        let socketPath = AmxBackend.sessionSocketDirectory() + "/" + sessionID.rawValue
+        Task { [weak self] in
+            let managed = await Task.detached(priority: .utility) {
+                try? LocalAmxConnection.managedMode(socketPath: socketPath, pid: pid, createdAt: createdAt)
+            }.value
+            guard managed == false, let self, self.statusChannel == statusChannel,
+                self.sessionID == sessionID, self.paneID == paneID, !self.errorLatched,
+                self.statusWatcher != nil
+            else { return }
+            self.runtime.restartedSessionNotices[paneID] = .init(kind: .unmanaged)
+        }
+    }
+
     /// Hook fired when an `attached` event reports a daemon incarnation distinct
     /// from the last one seen — i.e. the session was respawned, not reconnected.
     ///
@@ -893,7 +913,7 @@ final class CommandBridgeEnactor {
         }
         sessionStore.resetPaneAgentChromeToShell(sessionID: hostSessionID, paneID: paneID)
         guard presentRestartNotice else { return }
-        runtime.restartedSessionNotices[paneID] = UUID()
+        runtime.restartedSessionNotices[paneID] = .init(kind: .freshShell)
         let session = sessionStore.session(id: hostSessionID)
         announceSessionRespawnedFresh(
             session?.title ?? host.pane.title,
