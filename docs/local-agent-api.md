@@ -9,7 +9,11 @@ setup steps, and trust boundaries, see
 ## Helper
 
 Copy the setup command from the agent's entry. It uses the bundled helper,
-the exact profile, and the registered name.
+the exact profile, and the registered name. Use the absolute helper path from
+that command inside panes too. The app's `Contents/MacOS` directory is not
+added to a pane's `PATH`. In a local pane, `AWESOMUX_PROFILE` identifies the
+profile and `AWESOMUX_PANE_ID` identifies the pane. Pass `--profile` and the
+registered `--agent` name explicitly.
 
 ```sh
 "/path/to/awesoMux.app/Contents/MacOS/awesomux-agent" \
@@ -60,6 +64,26 @@ bracketed paste, a newline in pasted text arrives as Enter and can run a command
 These commands target local panes through Ghostty. Control can start a surface
 without selecting its pane or raising the window. Observe gets `unavailable`
 when a pane has no surface, and SSH panes return `unsupported_target`.
+
+## Focus or split a pane
+
+Give the registered agent **Control** and select the workspace it needs.
+Choose all workspaces only if it needs to act across workspaces. Copy the
+helper path and agent name from **Copy Setup Command**. In a local pane,
+set `cli` to that path and `agent` to that name, then use the current pane's
+ID to focus it or split beside it.
+
+```sh
+"$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" focus --pane "$AWESOMUX_PANE_ID"
+"$cli" --profile "$AWESOMUX_PROFILE" --agent "$agent" split --pane "$AWESOMUX_PANE_ID" --direction left --name 'Worker'
+```
+
+From outside a pane, use the profile from the setup command and get the target
+ID from `list`, which returns only panes in the agent's scope. You can also
+target a pinned title with `focus --name 'Worker'` or
+`split --name 'Worker' --direction down --new-name 'Reviewer'`.
+Split keeps the current selection. To select the new pane, call `focus --pane`
+with the `pane.paneID` from the split response.
 
 ## Watch terminal output
 

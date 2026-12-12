@@ -272,28 +272,7 @@ user's zmx domain instead, outside this local single-user domain entirely.
   remote. Direct-SSH fallback has no local socket. Neither path has the agent
   status side channel or path-bar `amx cwd` polling.
 
-## Select or split a pane by its UI UUID
+## Focus or split a pane
 
-The bundled `Contents/Resources/awesomux-pane` CLI changes the native layout
-through macOS Automation. From a local terminal, set `cli` to the bundled
-script’s full path and `profile` to `production`, `development`, or
-`development:<12 lowercase hex digits>`. For a linked worktree, source
-`script/runtime-profile.sh` and run `awesomux_checkout_profile "$PWD"` from
-the worktree root to get its profile. Use the stable UI UUID from the target
-pane’s `AWESOMUX_PANE_ID`. The first request can prompt for
-Automation permission for the calling application.
-
-```sh
-"$cli" --profile "$profile" select "$pane_id"
-"$cli" --profile "$profile" split "$pane_id" left --preserve-focus
-```
-
-A split accepts `left`, `right`, `up`, or `down` and places a sibling on that
-side of the addressed pane, even when another pane is active. By default the
-new pane becomes selected. With `--preserve-focus`, the active pane and selected
-workspace stay in place. Success exits 0 and prints a JSON object whose
-`paneID` is the selected or newly created UUID. Failure exits 1 and prints an
-`error` code. After `outcome_unknown`, inspect the layout before retrying
-because the app may have completed the split.
-Splitting a remote-owned zmx pane returns `unsupported_target` because its
-execution plan names an existing remote daemon.
+For layout changes, use the [opt-in agent helper](local-agent-api.md#focus-or-split-a-pane).
+It targets awesoMux pane IDs or pinned titles within the registered agent's workspace scope.

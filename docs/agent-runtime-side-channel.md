@@ -29,9 +29,9 @@ provenance rather than tracking the pane's current workspace. Scripts and
 plugins must use `AWESOMUX_PANE_ID` when they need a stable identity and must
 not use `AWESOMUX_SESSION_ID` to infer current workspace membership.
 
-There is no dynamic current-workspace lookup today. If a concrete consumer
-needs one, it should be an awesoMux-owned query keyed by pane ID; workspace
-layout is app state, not part of the `amx` session-management contract.
+To look up a pane's current workspace, use the [opt-in agent helper](local-agent-api.md#helper).
+Match `AWESOMUX_PANE_ID` against `paneID` in the scoped `list` response and
+read that entry's `workspaceID`.
 
 Payload fields:
 

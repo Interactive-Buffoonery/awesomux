@@ -34,10 +34,9 @@ making "off" mean off. It is not a sandbox.
 
 `awesomux-agent` is the only supported way for an agent to control awesoMux.
 It talks to the existing local API socket (0700 directory, 0600 socket,
-`getpeereid` same-user check). `amx` stays the low-level session tool and is
-not an agent surface. The `awesomux-pane` AppleEvent still exists after the
-layout commands land. The later PR that makes `awesomux-agent` the only
-front door removes it.
+`getpeereid` same-user check). `amx` stays the low-level session tool. The
+`focus` and `split` commands replace the `awesomux-pane` AppleEvent and
+bundled script.
 
 In-pane callers find their profile and pane from `AWESOMUX_PROFILE` and
 `AWESOMUX_PANE_ID`. Outside callers pass `--profile`.
