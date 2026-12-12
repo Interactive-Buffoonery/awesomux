@@ -40,16 +40,8 @@ enum BoundedCommandResult: Equatable, Sendable {
     }
 }
 
-/// Runs a Path Bar status lookup (`git status`, `gh pr view`, `gh run list`) for
-/// a repo/branch and returns stdout on success, or nil on any failure (tool
-/// missing, non-zero exit, timeout). Injected into the resolvers so tests never
-/// shell out.
-typealias StatusCommandRunner = @Sendable (_ repoRoot: String, _ branch: String) async -> Data?
-
-/// Runs a bounded external command and returns an explicit stdout result on a
-/// clean exit (status 0), or `.failed` on any failure (executable missing,
-/// non-zero exit, timeout, undrained pipe). Shared by the Path Bar's `gh` (PR)
-/// and `git` (status) lookups.
+/// Runs a command with bounded output and a deadline. The caller chooses
+/// whether a truncated prefix from a clean exit is usable.
 ///
 /// A launched `.app` bundle inherits launchd's minimal PATH, NOT the user's shell
 /// PATH, so the executable is resolved by absolute path up front. The call is

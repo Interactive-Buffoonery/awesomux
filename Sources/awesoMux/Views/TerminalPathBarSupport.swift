@@ -1,7 +1,14 @@
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import DesignSystem
+import Foundation
 import SwiftUI
+
+/// Runs a Path Bar status lookup (`git status`, `gh pr view`, `gh run list`) for
+/// a repo/branch and returns stdout on success, or nil on any failure (tool
+/// missing, non-zero exit, timeout). Injected into the resolvers so tests never
+/// shell out.
+typealias StatusCommandRunner = @Sendable (_ repoRoot: String, _ branch: String) async -> Data?
 
 /// Which path bar foldout is open. One optional drives every foldout so opening
 /// one closes another and SessionDetailView's click-elsewhere scrim can key
