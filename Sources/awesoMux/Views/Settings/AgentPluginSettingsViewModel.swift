@@ -24,7 +24,7 @@ struct AgentPluginUpdateChecks: ViewModifier {
 
     func body(content: Content) -> some View {
         let integrations = settings.isDiskConfigInvalid ? nil : settings.agentIntegrations.value
-        let fileCheck = FileCheck(integrations: integrations, revision: model.fileUpdateRevision)
+        let fileCheck = FileCheck(integrations: integrations, revision: model.manualFileUpdateRevision)
         content
             .onChange(of: integrations) { old, new in
                 for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
@@ -367,7 +367,8 @@ final class AgentPluginSettingsViewModel {
     }
 
     var fileUpdates: Set<AgentIntegrationInstallProvider> = []
-    var fileUpdateRevision = 0
+    var manualFileUpdateRevision = 0
+    private(set) var automaticFileUpdateRevisions: [AgentIntegrationInstallProvider: Int] = [:]
 
     func checkFileUpdate(
         provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool
@@ -388,7 +389,7 @@ final class AgentPluginSettingsViewModel {
         }
         if integrations.automaticallyUpdatePlugins, await service.updateIfAvailable(provider: provider, setup: setup) {
             fileUpdates.remove(provider)
-            fileUpdateRevision += 1
+            automaticFileUpdateRevisions[provider, default: 0] += 1
             return
         }
         guard !Task.isCancelled, stillCurrent() else { return }
