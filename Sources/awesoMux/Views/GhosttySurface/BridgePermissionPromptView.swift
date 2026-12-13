@@ -286,8 +286,7 @@ struct BridgePermissionPromptView: View {
             // Solid `needs`, not a translucent tint: over the near-white Latte
             // surface a 0.6-opacity pill washed out to ~3:1 against the white
             // `onLoud` digit — below the WCAG AA text floor. The solid fill is
-            // what every other status badge uses and what AwColorTests locks at
-            // 4.5:1.
+            // shared with the other status badges to meet the 4.5:1 floor.
             .background(Color.aw.status.needs, in: Capsule())
             // The count is already in the banner's primary label (which every
             // VoiceOver user hears); hiding the badge avoids speaking it twice

@@ -26,12 +26,12 @@ struct SettingsSidebarItem<Section: Hashable>: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 12, weight: .regular))
                     .frame(width: 16)
-                    .foregroundStyle(isActive ? accentColor : Color.aw.text3)
+                    .foregroundStyle(isActive ? accentColor : Color.aw.railText)
                     .accessibilityHidden(true)
 
                 Text(title)
                     .awFont(AwFont.UI.label)
-                    .foregroundStyle(isActive ? Color.aw.text : Color.aw.text2)
+                    .foregroundStyle(isActive ? Color.aw.text : Color.aw.railText)
                     .lineLimit(1)
 
                 Spacer(minLength: 0)

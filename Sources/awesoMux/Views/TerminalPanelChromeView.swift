@@ -370,7 +370,6 @@ private struct PopUpTerminalMinimizeButton: View {
     /// gradient), not the opaque `surface0` it was originally derived for.
     /// `status.needs` also clears the floor but its Latte `#ad4001` is
     /// orange-red — too near close's red to keep the pair distinguishable.
-    /// Locked by `AwColorTests`.
     static let highlightColor = Color.aw.tintBorder(.yellow)
 
     let action: () -> Void
