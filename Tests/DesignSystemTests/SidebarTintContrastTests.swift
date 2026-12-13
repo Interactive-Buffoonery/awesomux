@@ -33,6 +33,16 @@ struct SidebarTintContrastTests {
             expectContrast(text, hover, floor: 4.5, label: "hovered tile text", appearance: appearance)
             expectContrast(railText, sidebar, floor: 4.5, label: "rail text", appearance: appearance)
         }
+
+        for appearance in allAppearances {
+            let sidebar = try resolve(Color.aw.surface.sidebar, appearance: appearance)
+            let selectedRow = try composited(Color.aw.text, opacity: 0.04, over: Color.aw.surface.sidebar, appearance: appearance)
+            for accent in AwTintAccent.allCases {
+                let label = try resolve(Color.aw.sidebarTintText(accent), appearance: appearance)
+                expectContrast(label, sidebar, floor: 4.5, label: "\(accent) agent workgroup", appearance: appearance)
+                expectContrast(label, selectedRow, floor: 4.5, label: "\(accent) selected agent workgroup", appearance: appearance)
+            }
+        }
     }
 
     @Test("workspace borders clear the non-text floor")
