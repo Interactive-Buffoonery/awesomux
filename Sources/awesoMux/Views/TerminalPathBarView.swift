@@ -1229,11 +1229,7 @@ struct TerminalPathBarView: View {
             )
             let installedIDEs =
                 targetURL.map { _ in
-                    InstalledIDEDiscovery.installed(
-                        extraBundleIdentifiers: priority,
-                        resolveApplicationURL: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
-                        displayName: InstalledIDEDiscovery.bundleDisplayName
-                    )
+                    InstalledIDEDiscovery.installed(extraBundleIdentifiers: priority)
                 } ?? []
             return (targetURL, installedIDEs)
         }.value
