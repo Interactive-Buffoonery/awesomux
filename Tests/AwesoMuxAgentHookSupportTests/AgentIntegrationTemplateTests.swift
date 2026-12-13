@@ -170,6 +170,11 @@ struct AgentIntegrationTemplateTests {
         syncBuiltinESMExports()
         const template = await import(pathToFileURL(process.argv[2]))
         if (process.argv[3] === "pi") {
+            for (const [version, settled] of [[undefined, false], ["0.80.3", false], ["0.80.4+build.1", true], ["0.80.5-beta.2", true]]) {
+                const events = new Set()
+                template.registerPiStatus({ on: name => events.add(name) }, version)
+                assert.equal(events.has("agent_settled"), settled, version)
+            }
             const handlers = new Map()
             template.registerPiStatus({ on: (name, callback) => handlers.set(name, callback) }, "0.80.4")
             for (const callback of handlers.values()) {
@@ -182,10 +187,13 @@ struct AgentIntegrationTemplateTests {
                 [["error", "error"], false, "StopFailure"],
                 [["stop", "stop"], false, "Stop"],
                 [["error"], true, "Stop"],
+                [["error", null], false, "StopFailure"],
             ]) {
                 const before = emitted.length
                 for (const stopReason of attempts) {
-                    await handlers.get("agent_end")({ messages: [{ role: "assistant", stopReason }] }, ctx)
+                    const messages = stopReason ? [{ role: "assistant", stopReason }] : []
+                    if (attempts.includes(null)) messages.push({ role: "toolResult" })
+                    await handlers.get("agent_end")({ messages }, ctx)
                     assert.equal(emitted.length, before, "agent_end must wait for retries and follow-ups")
                 }
                 await handlers.get("agent_settled")({ aborted }, ctx)

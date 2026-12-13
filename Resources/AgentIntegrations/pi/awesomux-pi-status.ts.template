@@ -66,7 +66,9 @@ export default async function awesoMuxPiStatus(pi: ExtensionAPI): Promise<void> 
 }
 
 export function registerPiStatus(pi: ExtensionAPI, version?: string): void {
-    const [major, minor, patch] = (version ?? "").split(".").map(Number)
+    // Without a known SDK version, keep completion working on legacy hosts.
+    const parts = version?.match(/^v?(\d+)\.(\d+)\.(\d+)/)
+    const [major, minor, patch] = parts ? parts.slice(1).map(Number) : [0, 0, 0]
     const supportsSettled = major > 0 || (major === 0 && (minor > 80 || (minor === 80 && patch >= 4)))
 
     pi.on("session_start", async (_event, ctx) => {
@@ -93,8 +95,12 @@ export function registerPiStatus(pi: ExtensionAPI, version?: string): void {
             await emitAwesoMuxHook("Stop", ctx.sessionManager.getSessionId())
             return
         }
-        const last = event.messages?.at(-1)
-        failed = last?.role === "assistant" && last.stopReason === "error"
+        const last = Array.isArray(event.messages)
+            ? event.messages.findLast(message => message.role === "assistant")
+            : undefined
+        if (last?.role === "assistant") {
+            failed = last.stopReason === "error"
+        }
     })
 
     if (supportsSettled) {
