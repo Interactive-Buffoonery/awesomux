@@ -498,7 +498,7 @@ final class AgentPluginSettingsViewModel {
         if action == .update(verifiedOnly: true), outcome.status.hasUpdate {
             await readStatus(target: target, setup: setup, background: false)
             guard !Task.isCancelled, revision == revisions[provider] else { return nil }
-            if reports[target]?.canUpdateDirectly == true {
+            if reports[target]?.status.hasUpdate == true {
                 actionGuidance[target] = outcome.status.detail
             }
             return outcome
