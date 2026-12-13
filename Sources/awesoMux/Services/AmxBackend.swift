@@ -1782,6 +1782,58 @@ enum AmxBackend {
         }
     }
 
+    /// The daemon identity a caller approved before asking for a kill.
+    struct KillExpectation: Equatable, Sendable {
+        let pid: Int32
+        let createdEpoch: Int
+        let daemonPID: Int32?
+        let requireNoClients: Bool
+
+        var arguments: [String] {
+            var arguments = ["--expect-pid", String(pid), "--expect-created", String(createdEpoch)]
+            if let daemonPID { arguments += ["--expect-daemon-pid", String(daemonPID)] }
+            if requireNoClients { arguments.append("--expect-no-clients") }
+            return arguments
+        }
+    }
+
+    enum KillResult: Equatable, Sendable {
+        /// `amx` exited 0. As with `killSession(_:)`, not proof the shell exited.
+        case dispatched
+        /// The id now names a different daemon, or a client attached since approval.
+        case identityChanged
+        case failed
+    }
+
+    /// amx's exit status when a verified kill refuses a changed daemon.
+    private static let killIdentityChangedExitStatus: Int32 = 3
+
+    /// `amx kill <id> --force` with the approved identity: amx checks it and
+    /// sends the kill on one daemon connection, so a daemon that replaced or
+    /// changed since the caller's check is left running.
+    static func killSession(_ id: TerminalSessionID, expecting expectation: KillExpectation) async -> KillResult {
+        guard TerminalSessionID.isValid(id.rawValue),
+            let executableURL = bundledExecutableURL()
+        else { return .failed }
+        let runner = BoundedCommandRunner(
+            executableCandidates: [executableURL.path],
+            timeout: .seconds(2),
+            maxOutputBytes: 64 * 1024,
+            environment: bridgeProcessEnvironment()
+        )
+        switch await runner.runDetailed(
+            arguments: ["kill", id.rawValue, "--force"] + expectation.arguments,
+            inDirectory: FileManager.default.currentDirectoryPath
+        ) {
+        case .success, .outputTruncated:
+            return .dispatched
+        case .nonZeroExit(killIdentityChangedExitStatus):
+            return .identityChanged
+        default:
+            return .failed
+        }
+    }
+
     static var establishedSessionMetadata: TerminalBackendMetadata {
         TerminalBackendMetadata(rawValue: establishedMetadataRawValue)
     }
@@ -1815,6 +1867,14 @@ enum AmxBackend {
         return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }
+extension DaemonReapGuard.Target {
+    var killExpectation: AmxBackend.KillExpectation {
+        AmxBackend.KillExpectation(
+            pid: pid, createdEpoch: createdEpoch, daemonPID: daemonPID, requireNoClients: requiresNoClients
+        )
+    }
+}
+
 enum AmxAttachMode: Hashable, Sendable {
     case createOrAttach(metadata: DaemonRecoveryMetadata)
     case existingOnly

@@ -187,7 +187,18 @@ enum DaemonGarbageCollector {
                     log.notice(
                         "daemon GC: dispatching reap session=\(target.id.rawValue, privacy: .public) shell_pid=\(target.pid) created=\(target.createdEpoch) reason=unreachable idle unattached daemon"
                     )
-                    if !(await AmxBackend.killSession(target.id)) {
+                    let expectation = AmxBackend.KillExpectation(
+                        pid: target.pid, createdEpoch: target.createdEpoch, daemonPID: target.daemonPID,
+                        requireNoClients: true
+                    )
+                    switch await AmxBackend.killSession(target.id, expecting: expectation) {
+                    case .dispatched:
+                        break
+                    case .identityChanged:
+                        log.notice(
+                            "daemon GC: skipped session=\(target.id.rawValue, privacy: .public); daemon changed or reattached since check"
+                        )
+                    case .failed:
                         log.error("reap dispatch failed for \(target.id.rawValue, privacy: .public) pid=\(target.pid)")
                     }
                 }

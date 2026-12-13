@@ -245,7 +245,7 @@ final class SessionManagerModel {
         if let blocked = endBlockedMessage { return failEnd(row.id, blocked) }
         guard let inventory else { return failEnd(row.id, Self.uncheckedMessage) }
         let target = DaemonReapGuard.Target(
-            id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
+            id: row.id, pid: row.pid, daemonPID: row.daemonPID, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
         let current = inventory.first { $0.id == row.id }
         // A row kept for an unreadable line is unknown, not changed.
@@ -255,8 +255,12 @@ final class SessionManagerModel {
         guard rows.contains(where: row.matchesEndConfirmation),
             DaemonReapGuard.mayReap(target: target, current: current)
         else { return failEnd(row.id, changed) }
-        // `amx kill` exits 0 even when the kill failed, so judge by what remains.
-        _ = await AmxBackend.killSession(row.id)
+        // A replacement daemon under this id refuses the kill. Otherwise judge
+        // by what remains, not by the exit code.
+        if await AmxBackend.killSession(row.id, expecting: target.killExpectation) == .identityChanged {
+            _ = await refreshInventory()
+            return failEnd(row.id, changed)
+        }
         _ = await refreshInventory()
         if await AmxBackend.confirmSessionEnded(row.id, pids: pids, clock: endConfirmClock) { return true }
         let after = await refreshInventory()
