@@ -1,4 +1,5 @@
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct WorkspaceGroupCreateSheet: View {
@@ -18,12 +19,11 @@ struct WorkspaceGroupCreateSheet: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             Text("New Workspace Group")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             Text("Name")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField(
                 "Group name",
@@ -32,7 +32,7 @@ struct WorkspaceGroupCreateSheet: View {
                     set: { draftName = WorkspaceGroupNameDraft.clampedInput($0) }
                 )
             )
-                .textFieldStyle(.roundedBorder)
+            .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isNameFocused)
                 .accessibilityLabel("Workspace group name")
@@ -50,11 +50,13 @@ struct WorkspaceGroupCreateSheet: View {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
 
                 Button("Create") {
                     submit(nameDraft)
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(!nameDraft.canSubmit)
                 // Conditional hint on one stable button identity — an if/else
                 // over two button copies resets focus mid-edit.
@@ -64,9 +66,7 @@ struct WorkspaceGroupCreateSheet: View {
                 )
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 420)
         .accessibilityLabel("New Workspace Group")
         .onAppear {
             isNameFocused = true

@@ -1,6 +1,7 @@
 import AppKit
 import AwesoMuxConfig
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct SSHWorkspaceConnectionSubmission {
@@ -76,22 +77,21 @@ struct SSHWorkspaceConnectSheet: View {
         let validationMessage = fieldValidationMessage
         VStack(alignment: .leading, spacing: 16) {
             Text(sheetTitle)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
             Text("Destination")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
             TextField("my-server", text: $destination)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isFocused)
                 .accessibilityLabel("SSH destination")
                 .onSubmit { connect(execution) }
             Text("Remote session name (optional)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
             TextField(Self.sessionNamePlaceholder, text: $sessionName)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
                 .autocorrectionDisabled(true)
                 .accessibilityLabel("Remote session name")
                 .accessibilityHint(
@@ -107,8 +107,8 @@ struct SSHWorkspaceConnectSheet: View {
             // and it has to arrive before Connect, not after a failed attach.
             if declaresRemoteSession {
                 Text(remoteSessionExplanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
                     .fixedSize(horizontal: false, vertical: true)
                 Label(
                     String(
@@ -118,8 +118,8 @@ struct SSHWorkspaceConnectSheet: View {
                     ),
                     systemImage: "info.circle"
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
                 .fixedSize(horizontal: false, vertical: true)
             }
             // `preferenceErrorMessage` first: it reports the outcome of an
@@ -128,20 +128,20 @@ struct SSHWorkspaceConnectSheet: View {
             // never rendered — a refusal that was mute for everyone else.
             if let message = preferenceErrorMessage ?? validationMessage ?? settingsErrorMessage ?? submission.errorMessage {
                 Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
             }
             Text(explanation)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
                 .fixedSize(horizontal: false, vertical: true)
             if !backgroundSessionsEnabled, !declaresRemoteSession {
                 Label(
                     "Managed SSH requires background terminal sessions. awesoMux will turn them on when you connect.",
                     systemImage: "info.circle"
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
                 .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -151,10 +151,12 @@ struct SSHWorkspaceConnectSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)
                     .keyboardShortcut(.cancelAction)
+                    .awButtonStyle(.ghost)
                 Button(primaryButtonLabel) {
                     connect(execution)
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(execution == nil || submission.isConnecting)
                 .accessibilityHint(
                     validationMessage
@@ -166,9 +168,7 @@ struct SSHWorkspaceConnectSheet: View {
                 )
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 460)
         .accessibilityLabel(sheetTitle)
         .onAppear { isFocused = true }
     }

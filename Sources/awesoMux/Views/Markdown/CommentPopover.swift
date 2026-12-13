@@ -657,7 +657,7 @@ struct AnnotationNoteTextView: View {
 
             if text.isEmpty {
                 Text(placeholder)
-                    .font(.system(size: 13))
+                    .awFont(AwFont.UI.body)
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -710,6 +710,14 @@ private struct AnnotationNoteTextViewRepresentable: NSViewRepresentable {
     // control correctly grayed out during an in-flight save).
     @Environment(\.isEnabled) private var isEnabled
 
+    @Environment(\.awTextScale) private var textScale
+    @Environment(\.awUIFont) private var uiFont
+
+    private var editorFont: NSFont {
+        let size = AwFont.spec(AwFont.UI.body).baseSize * textScale
+        return uiFont.family.flatMap { NSFont(name: $0, size: size) } ?? .systemFont(ofSize: size)
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text, isFocused: $isFocused, onSave: onSave)
     }
@@ -729,7 +737,7 @@ private struct AnnotationNoteTextViewRepresentable: NSViewRepresentable {
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
-        textView.font = .systemFont(ofSize: 13)
+        textView.font = editorFont
         textView.backgroundColor = .clear
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 6, height: 5)
@@ -757,6 +765,7 @@ private struct AnnotationNoteTextViewRepresentable: NSViewRepresentable {
         context.coordinator.text = $text
         context.coordinator.isFocused = $isFocused
         context.coordinator.onSave = onSave
+        if textView.font != editorFont { textView.font = editorFont }
 
         if textView.string != text {
             textView.string = text

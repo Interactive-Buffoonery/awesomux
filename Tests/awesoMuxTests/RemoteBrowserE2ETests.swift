@@ -58,6 +58,12 @@ struct RemoteBrowserE2ETests {
             fileStore: ConfigFileStore(configURL: artifact.appending(path: "config.toml")),
             legacySnapshotProvider: { nil }
         )
+        // SwiftUI creates its accessibility tree on demand, as in the agent disclosure fixture.
+        let app = NSApplication.shared
+        let enhancedUI = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+        let wasEnhanced = app.accessibilityAttributeValue(enhancedUI) as? Bool ?? false
+        app.accessibilitySetValue(true, forAttribute: enhancedUI)
+        defer { app.accessibilitySetValue(wasEnhanced, forAttribute: enhancedUI) }
         let window = NSWindow(
             contentRect: NSRect(x: 80, y: 80, width: 720, height: 460),
             styleMask: [.titled, .closable], backing: .buffered, defer: false
@@ -66,10 +72,13 @@ struct RemoteBrowserE2ETests {
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
 
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
         let coordinator = RemoteBrowserCoordinator(
             token: fixture.token,
             session: fixture.session,
             settings: settings,
+            pasteboard: pasteboard,
             destination: { fixture.destination },
             window: { window },
             isConnected: { generation in await sink.isActive(generation) },
@@ -153,7 +162,7 @@ struct RemoteBrowserE2ETests {
                 && copied.stderr.contains("browser open copied")
                 && copied.stderr.contains(copyURL)
         )
-        try #require(NSPasteboard.general.string(forType: .string) == copyURL)
+        try #require(pasteboard.string(forType: .string) == copyURL)
         try await requireSheetDismissal(copySheet, on: window)
         record("PASS Copy Link copies the exact URL and returns copied")
 
@@ -213,16 +222,16 @@ struct RemoteBrowserE2ETests {
         record("PASS a fresh tunnel reconnect serves a new browser request")
 
         let cancelledCopyURL = "https://example.invalid/cancelled-during-connection-check"
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("browser-e2e-cancellation-sentinel", forType: .string)
+        pasteboard.clearContents()
+        pasteboard.setString("browser-e2e-cancellation-sentinel", forType: .string)
         let cancelledCopy = fixture.runBrowserTask(url: cancelledCopyURL, timeout: 2)
         let cancelledCopySheet = try await requireSheet(on: window)
         sink.cancelAfterNextConnectionCheck = true
         try clickButton("Copy Link", in: cancelledCopySheet)
         _ = try await cancelledCopy.value
         try await requireSheetDismissal(cancelledCopySheet, on: window)
-        try #require(NSPasteboard.general.string(forType: .string) == "browser-e2e-cancellation-sentinel")
-        record("Clipboard after cancellation: \(NSPasteboard.general.string(forType: .string) ?? "empty")")
+        try #require(pasteboard.string(forType: .string) == "browser-e2e-cancellation-sentinel")
+        record("Clipboard after cancellation: \(pasteboard.string(forType: .string) ?? "empty")")
 
         let skewed = Task.detached {
             let clock = ContinuousClock()
@@ -245,7 +254,7 @@ struct RemoteBrowserE2ETests {
             }
         }
         let skewedPromptAppeared = await waitUntilEventually(deadline: .seconds(18)) {
-            window.attachedSheet != nil
+            self.findButton("Cancel", in: window.attachedSheet) != nil
         }
         try #require(skewedPromptAppeared)
         if let skewedSheet = window.attachedSheet {
@@ -303,6 +312,13 @@ struct RemoteBrowserE2ETests {
             Issue.record("browser prompt did not appear")
             throw BrowserE2EError.promptMissing
         }
+        // The sheet attaches before SwiftUI lays out its accessibility elements.
+        let ready = await waitUntilEventually(deadline: .seconds(3)) {
+            sheet.contentView?.layoutSubtreeIfNeeded()
+            sheet.contentView?.displayIfNeeded()
+            return self.findButton("Cancel", in: sheet) != nil
+        }
+        try #require(ready, "Browser prompt did not expose its controls")
         return sheet
     }
 
@@ -319,28 +335,40 @@ struct RemoteBrowserE2ETests {
 
     @MainActor
     private func clickButton(_ title: String, in sheet: NSWindow) throws {
-        let button = try #require(findButton(in: sheet.contentView, matching: { $0.title == title }))
-        button.performClick(nil)
+        let button = try #require(findButton(title, in: sheet))
+        let pressed = (button as AnyObject).accessibilityPerformPress?()
+        try #require(pressed == true)
     }
 
     @MainActor
     private func assertPromptButtonsAreInsideSheet(in sheet: NSWindow) throws {
-        let content = try #require(sheet.contentView)
         for title in ["Cancel", "Open Link", "Copy Link"] {
-            let button = try #require(findButton(in: content, matching: { $0.title == title }))
-            let frame = button.convert(button.bounds, to: content)
-            try #require(!button.isHidden && button.alphaValue > 0 && content.bounds.contains(frame))
+            let button = try #require(findButton(title, in: sheet))
+            let frame = try #require(attribute(button, "accessibilityFrame") as? NSValue).rectValue
+            let enabled = attribute(button, "isAccessibilityEnabled") as? Bool
+            try #require(enabled == true && !frame.isEmpty && sheet.frame.contains(frame))
         }
     }
 
     @MainActor
-    private func findButton(in view: NSView?, matching predicate: (NSButton) -> Bool) -> NSButton? {
-        guard let view else { return nil }
-        if let button = view as? NSButton, predicate(button) { return button }
-        for child in view.subviews {
-            if let match = findButton(in: child, matching: predicate) { return match }
+    private func findButton(_ title: String, in element: Any?) -> NSObject? {
+        guard let node = element as? NSObject else { return nil }
+        if attribute(node, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+            attribute(node, "accessibilityLabel") as? String == title || attribute(node, "accessibilityTitle") as? String == title
+        {
+            return node
+        }
+        for child in attribute(node, "accessibilityChildren") as? [Any] ?? [] {
+            if let match = findButton(title, in: child) { return match }
         }
         return nil
+    }
+
+    // SwiftUI nodes implement the selectors without declaring NSAccessibilityProtocol conformance.
+    @MainActor
+    private func attribute(_ node: NSObject, _ key: String) -> Any? {
+        guard node.responds(to: NSSelectorFromString(key)) else { return nil }
+        return node.value(forKey: key)
     }
 
     @MainActor

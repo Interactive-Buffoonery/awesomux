@@ -511,6 +511,7 @@ extension GhosttyRuntime {
             rootView: ConsentScrollView(maximumHeight: 280) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(body)
+                        .awFont(AwFont.UI.body)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                     if let pair = hostComparison {
@@ -523,7 +524,7 @@ extension GhosttyRuntime {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(width: 400, height: 280, alignment: .top)
-            .awUIFont(AwUIFontRuntime.current)
+            .dialogAppearance()
         )
         accessoryView.setFrameSize(NSSize(width: 400, height: 280))
 

@@ -113,6 +113,7 @@ extension NSAlert {
             else {
                 return event
             }
+            guard !event.isARepeat else { return nil }
             acceptButton.performClick(nil)
             return nil
         }

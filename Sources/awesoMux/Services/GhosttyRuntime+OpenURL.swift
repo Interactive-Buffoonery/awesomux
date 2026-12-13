@@ -113,18 +113,14 @@ extension GhosttyRuntime {
         remoteMarkdownRoutingFailurePresenter = {
             presentRemoteMarkdownRoutingFailure(from: $0)
         }
-        isRemoteMarkdownRoutingFailurePresented = false
     }
 
     /// Presented when a remote Markdown *fetch* produced nothing to show — in
     /// practice a failed local cache/failure-page write, not a rejected path.
     /// Kept separate from `remoteMarkdownRoutingFailurePresenter` so the
     /// boundary-violation copy is never shown for an ordinary save failure, and
-    /// presented as a sheet on the key window so it does not block the run loop
+    /// presented in the initiating window so it does not block the run loop
     /// while the send bar's busy latch is still held.
-    @MainActor
-    private(set) static var isRemoteMarkdownFetchFailurePresented = false
-
     @MainActor
     static var remoteMarkdownFetchFailurePresenter: @MainActor (NSView?) -> Void = {
         presentRemoteMarkdownFetchFailure(from: $0)
@@ -135,7 +131,6 @@ extension GhosttyRuntime {
         remoteMarkdownFetchFailurePresenter = {
             presentRemoteMarkdownFetchFailure(from: $0)
         }
-        isRemoteMarkdownFetchFailurePresented = false
     }
 
     @MainActor
@@ -148,7 +143,6 @@ extension GhosttyRuntime {
         terminalLinkOpenFailurePresenter = {
             presentTerminalLinkOpenFailure(from: $0)
         }
-        isTerminalLinkOpenFailurePresented = false
     }
 
     @MainActor
@@ -273,8 +267,8 @@ extension GhosttyRuntime {
     ///
     /// Modal follows INT-22's button-order + reentry-guard conventions:
     /// Cancel is the default (Return) and Esc also cancels — both wired
-    /// by `AwModal`; the destructive "Open" is styled red and has no
-    /// keyboard shortcut; concurrent requests are dropped while a
+    /// by the native warning. Command-Return explicitly opens the URL.
+    /// Concurrent requests are dropped while a
     /// confirm is already on screen.
     @MainActor
     static func openURL(_ url: URL) {
@@ -446,36 +440,17 @@ extension GhosttyRuntime {
         )
     }
 
-    /// Reentry guard mirroring `isURLConfirmAlertPresented`: the recent-link
-    /// palette, OSC 8 clicks, and a stale-tab click-through can all reach
-    /// this presenter in quick succession (e.g. working through a recent-
-    /// links list after a remote host got redeployed), which would
-    /// otherwise stack multiple `NSAlert`s.
-    @MainActor
-    private(set) static var isRemoteMarkdownRoutingFailurePresented = false
-
     @MainActor
     private static func presentRemoteMarkdownRoutingFailure(from view: NSView?) {
-        guard !isRemoteMarkdownRoutingFailurePresented else { return }
-        isRemoteMarkdownRoutingFailurePresented = true
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Cannot Open Remote Markdown",
             comment: "Title for a remote Markdown path that cannot be resolved safely"
-        )
-        alert.informativeText = String(
+            ),
+            String(
             localized: "awesoMux could not establish a trusted remote path for this link.",
             comment: "Explanation for rejecting an unsafe or unresolved remote Markdown path"
-        )
-        if let window = view?.window {
-            alert.beginSheetModal(for: window) { _ in
-                isRemoteMarkdownRoutingFailurePresented = false
-            }
-        } else {
-            defer { isRemoteMarkdownRoutingFailurePresented = false }
-            alert.runModal()
-        }
+            ), in: view?.window)
     }
 
     /// A fetch that returns nothing to show is a local write failure — the
@@ -483,55 +458,30 @@ extension GhosttyRuntime {
     /// trust. Prefer the key window so the alert sheets rather than blocking.
     @MainActor
     private static func presentRemoteMarkdownFetchFailure(from view: NSView?) {
-        guard !isRemoteMarkdownFetchFailurePresented else { return }
-        isRemoteMarkdownFetchFailurePresented = true
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Couldn’t Open Remote Markdown",
             comment: "Title when a remote Markdown fetch completed but nothing could be saved to show"
-        )
-        alert.informativeText = String(
+            ),
+            String(
             localized:
                 "awesoMux fetched the file but could not save it locally. Check available disk space and permissions, then try again.",
             comment: "Explanation for a remote Markdown cache write failure"
-        )
-        if let window = view?.window ?? NSApp.keyWindow {
-            alert.beginSheetModal(for: window) { _ in
-                isRemoteMarkdownFetchFailurePresented = false
-            }
-        } else {
-            defer { isRemoteMarkdownFetchFailurePresented = false }
-            alert.runModal()
-        }
+            ), in: view?.window)
     }
 
     @MainActor
-    private(set) static var isTerminalLinkOpenFailurePresented = false
-
-    @MainActor
     private static func presentTerminalLinkOpenFailure(from view: NSView?) {
-        guard !isTerminalLinkOpenFailurePresented else { return }
-        isTerminalLinkOpenFailurePresented = true
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
+        AppDialog.notice(
+            String(
             localized: "Cannot Open This Terminal Link",
             comment: "Title for a terminal link that awesoMux rejected or could not resolve"
-        )
-        alert.informativeText = String(
+            ),
+            String(
             localized:
                 "From terminal output, awesoMux opens safe web and email links plus existing Markdown files. Other local files and unsafe links stay blocked.",
             comment: "Explanation of the terminal link-opening security boundary"
-        )
-        if let window = view?.window {
-            alert.beginSheetModal(for: window) { _ in
-                isTerminalLinkOpenFailurePresented = false
-            }
-        } else {
-            defer { isTerminalLinkOpenFailurePresented = false }
-            alert.runModal()
-        }
+            ), in: view?.window)
     }
 }
 
