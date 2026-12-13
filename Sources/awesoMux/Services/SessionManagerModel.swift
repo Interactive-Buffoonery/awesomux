@@ -45,16 +45,20 @@ final class SessionManagerModel {
     @ObservationIgnored private let policy: DaemonPolicyStore
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private let pollIntervalNanos: UInt64
+    @ObservationIgnored private let endConfirmClock: any Clock<Duration>
     /// Posts a spoken string to VoiceOver — injected so it's testable / panel-scoped.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
 
     init(store: SessionStore, settings: AppSettingsStore,
          policy: DaemonPolicyStore = DaemonPolicyStore(),
-         pollIntervalNanos: UInt64 = 4_000_000_000) {
+        pollIntervalNanos: UInt64 = 4_000_000_000,
+        endConfirmClock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.store = store
         self.settings = settings
         self.policy = policy
         self.pollIntervalNanos = pollIntervalNanos
+        self.endConfirmClock = endConfirmClock
     }
 
     func startPolling() {
@@ -248,7 +252,7 @@ final class SessionManagerModel {
         for _ in 0..<30 where !Task.isCancelled {
             let alive = [row.pid, row.daemonPID].contains { $0.map { kill($0, 0) == 0 } ?? false }
             if AmxBackend.sessionSocketIsMissing(row.id), !alive { return true }
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await endConfirmClock.sleep(for: .milliseconds(50))
         }
         if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
