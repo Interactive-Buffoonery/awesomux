@@ -5127,6 +5127,12 @@
     "Session Manager" : {
       "comment" : "Session Manager panel title bar."
     },
+    "Session Manager. %arg Navigate to a session for available actions. Press Escape to dismiss." : {
+      "comment" : "VoiceOver introduction with a refresh warning while End Session is unavailable."
+    },
+    "Session Manager. %arg Press Escape to dismiss." : {
+      "comment" : "VoiceOver introduction with a refresh warning when no sessions are available."
+    },
     "Session Manager. Background sessions grouped by lifecycle. Navigate to a session and activate Open, Restore, Recover, Pin, or End Session. Press Escape to dismiss." : {
       "comment" : "VoiceOver introduction to the Session Manager and its available actions"
     },

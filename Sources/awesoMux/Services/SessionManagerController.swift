@@ -75,12 +75,27 @@ final class SessionManagerController {
         presentPanel(panel)
         isVisible = true
         model.startPolling()
-        let introduction = String(
+        postAnnouncement(introduction(for: model), priority: .high)
+    }
+
+    private func introduction(for model: SessionManagerModel) -> String {
+        if let warning = model.refreshFailureMessage {
+            if model.rows.isEmpty {
+                return String(
+                    localized: "Session Manager. \(warning) Press Escape to dismiss.",
+                    comment: "VoiceOver introduction with a refresh warning when no sessions are available."
+                )
+            }
+            return String(
+                localized: "Session Manager. \(warning) Navigate to a session for available actions. Press Escape to dismiss.",
+                comment: "VoiceOver introduction with a refresh warning while End Session is unavailable."
+            )
+        }
+        return String(
             localized:
                 "Session Manager. Background sessions grouped by lifecycle. Navigate to a session and activate Open, Restore, Recover, Pin, or End Session. Press Escape to dismiss.",
             comment: "VoiceOver introduction to the Session Manager and its available actions"
         )
-        postAnnouncement(model.refreshFailureMessage ?? introduction, priority: .high)
     }
 
     func dismiss() {
