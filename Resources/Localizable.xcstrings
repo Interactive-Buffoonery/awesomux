@@ -257,6 +257,9 @@
         }
       }
     },
+    "%arg old" : {
+      "comment" : "Minimum age for session cleanup, such as 7d old."
+    },
     "%arg output exceeded the %arg-byte safety limit; reduce the CLI output before retrying" : {
       "comment" : "Command output safety limit exceeded",
       "localizations" : {
@@ -603,6 +606,9 @@
     "A session may stop when its terminal closes." : {
       "comment" : "Codex --no-daemon tradeoff."
     },
+    "A session must be at least this old and idle at launch to be cleaned up." : {
+
+    },
     "About" : {
       "comment" : "Advanced settings title."
     },
@@ -704,6 +710,9 @@
     },
     "After Refresh, sampled every 30 seconds while this pane is visible." : {
       "comment" : "Diagnostics settings section subtitle"
+    },
+    "Age is measured from when the session started. It must also be idle at launch." : {
+      "comment" : "Terminal settings hint."
     },
     "Agent" : {
       "comment" : "Diagnostics process type\nGeneric display name for an unsupported AI coding agent\nGeneric name for a non-integrated coding agent in an accessibility label."
@@ -972,6 +981,9 @@
     "Associated terminal" : {
       "comment" : "Composer label for the terminal where the user can manually paste the copied prompt"
     },
+    "At launch, remove idle, disconnected sessions outside your workspaces and reopen history. Pinned sessions are kept." : {
+      "comment" : "Terminal settings hint."
+    },
     "Auto-clean up at launch" : {
       "comment" : "Terminal settings label."
     },
@@ -983,6 +995,9 @@
     },
     "Auto-cleanup is off." : {
       "comment" : "Session Manager footer accessibility summary when auto-cleanup is disabled"
+    },
+    "Auto-cleanup is paused." : {
+      "comment" : "Session Manager footer when auto-cleanup is unavailable."
     },
     "BSD Notice" : {
       "comment" : "Button opening a BSD license notice"
@@ -1357,6 +1372,9 @@
     },
     "Clean up" : {
 
+    },
+    "Clean up idle sessions at least %arg old." : {
+      "comment" : "Session Manager accessibility summary for a custom age, such as 2 hours."
     },
     "Clear" : {
       "comment" : "Clear the active pane remote file context"
@@ -1916,11 +1934,29 @@
     "Couldn’t load local branches." : {
       "comment" : "Branch loading failure in worktree create form."
     },
+    "Couldn’t read session pins. Check daemon-pins.json in Application Support." : {
+      "comment" : "Session Manager warning when saved pins cannot be read."
+    },
+    "Couldn’t refresh sessions. End Session is paused until the next successful check." : {
+      "comment" : "Session Manager shows the previous list until it can check sessions again."
+    },
+    "Couldn’t refresh sessions. End Session was canceled. Try again after the next successful check." : {
+      "comment" : "A failed refresh invalidated an open End Session confirmation."
+    },
+    "Couldn’t refresh sessions. awesoMux will try again automatically." : {
+      "comment" : "Session Manager could not get a list and has no previous sessions to display."
+    },
     "Couldn’t refresh worktrees. Check Git and try again." : {
       "comment" : "Worktree Manager open error when repository identity validation fails.\nWorktree Manager refresh error when the Git command fails."
     },
+    "Couldn’t save settings. Your previous settings are still in effect." : {
+      "comment" : "Settings warning after a write failure."
+    },
     "Couldn’t save the managed SSH setting." : {
       "comment" : "Error shown when awesoMux cannot save a managed SSH offer preference"
+    },
+    "Couldn’t save the pin change. Try again." : {
+      "comment" : "Session Manager error when a pin or unpin could not be saved."
     },
     "Couldn’t save the remote helper setting." : {
       "comment" : "Remote helper preference save error"
@@ -2795,12 +2831,6 @@
     "Idle & Waiting" : {
       "comment" : "Inactive agents without confirmed completion"
     },
-    "Idle threshold" : {
-      "comment" : "Terminal settings label."
-    },
-    "Idle threshold in days" : {
-
-    },
     "Image decoding — MIT or public domain" : {
       "comment" : "About credit for the stb_image library and its license choices"
     },
@@ -2913,6 +2943,9 @@
     },
     "Invalid Preset Name" : {
       "comment" : "Alert title for a rejected layout preset name."
+    },
+    "Invalid age" : {
+      "comment" : "Invalid session cleanup age in the configuration file."
     },
     "Issues" : {
       "comment" : "Diagnostics severity filter"
@@ -3175,6 +3208,9 @@
     },
     "Minimized Terminal Companion" : {
       "comment" : "Accessibility label for the minimized Terminal Companion corner tab window.\nAppKit window title for the minimized Terminal Companion corner tab."
+    },
+    "Minimum session age" : {
+      "comment" : "Terminal settings label."
     },
     "Mission Control" : {
 
@@ -4564,9 +4600,6 @@
     "Removed helper choice for %arg" : {
       "comment" : "Announces successful removal of a remembered SSH helper choice; argument is the SSH destination"
     },
-    "Removes background sessions that have been idle longer than the threshold. Runs once each time awesoMux launches." : {
-      "comment" : "Terminal settings hint."
-    },
     "Removes this folder from the list without changing it" : {
       "comment" : "Accessibility hint for forgetting an additional agent config folder."
     },
@@ -5094,6 +5127,12 @@
     "Session Manager" : {
       "comment" : "Session Manager panel title bar."
     },
+    "Session Manager. %arg Navigate to a session for available actions. Press Escape to dismiss." : {
+      "comment" : "VoiceOver introduction with a refresh warning while End Session is unavailable."
+    },
+    "Session Manager. %arg Press Escape to dismiss." : {
+      "comment" : "VoiceOver introduction with a refresh warning when no sessions are available."
+    },
     "Session Manager. Background sessions grouped by lifecycle. Navigate to a session and activate Open, Restore, Recover, Pin, or End Session. Press Escape to dismiss." : {
       "comment" : "VoiceOver introduction to the Session Manager and its available actions"
     },
@@ -5131,12 +5170,6 @@
     },
     "Sessions can only be resumed in a local terminal" : {
       "comment" : "Unavailable reason for resuming a session into a terminal that runs over SSH"
-    },
-    "Sessions idle for at least this long are eligible for removal on next launch. Only applies when auto-clean up is on." : {
-      "comment" : "Terminal settings hint."
-    },
-    "Sessions idle longer than this threshold are cleaned up at launch." : {
-
     },
     "Set Context" : {
       "comment" : "Save the fixed file-read context without connecting"
@@ -5554,7 +5587,7 @@
     "Terminal session unavailable" : {
       "comment" : "Placeholder title in the Terminal Companion when no session exists."
     },
-    "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions. Optionally clean up ones that have been idle too long." : {
+    "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions." : {
       "comment" : "Terminal settings subtitle."
     },
     "Terminal theme" : {
@@ -5633,7 +5666,7 @@
       "comment" : "VoiceOver announcement when a command palette action is rejected because its captured target or availability changed."
     },
     "The config file on disk is invalid. Changes made here won't be saved until it's fixed." : {
-
+      "comment" : "Settings warning when the config file cannot be loaded."
     },
     "The current directory cannot be used to launch an agent setup. Choose an accessible directory owned by your user." : {
       "comment" : "Agent setup launch rejected by the shared startup directory safety check"
@@ -5824,6 +5857,9 @@
     },
     "The selection is stale. Copy your draft and select the text again." : {
       "comment" : "Annotation save recovery message for a stale selection"
+    },
+    "The session changed. End Session was canceled." : {
+      "comment" : "Session Manager announcement when an open confirmation is no longer valid."
     },
     "The sessions awesoMux runs for it will be terminated." : {
       "comment" : "Clear-workspace confirmation line covering the panes whose sessions a local daemon owns."
@@ -6792,6 +6828,9 @@
     "notifications muted" : {
       "comment" : "Accessibility label fragment for a sidebar workspace whose macOS notifications are muted."
     },
+    "off" : {
+      "comment" : "Session Manager footer when auto-cleanup is disabled."
+    },
     "omitted" : {
       "comment" : "Heading marking one agent transcript record that was too large to display"
     },
@@ -6806,6 +6845,9 @@
     },
     "pastes this session's resume command into the terminal without running it" : {
       "comment" : "Accessibility/tooltip phrase describing what the transcript resume button does"
+    },
+    "paused" : {
+      "comment" : "Session Manager footer when auto-cleanup is temporarily unavailable."
     },
     "permission needed" : {
 

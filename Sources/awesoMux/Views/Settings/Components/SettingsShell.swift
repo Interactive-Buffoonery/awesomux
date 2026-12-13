@@ -14,10 +14,11 @@ import SwiftUI
 /// The shell renders its title bar inside the full-size SwiftUI content view,
 /// matching the main window's chrome geometry while `WindowChromeConfigurator`
 /// keeps the native title bar transparent and stable across focus changes.
-struct SettingsShell<Selection: Hashable, Sidebar: View, Detail: View>: View {
+struct SettingsShell<Selection: Hashable, Sidebar: View, Banner: View, Detail: View>: View {
     @Environment(AppSettingsStore.self) private var appSettingsStore
     @Binding var selection: Selection
     @ViewBuilder var sidebar: () -> Sidebar
+    @ViewBuilder var banner: () -> Banner
     @ViewBuilder var detail: () -> Detail
 
     var body: some View {
@@ -28,7 +29,10 @@ struct SettingsShell<Selection: Hashable, Sidebar: View, Detail: View>: View {
                 sidebarColumn
                 Divider()
                     .overlay(Color.aw.border)
-                detailColumn
+                VStack(alignment: .leading, spacing: 0) {
+                    banner()
+                    detailColumn
+                }
             }
         }
         .background(Color.aw.surface.window)

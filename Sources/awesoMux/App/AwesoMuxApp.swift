@@ -856,18 +856,16 @@ package struct AwesoMuxApp: App {
                     // caller to apply it to.
                     appDelegate.requestNotificationAuthorizationIfNeeded(
                         notificationPrimeInputs(isLaunchEvaluation: true))
-                let terminalSettings = appSettingsStore.terminal.value
-                DaemonGarbageCollector.sweepIfEnabled(
-                    store: sessionStore,
-                    terminalSettings: terminalSettings,
-                    isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
-                    hasUnresolvedRecoveryWarning: recoveryWarning != nil,
-                    pinned: DaemonPolicyStore().pinnedIDs
-                )
-                if recoveryWarning?.preventsInitialSave != true {
-                    saveSessionIfRestoreEnabled()
-                }
-                presentRecoveryWarningIfNeeded()
+                    DaemonGarbageCollector.sweepIfEnabled(
+                        store: sessionStore,
+                        terminalSettings: appSettingsStore.terminal.value,
+                        isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
+                        hasUnresolvedRecoveryWarning: recoveryWarning != nil
+                    )
+                    if recoveryWarning?.preventsInitialSave != true {
+                        saveSessionIfRestoreEnabled()
+                    }
+                    presentRecoveryWarningIfNeeded()
 
                     // Evaluated once, from this launch's snapshot. Closing the last
                     // group later returns the tree to `.firstLaunch`; that must not
@@ -937,6 +935,9 @@ package struct AwesoMuxApp: App {
                 guard !isVisible else { return }
                 Task { await refreshWorktreeRepositoryContext() }
             }
+                .onChange(of: recoveryWarning != nil, initial: true) { _, hasWarning in
+                    sessionManagerModel.hasRecoveryWarning = hasWarning
+                }
             // Pins live outside the group array, so the groups onChange above
             // never fires for a pin/unpin — persist them on their own signal.
             .onChange(of: sessionStore.pinnedSessionIDs) { _, _ in
@@ -3510,9 +3511,9 @@ package struct AwesoMuxApp: App {
     private func restartActiveShell() {
         guard let actionSession = selectedWorkspaceActionSession() else { return }
         ghosttyRuntime.refreshTerminalQuitConfirmationRisks(in: sessionStore)
-        guard let refreshed = sessionStore.session(id: actionSession.id) else { return }
+        guard let refreshed = sessionStore.session(id: actionSession.id), let target = refreshed.activePane else { return }
         let now = Date()
-        let riskReason = refreshed.activePane.flatMap { $0.closeRiskReason(at: now) }
+        let riskReason = target.closeRiskReason(at: now)
 
         switch confirmDestructivePaneActionIfNeeded(
             .restartShell,
@@ -3528,6 +3529,15 @@ package struct AwesoMuxApp: App {
             return
         case .proceed:
             break
+        }
+        // The modal alert runs a nested event loop. An exit can select a
+        // surviving split or replace the shell in the same pane.
+        guard let selected = sessionStore.selectedSession, selected.id == refreshed.id,
+            let current = selected.activePane, current.id == target.id,
+            current.terminalSessionID == target.terminalSessionID
+        else {
+            announcePaneActionCancelled(.restartShell)
+            return
         }
         GhosttySurfaceNSView.recycleAndAnnounce(
             sessionID: refreshed.id,

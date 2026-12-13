@@ -169,12 +169,11 @@ public enum DaemonStateResolver {
         if inputs.restorable.contains(daemon.id) { return .detachedRestorable }
         // Not reachable from our state. Attached by another client → never reap.
         if daemon.clients > 0 { return .inUseElsewhere }
-        // Orphan (clients == 0, unreachable). Escalate to expired only when the
-        // cap is on, it's currently idle, it's old enough, and it isn't pinned.
-        // Ceiling: age (not idle-duration) is the cap basis — idle-duration isn't
-        // tracked, so "idle now AND old" is the v1 approximation of "idle too long".
-        if !pinned, let cap = inputs.capThresholdSeconds, idle,
-           inputs.now - daemon.createdEpoch >= cap {
+        if DaemonGCPlan.isUUIDShaped(daemon.id.rawValue), daemon.recoveryMetadata?.isRemoteCarrier != true,
+            DaemonGCPlan.isExpired(
+                daemon, idle: idle, pinned: pinned, capThresholdSeconds: inputs.capThresholdSeconds, now: inputs.now
+            )
+        {
             return .expired
         }
         return .abandoned

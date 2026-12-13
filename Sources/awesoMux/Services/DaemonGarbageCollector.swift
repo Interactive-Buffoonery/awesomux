@@ -5,11 +5,8 @@ import Darwin
 import Foundation
 import os
 
-/// Launch-time orphan daemon GC (INT-570 / ADR-0011). Reaps `amx` daemons that
-/// no pane and no reopen entry can reach AND that are idle and unattached.
-/// Carrier daemons only require no live pane and no attached client;
-/// spares busy/attached daemons for the future session-manager UI. The only
-/// main-actor work is snapshotting the owned set; everything else runs off-main.
+/// Launch-time cleanup (ADR-0011). Auto-cleanup governs ordinary sessions.
+/// Disposable SSH carriers, orphan attach clients and stale files are separate.
 @MainActor
 enum DaemonGarbageCollector {
     nonisolated private static let log = Logger(subsystem: "awesomux.daemon", category: "gc")
@@ -25,8 +22,6 @@ enum DaemonGarbageCollector {
     ///   - hasUnresolvedRecoveryWarning: a corrupt/sanitized snapshot may have
     ///     dropped panes, so their surviving daemons would be misclassified as
     ///     orphans and reaped (data loss). Restrict GC to carriers until trusted.
-    ///   - pinned: daemon IDs the user has pinned as "forever" — exempt from the
-    ///     age cap (INT-573). Read from `DaemonPolicyStore.pinnedIDs`.
     ///   - terminalSettings: supplies the optional idle-cap threshold. Current
     ///     command-bridge enablement is deliberately not a cleanup prerequisite:
     ///     turning the bridge off can leave previously created daemons to reap.
@@ -34,8 +29,7 @@ enum DaemonGarbageCollector {
         store: SessionStore,
         terminalSettings: TerminalConfig,
         isRestoreEnabled: Bool,
-        hasUnresolvedRecoveryWarning: Bool,
-        pinned: Set<TerminalSessionID>
+        hasUnresolvedRecoveryWarning: Bool
     ) {
         let configuration = launchSweepConfiguration(
             terminalSettings: terminalSettings,
@@ -58,7 +52,7 @@ enum DaemonGarbageCollector {
             await sweep(
                 owned: owned,
                 livePane: reach.livePane,
-                pinned: pinned,
+                store: store,
                 capThresholdSeconds: configuration.capThresholdSeconds,
                 carriersOnly: configuration.carriersOnly
             )
@@ -72,9 +66,7 @@ enum DaemonGarbageCollector {
     ) -> LaunchSweepConfiguration {
         let carriersOnly = !isRestoreEnabled || hasUnresolvedRecoveryWarning
         return LaunchSweepConfiguration(
-            capThresholdSeconds: !carriersOnly && terminalSettings.daemonIdleCapEnabled
-                ? terminalSettings.daemonIdleCapMinutes * 60
-                : nil,
+            capThresholdSeconds: carriersOnly ? nil : terminalSettings.daemonIdleCapSeconds,
             carriersOnly: carriersOnly
         )
     }
@@ -84,7 +76,7 @@ enum DaemonGarbageCollector {
     nonisolated static func sweep(
         owned: Set<TerminalSessionID>,
         livePane: Set<TerminalSessionID>,
-        pinned: Set<TerminalSessionID>,
+        store: SessionStore,
         capThresholdSeconds: Int?,
         carriersOnly: Bool = false
     ) async {
@@ -138,7 +130,7 @@ enum DaemonGarbageCollector {
 
         // Independent of the daemon-reap plan below on purpose: the primary
         // #183 scenario is a daemon PERMANENTLY pinned at clients >= 1 by its
-        // orphaned client, so `reapable`/`expiredReapable` never select it and
+        // orphaned client, so `reapable` never selects it and
         // `plan`/`targets` below can be empty on every sweep. Gating this
         // behind either of those guards' early returns would make the orphan
         // cleanup unreachable in exactly the case it exists to fix — caught
@@ -147,41 +139,43 @@ enum DaemonGarbageCollector {
             await reapOrphanAttachClients(live: live, snapshot: snapshot)
         }
 
-        var busy = Set<TerminalSessionID>()
-        for daemon in live where !AmxBackend.isIdle(daemon, snapshot: snapshot) {
-            busy.insert(daemon.id)
+        let pins: Set<TerminalSessionID>? = capThresholdSeconds == nil ? [] : DaemonPolicyStore().pinnedIDs
+        let cap = pins == nil ? nil : capThresholdSeconds
+        if pins == nil {
+            log.error("daemon GC: cannot read session pins, skipping ordinary cleanup")
         }
-
-        // idle map for the cap (reuse the snapshot already taken for `busy`).
-        var idleByID: [TerminalSessionID: Bool] = [:]
-        for daemon in live { idleByID[daemon.id] = AmxBackend.isIdle(daemon, snapshot: snapshot) }
-
-        let orphanPlan = DaemonGCPlan.reapable(live: live, owned: owned, busy: busy, gcStart: gcStart, livePane: livePane)
-        let expiredPlan = DaemonGCPlan.expiredReapable(
-            live: live, owned: owned, busy: busy, pinned: pinned, idleByID: idleByID,
-            capThresholdSeconds: capThresholdSeconds, now: Int(Date().timeIntervalSince1970), gcStart: gcStart
+        let idle: Set<TerminalSessionID> = cap == nil ? [] : Set(live.lazy.filter { AmxBackend.isIdle($0, snapshot: snapshot) }.map(\.id))
+        let plan = DaemonGCPlan.reapable(
+            live: live, owned: owned, livePane: livePane, idle: idle, pinned: pins ?? [],
+            capThresholdSeconds: cap, gcStart: gcStart
         )
-        // Union by id (a daemon can satisfy both); the existing revalidation below
-        // still guards every kill against a fresh list.
-        let plan = Array(
-            Dictionary(
-                (orphanPlan + expiredPlan).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
-            ).values)
         guard !plan.isEmpty else { return }
 
-        // Re-validate against a fresh list right before killing: only reap a
-        // target whose pid+created are unchanged and which is still unattached,
-        // so we never kill a daemon that was reused, restarted, or reattached
-        // since the first snapshot. (parseAmxList dedups, so ids are unique here.)
-        let confirm = Dictionary(
-            (await AmxBackend.listSessions()).map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        // Require a fresh, matching row for each target. A standalone session
+        // with an unsupported name says nothing about a different shell.
+        let hasOrdinaryTargets = plan.contains { $0.recoveryMetadata?.isRemoteCarrier != true }
+        let currentProcesses = hasOrdinaryTargets ? await AmxBackend.currentProcessSnapshot() : nil
+        guard let confirmed = await AmxBackend.listSessionsResult() else { return }
+        let byID = Dictionary(uniqueKeysWithValues: confirmed.map { ($0.id, $0) })
+        let reach = await MainActor.run {
+            DaemonGCPlan.reachability(
+                groups: store.groups, recentlyClosed: store.recentlyClosed,
+                lastClosedTransient: store.lastClosedTransient
+            )
+        }
+        let latestPins = cap == nil ? nil : DaemonPolicyStore().pinnedIDs
         let targets = plan.filter { target in
-            guard let current = confirm[target.id] else { return false }
-            return current.pid == target.pid
-                && current.createdEpoch == target.createdEpoch
-                && current.clients == 0
+            guard let current = byID[target.id], current.pid == target.pid, current.daemonPID == target.daemonPID,
+                current.createdEpoch == target.createdEpoch, current.clients == 0,
+                !reach.livePane.contains(target.id)
+            else { return false }
+            if target.recoveryMetadata?.isRemoteCarrier == true {
+                return current.recoveryMetadata?.isRemoteCarrier == true
+            }
+            guard let currentProcesses, latestPins?.contains(target.id) == false,
+                !reach.restorable.contains(target.id)
+            else { return false }
+            return AmxBackend.isIdle(current, snapshot: currentProcesses)
         }
         guard !targets.isEmpty else { return }
 

@@ -127,11 +127,15 @@ from the user record), so profile isolation needs a code-level state-dir overrid
   with tmux and most multiplexers.
 - **Daemon GC is product policy** — daemons outlive the app and otherwise
   accumulate without bound.
-  - **Increment 1 — launch-time orphan GC: LANDED (INT-570).** Reaps idle,
-    unattached, UUID-named daemons with no owning pane / reopen entry at launch;
-    spares busy (`clients>0` or a live foreground process) ones; aborts if the
-    `ps` snapshot is unavailable; gated off when restore is disabled or a
-    recovery warning is unresolved. **Ownership is enforced by a dedicated 0700
+  - **Launch-time orphan GC (INT-570, amended for INT-573).** The opt-in
+    age policy governs all ordinary background sessions. With cleanup off
+    (the default), they can accumulate until the user ends them. With cleanup
+    on, a UUID-named daemon must be idle, unattached, unpinned, at least the
+    configured age and absent from both live panes and reopen history. Age
+    starts at creation. We skip ordinary cleanup if pins or process state
+    cannot be read, restore is disabled, or a recovery warning is unresolved.
+    Disposable SSH carriers retain their separate policy under ADR-0023.
+    **Ownership is enforced by a dedicated 0700
     per-user, profile-scoped socket dir** (`ZMX_DIR =
     NSTemporaryDirectory()/amx` for production, `NSTemporaryDirectory()/amx-dev`
     for the primary dev bundle, and a stable seven-character namespace for each
@@ -198,7 +202,7 @@ The "out-of-band semantics" follow-ups are now implemented behind
 surfaces. New surface decisions honor the flip immediately; surfaces already
 attached to a daemon keep running until they are recycled, closed, or the app
 relaunches; on relaunch every surface comes up as a local shell and the now-
-orphaned daemons are reaped by launch-time GC (INT-570).
+orphaned daemons are eligible for opt-in launch cleanup (INT-570, INT-573).
 
 | Event (flag just flipped OFF) | Behavior |
 | --- | --- |

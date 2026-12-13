@@ -7,10 +7,9 @@ import Foundation
 /// because pins are keyed by ephemeral, machine-local daemon UUIDs that mean
 /// nothing in a portable human-edited config (see design spec §8).
 final class DaemonPolicyStore {
-    private struct Payload: Codable { var pins: [String] }
+    private struct Payload: Codable { let pins: [TerminalSessionID] }
 
     private let fileURL: URL
-    private var pins: Set<TerminalSessionID>
 
     /// Default location: the current profile's Application Support directory.
     convenience init(supportDirectoryURL: URL = SessionPersistence.supportDirectoryURL) {
@@ -21,35 +20,43 @@ final class DaemonPolicyStore {
 
     init(fileURL: URL) {
         self.fileURL = fileURL
-        // Tolerate missing/corrupt: a malformed pins file must not crash launch;
-        // worst case is the user re-pins. Start empty and let the next save heal it.
-        if let data = try? Data(contentsOf: fileURL),
-           let payload = try? JSONDecoder().decode(Payload.self, from: data) {
-            pins = Set(payload.pins.compactMap(TerminalSessionID.init(rawValue:)))
-        } else {
-            pins = []
+    }
+
+    /// Only a missing file means no pins. Never overwrite unreadable pins
+    /// or treat them as permission to end a session.
+    var pinnedIDs: Set<TerminalSessionID>? {
+        do {
+            let data = try Data(contentsOf: fileURL)
+            return Set(try JSONDecoder().decode(Payload.self, from: data).pins)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        } catch {
+            return nil
         }
     }
 
-    var pinnedIDs: Set<TerminalSessionID> { pins }
-
-    func setPinned(_ pinned: Bool, for id: TerminalSessionID) {
+    func setPinned(_ pinned: Bool, for id: TerminalSessionID) -> Bool {
+        guard var pins = pinnedIDs else { return false }
         if pinned { pins.insert(id) } else { pins.remove(id) }
-        persist()
+        return persist(pins)
     }
 
-    /// Drop pins for daemons no longer in `amx list` (reaped ids never return),
-    /// so the file can't grow unbounded.
-    func prunePins(keepingOnly liveIDs: Set<TerminalSessionID>) {
-        let kept = pins.intersection(liveIDs)
-        guard kept != pins else { return }
-        pins = kept
-        persist()
+    /// Even a well-formed list can omit a socket when amx cannot stat it.
+    /// Only prune after independently confirming the socket is gone.
+    func prunePins(keepingOnly liveIDs: Set<TerminalSessionID>) -> Set<TerminalSessionID>? {
+        guard let pins = pinnedIDs else { return nil }
+        let kept = pins.filter { liveIDs.contains($0) || !AmxBackend.sessionSocketIsMissing($0) }
+        if kept != pins, !persist(kept) { return pins }
+        return kept
     }
 
-    private func persist() {
-        let payload = Payload(pins: pins.map(\.rawValue).sorted())
-        guard let data = try? JSONEncoder().encode(payload) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+    private func persist(_ pins: Set<TerminalSessionID>) -> Bool {
+        let payload = Payload(pins: pins.sorted { $0.rawValue < $1.rawValue })
+        do {
+            try JSONEncoder().encode(payload).write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 }

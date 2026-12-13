@@ -17,14 +17,14 @@ struct DaemonGCPlanTests {
         let id = try #require(live.first?.id)
         #expect(
             DaemonGCPlan.reapable(
-                live: live, owned: [id], busy: [id], gcStart: 50, livePane: []) == live)
+                live: live, owned: [id], livePane: [], idle: [], pinned: [], capThresholdSeconds: nil, gcStart: 50) == live)
         #expect(
             DaemonGCPlan.reapable(
-                live: live, owned: [id], busy: [id], gcStart: 50, livePane: [id]
+                live: live, owned: [id], livePane: [id], idle: [], pinned: [], capThresholdSeconds: nil, gcStart: 50
             ).isEmpty)
         #expect(
             DaemonGCPlan.reapable(
-                live: live, owned: [], busy: [], gcStart: 10, livePane: []
+                live: live, owned: [], livePane: [], idle: [id], pinned: [], capThresholdSeconds: nil, gcStart: 10
             ).isEmpty)
     }
 
@@ -91,7 +91,7 @@ struct DaemonGCPlanTests {
         #expect(DaemonGCPlan.isIdle(daemonPID: 50, in: snapshot) == expected)
     }
 
-    @Test("reapable: idle unattached UUID orphan reaped; owned/busy/non-uuid/new/attached spared")
+    @Test("only an expired and idle unattached UUID outside the workspace and reopen history is reaped")
     func reapableMatrix() {
         let orphan = LiveDaemon(id: TerminalSessionID(rawValue: uuidA)!, pid: 100, createdEpoch: 10, clients: 0)
         let owned = LiveDaemon(id: TerminalSessionID(rawValue: uuidB)!, pid: 200, createdEpoch: 10, clients: 0)
@@ -102,11 +102,11 @@ struct DaemonGCPlanTests {
             id: TerminalSessionID(rawValue: "44444444-4444-4444-8444-444444444444")!, pid: 500, createdEpoch: 99, clients: 0)
         let attached = LiveDaemon(
             id: TerminalSessionID(rawValue: "55555555-5555-4555-8555-555555555555")!, pid: 600, createdEpoch: 10, clients: 1)
+        let live = [orphan, owned, hand, busyD, fresh, attached]
         let plan = DaemonGCPlan.reapable(
-            live: [orphan, owned, hand, busyD, fresh, attached],
-            owned: [owned.id],
-            busy: [busyD.id],
-            gcStart: 50, livePane: [owned.id]
+            live: live, owned: [owned.id], livePane: [],
+            idle: Set(live.map(\.id)).subtracting([busyD.id]),
+            pinned: [], capThresholdSeconds: 40, gcStart: 50
         )
         #expect(plan == [orphan])
     }
@@ -114,7 +114,9 @@ struct DaemonGCPlanTests {
     @Test("reapable: created == gcStart is spared (the safety boundary)")
     func reapableSameSecondBoundary() {
         let sameSecond = LiveDaemon(id: TerminalSessionID(rawValue: uuidA)!, pid: 100, createdEpoch: 50, clients: 0)
-        let plan = DaemonGCPlan.reapable(live: [sameSecond], owned: [], busy: [], gcStart: 50, livePane: [])
+        let plan = DaemonGCPlan.reapable(
+            live: [sameSecond], owned: [], livePane: [], idle: [sameSecond.id], pinned: [],
+            capThresholdSeconds: 1, gcStart: 50)
         #expect(plan.isEmpty)
     }
 
@@ -124,12 +126,10 @@ struct DaemonGCPlanTests {
         let pinned = LiveDaemon(id: TerminalSessionID(rawValue: uuidB)!, pid: 2, createdEpoch: 0, clients: 0)
         let underCap = LiveDaemon(
             id: TerminalSessionID(rawValue: "33333333-3333-4333-8333-333333333333")!, pid: 3, createdEpoch: 900, clients: 0)
-        let live = cap == nil ? [expired] : [expired, pinned, underCap]
-        let plan = DaemonGCPlan.expiredReapable(
-            live: live, owned: [], busy: [],
-            pinned: cap == nil ? [] : [pinned.id],
-            idleByID: cap == nil ? [expired.id: true] : [expired.id: true, pinned.id: true, underCap.id: true],
-            capThresholdSeconds: cap, now: cap == nil ? 9999 : 1000, gcStart: cap == nil ? 10000 : 1001)
+        let live = [expired, pinned, underCap]
+        let plan = DaemonGCPlan.reapable(
+            live: live, owned: [], livePane: [], idle: Set(live.map(\.id)), pinned: [pinned.id],
+            capThresholdSeconds: cap, gcStart: 1000)
         #expect(plan == (cap == nil ? [] : [expired]))
     }
 

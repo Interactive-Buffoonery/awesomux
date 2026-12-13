@@ -248,7 +248,9 @@ Press `⇧⌘S` for **Session Manager**. The available action depends on whether
 - **Restore** reattaches to a recently closed layout.
 - **Recover** opens a surviving session in a new single-pane workspace.
 
-Use **Clean up** to end a session. For automatic cleanup, set **Auto-clean up at launch** and **Idle threshold** in **Settings → Terminal**.
+Use **Clean up** to end a session. **Pin** keeps a session safe from automatic cleanup.
+
+Automatic cleanup is off by default. To enable it, turn on **Auto-clean up at launch** and set **Minimum session age** in **Settings → Terminal**. Age starts when the session starts. At launch, awesoMux removes only idle, disconnected, unpinned sessions that have reached that age and are outside your workspaces and reopen history. Cleanup pauses when workspace restore is off, a recovery warning is unresolved, or awesoMux can’t read your pins. If you see a pin warning, check `~/Library/Application Support/awesoMux/daemon-pins.json` and restore it from a backup if needed.
 
 ## SSH workspaces
 

@@ -13,7 +13,8 @@ struct AwesoMuxSettingsView: View {
         SettingsShell(
             selection: $selection,
             sidebar: { sidebar },
-            detail: { detailWithBanner }
+            banner: { configBanner },
+            detail: { detail }
         )
         // Escape closes the window, matching the macOS convention for a
         // settings/preferences window. `.onExitCommand` / `@Environment(\.dismiss)`
@@ -58,24 +59,30 @@ struct AwesoMuxSettingsView: View {
     }
 
     @ViewBuilder
-    private var detailWithBanner: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Shown on every pane: while the on-disk config is invalid, edits
-            // made anywhere in Settings are held in memory and never persisted,
-            // so the user must resolve the file before changes can stick.
-            if appSettingsStore.isDiskConfigInvalid, selection != .advanced {
-                invalidConfigBanner
+    private var configBanner: some View {
+        if selection != .advanced {
+            if appSettingsStore.isDiskConfigInvalid {
+                configErrorBanner(
+                    String(
+                        localized: "The config file on disk is invalid. Changes made here won't be saved until it's fixed.",
+                        comment: "Settings warning when the config file cannot be loaded."
+                    ))
+            } else if case .save = appSettingsStore.latestError {
+                configErrorBanner(
+                    String(
+                        localized: "Couldn’t save settings. Your previous settings are still in effect.",
+                        comment: "Settings warning after a write failure."
+                    ))
             }
-            detail
         }
     }
 
-    private var invalidConfigBanner: some View {
+    private func configErrorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Color.aw.peach)
                 .accessibilityHidden(true)
-            Text("The config file on disk is invalid. Changes made here won't be saved until it's fixed.")
+            Text(message)
                 .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.text)
             Spacer()
