@@ -862,8 +862,8 @@ struct SidebarSessionTile: View {
         // decoration (glow is already dropped) to maximize legibility, and the
         // gray is the value verified for the 2pt HC stroke. See INT-490.
         // `tintedHighContrast` (INT-645) opts back into the tinted border under
-        // HC — safe because `tintBorder` tokens are floor-tested to clear the
-        // same 3:1 non-text cue (AwColorTests.workspaceTintBorderTokensClearContrastFloor).
+        // HC — safe because `tintBorder` tokens are tuned to clear the
+        // same 3:1 non-text cue.
         let isHighContrast = contrast == .increased
         let needsAttention = rollup.state.awState == .needs
         let strokeColor: Color = {

@@ -126,10 +126,7 @@ public enum AwStateGlyph: Equatable, Sendable {
 
     /// The paint color `AgentStatusBadge` (`AgentTile.swift`) uses for this
     /// glyph — solid text/icon/dot foreground for the six solid-fill states,
-    /// the spinner's stroke, and the idle dot's fill. Extracted to a named,
-    /// public, testable symbol (rather than inline per-case colors in the
-    /// view) so `AwStateTests` can lock the real production wiring instead of
-    /// re-typing a parallel hex table. See INT-361.
+    /// the spinner's stroke, and the idle dot's fill. See INT-361.
     public var badgeForeground: Color {
         switch self {
         case .attention, .error, .checkmark, .outputDot, .pause, .play:
