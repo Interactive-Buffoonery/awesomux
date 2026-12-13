@@ -61,10 +61,16 @@ struct AgentIntegrationSettingsViewModel {
         } else if let manifestStatus {
             status = manifestStatus
         } else if case .loaded = probe.manifest, probe.installedExists {
-            // Byte-compare the live install to the current bundled template so an
-            // app update that ships new OpenCode/Pi status code surfaces Repair
-            // instead of leaving a silent stale extension in "Installed".
-            status = probe.installedContentDiffersFromTemplate ? .updateAvailable : .installed
+            switch probe.updateState {
+            case .current: status = .installed
+            case .available: status = .updateAvailable
+            case .repair: status = .needsRepair
+            case .unsupportedFolders:
+                status = .blocked(
+                    String(localized: "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup."))
+            case .modified:
+                status = .blocked(String(localized: "Can’t verify the plugin files. Back them up and move them aside before reinstalling."))
+            }
         } else if probe.renderedExists {
             status = .staged
         } else {
@@ -174,12 +180,13 @@ struct AgentIntegrationSettingsViewModel {
 
     func install(
         provider: AgentIntegrationInstallProvider,
-        setup: AgentIntegrationSetup
+        setup: AgentIntegrationSetup,
+        updateOnly: Bool = false
     ) throws -> AgentIntegrationSettingsActionResult {
         let installed = try installer.install(
             provider: provider,
             setup: setup,
-            homeDirectory: homeDirectoryURL
+            homeDirectory: homeDirectoryURL, updateOnly: updateOnly
         )
         return AgentIntegrationSettingsActionResult(
             provider: provider,
@@ -241,6 +248,7 @@ struct AgentIntegrationSettingsCardState: Equatable, Sendable {
         if case .installStateRepairRequired = status {
             return String(localized: "Repair state & install", comment: "Agent integration recovery action")
         }
+        if status == .updateAvailable { return String(localized: "Update", comment: "Update an installed status plugin") }
         return isInstalledGlobally ? "Repair globally" : "Install"
     }
 
@@ -285,8 +293,7 @@ enum AgentIntegrationSettingsStatus: Equatable, Sendable {
     case notInstalled
     case staged
     case installed
-    /// On-disk install no longer matches the bundled template (app update or
-    /// user edit). Offer Repair globally.
+    case needsRepair
     case updateAvailable
     case installStateRepairRequired(String)
     case blocked(String)
@@ -308,7 +315,7 @@ enum AgentIntegrationSettingsStatus: Equatable, Sendable {
             "Installed"
         case .updateAvailable:
             "Update available"
-        case .installStateRepairRequired, .blocked:
+        case .needsRepair, .installStateRepairRequired, .blocked:
             "Needs attention"
         case .timedOut:
             String(localized: "Couldn't check", comment: "Agent integration card status when checking timed out")
@@ -330,7 +337,9 @@ enum AgentIntegrationSettingsStatus: Equatable, Sendable {
         case .installed:
             "Installed. Restart already-running provider sessions once so they load this file."
         case .updateAvailable:
-            "Installed file differs from the current awesoMux template. Repair globally to update, or Remove if you customized it."
+            String(localized: "A newer awesoMux status plugin is available. Restart open sessions after updating.")
+        case .needsRepair:
+            String(localized: "Check the install location and repair the plugin to use the current setup.")
         case .installStateRepairRequired(let message):
             message
         case .blocked(let message):
@@ -346,7 +355,7 @@ enum AgentIntegrationSettingsStatus: Equatable, Sendable {
         switch self {
         case .blocked, .disabled, .checking, .timedOut:
             false
-        case .notInstalled, .staged, .installed, .updateAvailable, .installStateRepairRequired:
+        case .notInstalled, .staged, .installed, .needsRepair, .updateAvailable, .installStateRepairRequired:
             true
         }
     }
@@ -432,7 +441,7 @@ extension Error {
                 comment: "Unsupported agent integration install manifest error"
             )
         case .installedFileModified(let url):
-            return "Installed file was modified; remove it manually at \(url.path)"
+            return String(localized: "Can’t verify the plugin file at \(url.path). Back it up and move it aside before reinstalling.")
         case .fileRollbackFailed(let url, _, _):
             return "Install state could not be saved and file rollback failed at \(url.path). Repair the file manually before retrying."
         case .installStateBusy:

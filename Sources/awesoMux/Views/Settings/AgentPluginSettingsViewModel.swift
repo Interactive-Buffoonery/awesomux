@@ -17,8 +17,14 @@ struct AgentPluginUpdateChecks: ViewModifier {
     @Environment(AppSettingsStore.self) private var settings
     @Environment(AgentPluginSettingsViewModel.self) private var model
 
+    private struct FileCheck: Equatable {
+        var integrations: AgentIntegrationsConfig?
+        var revision: Int
+    }
+
     func body(content: Content) -> some View {
         let integrations = settings.isDiskConfigInvalid ? nil : settings.agentIntegrations.value
+        let fileCheck = FileCheck(integrations: integrations, revision: model.manualFileUpdateRevision)
         content
             .onChange(of: integrations) { old, new in
                 for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
@@ -30,6 +36,8 @@ struct AgentPluginUpdateChecks: ViewModifier {
                     model.clearCachedState(for: provider)
                 }
             }
+            .task(id: fileCheck) { await checkFileUpdate(.openCode, integrations: integrations) }
+            .task(id: fileCheck) { await checkFileUpdate(.pi, integrations: integrations) }
             .task(id: integrations) {
                 guard let integrations else { return }
                 await model.checkForUpdates(integrations: integrations) {
@@ -37,6 +45,16 @@ struct AgentPluginUpdateChecks: ViewModifier {
                     !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
                 }
             }
+    }
+
+    private func checkFileUpdate(_ provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig?) async {
+        guard let integrations else {
+            model.fileUpdates.remove(provider)
+            return
+        }
+        await model.checkFileUpdate(provider: provider, integrations: integrations) {
+            !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
+        }
     }
 }
 
@@ -348,8 +366,38 @@ final class AgentPluginSettingsViewModel {
         runner.confirmation(for: action, provider: target.provider, setup: self.setup(for: target, from: setup))
     }
 
+    var fileUpdates: Set<AgentIntegrationInstallProvider> = []
+    var manualFileUpdateRevision = 0
+    private(set) var automaticFileUpdateRevisions: [AgentIntegrationInstallProvider: Int] = [:]
+
+    func checkFileUpdate(
+        provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool
+    ) async {
+        let setup = provider == .pi ? integrations.pi : integrations.openCode
+        guard setup.enabled else {
+            fileUpdates.remove(provider)
+            return
+        }
+        let service = AgentIntegrationProbeService()
+        let probe = await service.probe(provider: provider, setup: setup)
+        guard !Task.isCancelled, stillCurrent() else { return }
+        guard probe.updateState == .available, probe.binaryValidation.blockingMessage == nil,
+            probe.configHomeValidation.blockingMessage == nil
+        else {
+            fileUpdates.remove(provider)
+            return
+        }
+        if integrations.automaticallyUpdatePlugins, await service.updateIfAvailable(provider: provider, setup: setup) {
+            fileUpdates.remove(provider)
+            automaticFileUpdateRevisions[provider, default: 0] += 1
+            return
+        }
+        guard !Task.isCancelled, stillCurrent() else { return }
+        fileUpdates.insert(provider)
+    }
+
     var hasAvailableUpdate: Bool {
-        reports.values.contains { $0.status.hasUpdate }
+        !fileUpdates.isEmpty || reports.values.contains { $0.status.hasUpdate }
     }
 
     /// Limit background work to enabled providers with an install record.
