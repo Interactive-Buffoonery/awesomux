@@ -2,6 +2,44 @@ import AwesoMuxConfig
 import Foundation
 import SwiftUI
 
+extension AgentIntegrationsConfig {
+    func pluginSetup(for provider: AgentPluginProvider) -> AgentIntegrationSetup {
+        switch provider {
+        case .claudeCode: claudeCode
+        case .codex: codex
+        case .grok: grok
+        case .antigravity: antigravity
+        }
+    }
+}
+
+struct AgentPluginUpdateChecks: ViewModifier {
+    @Environment(AppSettingsStore.self) private var settings
+    @Environment(AgentPluginSettingsViewModel.self) private var model
+
+    func body(content: Content) -> some View {
+        let integrations = settings.isDiskConfigInvalid ? nil : settings.agentIntegrations.value
+        content
+            .onChange(of: integrations) { old, new in
+                for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
+                    // A Settings action may already be probing the setup it just saved.
+                    if let setup = new?.pluginSetup(for: provider), setup.enabled, model.settingsTasks[provider]?.setup == setup {
+                        model.clearCachedState(for: provider, keeping: Set(model.targets(provider: provider, setup: setup)))
+                        continue
+                    }
+                    model.clearCachedState(for: provider)
+                }
+            }
+            .task(id: integrations) {
+                guard let integrations else { return }
+                await model.checkForUpdates(integrations: integrations) {
+                    [settings] in
+                    !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
+                }
+            }
+    }
+}
+
 // MARK: - AgentPluginOpKind
 
 /// Which kind of async op is in flight for a provider. A probe is read-only and
@@ -9,6 +47,7 @@ import SwiftUI
 /// so cancelling only discards its result). The card uses this to gate Cancel.
 enum AgentPluginOpKind: Sendable {
     case probe
+    case backgroundProbe
     case mutation
 }
 
@@ -91,6 +130,8 @@ struct AgentPluginCardState: Equatable, Sendable {
 
     private var canMutate: Bool { !isBusy && !isCheckingInitialStatus }
     var allowsEnable: Bool { status.allowsEnable && canMutate }
+    var canUpdateDirectly: Bool
+    var allowsUpdate: Bool { status.hasUpdate && canMutate }
     var allowsRepair: Bool { status.allowsRepair && canMutate }
     var allowsDisable: Bool { status.allowsDisable && canMutate }
     var allowsUninstall: Bool { status.allowsUninstall && canMutate }
@@ -113,6 +154,14 @@ final class AgentPluginSettingsViewModel {
     /// Providers with a mutation in flight. Mutations share one install lock, so
     /// one runs at a time per provider and never alongside that provider's probes.
     private(set) var mutating: Set<AgentPluginProvider> = []
+    struct SettingsTask {
+        let id: UUID
+        let setup: AgentIntegrationSetup
+        let task: Task<Void, Never>
+    }
+    @ObservationIgnored var settingsTasks: [AgentPluginProvider: SettingsTask] = [:]
+    @ObservationIgnored private var revisions: [AgentPluginProvider: UInt] = [:]
+    @ObservationIgnored private var waitingForIdle: [AgentPluginProvider: [CheckedContinuation<Void, Never>]] = [:]
     /// The op kind in flight per folder, set on entry and cleared alongside
     /// `probing`/`mutating`. Absent ⇒ idle. Gates the card's Cancel affordance (#8).
     private(set) var inflightOp: [AgentPluginTarget: AgentPluginOpKind] = [:]
@@ -149,10 +198,19 @@ final class AgentPluginSettingsViewModel {
 
     /// Clears cached probe/action state so the card does not show a stale status
     /// after an external config change.
-    func clearCachedState(for provider: AgentPluginProvider) {
-        reports = reports.filter { $0.key.provider != provider }
-        actionFailures = actionFailures.filter { $0.key.provider != provider }
-        actionGuidance = actionGuidance.filter { $0.key.provider != provider }
+    func clearCachedState(for provider: AgentPluginProvider, keeping active: Set<AgentPluginTarget> = []) {
+        if active.isEmpty {
+            revisions[provider, default: 0] &+= 1
+            // Queued folders haven't captured a revision yet. Stop the
+            // whole sweep, but let an active install finish.
+            if !mutating.contains(provider) { settingsTasks[provider]?.task.cancel() }
+        }
+        func keep(_ target: AgentPluginTarget) -> Bool {
+            target.provider != provider || active.contains(target)
+        }
+        reports = reports.filter { keep($0.key) }
+        actionFailures = actionFailures.filter { keep($0.key) }
+        actionGuidance = actionGuidance.filter { keep($0.key) }
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
     }
 
@@ -162,10 +220,12 @@ final class AgentPluginSettingsViewModel {
     /// default, then folders that only an install record knows about,
     /// deduplicated by resolved path. The default stays listed when the config
     /// field points elsewhere so an install made there remains manageable.
-    func targets(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> [AgentPluginTarget] {
-        let homes =
-            [setup.configHome] + (setup.additionalConfigHomes ?? []).map(Optional.some) + [nil]
-            + runner.recordedConfigHomes(provider: provider).map(Optional.some)
+    func targets(provider: AgentPluginProvider, setup: AgentIntegrationSetup, configuredOnly: Bool = false) -> [AgentPluginTarget] {
+        var homes = [setup.configHome] + (setup.additionalConfigHomes ?? []).map(Optional.some)
+        if !configuredOnly {
+            homes.append(nil)
+            homes += runner.recordedConfigHomes(provider: provider).map(Optional.some)
+        }
         var seen: Set<String> = []
         return homes.compactMap { home in
             let target = AgentPluginTarget(provider: provider, configHome: home)
@@ -242,10 +302,11 @@ final class AgentPluginSettingsViewModel {
             guidance: actionGuidance[target],
             failureSummary: failureSummary(target: target, status: status),
             diagnostics: diagnostics(target: target),
-            isBusy: mutating.contains(provider) || probing.contains { $0.provider == provider },
+            isBusy: isBusy(provider),
             inflightOp: inflightOp[target],
             isCheckingInitialStatus: isCheckingInitialStatus,
-            statusLabel: isCheckingInitialStatus ? "Checking" : status.label
+            statusLabel: isCheckingInitialStatus ? "Checking" : status.label,
+            canUpdateDirectly: report?.canUpdateDirectly == true && target.configHome == setup.configHome
         )
     }
 
@@ -287,10 +348,63 @@ final class AgentPluginSettingsViewModel {
         runner.confirmation(for: action, provider: target.provider, setup: self.setup(for: target, from: setup))
     }
 
+    var hasAvailableUpdate: Bool {
+        reports.values.contains { $0.status.hasUpdate }
+    }
+
+    /// Limit background work to enabled providers with an install record.
+    /// Settings also probes new and unrecorded folders on explicit visits.
+    func checkForUpdates(
+        integrations: AgentIntegrationsConfig,
+        stillCurrent: @MainActor @Sendable () -> Bool
+    ) async {
+        for provider in AgentPluginProvider.allCases {
+            let setup = integrations.pluginSetup(for: provider)
+            guard setup.enabled else { continue }
+            for target in targets(provider: provider, setup: setup, configuredOnly: true) {
+                await waitForIdle(provider)
+                guard !Task.isCancelled, stillCurrent() else { return }
+                guard runner.canCheckForUpdates(provider: provider, setup: self.setup(for: target, from: setup)) else { continue }
+                await refreshStatus(target: target, setup: setup, background: true)
+                guard integrations.automaticallyUpdatePlugins, !Task.isCancelled, stillCurrent(),
+                    target.configHome == setup.configHome,
+                    reports[target]?.canUpdateDirectly == true
+                else { continue }
+                await waitForIdle(provider)
+                guard !Task.isCancelled, stillCurrent() else { return }
+                await perform(action: .update(verifiedOnly: true), target: target, setup: setup, stillCurrent: stillCurrent)
+            }
+        }
+    }
+
+    private func isBusy(_ provider: AgentPluginProvider) -> Bool {
+        mutating.contains(provider) || probing.contains { $0.provider == provider }
+    }
+
+    // A launch check and a visit to Settings can overlap. Let the check
+    // finish after the active operation, especially when opting in mid-probe.
+    private func waitForIdle(_ provider: AgentPluginProvider) async {
+        while !Task.isCancelled {
+            if let request = settingsTasks[provider] {
+                await request.task.value
+            } else if isBusy(provider) {
+                await withCheckedContinuation { waitingForIdle[provider, default: []].append($0) }
+            } else {
+                return
+            }
+        }
+    }
+
+    private func resumeChecksIfIdle(_ provider: AgentPluginProvider) {
+        guard !isBusy(provider) else { return }
+        waitingForIdle.removeValue(forKey: provider)?.forEach { $0.resume() }
+    }
+
     // MARK: Async ops
 
     /// Read-only probe; safe to run automatically on enable (consent boundary).
-    func refreshStatus(target: AgentPluginTarget, setup: AgentIntegrationSetup) async {
+    func refreshStatus(target: AgentPluginTarget, setup: AgentIntegrationSetup, background: Bool = false) async {
+        guard !Task.isCancelled else { return }
         let provider = target.provider
         let setup = self.setup(for: target, from: setup)
         guard setup.enabled else {
@@ -304,22 +418,31 @@ final class AgentPluginSettingsViewModel {
         }
         guard !mutating.contains(provider), !probing.contains(target) else { return }
         probing.insert(target)
-        inflightOp[target] = .probe
+        inflightOp[target] = background ? .backgroundProbe : .probe
         defer {
             probing.remove(target)
             inflightOp[target] = nil
+            resumeChecksIfIdle(provider)
         }
 
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
+        await readStatus(target: target, setup: setup, background: background)
+    }
+
+    private func readStatus(target: AgentPluginTarget, setup: AgentIntegrationSetup, background: Bool) async {
+        let provider = target.provider
+        let revision = revisions[provider]
         let report = await runner.status(provider: provider, setup: setup)
         // A cancelled probe leaves no report, so the card keeps showing Checking
         // (not a wrong terminal state) until a later probe resolves it.
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, revision == revisions[provider] else { return }
+        // Keep reload instructions after a successful action. A previous
+        // update offer can only have transient retry guidance.
+        if !background || report.status != .enabled || reports[target]?.status != .enabled {
+            actionGuidance[target] = nil
+        }
         reports[target] = report
-        // A fresh probe supersedes a prior action's transient state: a stale red
-        // failure or reload guidance must not linger over a newly healthy status.
         actionFailures[target] = nil
-        actionGuidance[target] = nil
     }
 
     /// Returns the outcome, or nil when the action did not run or was cancelled.
@@ -327,14 +450,16 @@ final class AgentPluginSettingsViewModel {
     func perform(
         action: AgentPluginAction,
         target: AgentPluginTarget,
-        setup: AgentIntegrationSetup
+        setup providerSetup: AgentIntegrationSetup,
+        stillCurrent: @MainActor @Sendable () -> Bool = { true }
     ) async -> AgentPluginActionOutcome? {
         let provider = target.provider
-        let setup = self.setup(for: target, from: setup)
+        let setup = self.setup(for: target, from: providerSetup)
         // Every action is chosen from an observed status; an unresolved folder
         // (queued, cancelled, or reset) must be checked first.
         guard setup.enabled, reports[target] != nil else { return nil }
-        guard !mutating.contains(provider), !probing.contains(where: { $0.provider == provider }) else { return nil }
+        guard !isBusy(provider) else { return nil }
+        let revision = revisions[provider]
         mutating.insert(provider)
         inflightOp[target] = .mutation
         actionFailures[target] = nil
@@ -342,6 +467,7 @@ final class AgentPluginSettingsViewModel {
         defer {
             mutating.remove(provider)
             inflightOp[target] = nil
+            resumeChecksIfIdle(provider)
         }
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
 
@@ -351,19 +477,46 @@ final class AgentPluginSettingsViewModel {
             outcome = await runner.enableOrInstall(provider: provider, setup: setup)
         case .repair:
             outcome = await runner.repair(provider: provider, setup: setup)
+        case .update(let verifiedOnly):
+            guard reports[target]?.status.hasUpdate == true else { return nil }
+            outcome = await runner.update(provider: provider, setup: setup, verifiedOnly: verifiedOnly, stillCurrent: stillCurrent)
         case .disable:
             outcome = await runner.disable(provider: provider, setup: setup)
         case .uninstall:
             outcome = await runner.uninstall(provider: provider, setup: setup)
         }
 
-        guard !Task.isCancelled else { return nil }
+        guard !Task.isCancelled, revision == revisions[provider] else { return nil }
         renderedSourcePaths[provider] = renderedSourcePathProvider(provider)
+        // Lock contention can leave the same update available for retry.
+        if outcome.status.hasUpdate, let guidance = outcome.guidance {
+            actionGuidance[target] = guidance
+            return outcome
+        }
+        // A failed replacement may leave the original plugin intact. Check
+        // again before deciding whether a retry needs provider approval.
+        if action == .update(verifiedOnly: true), outcome.status.hasUpdate {
+            await readStatus(target: target, setup: setup, background: false)
+            guard !Task.isCancelled, revision == revisions[provider] else { return nil }
+            if reports[target]?.status.hasUpdate == true {
+                actionGuidance[target] = outcome.status.detail
+            }
+            return outcome
+        }
         reports[target] = AgentPluginStatusReport(status: outcome.status, diagnostics: outcome.diagnostics)
         if outcome.diagnostics != nil {
             actionFailures[target] = outcome
         } else if let guidance = outcome.guidance {
             actionGuidance[target] = guidance
+        }
+        // A reviewed install can replace files that another Claude home
+        // also loads. Recheck its offer while we still own the mutation.
+        if provider == .claudeCode, action == .update(verifiedOnly: false), outcome.status == .enabled {
+            for sibling in targets(provider: provider, setup: providerSetup)
+            where sibling != target && reports[sibling]?.status.hasUpdate == true {
+                guard !Task.isCancelled, revision == revisions[provider], stillCurrent() else { break }
+                await readStatus(target: sibling, setup: self.setup(for: sibling, from: providerSetup), background: true)
+            }
         }
         return outcome
     }

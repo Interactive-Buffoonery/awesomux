@@ -23,9 +23,8 @@ enum AgentPluginStatus: Equatable, Sendable {
     /// Installed but the user turned it off (Claude `disable` / Codex
     /// `enabled:false`). Respect the user; offer enable, never auto-flip.
     case disabled
-    /// Installed but awaiting an explicit trust/approval step before it runs
-    /// (Codex `trustStatus ∈ {untrusted, modified}`). The associated
-    /// value is the operator guidance ("Approve the hook in Codex").
+    /// Requires manual review, such as a Codex trust decision or a Claude
+    /// installation that awesoMux cannot verify as its own.
     case needsReview(String)
     /// Manifest/config claims it is installed but on-disk reality disagrees
     /// (missing, modified, CLI error entry, configured-but-missing CODEX_HOME,
@@ -108,16 +107,14 @@ enum AgentPluginStatus: Equatable, Sendable {
         }
     }
 
-    /// Repair re-renders and re-installs in place. Offered when the on-disk state
-    /// disagrees with the manifest or a newer deploy is available, but never when
-    /// the CLI cannot host the plugin.
+    var hasUpdate: Bool {
+        if case .updateAvailable = self { return true }
+        return false
+    }
+
     var allowsRepair: Bool {
-        switch self {
-        case .needsRepair, .updateAvailable:
-            true
-        case .notConfigured, .notInstalled, .enabled, .disabled, .needsReview, .unsupported:
-            false
-        }
+        if case .needsRepair = self { return true }
+        return false
     }
 
     /// Disable keeps the plugin installed but turns it off. Offered whenever the
@@ -184,6 +181,7 @@ struct AgentPluginStatusReport: Equatable, Sendable {
     /// the status detail.
     var note: String?
     var presence: AgentPluginPresence
+    var canUpdateDirectly = false
 
     init(
         status: AgentPluginStatus,

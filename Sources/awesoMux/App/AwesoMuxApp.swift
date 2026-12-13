@@ -181,6 +181,7 @@ package struct AwesoMuxApp: App {
     @State private var sessionStore: SessionStore
     @State private var ghosttyRuntime: GhosttyRuntime
     @State private var updateController: UpdateController
+    @State private var agentPlugins = AgentPluginSettingsViewModel()
     @State private var workspaceEditRequest: WorkspaceEditRequest?
     @State private var paneEditRequest: PaneEditRequest?
     @State private var workspaceGroupCreateRequest: WorkspaceGroupCreateRequest?
@@ -525,6 +526,7 @@ package struct AwesoMuxApp: App {
                     }
                 },
                 onOpenQuickSettings: requestQuickSettings,
+                onOpenAgentSettings: { openSettingsWindow(section: .agents) },
                 onShowWelcomeTour: { firstRunTourController.show() },
                 onToggleCommandPalette: toggleCommandPalette,
                 onOpenSelectedWorkspaceInIDE: { openSelectedWorkspaceInIDE() },
@@ -1096,7 +1098,9 @@ package struct AwesoMuxApp: App {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: quickRunToast)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: documentTabActions.noticeID)
             .preferredColorScheme(preferredScheme)
+                .modifier(AgentPluginUpdateChecks())
             .environment(appSettingsStore)
+                .environment(agentPlugins)
             .environment(updateController)
             .environment(documentTabActions)
                 // Both reach the document send bar only because `ContentView`
@@ -1804,6 +1808,7 @@ package struct AwesoMuxApp: App {
 
         Window("Settings", id: AwesoMuxSceneID.settings) {
             AwesoMuxSettingsView()
+                .environment(agentPlugins)
                 .environment(appSettingsStore)
             .environment(localAPIAccessStore)
             .environment(ghosttyRuntime)

@@ -8,6 +8,8 @@ import Foundation
 /// ref the provider CLIs consume is `<plugin>@<marketplace>` (decision 6,
 /// Context7-confirmed: e.g. `awesomux-runtime-status@awesomux-claude`).
 struct AgentPluginMarketplaceRef: Equatable, Sendable {
+    static let legacyClaude = AgentPluginMarketplaceRef(marketplaceName: "awesomux-claude", pluginName: "awesomux-claude-status")
+
     var marketplaceName: String
     var pluginName: String
 
@@ -82,6 +84,8 @@ struct AgentPluginInstallRecord: Codable, Equatable, Sendable {
     /// `AgentPluginSourceFingerprint`). Optional so older install records still
     /// decode; a missing value means status cannot prove the install is current.
     var sourceContentDigest: String?
+    /// Expected bytes after baking, including the marketplace catalog.
+    var renderedContentDigest: String?
 
     var pluginRef: AgentPluginMarketplaceRef {
         AgentPluginMarketplaceRef(marketplaceName: marketplaceName, pluginName: pluginName)
@@ -117,7 +121,7 @@ struct AgentPluginInstallManifest: AgentInstallManifest, Equatable, Sendable {
         records.removeAll { $0.provider == provider && Self.sameFolder($0.configHome, configHome) }
     }
 
-    private static func sameFolder(_ lhs: String, _ rhs: String) -> Bool {
+    static func sameFolder(_ lhs: String, _ rhs: String) -> Bool {
         URL(fileURLWithPath: lhs).resolvingSymlinksInPath().path == URL(fileURLWithPath: rhs).resolvingSymlinksInPath().path
     }
 }

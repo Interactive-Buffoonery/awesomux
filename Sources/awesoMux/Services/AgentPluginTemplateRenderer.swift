@@ -120,7 +120,7 @@ struct AgentPluginTemplateRenderer: @unchecked Sendable {
     /// development or worktree build recovers to itself; falls back to the
     /// production id under a test host that has no bundle identity.
     var bundleIdentifier: String
-    private let renderLock = NSRecursiveLock()
+    private let renderLock = NSLock()
 
     init(
         resourcesDirectoryURL: URL = Bundle.main.resourceURL ?? Bundle.main.bundleURL,
@@ -150,14 +150,6 @@ struct AgentPluginTemplateRenderer: @unchecked Sendable {
         rootDirectoryURL
             .appending(path: "rendered", directoryHint: .isDirectory)
             .appending(path: provider.rawValue, directoryHint: .isDirectory)
-    }
-
-    /// Runs `body` while no other render can replace the tree, so a caller that
-    /// renders and then reads the baked files never sees a half-copied tree.
-    func withRenderLock<Result>(_ body: () throws -> Result) rethrows -> Result {
-        renderLock.lock()
-        defer { renderLock.unlock() }
-        return try body()
     }
 
     func render(
@@ -219,15 +211,26 @@ struct AgentPluginTemplateRenderer: @unchecked Sendable {
     }
 
     private func bakeHelperPath(into fileURL: URL, helperPath: String) throws {
+        try writePrivateFile(bakedHooks(at: fileURL, helperPath: helperPath), to: fileURL)
+    }
+
+    func bakedHooks(at fileURL: URL, helperPath: String) throws -> Data {
         let original = try String(contentsOf: fileURL, encoding: .utf8)
         guard original.contains(Self.helperPlaceholderToken) else {
             throw AgentPluginTemplateRendererError.helperPathPlaceholderMissing(fileURL)
         }
-        let baked = original.replacingOccurrences(
-            of: Self.helperPlaceholderToken,
-            with: try jsonEscapedStringContents(helperResolutionSnippet(helperPath: helperPath))
-        )
-        try writePrivateFile(Data(baked.utf8), to: fileURL)
+        let snippet = try jsonEscapedStringContents(helperResolutionSnippet(helperPath: helperPath))
+        return Data(original.replacingOccurrences(of: Self.helperPlaceholderToken, with: snippet).utf8)
+    }
+
+    /// The install record hashes the source before baking. Only undo the
+    /// exact command we generated for this helper and bundle.
+    func sourceHooks(from baked: Data, helperPath: String) -> Data? {
+        guard let hooks = String(data: baked, encoding: .utf8),
+            let snippet = try? jsonEscapedStringContents(helperResolutionSnippet(helperPath: helperPath)),
+            hooks.contains(snippet), !hooks.contains(Self.helperPlaceholderToken)
+        else { return nil }
+        return Data(hooks.replacingOccurrences(of: snippet, with: Self.helperPlaceholderToken).utf8)
     }
 
     /// Runtime resolution ladder baked in place of the shipped assignment

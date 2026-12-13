@@ -169,6 +169,7 @@ private final class SidebarSearchHostedFixture {
             canMakeWorkspaceManaged: { _ in false },
             onMakeWorkspaceManaged: { _ in },
             onOpenQuickSettings: {},
+            onOpenAgentSettings: {},
             onShowWelcomeTour: {},
             onToggleCommandPalette: {},
             onFocusPane: { _, _ in },
@@ -179,6 +180,7 @@ private final class SidebarSearchHostedFixture {
         )
         .environment(settings)
         .environment(UpdateController())
+        .environment(AgentPluginSettingsViewModel())
         .environment(SidebarPeekModel())
         .appearanceBridge(settings)
 
