@@ -246,7 +246,7 @@ The bundled `amx` process keeps the session alive while awesoMux is closed. Rest
 
 Press `⇧⌘T` to reopen the last closed workspace, or choose **Workspace → Recently Closed** to pick one from the last 24 hours. A process can reattach only if it’s still running.
 
-`⌘W` closes the active pane. On the last pane it closes the workspace. `⇧⌘W` closes a whole workspace at once. **Clear Workspace** is permanent and ends its sessions.
+`⌘W` closes the active pane. On the last pane it closes the workspace. `⇧⌘W` closes a whole workspace at once. **Clear Workspace** is permanent and ends its sessions. If a session can’t be ended, awesoMux says so, and you can end it from Session Manager.
 
 ### Find a background session
 
