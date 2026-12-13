@@ -114,6 +114,11 @@ struct InstallerDriver {
 
         let pi = try installer.install(provider: .pi, setup: setup, homeDirectory: home)
         try require(pi.installedURL.lastPathComponent == "awesomux-pi-status.ts", "Pi remains single file")
+        let piAlias = root.appending(path: "pi-alias")
+        try manager.createSymbolicLink(at: piAlias, withDestinationURL: pi.installedURL.deletingLastPathComponent().deletingLastPathComponent())
+        let aliasSetup = AgentIntegrationSetup(enabled: true, configHome: piAlias.path)
+        _ = try installer.install(provider: .pi, setup: aliasSetup, homeDirectory: home)
+        _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home)
         let originalPi = try Data(contentsOf: pi.installedURL)
         try Data("// local edit".utf8).write(to: pi.installedURL)
         try expectModified { _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home) }

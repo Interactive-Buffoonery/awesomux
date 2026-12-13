@@ -232,10 +232,10 @@ struct AgentIntegrationInstaller {
         // A fresh render would erase the evidence needed to distinguish an
         // app update from a local edit. Check every surviving part first,
         // including the single-file OpenCode install that became the bridge.
-        let previousFiles = priorInstalledURL.map { managedFiles(at: $0) } ?? []
+        let previousFiles = priorInstalledURL.map { managedFiles(at: $0).map { $0.resolvingSymlinksInPath() } } ?? []
         let previousSources = priorRenderedPath.map { managedFiles(at: URL(fileURLWithPath: $0)) } ?? []
         for snapshot in destinationSnapshots where snapshot.data != nil {
-            guard let index = previousFiles.firstIndex(of: snapshot.url), previousSources.indices.contains(index),
+            guard let index = previousFiles.firstIndex(of: snapshot.url.resolvingSymlinksInPath()), previousSources.indices.contains(index),
                 let expected = try existingFileData(at: previousSources[index]), expected == snapshot.data
             else { throw AgentIntegrationInstallerError.installedFileModified(snapshot.url) }
         }
@@ -247,11 +247,11 @@ struct AgentIntegrationInstaller {
             // orphaned beyond reach of uninstall. Remove the old managed file first,
             // honoring the same modified-file safety check, before recording the new
             // location.
-            if let priorInstalledPath, let priorRenderedPath,
-                priorInstalledPath != installedURL.path
+            if let priorInstalledURL, let priorRenderedPath,
+                priorInstalledURL.resolvingSymlinksInPath() != installedURL.resolvingSymlinksInPath()
             {
                 try removeManagedFile(
-                    at: URL(fileURLWithPath: priorInstalledPath),
+                    at: priorInstalledURL,
                     renderedPath: priorRenderedPath
                 )
             }
