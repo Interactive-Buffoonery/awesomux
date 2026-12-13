@@ -196,6 +196,12 @@ extension ProcessAgentPluginRunner {
             && entry.marketplace == currentRef.marketplaceName && entries.count(where: { $0.matches(currentRef) }) == 1:
             report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
             report.canUpdateDirectly = true
+        case .reviewedInstall(missingFiles: true) where loadsInPlace && status == .enabled:
+            report.status = .needsRepair(
+                String(
+                    localized: "Some status plugin files are missing. Choose Repair to restore them.",
+                    comment: "An in-place Claude plugin is incomplete but its remaining files match the installed version"
+                ))
         case .verified, .reviewedInstall:
             if loadsInPlace && !legacy {
                 report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)

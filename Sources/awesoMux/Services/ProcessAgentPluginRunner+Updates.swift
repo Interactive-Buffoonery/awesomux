@@ -5,7 +5,7 @@ import SecureFileIO
 extension ProcessAgentPluginRunner {
     enum ClaudeUpdate {
         case current
-        case reviewedInstall
+        case reviewedInstall(missingFiles: Bool = false)
         case localChanges
         case verified(URL)
     }
@@ -24,7 +24,7 @@ extension ProcessAgentPluginRunner {
 
         // A missing child is safe to recreate only inside real app-owned
         // directories. Never follow a link while looking for a missing root.
-        let missing: ClaudeUpdate = cachedCopies.isEmpty ? .reviewedInstall : .localChanges
+        let missing: ClaudeUpdate = cachedCopies.isEmpty ? .reviewedInstall(missingFiles: true) : .localChanges
         for folder in [renderer.supportDirectoryURL, renderer.rootDirectoryURL, root.deletingLastPathComponent(), root] {
             do {
                 let attributes = try renderer.fileManager.attributesOfItem(atPath: folder.path)
@@ -43,11 +43,14 @@ extension ProcessAgentPluginRunner {
         let installedRef = hasLegacyFolder ? legacy : ref
         let prefix = "plugins/\(installedRef.pluginName)/"
         let destination = root.appending(path: prefix, directoryHint: .isDirectory)
-        let skill = destination.appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath)
-        let paths = AgentPluginSourceFingerprint.claudePaths(
-            pluginName: installedRef.pluginName, includesDocuments: renderer.fileManager.fileExists(atPath: skill.path)
-        )
         let marketplace = AgentPluginSourceFingerprint.claudeMarketplacePath
+        let managed = AgentPluginSourceFingerprint.claudePaths(pluginName: installedRef.pluginName, includesDocuments: true)
+        guard let absent = missingManagedFiles(at: root, paths: managed + [marketplace]) else { return .localChanges }
+        // Early versions shipped without the document skill.
+        let paths = AgentPluginSourceFingerprint.claudePaths(
+            pluginName: installedRef.pluginName,
+            includesDocuments: !absent.contains(prefix + AgentPluginSourceFingerprint.claudeDocumentSkillPath)
+        )
         let allPaths = paths + [marketplace]
         func read(_ file: URL) -> Data? {
             (try? SecureFileReader.read(at: file, maximumBytes: 1_048_576, symlinkPolicy: .rejectFinalComponent))?.data
@@ -55,13 +58,9 @@ extension ProcessAgentPluginRunner {
         func installed(_ path: String) -> Data? {
             read(root.appending(path: path))
         }
-        let complete = hasOnlyManagedFiles(at: root, paths: allPaths)
-        guard complete || hasOnlyManagedFiles(at: root, paths: [marketplace]) else { return .localChanges }
+        let bundle = renderer.bundledTreeURL(provider: .claudeCode)
         let catalog = installed(marketplace)
-        let sameCatalog =
-            catalog != nil
-            && catalog == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: marketplace)))
-        guard complete else { return sameCatalog ? missing : .localChanges }
+        let sameCatalog = catalog != nil && catalog == (try? Data(contentsOf: bundle.appending(path: marketplace)))
 
         // Another profile's update or an older app's status check can
         // refresh the shared marketplace without changing this profile's
@@ -79,7 +78,7 @@ extension ProcessAgentPluginRunner {
             )
             let prefix = "plugins/\(record.pluginName)/"
             func relative(_ path: String) -> String { String(path.dropFirst(prefix.count)) }
-            guard hasOnlyManagedFiles(at: cache, paths: cachePaths.map(relative)) else { return false }
+            guard missingManagedFiles(at: cache, paths: cachePaths.map(relative))?.isEmpty == true else { return false }
             let format = record.renderedContentDigest == nil ? "1" : AgentPluginTemplateRenderer.renderFormatVersion
             let digest = AgentPluginSourceFingerprint.digest(paths: cachePaths, renderFormatVersion: format) { path in
                 let file = relative(path)
@@ -94,7 +93,7 @@ extension ProcessAgentPluginRunner {
             let cache = URL(fileURLWithPath: path, isDirectory: true)
             let files = paths.map { String($0.dropFirst(prefix.count)) }
             let mirrorsMarket =
-                hasOnlyManagedFiles(at: cache, paths: files)
+                missingManagedFiles(at: cache, paths: files)?.isEmpty == true
                 && files.allSatisfy { file in
                     guard let data = read(cache.appending(path: file)) else { return false }
                     return data == installed(prefix + file)
@@ -127,7 +126,7 @@ extension ProcessAgentPluginRunner {
                 let shipped = AgentPluginSourceFingerprint.digest(paths: allPaths, renderFormatVersion: "1", content: source),
                 AgentPluginSourceFingerprint.earlierClaudeBundles.contains(shipped)
             {
-                return .reviewedInstall
+                return .reviewedInstall()
             }
             // A changed renderer or catalog requires provider review. An exact
             // snapshot distinguishes a previous install from a local edit.
@@ -135,7 +134,23 @@ extension ProcessAgentPluginRunner {
                 AgentPluginSourceFingerprint.digest(
                     paths: allPaths, renderFormatVersion: AgentPluginSourceFingerprint.snapshotVersion, content: installed) == expected
             {
-                return .reviewedInstall
+                return .reviewedInstall()
+            }
+            // Reconstruct only missing files in memory. Every surviving byte
+            // must still verify before a confirmed reinstall can replace it.
+            if !absent.isEmpty, installedRef == ref, sameCatalog || absent.contains(marketplace),
+                let restored = AgentPluginSourceFingerprint.digest(
+                    paths: managed,
+                    content: { path in
+                        absent.contains(path) ? try? Data(contentsOf: bundle.appending(path: path)) : source(path)
+                    })
+            {
+                let matchesReceipt =
+                    record.map {
+                        $0.pluginRef == ref && AgentPluginInstallManifest.sameFolder($0.marketplaceRoot, root.path)
+                            && restored == $0.sourceContentDigest
+                    } ?? false
+                if restored == current || matchesReceipt { return .reviewedInstall(missingFiles: true) }
             }
             return .localChanges
         }
@@ -147,32 +162,44 @@ extension ProcessAgentPluginRunner {
             record.helperPath == helper.path, renderer.fileManager.isExecutableFile(atPath: helper.path),
             record.pluginRef == ref, (setup.additionalConfigHomes ?? []).isEmpty,
             manifest.records.count(where: { $0.provider == .claudeCode }) == 1
-        else { return .reviewedInstall }
+        else { return .reviewedInstall() }
         return .verified(destination)
     }
 
-    private func hasOnlyManagedFiles(at root: URL, paths: [String]) -> Bool {
-        let attributes = try? renderer.fileManager.attributesOfItem(atPath: root.path)
-        guard attributes?[.type] as? FileAttributeType == .typeDirectory else { return false }
+    /// An unreadable directory, link or unexpected entry is not evidence
+    /// that a file is missing. Reject the tree before following children.
+    private func missingManagedFiles(at root: URL, paths: [String]) -> Set<String>? {
+        let files = renderer.fileManager
+        let attributes = try? files.attributesOfItem(atPath: root.path)
+        guard attributes?[.type] as? FileAttributeType == .typeDirectory else { return nil }
         let marketplace = paths.contains(AgentPluginSourceFingerprint.claudeMarketplacePath)
-        var expected = Set(paths)
+        var missing = Set(paths)
+        var directories = Set<String>()
         for path in paths {
             var parent = (path as NSString).deletingLastPathComponent
             while !parent.isEmpty {
-                expected.insert(parent)
+                directories.insert(parent)
                 parent = (parent as NSString).deletingLastPathComponent
             }
         }
-        guard let entries = renderer.fileManager.enumerator(atPath: root.path) else { return false }
-        for case let path as String in entries {
-            guard let type = entries.fileAttributes?[.type] as? FileAttributeType else { return false }
-            // Both are outside the replacement directory. An empty plugins
-            // folder is harmless if a previous installation was interrupted.
-            if marketplace, path == ".DS_Store", type == .typeRegular { continue }
-            if marketplace, path == "plugins", type == .typeDirectory, !expected.contains(path) { continue }
-            guard expected.remove(path) != nil, type == (paths.contains(path) ? .typeRegular : .typeDirectory) else { return false }
+        var pending = [""]
+        while let folder = pending.popLast() {
+            let directory = folder.isEmpty ? root : root.appending(path: folder)
+            guard let entries = try? files.contentsOfDirectory(atPath: directory.path) else { return nil }
+            for name in entries {
+                let path = folder.isEmpty ? name : folder + "/" + name
+                let attributes = try? files.attributesOfItem(atPath: directory.appending(path: name).path)
+                switch attributes?[.type] as? FileAttributeType {
+                case .typeDirectory where directories.contains(path):
+                    pending.append(path)
+                case .typeRegular:
+                    if marketplace && path == ".DS_Store" { continue }
+                    guard missing.remove(path) != nil else { return nil }
+                default: return nil
+                }
+            }
         }
-        return expected.isEmpty
+        return missing
     }
 
     func updateClaudeInPlace(
