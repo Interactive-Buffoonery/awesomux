@@ -685,8 +685,6 @@ struct SidebarView: View {
 
                 }
 
-                UpdateAvailableIndicator(displayMode: displayMode)
-
                 activitySection
         }
         )
@@ -2167,6 +2165,8 @@ private struct SidebarActivitySection: View, Equatable {
                 .frame(height: 240)
                 .overlay(alignment: .top) { Divider() }
             }
+
+            UpdateAvailableIndicator(displayMode: invalidationKey.displayMode)
 
             SidebarStatusFooter(
                 counts: counts,
