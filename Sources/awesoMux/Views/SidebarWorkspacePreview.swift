@@ -40,6 +40,7 @@ struct SidebarWorkspacePreview: View {
                                         .foregroundStyle(Color.aw.railText)
                                         .lineLimit(1)
                                     ForEach(PanePeekItem.items(for: session, liveTitles: titles)) { item in
+                                        let selected = selectedSessionID == session.id && item.isActive
                                         Button {
                                             navigate(sessionID: session.id, paneID: item.id)
                                         } label: {
@@ -65,10 +66,16 @@ struct SidebarWorkspacePreview: View {
                                             .padding(6)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .background(
-                                                selectedSessionID == session.id && item.isActive
-                                                    ? Color.aw.surface.hover : Color.clear,
+                                                selected ? Color.aw.surface.hover : Color.clear,
                                                 in: RoundedRectangle(cornerRadius: 6)
                                             )
+                                            .overlay(alignment: .leading) {
+                                                if selected {
+                                                    Capsule().fill(Color.aw.railText)
+                                                        .frame(width: 3).padding(.vertical, 5)
+                                                        .accessibilityHidden(true)
+                                                }
+                                            }
                                             .contentShape(Rectangle())
                                         }
                                         .buttonStyle(.plain)
@@ -88,7 +95,7 @@ struct SidebarWorkspacePreview: View {
                                             )
                                         )
                                         .accessibilityValue(item.remoteHost ?? "")
-                                        .accessibilityAddTraits(selectedSessionID == session.id && item.isActive ? .isSelected : [])
+                                        .accessibilityAddTraits(selected ? .isSelected : [])
                                         .accessibilityHint(String(localized: "Jumps to this pane", comment: "Workspace preview navigation"))
                                         .id(item.id)
                                     }

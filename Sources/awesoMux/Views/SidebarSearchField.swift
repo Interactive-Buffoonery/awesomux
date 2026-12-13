@@ -1,7 +1,11 @@
 import AppKit
+import DesignSystem
 import SwiftUI
 
 struct SidebarSearchField: NSViewRepresentable {
+    @Environment(\.awUIFont) private var uiFont
+    @Environment(\.awTextScale) private var textScale
+    @ScaledMetric(relativeTo: .body) private var bodySize = AwFont.spec(AwFont.UI.body).baseSize
     @Binding var text: String
     @Binding var isFocused: Bool
     let isEnabled: Bool
@@ -16,7 +20,6 @@ struct SidebarSearchField: NSViewRepresentable {
         field.isBezeled = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = NSFont.preferredFont(forTextStyle: .body)
         field.textColor = .labelColor
         field.placeholderString = String(localized: "Search sessions")
         field.setAccessibilityLabel(String(localized: "Sidebar search"))
@@ -34,6 +37,15 @@ struct SidebarSearchField: NSViewRepresentable {
             onSubmit: onSubmit,
             onEscape: onEscape
         )
+        let size = bodySize * AwTextScale.clamp(textScale)
+        let font =
+            uiFont.family.flatMap {
+                NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size)
+            } ?? NSFont.systemFont(ofSize: size)
+        if field.font != font {
+            field.font = font
+            field.currentEditor()?.font = font
+        }
         field.isEnabled = isEnabled
         field.setAccessibilityHelp(accessibilityHelp)
         field.toolTip = accessibilityHelp

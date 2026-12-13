@@ -12,12 +12,8 @@ import SwiftUI
 struct SettingsField<Control: View>: View {
     let label: String
     var hint: String?
-    /// Per-row overrides for hints that carry content rather than guidance —
-    /// the custom-command rows show the actual shell command here, which
-    /// needs more contrast than the `text3` guidance default and a cap so a
-    /// long one-liner can't stretch the row. Defaults preserve every other
-    /// call site.
-    var hintColor: Color = Color.aw.text3
+    /// Custom command rows can emphasize and truncate the shell command.
+    var hintColor: Color = Color.aw.railText
     var hintLineLimit: Int?
     var isFirst: Bool = false
     /// Opt-in for *bare* controls that drop their own accessibility name — most

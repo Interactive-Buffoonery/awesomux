@@ -1065,7 +1065,7 @@ struct SidebarView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.aw.railText)
             // Same family as a workspace tile's fill (SidebarSessionTile.swift
             // tileBackground), dimmed a notch so search reads as a utility
             // control rather than "one more workspace" next to the actual
@@ -1108,7 +1108,7 @@ struct SidebarView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.aw.railText)
                     .accessibilityHidden(true)
 
                 SidebarSearchField(
@@ -1143,7 +1143,7 @@ struct SidebarView: View {
                             .font(.system(size: 10, weight: .bold))
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.aw.textFaint)
+                    .foregroundStyle(Color.aw.railText)
                     .accessibilityLabel("Clear search")
                     .help("Clear Search")
                 }
