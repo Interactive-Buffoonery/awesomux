@@ -155,8 +155,10 @@ struct AgentsSettingsPane: View {
             // previously timed-out check).
             cardModel.refreshAll(setupsByProvider: draftSetupsByProvider, forcing: true)
         }
-        .onChange(of: pluginViewModel.fileUpdateRevision) {
-            cardModel.refreshAll(setupsByProvider: draftSetupsByProvider, forcing: true)
+        .onChange(of: pluginViewModel.automaticFileUpdateRevisions) { previous, current in
+            for provider in AgentIntegrationInstallProvider.allCases where previous[provider] != current[provider] {
+                cardModel.refreshAfterMutation(provider: provider, setup: draftSetup(for: provider))
+            }
         }
         .onChange(of: controlActiveState) { _, newState in
             // Re-probe when the settings window regains key/active focus: after a
@@ -529,7 +531,7 @@ struct AgentsSettingsPane: View {
             actionResults[provider] = nil
             actionErrors[provider] = integrationViewModel.errorMessage(for: error)
         }
-        pluginViewModel.fileUpdateRevision += 1
+        pluginViewModel.manualFileUpdateRevision += 1
         cardModel.refreshAfterMutation(provider: provider, setup: draftSetup(for: provider))
     }
 
@@ -543,7 +545,7 @@ struct AgentsSettingsPane: View {
             actionResults[provider] = nil
             actionErrors[provider] = integrationViewModel.errorMessage(for: error)
         }
-        pluginViewModel.fileUpdateRevision += 1
+        pluginViewModel.manualFileUpdateRevision += 1
         cardModel.refreshAfterMutation(provider: provider, setup: draftSetup(for: provider))
     }
 }
