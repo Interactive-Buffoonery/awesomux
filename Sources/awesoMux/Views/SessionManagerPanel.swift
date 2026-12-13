@@ -368,6 +368,7 @@ struct SessionManagerPanel: View {
 
     private func groupHeader(_ lifecycle: DaemonLifecycle, count: Int) -> some View {
         let tint = DaemonLifecyclePresentation.color(lifecycle)
+        let hint = model.inventoryUnavailable ? nil : DaemonLifecyclePresentation.groupHint(lifecycle)
         return HStack(spacing: 8) {
             Image(systemName: DaemonLifecyclePresentation.icon(lifecycle))
                 .font(.system(size: 11, weight: .semibold))
@@ -380,7 +381,7 @@ struct SessionManagerPanel: View {
                 .awFont(AwFont.Mono.kbd)
                 .foregroundStyle(Color.aw.textFaint)
             Rectangle().fill(Color.aw.border).frame(height: 0.5)
-            if let hint = DaemonLifecyclePresentation.groupHint(lifecycle) {
+            if let hint {
                 Text(hint.uppercased())
                     .awFont(AwFont.Mono.kbd).fontWeight(.bold)
                     .tracking(1)
@@ -391,12 +392,12 @@ struct SessionManagerPanel: View {
         .padding(.top, 12)
         .padding(.bottom, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(groupAccessibilityLabel(lifecycle, count: count))
+        .accessibilityLabel(groupAccessibilityLabel(lifecycle, count: count, hint: hint))
     }
 
-    private func groupAccessibilityLabel(_ lifecycle: DaemonLifecycle, count: Int) -> String {
+    private func groupAccessibilityLabel(_ lifecycle: DaemonLifecycle, count: Int, hint: String?) -> String {
         var label = "\(DaemonLifecyclePresentation.label(lifecycle)), \(LocalizedPluralStrings.sessionManagerSessions(count: count))"
-        if let hint = DaemonLifecyclePresentation.groupHint(lifecycle) {
+        if let hint {
             label += ", \(hint)"
         }
         return label
