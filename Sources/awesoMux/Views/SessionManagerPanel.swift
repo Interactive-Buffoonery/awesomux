@@ -242,6 +242,13 @@ struct SessionManagerPanel: View {
                     list
                 }
             }
+            if model.inventoryUnavailable && !model.rows.isEmpty {
+                statusLine(
+                    String(
+                        localized: "Couldn’t refresh sessions. End Session is paused until the next successful check.",
+                        comment: "Session Manager shows the previous list until it can check sessions again."
+                    ))
+            }
             if let message = model.pinStatus { statusLine(message) }
             if let message = model.activationStatus { statusLine(message) }
             footer
@@ -262,6 +269,8 @@ struct SessionManagerPanel: View {
             if let focusedRowID, !rows.contains(where: { $0.id == focusedRowID && $0.primaryAction != nil }) {
                 self.focusedRowID = nil
             }
+        }
+        .onChange(of: model.inventoryUnavailable ? [] : model.rows) { _, rows in
             let cancelInline = inlineRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             let cancelSheet = sheetRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             guard cancelInline || cancelSheet else { return }
@@ -277,10 +286,10 @@ struct SessionManagerPanel: View {
         .sheet(item: $sheetRow) { row in
             SessionManagerReapSheet(
                 row: row,
-                reapDisabled: model.activatingID != nil,
+                reapDisabled: !model.canEndSessions,
                 onCancel: { sheetRow = nil },
                 onReap: {
-                    guard model.activatingID == nil else { return }
+                    guard model.canEndSessions else { return }
                     Task { _ = await model.reap(row) }
                     sheetRow = nil
                 }
@@ -530,7 +539,7 @@ struct SessionManagerPanel: View {
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
-                .disabled(model.activatingID != nil)
+                .disabled(!model.canEndSessions)
                 .accessibilityLabel("End session")
                 .accessibilityHint("Stops the session's shell and discards its scrollback.")
             }
@@ -587,14 +596,14 @@ struct SessionManagerPanel: View {
             Button("Cancel") { inlineRow = nil }
                 .buttonStyle(SessionManagerGhostButtonStyle())
             Button {
-                guard model.activatingID == nil else { return }
+                guard model.canEndSessions else { return }
                 Task { _ = await model.reap(row) }
                 inlineRow = nil
             } label: {
                 Label("Clean up", systemImage: "trash")
             }
             .buttonStyle(SessionManagerDangerButtonStyle())
-            .disabled(model.activatingID != nil)
+            .disabled(!model.canEndSessions)
         }
         .awFont(AwFont.UI.meta)
         .padding(.horizontal, 12)

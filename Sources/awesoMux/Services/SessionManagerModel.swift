@@ -34,6 +34,7 @@ final class SessionManagerModel {
     private(set) var activationStatus: String?
     private(set) var pinStatus: String?
     private(set) var pinsReadable = true
+    private(set) var inventoryUnavailable = false
     var hasRecoveryWarning = false
     @ObservationIgnored private var refreshGeneration = 0
 
@@ -70,6 +71,10 @@ final class SessionManagerModel {
     }
 
     func refresh() async {
+        _ = await refreshInventory()
+    }
+
+    private func refreshInventory() async -> [LiveDaemon]? {
         // An unavailable inventory or process snapshot keeps the last good rows;
         // neither failure proves that every daemon vanished or became idle.
         refreshGeneration += 1
@@ -77,14 +82,18 @@ final class SessionManagerModel {
         guard let output = await AmxBackend.listSessionsRawOutput(),
             let snapshot = await AmxBackend.currentProcessSnapshot(),
             generation == refreshGeneration, !Task.isCancelled
-        else { return }
+        else {
+            if generation == refreshGeneration, !Task.isCancelled { inventoryUnavailable = true }
+            return nil
+        }
         let inventory = DaemonGCPlan.parseAmxListStrict(output)
         let live = inventory ?? DaemonGCPlan.parseAmxList(output)
         if inventory == nil && live.isEmpty {
             // A failed list can look empty. Drop a prior row only when its
             // socket is gone, including when only unsupported names remain.
+            inventoryUnavailable = true
             updateRows(rows.filter { !AmxBackend.sessionSocketIsMissing($0.id) })
-            return
+            return nil
         }
         let reach = DaemonGCPlan.reachability(
             groups: store.groups,
@@ -127,7 +136,9 @@ final class SessionManagerModel {
         let sorted = resolved.sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
         }
+        inventoryUnavailable = false
         updateRows(sorted)
+        return live
     }
 
     private func updateRows(_ updated: [DaemonRow]) {
@@ -170,46 +181,22 @@ final class SessionManagerModel {
         activationStatus = status
     }
 
-    /// Reaps a daemon after a fresh pre-kill revalidation. The panel poll is up to
-    /// one interval stale and the confirm dialog adds more delay, so an orphan the
-    /// user confirmed against may have been reattached (e.g. a restore-attach or a
-    /// reopened workspace) and is now live. Mirror the launch sweep: re-list, run
-    /// `DaemonReapGuard`, and abort+refresh rather than `--force`-kill a daemon the
-    /// dialog promised was safe. Returns whether `amx kill` exited 0 (not a confirmed
-    /// reap — see `AmxBackend.killSession` docs); a guard-aborted reap returns false.
+    var canEndSessions: Bool { !inventoryUnavailable && activatingID == nil }
+
+    /// Refresh ownership, activity, attachment and pin state as part of the
+    /// final check. A successful kill command is not proof the shell exited.
     func reap(_ row: DaemonRow) async -> Bool {
-        // An unrelated standalone session may not have an app-compatible
-        // name. Only the confirmed session needs to be present and unchanged.
-        let current = await AmxBackend.listSessions().first { $0.id == row.id }
+        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation) else { return false }
+        let current = await refreshInventory()?.first { $0.id == row.id }
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
-        guard rows.contains(where: row.matchesEndConfirmation), activatingID == nil, current?.daemonPID == row.daemonPID,
-            DaemonReapGuard.mayReap(target: target, current: current), ownershipMatches(row)
-        else {
-            // The daemon is gone, recycled, or got reattached since the user saw the
-            // row — re-render its true current state instead of killing it.
-            await refresh()
-            return false
-        }
+        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation),
+            DaemonReapGuard.mayReap(target: target, current: current)
+        else { return false }
         let ok = await AmxBackend.killSession(row.id)
         await refresh()
         return ok
-    }
-
-    /// Reopening a workspace can precede attachment. Don't rely on the
-    /// client count alone to decide whether the original confirmation applies.
-    private func ownershipMatches(_ row: DaemonRow) -> Bool {
-        let reach = DaemonGCPlan.reachability(
-            groups: store.groups, recentlyClosed: store.recentlyClosed,
-            lastClosedTransient: store.lastClosedTransient
-        )
-        switch row.lifecycle {
-        case .owned: return reach.livePane.contains(row.id)
-        case .detachedRestorable: return reach.restorable.contains(row.id)
-        case .abandoned, .expired: return !reach.livePane.contains(row.id) && !reach.restorable.contains(row.id)
-        case .inUseElsewhere: return false
-        }
     }
 
     func activate(_ row: DaemonRow) async -> ActivationResult {

@@ -1937,6 +1937,9 @@
     "Couldn’t read session pins. Check daemon-pins.json in Application Support." : {
       "comment" : "Session Manager warning when saved pins cannot be read."
     },
+    "Couldn’t refresh sessions. End Session is paused until the next successful check." : {
+      "comment" : "Session Manager shows the previous list until it can check sessions again."
+    },
     "Couldn’t refresh worktrees. Check Git and try again." : {
       "comment" : "Worktree Manager open error when repository identity validation fails.\nWorktree Manager refresh error when the Git command fails."
     },
