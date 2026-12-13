@@ -45,12 +45,6 @@ enum InstalledIDEDiscovery {
         KnownIDE(displayName: "DataSpell", bundleIdentifier: "com.jetbrains.dataspell")
     ]
 
-    static func installed(
-        resolveApplicationURL: (String) -> URL?
-    ) -> [InstalledIDE] {
-        installed(extraBundleIdentifiers: [], resolveApplicationURL: resolveApplicationURL)
-    }
-
     /// Known editors plus any user-added `extraBundleIdentifiers` that still
     /// resolve to an installed app. The display name for an extra id comes from
     /// the allowlist when it matches one, otherwise from the app bundle itself

@@ -5768,10 +5768,6 @@ package struct AwesoMuxApp: App {
     }
 
     private func openSelectedWorkspaceInIDE() {
-        openSelectedWorkspaceInIDE(with: nil)
-    }
-
-    private func openSelectedWorkspaceInIDE(with selectedIDE: InstalledIDE?) {
         guard appSettingsStore.workspaces.value.openInIDEEnabled,
             !isAnySheetPresented,
             let session = sessionStore.selectedSession,
@@ -5785,18 +5781,6 @@ package struct AwesoMuxApp: App {
                 showIDEOpenTargetUnavailableAlert()
                 return
             }
-            if let selectedIDE {
-                // An explicit titlebar/menu pick is a one-off; it does not
-                // rewrite the saved priority. The default is set in Settings.
-                open(targetURL, with: selectedIDE)
-                return
-            }
-            openURLInIDE(targetURL)
-        }
-    }
-
-    private func openURLInIDE(_ targetURL: URL) {
-        Task {
             let installed = await installedIDEs()
             openURLInIDE(targetURL, installed: installed)
         }
