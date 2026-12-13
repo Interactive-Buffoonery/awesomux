@@ -259,6 +259,9 @@ struct SessionManagerPanel: View {
         }
         .onChange(of: query) { _, _ in announceSearchResults() }
         .onChange(of: model.rows) { _, rows in
+            if let focusedRowID, !rows.contains(where: { $0.id == focusedRowID && $0.primaryAction != nil }) {
+                self.focusedRowID = nil
+            }
             let cancelInline = inlineRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             let cancelSheet = sheetRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             guard cancelInline || cancelSheet else { return }
