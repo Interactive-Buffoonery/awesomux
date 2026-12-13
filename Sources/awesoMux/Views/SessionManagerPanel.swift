@@ -248,6 +248,7 @@ struct SessionManagerPanel: View {
                 if let message = model.refreshFailureMessage { statusLine(message) }
             }
             if let message = model.pinStatus { statusLine(message) }
+            if let message = model.endStatus { statusLine(message) }
             if let message = model.activationStatus { statusLine(message) }
             footer
         }

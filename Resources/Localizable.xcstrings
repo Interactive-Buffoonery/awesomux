@@ -1412,6 +1412,9 @@
     "Clear cancelled for %arg" : {
       "comment" : "VoiceOver announcement when the user cancels the clear-workspace confirmation dialog; argument is the workspace title."
     },
+    "Clear incomplete" : {
+      "comment" : "Notice heading when Clear Workspace could not end some of its sessions."
+    },
     "Clear search" : {
 
     },
@@ -1923,6 +1926,12 @@
     "Couldn’t Read Scrollback" : {
       "comment" : "Heading when Show Scrollback cannot read terminal history"
     },
+    "Couldn’t check the session, so it wasn’t ended. Try again." : {
+      "comment" : "Session Manager error when End Session stopped because the session list could not be read."
+    },
+    "Couldn’t confirm the session ended. It may still be running." : {
+      "comment" : "Session Manager error when End Session ran but the session's state could not be checked."
+    },
     "Couldn’t connect or undo the saved managed SSH preference. Review it in Settings." : {
       "comment" : "Error when a failed SSH submission cannot roll back its remembered preference",
       "localizations" : {
@@ -1939,6 +1948,15 @@
     },
     "Couldn’t create the worktree. Check the path and Git details, then try again." : {
       "comment" : "Worktree creation failure message."
+    },
+    "Couldn’t end the session because it changed after you confirmed. Check it and try again." : {
+      "comment" : "Session Manager error when End Session was refused because the session changed after confirmation."
+    },
+    "Couldn’t end the session while a session is opening. Try again." : {
+      "comment" : "Session Manager error when End Session was refused because a session was being opened."
+    },
+    "Couldn’t end the session. It’s still running." : {
+      "comment" : "Session Manager error when End Session ran but the session still answers."
     },
     "Couldn’t load local branches." : {
       "comment" : "Branch loading failure in worktree create form."
