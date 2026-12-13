@@ -172,7 +172,7 @@ extension ProcessAgentPluginRunner {
         }
 
         // Bundled source moved under the user (app update) outranks "enabled":
-        // Repair reinstalls the new hooks; Codex will then re-ask for trust.
+        // Updating installs the new hooks. Codex will then re-ask for trust.
         // Before offering that update, check the registered plugin directory's
         // deployed hooks: trust hashes are content-keyed, so Codex reports a
         // hook fully healthy even when its baked helper path points at a build
@@ -494,6 +494,8 @@ extension ProcessAgentPluginRunner {
     func codexConfirmationTitle(_ action: AgentPluginAction) -> String {
         switch action {
         case .enableOrInstall: "Install the Codex status plugin"
+        case .update:
+            String(localized: "Update the Codex status plugin", comment: "Confirm updating this status plugin")
         case .repair: "Repair the Codex status plugin"
         case .disable: "Disable the Codex status plugin"
         case .uninstall: "Remove the Codex status plugin"
@@ -509,7 +511,7 @@ extension ProcessAgentPluginRunner {
         fallbackExecutable: String? = nil
     ) -> [String] {
         switch action {
-        case .enableOrInstall, .repair:
+        case .enableOrInstall, .repair, .update:
             var commands = [
                 "CODEX_HOME=\(codexHome) codex plugin marketplace add [generated awesoMux marketplace path]",
                 "CODEX_HOME=\(codexHome) codex plugin add \(ref.pluginRef)",

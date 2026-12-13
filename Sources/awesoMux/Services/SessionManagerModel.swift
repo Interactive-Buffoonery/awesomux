@@ -4,6 +4,16 @@ import AwesoMuxCore
 import Foundation
 import Observation
 
+extension DaemonRow {
+    /// A title or directory can change while the same job is running.
+    /// Keep the confirmation only while its target and consequences match.
+    func matchesEndConfirmation(_ other: DaemonRow) -> Bool {
+        id == other.id && pid == other.pid && daemonPID == other.daemonPID && createdEpoch == other.createdEpoch
+            && lifecycle == other.lifecycle && activity == other.activity && clients == other.clients
+            && pinned == other.pinned && isRemoteCarrier == other.isRemoteCarrier
+    }
+}
+
 /// Owns the panel-open daemon poll, snapshot diffing → a11y announcements, and
 /// the action surface (pin/unpin, reap, jump). Mirrors `DaemonGarbageCollector`'s
 /// role for the launch sweep; all derivation is delegated to the pure
@@ -22,6 +32,11 @@ final class SessionManagerModel {
     private(set) var rows: [DaemonRow] = []
     private(set) var activatingID: TerminalSessionID?
     private(set) var activationStatus: String?
+    private(set) var pinStatus: String?
+    private(set) var pinsReadable = true
+    private(set) var inventoryUnavailable = false
+    var hasRecoveryWarning = false
+    @ObservationIgnored private var refreshGeneration = 0
 
     @ObservationIgnored private let store: SessionStore
     @ObservationIgnored private let settings: AppSettingsStore
@@ -56,10 +71,46 @@ final class SessionManagerModel {
     }
 
     func refresh() async {
+        _ = await refreshInventory()
+    }
+
+    private func refreshInventory() async -> [LiveDaemon]? {
         // An unavailable inventory or process snapshot keeps the last good rows;
         // neither failure proves that every daemon vanished or became idle.
-        guard let live = await AmxBackend.listSessionsResult() else { return }
-        guard let snapshot = await AmxBackend.currentProcessSnapshot() else { return }
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        guard let output = await AmxBackend.listSessionsRawOutput(),
+            let snapshot = await AmxBackend.currentProcessSnapshot(),
+            generation == refreshGeneration, !Task.isCancelled
+        else {
+            if generation == refreshGeneration, !Task.isCancelled { inventoryUnavailable = true }
+            return nil
+        }
+        let inventory = DaemonGCPlan.parseAmxListStrict(output)
+        let live = inventory ?? DaemonGCPlan.parseAmxList(output)
+
+        // A skipped row cannot prove that its pin is stale.
+        let pins = inventory == nil ? policy.pinnedIDs : policy.prunePins(keepingOnly: Set(live.map(\.id)))
+        let canReadPins = pins != nil
+        if pinsReadable != canReadPins {
+            pinsReadable = canReadPins
+            pinStatus =
+                pinsReadable
+                ? nil
+                : String(
+                    localized: "Couldn’t read session pins. Check daemon-pins.json in Application Support.",
+                    comment: "Session Manager warning when saved pins cannot be read."
+                )
+            if let pinStatus { announce(pinStatus) }
+        }
+
+        if inventory == nil && live.isEmpty {
+            // A failed list can look empty. Drop a prior row only when its
+            // socket is gone, including when only unsupported names remain.
+            inventoryUnavailable = true
+            updateRows(rows.filter { !AmxBackend.sessionSocketIsMissing($0.id) })
+            return nil
+        }
         let reach = DaemonGCPlan.reachability(
             groups: store.groups,
             recentlyClosed: store.recentlyClosed,
@@ -68,47 +119,61 @@ final class SessionManagerModel {
         var idleByID: [TerminalSessionID: Bool] = [:]
         for d in live { idleByID[d.id] = AmxBackend.isIdle(d, snapshot: snapshot) }
 
-        // Prune stale pins each cycle so the file can't grow unbounded.
-        policy.prunePins(keepingOnly: Set(live.map(\.id)))
-
-        let terminalConfig = settings.terminal.value
-        let cap: Int? = terminalConfig.daemonIdleCapEnabled
-            ? terminalConfig.daemonIdleCapMinutes * 60
-            : nil
-
-        let resolved = DaemonStateResolver.resolve(.init(
-            live: live,
-            idleByID: idleByID,
-            ownedByLivePane: reach.livePane,
-            restorable: reach.restorable,
-            owners: ownerLabels(),
-            pinned: policy.pinnedIDs,
+        let resolved = DaemonStateResolver.resolve(
+            .init(
+                live: live,
+                idleByID: idleByID,
+                ownedByLivePane: reach.livePane,
+                restorable: reach.restorable,
+                owners: ownerLabels(),
+                pinned: pins ?? [],
                 livePresentation: livePresentations(),
                 snapshotPresentation: snapshotPresentations(),
-            capThresholdSeconds: cap,
-            now: Int(Date().timeIntervalSince1970)
-        ))
+                capThresholdSeconds: cleanupAgeSeconds,
+                now: Int(Date().timeIntervalSince1970)
+            )
+        )
 
         let sorted = resolved.sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
         }
-        for change in SessionManagerSnapshotDiffer.changes(from: rows, to: sorted) {
+        inventoryUnavailable = false
+        updateRows(sorted)
+        return live
+    }
+
+    private func updateRows(_ updated: [DaemonRow]) {
+        for change in SessionManagerSnapshotDiffer.changes(from: rows, to: updated) {
             announce(change.spoken)
         }
-        rows = sorted
+        rows = updated
     }
 
-    /// The real auto-cleanup cap state for the footer + its a11y label. Defaults
-    /// to disabled (`daemonIdleCapEnabled == false`), so the footer must say "off"
-    /// rather than advertising a 7-day reap that never fires. `days` is only
-    /// meaningful when `enabled`.
-    var capSummary: (enabled: Bool, days: Int) {
-        let config = settings.terminal.value
-        return (config.daemonIdleCapEnabled, max(1, config.daemonIdleCapMinutes / 1440))
+    private var cleanupAgeSeconds: Int? {
+        guard pinsReadable else { return nil }
+        return DaemonGarbageCollector.launchSweepConfiguration(
+            terminalSettings: settings.terminal.value,
+            isRestoreEnabled: settings.general.value.restoreWorkspaces,
+            hasUnresolvedRecoveryWarning: hasRecoveryWarning
+        ).capThresholdSeconds
     }
+
+    var cleanupAgeMinutes: Int? { cleanupAgeSeconds.map { $0 / 60 } }
+
+    var cleanupPaused: Bool { settings.terminal.value.daemonIdleCapEnabled && cleanupAgeSeconds == nil }
 
     func setPinned(_ pinned: Bool, for id: TerminalSessionID) {
-        policy.setPinned(pinned, for: id)
+        guard policy.setPinned(pinned, for: id) else {
+            let message = String(
+                localized: "Couldn’t save the pin change. Try again.",
+                comment: "Session Manager error when a pin or unpin could not be saved."
+            )
+            pinStatus = message
+            announce(message)
+            return
+        }
+        pinStatus = nil
+        refreshGeneration += 1
         Task { await refresh() }
     }
 
@@ -117,24 +182,33 @@ final class SessionManagerModel {
         activationStatus = status
     }
 
-    /// Reaps a daemon after a fresh pre-kill revalidation. The panel poll is up to
-    /// one interval stale and the confirm dialog adds more delay, so an orphan the
-    /// user confirmed against may have been reattached (e.g. a restore-attach or a
-    /// reopened workspace) and is now live. Mirror the launch sweep: re-list, run
-    /// `DaemonReapGuard`, and abort+refresh rather than `--force`-kill a daemon the
-    /// dialog promised was safe. Returns whether `amx kill` exited 0 (not a confirmed
-    /// reap — see `AmxBackend.killSession` docs); a guard-aborted reap returns false.
+    var canEndSessions: Bool { !inventoryUnavailable && activatingID == nil }
+
+    var refreshFailureMessage: String? {
+        guard inventoryUnavailable else { return nil }
+        if rows.isEmpty {
+            return String(
+                localized: "Couldn’t refresh sessions. awesoMux will try again automatically.",
+                comment: "Session Manager could not get a list and has no previous sessions to display."
+            )
+        }
+        return String(
+            localized: "Couldn’t refresh sessions. End Session is paused until the next successful check.",
+            comment: "Session Manager shows the previous list until it can check sessions again."
+        )
+    }
+
+    /// Refresh ownership, activity, attachment and pin state as part of the
+    /// final check. A successful kill command is not proof the shell exited.
     func reap(_ row: DaemonRow) async -> Bool {
-        let current = await AmxBackend.listSessions().first { $0.id == row.id }
+        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation) else { return false }
+        let current = await refreshInventory()?.first { $0.id == row.id }
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
-        guard DaemonReapGuard.mayReap(target: target, current: current) else {
-            // The daemon is gone, recycled, or got reattached since the user saw the
-            // row — re-render its true current state instead of killing it.
-            await refresh()
-            return false
-        }
+        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation),
+            DaemonReapGuard.mayReap(target: target, current: current)
+        else { return false }
         let ok = await AmxBackend.killSession(row.id)
         await refresh()
         return ok

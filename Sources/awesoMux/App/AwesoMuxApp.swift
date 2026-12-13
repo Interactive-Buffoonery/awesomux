@@ -181,6 +181,7 @@ package struct AwesoMuxApp: App {
     @State private var sessionStore: SessionStore
     @State private var ghosttyRuntime: GhosttyRuntime
     @State private var updateController: UpdateController
+    @State private var agentPlugins = AgentPluginSettingsViewModel()
     @State private var workspaceEditRequest: WorkspaceEditRequest?
     @State private var paneEditRequest: PaneEditRequest?
     @State private var workspaceGroupCreateRequest: WorkspaceGroupCreateRequest?
@@ -523,10 +524,11 @@ package struct AwesoMuxApp: App {
                     }
                 },
                 onOpenQuickSettings: requestQuickSettings,
+                onOpenAgentSettings: { openSettingsWindow(section: .agents) },
                 onShowWelcomeTour: { firstRunTourController.show() },
                 onToggleCommandPalette: toggleCommandPalette,
                 onOpenSelectedWorkspaceInIDE: { openSelectedWorkspaceInIDE() },
-                onOpenSelectedWorkspaceInIDEWithApp: open,
+                onOpenSelectedWorkspaceInIDEWithApp: IDEOpener.open,
                 onTerminalFooterHeightChange: { height in
                     popUpTerminalController.updateBottomInset(height)
                 },
@@ -854,18 +856,16 @@ package struct AwesoMuxApp: App {
                     // caller to apply it to.
                     appDelegate.requestNotificationAuthorizationIfNeeded(
                         notificationPrimeInputs(isLaunchEvaluation: true))
-                let terminalSettings = appSettingsStore.terminal.value
-                DaemonGarbageCollector.sweepIfEnabled(
-                    store: sessionStore,
-                    terminalSettings: terminalSettings,
-                    isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
-                    hasUnresolvedRecoveryWarning: recoveryWarning != nil,
-                    pinned: DaemonPolicyStore().pinnedIDs
-                )
-                if recoveryWarning?.preventsInitialSave != true {
-                    saveSessionIfRestoreEnabled()
-                }
-                presentRecoveryWarningIfNeeded()
+                    DaemonGarbageCollector.sweepIfEnabled(
+                        store: sessionStore,
+                        terminalSettings: appSettingsStore.terminal.value,
+                        isRestoreEnabled: appSettingsStore.general.value.restoreWorkspaces,
+                        hasUnresolvedRecoveryWarning: recoveryWarning != nil
+                    )
+                    if recoveryWarning?.preventsInitialSave != true {
+                        saveSessionIfRestoreEnabled()
+                    }
+                    presentRecoveryWarningIfNeeded()
 
                     // Evaluated once, from this launch's snapshot. Closing the last
                     // group later returns the tree to `.firstLaunch`; that must not
@@ -935,6 +935,9 @@ package struct AwesoMuxApp: App {
                 guard !isVisible else { return }
                 Task { await refreshWorktreeRepositoryContext() }
             }
+                .onChange(of: recoveryWarning != nil, initial: true) { _, hasWarning in
+                    sessionManagerModel.hasRecoveryWarning = hasWarning
+                }
             // Pins live outside the group array, so the groups onChange above
             // never fires for a pin/unpin — persist them on their own signal.
             .onChange(of: sessionStore.pinnedSessionIDs) { _, _ in
@@ -1088,7 +1091,9 @@ package struct AwesoMuxApp: App {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: quickRunToast)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: documentTabActions.noticeID)
             .preferredColorScheme(preferredScheme)
+                .modifier(AgentPluginUpdateChecks())
             .environment(appSettingsStore)
+                .environment(agentPlugins)
             .environment(updateController)
             .environment(documentTabActions)
                 // Both reach the document send bar only because `ContentView`
@@ -1796,6 +1801,7 @@ package struct AwesoMuxApp: App {
 
         Window("Settings", id: AwesoMuxSceneID.settings) {
             AwesoMuxSettingsView()
+                .environment(agentPlugins)
                 .environment(appSettingsStore)
             .environment(localAPIAccessStore)
             .environment(ghosttyRuntime)
@@ -3518,9 +3524,9 @@ package struct AwesoMuxApp: App {
     private func restartActiveShell() {
         guard let actionSession = selectedWorkspaceActionSession() else { return }
         ghosttyRuntime.refreshTerminalQuitConfirmationRisks(in: sessionStore)
-        guard let refreshed = sessionStore.session(id: actionSession.id) else { return }
+        guard let refreshed = sessionStore.session(id: actionSession.id), let target = refreshed.activePane else { return }
         let now = Date()
-        let riskReason = refreshed.activePane.flatMap { $0.closeRiskReason(at: now) }
+        let riskReason = target.closeRiskReason(at: now)
 
         switch confirmDestructivePaneActionIfNeeded(
             .restartShell,
@@ -3536,6 +3542,15 @@ package struct AwesoMuxApp: App {
             return
         case .proceed:
             break
+        }
+        // The modal alert runs a nested event loop. An exit can select a
+        // surviving split or replace the shell in the same pane.
+        guard let selected = sessionStore.selectedSession, selected.id == refreshed.id,
+            let current = selected.activePane, current.id == target.id,
+            current.terminalSessionID == target.terminalSessionID
+        else {
+            announcePaneActionCancelled(.restartShell)
+            return
         }
         GhosttySurfaceNSView.recycleAndAnnounce(
             sessionID: refreshed.id,
@@ -5737,10 +5752,6 @@ package struct AwesoMuxApp: App {
     }
 
     private func openSelectedWorkspaceInIDE() {
-        openSelectedWorkspaceInIDE(with: nil)
-    }
-
-    private func openSelectedWorkspaceInIDE(with selectedIDE: InstalledIDE?) {
         guard appSettingsStore.workspaces.value.openInIDEEnabled,
             !isAnySheetPresented,
             let session = sessionStore.selectedSession,
@@ -5749,123 +5760,7 @@ package struct AwesoMuxApp: App {
             return
         }
 
-        Task {
-            guard let targetURL = await IDEOpenTarget.resolve(session: session) else {
-                showIDEOpenTargetUnavailableAlert()
-                return
-            }
-            if let selectedIDE {
-                // An explicit titlebar/menu pick is a one-off; it does not
-                // rewrite the saved priority. The default is set in Settings.
-                open(targetURL, with: selectedIDE)
-                return
-            }
-            openURLInIDE(targetURL)
-        }
-    }
-
-    private func openURLInIDE(_ targetURL: URL) {
-        Task {
-            let installed = await installedIDEs()
-            await openURLInIDE(targetURL, installed: installed)
-        }
-    }
-
-    private func installedIDEs() async -> [InstalledIDE] {
-        let extraBundleIdentifiers = appSettingsStore.workspaces.value.defaultIDEPriority
-        return await Task.detached(priority: .utility) {
-            InstalledIDEDiscovery.installed(
-                extraBundleIdentifiers: extraBundleIdentifiers,
-                resolveApplicationURL: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
-                displayName: InstalledIDEDiscovery.bundleDisplayName
-            )
-        }.value
-    }
-
-    private func openURLInIDE(_ targetURL: URL, installed: [InstalledIDE]) async {
-        guard !installed.isEmpty else {
-            showNoIDEsFoundAlert()
-            return
-        }
-
-        let ordered = IDEChoice.ordered(
-            installed: installed,
-            priority: appSettingsStore.workspaces.value.defaultIDEPriority
-        )
-        let ide: InstalledIDE?
-        switch IDEChoice.nextStep(ordered: ordered) {
-        case .unavailable:
-            showNoIDEsFoundAlert()
-            return
-        case .open(let installedIDE):
-            ide = installedIDE
-        case .choose(let preselectedBundleIdentifier):
-            let selected = ordered.firstIndex { $0.bundleIdentifier == preselectedBundleIdentifier } ?? 0
-            guard
-                let index = await AppDialog.choose(
-                    title: String(localized: "Open in IDE"), detail: targetURL.path,
-                    rows: ordered.map { DialogChoice(name: $0.displayName, detail: $0.applicationURL.path) },
-                    selected: selected, action: String(localized: "Open")
-                ), ordered.indices.contains(index)
-            else { return }
-            ide = ordered[index]
-        }
-        guard let ide else {
-            return
-        }
-
-        open(targetURL, with: ide)
-    }
-
-    private func open(_ targetURL: URL, with ide: InstalledIDE) {
-        let configuration = NSWorkspace.OpenConfiguration()
-        NSWorkspace.shared.open(
-            [targetURL],
-            withApplicationAt: ide.applicationURL,
-            configuration: configuration
-        ) { _, error in
-            guard let error else {
-                return
-            }
-            let message = error.localizedDescription
-            Task { @MainActor in
-                Self.showIDEOpenFailureAlert(
-                    ideName: ide.displayName,
-                    targetURL: targetURL,
-                    message: message
-                )
-            }
-        }
-    }
-
-    private func showIDEOpenTargetUnavailableAlert() {
-        AppDialog.notice(
-            String(
-            localized: "Could Not Resolve Project Folder",
-                comment: "Alert title shown when awesoMux cannot resolve a local folder for Open in IDE."),
-            String(
-            localized: "awesoMux could not find a local folder to open for the active pane.",
-                comment: "Alert text shown when Open in IDE cannot resolve a target folder."))
-    }
-
-    private func showNoIDEsFoundAlert() {
-        AppDialog.notice(
-            String(
-                localized: "No Supported IDEs Found", comment: "Alert title shown when Open in IDE cannot find an installed supported IDE."),
-            String(
-            localized: "Install a supported Mac IDE or editor, then try again.",
-                comment: "Alert text shown when no supported IDE is installed."))
-    }
-
-    private static func showIDEOpenFailureAlert(
-        ideName: String,
-        targetURL: URL,
-        message: String
-    ) {
-        AppDialog.notice(
-            String(
-                localized: "Could Not Open in \(ideName)", comment: "Alert title shown when opening a project in the selected IDE fails."),
-            "\(targetURL.path)\n\n\(message)")
+        IDEOpener.openInIDE(session: session, settings: appSettingsStore)
     }
 
     // MARK: - Layout presets (INT-757)

@@ -44,6 +44,7 @@ struct SidebarView: View {
     let canMakeWorkspaceManaged: (TerminalSession) -> Bool
     let onMakeWorkspaceManaged: (TerminalSession) -> Void
     let onOpenQuickSettings: () -> Void
+    let onOpenAgentSettings: () -> Void
     let onShowWelcomeTour: () -> Void
     /// Opens the command palette from the collapsed rail's search button —
     /// the rail is too narrow for the inline search field (INT-537).
@@ -667,6 +668,7 @@ struct SidebarView: View {
             agentPreviewOpen: $agentPreviewOpen,
             workspacePreviewOpen: $workspacePreviewOpen,
             onOpenQuickSettings: onOpenQuickSettings,
+            onOpenAgentSettings: onOpenAgentSettings,
             onShowWelcomeTour: onShowWelcomeTour,
             onFocusPane: onFocusPane
         )
@@ -684,8 +686,6 @@ struct SidebarView: View {
                     workspaceContent
 
                 }
-
-                UpdateAvailableIndicator(displayMode: displayMode)
 
                 activitySection
         }
@@ -2087,6 +2087,7 @@ private struct SidebarActivitySection: View, Equatable {
     @State private var footerFocusRequestID = UUID()
     @State private var footerFocusSwitch = false
     let onOpenQuickSettings: () -> Void
+    let onOpenAgentSettings: () -> Void
     let onShowWelcomeTour: () -> Void
     let onFocusPane: (TerminalSession.ID, UUID) -> Void
 
@@ -2167,6 +2168,8 @@ private struct SidebarActivitySection: View, Equatable {
                 .frame(height: 240)
                 .overlay(alignment: .top) { Divider() }
             }
+
+            UpdateAvailableIndicator(displayMode: invalidationKey.displayMode, onOpenAgentSettings: onOpenAgentSettings)
 
             SidebarStatusFooter(
                 counts: counts,
@@ -2366,10 +2369,6 @@ private struct SidebarActivityPanelTitleScope: View {
             selectedPaneID: selectedPaneID,
             collapsedSections: $collapsedSections,
             tintedHighContrast: tintedHighContrast,
-            tintAccentsByPaneID: Dictionary(
-                sessions.flatMap { session in
-                    session.layout.paneIDs.map { ($0, groupAccentsBySessionID[session.id] ?? .mauve) }
-                }, uniquingKeysWith: { first, _ in first }),
             onSelect: onSelect,
             onMarkSeen: { sessionStore.markPaneSeen(sessionID: $0.sessionID, paneID: $0.paneID) },
             onDismissReminder: { sessionStore.dismissAgentAttentionReminder(paneID: $0.paneID) },
@@ -2410,6 +2409,7 @@ private struct SidebarActivityPanelTitleScope: View {
             title: title,
             locationText: location?.displayText ?? "",
             groupText: groupName ?? "",
+            groupAccent: groupAccentsBySessionID[row.sessionID],
             workspaceText: workspaceTitle == title || workspaceTitle == groupName ? "" : workspaceTitle ?? "",
             remoteHost: pane?.remotePresentationHost
         )

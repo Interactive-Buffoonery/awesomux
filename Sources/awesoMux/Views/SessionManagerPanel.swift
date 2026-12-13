@@ -192,7 +192,7 @@ struct SessionManagerPanel: View {
     let onConfigureAutoCleanup: () -> Void
 
     /// Orphan (abandoned/expired) row awaiting the cheap inline confirm.
-    @State private var inlineConfirmID: TerminalSessionID?
+    @State private var inlineRow: DaemonRow?
     /// Live/restorable row awaiting the full confirm sheet.
     @State private var sheetRow: DaemonRow?
     @State private var query = ""
@@ -226,7 +226,11 @@ struct SessionManagerPanel: View {
             )
             header
             if model.rows.isEmpty {
-                emptyState
+                if let message = model.refreshFailureMessage {
+                    unavailableState(message)
+                } else {
+                    emptyState
+                }
             } else {
                 TextField("Search sessions", text: $query)
                     .textFieldStyle(.roundedBorder)
@@ -241,16 +245,10 @@ struct SessionManagerPanel: View {
                 } else {
                     list
                 }
+                if let message = model.refreshFailureMessage { statusLine(message) }
             }
-            if let status = model.activationStatus {
-                Text(status)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, AwSpacing.panelPadding)
-                    .padding(.vertical, 6)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
+            if let message = model.pinStatus { statusLine(message) }
+            if let message = model.activationStatus { statusLine(message) }
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -265,14 +263,44 @@ struct SessionManagerPanel: View {
                 .stroke(Color.aw.border2, lineWidth: 0.5)
         }
         .onChange(of: query) { _, _ in announceSearchResults() }
+        .onChange(of: model.rows) { _, rows in
+            if let focusedRowID, !rows.contains(where: { $0.id == focusedRowID && $0.primaryAction != nil }) {
+                self.focusedRowID = nil
+            }
+            guard !model.inventoryUnavailable else { return }
+            let cancelInline = inlineRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
+            let cancelSheet = sheetRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
+            guard cancelInline || cancelSheet else { return }
+            if cancelInline { inlineRow = nil }
+            if cancelSheet { sheetRow = nil }
+            model.announce(
+                String(
+                    localized: "The session changed. End Session was canceled.",
+                    comment: "Session Manager announcement when an open confirmation is no longer valid."
+                ))
+        }
+        .onChange(of: model.inventoryUnavailable) { _, unavailable in
+            guard unavailable else { return }
+            if inlineRow != nil || sheetRow != nil {
+                inlineRow = nil
+                sheetRow = nil
+                model.announce(
+                    String(
+                        localized: "Couldn’t refresh sessions. End Session was canceled. Try again after the next successful check.",
+                        comment: "A failed refresh invalidated an open End Session confirmation."
+                    ))
+            } else if let message = model.refreshFailureMessage {
+                model.announce(message)
+            }
+        }
         .onDisappear { searchAnnouncementWorkItem?.cancel() }
         .sheet(item: $sheetRow) { row in
             SessionManagerReapSheet(
                 row: row,
-                reapDisabled: model.activatingID != nil,
+                reapDisabled: !model.canEndSessions,
                 onCancel: { sheetRow = nil },
                 onReap: {
-                    guard model.activatingID == nil else { return }
+                    guard model.canEndSessions else { return }
                     Task { _ = await model.reap(row) }
                     sheetRow = nil
                 }
@@ -297,9 +325,11 @@ struct SessionManagerPanel: View {
             Text("Background sessions")
                 .awFont(AwFont.UI.title)
                 .foregroundStyle(Color.aw.text)
-            Text(countSummary)
-                .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+            if !model.inventoryUnavailable {
+                Text(countSummary)
+                    .awFont(AwFont.Mono.meta)
+                    .foregroundStyle(Color.aw.text3)
+            }
         }
         .padding(.horizontal, AwSpacing.panelPadding)
         .padding(.top, 16)
@@ -338,6 +368,7 @@ struct SessionManagerPanel: View {
 
     private func groupHeader(_ lifecycle: DaemonLifecycle, count: Int) -> some View {
         let tint = DaemonLifecyclePresentation.color(lifecycle)
+        let hint = model.inventoryUnavailable ? nil : DaemonLifecyclePresentation.groupHint(lifecycle)
         return HStack(spacing: 8) {
             Image(systemName: DaemonLifecyclePresentation.icon(lifecycle))
                 .font(.system(size: 11, weight: .semibold))
@@ -350,7 +381,7 @@ struct SessionManagerPanel: View {
                 .awFont(AwFont.Mono.kbd)
                 .foregroundStyle(Color.aw.textFaint)
             Rectangle().fill(Color.aw.border).frame(height: 0.5)
-            if let hint = DaemonLifecyclePresentation.groupHint(lifecycle) {
+            if let hint {
                 Text(hint.uppercased())
                     .awFont(AwFont.Mono.kbd).fontWeight(.bold)
                     .tracking(1)
@@ -361,12 +392,12 @@ struct SessionManagerPanel: View {
         .padding(.top, 12)
         .padding(.bottom, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(groupAccessibilityLabel(lifecycle, count: count))
+        .accessibilityLabel(groupAccessibilityLabel(lifecycle, count: count, hint: hint))
     }
 
-    private func groupAccessibilityLabel(_ lifecycle: DaemonLifecycle, count: Int) -> String {
+    private func groupAccessibilityLabel(_ lifecycle: DaemonLifecycle, count: Int, hint: String?) -> String {
         var label = "\(DaemonLifecyclePresentation.label(lifecycle)), \(LocalizedPluralStrings.sessionManagerSessions(count: count))"
-        if let hint = DaemonLifecyclePresentation.groupHint(lifecycle) {
+        if let hint {
             label += ", \(hint)"
         }
         return label
@@ -376,7 +407,7 @@ struct SessionManagerPanel: View {
 
     @ViewBuilder
     private func rowView(_ row: DaemonRow) -> some View {
-        let isConfirming = inlineConfirmID == row.id
+        let isConfirming = inlineRow?.matchesEndConfirmation(row) == true
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 ActivityIndicator(activity: row.activity)
@@ -408,8 +439,8 @@ struct SessionManagerPanel: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
 
-            if isConfirming {
-                inlineConfirm(row)
+            if isConfirming, let inlineRow {
+                inlineConfirm(inlineRow)
             }
         }
         .focusable(row.primaryAction != nil)
@@ -508,7 +539,7 @@ struct SessionManagerPanel: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.activatingID != nil)
+                    .disabled(model.activatingID != nil || !model.pinsReadable)
                     .accessibilityLabel(row.pinned ? "Unpin session" : "Pin session")
                     .accessibilityHint("Pinned sessions are exempt from auto-cleanup.")
                 }
@@ -522,7 +553,7 @@ struct SessionManagerPanel: View {
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
-                .disabled(model.activatingID != nil)
+                .disabled(!model.canEndSessions)
                 .accessibilityLabel("End session")
                 .accessibilityHint("Stops the session's shell and discards its scrollback.")
             }
@@ -559,9 +590,11 @@ struct SessionManagerPanel: View {
     private func confirmOrReap(_ row: DaemonRow) {
         switch row.lifecycle {
         case .abandoned, .expired:
-            inlineConfirmID = row.id
-        default:
+            inlineRow = row
+        case .owned, .detachedRestorable:
             sheetRow = row
+        case .inUseElsewhere:
+            return
         }
     }
 
@@ -574,17 +607,17 @@ struct SessionManagerPanel: View {
                 + Text(" daemon? This discards its scrollback.")
                 .foregroundStyle(Color.aw.text2)
             Spacer(minLength: 0)
-            Button("Cancel") { inlineConfirmID = nil }
+            Button("Cancel") { inlineRow = nil }
                 .buttonStyle(SessionManagerGhostButtonStyle())
             Button {
-                guard model.activatingID == nil else { return }
+                guard model.canEndSessions else { return }
                 Task { _ = await model.reap(row) }
-                inlineConfirmID = nil
+                inlineRow = nil
             } label: {
                 Label("Clean up", systemImage: "trash")
             }
             .buttonStyle(SessionManagerDangerButtonStyle())
-            .disabled(model.activatingID != nil)
+            .disabled(!model.canEndSessions)
         }
         .awFont(AwFont.UI.meta)
         .padding(.horizontal, 12)
@@ -594,7 +627,23 @@ struct SessionManagerPanel: View {
         }
     }
 
-    // MARK: Empty state
+    // MARK: Empty and unavailable states
+
+    private func unavailableState(_ message: String) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 28))
+                .foregroundStyle(Color.aw.peach)
+                .accessibilityHidden(true)
+            Text(message)
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.text)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
     private var emptyState: some View {
         VStack(spacing: 16) {
@@ -636,6 +685,16 @@ struct SessionManagerPanel: View {
     }
 
     // MARK: Footer
+
+    private func statusLine(_ message: String) -> some View {
+        Text(message)
+            .awFont(AwFont.UI.meta)
+            .foregroundStyle(Color.aw.text2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, AwSpacing.panelPadding)
+            .padding(.vertical, 6)
+            .accessibilityAddTraits(.updatesFrequently)
+    }
 
     private var footer: some View {
         HStack(spacing: 14) {
@@ -710,21 +769,35 @@ struct SessionManagerPanel: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Chip text reflecting the real cap config — "off" on the default (disabled)
-    /// config rather than a fixed "7d idle" that promises a reap that never fires.
     private var capChipText: String {
-        let cap = model.capSummary
-        return cap.enabled ? "\(cap.days)d idle" : "off"
+        if model.cleanupPaused {
+            return String(localized: "paused", comment: "Session Manager footer when auto-cleanup is temporarily unavailable.")
+        }
+        guard let minutes = model.cleanupAgeMinutes else {
+            return String(localized: "off", comment: "Session Manager footer when auto-cleanup is disabled.")
+        }
+        let age = Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .narrow))
+        return String(localized: "\(age) old", comment: "Minimum age for session cleanup, such as 7d old.")
     }
 
     private var autoCleanupAccessibilityLabel: String {
-        let cap = model.capSummary
-        return cap.enabled
-            ? LocalizedPluralStrings.sessionManagerAutoCleanupDays(count: cap.days)
-            : String(
+        if model.cleanupPaused {
+            return String(localized: "Auto-cleanup is paused.", comment: "Session Manager footer when auto-cleanup is unavailable.")
+        }
+        guard let minutes = model.cleanupAgeMinutes else {
+            return String(
                 localized: "Auto-cleanup is off.",
                 comment: "Session Manager footer accessibility summary when auto-cleanup is disabled"
             )
+        }
+        if minutes.isMultiple(of: 1440) {
+            return LocalizedPluralStrings.sessionManagerAutoCleanupDays(count: minutes / 1440)
+        }
+        let age = LocalizedPluralStrings.terminalCapAge(minutes: minutes)
+        return String(
+            localized: "Clean up idle sessions at least \(age) old.",
+            comment: "Session Manager accessibility summary for a custom age, such as 2 hours."
+        )
     }
 
     private func announceSearchResults() {

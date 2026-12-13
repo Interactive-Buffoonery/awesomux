@@ -254,6 +254,9 @@
         }
       }
     },
+    "%arg old" : {
+      "comment" : "Minimum age for session cleanup, such as 7d old."
+    },
     "%arg output exceeded the %arg-byte safety limit; reduce the CLI output before retrying" : {
       "comment" : "Command output safety limit exceeded",
       "localizations" : {
@@ -585,6 +588,9 @@
     "A native terminal for agents" : {
       "comment" : "About window tagline shown under the app name"
     },
+    "A newer awesoMux status plugin is available. Restart open sessions after updating." : {
+      "comment" : "Status plugin update available in Agents settings"
+    },
     "A newer run of Show Branch Changes replaced this one." : {
       "comment" : "Branch diff outcome when a newer invocation superseded this one"
     },
@@ -596,6 +602,9 @@
     },
     "A session may stop when its terminal closes." : {
       "comment" : "Codex --no-daemon tradeoff."
+    },
+    "A session must be at least this old and idle at launch to be cleaned up." : {
+
     },
     "A terminal program wants to read your clipboard. Reported pane title: %arg" : {
 
@@ -701,6 +710,9 @@
     },
     "After Refresh, sampled every 30 seconds while this pane is visible." : {
       "comment" : "Diagnostics settings section subtitle"
+    },
+    "Age is measured from when the session started. It must also be idle at launch." : {
+      "comment" : "Terminal settings hint."
     },
     "Agent" : {
       "comment" : "Diagnostics process type\nGeneric display name for an unsupported AI coding agent\nGeneric name for a non-integrated coding agent in an accessibility label."
@@ -975,6 +987,9 @@
     "Associated terminal" : {
       "comment" : "Composer label for the terminal where the user can manually paste the copied prompt"
     },
+    "At launch, remove idle, disconnected sessions outside your workspaces and reopen history. Pinned sessions are kept." : {
+      "comment" : "Terminal settings hint."
+    },
     "Auto-clean up at launch" : {
       "comment" : "Terminal settings label."
     },
@@ -986,6 +1001,12 @@
     },
     "Auto-cleanup is off." : {
       "comment" : "Session Manager footer accessibility summary when auto-cleanup is disabled"
+    },
+    "Auto-cleanup is paused." : {
+      "comment" : "Session Manager footer when auto-cleanup is unavailable."
+    },
+    "Automatically update status plugins" : {
+      "comment" : "Agents settings label"
     },
     "BSD Notice" : {
       "comment" : "Button opening a BSD license notice"
@@ -1205,6 +1226,9 @@
     "Check status" : {
 
     },
+    "Check status again before updating this plugin." : {
+      "comment" : "A status plugin changed before an in-place update could start"
+    },
     "Check that %arg is a valid hostname or SSH config alias and is reachable." : {
       "comment" : "Guidance shown after a managed SSH connection fails"
     },
@@ -1346,6 +1370,9 @@
     "Chosen remote base directory" : {
       "comment" : "Accessibility label for the explicitly chosen remote base directory"
     },
+    "Claude loads this plugin from another folder. Update it there or remove it in Claude before installing the awesoMux copy." : {
+      "comment" : "Keep a third-party Claude plugin installation intact"
+    },
     "Claude permission needed" : {
       "comment" : "A local Claude hook is waiting for a one-time permission decision."
     },
@@ -1354,6 +1381,9 @@
     },
     "Clean up" : {
 
+    },
+    "Clean up idle sessions at least %arg old." : {
+      "comment" : "Session Manager accessibility summary for a custom age, such as 2 hours."
     },
     "Clear" : {
       "comment" : "Clear the active pane remote file context"
@@ -1913,17 +1943,38 @@
     "Couldn’t load local branches." : {
       "comment" : "Branch loading failure in worktree create form."
     },
+    "Couldn’t read session pins. Check daemon-pins.json in Application Support." : {
+      "comment" : "Session Manager warning when saved pins cannot be read."
+    },
+    "Couldn’t refresh sessions. End Session is paused until the next successful check." : {
+      "comment" : "Session Manager shows the previous list until it can check sessions again."
+    },
+    "Couldn’t refresh sessions. End Session was canceled. Try again after the next successful check." : {
+      "comment" : "A failed refresh invalidated an open End Session confirmation."
+    },
+    "Couldn’t refresh sessions. awesoMux will try again automatically." : {
+      "comment" : "Session Manager could not get a list and has no previous sessions to display."
+    },
     "Couldn’t refresh worktrees. Check Git and try again." : {
       "comment" : "Worktree Manager open error when repository identity validation fails.\nWorktree Manager refresh error when the Git command fails."
     },
+    "Couldn’t save settings. Your previous settings are still in effect." : {
+      "comment" : "Settings warning after a write failure."
+    },
     "Couldn’t save the managed SSH setting." : {
       "comment" : "Error shown when awesoMux cannot save a managed SSH offer preference"
+    },
+    "Couldn’t save the pin change. Try again." : {
+      "comment" : "Session Manager error when a pin or unpin could not be saved."
     },
     "Couldn’t save the remote helper setting." : {
       "comment" : "Remote helper preference save error"
     },
     "Couldn’t save this destination." : {
       "comment" : "Error shown when awesoMux cannot save a managed SSH destination"
+    },
+    "Couldn’t update the status plugin. %arg" : {
+      "comment" : "The in-place status plugin update failed"
     },
     "Count of malformed or oversized runtime event payloads ignored this launch" : {
       "comment" : "VoiceOver hint for Diagnostics malformed-event count"
@@ -2792,12 +2843,6 @@
     "Idle & Waiting" : {
       "comment" : "Inactive agents without confirmed completion"
     },
-    "Idle threshold" : {
-      "comment" : "Terminal settings label."
-    },
-    "Idle threshold in days" : {
-
-    },
     "Image decoding — MIT or public domain" : {
       "comment" : "About credit for the stb_image library and its license choices"
     },
@@ -2904,6 +2949,9 @@
     },
     "Interface text size" : {
       "comment" : "Accessibility label for the app UI text-size slider\nSettings field label for the app UI text-size slider"
+    },
+    "Invalid age" : {
+      "comment" : "Invalid session cleanup age in the configuration file."
     },
     "Issues" : {
       "comment" : "Diagnostics severity filter"
@@ -3163,6 +3211,9 @@
     },
     "Minimized Terminal Companion" : {
       "comment" : "Accessibility label for the minimized Terminal Companion corner tab window.\nAppKit window title for the minimized Terminal Companion corner tab."
+    },
+    "Minimum session age" : {
+      "comment" : "Terminal settings label."
     },
     "Mission Control" : {
 
@@ -3750,6 +3801,9 @@
     "Opening session" : {
       "comment" : "Fallback Session Manager action while opening a session"
     },
+    "Opens Agents settings" : {
+      "comment" : "Status plugin update button hint"
+    },
     "Opens a menu to create a new workspace group or a workspace in a specific group." : {
 
     },
@@ -4010,6 +4064,9 @@
     },
     "Play the default notification sound." : {
       "comment" : "Notification settings hint shared with accessibility."
+    },
+    "Plugin update available" : {
+      "comment" : "Sidebar button to review status plugin updates"
     },
     "Position" : {
       "comment" : "Settings field label for the sidebar position picker\nSetup wizard label for the sidebar position"
@@ -4552,9 +4609,6 @@
     "Removed helper choice for %arg" : {
       "comment" : "Announces successful removal of a remembered SSH helper choice; argument is the SSH destination"
     },
-    "Removes background sessions that have been idle longer than the threshold. Runs once each time awesoMux launches." : {
-      "comment" : "Terminal settings hint."
-    },
     "Removes this folder from the list without changing it" : {
       "comment" : "Accessibility hint for forgetting an additional agent config folder."
     },
@@ -4856,6 +4910,9 @@
     "Review the group's current local and remote panes, then close it again." : {
       "comment" : "Body of the notice shown when a group changes while its close confirmation is open."
     },
+    "Review this older installation before updating the status plugin." : {
+      "comment" : "An old plugin install record has no source fingerprint"
+    },
     "Reviewed file" : {
       "comment" : "Composer label for the captured absolute document path"
     },
@@ -5085,6 +5142,12 @@
     "Session Manager" : {
       "comment" : "Session Manager panel title bar."
     },
+    "Session Manager. %arg Navigate to a session for available actions. Press Escape to dismiss." : {
+      "comment" : "VoiceOver introduction with a refresh warning while End Session is unavailable."
+    },
+    "Session Manager. %arg Press Escape to dismiss." : {
+      "comment" : "VoiceOver introduction with a refresh warning when no sessions are available."
+    },
     "Session Manager. Background sessions grouped by lifecycle. Navigate to a session and activate Open, Restore, Recover, Pin, or End Session. Press Escape to dismiss." : {
       "comment" : "VoiceOver introduction to the Session Manager and its available actions"
     },
@@ -5122,12 +5185,6 @@
     },
     "Sessions can only be resumed in a local terminal" : {
       "comment" : "Unavailable reason for resuming a session into a terminal that runs over SSH"
-    },
-    "Sessions idle for at least this long are eligible for removal on next launch. Only applies when auto-clean up is on." : {
-      "comment" : "Terminal settings hint."
-    },
-    "Sessions idle longer than this threshold are cleaned up at launch." : {
-
     },
     "Set Context" : {
       "comment" : "Save the fixed file-read context without connecting"
@@ -5311,6 +5368,9 @@
     },
     "Some saved data couldn't be restored as it was:" : {
       "comment" : "Heading for adjustments to reconstructed saved data, not changes to open workspaces."
+    },
+    "Some status plugin files are missing. Choose Repair to restore them." : {
+      "comment" : "An in-place Claude plugin is incomplete but its remaining files match the installed version"
     },
     "Something replaced the saved workspace file while awesoMux was checking it, and awesoMux could not preserve the version it had already read. Your open workspaces are untouched, but automatic session saving is paused. Keep the live file, or explicitly replace it with the workspaces currently open in awesoMux." : {
       "comment" : "Recovery warning shown mid-session when saved workspace data changed while being read and the opened bytes could not be archived"
@@ -5545,7 +5605,7 @@
     "Terminal session unavailable" : {
       "comment" : "Placeholder title in the Terminal Companion when no session exists."
     },
-    "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions. Optionally clean up ones that have been idle too long." : {
+    "Terminal sessions can keep running in the background through the command bridge, surviving a closed pane and reattaching later — including agent sessions." : {
       "comment" : "Terminal settings subtitle."
     },
     "Terminal theme" : {
@@ -5624,7 +5684,7 @@
       "comment" : "VoiceOver announcement when a command palette action is rejected because its captured target or availability changed."
     },
     "The config file on disk is invalid. Changes made here won't be saved until it's fixed." : {
-
+      "comment" : "Settings warning when the config file cannot be loaded."
     },
     "The current directory cannot be used to launch an agent setup. Choose an accessible directory owned by your user." : {
       "comment" : "Agent setup launch rejected by the shared startup directory safety check"
@@ -5812,6 +5872,9 @@
     },
     "The selection is stale. Copy your draft and select the text again." : {
       "comment" : "Annotation save recovery message for a stale selection"
+    },
+    "The session changed. End Session was canceled." : {
+      "comment" : "Session Manager announcement when an open confirmation is no longer valid."
     },
     "The sessions awesoMux runs for it will be terminated." : {
       "comment" : "Clear-workspace confirmation line covering the panes whose sessions a local daemon owns."
@@ -6196,6 +6259,9 @@
     "Up and Down arrow keys to navigate" : {
 
     },
+    "Update" : {
+      "comment" : "Confirm updating this status plugin\nUpdate the verified status plugin"
+    },
     "Update Available" : {
       "comment" : "Sidebar update reminder title"
     },
@@ -6217,14 +6283,32 @@
     "Update clipboard from terminal escape sequence?" : {
       "comment" : "Title of the confirmation dialog for OSC 52 clipboard writes."
     },
+    "Update the Antigravity status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
+    "Update the Claude Code status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
+    "Update the Codex status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
+    "Update the Grok status plugin" : {
+      "comment" : "Confirm updating this status plugin"
+    },
     "Update the status plugin to its current identity while keeping the existing marketplace" : {
       "comment" : "Claude legacy plugin identity update guidance"
+    },
+    "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
+      "comment" : "Claude status plugin updated in place"
+    },
+    "Updates a verified Claude Code plugin when you use one config folder. Review other updates in the sidebar." : {
+      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
     },
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
     },
     "Update…" : {
-      "comment" : "Menu action to start an available app update"
+      "comment" : "Menu action to start an available app update\nReview a status plugin update"
     },
     "Use A–Z, a–z, 0–9, spaces, hyphens or underscores, up to 64 characters." : {
 
@@ -6520,6 +6604,9 @@
     "awesoMux can notify you when a background workspace or agent needs attention." : {
 
     },
+    "awesoMux can’t verify the installed files. To keep local changes, move the Plugin source folder aside before reinstalling." : {
+      "comment" : "Keep a customized Claude status plugin intact"
+    },
     "awesoMux checked the saved workspace file and couldn't read it, and couldn't archive a copy either, so it was left untouched. Your open workspaces are unaffected. Automatic session saving is paused. Keep that file, or explicitly replace it with the workspaces currently open in awesoMux." : {
       "comment" : "Recovery warning shown mid-session when unreadable workspace data could not be archived"
     },
@@ -6783,6 +6870,9 @@
     "notifications muted" : {
       "comment" : "Accessibility label fragment for a sidebar workspace whose macOS notifications are muted."
     },
+    "off" : {
+      "comment" : "Session Manager footer when auto-cleanup is disabled."
+    },
     "omitted" : {
       "comment" : "Heading marking one agent transcript record that was too large to display"
     },
@@ -6797,6 +6887,9 @@
     },
     "pastes this session's resume command into the terminal without running it" : {
       "comment" : "Accessibility/tooltip phrase describing what the transcript resume button does"
+    },
+    "paused" : {
+      "comment" : "Session Manager footer when auto-cleanup is temporarily unavailable."
     },
     "permission needed" : {
 

@@ -11,7 +11,7 @@ import os
 ///
 /// The consent boundary (decision 1) lives here: `status(provider:setup:)` runs
 /// only read-only probes (`claude plugin list --json`, Codex `hooks/list`,
-/// `codex doctor`) and renders into awesoMux's own support dir; mutations
+/// `codex doctor`) and compares bundled hooks in memory. Mutations
 /// (`marketplace add`, `install`, `enable`/`disable`, `uninstall`,
 /// `config/batchWrite`) happen only through the explicit action ops. Nothing in a
 /// status read writes provider state.
@@ -29,6 +29,13 @@ protocol AgentPluginRunner: Sendable {
     func repair(
         provider: AgentPluginProvider,
         setup: AgentIntegrationSetup
+    ) async -> AgentPluginActionOutcome
+
+    func update(
+        provider: AgentPluginProvider,
+        setup: AgentIntegrationSetup,
+        verifiedOnly: Bool,
+        stillCurrent: @MainActor @Sendable () -> Bool
     ) async -> AgentPluginActionOutcome
 
     func disable(
@@ -56,6 +63,8 @@ protocol AgentPluginRunner: Sendable {
     /// Folders with an awesoMux install record, so installs outside the
     /// configured folders stay visible and removable.
     func recordedConfigHomes(provider: AgentPluginProvider) -> [String]
+
+    func canCheckForUpdates(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> Bool
 }
 
 // MARK: - AgentPluginAction
@@ -64,6 +73,7 @@ protocol AgentPluginRunner: Sendable {
 enum AgentPluginAction: Equatable, Sendable {
     case enableOrInstall
     case repair
+    case update(verifiedOnly: Bool)
     case disable
     case uninstall
 }
@@ -171,6 +181,13 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
 
     // MARK: Status
 
+    /// A background check must not launch a previous install's executable
+    /// after the user has switched to a different one in Settings.
+    func canCheckForUpdates(provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> Bool {
+        guard setup.enabled, let record = installRecord(provider: provider, setup: setup) else { return false }
+        return record.binaryPath == resolvedExecutable(provider: provider, setup: setup)
+    }
+
     func status(
         provider: AgentPluginProvider,
         setup: AgentIntegrationSetup
@@ -203,16 +220,37 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
         setup: AgentIntegrationSetup
     ) async -> AgentPluginActionOutcome {
         await withInstallStateLock {
-            switch provider {
-            case .claudeCode:
-                await claudeEnableOrInstall(setup: setup)
-            case .codex:
-                await codexEnableOrInstall(setup: setup)
-            case .grok:
-                await grokEnableOrInstall(setup: setup)
-            case .antigravity:
-                await antigravityEnableOrInstall(setup: setup)
+            await installAssumingLock(provider: provider, setup: setup)
+        }
+    }
+
+    private func installAssumingLock(provider: AgentPluginProvider, setup: AgentIntegrationSetup) async -> AgentPluginActionOutcome {
+        switch provider {
+        case .claudeCode: await claudeEnableOrInstall(setup: setup)
+        case .codex: await codexEnableOrInstall(setup: setup)
+        case .grok: await grokEnableOrInstall(setup: setup)
+        case .antigravity: await antigravityEnableOrInstall(setup: setup)
+        }
+    }
+
+    func update(
+        provider: AgentPluginProvider,
+        setup: AgentIntegrationSetup,
+        verifiedOnly: Bool,
+        stillCurrent: @MainActor @Sendable () -> Bool
+    ) async -> AgentPluginActionOutcome {
+        guard setup.enabled else { return AgentPluginActionOutcome(status: .notConfigured) }
+        return await withInstallStateLock(isUpdate: true) {
+            let latest = await status(provider: provider, setup: setup)
+            guard latest.status.hasUpdate, !Task.isCancelled, await stillCurrent() else {
+                return AgentPluginActionOutcome(status: latest.status, diagnostics: latest.diagnostics)
             }
+            if verifiedOnly {
+                guard provider == .claudeCode, latest.canUpdateDirectly else { return AgentPluginActionOutcome(status: latest.status) }
+                return await updateClaudeInPlace(setup: setup, stillCurrent: stillCurrent)
+            }
+            // Only a reviewed provider confirmation can reach this path.
+            return await installAssumingLock(provider: provider, setup: setup)
         }
     }
 
@@ -262,7 +300,19 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
         }
     }
 
+    private static let busyInstallMessage = String(
+        localized: "Another awesoMux instance is changing agent integrations; try again",
+        comment: "CLI agent plugin install state lock contention action error"
+    )
+
+    private func busyInstallOutcome(isUpdate: Bool) -> AgentPluginActionOutcome {
+        let message = Self.busyInstallMessage
+        guard isUpdate else { return AgentPluginActionOutcome(status: .needsRepair(message)) }
+        return AgentPluginActionOutcome(status: .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance), guidance: message)
+    }
+
     private func withInstallStateLock(
+        isUpdate: Bool = false,
         _ operation: () async -> AgentPluginActionOutcome
     ) async -> AgentPluginActionOutcome {
         do {
@@ -274,14 +324,7 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
             try prepareInstallManifestForMutation()
             return await operation()
         } catch AgentIntegrationInstallStateLockError.busy {
-            return AgentPluginActionOutcome(
-                status: .needsRepair(
-                    String(
-                        localized: "Another awesoMux instance is changing agent integrations; try again",
-                        comment: "CLI agent plugin install state lock contention action error"
-                    )
-                )
-            )
+            return busyInstallOutcome(isUpdate: isUpdate)
         } catch let error as AgentInstallManifestLoadError {
             let message =
                 switch error {
@@ -295,11 +338,7 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
                         localized: "The global integration install record is corrupt",
                         comment: "Corrupt CLI agent plugin install manifest action error"
                     )
-                case .busy:
-                    String(
-                        localized: "Another awesoMux instance is changing agent integrations; try again",
-                        comment: "CLI agent plugin install state lock contention action error"
-                    )
+                case .busy: Self.busyInstallMessage
                 case .unavailable:
                     String(
                         localized: "The global integration install state is temporarily unavailable",
@@ -311,6 +350,7 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
                         comment: "Unsupported CLI agent plugin install manifest action error"
                     )
                 }
+            if case .busy = error { return busyInstallOutcome(isUpdate: isUpdate) }
             return AgentPluginActionOutcome(status: .needsRepair(message))
         } catch {
             return AgentPluginActionOutcome(
@@ -346,21 +386,14 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
             )
         case .codex:
             let codexHome = codexHome(setup: setup).path
-            let recordedRecord = installRecordReadOnly(provider: .codex, setup: setup)
+            let recordedRecord = installRecord(provider: .codex, setup: setup)
             let staleRecord: AgentPluginInstallRecord?
-            if case .enableOrInstall = action, let helper = helperPathResolver() {
-                staleRecord = staleCachedInstallRecord(
-                    provider: .codex,
-                    record: recordedRecord,
-                    helperPath: helper.path
-                )
-            } else if case .repair = action, let helper = helperPathResolver() {
-                staleRecord = staleCachedInstallRecord(
-                    provider: .codex,
-                    record: recordedRecord,
-                    helperPath: helper.path
-                )
-            } else {
+            switch action {
+            case .enableOrInstall, .repair, .update:
+                staleRecord = helperPathResolver().flatMap {
+                    staleCachedInstallRecord(provider: .codex, record: recordedRecord, helperPath: $0.path)
+                }
+            case .disable, .uninstall:
                 staleRecord = nil
             }
             let recordedSetup =
@@ -420,17 +453,10 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
         return provider.defaultBinaryPath
     }
 
-    /// When the user has an install record whose source digest no longer matches
-    /// the bundled plugin, surface Needs Repair so Settings offers an update path
-    /// after awesoMux ships new hooks.
-    ///
-    /// - No install record → `nil` (nothing we own to update).
-    /// - Record without a digest (pre-fingerprint installs) → one-time Repair
-    ///   prompt so the next install records a digest and future app updates can
-    ///   alert automatically. Safe: Repair reinstalls the current plugin.
-    /// - Recorded digest ≠ current → standard "newer plugin available" Repair.
+    /// Missing or stale digests need an update. An absent record alone
+    /// gives no evidence of an installation.
     func outdatedSourceContentGuidance(provider: AgentPluginProvider, configHome: String) -> String? {
-        guard let record = loadInstallManifest().record(for: provider, configHome: configHome) else {
+        guard let record = loadInstallManifestReadOnly().record(for: provider, configHome: configHome) else {
             return nil
         }
         guard

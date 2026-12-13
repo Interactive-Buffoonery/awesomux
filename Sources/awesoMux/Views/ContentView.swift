@@ -90,6 +90,7 @@ struct ContentView: View {
     let hasBlockingRecoveryWarning: Bool
     let onRetrySessionSave: () -> Void
     let onOpenQuickSettings: () -> Void
+    let onOpenAgentSettings: () -> Void
     let onShowWelcomeTour: () -> Void
     let onToggleCommandPalette: () -> Void
     let onOpenSelectedWorkspaceInIDE: () -> Void
@@ -139,6 +140,7 @@ struct ContentView: View {
     // to each pane inside the split closures so the panes keep their environment.
     @Environment(AppSettingsStore.self) private var appSettingsStore
     @Environment(UpdateController.self) private var updateController
+    @Environment(AgentPluginSettingsViewModel.self) private var agentPlugins
     @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions
     // Same re-injection reason as the store above: the branch-changes tab's
     // Refresh button reads both from the environment inside the split.
@@ -419,6 +421,7 @@ struct ContentView: View {
                         canMakeWorkspaceManaged: canMakeWorkspaceManaged,
                         onMakeWorkspaceManaged: onMakeWorkspaceManaged,
                         onOpenQuickSettings: onOpenQuickSettings,
+                        onOpenAgentSettings: onOpenAgentSettings,
                         onShowWelcomeTour: onShowWelcomeTour,
                         onToggleCommandPalette: onToggleCommandPalette,
                         onFocusPane: onFocusAgentPane,
@@ -434,6 +437,7 @@ struct ContentView: View {
                     )
                     .environment(appSettingsStore)
                     .environment(updateController)
+                    .environment(agentPlugins)
                     .environment(peekModel)
                     .appearanceBridge(appSettingsStore)
                 },

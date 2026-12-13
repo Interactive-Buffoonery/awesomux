@@ -50,6 +50,7 @@ final class DaemonRecoveryMetadataSynchronizer {
             pending = nil
             let metadataByPane = Self.localMetadata(in: snapshot.groups)
             let activeIDs = Set(snapshot.groups.flatMap { $0.sessions }.flatMap { $0.panes }.map(\.terminalSessionID))
+            written = written.filter { activeIDs.contains($0.key) }
             retryAfter = retryAfter.filter { activeIDs.contains($0.key) }
             var nextDeadline: ContinuousClock.Instant?
             var skippedIDs: Set<TerminalSessionID> = []

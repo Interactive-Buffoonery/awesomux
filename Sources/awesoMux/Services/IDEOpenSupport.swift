@@ -1,4 +1,5 @@
 import AppKit
+import AwesoMuxConfig
 import AwesoMuxCore
 import Foundation
 
@@ -45,20 +46,14 @@ enum InstalledIDEDiscovery {
         KnownIDE(displayName: "DataSpell", bundleIdentifier: "com.jetbrains.dataspell")
     ]
 
-    static func installed(
-        resolveApplicationURL: (String) -> URL?
-    ) -> [InstalledIDE] {
-        installed(extraBundleIdentifiers: [], resolveApplicationURL: resolveApplicationURL)
-    }
-
     /// Known editors plus any user-added `extraBundleIdentifiers` that still
     /// resolve to an installed app. The display name for an extra id comes from
     /// the allowlist when it matches one, otherwise from the app bundle itself
     /// (last-path-component fallback) so an arbitrary `.app` reads cleanly.
     static func installed(
         extraBundleIdentifiers: [String],
-        resolveApplicationURL: (String) -> URL?,
-        displayName: (URL) -> String? = { _ in nil }
+        resolveApplicationURL: (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
+        displayName: (URL) -> String? = InstalledIDEDiscovery.bundleDisplayName
     ) -> [InstalledIDE] {
         let knownByID = Dictionary(
             knownIDEs.map { ($0.bundleIdentifier, $0.displayName) },
@@ -221,5 +216,109 @@ enum IDEOpenTarget {
                 homeDirectory: homeDirectory
             )
         }.value
+    }
+}
+
+@MainActor
+enum IDEOpener {
+    static func openInIDE(session: TerminalSession, settings: AppSettingsStore) {
+        Task {
+            guard let targetURL = await IDEOpenTarget.resolve(session: session) else {
+                showIDEOpenTargetUnavailableAlert()
+                return
+            }
+            let installed = await installedIDEs(settings: settings)
+            await openURLInIDE(targetURL, installed: installed, settings: settings)
+        }
+    }
+
+    private static func installedIDEs(settings: AppSettingsStore) async -> [InstalledIDE] {
+        let extraBundleIdentifiers = settings.workspaces.value.defaultIDEPriority
+        return await Task.detached(priority: .utility) {
+            InstalledIDEDiscovery.installed(extraBundleIdentifiers: extraBundleIdentifiers)
+        }.value
+    }
+
+    private static func openURLInIDE(_ targetURL: URL, installed: [InstalledIDE], settings: AppSettingsStore) async {
+        guard !installed.isEmpty else {
+            showNoIDEsFoundAlert()
+            return
+        }
+
+        let ordered = IDEChoice.ordered(
+            installed: installed,
+            priority: settings.workspaces.value.defaultIDEPriority
+        )
+        let ide: InstalledIDE
+        switch IDEChoice.nextStep(ordered: ordered) {
+        case .unavailable:
+            showNoIDEsFoundAlert()
+            return
+        case .open(let installedIDE):
+            ide = installedIDE
+        case .choose(let preselectedBundleIdentifier):
+            let selected = ordered.firstIndex { $0.bundleIdentifier == preselectedBundleIdentifier } ?? 0
+            guard
+                let index = await AppDialog.choose(
+                    title: String(localized: "Open in IDE"), detail: targetURL.path,
+                    rows: ordered.map { DialogChoice(name: $0.displayName, detail: $0.applicationURL.path) },
+                    selected: selected, action: String(localized: "Open")
+                ), ordered.indices.contains(index)
+            else { return }
+            ide = ordered[index]
+        }
+
+        open(targetURL, with: ide)
+    }
+
+    static func open(_ targetURL: URL, with ide: InstalledIDE) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        NSWorkspace.shared.open(
+            [targetURL],
+            withApplicationAt: ide.applicationURL,
+            configuration: configuration
+        ) { _, error in
+            guard let error else {
+                return
+            }
+            let message = error.localizedDescription
+            Task { @MainActor in
+                Self.showIDEOpenFailureAlert(
+                    ideName: ide.displayName,
+                    targetURL: targetURL,
+                    message: message
+                )
+            }
+        }
+    }
+
+    private static func showIDEOpenTargetUnavailableAlert() {
+        AppDialog.notice(
+            String(
+                localized: "Could Not Resolve Project Folder",
+                comment: "Alert title shown when awesoMux cannot resolve a local folder for Open in IDE."),
+            String(
+                localized: "awesoMux could not find a local folder to open for the active pane.",
+                comment: "Alert text shown when Open in IDE cannot resolve a target folder."))
+    }
+
+    private static func showNoIDEsFoundAlert() {
+        AppDialog.notice(
+            String(
+                localized: "No Supported IDEs Found", comment: "Alert title shown when Open in IDE cannot find an installed supported IDE."),
+            String(
+                localized: "Install a supported Mac IDE or editor, then try again.",
+                comment: "Alert text shown when no supported IDE is installed."))
+    }
+
+    private static func showIDEOpenFailureAlert(
+        ideName: String,
+        targetURL: URL,
+        message: String
+    ) {
+        AppDialog.notice(
+            String(
+                localized: "Could Not Open in \(ideName)", comment: "Alert title shown when opening a project in the selected IDE fails."),
+            "\(targetURL.path)\n\n\(message)")
     }
 }

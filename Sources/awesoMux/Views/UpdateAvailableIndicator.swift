@@ -5,11 +5,26 @@ import SwiftUI
 
 struct UpdateAvailableIndicator: View {
     let displayMode: SidebarWidthMode
+    let onOpenAgentSettings: () -> Void
+
+    @Environment(AgentPluginSettingsViewModel.self) private var agentPlugins
 
     @Environment(UpdateController.self) private var updateController
     @Environment(\.awAccent) private var accentResolver
 
     var body: some View {
+        if agentPlugins.hasAvailableUpdate {
+            let title = String(localized: "Plugin update available", comment: "Sidebar button to review status plugin updates")
+            Button(action: onOpenAgentSettings) {
+                label(title: title, icon: "puzzlepiece.extension")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityHint(String(localized: "Opens Agents settings", comment: "Status plugin update button hint"))
+            .help(title)
+            .padding(.horizontal, displayMode == .collapsed ? 10 : 12)
+            .padding(.vertical, 6)
+        }
         if let version = updateController.availableVersion {
             indicator(for: version)
         }
@@ -27,7 +42,7 @@ struct UpdateAvailableIndicator: View {
                 ) { updateController.skipAvailableUpdate() },
             ], menuTitle: accessibilityLabel
         ) {
-            label
+            label(title: String(localized: "Update Available", comment: "Sidebar update reminder title"), icon: "arrow.down.circle")
         }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(String(localized: "Opens update options", comment: "Accessibility hint for the available app update menu"))
@@ -45,9 +60,9 @@ struct UpdateAvailableIndicator: View {
     }
 
     @ViewBuilder
-    private var label: some View {
+    private func label(title: String, icon: String) -> some View {
         if displayMode == .collapsed {
-            Image(systemName: "arrow.down.circle")
+            Image(systemName: icon)
                 .font(.system(size: 13, weight: .semibold))
                 .frame(width: 40, height: 40)
                 .contentShape(Rectangle())
@@ -57,10 +72,7 @@ struct UpdateAvailableIndicator: View {
                     in: RoundedRectangle(cornerRadius: AwRadius.panel)
                 )
         } else {
-            Label(
-                String(localized: "Update Available", comment: "Sidebar update reminder title"),
-                systemImage: "arrow.down.circle"
-            )
+            Label(title, systemImage: icon)
             .awFont(AwFont.Mono.meta)
             .foregroundStyle(Self.foregroundColor(for: displayMode, accent: accentResolver.accent))
             .padding(.horizontal, 8)

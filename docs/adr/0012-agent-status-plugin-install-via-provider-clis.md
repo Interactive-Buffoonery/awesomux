@@ -54,6 +54,18 @@ adds the marketplace and installs the plugin. This asymmetry is the origin of th
    defeat the provider's gate. This extends ADR-0010's two-step consent model to
    CLI-driven providers.
 
+   **Bundled updates.** An enabled integration may check the configured
+   folders for an existing install at launch. Checking leaves installed files
+   and provider settings alone. The default is a sidebar notice and an Update
+   action. Automatic updates require a separate opt-in. Both one-click and
+   automatic updates require Claude to load the plugin directly from a
+   verified awesoMux folder. The files must match the install record, and
+   there must be just one configured home and one install record. An extra
+   home can share the files even without an install record. Replace only
+   the plugin directory, without a CLI install, enable, trust decision or
+   session reload. Changes that need provider commands retain their
+   explicit confirmation.
+
 3. **Bake the resolved helper path at render time, with an env-var fallback.** The
    rendered hook config carries the running bundle's absolute
    `Contents/MacOS/awesoMuxAgentHook` path, falling back to `${AWESOMUX_AGENT_HOOK}`.
@@ -80,9 +92,10 @@ adds the marketplace and installs the plugin. This asymmetry is the origin of th
 
 6. **Runtime states with per-provider semantics.** Beyond installed/enabled/
    disabled, the resolver reports `Needs review`, `Needs repair`, and
-   `Unsupported`. `Needs review` is Codex-specific (untrusted/modified trust hash);
-   Claude reaches it only if a future CLI surfaces a marketplace-grain pending
-   trust state. Live reload detection is deferred: reload/restart advice is shown
+   `Unsupported`. `Needs review` covers a Codex trust decision and Claude
+   installations that load from another folder or have unverified files.
+   Check the provider listing again before replacing files, even for Repair.
+   Live reload detection is deferred. Reload advice is shown
    as post-action guidance after install/enable/trust, not as a steady status.
    `Needs repair` covers manifest-claims-installed-but-disk-disagrees, including
    Codex trust-hash drift that is *our* render drifting rather than the user's

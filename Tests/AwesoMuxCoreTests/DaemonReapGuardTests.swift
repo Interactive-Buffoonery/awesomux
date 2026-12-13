@@ -13,6 +13,8 @@ struct DaemonReapGuardTests {
         (.abandoned, nil, 1_000, 0, false),
         (.abandoned, 100, 1_000, 1, false),
         (.expired, 100, 1_000, 1, false),
+        (.inUseElsewhere, 100, 1_000, 1, false),
+        (.inUseElsewhere, 100, 1_000, 0, false),
         (.owned, 100, 1_000, 2, true),
         (.detachedRestorable, 100, 1_000, 1, true),
         (.owned, 999, 1_000, 1, false),

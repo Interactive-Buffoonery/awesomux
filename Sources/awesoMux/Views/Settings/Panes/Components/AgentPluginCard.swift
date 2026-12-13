@@ -403,7 +403,16 @@ struct AgentPluginFolderSection: View {
     private var actionRow: some View {
         AgentActionFlowLayout(spacing: 10) {
             actionButton("Enable", systemImage: "square.and.arrow.down", action: .enableOrInstall, enabled: state.allowsEnable)
-            actionButton("Repair", systemImage: "arrow.clockwise", action: .repair, enabled: state.allowsRepair)
+            if state.status.hasUpdate {
+                actionButton(
+                    state.canUpdateDirectly
+                        ? String(localized: "Update", comment: "Update the verified status plugin")
+                        : String(localized: "Update…", comment: "Review a status plugin update"),
+                    systemImage: "arrow.down.circle", action: .update(verifiedOnly: state.canUpdateDirectly), enabled: state.allowsUpdate
+                )
+            } else {
+                actionButton("Repair", systemImage: "arrow.clockwise", action: .repair, enabled: state.allowsRepair)
+            }
             actionButton("Disable", systemImage: "pause.circle", action: .disable, enabled: state.allowsDisable)
             actionButton("Remove", systemImage: "trash", action: .uninstall, enabled: state.allowsUninstall)
             checkStatusButton
@@ -438,7 +447,11 @@ struct AgentPluginFolderSection: View {
         enabled: Bool
     ) -> some View {
         Button {
-            pendingConfirmation = confirmation(action)
+            if action == .update(verifiedOnly: true) {
+                onConfirmedAction(action)
+            } else {
+                pendingConfirmation = confirmation(action)
+            }
         } label: {
             Label(title, systemImage: systemImage)
         }
@@ -572,6 +585,7 @@ struct AgentPluginFolderSection: View {
         switch action {
         case .enableOrInstall: "Install"
         case .repair: "Repair"
+        case .update: String(localized: "Update", comment: "Confirm updating this status plugin")
         case .disable: "Disable"
         case .uninstall: "Remove"
         }

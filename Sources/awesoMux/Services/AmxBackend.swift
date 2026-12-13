@@ -63,6 +63,12 @@ enum AmxBackend {
         cachedSocketDirectory
     }
 
+    /// A failed lookup only proves absence when the socket path is missing.
+    static func sessionSocketIsMissing(_ id: TerminalSessionID) -> Bool {
+        var info = stat()
+        return lstat(sessionSocketDirectory() + "/" + id.rawValue, &info) != 0 && errno == ENOENT
+    }
+
     /// Where zmx writes per-session logs. Because awesoMux pins `ZMX_DIR` to the
     /// socket directory, zmx's `logDir` resolves to `ZMX_DIR/logs` (its
     /// `ZMX_DIR/logs` branch), so this is the sole log location for our daemons.
@@ -1556,7 +1562,7 @@ enum AmxBackend {
     /// the status-file sweep can apply `parseAmxListStrict` to the same single
     /// subprocess run the daemon reaper parses tolerantly.
     static func listSessionsRawOutput() async -> String? {
-        guard let executableURL = bundledExecutableURL() else { return nil }
+        guard let executableURL = bundledExecutableURL(), sessionNamesFitListFormat() else { return nil }
         let runner = BoundedCommandRunner(
             executableCandidates: [executableURL.path],
             timeout: .seconds(2),
@@ -1567,9 +1573,23 @@ enum AmxBackend {
             let data = await runner.runDetailed(
                 arguments: ["list"],
                 inDirectory: FileManager.default.currentDirectoryPath
-            ).completeData, let output = String(data: data, encoding: .utf8)
+            ).completeData, let output = String(data: data, encoding: .utf8), sessionNamesFitListFormat()
         else { return nil }
         return output
+    }
+
+    /// amx prints names verbatim. A filename can contain two complete list
+    /// rows, which no text parser can distinguish from two real sessions.
+    /// Check both sides of the query because it can remove stale sockets.
+    private static func sessionNamesFitListFormat() -> Bool {
+        do {
+            let names = try FileManager.default.contentsOfDirectory(atPath: sessionSocketDirectory())
+            return !names.contains { $0.contains(where: \.isNewline) }
+        } catch CocoaError.fileReadNoSuchFile {
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Resource-bearing process snapshot for the local Diagnostics pane. `comm`

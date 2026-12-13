@@ -129,6 +129,14 @@ awesoMux recognizes Claude Code, Codex, OpenCode, Pi, Grok and Antigravity CLIs.
 
 In **Settings → Agents → Agent integrations**, turn on the provider. Choose **Enable** or **Install** for its status integration. If you use multiple config directories, choose **Add folder…** where available and enable each one separately. Start a new session and switch to **Agents** in the sidebar footer.
 
+### Update a status plugin
+
+When a status plugin update is available, choose **Plugin update available** in the sidebar to open **Settings → Agents**. Choose **Update** next to the plugin or **Update…** to review the provider’s installation steps. **Repair** is for a broken installation.
+
+**Automatically update status plugins** is off by default. With one Claude Code config folder, turn it on to keep a verified plugin up to date when Claude loads it directly from awesoMux. If you add a folder or a provider requires installation or trust approval, review the update in Agents. After a Claude Code update, run `/reload-plugins` in open sessions or restart them.
+
+If awesoMux can’t verify the files, it leaves them in place. If Claude loads the plugin from another folder, manage that copy in Claude. To reinstall the awesoMux copy, back up local changes and remove the plugin. Once no other profile uses the folder shown under **Plugin source**, move it to a safe location. Choose **Check status**, then **Enable**.
+
 ### Diagnose missing status updates
 
 Run this in the affected local pane to check whether it can write to its event file.
@@ -254,7 +262,9 @@ Press `⇧⌘S` for **Session Manager**. The available action depends on whether
 - **Restore** reattaches to a recently closed layout.
 - **Recover** opens a surviving session in a new single-pane workspace.
 
-Use **Clean up** to end a session. For automatic cleanup, set **Auto-clean up at launch** and **Idle threshold** in **Settings → Terminal**.
+Use **Clean up** to end a session. **Pin** keeps a session safe from automatic cleanup.
+
+Automatic cleanup is off by default. To enable it, turn on **Auto-clean up at launch** and set **Minimum session age** in **Settings → Terminal**. Age starts when the session starts. At launch, awesoMux removes only idle, disconnected, unpinned sessions that have reached that age and are outside your workspaces and reopen history. Cleanup pauses when workspace restore is off, a recovery warning is unresolved, or awesoMux can’t read your pins. If you see a pin warning, check `~/Library/Application Support/awesoMux/daemon-pins.json` and restore it from a backup if needed.
 
 ## SSH workspaces
 
