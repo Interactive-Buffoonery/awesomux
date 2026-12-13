@@ -26,7 +26,7 @@ public struct DaemonRow: Identifiable, Equatable, Sendable {
     public let clients: Int
     public let lifecycle: DaemonLifecycle
     public let activity: DaemonActivity
-    public let pinned: Bool
+    public var pinned: Bool
     public let owner: String?   // "workspace · pane", or nil for no owner
     public let label: String
     public let directory: String?

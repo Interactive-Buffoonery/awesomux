@@ -82,6 +82,30 @@
             <string>Closed %lld workspaces in the group</string>
         </dict>
     </dict>
+    <key>notice.clearWorkspace.sessionsMayBeRunning</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@sessions@</string>
+        <key>sessions</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>%lld sessions may still be running. Check Session Manager.</string>
+            <key>one</key>
+            <string>%lld session may still be running. Check Session Manager.</string>
+            <key>two</key>
+            <string>%lld sessions may still be running. Check Session Manager.</string>
+            <key>few</key>
+            <string>%lld sessions may still be running. Check Session Manager.</string>
+            <key>many</key>
+            <string>%lld sessions may still be running. Check Session Manager.</string>
+            <key>other</key>
+            <string>%lld sessions may still be running. Check Session Manager.</string>
+        </dict>
+    </dict>
     <key>alert.closeGroup.riskyWorkspaces</key>
     <dict>
         <key>NSStringLocalizedFormatKey</key>

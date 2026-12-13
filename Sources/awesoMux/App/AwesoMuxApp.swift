@@ -1966,7 +1966,7 @@ package struct AwesoMuxApp: App {
             sessionStore.forgetRecentlyClosed(sessionID: refreshed.id)
             let floatingIDs = floatingPanelController.floatingDaemonIDs(for: refreshed.id)
             floatingPanelController.evictFloatingSlot(for: refreshed.id)
-            killClearedDaemons(floatingIDs)
+            killClearedDaemons(floatingIDs, title: voTitle)
             announceCleared(title: voTitle)
             return
         }
@@ -1977,33 +1977,33 @@ package struct AwesoMuxApp: App {
         ghosttyRuntime.discardSurfaces(for: confirmed)
         sessionStore.closeSession(id: confirmed.id, captureRecentlyClosed: false)
         announceCleared(title: voTitle)
-        killClearedDaemons(daemonIDs)
+        killClearedDaemons(daemonIDs, title: voTitle)
     }
 
     /// Fire-and-forget by design: the user confirmed an explicit destroy and
     /// the ids became unreachable in the same frame (no reopen entry, no live
-    /// pane), so launch-time GC reaps any kill that fails or never runs (app
-    /// quit mid-flight). Deliberately NO pre-kill revalidation, unlike
-    /// `SessionManagerModel.reap`: nothing can reattach these ids, and the
-    /// attach client may not have finished detaching yet, so a `clients == 0`
-    /// guard would routinely skip live kills. Detached + fan-out mirrors
-    /// `DaemonGarbageCollector` — kills are independent, one hung `amx kill`
-    /// (2s timeout) must not serialize the rest.
-    private func killClearedDaemons(_ daemonIDs: [TerminalSessionID]) {
-        guard !daemonIDs.isEmpty else { return }
-        // Captured here: the static logger is MainActor-isolated with the
-        // rest of the App struct, and Logger itself is Sendable.
-        let logger = Self.logger
-        Task.detached(priority: .utility) {
-            await withTaskGroup(of: Void.self) { group in
-                for id in daemonIDs {
-                    group.addTask {
-                        if await AmxBackend.killSession(id) == false {
-                            logger.info("clear-workspace kill failed sessionID=\(id.rawValue, privacy: .public); launch GC will reap")
-                        }
-                    }
-                }
-            }
+    /// pane). Launch GC no longer reaps these by default (the idle cap is
+    /// opt-in), so a failed kill is surfaced here; the survivor stays listed
+    /// in Session Manager, where it can be ended. Deliberately NO pre-kill
+    /// revalidation, unlike `SessionManagerModel.reap`: nothing can reattach
+    /// these ids, and the attach client may not have finished detaching yet,
+    /// so a `clients == 0` guard would routinely skip live kills.
+    private func killClearedDaemons(_ daemonIDs: [TerminalSessionID], title: String) {
+        AmxBackend.killSessionsDetached(daemonIDs, context: "clear-workspace") { failed in
+            let message = LocalizedPluralStrings.clearWorkspaceSessionsMayBeRunning(count: failed.count)
+            let toastID = UUID()
+            quickRunToast = QuickRunToast(
+                id: toastID,
+                command: title,
+                output: message,
+                state: .notice(
+                    kicker: String(
+                        localized: "Clear incomplete",
+                        comment: "Notice heading when Clear Workspace could not end some of its sessions."
+                    ))
+            )
+            scheduleQuickRunToastDismissal(id: toastID)
+            postAccessibilityAnnouncement(message)
         }
     }
 
