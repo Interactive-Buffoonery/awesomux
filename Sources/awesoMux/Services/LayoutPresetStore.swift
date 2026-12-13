@@ -179,6 +179,8 @@ enum LayoutPresetStore {
         _ intent: WorkspaceLayoutIntent,
         named name: String,
         forWorkingDirectory workingDirectory: String,
+        replaceExisting: Bool = true,
+        expectedRoot: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> URL {
         guard let clean = sanitizedPresetName(name) else {
@@ -192,6 +194,7 @@ enum LayoutPresetStore {
         else {
             throw PresetError.rootUnavailable
         }
+        guard expectedRoot == nil || expectedRoot == root else { throw PresetError.rootUnavailable }
         let directory = try validatedLayoutsDirectory(
             root: root,
             fileManager: fileManager,
@@ -238,7 +241,7 @@ enum LayoutPresetStore {
             throw PresetError.fileTooLarge
         }
 
-        try writePresetData(data, directoryDescriptor: directoryDescriptor, finalName: fileName)
+        try writePresetData(data, directoryDescriptor: directoryDescriptor, finalName: fileName, replaceExisting: replaceExisting)
         return directory.appendingPathComponent(fileName, isDirectory: false)
     }
 
@@ -396,7 +399,8 @@ enum LayoutPresetStore {
     private static func writePresetData(
         _ data: Data,
         directoryDescriptor: Int32,
-        finalName: String
+        finalName: String,
+        replaceExisting: Bool
     ) throws {
         let tempName = finalName + ".tmp-" + UUID().uuidString
 
@@ -436,13 +440,27 @@ enum LayoutPresetStore {
             throw writeError
         }
 
-        let renamed = tempName.withCString { tempPointer in
+        let saveError = tempName.withCString { tempPointer -> Int32 in
             finalName.withCString { finalPointer in
-                Darwin.renameat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer)
+                // The name may have appeared since validation or while the editor was open.
+                if replaceExisting {
+                    return Darwin.renameat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer) == 0 ? 0 : errno
+                }
+                let result = Darwin.renameatx_np(
+                    directoryDescriptor, tempPointer, directoryDescriptor, finalPointer, UInt32(RENAME_EXCL))
+                guard result != 0 else { return 0 }
+                let renameError = errno
+                guard renameError == ENOTSUP else { return renameError }
+                // Some volumes support hard links but not exclusive rename.
+                // Linking the completed file still fails if the name exists.
+                let linked = Darwin.linkat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer, 0)
+                guard linked == 0 else { return errno }
+                _ = unlinkat(directoryDescriptor, tempPointer, 0)
+                return 0
             }
         }
-        guard renamed == 0 else {
-            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        guard saveError == 0 else {
+            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(saveError))
             _ = tempName.withCString { unlinkat(directoryDescriptor, $0, 0) }
             throw error
         }

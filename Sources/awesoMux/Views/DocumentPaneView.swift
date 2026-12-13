@@ -2740,12 +2740,7 @@ struct DocumentPaneView: View {
     }
 
     private func showAlert(title: String, message: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(
-            withTitle: String(localized: "OK", comment: "Dismiss button on the save-failure alert"))
-        alert.runModal()
+        AppDialog.notice(title, message, in: NSApp.keyWindow)
     }
 
     /// Bumps the reload generation so the load `.task(id:)` re-fires. Deliberately

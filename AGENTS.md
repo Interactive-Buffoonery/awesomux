@@ -13,7 +13,9 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 - [ci](docs/ci.md), [releasing](docs/releasing.md), [toolchain](docs/toolchain.md),
   [testing](docs/testing.md) (test naming, folders, serialization).
 - Commands and shortcuts: `KeyboardShortcutCatalog` + menus/palette, never
-  Ghostty app actions (ADR-0020). UI tokens: `Sources/DesignSystem/`.
+  Ghostty app actions (ADR-0020).
+- Follow the [design references](docs/architecture.md#design-references). Reuse
+  `Sources/DesignSystem/` tokens and controls. Keep one-off layout local.
 - Private plans: [read-awesomux-plan](.agents/skills/read-awesomux-plan/SKILL.md), only when asked.
 
 ## Guardrails
@@ -47,6 +49,15 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
 ## Verification and PRs
 
+- For UI changes, check the affected controls with the app's font and text
+  size settings. Check contrast against the actual background, including
+  selected and hovered states.
+- When a change affects the sidebar, check **Workspaces** and **Agents** in
+  the running app with a shell and an active agent. Switch both ways. Check
+  selection, keyboard focus, the footer and any affected previews or rail.
+  For layout, try 250 pt at 135% text size. For color, use distinct app and
+  group colors in light and dark themes and check Increase Contrast.
+  Report evidence and gaps for each view under UI / UX.
 - Prefer E2E evidence with a repeatable artifact. `Tests/unit-test-budget.txt`
   caps the unit suite (rule `unit-suite-budget`). Add an isolation test only when
   E2E cannot reach the failure: name the failure mode in the PR and write the
