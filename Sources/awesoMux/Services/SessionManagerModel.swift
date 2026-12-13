@@ -259,8 +259,9 @@ final class SessionManagerModel {
         _ = await AmxBackend.killSession(row.id)
         _ = await refreshInventory()
         if await AmxBackend.confirmSessionEnded(row.id, pids: pids, clock: endConfirmClock) { return true }
-        endStatusPIDs = pids
         let after = await refreshInventory()
+        // Set with no await before failEnd, so another End can't reset them in between.
+        endStatusPIDs = pids
         if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
                 row.id,
