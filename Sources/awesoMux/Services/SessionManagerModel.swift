@@ -88,20 +88,6 @@ final class SessionManagerModel {
         }
         let inventory = DaemonGCPlan.parseAmxListStrict(output)
         let live = inventory ?? DaemonGCPlan.parseAmxList(output)
-        if inventory == nil && live.isEmpty {
-            // A failed list can look empty. Drop a prior row only when its
-            // socket is gone, including when only unsupported names remain.
-            inventoryUnavailable = true
-            updateRows(rows.filter { !AmxBackend.sessionSocketIsMissing($0.id) })
-            return nil
-        }
-        let reach = DaemonGCPlan.reachability(
-            groups: store.groups,
-            recentlyClosed: store.recentlyClosed,
-            lastClosedTransient: store.lastClosedTransient
-        )
-        var idleByID: [TerminalSessionID: Bool] = [:]
-        for d in live { idleByID[d.id] = AmxBackend.isIdle(d, snapshot: snapshot) }
 
         // A skipped row cannot prove that its pin is stale.
         let pins = inventory == nil ? policy.pinnedIDs : policy.prunePins(keepingOnly: Set(live.map(\.id)))
@@ -117,6 +103,21 @@ final class SessionManagerModel {
                 )
             if let pinStatus { announce(pinStatus) }
         }
+
+        if inventory == nil && live.isEmpty {
+            // A failed list can look empty. Drop a prior row only when its
+            // socket is gone, including when only unsupported names remain.
+            inventoryUnavailable = true
+            updateRows(rows.filter { !AmxBackend.sessionSocketIsMissing($0.id) })
+            return nil
+        }
+        let reach = DaemonGCPlan.reachability(
+            groups: store.groups,
+            recentlyClosed: store.recentlyClosed,
+            lastClosedTransient: store.lastClosedTransient
+        )
+        var idleByID: [TerminalSessionID: Bool] = [:]
+        for d in live { idleByID[d.id] = AmxBackend.isIdle(d, snapshot: snapshot) }
 
         let resolved = DaemonStateResolver.resolve(
             .init(
