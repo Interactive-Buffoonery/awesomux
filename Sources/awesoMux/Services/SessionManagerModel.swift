@@ -33,6 +33,7 @@ final class SessionManagerModel {
     private(set) var activatingID: TerminalSessionID?
     private(set) var activationStatus: String?
     private(set) var pinStatus: String?
+    private(set) var endStatus: String?
     private(set) var pinsReadable = true
     private(set) var inventoryUnavailable = false
     var hasRecoveryWarning = false
@@ -201,17 +202,40 @@ final class SessionManagerModel {
     /// Refresh ownership, activity, attachment and pin state as part of the
     /// final check. A successful kill command is not proof the shell exited.
     func reap(_ row: DaemonRow) async -> Bool {
-        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation) else { return false }
+        endStatus = nil
+        let changed = String(
+            localized: "Couldn’t end the session because it changed after you confirmed. Check it and try again.",
+            comment: "Session Manager error when End Session was refused because the session changed after confirmation."
+        )
+        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation) else {
+            return failEnd(changed)
+        }
         let current = await refreshInventory()?.first { $0.id == row.id }
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
         guard canEndSessions, rows.contains(where: row.matchesEndConfirmation),
             DaemonReapGuard.mayReap(target: target, current: current)
-        else { return false }
+        else { return failEnd(changed) }
         let ok = await AmxBackend.killSession(row.id)
-        await refresh()
-        return ok
+        // zmx unlinks the session socket before `kill` sees EOF, so a healthy
+        // kill is already absent from this list. A failed list proves nothing.
+        let after = await refreshInventory()
+        let survived = after?.contains { $0.id == row.id && $0.pid == row.pid } ?? false
+        guard ok, !survived else {
+            return failEnd(
+                String(
+                    localized: "Couldn’t end the session. Its shell is still running.",
+                    comment: "Session Manager error when End Session ran but the session's shell is still running."
+                ))
+        }
+        return true
+    }
+
+    private func failEnd(_ message: String) -> Bool {
+        endStatus = message
+        announce(message)
+        return false
     }
 
     func activate(_ row: DaemonRow) async -> ActivationResult {
