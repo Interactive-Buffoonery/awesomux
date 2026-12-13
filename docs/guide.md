@@ -137,6 +137,8 @@ When a status plugin update is available, choose **Plugin update available** in 
 
 If awesoMux can’t verify the files, it leaves them in place. If Claude loads the plugin from another folder, manage that copy in Claude. To reinstall the awesoMux copy, back up local changes and remove the plugin. Once no other profile uses the folder shown under **Plugin source**, move it to a safe location. Choose **Check status**, then **Enable**.
 
+Pi 0.80.4 or later reports when a run has settled. The sidebar stays active during automatic retries and queued follow-ups.
+
 ### Diagnose missing status updates
 
 Run this in the affected local pane to check whether it can write to its event file.

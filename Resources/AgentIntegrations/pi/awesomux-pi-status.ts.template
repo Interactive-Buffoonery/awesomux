@@ -11,6 +11,7 @@ type HookEventName =
     | "PreToolUse"
     | "PostToolUse"
     | "Stop"
+    | "StopFailure"
     | "SessionEnd"
 
 function canEmitAwesoMuxHook(): boolean {
@@ -75,8 +76,18 @@ export default function awesoMuxPiStatus(pi: ExtensionAPI): void {
         await emitAwesoMuxHook("PostToolUse", ctx.sessionManager.getSessionId())
     })
 
-    pi.on("agent_end", async (_event, ctx) => {
-        await emitAwesoMuxHook("Stop", ctx.sessionManager.getSessionId())
+    // Pi can retry or start a queued follow-up after agent_end. Publish
+    // only the final outcome, never a waiting badge between attempts.
+    let failed = false
+    pi.on("agent_end", (event) => {
+        const last = event.messages?.at(-1)
+        failed = last?.role === "assistant" && last.stopReason === "error"
+    })
+
+    pi.on("agent_settled", async (event, ctx) => {
+        const outcome = failed && !event.aborted ? "StopFailure" : "Stop"
+        failed = false
+        await emitAwesoMuxHook(outcome, ctx.sessionManager.getSessionId())
     })
 
     // Shutdown is the agent exiting, not a turn finishing: emit SessionEnd so
