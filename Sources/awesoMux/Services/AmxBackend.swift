@@ -1710,8 +1710,8 @@ enum AmxBackend {
     /// serialize the rest). Launch GC reaps only remote carriers unless the
     /// opt-in idle cap is on, so a surviving ordinary session keeps running
     /// until someone ends it. `amx kill` exits 0 even when a kill fails, so
-    /// `onFailure` gets, on the main actor, the ids whose socket is still
-    /// present afterward: those may still be running.
+    /// `onFailure` gets, on the main actor, the ids that could not be
+    /// confirmed ended afterward: those may still be running.
     static func killSessionsDetached(
         _ ids: [TerminalSessionID],
         context: StaticString,
@@ -1719,11 +1719,13 @@ enum AmxBackend {
     ) {
         guard !ids.isEmpty else { return }
         Task.detached(priority: .utility) {
+            let live = await listSessionsResult() ?? []
             let failed = await withTaskGroup(of: TerminalSessionID?.self) { group in
                 for id in ids {
+                    let daemon = live.first { $0.id == id }
                     group.addTask {
                         _ = await killSession(id)
-                        return sessionSocketIsMissing(id) ? nil : id
+                        return await confirmSessionEnded(id, pids: [daemon?.pid, daemon?.daemonPID]) ? nil : id
                     }
                 }
                 return await group.reduce(into: [TerminalSessionID]()) { if let id = $1 { $0.append(id) } }
@@ -1734,6 +1736,24 @@ enum AmxBackend {
             // Without the bundled amx no kill ran, so there is nothing to report.
             if let onFailure, !failed.isEmpty, bundledExecutableURL() != nil { await onFailure(failed) }
         }
+    }
+
+    /// EPERM means the pid exists but can't be signalled, so it is not confirmed gone.
+    static func anyProcessAlive(_ pids: [Int32?]) -> Bool {
+        pids.contains { pid in pid.map { kill($0, 0) == 0 || errno == EPERM } ?? false }
+    }
+
+    /// The daemon unlinks its socket as it handles Kill, but `--force` also
+    /// deletes a live daemon's socket on any connect error, so wait for the
+    /// pids too. 1.5 s covers zmx's 500 ms SIGHUP-to-SIGKILL grace.
+    static func confirmSessionEnded(
+        _ id: TerminalSessionID, pids: [Int32?], clock: any Clock<Duration> = ContinuousClock()
+    ) async -> Bool {
+        for _ in 0..<30 where !Task.isCancelled {
+            if sessionSocketIsMissing(id), !anyProcessAlive(pids) { return true }
+            try? await clock.sleep(for: .milliseconds(50))
+        }
+        return sessionSocketIsMissing(id) && !anyProcessAlive(pids)
     }
 
     /// `amx kill <id> --force`. Returns whether `amx` exited 0 — NOT a confirmed

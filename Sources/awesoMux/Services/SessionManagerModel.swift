@@ -35,6 +35,7 @@ final class SessionManagerModel {
     private(set) var pinStatus: String?
     private(set) var endStatus: String?
     @ObservationIgnored private var endStatusID: TerminalSessionID?
+    @ObservationIgnored private var endStatusPIDs: [Int32?] = []
     private(set) var pinsReadable = true
     private(set) var inventoryUnavailable = false
     var hasRecoveryWarning = false
@@ -143,10 +144,14 @@ final class SessionManagerModel {
         // An unreadable line (a socket that didn't answer the probe) hides a
         // session without proving it ended, so keep its last row while the
         // socket remains.
-        let unreadable =
+        let unreadable: [DaemonRow] =
             inventory == nil
             ? rows.filter { row in
                 !live.contains { $0.id == row.id } && !AmxBackend.sessionSocketIsMissing(row.id)
+            }.map { (row: DaemonRow) -> DaemonRow in
+                var row = row
+                row.pinned = pins?.contains(row.id) ?? row.pinned
+                return row
             } : []
         let sorted = (resolved + unreadable).sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
@@ -161,7 +166,11 @@ final class SessionManagerModel {
             announce(change.spoken)
         }
         rows = updated
-        if let endStatusID, !updated.contains(where: { $0.id == endStatusID }) {
+        // A session whose socket was removed leaves the list even while its
+        // processes run, so keep the warning until they are gone.
+        if let endStatusID, !updated.contains(where: { $0.id == endStatusID }),
+            !AmxBackend.anyProcessAlive(endStatusPIDs)
+        {
             endStatus = nil
             self.endStatusID = nil
         }
@@ -221,6 +230,7 @@ final class SessionManagerModel {
     func reap(_ row: DaemonRow) async -> Bool {
         endStatus = nil
         endStatusID = nil
+        endStatusPIDs = [row.pid, row.daemonPID]
         let changed = String(
             localized: "Couldn’t end the session because it changed after you confirmed. Check it and try again.",
             comment: "Session Manager error when End Session was refused because the session changed after confirmation."
@@ -246,17 +256,7 @@ final class SessionManagerModel {
         // `amx kill` exits 0 even when the kill failed, so judge by what remains.
         _ = await AmxBackend.killSession(row.id)
         _ = await refreshInventory()
-        // The daemon unlinks its socket as it handles Kill, but `--force` also
-        // deletes a live daemon's socket on any connect error, so wait for the
-        // pids too. 1.5 s covers zmx's 500 ms SIGHUP-to-SIGKILL grace.
-        for _ in 0..<30 where !Task.isCancelled {
-            // EPERM means the pid exists but can't be signalled, so it is not confirmed gone.
-            let alive = [row.pid, row.daemonPID].contains { pid in
-                pid.map { kill($0, 0) == 0 || errno == EPERM } ?? false
-            }
-            if AmxBackend.sessionSocketIsMissing(row.id), !alive { return true }
-            try? await endConfirmClock.sleep(for: .milliseconds(50))
-        }
+        if await AmxBackend.confirmSessionEnded(row.id, pids: endStatusPIDs, clock: endConfirmClock) { return true }
         let after = await refreshInventory()
         if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
