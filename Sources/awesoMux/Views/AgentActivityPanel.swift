@@ -7,6 +7,7 @@ struct AgentActivityPanelItem: Identifiable, Equatable {
     let title: String
     let locationText: String
     let groupText: String
+    let groupAccent: AwTintAccent?
     let workspaceText: String
     let remoteHost: String?
 
@@ -30,13 +31,13 @@ struct AgentActivityPanel: View {
     let selectedPaneID: UUID?
     @Binding var collapsedSections: Set<AgentActivityRoster.Section>
     let tintedHighContrast: Bool
-    let tintAccentsByPaneID: [UUID: AwTintAccent]
     let onSelect: (AgentActivityRoster.Row) -> Void
     let onMarkSeen: (AgentActivityRoster.Row) -> Void
     let onDismissReminder: (AgentActivityRoster.Row) -> Void
     var compact = false
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.awAccent) private var accentResolver
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @State private var heldIDs: [UUID] = []
     @State private var heldItems: [AgentActivityPanelItem] = []
@@ -378,9 +379,11 @@ struct AgentActivityPanel: View {
         let selected = selectedPaneID == item.id
         let needsAttention = available && active && item.row.section == .needsYou
         let highContrast = contrast == .increased
+        let groupColor = item.groupAccent.map { Color.aw.sidebarTintText($0) } ?? Color.aw.railText
+        let groupLabel = Text(verbatim: item.groupText).foregroundColor(groupColor)
         let borderColor: Color = {
             if selected {
-                return highContrast && !tintedHighContrast ? .aw.dividerHoverHC : .aw.tintBorder(tintAccentsByPaneID[item.id] ?? .mauve)
+                return highContrast && !tintedHighContrast ? .aw.dividerHoverHC : .aw.accentOnChrome(accentResolver.accent)
             }
             if needsAttention { return item.row.state.awState.color }
             return highContrast ? .aw.dividerRestHC : .aw.border
@@ -411,7 +414,7 @@ struct AgentActivityPanel: View {
                                 .fontWeight(.semibold)
                                 .lineLimit(2)
                         }
-                        Text(verbatim: [item.groupText, item.workspaceText].filter { !$0.isEmpty }.joined(separator: " / "))
+                        compactLocationLabel(groupColor: groupColor, item: item)
                             .awFont(AwFont.Mono.meta)
                             .foregroundStyle(Color.aw.railText)
                             .lineLimit(1)
@@ -421,9 +424,8 @@ struct AgentActivityPanel: View {
                             AgentTile(agent: item.row.agentKind.awAgentIcon, state: .idle, size: 20, badgeStyle: .collapsed)
                                 .accessibilityHidden(true)
                             if !item.groupText.isEmpty {
-                                Text(verbatim: item.groupText)
+                                groupLabel
                                     .awFont(AwFont.Mono.meta)
-                                    .foregroundStyle(Color.aw.railText)
                                     .lineLimit(1)
                             }
                     }
@@ -534,5 +536,15 @@ struct AgentActivityPanel: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+
+    private func compactLocationLabel(groupColor: Color, item: AgentActivityPanelItem) -> Text {
+        guard !item.groupText.isEmpty else { return Text(verbatim: item.workspaceText) }
+        var location = AttributedString(item.groupText)
+        location.foregroundColor = groupColor
+        if !item.workspaceText.isEmpty {
+            location += AttributedString(" / \(item.workspaceText)")
+        }
+        return Text(location)
     }
 }
