@@ -148,6 +148,9 @@ AMX=/Applications/awesoMux.app/Contents/MacOS/amx   # wherever the .app lives
 env -u ZMX_SESSION_PREFIX -u ZMX_SESSION "$AMX" attach --existing <pane-session-uuid>
 ```
 
+`amx kill <id> --force --expect-pid P --expect-created E [--expect-daemon-pid D] [--expect-no-clients]`
+kills only the daemon the app approved and exits 3 if the session changed.
+
 Empty `list` output means no daemons are running **or** the app has never run
 yet / you're pointed at the wrong `ZMX_DIR` — the cases are
 indistinguishable, so check the dir pairing before concluding "no sessions".
