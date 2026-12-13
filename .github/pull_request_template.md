@@ -10,7 +10,9 @@
 
 ## UI / UX
 
-<!-- Required for visible UI, design-system, or asset changes. Include before/after screenshots or a short video from the running app, or write "Not applicable" and delete the table. -->
+<!-- Required for visible UI, design-system, or asset changes. Include before/after screenshots or a short video from the running app.
+If the sidebar is affected, describe what you checked in both Workspaces and Agents and any gaps.
+If neither applies, write "Not applicable" and delete the table. -->
 
 | Before | After |
 | --- | --- |
