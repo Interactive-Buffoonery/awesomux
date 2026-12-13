@@ -80,6 +80,12 @@ final class SessionManagerModel {
         else { return }
         let inventory = DaemonGCPlan.parseAmxListStrict(output)
         let live = inventory ?? DaemonGCPlan.parseAmxList(output)
+        if inventory == nil && live.isEmpty {
+            // A failed list can look empty. Drop a prior row only when its
+            // socket is gone, including when only unsupported names remain.
+            updateRows(rows.filter { !AmxBackend.sessionSocketIsMissing($0.id) })
+            return
+        }
         let reach = DaemonGCPlan.reachability(
             groups: store.groups,
             recentlyClosed: store.recentlyClosed,
@@ -121,10 +127,14 @@ final class SessionManagerModel {
         let sorted = resolved.sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
         }
-        for change in SessionManagerSnapshotDiffer.changes(from: rows, to: sorted) {
+        updateRows(sorted)
+    }
+
+    private func updateRows(_ updated: [DaemonRow]) {
+        for change in SessionManagerSnapshotDiffer.changes(from: rows, to: updated) {
             announce(change.spoken)
         }
-        rows = sorted
+        rows = updated
     }
 
     private var cleanupAgeSeconds: Int? {

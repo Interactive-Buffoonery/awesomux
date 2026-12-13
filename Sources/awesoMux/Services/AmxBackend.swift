@@ -63,6 +63,12 @@ enum AmxBackend {
         cachedSocketDirectory
     }
 
+    /// A failed lookup only proves absence when the socket path is missing.
+    static func sessionSocketIsMissing(_ id: TerminalSessionID) -> Bool {
+        var info = stat()
+        return lstat(sessionSocketDirectory() + "/" + id.rawValue, &info) != 0 && errno == ENOENT
+    }
+
     /// Where zmx writes per-session logs. Because awesoMux pins `ZMX_DIR` to the
     /// socket directory, zmx's `logDir` resolves to `ZMX_DIR/logs` (its
     /// `ZMX_DIR/logs` branch), so this is the sole log location for our daemons.

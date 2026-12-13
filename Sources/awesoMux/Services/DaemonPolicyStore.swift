@@ -1,6 +1,5 @@
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
-import Darwin
 import Foundation
 
 /// Pins for the session manager: the user "forever" backstop that exempts a
@@ -46,12 +45,7 @@ final class DaemonPolicyStore {
     /// Only prune after independently confirming the socket is gone.
     func prunePins(keepingOnly liveIDs: Set<TerminalSessionID>) -> Set<TerminalSessionID>? {
         guard let pins = pinnedIDs else { return nil }
-        let kept = pins.filter { id in
-            if liveIDs.contains(id) { return true }
-            var info = stat()
-            let path = AmxBackend.sessionSocketDirectory() + "/" + id.rawValue
-            return lstat(path, &info) == 0 || errno != ENOENT
-        }
+        let kept = pins.filter { liveIDs.contains($0) || !AmxBackend.sessionSocketIsMissing($0) }
         if kept != pins, !persist(kept) { return pins }
         return kept
     }
