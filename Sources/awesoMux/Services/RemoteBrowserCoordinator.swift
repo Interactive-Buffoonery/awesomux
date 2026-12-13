@@ -141,8 +141,8 @@ final class RemoteBrowserCoordinator {
                     HStack(spacing: 10) {
                         Button("Copy Link") { finish(.alertThirdButtonReturn) }.awButtonStyle(.ghost)
                         Spacer()
-                        Button("Open Link") { finish(.OK) }.awButtonStyle(.ghost)
                         Button("Cancel") { finish(.cancel) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                        Button("Open Link") { finish(.OK) }.awButtonStyle(.ghost)
                     }
                 }
                 .dialogCard(width: 460)

@@ -136,12 +136,12 @@ public struct AwDecisionFooter: View {
     private var buttons: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                confirmButton.disabled(disabled)
                 cancelButton
+                confirmButton.disabled(disabled)
             }
             VStack(alignment: .trailing, spacing: 10) {
-                confirmButton.disabled(disabled)
                 cancelButton
+                confirmButton.disabled(disabled)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
