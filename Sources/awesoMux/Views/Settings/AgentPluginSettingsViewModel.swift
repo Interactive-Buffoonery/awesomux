@@ -487,6 +487,16 @@ final class AgentPluginSettingsViewModel {
             actionGuidance[target] = guidance
             return outcome
         }
+        // A failed replacement may leave the original plugin intact. Check
+        // again before deciding whether a retry needs provider approval.
+        if action == .update(verifiedOnly: true), outcome.status.hasUpdate {
+            await readStatus(target: target, setup: setup, background: false)
+            guard !Task.isCancelled, revision == revisions[provider] else { return nil }
+            if reports[target]?.canUpdateDirectly == true {
+                actionGuidance[target] = outcome.status.detail
+            }
+            return outcome
+        }
         reports[target] = AgentPluginStatusReport(status: outcome.status, diagnostics: outcome.diagnostics)
         if outcome.diagnostics != nil {
             actionFailures[target] = outcome
