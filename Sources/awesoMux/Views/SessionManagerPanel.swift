@@ -243,11 +243,7 @@ struct SessionManagerPanel: View {
                 }
             }
             if model.inventoryUnavailable && !model.rows.isEmpty {
-                statusLine(
-                    String(
-                        localized: "Couldn’t refresh sessions. End Session is paused until the next successful check.",
-                        comment: "Session Manager shows the previous list until it can check sessions again."
-                    ))
+                statusLine(refreshFailureMessage)
             }
             if let message = model.pinStatus { statusLine(message) }
             if let message = model.activationStatus { statusLine(message) }
@@ -269,8 +265,7 @@ struct SessionManagerPanel: View {
             if let focusedRowID, !rows.contains(where: { $0.id == focusedRowID && $0.primaryAction != nil }) {
                 self.focusedRowID = nil
             }
-        }
-        .onChange(of: model.inventoryUnavailable ? [] : model.rows) { _, rows in
+            guard !model.inventoryUnavailable else { return }
             let cancelInline = inlineRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             let cancelSheet = sheetRow.map { !rows.contains(where: $0.matchesEndConfirmation) } ?? false
             guard cancelInline || cancelSheet else { return }
@@ -281,6 +276,20 @@ struct SessionManagerPanel: View {
                     localized: "The session changed. End Session was canceled.",
                     comment: "Session Manager announcement when an open confirmation is no longer valid."
                 ))
+        }
+        .onChange(of: model.inventoryUnavailable) { _, unavailable in
+            guard unavailable else { return }
+            if inlineRow != nil || sheetRow != nil {
+                inlineRow = nil
+                sheetRow = nil
+                model.announce(
+                    String(
+                        localized: "Couldn’t refresh sessions. End Session was canceled. Try again after the next successful check.",
+                        comment: "A failed refresh invalidated an open End Session confirmation."
+                    ))
+            } else if !model.rows.isEmpty {
+                model.announce(refreshFailureMessage)
+            }
         }
         .onDisappear { searchAnnouncementWorkItem?.cancel() }
         .sheet(item: $sheetRow) { row in
@@ -655,6 +664,13 @@ struct SessionManagerPanel: View {
     }
 
     // MARK: Footer
+
+    private var refreshFailureMessage: String {
+        String(
+            localized: "Couldn’t refresh sessions. End Session is paused until the next successful check.",
+            comment: "Session Manager shows the previous list until it can check sessions again."
+        )
+    }
 
     private func statusLine(_ message: String) -> some View {
         Text(message)
