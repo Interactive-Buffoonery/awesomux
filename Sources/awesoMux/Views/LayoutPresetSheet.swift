@@ -55,7 +55,7 @@ struct LayoutPresetSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Destination").awFont(AwFont.UI.label)
             Text(verbatim: name.map { destination.appendingPathComponent($0 + ".json").path } ?? destination.path)
-                .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.railText)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
     }

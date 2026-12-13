@@ -51,7 +51,7 @@ struct SessionManagerReapSheet: View {
                     OwnerCell(owner: row.owner)
                     Text("\(RelativeAge.string(sinceEpoch: row.createdEpoch, now: Int(Date().timeIntervalSince1970))) · \(LocalizedPluralStrings.sessionManagerClients(count: row.clients))")
                         .awFont(AwFont.Mono.kbd)
-                        .foregroundStyle(Color.aw.textFaint)
+                    .foregroundStyle(Color.aw.kbdText)
                 }
             }
             .padding(12)
@@ -63,7 +63,7 @@ struct SessionManagerReapSheet: View {
 
             Text(consequence)
                 .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.aw.railText)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 8) {
@@ -71,7 +71,7 @@ struct SessionManagerReapSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.aw.railText)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 9)
@@ -92,12 +92,26 @@ struct SessionManagerReapSheet: View {
     }
 
     private var consequence: String {
-        let process = row.activity == .busy ? " and the running process" : ""
         if isOwned {
-            return
-                "This session belongs to an open pane. Ending it stops its shell\(process) and discards its scrollback."
+            if row.activity == .busy {
+                return String(
+                    localized:
+                        "This session belongs to an open pane. Ending it stops its shell and the running process and discards its scrollback.",
+                    comment: "End Session warning for a busy open pane.")
+            }
+            return String(
+                localized: "This session belongs to an open pane. Ending it stops its shell and discards its scrollback.",
+                comment: "End Session warning for an idle open pane.")
         }
-        return
-            "This session is detached but can be restored. Ending it stops the shell\(process) and discards its scrollback — relaunch will no longer bring it back."
+        if row.activity == .busy {
+            return String(
+                localized:
+                    "This session is detached but can be restored. Ending it stops the shell and the running process and discards its scrollback — relaunch will no longer bring it back.",
+                comment: "End Session warning for a busy detached session.")
+        }
+        return String(
+            localized:
+                "This session is detached but can be restored. Ending it stops the shell and discards its scrollback — relaunch will no longer bring it back.",
+            comment: "End Session warning for an idle detached session.")
     }
 }

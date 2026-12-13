@@ -61,7 +61,7 @@ enum AppDialog {
     }
 
     static func choose(
-        title: String, detail: String, rows: [DialogChoice], selected: Int = 0,
+        title: String, detail: String, rows: [DialogChoice], selected: Int? = nil,
         action: String
     ) async -> Int? {
         guard let parent = primary else { return nil }
@@ -93,12 +93,27 @@ enum AppDialog {
             return
         }
         let identifier = NSUserInterfaceItemIdentifier("awesoMux.dialogNotice")
-        content.subviews.first { $0.identifier == identifier }?.removeFromSuperview()
+        func dismissNotice(in content: NSView, returningTo previous: NSView? = nil) {
+            guard let host = content.subviews.first(where: { $0.identifier == identifier }) else { return }
+            let window = content.window
+            let hasKeyboardFocus = (window?.firstResponder as? NSView)?.isDescendant(of: host) == true
+            let hasVoiceOverFocus = SidebarInteractionMonitor.containsAccessibilityElement(
+                NSApp.accessibilityFocusedUIElement, in: host)
+            host.removeFromSuperview()
+            guard let window, window.isKeyWindow, hasKeyboardFocus || hasVoiceOverFocus else { return }
+            if hasKeyboardFocus {
+                window.makeFirstResponder(previous?.window === window ? previous : window.initialFirstResponder)
+            }
+            let target = window.firstResponder as? NSView ?? content
+            NSAccessibility.post(element: target, notification: .focusedUIElementChanged)
+        }
+        dismissNotice(in: content)
+        let previous = content.window?.firstResponder as? NSView
         let width = min(380, max(1, content.bounds.width - 24))
         let host = NSHostingView(
             rootView: DialogNotice(title: title, detail: detail, actionTitle: actionTitle, action: action) {
-                [weak content] in
-                content?.subviews.first { $0.identifier == identifier }?.removeFromSuperview()
+                [weak content, weak previous] in
+                if let content { dismissNotice(in: content, returningTo: previous) }
             }
             .frame(width: width)
             .fixedSize(horizontal: false, vertical: true)
@@ -175,7 +190,7 @@ private struct DialogPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).dialogTitle()
-            Text(detail).foregroundStyle(Color.aw.text2).fixedSize(horizontal: false, vertical: true)
+            Text(detail).foregroundStyle(Color.aw.railText).fixedSize(horizontal: false, vertical: true)
             if !rows.isEmpty {
                 List(rows.indices, id: \.self, selection: $selection) { index in
                     VStack(alignment: .leading, spacing: 4) {
@@ -250,7 +265,7 @@ private struct DialogNotice: View {
     }
 
     private var message: some View {
-        Text(detail).awFont(AwFont.UI.body).foregroundStyle(Color.aw.text2)
+        Text(detail).awFont(AwFont.UI.body).foregroundStyle(Color.aw.kbdText)
             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -282,6 +297,6 @@ struct DecisionSheet: View {
     }
 
     private var description: some View {
-        Text(detail).foregroundStyle(Color.aw.text2).fixedSize(horizontal: false, vertical: true)
+        Text(detail).foregroundStyle(Color.aw.railText).fixedSize(horizontal: false, vertical: true)
     }
 }

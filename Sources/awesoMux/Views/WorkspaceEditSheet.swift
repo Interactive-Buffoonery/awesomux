@@ -27,7 +27,7 @@ struct WorkspaceEditSheet: View {
 
             Text("Name")
                 .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.aw.railText)
 
             TextField("Workspace name", text: $draftTitle)
                 .dialogField()

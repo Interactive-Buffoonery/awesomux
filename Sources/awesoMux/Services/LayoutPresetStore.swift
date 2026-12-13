@@ -440,24 +440,27 @@ enum LayoutPresetStore {
             throw writeError
         }
 
-        let renamed = tempName.withCString { tempPointer in
+        let saveError = tempName.withCString { tempPointer -> Int32 in
             finalName.withCString { finalPointer in
                 // The name may have appeared since validation or while the editor was open.
                 if replaceExisting {
-                    return Darwin.renameat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer)
+                    return Darwin.renameat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer) == 0 ? 0 : errno
                 }
                 let result = Darwin.renameatx_np(
                     directoryDescriptor, tempPointer, directoryDescriptor, finalPointer, UInt32(RENAME_EXCL))
-                guard result != 0, errno == ENOTSUP else { return result }
+                guard result != 0 else { return 0 }
+                let renameError = errno
+                guard renameError == ENOTSUP else { return renameError }
                 // Some volumes support hard links but not exclusive rename.
                 // Linking the completed file still fails if the name exists.
                 let linked = Darwin.linkat(directoryDescriptor, tempPointer, directoryDescriptor, finalPointer, 0)
-                if linked == 0 { _ = unlinkat(directoryDescriptor, tempPointer, 0) }
-                return linked
+                guard linked == 0 else { return errno }
+                _ = unlinkat(directoryDescriptor, tempPointer, 0)
+                return 0
             }
         }
-        guard renamed == 0 else {
-            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        guard saveError == 0 else {
+            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(saveError))
             _ = tempName.withCString { unlinkat(directoryDescriptor, $0, 0) }
             throw error
         }

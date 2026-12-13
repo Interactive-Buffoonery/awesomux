@@ -6065,6 +6065,18 @@
     "This saved pane started a fresh shell instead of reconnecting to its previous session." : {
       "comment" : "Nonblocking notice when an established pane starts a newly created persistent shell"
     },
+    "This session belongs to an open pane. Ending it stops its shell and discards its scrollback." : {
+      "comment" : "End Session warning for an idle open pane."
+    },
+    "This session belongs to an open pane. Ending it stops its shell and the running process and discards its scrollback." : {
+      "comment" : "End Session warning for a busy open pane."
+    },
+    "This session is detached but can be restored. Ending it stops the shell and discards its scrollback — relaunch will no longer bring it back." : {
+      "comment" : "End Session warning for an idle detached session."
+    },
+    "This session is detached but can be restored. Ending it stops the shell and the running process and discards its scrollback — relaunch will no longer bring it back." : {
+      "comment" : "End Session warning for a busy detached session."
+    },
     "This session is still running and can’t be resumed" : {
       "comment" : "Unavailable reason for resuming a session while an agent still holds the terminal"
     },

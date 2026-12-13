@@ -84,7 +84,7 @@ public struct AwModalView<Content: View>: View {
     private var message: some View {
         Text(configuration.body)
             .awFont(AwFont.UI.body)
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.aw.railText)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
     }
@@ -124,7 +124,7 @@ public struct AwDecisionFooter: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(keyboardHintText)
                 .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.aw.railText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(spokenKeyboardHintText)
             buttons
@@ -152,7 +152,7 @@ public struct AwDecisionFooter: View {
             onDecision(.confirm)
         } label: {
             Text(configuration.confirmTitle)
-                .foregroundStyle(configuration.isConfirmDestructive ? Color.aw.red : Color.aw.text2)
+                .foregroundStyle(configuration.isConfirmDestructive ? Color.aw.red : Color.aw.railText)
         }
         .awButtonStyle(.ghost)
         // No .keyboardShortcut here: the ⌘Return/keypad-Enter accept chord is
