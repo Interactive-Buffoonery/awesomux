@@ -231,14 +231,21 @@ final class SessionManagerModel {
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
+        let current = inventory.first { $0.id == row.id }
+        // A row kept for an unreadable line is unknown, not changed.
+        if current == nil, !AmxBackend.sessionSocketIsMissing(row.id) {
+            return failEnd(row.id, Self.uncheckedMessage)
+        }
         guard rows.contains(where: row.matchesEndConfirmation),
-            DaemonReapGuard.mayReap(target: target, current: inventory.first { $0.id == row.id })
+            DaemonReapGuard.mayReap(target: target, current: current)
         else { return failEnd(row.id, changed) }
         // `amx kill` exits 0 even when the kill failed, so judge by what remains.
         _ = await AmxBackend.killSession(row.id)
         let after = await refreshInventory()
-        // The daemon unlinks its socket as it handles Kill.
-        if AmxBackend.sessionSocketIsMissing(row.id) { return true }
+        // The daemon unlinks its socket as it handles Kill, but `--force` also
+        // deletes a live daemon's socket on any connect error, so check the pids.
+        let alive = [row.pid, row.daemonPID].contains { $0.map { kill($0, 0) == 0 } ?? false }
+        if AmxBackend.sessionSocketIsMissing(row.id), !alive { return true }
         if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
                 row.id,
