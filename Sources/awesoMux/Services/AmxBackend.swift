@@ -1706,22 +1706,27 @@ enum AmxBackend {
     nonisolated private static let killLog = Logger(subsystem: "awesomux.daemon", category: "kill")
 
     /// Fire-and-forget fan-out kill for daemon ids an explicit destroy just
-    /// made unreachable; mirrors the clear-workspace path. Kills are
-    /// independent (one hung `amx kill` must not serialize the rest) and
-    /// launch-time GC reaps any that fail or never run.
-    static func killSessionsDetached(_ ids: [TerminalSessionID], context: StaticString) {
+    /// made unreachable. Kills are independent (one hung `amx kill` must not
+    /// serialize the rest). Launch GC reaps only remote carriers unless the
+    /// opt-in idle cap is on, so a failed ordinary kill keeps running until
+    /// someone ends it; `onFailure` receives those ids on the main actor.
+    static func killSessionsDetached(
+        _ ids: [TerminalSessionID],
+        context: StaticString,
+        onFailure: (@MainActor @Sendable ([TerminalSessionID]) -> Void)? = nil
+    ) {
         guard !ids.isEmpty else { return }
         Task.detached(priority: .utility) {
-            await withTaskGroup(of: Void.self) { group in
+            let failed = await withTaskGroup(of: TerminalSessionID?.self) { group in
                 for id in ids {
-                    group.addTask {
-                        if await killSession(id) == false {
-                            killLog.info(
-                                "\(context, privacy: .public) kill failed sessionID=\(id.rawValue, privacy: .public); launch GC will reap")
-                        }
-                    }
+                    group.addTask { await killSession(id) ? nil : id }
                 }
+                return await group.reduce(into: [TerminalSessionID]()) { if let id = $1 { $0.append(id) } }
             }
+            for id in failed {
+                killLog.info("\(context, privacy: .public) kill failed sessionID=\(id.rawValue, privacy: .public)")
+            }
+            if let onFailure, !failed.isEmpty { await onFailure(failed) }
         }
     }
 
