@@ -34,6 +34,7 @@ final class SessionManagerModel {
     private(set) var activationStatus: String?
     private(set) var pinStatus: String?
     private(set) var endStatus: String?
+    @ObservationIgnored private var endStatusID: TerminalSessionID?
     private(set) var pinsReadable = true
     private(set) var inventoryUnavailable = false
     var hasRecoveryWarning = false
@@ -135,7 +136,15 @@ final class SessionManagerModel {
             )
         )
 
-        let sorted = resolved.sorted { lhs, rhs in
+        // An unreadable line (a socket that didn't answer the probe) hides a
+        // session without proving it ended, so keep its last row while the
+        // socket remains.
+        let unreadable =
+            inventory == nil
+            ? rows.filter { row in
+                !live.contains { $0.id == row.id } && !AmxBackend.sessionSocketIsMissing(row.id)
+            } : []
+        let sorted = (resolved + unreadable).sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
         }
         inventoryUnavailable = false
@@ -148,6 +157,10 @@ final class SessionManagerModel {
             announce(change.spoken)
         }
         rows = updated
+        if let endStatusID, !updated.contains(where: { $0.id == endStatusID }) {
+            endStatus = nil
+            self.endStatusID = nil
+        }
     }
 
     private var cleanupAgeSeconds: Int? {
@@ -203,37 +216,62 @@ final class SessionManagerModel {
     /// final check. A successful kill command is not proof the shell exited.
     func reap(_ row: DaemonRow) async -> Bool {
         endStatus = nil
+        endStatusID = nil
         let changed = String(
             localized: "Couldn’t end the session because it changed after you confirmed. Check it and try again.",
             comment: "Session Manager error when End Session was refused because the session changed after confirmation."
         )
-        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation) else {
-            return failEnd(changed)
-        }
-        let current = await refreshInventory()?.first { $0.id == row.id }
+        if let blocked = endBlockedMessage { return failEnd(row.id, blocked) }
+        guard rows.contains(where: row.matchesEndConfirmation) else { return failEnd(row.id, changed) }
+        var inventory = await refreshInventory()
+        // A poll that started meanwhile supersedes this check without failing it.
+        if inventory == nil, !inventoryUnavailable { inventory = await refreshInventory() }
+        if let blocked = endBlockedMessage { return failEnd(row.id, blocked) }
+        guard let inventory else { return failEnd(row.id, Self.uncheckedMessage) }
         let target = DaemonReapGuard.Target(
             id: row.id, pid: row.pid, createdEpoch: row.createdEpoch, lifecycle: row.lifecycle
         )
-        guard canEndSessions, rows.contains(where: row.matchesEndConfirmation),
-            DaemonReapGuard.mayReap(target: target, current: current)
-        else { return failEnd(changed) }
-        let ok = await AmxBackend.killSession(row.id)
-        // zmx unlinks the session socket before `kill` sees EOF, so a healthy
-        // kill is already absent from this list. A failed list proves nothing.
+        guard rows.contains(where: row.matchesEndConfirmation),
+            DaemonReapGuard.mayReap(target: target, current: inventory.first { $0.id == row.id })
+        else { return failEnd(row.id, changed) }
+        // `amx kill` exits 0 even when the kill failed, so judge by what remains.
+        _ = await AmxBackend.killSession(row.id)
         let after = await refreshInventory()
-        let survived = after?.contains { $0.id == row.id && $0.pid == row.pid } ?? false
-        guard ok, !survived else {
+        // The daemon unlinks its socket as it handles Kill.
+        if AmxBackend.sessionSocketIsMissing(row.id) { return true }
+        if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
+                row.id,
                 String(
-                    localized: "Couldn’t end the session. Its shell is still running.",
-                    comment: "Session Manager error when End Session ran but the session's shell is still running."
+                    localized: "Couldn’t end the session. It’s still running.",
+                    comment: "Session Manager error when End Session ran but the session still answers."
                 ))
         }
-        return true
+        return failEnd(
+            row.id,
+            String(
+                localized: "Couldn’t confirm the session ended. It may still be running.",
+                comment: "Session Manager error when End Session ran but the session's state could not be checked."
+            ))
     }
 
-    private func failEnd(_ message: String) -> Bool {
+    private static let uncheckedMessage = String(
+        localized: "Couldn’t check the session, so it wasn’t ended. Try again.",
+        comment: "Session Manager error when End Session stopped because the session list could not be read."
+    )
+
+    private var endBlockedMessage: String? {
+        if inventoryUnavailable { return Self.uncheckedMessage }
+        guard activatingID != nil else { return nil }
+        return String(
+            localized: "Couldn’t end the session while a session is opening. Try again.",
+            comment: "Session Manager error when End Session was refused because a session was being opened."
+        )
+    }
+
+    private func failEnd(_ id: TerminalSessionID, _ message: String) -> Bool {
         endStatus = message
+        endStatusID = id
         announce(message)
         return false
     }
