@@ -31,6 +31,8 @@ enum LocalizedPluralStrings {
     private static let sessionManagerAutoCleanupDaysKey = "accessibility.sessionManager.autoCleanupDays"
     private static let settingsFontSizePointsKey = "accessibility.settings.fontSizePoints"
     private static let terminalCapDaysKey = "settings.terminal.capDays"
+    private static let terminalCapHoursKey = "settings.terminal.capHours"
+    private static let terminalCapMinutesKey = "settings.terminal.capMinutes"
     private static let sidebarGroupWorkspacesKey = "accessibility.sidebar.groupWorkspaces"
     private static let sidebarAgentsNeedInputKey = "accessibility.sidebar.agentsNeedInput"
     private static let sidebarErrorsKey = "accessibility.sidebar.errors"
@@ -396,15 +398,21 @@ enum LocalizedPluralStrings {
 
     static func terminalCapAge(minutes: Int, bundle: Bundle = .main) -> String {
         // The settings stepper writes whole days, but config.toml accepts minutes.
-        if !minutes.isMultiple(of: 1440) {
-            return Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide))
+        let units = [
+            (key: terminalCapDaysKey, count: minutes / 1440),
+            (key: terminalCapHoursKey, count: minutes % 1440 / 60),
+            (key: terminalCapMinutesKey, count: minutes % 60),
+        ]
+        let parts = units.compactMap { unit -> String? in
+            guard unit.count > 0 else { return nil }
+            return localizedPlural(
+                key: unit.key,
+                count: unit.count,
+                bundle: bundle,
+                comment: "Minimum age for session cleanup in days, hours or minutes."
+            )
         }
-        return localizedPlural(
-            key: terminalCapDaysKey,
-            count: minutes / 1440,
-            bundle: bundle,
-            comment: "Terminal settings daemon idle-cap label; argument is the day count."
-        )
+        return ListFormatter.localizedString(byJoining: parts)
     }
 
     static func sidebarGroupWorkspaces(count: Int, bundle: Bundle = .main) -> String {
