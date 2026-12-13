@@ -51,8 +51,8 @@ enum InstalledIDEDiscovery {
     /// (last-path-component fallback) so an arbitrary `.app` reads cleanly.
     static func installed(
         extraBundleIdentifiers: [String],
-        resolveApplicationURL: (String) -> URL?,
-        displayName: (URL) -> String? = { _ in nil }
+        resolveApplicationURL: (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
+        displayName: (URL) -> String? = InstalledIDEDiscovery.bundleDisplayName
     ) -> [InstalledIDE] {
         let knownByID = Dictionary(
             knownIDEs.map { ($0.bundleIdentifier, $0.displayName) },

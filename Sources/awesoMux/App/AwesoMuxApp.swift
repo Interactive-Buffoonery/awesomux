@@ -5789,11 +5789,7 @@ package struct AwesoMuxApp: App {
     private func installedIDEs() async -> [InstalledIDE] {
         let extraBundleIdentifiers = appSettingsStore.workspaces.value.defaultIDEPriority
         return await Task.detached(priority: .utility) {
-            InstalledIDEDiscovery.installed(
-                extraBundleIdentifiers: extraBundleIdentifiers,
-                resolveApplicationURL: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
-                displayName: InstalledIDEDiscovery.bundleDisplayName
-            )
+            InstalledIDEDiscovery.installed(extraBundleIdentifiers: extraBundleIdentifiers)
         }.value
     }
 

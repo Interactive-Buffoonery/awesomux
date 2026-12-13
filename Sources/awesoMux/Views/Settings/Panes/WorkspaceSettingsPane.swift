@@ -780,11 +780,7 @@ struct WorkspaceSettingsPane: View {
     private func refreshInstalledIDEs() async {
         let extraBundleIdentifiers = idePriority
         installedIDEs = await Task.detached(priority: .utility) {
-            InstalledIDEDiscovery.installed(
-                extraBundleIdentifiers: extraBundleIdentifiers,
-                resolveApplicationURL: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
-                displayName: InstalledIDEDiscovery.bundleDisplayName
-            )
+            InstalledIDEDiscovery.installed(extraBundleIdentifiers: extraBundleIdentifiers)
         }.value
     }
 }
