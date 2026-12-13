@@ -59,19 +59,16 @@ async function emitAwesoMuxHook(
     })
 }
 
-async function supportsSettledEvent(): Promise<boolean> {
+export default async function awesoMuxPiStatus(pi: ExtensionAPI): Promise<void> {
     // Older Pi releases used a different package name and only emit agent_end.
-    try {
-        const { VERSION } = await import("@earendil-works/pi-coding-agent")
-        const [major, minor, patch] = VERSION.split(".").map(Number)
-        return major > 0 || (major === 0 && (minor > 80 || (minor === 80 && patch >= 4)))
-    } catch {
-        return false
-    }
+    const sdk = await import("@earendil-works/pi-coding-agent").catch(() => undefined)
+    registerPiStatus(pi, sdk?.VERSION)
 }
 
-export default async function awesoMuxPiStatus(pi: ExtensionAPI): Promise<void> {
-    const supportsSettled = await supportsSettledEvent()
+export function registerPiStatus(pi: ExtensionAPI, version?: string): void {
+    const [major, minor, patch] = (version ?? "").split(".").map(Number)
+    const supportsSettled = major > 0 || (major === 0 && (minor > 80 || (minor === 80 && patch >= 4)))
+
     pi.on("session_start", async (_event, ctx) => {
         await emitAwesoMuxHook("SessionStart", ctx.sessionManager.getSessionId())
     })

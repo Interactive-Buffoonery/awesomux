@@ -171,12 +171,7 @@ struct AgentIntegrationTemplateTests {
         const template = await import(pathToFileURL(process.argv[2]))
         if (process.argv[3] === "pi") {
             const handlers = new Map()
-            const { mkdirSync, writeFileSync } = await import("node:fs")
-            const sdk = new URL("./node_modules/@earendil-works/pi-coding-agent/", pathToFileURL(process.argv[2]))
-            mkdirSync(sdk, { recursive: true })
-            writeFileSync(new URL("package.json", sdk), JSON.stringify({ type: "module", exports: "./index.js" }))
-            writeFileSync(new URL("index.js", sdk), 'export const VERSION = "0.80.4"')
-            await template.default({ on: (name, callback) => handlers.set(name, callback) })
+            template.registerPiStatus({ on: (name, callback) => handlers.set(name, callback) }, "0.80.4")
             for (const callback of handlers.values()) {
                 await callback(secrets, { ...secrets, sessionManager: { getSessionId: () => "session", getContextUsage: () => secrets } })
             }
