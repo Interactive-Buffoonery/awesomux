@@ -33,12 +33,18 @@ struct InstallerDriver {
         func state() -> AgentIntegrationInstaller.UpdateState {
             installer.updateState(provider: .openCode, setup: setup, homeDirectory: home)
         }
-        let linkedHome = root.appending(path: "linked-home")
-        try manager.moveItem(at: home, to: linkedHome)
-        try manager.createSymbolicLink(at: home, withDestinationURL: linkedHome)
-        try require(state() == .current, "linked home preserves eligibility")
-        try manager.removeItem(at: home)
-        try manager.moveItem(at: linkedHome, to: home)
+        for folder in [home, bridge.deletingLastPathComponent(), support, resources] {
+            let target = root.appending(path: "linked-folder")
+            try manager.moveItem(at: folder, to: target)
+            try manager.createSymbolicLink(at: folder, withDestinationURL: target)
+            try require(state() == .current, "linked parent preserves eligibility: \(folder.lastPathComponent)")
+            try manager.removeItem(at: folder)
+            try manager.moveItem(at: target, to: folder)
+        }
+        let extraHomes = AgentIntegrationSetup(enabled: true, additionalConfigHomes: [root.path])
+        try require(
+            installer.updateState(provider: .openCode, setup: extraHomes, homeDirectory: home) == .unsupportedFolders,
+            "unsupported config folders cannot be repaired by reinstalling")
         let originalBridge = try Data(contentsOf: bridge)
         try Data("// modified V1 bridge".utf8).write(to: bridge)
         try require(

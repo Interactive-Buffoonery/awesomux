@@ -1020,9 +1020,6 @@
     "Back to document" : {
       "comment" : "Accessible label for returning from the Markdown file browser to its document"
     },
-    "Back up local changes and move the modified plugin files before reinstalling." : {
-      "comment" : "Agent integration status guidance"
-    },
     "Background sessions" : {
       "comment" : "Terminal settings title."
     },
@@ -1187,6 +1184,12 @@
     },
     "Cannot Open This Terminal Link" : {
       "comment" : "Title for a terminal link that awesoMux rejected or could not resolve"
+    },
+    "Can’t verify the plugin file at %arg. Back it up and move it aside before reinstalling." : {
+      "comment" : "Agent integration status guidance"
+    },
+    "Can’t verify the plugin files. Back them up and move them aside before reinstalling." : {
+      "comment" : "Agent integration status guidance"
     },
     "Catppuccin" : {
       "comment" : "Name of the Catppuccin terminal color theme"
@@ -3788,6 +3791,9 @@
     },
     "Open this link on your Mac?" : {
       "comment" : "Remote browser request confirmation title"
+    },
+    "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup." : {
+      "comment" : "Agent integration status guidance"
     },
     "Opened at the top of the document. Section jumps are not supported yet." : {
       "comment" : "VoiceOver announcement when a Markdown link with a section anchor opens at the document top"

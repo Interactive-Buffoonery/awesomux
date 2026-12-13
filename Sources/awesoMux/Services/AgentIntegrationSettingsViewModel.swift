@@ -65,8 +65,11 @@ struct AgentIntegrationSettingsViewModel {
             case .current: status = .installed
             case .available: status = .updateAvailable
             case .repair: status = .needsRepair
+            case .unsupportedFolders:
+                status = .blocked(
+                    String(localized: "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup."))
             case .modified:
-                status = .blocked(String(localized: "Back up local changes and move the modified plugin files before reinstalling."))
+                status = .blocked(String(localized: "Can’t verify the plugin files. Back them up and move them aside before reinstalling."))
             }
         } else if probe.renderedExists {
             status = .staged
@@ -438,7 +441,7 @@ extension Error {
                 comment: "Unsupported agent integration install manifest error"
             )
         case .installedFileModified(let url):
-            return "Installed file was modified; remove it manually at \(url.path)"
+            return String(localized: "Can’t verify the plugin file at \(url.path). Back it up and move it aside before reinstalling.")
         case .fileRollbackFailed(let url, _, _):
             return "Install state could not be saved and file rollback failed at \(url.path). Repair the file manually before retrying."
         case .installStateBusy:

@@ -335,7 +335,7 @@ struct AgentIntegrationInstaller {
     static let maximumTemplateCompareByteCount = 512 * 1024
 
     enum UpdateState: Equatable, Sendable {
-        case current, available, repair, modified
+        case current, available, repair, modified, unsupportedFolders
     }
 
     /// Only a complete install at this setup's original destination qualifies.
@@ -343,7 +343,8 @@ struct AgentIntegrationInstaller {
     func updateState(
         provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup, homeDirectory: URL
     ) -> UpdateState {
-        guard setup.enabled, (setup.additionalConfigHomes ?? []).isEmpty,
+        guard (setup.additionalConfigHomes ?? []).isEmpty else { return .unsupportedFolders }
+        guard setup.enabled,
             case .loaded(let manifest) = loadManifestState(),
             manifest.version == AgentIntegrationInstallManifest.currentVersion,
             manifest.records.count(where: { $0.provider == provider }) == 1,
@@ -360,15 +361,10 @@ struct AgentIntegrationInstaller {
         do {
             try validatePackageDirectory(at: entry)
             try validatePackageDirectory(at: rendered)
-            // The configured home can point into a dotfiles checkout. Only
-            // resolve that prefix, keeping the managed directories and files literal.
-            let configHome = try configHomeURL(setup.configHome, defaultURL: provider.globalConfigHome(homeDirectory: homeDirectory))
-            let resolvedEntry = provider.globalExtensionDirectory(configHome: configHome.resolvingSymlinksInPath())
-                .appending(path: provider.renderedFileName)
             var changed = false
             var missing = false
             for ((source, file), baseline) in zip(
-                templateFiles(provider: provider, templateURL: templateURL(provider: provider), entryURL: resolvedEntry),
+                templateFiles(provider: provider, templateURL: templateURL(provider: provider), entryURL: entry),
                 managedFiles(at: rendered)
             ) {
                 guard fileManager.fileExists(atPath: file.path) else {
@@ -387,11 +383,12 @@ struct AgentIntegrationInstaller {
         }
     }
 
+    // Parent folders may be linked into a dotfiles checkout. Check the file
+    // itself here and the OpenCode package directory in validatePackageDirectory.
     private func checkedContents(_ file: URL) -> Data? {
         guard let attributes = try? fileManager.attributesOfItem(atPath: file.path),
             attributes[.type] as? FileAttributeType == .typeRegular,
-            let size = attributes[.size] as? NSNumber, size.intValue <= Self.maximumTemplateCompareByteCount,
-            file.resolvingSymlinksInPath().path == file.standardizedFileURL.path
+            let size = attributes[.size] as? NSNumber, size.intValue <= Self.maximumTemplateCompareByteCount
         else { return nil }
         return try? Data(contentsOf: file)
     }
