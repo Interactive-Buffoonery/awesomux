@@ -29,7 +29,7 @@ const watchdog = setTimeout(() => {
 try {
     const { default: extension } = await import(pathToFileURL(templatePath))
     const handlers = new Map()
-    extension({ on: (name, handler) => handlers.set(name, handler) })
+    await extension({ on: (name, handler) => handlers.set(name, handler) })
     const context = { sessionManager: { getSessionId: () => "test-session" } }
     const output = join(directory, "payload.json")
     const helper = join(directory, "helper")
@@ -43,6 +43,10 @@ try {
     })
     assert.deepEqual(await children.at(-1).closed, { code: 0, signal: null })
 
+    // A legacy Pi host has no current SDK module and never sends agent_settled.
+    await handlers.get("agent_end")({ messages: [] }, context)
+    assert.equal(JSON.parse(readFileSync(output, "utf8")).hook_event_name, "Stop")
+
     writeFileSync(helper, `#!${process.execPath}\nprocess.on("SIGTERM", () => {}); setInterval(() => {}, 1000);\n`)
     const hungStartedAt = performance.now()
     await handlers.get("tool_execution_start")({}, context)
@@ -55,7 +59,7 @@ try {
     process.env.AWESOMUX_AGENT_HOOK = join(directory, "missing-helper")
     await handlers.get("session_shutdown")({}, context)
     await children.at(-1).closed
-    assert.equal(children.length, 3)
+    assert.equal(children.length, 4)
     assert.equal(timedOut, false, "Pi hook exceeded the test deadline")
     console.log("Pi hook: normal exit, hung helper cleanup, and spawn failure passed")
 } finally {

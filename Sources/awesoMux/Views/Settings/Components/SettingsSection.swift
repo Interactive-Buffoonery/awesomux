@@ -18,7 +18,7 @@ struct SettingsSection<Content: View>: View {
                 .awFont(AwFont.Mono.kicker)
                 .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.aw.railText)
                 .padding(.bottom, 6)
                 .accessibilityHidden(true)
 
@@ -31,7 +31,7 @@ struct SettingsSection<Content: View>: View {
                 if let badge {
                     Text(badge)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.aw.kbdText)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(Color.aw.surface.elevated, in: Capsule())
@@ -42,7 +42,7 @@ struct SettingsSection<Content: View>: View {
             if let subtitle {
                 Text(subtitle)
                     .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.aw.railText)
                     .padding(.top, 4)
                     .fixedSize(horizontal: false, vertical: true)
             }

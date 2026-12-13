@@ -138,7 +138,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 // ancestor .foregroundStyle — Menu (below) doesn't
                 // reliably pass that down to its label, so both glyphs
                 // set their own color explicitly to actually match.
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.aw.railText)
                 .frame(width: primarySize, height: primarySize)
                 .contentShape(Rectangle())
         }
@@ -183,7 +183,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
                     .frame(width: chevronWidth, height: primarySize)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.aw.railText)
         }
         .frame(width: chevronWidth, height: primarySize)
         .onHover { isChevronHovering = $0 }

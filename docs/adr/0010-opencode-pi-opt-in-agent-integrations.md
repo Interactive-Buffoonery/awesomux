@@ -46,6 +46,19 @@ Uninstall removes only manifest-owned awesoMux files whose contents still match
 the rendered template. If the installed file was modified, awesoMux refuses the
 automatic removal and shows the path for manual cleanup.
 
+## Status plugin updates
+
+An enabled provider with an existing install can receive an in-place update.
+The sidebar and Settings compare the installed files with the previous render
+and the bundled templates without importing legacy state. OpenCode owns its
+server, TUI and compatibility bridge together. Pi owns one extension file.
+
+**Automatically update status plugins** is off by default. Both manual and
+automatic updates recheck the current install record, setup, destination and
+file contents under the install lock. Missing files or a different setup need
+an explicit repair. Modified or unowned files are left in place. Enabling
+updates never installs a new provider or moves an existing installation.
+
 ## Consequences
 
 Existing configs that already contain OpenCode or Pi paths remain disabled until

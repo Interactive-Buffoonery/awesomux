@@ -1185,6 +1185,12 @@
     "Cannot Open This Terminal Link" : {
       "comment" : "Title for a terminal link that awesoMux rejected or could not resolve"
     },
+    "Can’t verify the plugin file at %arg. Back it up and move it aside before reinstalling." : {
+      "comment" : "Agent integration status guidance"
+    },
+    "Can’t verify the plugin files. Back them up and move them aside before reinstalling." : {
+      "comment" : "Agent integration status guidance"
+    },
     "Catppuccin" : {
       "comment" : "Name of the Catppuccin terminal color theme"
     },
@@ -1258,6 +1264,9 @@
     },
     "Check the agents' Config home in Settings, or try Refresh after a session records a conversation." : {
       "comment" : "Empty project transcript browser explanation"
+    },
+    "Check the install location and repair the plugin to use the current setup." : {
+      "comment" : "Agent integration status guidance"
     },
     "Check your internet connection and try again." : {
       "comment" : "Remote helper release download failure recovery"
@@ -3801,6 +3810,9 @@
     "Open this link on your Mac?" : {
       "comment" : "Remote browser request confirmation title"
     },
+    "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup." : {
+      "comment" : "Agent integration status guidance"
+    },
     "Opened at the top of the document. Section jumps are not supported yet." : {
       "comment" : "VoiceOver announcement when a Markdown link with a section anchor opens at the document top"
     },
@@ -6290,7 +6302,7 @@
 
     },
     "Update" : {
-      "comment" : "Confirm updating this status plugin\nUpdate the verified status plugin"
+      "comment" : "Confirm updating this status plugin\nUpdate an installed status plugin\nUpdate the verified status plugin"
     },
     "Update Available" : {
       "comment" : "Sidebar update reminder title"
@@ -6331,11 +6343,11 @@
     "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
       "comment" : "Claude status plugin updated in place"
     },
-    "Updates a verified Claude Code plugin when you use one config folder. Review other updates in the sidebar." : {
-      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
-    },
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
+    },
+    "Updates verified Claude Code, OpenCode and Pi plugins with one config folder. Review other updates in the sidebar." : {
+      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
     },
     "Update…" : {
       "comment" : "Menu action to start an available app update\nReview a status plugin update"

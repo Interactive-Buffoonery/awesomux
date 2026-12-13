@@ -80,7 +80,6 @@ public enum AwAccent: String, CaseIterable, Sendable {
     /// original light-mode-invisible bug). Both are tuned for the *extremes*;
     /// the picker handles the mid-tone gap between them with a neutral fallback
     /// (see `focusAccent`), so these two only have to nail dark and light.
-    /// `AwColorTests` sweeps the floor across both poles and the mid-tone zone.
     /// See the divider-token rationale (INT-299) for the same asymmetry.
     func focusHex() -> (mocha: String, latte: String) {
         switch self {

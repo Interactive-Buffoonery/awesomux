@@ -64,7 +64,7 @@ public struct AwColors: Sendable {
 
     // Foreground rows (text → overlay0) are lightened from the standard mocha
     // ramp but kept stepped: each clears AA 4.5:1 against every same-theme
-    // surface (tightest floor: `surface2 #585b70`). Locked by `AwColorTests`.
+    // surface (tightest floor: `surface2 #585b70`).
     let mochaHC = AwPalette(
         pink: "#ffd6f0",
         mauve: "#dcc2ff",
@@ -96,8 +96,7 @@ public struct AwColors: Sendable {
     // Foreground rows (text → overlay0) are darkened from the standard latte
     // ramp but kept stepped: each clears AA 4.5:1 against every same-theme
     // surface (tightest floor: `surface2 #acb0be`; steps are compressed —
-    // little luminance span fits between the AA floor and black). Locked by
-    // `AwColorTests`.
+    // little luminance span fits between the AA floor and black).
     let latteHC = AwPalette(
         pink: "#9a2d82",
         mauve: "#6f20d1",
@@ -238,7 +237,7 @@ public struct AwColors: Sendable {
     }
 
     /// Divider at rest under "Increase Contrast". Must stay equal to
-    /// the standard divider floor; locked by `AwColorTests`.
+    /// the standard divider floor.
     public var dividerRestHC: Color {
         Color(nsColor: NSColor.awDynamic(
             mocha: "#9399b2", latte: "#6c6f85",
@@ -480,8 +479,8 @@ public struct AwColors: Sendable {
         public var onLoud: Color {
             // Readable foreground on a SOLID, opaque "loud" status fill.
             // Latte is white (not dark) because the darkened Latte fills
-            // above dropped dark-on-fill text below WCAG's 4.5:1 text floor;
-            // AA lock in `AwStateTests`. See INT-361.
+            // above dropped dark-on-fill text below WCAG's 4.5:1 text floor.
+            // See INT-361.
             //
             // AwPill's loud-state tint does NOT use this token — its
             // translucent background is a different contrast relationship.
@@ -835,9 +834,6 @@ extension NSColor {
 }
 
 /// WCAG relative luminance from a color's sRGB components.
-// `AwColorTests` deliberately keeps its OWN copy of this math — an
-// independent oracle catches a formula bug a shared impl would hide. Keep the
-// two in sync by hand if the WCAG formula ever changes.
 private func awRelativeLuminance(_ color: NSColor) -> Double {
     // Fall back to a known-RGB color: reading `.redComponent` off a non-RGB
     // NSColor throws an ObjC exception.

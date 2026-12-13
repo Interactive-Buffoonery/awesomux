@@ -28,7 +28,7 @@ struct AgentIntegrationProviderProbe: Sendable, Equatable {
     var configHomeValidation: AgentIntegrationPathValidation
     var templateExists: Bool
     var renderedExists: Bool
-    var installedContentDiffersFromTemplate: Bool
+    var updateState: AgentIntegrationInstaller.UpdateState
 }
 
 protocol AgentIntegrationProbing: Sendable {
@@ -131,13 +131,10 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
         if setup.enabled {
             let templateExists = installer.fileManager.fileExists(atPath: templateURL.path)
             let renderedExists = installer.fileManager.fileExists(atPath: renderedURL.path)
-            let contentDiffers =
-                templateExists && installedExists && recordedInstalledPath != nil
-                ? installer.installedContentDiffersFromTemplate(
-                    installedPath: recordedInstalledPath ?? "",
-                    templateURL: templateURL
-                )
-                : false
+            let updateState: AgentIntegrationInstaller.UpdateState =
+                templateExists && installedExists
+                ? installer.updateState(provider: provider, setup: setup, homeDirectory: homeDirectoryURL)
+                : .repair
             return AgentIntegrationProviderProbe(
                 manifest: manifestObservation,
                 installedExists: installedExists,
@@ -148,7 +145,7 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
                 configHomeValidation: configHomeValidation,
                 templateExists: templateExists,
                 renderedExists: renderedExists,
-                installedContentDiffersFromTemplate: contentDiffers
+                updateState: updateState
             )
         }
 
@@ -162,8 +159,17 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
             configHomeValidation: configHomeValidation,
             templateExists: false,
             renderedExists: false,
-            installedContentDiffersFromTemplate: false
+            updateState: .repair
         )
+    }
+
+    func updateIfAvailable(provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup) -> Bool {
+        do {
+            _ = try makeInstaller().install(provider: provider, setup: setup, homeDirectory: homeDirectoryURL, updateOnly: true)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func makeInstaller() -> AgentIntegrationInstaller {

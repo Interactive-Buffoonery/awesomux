@@ -52,7 +52,7 @@ struct NewWorkspaceMenuButton: View, Equatable {
                     .contentShape(Rectangle())
             }
             .frame(width: size, height: size)
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.aw.railText)
             .accessibilityLabel(
                 forAgents
                     ? String(

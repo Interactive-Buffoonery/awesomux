@@ -144,9 +144,8 @@ struct KeysSettingsPane: View {
                 SettingsField(
                     label: command.name,
                     hint: command.command,
-                    // The hint is the actual command, not guidance — promote
-                    // it above the text3 guidance contrast and cap its height.
-                    hintColor: Color.aw.text2,
+                    // Give the saved command more contrast than settings guidance.
+                    hintColor: Color.aw.text,
                     hintLineLimit: 2,
                     isFirst: index == 0
                 ) {
