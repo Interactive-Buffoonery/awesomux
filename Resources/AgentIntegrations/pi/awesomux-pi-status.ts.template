@@ -59,7 +59,19 @@ async function emitAwesoMuxHook(
     })
 }
 
-export default function awesoMuxPiStatus(pi: ExtensionAPI): void {
+async function supportsSettledEvent(): Promise<boolean> {
+    // Older Pi releases used a different package name and only emit agent_end.
+    try {
+        const { VERSION } = await import("@earendil-works/pi-coding-agent")
+        const [major, minor, patch] = VERSION.split(".").map(Number)
+        return major > 0 || (major === 0 && (minor > 80 || (minor === 80 && patch >= 4)))
+    } catch {
+        return false
+    }
+}
+
+export default async function awesoMuxPiStatus(pi: ExtensionAPI): Promise<void> {
+    const supportsSettled = await supportsSettledEvent()
     pi.on("session_start", async (_event, ctx) => {
         await emitAwesoMuxHook("SessionStart", ctx.sessionManager.getSessionId())
     })
@@ -79,16 +91,22 @@ export default function awesoMuxPiStatus(pi: ExtensionAPI): void {
     // Pi can retry or start a queued follow-up after agent_end. Publish
     // only the final outcome, never a waiting badge between attempts.
     let failed = false
-    pi.on("agent_end", (event) => {
+    pi.on("agent_end", async (event, ctx) => {
+        if (!supportsSettled) {
+            await emitAwesoMuxHook("Stop", ctx.sessionManager.getSessionId())
+            return
+        }
         const last = event.messages?.at(-1)
         failed = last?.role === "assistant" && last.stopReason === "error"
     })
 
-    pi.on("agent_settled", async (event, ctx) => {
-        const outcome = failed && !event.aborted ? "StopFailure" : "Stop"
-        failed = false
-        await emitAwesoMuxHook(outcome, ctx.sessionManager.getSessionId())
-    })
+    if (supportsSettled) {
+        pi.on("agent_settled", async (event, ctx) => {
+            const outcome = failed && !event.aborted ? "StopFailure" : "Stop"
+            failed = false
+            await emitAwesoMuxHook(outcome, ctx.sessionManager.getSessionId())
+        })
+    }
 
     // Shutdown is the agent exiting, not a turn finishing: emit SessionEnd so
     // awesoMux resets the tile to the quiet shell state instead of leaving a
