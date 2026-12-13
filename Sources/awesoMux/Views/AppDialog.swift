@@ -30,7 +30,8 @@ enum AppDialog {
 
     /// A clipboard or transfer request can arrive while another decision owns
     /// the window. Keep the original owner, and stop waiting if it closes.
-    static func waitForSheetSlot(on parent: NSWindow) async -> Bool {
+    static func waitForSheetSlot(on parent: NSWindow?) async -> Bool {
+        guard let parent, !parent.isVisible || parent.attachedSheet != nil else { return !Task.isCancelled }
         let center = NotificationCenter.default
         let (events, continuation) = AsyncStream<Void>.makeStream()
         let changes = [

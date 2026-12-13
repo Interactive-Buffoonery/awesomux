@@ -308,7 +308,7 @@ extension GhosttyRuntime {
                     // the permission decision unjudgeable.
                     paneTitle: view.liveTitle,
                     parentWindow: view.window,
-                    confirmClipboardRead: confirmClipboardRead
+                    confirmClipboardRead: confirmClipboardRead && view.runtime.shouldConfirmClipboardRead
                 ) { _, confirmed in
                     guard confirmed else {
                         // A dropped or cancelled confirmation denies the native
@@ -418,7 +418,7 @@ extension GhosttyRuntime {
         requestKind: ClipboardRequestKind,
         paneTitle: String,
         parentWindow: NSWindow?,
-        confirmClipboardRead: Bool,
+        confirmClipboardRead: @autoclosure () -> Bool,
         complete: @escaping @MainActor (_ data: String, _ confirmed: Bool) -> Bool
     ) async {
         let completion = ClipboardRequestCompletion(complete)
@@ -448,7 +448,7 @@ extension GhosttyRuntime {
             // side logs its policy-deny drop, so a user debugging "my agent's
             // clipboard read does nothing" has the same trail for reads as
             // for writes.
-            guard confirmClipboardRead else {
+            guard confirmClipboardRead() else {
                 clipboardReadLog.debug("OSC 52 clipboard read dropped: confirm-clipboard-read is disabled")
                 completion.finish(data: "", confirmed: false)
                 return
@@ -462,9 +462,15 @@ extension GhosttyRuntime {
             isClipboardReadAlertPresented = true
             defer { isClipboardReadAlertPresented = false }
 
-            let decision = await clipboardReadConfirmationProvider(paneTitle, parentWindow)
+            // Settings can change while another sheet owns the window or while the prompt is open.
+            let parent = parentWindow ?? AppDialog.primary
+            guard await AppDialog.waitForSheetSlot(on: parent), confirmClipboardRead() else {
+                completion.finish(data: "", confirmed: false)
+                return
+            }
+            let decision = await clipboardReadConfirmationProvider(paneTitle, parent)
             completeClipboardReadDecision(
-                decision,
+                confirmClipboardRead() ? decision : .dismissed,
                 data: data,
                 paneTitle: paneTitle,
                 completion: completion
@@ -696,7 +702,7 @@ extension GhosttyRuntime {
             let view = Unmanaged<GhosttySurfaceNSView>
                 .fromOpaque(userdata)
                 .takeUnretainedValue()
-            let policy = view.runtime.clipboardWritePolicy
+            let runtime = view.runtime
             guard let pasteboard = clipboardPasteboard(for: location) else { return }
 
             // Deny is also enforced upstream: when the ghostty `clipboard-write`
@@ -704,7 +710,7 @@ extension GhosttyRuntime {
             // the OSC 52 write and never invokes this callback. This branch is
             // the app-side backstop for the window where the override and the
             // live provider could disagree (e.g. mid `applyTerminalSettings`).
-            if confirm, policy == .deny {
+            if confirm, runtime.clipboardWritePolicy == .deny {
                 clipboardWriteLog.debug("OSC 52 clipboard write dropped: policy is deny")
                 return
             }
@@ -730,16 +736,15 @@ extension GhosttyRuntime {
             let sourceDescription = view.clipboardWriteSourceDescription
             let parentWindow = view.window
             Task { @MainActor in
-                guard await shouldWriteClipboard(
+                let allowed = await shouldWriteClipboard(
                     text,
-                    policy: policy,
+                    policy: runtime.clipboardWritePolicy,
                     confirm: confirm,
-                        location: location,
+                    location: location,
                     sourceDescription: sourceDescription,
                     parentWindow: parentWindow
-                ) else {
-                    return
-                }
+                )
+                guard allowed else { return }
 
                 pasteboard.clearContents()
                 pasteboard.setString(text, forType: .string)
@@ -787,7 +792,7 @@ extension GhosttyRuntime {
     @MainActor
     static func shouldWriteClipboard(
         _ text: String,
-        policy: TerminalConfig.ClipboardWritePolicy,
+        policy: @autoclosure () -> TerminalConfig.ClipboardWritePolicy,
         confirm: Bool,
         location: ghostty_clipboard_e = GHOSTTY_CLIPBOARD_STANDARD,
         sourceDescription: String? = nil,
@@ -799,7 +804,7 @@ extension GhosttyRuntime {
         guard confirm else { return true }
         let identity = ClipboardWriteIdentity(text: text, location: location)
 
-        switch policy {
+        switch policy() {
         case .allow:
             return true
         case .deny:
@@ -847,7 +852,10 @@ extension GhosttyRuntime {
                     activeClipboardWritePrompt = nil
                 }
             }
-            return await clipboardWriteConfirmationProvider(text, sourceDescription, parentWindow)
+            let parent = parentWindow ?? AppDialog.primary
+            guard await AppDialog.waitForSheetSlot(on: parent), policy() != .deny else { return false }
+            let approved = await clipboardWriteConfirmationProvider(text, sourceDescription, parent)
+            return approved && policy() != .deny
         }
     }
 
