@@ -260,9 +260,10 @@ enum IDEOpener {
             let selected = ordered.firstIndex { $0.bundleIdentifier == preselectedBundleIdentifier } ?? 0
             guard
                 let index = await AppDialog.choose(
-                    title: String(localized: "Open in IDE"), detail: targetURL.path,
+                    title: String(localized: "Open in IDE", comment: "Title of the picker for the editor that opens the project folder."),
+                    detail: targetURL.path,
                     rows: ordered.map { DialogChoice(name: $0.displayName, detail: $0.applicationURL.path) },
-                    selected: selected, action: String(localized: "Open")
+                    selected: selected, action: String(localized: "Open", comment: "Open the project folder in the selected editor.")
                 ), ordered.indices.contains(index)
             else { return }
             ide = ordered[index]

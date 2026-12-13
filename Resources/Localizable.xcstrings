@@ -3685,7 +3685,7 @@
       "comment" : "Explanation that a saved browser permission covers only the exact website origin and where to revoke it"
     },
     "Open" : {
-      "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the selected project transcript"
+      "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the project folder in the selected editor.\nOpen the selected project transcript"
     },
     "Open Agent Transcript" : {
       "comment" : "Workspace menu item that opens the active pane's agent session as a document"
@@ -3748,7 +3748,7 @@
 
     },
     "Open in IDE" : {
-      "comment" : "Workspace settings title."
+      "comment" : "Title of the picker for the editor that opens the project folder.\nWorkspace settings title."
     },
     "Open in IDE…" : {
 

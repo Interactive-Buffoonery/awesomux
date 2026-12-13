@@ -11,6 +11,14 @@ enum AppDialog {
         NSApp?.awesoMuxPrimaryContentWindow
     }
 
+    /// Keep pending requests tied to their workspace while the window is hidden.
+    static var sheetOwner: NSWindow? {
+        primary
+            ?? NSApp?.windows.first {
+                $0.isAwesoMuxPrimaryContentWindow && ($0.isMiniaturized || NSApp.isHidden)
+            }
+    }
+
     static func confirmation(_ configuration: AwModalConfiguration) -> AwModal {
         AwModal(title: configuration.title) { finish in
             AwModalView(configuration: configuration) { decision in
@@ -44,6 +52,10 @@ enum AppDialog {
             }
         }
         observers.append(
+            center.addObserver(forName: NSApplication.didUnhideNotification, object: NSApp, queue: .main) { _ in
+                continuation.yield(())
+            })
+        observers.append(
             center.addObserver(forName: NSWindow.willCloseNotification, object: parent, queue: .main) { _ in
                 continuation.finish()
             })
@@ -64,7 +76,7 @@ enum AppDialog {
         title: String, detail: String, rows: [DialogChoice], selected: Int? = nil,
         action: String
     ) async -> Int? {
-        guard let parent = primary else { return nil }
+        guard let parent = sheetOwner, await waitForSheetSlot(on: parent) else { return nil }
         var result: Int?
         let panel = AwModal(title: title) { finish in
             DialogPicker(
@@ -213,10 +225,11 @@ private struct DialogPicker: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { resolve(nil) }.keyboardShortcut(.cancelAction).awButtonStyle(.ghost)
                 if rows.isEmpty {
-                    Button(action) { resolve(0) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                    Button("Cancel") { resolve(nil) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                    Button(action) { resolve(0) }.awButtonStyle(.ghost)
                 } else {
+                    Button("Cancel") { resolve(nil) }.keyboardShortcut(.cancelAction).awButtonStyle(.ghost)
                     Button(action) { resolve(selection) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
                         .disabled(selection == nil)
                 }

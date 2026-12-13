@@ -332,11 +332,11 @@ final class WorkspaceNotificationBridge {
     }
 
     private func presentAuthorizationExplanation() {
-        guard let parent = AppDialog.primary else {
+        guard let parent = AppDialog.sheetOwner else {
             isAuthorizationRequestInFlight = false
             return
         }
-        guard parent.attachedSheet == nil else {
+        guard parent.isVisible, parent.attachedSheet == nil else {
             isAuthorizationRequestInFlight = false
             explanationRetry = Task { [weak self] in
                 let available = await AppDialog.waitForSheetSlot(on: parent)
@@ -365,9 +365,11 @@ final class WorkspaceNotificationBridge {
             guard let self else { return }
             if response == .OK || !userAuthorizationCompletions.isEmpty {
                 requestAndFinishAuthorization()
-            } else {
+            } else if response == .cancel {
                 deferredUntilUserRequest = true
                 handlePrimeRequestResult(granted: false)
+            } else {
+                isAuthorizationRequestInFlight = false
             }
         }
     }

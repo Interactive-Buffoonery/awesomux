@@ -4644,6 +4644,7 @@ package struct AwesoMuxApp: App {
         guard !isAnySheetPresented, let session = sessionStore.selectedSession,
             let pane = session.layout.pane(id: session.activePaneID)
         else { return }
+        appDelegate.surfacePrimaryWindowIfNotVisible()
         let ticket = UUID()
         pullRequestDocumentTask?.cancel()
         pullRequestDocumentGeneration = ticket
@@ -5760,6 +5761,7 @@ package struct AwesoMuxApp: App {
             return
         }
 
+        appDelegate.surfacePrimaryWindowIfNotVisible()
         IDEOpener.openInIDE(session: session, settings: appSettingsStore)
     }
 
@@ -5789,6 +5791,7 @@ package struct AwesoMuxApp: App {
     private func saveLayoutPresetForSelectedWorkspace() {
         guard !isAnySheetPresented, let selected = sessionStore.selectedSession else { return }
 
+        appDelegate.surfacePrimaryWindowIfNotVisible()
         saveLayoutPreset(for: selected, anchorDirectory: layoutPresetAnchorDirectory(for: selected))
     }
 
@@ -5853,6 +5856,7 @@ package struct AwesoMuxApp: App {
 
     private func applyLayoutPresetViaPicker() {
         guard !isAnySheetPresented, let selected = sessionStore.selectedSession else { return }
+        appDelegate.surfacePrimaryWindowIfNotVisible()
         let anchor = layoutPresetAnchorDirectory(for: selected)
         let sessionID = selected.id
         let names = LayoutPresetStore.listPresetNames(forWorkingDirectory: anchor)
