@@ -229,20 +229,15 @@ struct AgentIntegrationInstaller {
         let priorInstalledURL = priorInstalledPath.map { URL(fileURLWithPath: $0) }
         let priorSnapshots = try priorInstalledURL.map { try snapshots(at: $0) } ?? []
         let destinationSnapshots = try snapshots(at: installedURL)
-        if provider == .openCode {
-            let legacyURL = installedURL.deletingLastPathComponent().deletingLastPathComponent()
-                .appending(path: "awesomux-opencode-status.js")
-            if fileManager.fileExists(atPath: legacyURL.path) {
-                let priorFiles = priorInstalledURL.map { managedFiles(at: $0) } ?? []
-                guard let priorRenderedPath, let index = priorFiles.firstIndex(of: legacyURL) else {
-                    throw AgentIntegrationInstallerError.installedFileModified(legacyURL)
-                }
-                let priorSources = managedFiles(at: URL(fileURLWithPath: priorRenderedPath))
-                guard index < priorSources.count,
-                    let expected = try existingFileData(at: priorSources[index]),
-                    try Data(contentsOf: legacyURL) == expected
-                else { throw AgentIntegrationInstallerError.installedFileModified(legacyURL) }
-            }
+        // A fresh render would erase the evidence needed to distinguish an
+        // app update from a local edit. Check every surviving part first,
+        // including the single-file OpenCode install that became the bridge.
+        let previousFiles = priorInstalledURL.map { managedFiles(at: $0) } ?? []
+        let previousSources = priorRenderedPath.map { managedFiles(at: URL(fileURLWithPath: $0)) } ?? []
+        for snapshot in destinationSnapshots where snapshot.data != nil {
+            guard let index = previousFiles.firstIndex(of: snapshot.url), previousSources.indices.contains(index),
+                let expected = try existingFileData(at: previousSources[index]), expected == snapshot.data
+            else { throw AgentIntegrationInstallerError.installedFileModified(snapshot.url) }
         }
 
         do {
@@ -443,7 +438,14 @@ struct AgentIntegrationInstaller {
 
     private func snapshots(at entry: URL) throws -> [FileSnapshot] {
         try validatePackageDirectory(at: entry)
-        return try managedFiles(at: entry).map { FileSnapshot(data: try existingFileData(at: $0), url: $0) }
+        return try managedFiles(at: entry).map { file in
+            if let attributes = try? fileManager.attributesOfItem(atPath: file.path),
+                attributes[.type] as? FileAttributeType != .typeRegular
+            {
+                throw AgentIntegrationInstallerError.installedFileModified(file)
+            }
+            return FileSnapshot(data: try existingFileData(at: file), url: file)
+        }
     }
 
     private func removeManagedFile(at installedURL: URL, renderedPath: String) throws {
@@ -570,7 +572,7 @@ struct AgentIntegrationInstaller {
     }
 
     func loadManifestState() -> AgentInstallManifestLoadState<AgentIntegrationInstallManifest> {
-        manifestStore.loadState()
+        manifestStore.loadStateReadOnly()
     }
 
     private func saveManifest(_ manifest: AgentIntegrationInstallManifest) throws {
