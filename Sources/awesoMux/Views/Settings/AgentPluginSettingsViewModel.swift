@@ -24,6 +24,7 @@ struct AgentPluginUpdateChecks: ViewModifier {
 
     func body(content: Content) -> some View {
         let integrations = settings.isDiskConfigInvalid ? nil : settings.agentIntegrations.value
+        let fileCheck = FileCheck(integrations: integrations, revision: model.fileUpdateRevision)
         content
             .onChange(of: integrations) { old, new in
                 for provider in AgentPluginProvider.allCases where old?.pluginSetup(for: provider) != new?.pluginSetup(for: provider) {
@@ -35,15 +36,8 @@ struct AgentPluginUpdateChecks: ViewModifier {
                     model.clearCachedState(for: provider)
                 }
             }
-            .task(id: FileCheck(integrations: integrations, revision: model.fileUpdateRevision)) {
-                guard let integrations else {
-                    model.fileUpdates.removeAll()
-                    return
-                }
-                await model.checkFileUpdates(integrations: integrations) {
-                    !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
-                }
-            }
+            .task(id: fileCheck) { await checkFileUpdate(.openCode, integrations: integrations) }
+            .task(id: fileCheck) { await checkFileUpdate(.pi, integrations: integrations) }
             .task(id: integrations) {
                 guard let integrations else { return }
                 await model.checkForUpdates(integrations: integrations) {
@@ -51,6 +45,16 @@ struct AgentPluginUpdateChecks: ViewModifier {
                     !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
                 }
             }
+    }
+
+    private func checkFileUpdate(_ provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig?) async {
+        guard let integrations else {
+            model.fileUpdates.remove(provider)
+            return
+        }
+        await model.checkFileUpdate(provider: provider, integrations: integrations) {
+            !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
+        }
     }
 }
 
@@ -365,30 +369,30 @@ final class AgentPluginSettingsViewModel {
     var fileUpdates: Set<AgentIntegrationInstallProvider> = []
     var fileUpdateRevision = 0
 
-    func checkFileUpdates(integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool) async {
-        for provider in AgentIntegrationInstallProvider.allCases {
-            let setup = provider == .pi ? integrations.pi : integrations.openCode
-            guard setup.enabled else {
-                fileUpdates.remove(provider)
-                continue
-            }
-            let service = AgentIntegrationProbeService()
-            let probe = await service.probe(provider: provider, setup: setup)
-            guard !Task.isCancelled, stillCurrent() else { return }
-            guard probe.updateState == .available, probe.binaryValidation.blockingMessage == nil,
-                probe.configHomeValidation.blockingMessage == nil
-            else {
-                fileUpdates.remove(provider)
-                continue
-            }
-            if integrations.automaticallyUpdatePlugins, await service.updateIfAvailable(provider: provider, setup: setup) {
-                fileUpdates.remove(provider)
-                fileUpdateRevision += 1
-                return
-            }
-            guard !Task.isCancelled, stillCurrent() else { return }
-            fileUpdates.insert(provider)
+    func checkFileUpdate(
+        provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool
+    ) async {
+        let setup = provider == .pi ? integrations.pi : integrations.openCode
+        guard setup.enabled else {
+            fileUpdates.remove(provider)
+            return
         }
+        let service = AgentIntegrationProbeService()
+        let probe = await service.probe(provider: provider, setup: setup)
+        guard !Task.isCancelled, stillCurrent() else { return }
+        guard probe.updateState == .available, probe.binaryValidation.blockingMessage == nil,
+            probe.configHomeValidation.blockingMessage == nil
+        else {
+            fileUpdates.remove(provider)
+            return
+        }
+        if integrations.automaticallyUpdatePlugins, await service.updateIfAvailable(provider: provider, setup: setup) {
+            fileUpdates.remove(provider)
+            fileUpdateRevision += 1
+            return
+        }
+        guard !Task.isCancelled, stillCurrent() else { return }
+        fileUpdates.insert(provider)
     }
 
     var hasAvailableUpdate: Bool {

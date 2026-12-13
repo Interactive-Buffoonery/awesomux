@@ -360,10 +360,15 @@ struct AgentIntegrationInstaller {
         do {
             try validatePackageDirectory(at: entry)
             try validatePackageDirectory(at: rendered)
+            // The configured home can point into a dotfiles checkout. Only
+            // resolve that prefix, keeping the managed directories and files literal.
+            let configHome = try configHomeURL(setup.configHome, defaultURL: provider.globalConfigHome(homeDirectory: homeDirectory))
+            let resolvedEntry = provider.globalExtensionDirectory(configHome: configHome.resolvingSymlinksInPath())
+                .appending(path: provider.renderedFileName)
             var changed = false
             var missing = false
             for ((source, file), baseline) in zip(
-                templateFiles(provider: provider, templateURL: templateURL(provider: provider), entryURL: entry),
+                templateFiles(provider: provider, templateURL: templateURL(provider: provider), entryURL: resolvedEntry),
                 managedFiles(at: rendered)
             ) {
                 guard fileManager.fileExists(atPath: file.path) else {
