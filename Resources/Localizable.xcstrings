@@ -1943,6 +1943,9 @@
     "Couldn’t refresh sessions. End Session was canceled. Try again after the next successful check." : {
       "comment" : "A failed refresh invalidated an open End Session confirmation."
     },
+    "Couldn’t refresh sessions. awesoMux will try again automatically." : {
+      "comment" : "Session Manager could not get a list and has no previous sessions to display."
+    },
     "Couldn’t refresh worktrees. Check Git and try again." : {
       "comment" : "Worktree Manager open error when repository identity validation fails.\nWorktree Manager refresh error when the Git command fails."
     },

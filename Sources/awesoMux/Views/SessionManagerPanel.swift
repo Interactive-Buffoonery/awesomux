@@ -226,7 +226,11 @@ struct SessionManagerPanel: View {
             )
             header
             if model.rows.isEmpty {
-                emptyState
+                if let message = model.refreshFailureMessage {
+                    unavailableState(message)
+                } else {
+                    emptyState
+                }
             } else {
                 TextField("Search sessions", text: $query)
                     .textFieldStyle(.roundedBorder)
@@ -241,9 +245,7 @@ struct SessionManagerPanel: View {
                 } else {
                     list
                 }
-            }
-            if model.inventoryUnavailable && !model.rows.isEmpty {
-                statusLine(refreshFailureMessage)
+                if let message = model.refreshFailureMessage { statusLine(message) }
             }
             if let message = model.pinStatus { statusLine(message) }
             if let message = model.activationStatus { statusLine(message) }
@@ -287,8 +289,8 @@ struct SessionManagerPanel: View {
                         localized: "Couldn’t refresh sessions. End Session was canceled. Try again after the next successful check.",
                         comment: "A failed refresh invalidated an open End Session confirmation."
                     ))
-            } else if !model.rows.isEmpty {
-                model.announce(refreshFailureMessage)
+            } else if let message = model.refreshFailureMessage {
+                model.announce(message)
             }
         }
         .onDisappear { searchAnnouncementWorkItem?.cancel() }
@@ -323,9 +325,11 @@ struct SessionManagerPanel: View {
             Text("Background sessions")
                 .awFont(AwFont.UI.title)
                 .foregroundStyle(Color.aw.text)
-            Text(countSummary)
-                .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+            if !model.inventoryUnavailable {
+                Text(countSummary)
+                    .awFont(AwFont.Mono.meta)
+                    .foregroundStyle(Color.aw.text3)
+            }
         }
         .padding(.horizontal, AwSpacing.panelPadding)
         .padding(.top, 16)
@@ -622,7 +626,23 @@ struct SessionManagerPanel: View {
         }
     }
 
-    // MARK: Empty state
+    // MARK: Empty and unavailable states
+
+    private func unavailableState(_ message: String) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 28))
+                .foregroundStyle(Color.aw.peach)
+                .accessibilityHidden(true)
+            Text(message)
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.text)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
     private var emptyState: some View {
         VStack(spacing: 16) {
@@ -664,13 +684,6 @@ struct SessionManagerPanel: View {
     }
 
     // MARK: Footer
-
-    private var refreshFailureMessage: String {
-        String(
-            localized: "Couldn’t refresh sessions. End Session is paused until the next successful check.",
-            comment: "Session Manager shows the previous list until it can check sessions again."
-        )
-    }
 
     private func statusLine(_ message: String) -> some View {
         Text(message)

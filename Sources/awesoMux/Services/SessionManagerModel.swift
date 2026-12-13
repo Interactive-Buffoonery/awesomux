@@ -184,6 +184,20 @@ final class SessionManagerModel {
 
     var canEndSessions: Bool { !inventoryUnavailable && activatingID == nil }
 
+    var refreshFailureMessage: String? {
+        guard inventoryUnavailable else { return nil }
+        if rows.isEmpty {
+            return String(
+                localized: "Couldn’t refresh sessions. awesoMux will try again automatically.",
+                comment: "Session Manager could not get a list and has no previous sessions to display."
+            )
+        }
+        return String(
+            localized: "Couldn’t refresh sessions. End Session is paused until the next successful check.",
+            comment: "Session Manager shows the previous list until it can check sessions again."
+        )
+    }
+
     /// Refresh ownership, activity, attachment and pin state as part of the
     /// final check. A successful kill command is not proof the shell exited.
     func reap(_ row: DaemonRow) async -> Bool {
