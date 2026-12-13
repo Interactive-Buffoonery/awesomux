@@ -63,11 +63,11 @@ extension ProcessAgentPluginRunner {
             && catalog == (try? Data(contentsOf: renderer.bundledTreeURL(provider: .claudeCode).appending(path: marketplace)))
         guard complete else { return sameCatalog ? missing : .localChanges }
 
-        // Older versions rewrote the marketplace on a status check without
-        // updating Claude's versioned cache. Verify that cache separately
-        // against its original receipt before allowing a reviewed reinstall.
+        // Another profile's update or an older app's status check can
+        // refresh the shared marketplace without changing this profile's
+        // versioned cache. Verify that cache against its own receipt.
         func cacheMatchesReceipt(_ cache: URL) -> Bool {
-            guard let record, record.renderedContentDigest == nil, let expected = record.sourceContentDigest,
+            guard let record, let expected = record.sourceContentDigest,
                 record.pluginRef == ref || record.pluginRef == legacy,
                 AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path)
             else { return false }
@@ -80,7 +80,8 @@ extension ProcessAgentPluginRunner {
             let prefix = "plugins/\(record.pluginName)/"
             func relative(_ path: String) -> String { String(path.dropFirst(prefix.count)) }
             guard hasOnlyManagedFiles(at: cache, paths: cachePaths.map(relative)) else { return false }
-            let digest = AgentPluginSourceFingerprint.digest(paths: cachePaths, renderFormatVersion: "1") { path in
+            let format = record.renderedContentDigest == nil ? "1" : AgentPluginTemplateRenderer.renderFormatVersion
+            let digest = AgentPluginSourceFingerprint.digest(paths: cachePaths, renderFormatVersion: format) { path in
                 let file = relative(path)
                 guard let data = read(cache.appending(path: file)) else { return nil }
                 return file == "hooks/hooks.json" ? renderer.sourceHooks(from: data, helperPath: record.helperPath) : data
