@@ -245,15 +245,19 @@ final class SessionManagerModel {
         else { return failEnd(row.id, changed) }
         // `amx kill` exits 0 even when the kill failed, so judge by what remains.
         _ = await AmxBackend.killSession(row.id)
-        let after = await refreshInventory()
+        _ = await refreshInventory()
         // The daemon unlinks its socket as it handles Kill, but `--force` also
         // deletes a live daemon's socket on any connect error, so wait for the
         // pids too. 1.5 s covers zmx's 500 ms SIGHUP-to-SIGKILL grace.
         for _ in 0..<30 where !Task.isCancelled {
-            let alive = [row.pid, row.daemonPID].contains { $0.map { kill($0, 0) == 0 } ?? false }
+            // EPERM means the pid exists but can't be signalled, so it is not confirmed gone.
+            let alive = [row.pid, row.daemonPID].contains { pid in
+                pid.map { kill($0, 0) == 0 || errno == EPERM } ?? false
+            }
             if AmxBackend.sessionSocketIsMissing(row.id), !alive { return true }
             try? await endConfirmClock.sleep(for: .milliseconds(50))
         }
+        let after = await refreshInventory()
         if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
                 row.id,
