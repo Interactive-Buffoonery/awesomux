@@ -203,7 +203,8 @@ struct AgentIntegrationInstaller {
     func install(
         provider: AgentIntegrationInstallProvider,
         setup: AgentIntegrationSetup,
-        homeDirectory: URL
+        homeDirectory: URL,
+        updateOnly: Bool = false
     ) throws -> AgentIntegrationInstalledTemplate {
         guard setup.enabled else {
             throw AgentIntegrationInstallerError.providerDisabled(provider)
@@ -214,8 +215,15 @@ struct AgentIntegrationInstaller {
         let lock = try acquireInstallStateLock()
         defer { lock.release() }
 
-        try manifestStore.importLegacyIfNeededAssumingLock()
-        var manifest = try loadManifestForMutationRecoveringEmptyUnsupported()
+        var manifest: AgentIntegrationInstallManifest
+        if updateOnly {
+            manifest = try manifestStore.loadCurrentAssumingLock()
+            guard !Task.isCancelled, updateState(provider: provider, setup: setup, homeDirectory: homeDirectory) == .available
+            else { throw AgentIntegrationInstallerError.installStateUnavailable }
+        } else {
+            try manifestStore.importLegacyIfNeededAssumingLock()
+            manifest = try loadManifestForMutationRecoveringEmptyUnsupported()
+        }
         let renderedSnapshots = try snapshots(at: renderedFileURL(provider: provider, setup: setup))
         let renderedInstall: AgentIntegrationRenderedInstall
         let installedURL = try destinationFileURL(
@@ -227,8 +235,8 @@ struct AgentIntegrationInstaller {
         let priorInstalledPath = priorRecord?.installedPath
         let priorRenderedPath = priorRecord?.renderedPath
         let priorInstalledURL = priorInstalledPath.map { URL(fileURLWithPath: $0) }
-        let priorSnapshots = try priorInstalledURL.map { try snapshots(at: $0) } ?? []
         let destinationSnapshots = try snapshots(at: installedURL)
+        let priorSnapshots = priorInstalledURL == installedURL ? [] : try priorInstalledURL.map { try snapshots(at: $0) } ?? []
         // A fresh render would erase the evidence needed to distinguish an
         // app update from a local edit. Check every surviving part first,
         // including the single-file OpenCode install that became the bridge.
@@ -238,6 +246,12 @@ struct AgentIntegrationInstaller {
             guard let index = previousFiles.firstIndex(of: snapshot.url), previousSources.indices.contains(index),
                 let expected = try existingFileData(at: previousSources[index]), expected == snapshot.data
             else { throw AgentIntegrationInstallerError.installedFileModified(snapshot.url) }
+        }
+
+        if updateOnly {
+            guard !Task.isCancelled, destinationSnapshots.allSatisfy({ $0.data != nil }),
+                updateState(provider: provider, setup: setup, homeDirectory: homeDirectory) == .available
+            else { throw AgentIntegrationInstallerError.installStateUnavailable }
         }
 
         do {
@@ -275,7 +289,7 @@ struct AgentIntegrationInstaller {
             manifest.upsert(record)
             try saveManifest(manifest)
         } catch let operationError {
-            let rollback = destinationSnapshots + (priorInstalledURL != installedURL ? priorSnapshots : []) + renderedSnapshots
+            let rollback = destinationSnapshots + priorSnapshots + renderedSnapshots
             try throwAfterRollingBack(rollback, operationError: operationError)
         }
 
@@ -320,71 +334,63 @@ struct AgentIntegrationInstaller {
     /// Cap for status-time install/template reads (availability guard).
     static let maximumTemplateCompareByteCount = 512 * 1024
 
-    /// Whether the installed extension body differs from the current bundled
-    /// template. Used by Settings status so an app update that ships new
-    /// OpenCode/Pi status code can offer Repair instead of looking current.
-    /// Unreadable / oversize paths return `false` so a transient FS error does
-    /// not flip a healthy install into "Update available".
-    ///
-    /// Results are cached by path + mtime + size so Settings body re-renders
-    /// (path field typing) do not re-read the same files every frame.
-    func installedContentDiffersFromTemplate(
-        installedPath: String,
-        templateURL: URL
-    ) -> Bool {
-        if templateURL.lastPathComponent == "awesomux-opencode-status.js.template" {
-            let entry = URL(fileURLWithPath: installedPath)
-            guard isOpenCodePackageEntry(entry) else { return true }
-            for (part, source) in zip(
-                managedFiles(at: entry).dropFirst(), ["awesomux-opencode-tui.js.template", "awesomux-opencode-legacy.js.template"])
-            {
-                guard fileManager.fileExists(atPath: part.path) else { return true }
-                let partTemplate = templateURL.deletingLastPathComponent().appending(path: source)
-                if installedContentDiffersFromTemplate(installedPath: part.path, templateURL: partTemplate) { return true }
-            }
-        }
-        let cacheKey = "\(installedPath)\u{1F}\(templateURL.path)"
-        let installedAttrs = try? fileManager.attributesOfItem(atPath: installedPath)
-        let templateAttrs = try? fileManager.attributesOfItem(atPath: templateURL.path)
-        let installedMTime = (installedAttrs?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? -1
-        let templateMTime = (templateAttrs?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? -1
-        let installedSize = (installedAttrs?[.size] as? NSNumber)?.intValue ?? -1
-        let templateSize = (templateAttrs?[.size] as? NSNumber)?.intValue ?? -1
-        let signature = "\(installedMTime)|\(installedSize)|\(templateMTime)|\(templateSize)"
-
-        Self.compareCacheLock.lock()
-        if let cached = Self.compareCache[cacheKey], cached.signature == signature {
-            let differs = cached.differs
-            Self.compareCacheLock.unlock()
-            return differs
-        }
-        Self.compareCacheLock.unlock()
-
-        guard fileManager.fileExists(atPath: installedPath),
-            fileManager.fileExists(atPath: templateURL.path),
-            installedSize >= 0,
-            templateSize >= 0,
-            installedSize <= Self.maximumTemplateCompareByteCount,
-            templateSize <= Self.maximumTemplateCompareByteCount,
-            let installedData = try? Data(contentsOf: URL(fileURLWithPath: installedPath)),
-            let templateData = try? Data(contentsOf: templateURL)
-        else {
-            return false
-        }
-        let differs = installedData != templateData
-
-        Self.compareCacheLock.lock()
-        Self.compareCache[cacheKey] = (signature: signature, differs: differs)
-        Self.compareCacheLock.unlock()
-        return differs
+    enum UpdateState: Equatable, Sendable {
+        case current, available, repair, modified
     }
 
-    private static let compareCacheLock = NSLock()
-    nonisolated(unsafe) private static var compareCache: [String: (signature: String, differs: Bool)] = [:]
+    /// Only a complete install at this setup's original destination qualifies.
+    /// Recheck under the install lock before replacing any file.
+    func updateState(
+        provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup, homeDirectory: URL
+    ) -> UpdateState {
+        guard setup.enabled, (setup.additionalConfigHomes ?? []).isEmpty,
+            case .loaded(let manifest) = loadManifestState(),
+            manifest.version == AgentIntegrationInstallManifest.currentVersion,
+            manifest.records.count(where: { $0.provider == provider }) == 1,
+            let record = manifest.records.first(where: { $0.provider == provider }),
+            record.binaryPath == normalizedOptional(setup.binaryPath),
+            record.configHome == normalizedOptional(setup.configHome),
+            let entry = try? destinationFileURL(provider: provider, homeDirectory: homeDirectory, configuredConfigHome: setup.configHome),
+            record.installedPath == entry.path
+        else { return .repair }
+        let rendered = renderedFileURL(provider: provider, setup: setup)
+        guard record.renderedPath == rendered.path,
+            (try? fileManager.attributesOfItem(atPath: manifestURL.path)[.type]) as? FileAttributeType == .typeRegular
+        else { return .repair }
+        do {
+            try validatePackageDirectory(at: entry)
+            try validatePackageDirectory(at: rendered)
+            var changed = false
+            var missing = false
+            for ((source, file), baseline) in zip(
+                templateFiles(provider: provider, templateURL: templateURL(provider: provider), entryURL: entry),
+                managedFiles(at: rendered)
+            ) {
+                guard fileManager.fileExists(atPath: file.path) else {
+                    missing = true
+                    continue
+                }
+                guard let installed = checkedContents(file), let original = checkedContents(baseline), installed == original,
+                    let bundled = checkedContents(source)
+                else { return .modified }
+                if installed != bundled { changed = true }
+            }
+            if missing { return .repair }
+            return changed ? .available : .current
+        } catch {
+            return .modified
+        }
+    }
 
-    /// Removes an awesoMux-managed installed file, refusing if the on-disk
-    /// contents no longer match the rendered template (or the rendered copy is
-    /// gone). A missing installed file is treated as already removed.
+    private func checkedContents(_ file: URL) -> Data? {
+        guard let attributes = try? fileManager.attributesOfItem(atPath: file.path),
+            attributes[.type] as? FileAttributeType == .typeRegular,
+            let size = attributes[.size] as? NSNumber, size.intValue <= Self.maximumTemplateCompareByteCount,
+            file.resolvingSymlinksInPath().path == file.standardizedFileURL.path
+        else { return nil }
+        return try? Data(contentsOf: file)
+    }
+
     private func isOpenCodePackageEntry(_ url: URL) -> Bool {
         url.lastPathComponent == "index.js" && url.deletingLastPathComponent().lastPathComponent == "awesomux-opencode-status"
     }

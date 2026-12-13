@@ -40,7 +40,7 @@ struct AgentsSettingsPane: View {
                     label: String(localized: "Automatically update status plugins", comment: "Agents settings label"),
                     hint: String(
                         localized:
-                            "Updates a verified Claude Code plugin when you use one config folder. Review other updates in the sidebar.",
+                            "Updates verified Claude Code, OpenCode and Pi plugins with one config folder. Review other updates in the sidebar.",
                         comment: "Automatic status plugin updates are optional and never bypass provider approval"),
                     isFirst: true,
                     forwardsAccessibilityToControl: true
@@ -153,6 +153,9 @@ struct AgentsSettingsPane: View {
             // Forced: an unchanged setup says nothing about unchanged files, so
             // the appear probe must re-stat (also the recovery trigger for a
             // previously timed-out check).
+            cardModel.refreshAll(setupsByProvider: draftSetupsByProvider, forcing: true)
+        }
+        .onChange(of: pluginViewModel.fileUpdateRevision) {
             cardModel.refreshAll(setupsByProvider: draftSetupsByProvider, forcing: true)
         }
         .onChange(of: controlActiveState) { _, newState in
@@ -512,11 +515,13 @@ struct AgentsSettingsPane: View {
     }
 
     private func install(_ provider: AgentIntegrationInstallProvider) {
+        let updateOnly = cardModel.state(for: provider, setup: draftSetup(for: provider)).status == .updateAvailable
         commitSetup(provider)
         do {
             let result = try integrationViewModel.install(
                 provider: provider,
-                setup: draftSetup(for: provider)
+                setup: draftSetup(for: provider),
+                updateOnly: updateOnly
             )
             actionResults[provider] = result
             actionErrors[provider] = nil
@@ -524,6 +529,7 @@ struct AgentsSettingsPane: View {
             actionResults[provider] = nil
             actionErrors[provider] = integrationViewModel.errorMessage(for: error)
         }
+        pluginViewModel.fileUpdateRevision += 1
         cardModel.refreshAfterMutation(provider: provider, setup: draftSetup(for: provider))
     }
 
@@ -537,6 +543,7 @@ struct AgentsSettingsPane: View {
             actionResults[provider] = nil
             actionErrors[provider] = integrationViewModel.errorMessage(for: error)
         }
+        pluginViewModel.fileUpdateRevision += 1
         cardModel.refreshAfterMutation(provider: provider, setup: draftSetup(for: provider))
     }
 }
@@ -626,7 +633,7 @@ private struct AgentIntegrationSettingsCard: View {
             return true
         }
         switch state.status {
-        case .updateAvailable, .installStateRepairRequired, .timedOut, .blocked: return true
+        case .needsRepair, .updateAvailable, .installStateRepairRequired, .timedOut, .blocked: return true
         default: return false
         }
     }
@@ -874,7 +881,7 @@ extension AgentIntegrationSettingsStatus {
             Color.aw.sky
         case .installed:
             Color.aw.green
-        case .updateAvailable, .installStateRepairRequired, .timedOut:
+        case .needsRepair, .updateAvailable, .installStateRepairRequired, .timedOut:
             Color.aw.peach
         case .blocked:
             Color.aw.red

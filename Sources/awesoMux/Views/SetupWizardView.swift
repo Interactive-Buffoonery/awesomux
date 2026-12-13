@@ -789,7 +789,7 @@ private struct SetupWizardAgentRow: View {
 
     private static func needsAttention(_ status: AgentIntegrationSettingsStatus) -> Bool {
         switch status {
-        case .updateAvailable, .installStateRepairRequired, .timedOut, .blocked: true
+        case .needsRepair, .updateAvailable, .installStateRepairRequired, .timedOut, .blocked: true
         default: false
         }
     }

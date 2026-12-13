@@ -17,6 +17,11 @@ struct AgentPluginUpdateChecks: ViewModifier {
     @Environment(AppSettingsStore.self) private var settings
     @Environment(AgentPluginSettingsViewModel.self) private var model
 
+    private struct FileCheck: Equatable {
+        var integrations: AgentIntegrationsConfig?
+        var revision: Int
+    }
+
     func body(content: Content) -> some View {
         let integrations = settings.isDiskConfigInvalid ? nil : settings.agentIntegrations.value
         content
@@ -28,6 +33,15 @@ struct AgentPluginUpdateChecks: ViewModifier {
                         continue
                     }
                     model.clearCachedState(for: provider)
+                }
+            }
+            .task(id: FileCheck(integrations: integrations, revision: model.fileUpdateRevision)) {
+                guard let integrations else {
+                    model.fileUpdates.removeAll()
+                    return
+                }
+                await model.checkFileUpdates(integrations: integrations) {
+                    !settings.isDiskConfigInvalid && settings.agentIntegrations.value == integrations
                 }
             }
             .task(id: integrations) {
@@ -348,8 +362,37 @@ final class AgentPluginSettingsViewModel {
         runner.confirmation(for: action, provider: target.provider, setup: self.setup(for: target, from: setup))
     }
 
+    var fileUpdates: Set<AgentIntegrationInstallProvider> = []
+    var fileUpdateRevision = 0
+
+    func checkFileUpdates(integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool) async {
+        for provider in AgentIntegrationInstallProvider.allCases {
+            let setup = provider == .pi ? integrations.pi : integrations.openCode
+            guard setup.enabled else {
+                fileUpdates.remove(provider)
+                continue
+            }
+            let service = AgentIntegrationProbeService()
+            let probe = await service.probe(provider: provider, setup: setup)
+            guard !Task.isCancelled, stillCurrent() else { return }
+            guard probe.updateState == .available, probe.binaryValidation.blockingMessage == nil,
+                probe.configHomeValidation.blockingMessage == nil
+            else {
+                fileUpdates.remove(provider)
+                continue
+            }
+            if integrations.automaticallyUpdatePlugins, await service.updateIfAvailable(provider: provider, setup: setup) {
+                fileUpdates.remove(provider)
+                fileUpdateRevision += 1
+                return
+            }
+            guard !Task.isCancelled, stillCurrent() else { return }
+            fileUpdates.insert(provider)
+        }
+    }
+
     var hasAvailableUpdate: Bool {
-        reports.values.contains { $0.status.hasUpdate }
+        !fileUpdates.isEmpty || reports.values.contains { $0.status.hasUpdate }
     }
 
     /// Limit background work to enabled providers with an install record.

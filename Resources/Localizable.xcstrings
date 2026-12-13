@@ -1017,6 +1017,9 @@
     "Back to document" : {
       "comment" : "Accessible label for returning from the Markdown file browser to its document"
     },
+    "Back up local changes and move the modified plugin files before reinstalling." : {
+      "comment" : "Agent integration status guidance"
+    },
     "Background sessions" : {
       "comment" : "Terminal settings title."
     },
@@ -1255,6 +1258,9 @@
     },
     "Check the agents' Config home in Settings, or try Refresh after a session records a conversation." : {
       "comment" : "Empty project transcript browser explanation"
+    },
+    "Check the install location and repair the plugin to use the current setup." : {
+      "comment" : "Agent integration status guidance"
     },
     "Check your internet connection and try again." : {
       "comment" : "Remote helper release download failure recovery"
@@ -6272,7 +6278,7 @@
 
     },
     "Update" : {
-      "comment" : "Confirm updating this status plugin\nUpdate the verified status plugin"
+      "comment" : "Confirm updating this status plugin\nUpdate an installed status plugin\nUpdate the verified status plugin"
     },
     "Update Available" : {
       "comment" : "Sidebar update reminder title"
@@ -6313,11 +6319,11 @@
     "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
       "comment" : "Claude status plugin updated in place"
     },
-    "Updates a verified Claude Code plugin when you use one config folder. Review other updates in the sidebar." : {
-      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
-    },
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
+    },
+    "Updates verified Claude Code, OpenCode and Pi plugins with one config folder. Review other updates in the sidebar." : {
+      "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
     },
     "Update…" : {
       "comment" : "Menu action to start an available app update\nReview a status plugin update"

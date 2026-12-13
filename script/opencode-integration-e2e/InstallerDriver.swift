@@ -14,7 +14,7 @@ enum AppRuntimeProfile {
 struct InstallerDriver {
     static func main() throws {
         let manager = FileManager.default
-        let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath()
         let resources = root.appending(path: "Resources")
         try manager.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[2]), to: resources)
         let support = root.appending(path: "support")
@@ -30,25 +30,33 @@ struct InstallerDriver {
         try require(manager.fileExists(atPath: client.path), "client part installed")
         let bridge = entry.deletingLastPathComponent().deletingLastPathComponent().appending(path: "awesomux-opencode-status.js")
         try require(manager.fileExists(atPath: bridge.path), "V1 discovery bridge installed")
+        func state() -> AgentIntegrationInstaller.UpdateState {
+            installer.updateState(provider: .openCode, setup: setup, homeDirectory: home)
+        }
         let originalBridge = try Data(contentsOf: bridge)
         try Data("// modified V1 bridge".utf8).write(to: bridge)
         try require(
-            installer.installedContentDiffersFromTemplate(installedPath: entry.path, templateURL: template), "modified bridge status")
+            state() == .modified, "modified bridge status")
         try expectModified { _ = try installer.install(provider: .openCode, setup: setup, homeDirectory: home) }
         try expectModified { _ = try installer.uninstall(provider: .openCode) }
         try require(manager.fileExists(atPath: entry.path), "modified bridge preserves package")
         try originalBridge.write(to: bridge)
         try manager.removeItem(at: bridge)
         try require(
-            installer.installedContentDiffersFromTemplate(installedPath: entry.path, templateURL: template), "missing bridge status")
+            state() == .repair, "missing bridge status")
         _ = try installer.install(provider: .openCode, setup: setup, homeDirectory: home)
         try require(try Data(contentsOf: bridge) == originalBridge, "repair restores bridge")
         try require(
-            !installer.installedContentDiffersFromTemplate(installedPath: entry.path, templateURL: template), "current package status")
+            state() == .current, "current package status")
+        let nextServer = Data("// new OpenCode status plugin".utf8)
+        try nextServer.write(to: template)
+        try require(state() == .available, "new bundled server offers update")
+        _ = try installer.install(provider: .openCode, setup: setup, homeDirectory: home, updateOnly: true)
+        try require(try Data(contentsOf: entry) == nextServer && state() == .current, "update clears the notice")
         let originalClient = try Data(contentsOf: client)
         try Data("// modified client".utf8).write(to: client)
         try require(
-            installer.installedContentDiffersFromTemplate(installedPath: entry.path, templateURL: template), "modified client status")
+            state() == .modified, "modified client status")
         try expectModified { _ = try installer.install(provider: .openCode, setup: setup, homeDirectory: home) }
         try expectModified { _ = try installer.uninstall(provider: .openCode) }
         try require(manager.fileExists(atPath: entry.path), "modified client preserves server")
@@ -60,7 +68,7 @@ struct InstallerDriver {
         try manager.removeItem(at: extra)
         try manager.removeItem(at: client)
         try require(
-            installer.installedContentDiffersFromTemplate(installedPath: entry.path, templateURL: template), "missing client status")
+            state() == .repair, "missing client status")
         _ = try installer.install(provider: .openCode, setup: setup, homeDirectory: home)
         try require(try Data(contentsOf: client) == originalClient, "repair restores client")
 
@@ -99,7 +107,7 @@ struct InstallerDriver {
             templatePath: template.path, renderedPath: legacyRendered.path, installedPath: legacy.path)
         try JSONEncoder().encode(AgentIntegrationInstallManifest(version: 1, records: [record])).write(to: installer.manifestURL)
         try require(
-            installer.installedContentDiffersFromTemplate(installedPath: legacy.path, templateURL: template), "legacy install offers repair"
+            state() == .repair, "legacy install offers repair"
         )
         try Data("// user-edited legacy".utf8).write(to: legacy)
         try expectModified { _ = try installer.install(provider: .openCode, setup: setup, homeDirectory: home) }
@@ -115,9 +123,18 @@ struct InstallerDriver {
         let pi = try installer.install(provider: .pi, setup: setup, homeDirectory: home)
         try require(pi.installedURL.lastPathComponent == "awesomux-pi-status.ts", "Pi remains single file")
         let originalPi = try Data(contentsOf: pi.installedURL)
+        try Data("// new Pi plugin".utf8).write(to: installer.templateURL(provider: .pi))
+        try require(installer.updateState(provider: .pi, setup: setup, homeDirectory: home) == .available, "Pi update available")
         try Data("// local edit".utf8).write(to: pi.installedURL)
+        do {
+            _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home, updateOnly: true)
+            throw CheckFailure.failed("Pi edit during update was overwritten")
+        } catch AgentIntegrationInstallerError.installStateUnavailable {}
+        try require(try Data(contentsOf: pi.installedURL) == Data("// local edit".utf8), "Pi edit preserved")
         try expectModified { _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home) }
         try originalPi.write(to: pi.installedURL)
+        _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home, updateOnly: true)
+        try require(try Data(contentsOf: pi.installedURL) == Data("// new Pi plugin".utf8), "Pi update installed")
         _ = try installer.uninstall(provider: .pi)
         try require(try installer.loadManifest().records.isEmpty, "manifest empty after removal")
         print(
