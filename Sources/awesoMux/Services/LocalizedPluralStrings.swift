@@ -8,7 +8,7 @@ enum LocalizedPluralStrings {
     private static let keyboardCheatsheetMatchingShortcutsKey = "keyboard.cheatsheet.matchingShortcuts"
     private static let closeGroupRiskyWorkspacesKey = "alert.closeGroup.riskyWorkspaces"
     private static let closeGroupWorkspacesClosedKey = "accessibility.closeGroup.workspacesClosed"
-    private static let clearWorkspaceSessionsStillRunningKey = "notice.clearWorkspace.sessionsStillRunning"
+    private static let clearWorkspaceSessionsMayBeRunningKey = "notice.clearWorkspace.sessionsMayBeRunning"
     private static let quitOverflowSuffixKey = "alert.quit.overflowSuffix"
     private static let quitSessionsAtRiskKey = "alert.quit.sessionsAtRisk"
     private static let footerAgentsInStateKey = "accessibility.footer.agentsInState"
@@ -143,16 +143,16 @@ enum LocalizedPluralStrings {
         )
     }
 
-    static func clearWorkspaceSessionsStillRunning(
+    static func clearWorkspaceSessionsMayBeRunning(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
         localizedPlural(
-            key: clearWorkspaceSessionsStillRunningKey,
+            key: clearWorkspaceSessionsMayBeRunningKey,
             count: count,
             bundle: bundle,
             comment:
-                "Notice and VoiceOver announcement after Clear Workspace could not end some of its sessions; argument is the count still running."
+                "Notice and VoiceOver announcement after Clear Workspace could not confirm some of its sessions ended; argument is that count."
         )
     }
 

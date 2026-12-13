@@ -1708,8 +1708,10 @@ enum AmxBackend {
     /// Fire-and-forget fan-out kill for daemon ids an explicit destroy just
     /// made unreachable. Kills are independent (one hung `amx kill` must not
     /// serialize the rest). Launch GC reaps only remote carriers unless the
-    /// opt-in idle cap is on, so a failed ordinary kill keeps running until
-    /// someone ends it; `onFailure` receives those ids on the main actor.
+    /// opt-in idle cap is on, so a surviving ordinary session keeps running
+    /// until someone ends it. `amx kill` exits 0 even when a kill fails, so
+    /// `onFailure` gets, on the main actor, the ids whose socket is still
+    /// present afterward: those may still be running.
     static func killSessionsDetached(
         _ ids: [TerminalSessionID],
         context: StaticString,
@@ -1719,14 +1721,18 @@ enum AmxBackend {
         Task.detached(priority: .utility) {
             let failed = await withTaskGroup(of: TerminalSessionID?.self) { group in
                 for id in ids {
-                    group.addTask { await killSession(id) ? nil : id }
+                    group.addTask {
+                        _ = await killSession(id)
+                        return sessionSocketIsMissing(id) ? nil : id
+                    }
                 }
                 return await group.reduce(into: [TerminalSessionID]()) { if let id = $1 { $0.append(id) } }
             }
             for id in failed {
-                killLog.info("\(context, privacy: .public) kill failed sessionID=\(id.rawValue, privacy: .public)")
+                killLog.info("\(context, privacy: .public) kill unconfirmed sessionID=\(id.rawValue, privacy: .public)")
             }
-            if let onFailure, !failed.isEmpty { await onFailure(failed) }
+            // Without the bundled amx no kill ran, so there is nothing to report.
+            if let onFailure, !failed.isEmpty, bundledExecutableURL() != nil { await onFailure(failed) }
         }
     }
 

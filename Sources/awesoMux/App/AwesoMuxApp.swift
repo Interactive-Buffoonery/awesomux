@@ -1997,7 +1997,7 @@ package struct AwesoMuxApp: App {
     /// so a `clients == 0` guard would routinely skip live kills.
     private func killClearedDaemons(_ daemonIDs: [TerminalSessionID], title: String) {
         AmxBackend.killSessionsDetached(daemonIDs, context: "clear-workspace") { failed in
-            let message = LocalizedPluralStrings.clearWorkspaceSessionsStillRunning(count: failed.count)
+            let message = LocalizedPluralStrings.clearWorkspaceSessionsMayBeRunning(count: failed.count)
             let toastID = UUID()
             quickRunToast = QuickRunToast(
                 id: toastID,
