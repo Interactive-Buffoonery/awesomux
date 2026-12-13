@@ -199,7 +199,12 @@ final class AgentPluginSettingsViewModel {
     /// Clears cached probe/action state so the card does not show a stale status
     /// after an external config change.
     func clearCachedState(for provider: AgentPluginProvider, keeping active: Set<AgentPluginTarget> = []) {
-        if active.isEmpty { revisions[provider, default: 0] &+= 1 }
+        if active.isEmpty {
+            revisions[provider, default: 0] &+= 1
+            // Queued folders haven't captured a revision yet. Stop the
+            // whole sweep, but let an active install finish.
+            if !mutating.contains(provider) { settingsTasks[provider]?.task.cancel() }
+        }
         func keep(_ target: AgentPluginTarget) -> Bool {
             target.provider != provider || active.contains(target)
         }
@@ -399,6 +404,7 @@ final class AgentPluginSettingsViewModel {
 
     /// Read-only probe; safe to run automatically on enable (consent boundary).
     func refreshStatus(target: AgentPluginTarget, setup: AgentIntegrationSetup, background: Bool = false) async {
+        guard !Task.isCancelled else { return }
         let provider = target.provider
         let setup = self.setup(for: target, from: setup)
         guard setup.enabled else {
