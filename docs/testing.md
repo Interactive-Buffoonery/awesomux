@@ -88,3 +88,6 @@ Use `./script/local-api-e2e/watch.sh` to exercise the bundled helper, the
 app's Local API service, a native Ghostty surface and the pinned zmx daemon
 together. The script uses a fresh home, API profile and daemon directory.
 Its output identifies the directory containing the captured JSON lines.
+
+Run `script/verified-kill-e2e/run.py` after `script/build_amx.sh` to check
+that End Session never kills a daemon that replaced the one it approved.
