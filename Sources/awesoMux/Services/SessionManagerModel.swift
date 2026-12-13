@@ -230,7 +230,9 @@ final class SessionManagerModel {
     func reap(_ row: DaemonRow) async -> Bool {
         endStatus = nil
         endStatusID = nil
-        endStatusPIDs = [row.pid, row.daemonPID]
+        endStatusPIDs = []
+        // Local, so a second End started during this one's wait can't swap them.
+        let pids = [row.pid, row.daemonPID]
         let changed = String(
             localized: "Couldn’t end the session because it changed after you confirmed. Check it and try again.",
             comment: "Session Manager error when End Session was refused because the session changed after confirmation."
@@ -256,7 +258,8 @@ final class SessionManagerModel {
         // `amx kill` exits 0 even when the kill failed, so judge by what remains.
         _ = await AmxBackend.killSession(row.id)
         _ = await refreshInventory()
-        if await AmxBackend.confirmSessionEnded(row.id, pids: endStatusPIDs, clock: endConfirmClock) { return true }
+        if await AmxBackend.confirmSessionEnded(row.id, pids: pids, clock: endConfirmClock) { return true }
+        endStatusPIDs = pids
         let after = await refreshInventory()
         if after?.contains(where: { $0.id == row.id && $0.pid == row.pid }) == true {
             return failEnd(
