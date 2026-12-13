@@ -2516,7 +2516,10 @@ package struct AwesoMuxApp: App {
         }
 
         if action == .restartShell, let owner = AppDialog.primary {
-            guard owner.attachedSheet == nil else { return .suppressed }
+            guard owner.attachedSheet == nil else {
+                signalPaletteTargetUnavailable()
+                return .suppressed
+            }
             let panel = AppDialog.confirmation(
                 AwModalConfiguration(
                     title: title, body: body, confirmTitle: action.destructiveButtonTitle,
