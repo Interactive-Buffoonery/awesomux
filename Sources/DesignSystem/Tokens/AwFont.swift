@@ -227,13 +227,6 @@ private struct AwUIFontResolverKey: EnvironmentKey {
     static let defaultValue = AwUIFontResolver()
 }
 
-/// Main-actor mailbox for SwiftUI trees hosted outside the configured app
-/// hierarchy, such as `AwModal`'s standalone `NSHostingController`.
-@MainActor
-public enum AwUIFontRuntime {
-    public static var current = AwUIFontResolver()
-}
-
 public extension EnvironmentValues {
     /// The resolved UI font family. Read by the `awFont` modifier so its body
     /// re-evaluates when the family changes. Defaults to the system font so

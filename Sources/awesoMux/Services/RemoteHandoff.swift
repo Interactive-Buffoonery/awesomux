@@ -2,6 +2,7 @@ import AppKit
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import Darwin
+import DesignSystem
 import Foundation
 import ImageIO
 import UnicodeHygiene
@@ -326,14 +327,7 @@ enum RemoteHandoff {
             )
             return
         }
-        let alert = NSAlert()
-        alert.messageText = String(localized: "A file transfer is already in progress", comment: "Remote handoff busy indication")
-        alert.addButton(withTitle: String(localized: "OK", comment: "Dismiss remote handoff busy indication"))
-        if let window {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
+        AppDialog.notice(String(localized: "A file transfer is already in progress"), in: window)
     }
 
     @MainActor
@@ -344,95 +338,40 @@ enum RemoteHandoff {
         window: NSWindow?
     ) async -> Bool {
         guard let window else { return false }
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Transfer file to \(remote.sshDestination)?",
-            comment: "Remote clipboard handoff confirmation title. Argument is the declared SSH destination."
-        )
-        alert.informativeText = String(
-            localized: "Transfer \(displayName) to \(proposedDirectory)",
-            comment: "Remote clipboard handoff confirmation body. Arguments are a safe display filename and proposed remote directory."
-        )
-        alert.addButton(withTitle: String(localized: "Transfer", comment: "Approve remote clipboard handoff button"))
-        alert.addButton(withTitle: String(localized: "Cancel", comment: "Cancel remote clipboard handoff button"))
-        alert.buttons[0].setAccessibilityLabel(
-            String(
-                localized: "Transfer file to declared SSH destination", comment: "VoiceOver label for approving remote clipboard handoff")
-        )
-        let cancellation = HandoffSheetCancellation(alert: alert, window: window)
-        let response = await withTaskCancellationHandler {
-            guard cancellation.shouldPresent else { return NSApplication.ModalResponse.abort }
-            return await withCheckedContinuation { continuation in
-                alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
-            }
-        } onCancel: {
-            cancellation.cancel()
-        }
-        return response == .alertFirstButtonReturn
+        let configuration = AwModalConfiguration(
+            title: String(localized: "Transfer file to \(remote.sshDestination)?"),
+            body: String(localized: "Transfer \(displayName) to \(proposedDirectory)"),
+            confirmTitle: String(localized: "Transfer"), cancelTitle: String(localized: "Cancel"),
+            confirmAccessibilityLabel: String(localized: "Transfer file to declared SSH destination"),
+            keyboardHint: String(localized: "Press ⌘Return to transfer. Return or Esc cancels."), isConfirmDestructive: false)
+        return await AppDialog.confirm(configuration, on: window) == .OK
     }
 
     @MainActor
     private static func presentFailure(_ failure: Failure, window: NSWindow?) {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
+        let title: String
+        var detail = ""
         switch failure {
         case .unsupportedHelper:
-            alert.messageText = String(localized: "Remote file transfer is unsupported", comment: "Remote handoff unsupported error title")
-            alert.informativeText = String(
+            title = String(localized: "Remote file transfer is unsupported", comment: "Remote handoff unsupported error title")
+            detail = String(
                 localized: "The declared destination does not have a compatible awesoMux helper.",
                 comment: "Remote handoff unsupported error body")
         case .sourceUnavailable:
-            alert.messageText = String(localized: "The source is unavailable or changed", comment: "Remote handoff source error title")
+            title = String(localized: "The source is unavailable or changed", comment: "Remote handoff source error title")
         case .unsafeResponse:
-            alert.messageText = String(
+            title = String(
                 localized: "The remote helper returned an unsafe response", comment: "Remote handoff unsafe response error title")
         case .destinationChanged:
-            alert.messageText = String(localized: "The destination changed or closed", comment: "Remote handoff destination error title")
+            title = String(localized: "The destination changed or closed", comment: "Remote handoff destination error title")
         case .transferFailed:
-            alert.messageText = String(localized: "Remote file transfer failed", comment: "Remote handoff transfer error title")
+            title = String(localized: "Remote file transfer failed", comment: "Remote handoff transfer error title")
         }
-        alert.addButton(withTitle: String(localized: "OK", comment: "Dismiss remote handoff error button"))
-        if let window {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
+        AppDialog.notice(title, detail, in: window)
     }
 
     private static func shellQuote(_ value: String) -> String {
         value.isEmpty ? "''" : "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-}
-
-final class HandoffSheetCancellation: @unchecked Sendable {
-    private weak var alert: NSAlert?
-    private weak var window: NSWindow?
-    private let lock = NSLock()
-    private var cancellationRequested = false
-
-    init(alert: NSAlert, window: NSWindow) {
-        self.alert = alert
-        self.window = window
-    }
-
-    var shouldPresent: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return !cancellationRequested
-    }
-
-    func cancel() {
-        lock.lock()
-        cancellationRequested = true
-        lock.unlock()
-        Task { @MainActor [weak self] in
-            guard let self,
-                let alert,
-                let window,
-                window.attachedSheet === alert.window
-            else { return }
-            window.endSheet(alert.window, returnCode: .abort)
-        }
     }
 }
 

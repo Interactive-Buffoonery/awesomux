@@ -75,18 +75,15 @@ struct AgentSetupsSettingsSection: View {
                 if store.save(draft) { editing = nil }
             }
         }
-        .confirmationDialog(
-            String(localized: "Remove agent setup?"),
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible,
-            presenting: removing
-        ) { setup in
-            Button(String(format: String(localized: "Remove %@", comment: "Remove named setup"), setup.name), role: .destructive) {
+        .sheet(item: $removing) { setup in
+            DecisionSheet(
+                title: String(localized: "Remove “\(setup.name)”?"),
+                detail: String(localized: "This removes the launch choice. Shared status hooks are unchanged."),
+                action: String(localized: "Remove"), cancel: { removing = nil }
+            ) {
                 store.remove(id: setup.id)
                 removing = nil
             }
-        } message: { _ in
-            Text(String(localized: "This removes the launch choice. Shared status hooks are unchanged."))
         }
     }
 }
@@ -99,13 +96,12 @@ private struct AgentSetupEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(String(localized: "Agent setup"))
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(String(localized: "Name"))
-                            .font(.caption)
+                            .awFont(AwFont.UI.label)
                             .accessibilityHidden(true)
                         TextField(String(localized: "Name"), text: $setup.name)
                             .accessibilityLabel(String(localized: "Name"))
@@ -117,7 +113,7 @@ private struct AgentSetupEditor: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(String(localized: "Executable path"))
-                            .font(.caption)
+                            .awFont(AwFont.UI.label)
                             .accessibilityHidden(true)
                         TextField(
                             String(localized: "Executable path"), text: $setup.executablePath, prompt: Text("/absolute/path/to/agent")
@@ -126,14 +122,14 @@ private struct AgentSetupEditor: View {
                         .autocorrectionDisabled()
                     }
                     Text(String(localized: "Absolute paths only. Shell aliases and expansions are not supported."))
-                        .font(.caption)
+                        .awFont(AwFont.UI.label)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(setup.arguments.indices, id: \.self) { index in
                         let argumentLabel = String(
                             format: String(localized: "Argument %@", comment: "Argument position"), String(index + 1))
                         VStack(alignment: .leading, spacing: 6) {
                             Text(argumentLabel)
-                                .font(.caption)
+                                .awFont(AwFont.UI.label)
                                 .accessibilityHidden(true)
                             HStack {
                                 TextField(argumentLabel, text: $setup.arguments[index])
@@ -158,29 +154,30 @@ private struct AgentSetupEditor: View {
                                 "Each field is one literal argument, including spaces. Leave an argument field empty to pass an empty argument."
                         )
                     )
-                    .font(.caption)
+                    .awFont(AwFont.UI.label)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
             }
             .frame(maxHeight: 360)
             if let error = setup.validationError {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .awFont(AwFont.UI.label)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
                 Button(String(localized: "Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .awButtonStyle(.ghost)
                 Button(String(localized: "Save")) { save(setup) }
                     .keyboardShortcut(.defaultAction)
+                    .awButtonStyle(.primary)
                     .disabled(setup.validationError != nil)
                     .accessibilityHint(setup.validationError ?? "", isEnabled: setup.validationError != nil)
             }
         }
-        .padding(20)
-        .frame(width: 520)
+        .dialogSurface(width: 520)
     }
 }
