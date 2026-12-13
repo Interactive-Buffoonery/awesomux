@@ -971,11 +971,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard alert.runModal() == .alertSecondButtonReturn else { continue }
                 openTerminalFile(request)
             } catch {
-                let alert = NSAlert()
-                alert.messageText = String(localized: "Could not open terminal file")
-                alert.informativeText = String(
-                    localized: "Choose a regular executable file or an executable .command script with no control characters in its path.")
-                alert.runModal()
+                AppDialog.notice(
+                    String(localized: "Could not open terminal file"),
+                    String(
+                        localized:
+                            "Choose a regular executable file or an executable .command script with no control characters in its path."))
             }
         }
     }

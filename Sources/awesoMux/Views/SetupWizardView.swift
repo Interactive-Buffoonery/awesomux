@@ -745,18 +745,16 @@ private struct SetupWizardAgentRow: View {
                 }
             }
             .onChange(of: setup) { _, _ in pendingInstall = nil }
-            .confirmationDialog(
-                pendingInstall?.confirmation.title ?? "",
-                isPresented: Binding(
-                    get: { pendingInstall != nil },
-                    set: { if !$0 { pendingInstall = nil } }),
-                titleVisibility: .visible,
-                presenting: pendingInstall
-            ) { pending in
-                Button("Install") { agents.installPlugin(provider, confirmedSetup: pending.setup) }
-                Button("Cancel", role: .cancel) {}
-            } message: { pending in
-                Text(pending.confirmation.message)
+            .sheet(isPresented: Binding(get: { pendingInstall != nil }, set: { if !$0 { pendingInstall = nil } })) {
+                if let pending = pendingInstall {
+                    DecisionSheet(
+                        title: pending.confirmation.title, detail: pending.confirmation.message,
+                        action: String(localized: "Install"), destructive: false, cancel: { pendingInstall = nil }
+                    ) {
+                        pendingInstall = nil
+                        agents.installPlugin(provider, confirmedSetup: pending.setup)
+                    }
+                }
             }
         } else if let provider = display.installable {
             let state = agents.installableState(provider)

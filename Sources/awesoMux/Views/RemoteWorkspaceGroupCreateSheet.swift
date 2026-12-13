@@ -1,5 +1,6 @@
 import AwesoMuxConfig
 import AwesoMuxCore
+import DesignSystem
 import SwiftUI
 
 struct RemoteWorkspaceGroupCreateSheet: View {
@@ -27,12 +28,11 @@ struct RemoteWorkspaceGroupCreateSheet: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             Text("New Remote Workspace Group")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+                .dialogTitle()
 
             Text("Name")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField(
                 "Group name (optional)",
@@ -41,7 +41,7 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                     set: { draftName = WorkspaceGroupNameDraft.clampedInput($0) }
                 )
             )
-                .textFieldStyle(.roundedBorder)
+            .dialogField()
                 .autocorrectionDisabled(true)
                 .accessibilityLabel("Workspace group name")
                 .onSubmit { submit(nameDraft: nameDraft, target: target) }
@@ -52,11 +52,11 @@ struct RemoteWorkspaceGroupCreateSheet: View {
             WorkspaceGroupNameFeedback(draft: nameDraft)
 
             Text("Host")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
 
             TextField("user@host", text: $draftHost)
-                .textFieldStyle(.roundedBorder)
+                .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isHostFocused)
                 .accessibilityLabel("Remote host")
@@ -64,8 +64,8 @@ struct RemoteWorkspaceGroupCreateSheet: View {
 
             if let message = SSHWorkspaceDestinationValidation.message(for: draftHost) ?? settingsErrorMessage {
                 Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .awFont(AwFont.UI.label)
+                    .foregroundStyle(Color.aw.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -74,8 +74,8 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                     "Managed SSH requires background terminal sessions. awesoMux will turn them on when you create the group.",
                     systemImage: "info.circle"
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.text2)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -86,11 +86,13 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                     onCancel()
                 }
                 .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
 
                 Button(primaryButtonLabel) {
                     submit(nameDraft: nameDraft, target: target)
                 }
                 .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(!canCreate)
                 // Conditional hint on one stable button identity — an if/else
                 // over two button copies resets focus mid-edit.
@@ -104,9 +106,7 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                 )
             }
         }
-        .padding(20)
-        .frame(minWidth: 360, idealWidth: 420)
-        .accessibilityElement(children: .contain)
+        .dialogSurface(width: 460)
         .accessibilityLabel("New Remote Workspace Group")
         .onAppear {
             isHostFocused = true

@@ -228,7 +228,7 @@ enum IDEOpener {
                 return
             }
             let installed = await installedIDEs(settings: settings)
-            openURLInIDE(targetURL, installed: installed, settings: settings)
+            await openURLInIDE(targetURL, installed: installed, settings: settings)
         }
     }
 
@@ -239,7 +239,7 @@ enum IDEOpener {
         }.value
     }
 
-    private static func openURLInIDE(_ targetURL: URL, installed: [InstalledIDE], settings: AppSettingsStore) {
+    private static func openURLInIDE(_ targetURL: URL, installed: [InstalledIDE], settings: AppSettingsStore) async {
         guard !installed.isEmpty else {
             showNoIDEsFoundAlert()
             return
@@ -249,7 +249,7 @@ enum IDEOpener {
             installed: installed,
             priority: settings.workspaces.value.defaultIDEPriority
         )
-        let ide: InstalledIDE?
+        let ide: InstalledIDE
         switch IDEChoice.nextStep(ordered: ordered) {
         case .unavailable:
             showNoIDEsFoundAlert()
@@ -257,54 +257,19 @@ enum IDEOpener {
         case .open(let installedIDE):
             ide = installedIDE
         case .choose(let preselectedBundleIdentifier):
-            ide = chooseIDE(
-                from: ordered,
-                preselectedBundleIdentifier: preselectedBundleIdentifier
-            )
-        }
-        guard let ide else {
-            return
+            let selected = ordered.firstIndex { $0.bundleIdentifier == preselectedBundleIdentifier } ?? 0
+            guard
+                let index = await AppDialog.choose(
+                    title: String(localized: "Open in IDE", comment: "Title of the picker for the editor that opens the project folder."),
+                    detail: targetURL.path,
+                    rows: ordered.map { DialogChoice(name: $0.displayName, detail: $0.applicationURL.path) },
+                    selected: selected, action: String(localized: "Open", comment: "Open the project folder in the selected editor.")
+                ), ordered.indices.contains(index)
+            else { return }
+            ide = ordered[index]
         }
 
         open(targetURL, with: ide)
-    }
-
-    private static func chooseIDE(
-        from installed: [InstalledIDE],
-        preselectedBundleIdentifier: String?
-    ) -> InstalledIDE? {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Open in IDE", comment: "IDE picker alert title.")
-        alert.informativeText = String(localized: "Choose an IDE for this project.", comment: "IDE picker alert explanatory text.")
-        alert.alertStyle = .informational
-
-        let popup = NSPopUpButton(
-            frame: NSRect(x: 0, y: 0, width: 320, height: 26),
-            pullsDown: false
-        )
-        popup.setAccessibilityLabel(String(localized: "IDE", comment: "Accessibility label for the IDE picker popup."))
-        popup.setAccessibilityHelp(
-            String(localized: "Choose the IDE or editor to open this project.", comment: "Accessibility help for the IDE picker popup."))
-        for ide in installed {
-            popup.addItem(withTitle: ide.displayName)
-        }
-        if let preselectedBundleIdentifier,
-            let savedIndex = installed.firstIndex(where: { $0.bundleIdentifier == preselectedBundleIdentifier })
-        {
-            popup.selectItem(at: savedIndex)
-        }
-        alert.accessoryView = popup
-        alert.addButton(withTitle: String(localized: "Open", comment: "Button title that opens the selected IDE."))
-        alert.addButton(withTitle: String(localized: "Cancel", comment: "Button title that cancels choosing an IDE."))
-
-        guard alert.runModal() == .alertFirstButtonReturn else {
-            return nil
-        }
-        let selectedIndex = popup.indexOfSelectedItem
-        guard installed.indices.contains(selectedIndex) else {
-            return nil
-        }
-        return installed[selectedIndex]
     }
 
     static func open(_ targetURL: URL, with ide: InstalledIDE) {
@@ -329,28 +294,22 @@ enum IDEOpener {
     }
 
     private static func showIDEOpenTargetUnavailableAlert() {
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Could Not Resolve Project Folder",
-            comment: "Alert title shown when awesoMux cannot resolve a local folder for Open in IDE.")
-        alert.informativeText = String(
-            localized: "awesoMux could not find a local folder to open for the active pane.",
-            comment: "Alert text shown when Open in IDE cannot resolve a target folder.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+        AppDialog.notice(
+            String(
+                localized: "Could Not Resolve Project Folder",
+                comment: "Alert title shown when awesoMux cannot resolve a local folder for Open in IDE."),
+            String(
+                localized: "awesoMux could not find a local folder to open for the active pane.",
+                comment: "Alert text shown when Open in IDE cannot resolve a target folder."))
     }
 
     private static func showNoIDEsFoundAlert() {
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "No Supported IDEs Found", comment: "Alert title shown when Open in IDE cannot find an installed supported IDE.")
-        alert.informativeText = String(
-            localized: "Install a supported Mac IDE or editor, then try again.",
-            comment: "Alert text shown when no supported IDE is installed.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+        AppDialog.notice(
+            String(
+                localized: "No Supported IDEs Found", comment: "Alert title shown when Open in IDE cannot find an installed supported IDE."),
+            String(
+                localized: "Install a supported Mac IDE or editor, then try again.",
+                comment: "Alert text shown when no supported IDE is installed."))
     }
 
     private static func showIDEOpenFailureAlert(
@@ -358,12 +317,9 @@ enum IDEOpener {
         targetURL: URL,
         message: String
     ) {
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "Could Not Open in \(ideName)", comment: "Alert title shown when opening a project in the selected IDE fails.")
-        alert.informativeText = "\(targetURL.path)\n\n\(message)"
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "OK", comment: "Button title that dismisses an alert."))
-        alert.runModal()
+        AppDialog.notice(
+            String(
+                localized: "Could Not Open in \(ideName)", comment: "Alert title shown when opening a project in the selected IDE fails."),
+            "\(targetURL.path)\n\n\(message)")
     }
 }
