@@ -85,7 +85,7 @@ If `$ZMX_SESSION` is unset, you are not in a daemon-backed pane (see
 | `amx list [--short]` | n/a | List sessions in `$ZMX_DIR` |
 | `amx attach --existing <name>` | **required** | Attach only if the named daemon is already responsive; never create or replace it |
 | `amx cwd <name>` | **required** | Print the active terminal job's cwd, falling back to the session root shell |
-| `amx reported-cwd <name>` | **required** | Read the selected daemon’s last OSC 7 directory as raw UTF-8, without a trailing newline |
+| `amx reported-cwd <name>` | **required** | Read the selected daemon’s last OSC 7 directory as raw UTF-8, without a trailing newline. Reports of 256 bytes or more fail because the daemon may have clipped them. |
 
 Verbose `amx list` is also the Session Manager's recovery inventory. It emits
 tab-separated fields including `name`, `cwd`, and app-owned `awesomux.*`
