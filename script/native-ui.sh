@@ -3,8 +3,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 MODE="${1:-run}"
-if [[ "$#" -gt 1 || ( "$MODE" != run && "$MODE" != --check-prerequisites && "$MODE" != --diagnose-startup && "$MODE" != --scrollback && "$MODE" != --pathbar && "$MODE" != --document-find ) ]]; then
-    echo "Usage: script/native-ui.sh [--check-prerequisites|--diagnose-startup|--scrollback|--pathbar|--document-find]" >&2
+if [[ "$#" -gt 1 || ( "$MODE" != run && "$MODE" != --check-prerequisites && "$MODE" != --diagnose-startup && "$MODE" != --scrollback && "$MODE" != --sidebar && "$MODE" != --pathbar && "$MODE" != --document-find ) ]]; then
+    echo "Usage: script/native-ui.sh [--check-prerequisites|--diagnose-startup|--scrollback|--sidebar|--pathbar|--document-find]" >&2
     exit 64
 fi
 mkdir -p .build/native-ui
@@ -17,6 +17,8 @@ import json, sys
 from pathlib import Path
 probe = json.loads(Path(sys.argv[1]).read_text())
 print(json.dumps(probe, indent=2))
+if probe.get('securityPromptFrontmost'):
+    raise SystemExit('macOS SecurityAgent has focus. Have the Mac owner review the prompt before running native UI checks.')
 if not all(probe.get(key) is True for key in ('console', 'accessibility', 'screenCapture')):
     raise SystemExit('Native macOS UI prerequisites unavailable; no app was built or launched')
 PY
@@ -27,7 +29,7 @@ if [[ "$MODE" == run || "$MODE" == --scrollback ]]; then
     ./script/preflight.sh
 fi
 ./script/build_and_run.sh --stage-local-api-e2e
-if [[ "$MODE" == --scrollback || "$MODE" == --pathbar ]]; then
+if [[ "$MODE" == --scrollback || "$MODE" == --sidebar || "$MODE" == --pathbar ]]; then
     python3 script/terminal-lifecycle-e2e/run.py "$MODE" --output "$OUTPUT/${MODE#--}"
     exit 0
 fi

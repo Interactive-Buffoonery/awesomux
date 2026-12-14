@@ -544,16 +544,17 @@ struct MarkdownTextView: NSViewRepresentable {
         context.coordinator.annotationsInteractive = annotationsInteractive
         textView.copiesPlainTextOnly = copiesPlainTextOnly
 
-        // INT-687: pane resizes reach the coordinator through the clip view's
-        // frame, which is the one geometry the prose wrap width depends on.
-        // Selector-based observation self-unregisters on coordinator dealloc.
-        scrollView.contentView.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            context.coordinator,
-            selector: #selector(MarkdownTextViewCoordinator.clipViewFrameDidChange(_:)),
-            name: NSView.frameDidChangeNotification,
-            object: scrollView.contentView
-        )
+        // Observe the wrap basis itself as well as the clip, whose frame can
+        // change independently when legacy scrollers appear or disappear.
+        for view in [scrollView as NSView, scrollView.contentView] {
+            view.postsFrameChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                context.coordinator,
+                selector: #selector(MarkdownTextViewCoordinator.clipViewFrameDidChange(_:)),
+                name: NSView.frameDidChangeNotification,
+                object: view
+            )
+        }
 
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
@@ -1319,6 +1320,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     /// paragraph styles carry no `tailIndent`.
     private var lastProseWrapWidth: CGFloat? = nil
     private var geometryPassScheduled = false
+    private var nextResizeReflowTime: TimeInterval = 0
 
     private var isReplacingTextStorage = false
     private var hasPublishedDeferredSourceUpdate = false
@@ -1553,29 +1555,32 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     }
 
     @objc func clipViewFrameDidChange(_ notification: Notification) {
-        // Coalesce to the next runloop turn: clip frames also change as a
-        // layout side-effect (scroller show/hide), and mutating textStorage
-        // inside a layout pass would be reentrant. The hop also batches a
-        // live-resize burst of frame changes into one geometry pass.
+        // Coalesce frame notifications outside AppKit layout, and let the
+        // trailing pass read the exact current width. Split drags produce
+        // these notifications even without a window live-resize lifecycle.
         guard !geometryPassScheduled else { return }
         geometryPassScheduled = true
-        // RunLoop.perform, not DispatchQueue.main.async: identical next-turn
-        // main-thread semantics, but runloop blocks also drain inside nested
-        // runloop spins (live window-resize tracking via .common, and the
-        // headless test harness), where queued main-queue blocks would starve
-        // behind the block that is currently running.
-        RunLoop.main.perform(inModes: [.common]) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                // Reset AFTER the pass: setFrameSize inside it can synchronously
-                // re-post frameDidChange (legacy scroller show/hide reclaims clip
-                // width), and re-arming on that self-induced notification would
-                // ping-pong between two wrap widths forever at the scroller
-                // threshold. Swallowing it is safe — the pass just ran against the
-                // final clip geometry of this runloop turn.
-                self.updateDocumentGeometry()
-                self.geometryPassScheduled = false
+        let delay = nextResizeReflowTime - ProcessInfo.processInfo.systemUptime
+        if delay > 0 {
+            let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reflowAfterResize() }
             }
+            RunLoop.main.add(timer, forMode: .common)
+        } else {
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                MainActor.assumeIsolated { self?.reflowAfterResize() }
+            }
+        }
+    }
+
+    private func reflowAfterResize() {
+        // Keep the pass scheduled while resizing the document to swallow
+        // synchronous clip notifications caused by legacy scroller changes.
+        defer { geometryPassScheduled = false }
+        let previousWidth = lastProseWrapWidth
+        updateDocumentGeometry()
+        if previousWidth != lastProseWrapWidth {
+            nextResizeReflowTime = ProcessInfo.processInfo.systemUptime + 0.05
         }
     }
 

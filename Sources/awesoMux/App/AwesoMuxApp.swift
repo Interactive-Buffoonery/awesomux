@@ -6481,13 +6481,14 @@ extension AwesoMuxApp {
     static func saveSessionIfRestoreEnabled(
         _ store: SessionStore,
         settings: AppSettingsStore,
-        failure: Binding<SessionPersistence.RecoverySnapshotReplacementError?>
+        failure: Binding<SessionPersistence.RecoverySnapshotReplacementError?>,
+        reason: SessionPersistence.SaveReason = .structural
     ) {
         guard settings.general.value.restoreWorkspaces else {
             failure.wrappedValue = nil
             return
         }
-        SessionPersistence.save(store) { result in
+        SessionPersistence.save(store, reason: reason) { result in
             recordSessionSaveResult(result, in: failure)
         }
     }
@@ -6536,7 +6537,12 @@ extension AwesoMuxApp {
         sessionStore.onDisplayOnlyTitleWrite = {
             [weak sessionStore, appSettingsStore, failure = $sessionSaveFailure] in
             guard let sessionStore else { return }
-            Self.saveSessionIfRestoreEnabled(sessionStore, settings: appSettingsStore, failure: failure)
+            Self.saveSessionIfRestoreEnabled(
+                sessionStore,
+                settings: appSettingsStore,
+                failure: failure,
+                reason: .displayOnlyTitle
+            )
         }
     }
 

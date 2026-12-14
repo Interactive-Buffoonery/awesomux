@@ -28,9 +28,8 @@ enum AgentTranscriptOpenFailure: Error, Equatable, Sendable {
 
 /// Resolves, renders, and stores the transcript for one pane's agent session.
 ///
-/// Deliberately not `@MainActor`: rendering reads and converts up to 32 MiB
-/// (measured at 0.34 s for a 27 MB Claude session), so callers run this on a
-/// detached task and only touch the store with the result.
+/// Callers run the file reads and rendering off the main actor so the
+/// document stays responsive.
 enum AgentTranscriptOpener {
 
     static func open(

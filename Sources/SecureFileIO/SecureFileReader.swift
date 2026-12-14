@@ -115,7 +115,7 @@ public final class SecureFileReadHandle: @unchecked Sendable {
         guard maximumBytes >= 0 else {
             throw .unreadable
         }
-        let anchor = min(size, currentSize())
+        let anchor = readableSize
         let start = anchor > UInt64(maximumBytes) ? anchor - UInt64(maximumBytes) : 0
         guard start <= UInt64(off_t.max) else {
             throw .unreadable
@@ -127,6 +127,22 @@ public final class SecureFileReadHandle: @unchecked Sendable {
             rejectingOverflow: false
         )
         return (data, start, start == 0 ? nil : byte(at: off_t(start) - 1))
+    }
+
+    package var readableSize: UInt64 { min(size, currentSize()) }
+
+    /// Reads a range on the validated descriptor without crossing its open-time size.
+    /// A concurrent truncation can return fewer bytes than requested.
+    package func readRange(_ range: Range<UInt64>) throws(SecureFileReadError) -> Data {
+        guard range.upperBound <= size, let count = Int(exactly: range.upperBound - range.lowerBound) else {
+            throw .unreadable
+        }
+        return try SecureFileReader.readBounded(
+            from: descriptor,
+            maximumBytes: count,
+            startingAt: off_t(range.lowerBound),
+            rejectingOverflow: false
+        )
     }
 
     /// The file's length as of now. Falls back to the size validated at `open`

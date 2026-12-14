@@ -101,6 +101,7 @@ let command = args.count > 1 ? args[1] : ""
 if command == "probe" {
     let console = consoleState()
     emit([
+        "securityPromptFrontmost": NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.SecurityAgent",
         "accessibility": AXIsProcessTrusted(), "screenCapture": CGPreflightScreenCaptureAccess(),
         "console": console["ready"] as? Bool == true, "consoleState": console,
     ])
@@ -636,6 +637,12 @@ if command == "snapshot" {
         "focusedDescription": focusedElement.map { string($0, kAXDescriptionAttribute) } ?? "",
         "focusedValue": focusedElement.map { string($0, kAXValueAttribute) } ?? "",
         "terminals": terminalLabels,
+        "oneAgent": elements.contains {
+            string($0, kAXRoleAttribute) == kAXStaticTextRole && string($0, kAXValueAttribute) == "1 agent"
+        },
+        "emptyAgents": elements.contains {
+            string($0, kAXRoleAttribute) == kAXStaticTextRole && string($0, kAXValueAttribute) == "No agents to show"
+        },
         "modalCount": modals.count,
         "modalButtons": buttonRecords(modalElements),
         "buttons": buttonRecords(elements),

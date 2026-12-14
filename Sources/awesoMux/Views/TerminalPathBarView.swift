@@ -83,11 +83,11 @@ struct TerminalPathBarView: View {
             // on `resolveKey` (cwd + title + pane + remote + window active state).
             // Local HEAD changes have their own title-independent vnode watch.
             // Title-only walks remain debounced to avoid agent spinner churn.
-            // Remote OSC 7 survives in the daemon inventory even when the local
+            // Remote OSC 7 survives in the daemon even when the local
             // Ghostty surface refuses its host. Never query the local ssh cwd
             // while remote presentation is active: writing it clears the badge.
             .task(id: bridgePollKey) {
-                guard let pane = session.activePane,
+                guard isWindowActive, let pane = session.activePane,
                     pane.terminalBackendMetadata == AmxBackend.establishedSessionMetadata,
                     pane.executionPlan.remoteTarget != nil
                         || (pane.executionPlan == .local && pane.remoteHost != nil)
@@ -109,13 +109,13 @@ struct TerminalPathBarView: View {
                     if livePane.executionPlan.remoteTarget != nil
                         || (livePane.executionPlan == .local && livePane.remoteHost != nil)
                     {
-                        guard isWindowActive else { break }
-                        // ponytail: full inventory every 4s for one selected pane;
-                        // use a per-session query only if inventory cost is measured.
-                        if let rows = await AmxBackend.listSessionsResult(), !Task.isCancelled,
-                            sessionStore?.session(id: workspaceID)?.layout.pane(id: paneID)?
-                                .terminalBackendMetadata == AmxBackend.establishedSessionMetadata,
-                            let raw = rows.first(where: { $0.id == terminalID })?.cwd
+                        if let raw = await AmxBackend.reportedCwd(terminalID), !Task.isCancelled,
+                            sessionStore?.selectedSessionID == workspaceID,
+                            let currentSession = sessionStore?.session(id: workspaceID),
+                            currentSession.activePaneID == paneID,
+                            let current = currentSession.layout.pane(id: paneID),
+                            current.terminalSessionID == terminalID,
+                            current.terminalBackendMetadata == AmxBackend.establishedSessionMetadata
                         {
                             // The daemon retains the last OSC 7 report; it has no
                             // timestamp or generation proving this SSH connection.

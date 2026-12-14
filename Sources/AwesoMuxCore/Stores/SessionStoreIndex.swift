@@ -8,6 +8,8 @@ struct SessionStoreIndex: Sendable {
     }
 
     var positionsBySessionID: [TerminalSession.ID: Position]
+    var duplicateSessionIDs: Set<TerminalSession.ID>
+    var duplicatePaneIDs: Set<TerminalPane.ID>
     var unreadNotificationTotal: Int
     var livePaneIDs: Set<TerminalPane.ID>
     var remotePaneIDs: Set<TerminalPane.ID>
@@ -58,6 +60,8 @@ struct SessionStoreIndex: Sendable {
 
     static let empty = SessionStoreIndex(
         positionsBySessionID: [:],
+        duplicateSessionIDs: [],
+        duplicatePaneIDs: [],
         unreadNotificationTotal: 0,
         livePaneIDs: [],
         remotePaneIDs: [],
@@ -67,6 +71,8 @@ struct SessionStoreIndex: Sendable {
 
     static func build(from groups: [SessionGroup]) -> SessionStoreIndex {
         var positionsBySessionID: [TerminalSession.ID: Position] = [:]
+        var duplicateSessionIDs = Set<TerminalSession.ID>()
+        var duplicatePaneIDs = Set<TerminalPane.ID>()
         var livePaneIDs = Set<TerminalPane.ID>()
         var remotePaneIDs = Set<TerminalPane.ID>()
         var durableAtRiskSessionIDs = Set<TerminalSession.ID>()
@@ -80,8 +86,14 @@ struct SessionStoreIndex: Sendable {
                         groupIndex: groupIndex,
                         sessionIndex: sessionIndex
                     )
+                } else {
+                    duplicateSessionIDs.insert(session.id)
                 }
-                livePaneIDs.formUnion(session.layout.paneIDs)
+                session.layout.forEachPane { pane in
+                    if !livePaneIDs.insert(pane.id).inserted {
+                        duplicatePaneIDs.insert(pane.id)
+                    }
+                }
                 session.layout.appendRemotePaneIDs(into: &remotePaneIDs)
 
                 switch classifySessionRisk(session) {
@@ -101,6 +113,8 @@ struct SessionStoreIndex: Sendable {
 
         return SessionStoreIndex(
             positionsBySessionID: positionsBySessionID,
+            duplicateSessionIDs: duplicateSessionIDs,
+            duplicatePaneIDs: duplicatePaneIDs,
             unreadNotificationTotal: unreadNotificationTotal,
             livePaneIDs: livePaneIDs,
             remotePaneIDs: remotePaneIDs,

@@ -417,12 +417,30 @@ enum MarkdownAttributedStringBuilder {
         }
 
         // Apply the paragraph style to the full row, including rows whose first
-        // character is a synthetic separator or list marker.
+        // character is a synthetic separator or list marker. Cell runs arrive
+        // in storage order, so defer the style write until we leave a paragraph.
         let ns = result.string as NSString
+        var pending: (range: NSRange, style: NSParagraphStyle)?
         for cell in cellRuns {
             result.addAttribute(.tableCellGrid, value: cell.grid, range: cell.range)
             guard let style = tableStyle[cell.grid.table] else { continue }
-            result.addAttribute(.paragraphStyle, value: style, range: ns.paragraphRange(for: cell.range))
+            var location = cell.range.location
+            while location < NSMaxRange(cell.range) {
+                let paragraph: NSRange
+                if let current = pending, NSLocationInRange(location, current.range) {
+                    paragraph = current.range
+                } else {
+                    if let current = pending {
+                        result.addAttribute(.paragraphStyle, value: current.style, range: current.range)
+                    }
+                    paragraph = ns.paragraphRange(for: NSRange(location: location, length: 0))
+                }
+                pending = (paragraph, style)
+                location = NSMaxRange(paragraph)
+            }
+        }
+        if let pending {
+            result.addAttribute(.paragraphStyle, value: pending.style, range: pending.range)
         }
     }
 

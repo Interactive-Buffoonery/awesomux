@@ -376,7 +376,7 @@ New local background sessions managed by awesoMux refuse direct `amx history` an
 
 Enable [background sessions](#leave-a-command-running) and open a new local pane. The agent needs **Observe** or **Control** for that workspace.
 
-Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream.
+Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream. If a stalled reader leaves more than 8 MiB of live output queued at the daemon, the daemon disconnects that reader. Run the command again for a fresh snapshot.
 
 ### Open Terminal Browser on the right
 

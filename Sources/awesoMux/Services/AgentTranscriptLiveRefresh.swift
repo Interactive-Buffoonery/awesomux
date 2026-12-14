@@ -466,11 +466,9 @@ final class AgentTranscriptLiveRefresh {
         let gate = self.gate
         let stamp = gate.claim()
         let refresh = self.refresh
-        // Detached because rendering reads and converts up to 32 MiB and the
-        // main actor has to stay free to scroll the document it is about to
-        // replace — but not demoted for it: this render is the thing the user
-        // is looking at, and running it below the discovery that feeds it was
-        // a priority inversion.
+        // Keep file reads and rendering off the main actor so scrolling stays
+        // responsive. Use the same priority as discovery to avoid delaying the
+        // render the user is waiting to see.
         let result = await Task.detached(priority: .userInitiated) {
             await refresh(transcript) { gate.isCurrent(stamp) }
         }.value

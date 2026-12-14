@@ -305,7 +305,7 @@ final class GhosttyRuntime {
     private var hasCompletedInitialization = false
 
     @ObservationIgnored
-    private var shellActivityDebounceRefreshTask: Task<Void, Never>?
+    private var shellActivityDebounceRefreshTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     // Keyed PER PANE so a submit/finish ladder in one pane can't cancel another
     // pane's in-flight ladder. A single shared slot meant a quick finish in one
@@ -519,17 +519,17 @@ final class GhosttyRuntime {
         }
         stopVisibleSurfaceSamplingIfIdle()
 
-        // Popup and floating panels carry their own SessionStore, so refresh
-        // once per DISTINCT store — sampling only the first view's store would
-        // starve every other store's passive busy/idle catch-up.
-        var refreshedStores = Set<ObjectIdentifier>()
-        for surfaceView in visibleSurfaceViews {
-            let store = surfaceView.sessionStore
-            if refreshedStores.insert(ObjectIdentifier(store)).inserted {
-                refreshShellActivity(in: store)
-            }
-        }
         if !visibleSurfaceViews.isEmpty {
+            // Include detached panes so their activity can still reach the sidebar.
+            // Popup and floating panels can each have their own store.
+            let snapshots = currentShellActivitySnapshots()
+            var refreshedStores = Set<ObjectIdentifier>()
+            for surfaceView in visibleSurfaceViews {
+                let store = surfaceView.sessionStore
+                if refreshedStores.insert(ObjectIdentifier(store)).inserted {
+                    applyShellActivitySnapshots(snapshots, in: store)
+                }
+            }
             detectExitedAgents()
         }
         for surfaceView in visibleSurfaceViews {
@@ -1037,9 +1037,14 @@ final class GhosttyRuntime {
     }
 
     func refreshShellActivity(in sessionStore: SessionStore) {
-        let snapshots = surfaceViews.values.compactMap { surfaceView in
-            surfaceView.shellActivitySnapshot()
-        }
+        applyShellActivitySnapshots(currentShellActivitySnapshots(), in: sessionStore)
+    }
+
+    private func currentShellActivitySnapshots() -> [ShellActivitySnapshot] {
+        surfaceViews.values.compactMap { $0.shellActivitySnapshot() }
+    }
+
+    private func applyShellActivitySnapshots(_ snapshots: [ShellActivitySnapshot], in sessionStore: SessionStore) {
         let hasPendingDebounce = sessionStore.updateShellActivity(snapshots)
         scheduleShellActivityDebounceRefreshIfNeeded(
             hasPendingDebounce,
@@ -1120,39 +1125,30 @@ final class GhosttyRuntime {
         }
     }
 
-    func scheduleShellActivityRefresh(
-        in sessionStore: SessionStore,
-        after delay: TimeInterval
-    ) {
-        shellActivityDebounceRefreshTask?.cancel()
-        shellActivityDebounceRefreshTask = Task { @MainActor [weak self, weak sessionStore] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled,
-                let self,
-                let sessionStore
-            else {
-                return
-            }
-
-            self.refreshShellActivity(in: sessionStore)
-        }
-    }
-
     private func scheduleShellActivityDebounceRefreshIfNeeded(
         _ hasPendingDebounce: Bool,
-        sessionStore: SessionStore
+        sessionStore: SessionStore,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
-        shellActivityDebounceRefreshTask?.cancel()
-        guard hasPendingDebounce else {
-            shellActivityDebounceRefreshTask = nil
-            return
-        }
+        let storeID = ObjectIdentifier(sessionStore)
+        shellActivityDebounceRefreshTasks.removeValue(forKey: storeID)?.cancel()
+        guard hasPendingDebounce else { return }
 
         let delay = max(
             SessionStore.shellActivityBusyDebounceInterval,
             SessionStore.shellActivityIdleDebounceInterval
         )
-        scheduleShellActivityRefresh(in: sessionStore, after: delay)
+        shellActivityDebounceRefreshTasks[storeID] = Task { @MainActor [weak self, weak sessionStore] in
+            do {
+                try await clock.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.shellActivityDebounceRefreshTasks[storeID] = nil
+            guard let sessionStore else { return }
+            self.refreshShellActivity(in: sessionStore)
+        }
     }
 
     func applyTerminalAppearance(_ preferences: TerminalAppearancePreferences) {
@@ -1634,7 +1630,9 @@ final class GhosttyRuntime {
         MainActor.assumeIsolated {
             unregisterApplicationInputObservers()
             eventLoopWatchdog?.stop()
-            shellActivityDebounceRefreshTask?.cancel()
+            for task in shellActivityDebounceRefreshTasks.values {
+                task.cancel()
+            }
             for task in shellActivityLifecycleRefreshTasks.values {
                 task.cancel()
             }

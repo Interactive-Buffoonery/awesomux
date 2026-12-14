@@ -55,7 +55,8 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
+        let scroll = OutlineScrollView()
+        scroll.coordinator = context.coordinator
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = false
         scroll.hasHorizontalScroller = false
@@ -103,20 +104,33 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
         let coordinator = context.coordinator
         if coordinator.width != width, coordinator.source == nil {
             coordinator.width = width
-            coordinator.refreshHostedRows()
+            coordinator.refreshHostedRows(remeasure: true)
             if let outline = nsView.documentView as? NSOutlineView {
                 outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows))
             }
         }
+        return CGSize(width: width, height: contentHeight(using: coordinator))
+    }
+
+    private func contentHeight(using coordinator: Coordinator) -> CGFloat {
         let height = groups.reduce(CGFloat.zero) { total, group in
-            total + coordinator.height(for: .group(group.id)) + rowSpacing
+            total + coordinator.cachedHeight(for: .group(group.id)) + rowSpacing
                 + (collapsedIDs.contains(group.id)
                     ? 0
                     : group.workspaces.reduce(CGFloat.zero) {
-                        $0 + coordinator.height(for: .workspace($1.id)) + rowSpacing
-                    } + (content == nil ? 0 : coordinator.height(for: .newWorkspace(group.id)) + rowSpacing))
+                        $0 + coordinator.cachedHeight(for: .workspace($1.id)) + rowSpacing
+                    } + (content == nil ? 0 : coordinator.cachedHeight(for: .newWorkspace(group.id)) + rowSpacing))
         }
-        return CGSize(width: width, height: max(1, height))
+        return max(1, height)
+    }
+
+    final class OutlineScrollView: NSScrollView {
+        weak var coordinator: Coordinator?
+
+        override var intrinsicContentSize: NSSize {
+            guard let coordinator, let latest = coordinator.latest else { return super.intrinsicContentSize }
+            return NSSize(width: NSView.noIntrinsicMetric, height: latest.contentHeight(using: coordinator))
+        }
     }
 
     final class Outline: NSOutlineView {
@@ -270,6 +284,8 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
         private var revealedKeyboardKey: Key?
         private var hostedCells: [Key: HostedCell] = [:]
         private var hostedHeights: [Key: CGFloat] = [:]
+        private var pendingHeights: [Key: CGFloat] = [:]
+        private var heightPassScheduled = false
         private func shape(_ groups: [Group]) -> [[Key]] {
             groups.map {
                 [.group($0.id)] + $0.workspaces.map { .workspace($0.id) } + (latest?.content == nil ? [] : [.newWorkspace($0.id)])
@@ -283,38 +299,83 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
         }
 
         @discardableResult
-        private func updateHostedRow(_ key: Key) -> HostedCell? {
+        private func updateHostedRow(_ key: Key, remeasure: Bool = false) -> HostedCell? {
             guard let content = latest?.content else { return nil }
+            let cell = hostedCells[key] ?? HostedCell(root: AnyView(EmptyView()))
+            let cellID = ObjectIdentifier(cell)
+            let width = self.width
+            // Measure the ideal vertical size even while AppKit is still assigning
+            // the old row height. Observation also catches updates within the host.
             let root = AnyView(
-                content(key).environment(\.isNativeSidebarRow, true).environment(dragActivity).environment(\.self, environment).frame(
-                    width: width))
-            let cell: HostedCell
-            if let cached = hostedCells[key] {
-                cell = cached
-                cell.host.rootView = root
-            } else {
-                cell = HostedCell(root: root)
-                hostedCells[key] = cell
+                content(key)
+                    .environment(\.isNativeSidebarRow, true)
+                    .environment(dragActivity)
+                    .environment(\.self, environment)
+                    .frame(width: width)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: { [weak self] height in
+                        self?.hostedHeightChanged(height, for: key, cellID: cellID, width: width)
+                    }
+            )
+            hostedCells[key] = cell
+            cell.host.rootView = root
+            if remeasure || hostedHeights[key] == nil {
+                hostedHeights[key] = max(1, cell.host.fittingSize.height)
             }
-            hostedHeights[key] = max(1, cell.host.fittingSize.height)
             return cell
         }
 
-        func refreshHostedRows() {
-            guard let latest, latest.content != nil else { return }
+        func refreshHostedRows(remeasure: Bool = false) {
+            guard let latest else { return }
+            let hostedRoots = latest.content == nil ? [] : roots
             let visibleKeys = Set(
-                roots.flatMap { root -> [Key] in
+                hostedRoots.flatMap { root -> [Key] in
                     guard case let .group(id) = root.key else { return [] }
                     return [root.key] + (latest.collapsedIDs.contains(id) ? [] : root.children.map(\.key))
-                })
+                }
+            )
             hostedCells = hostedCells.filter { visibleKeys.contains($0.key) }
-            hostedHeights = [:]
-            for key in visibleKeys { updateHostedRow(key) }
+            hostedHeights = hostedHeights.filter { visibleKeys.contains($0.key) }
+            pendingHeights = remeasure ? [:] : pendingHeights.filter { visibleKeys.contains($0.key) }
+            for key in visibleKeys { updateHostedRow(key, remeasure: remeasure) }
         }
 
-        func height(for key: Key) -> CGFloat {
+        private func hostedHeightChanged(_ height: CGFloat, for key: Key, cellID: ObjectIdentifier, width: CGFloat) {
+            guard width == self.width, let cell = hostedCells[key], ObjectIdentifier(cell) == cellID else { return }
+            let height = max(1, height)
+            guard pendingHeights[key] != nil || hostedHeights[key] != height else { return }
+            pendingHeights[key] = height
+            guard !heightPassScheduled, source == nil else { return }
+            heightPassScheduled = true
+            // Exit SwiftUI layout before invalidating AppKit rows and the outer size.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.heightPassScheduled = false
+                self.applyHostedHeightChanges()
+            }
+        }
+
+        private func applyHostedHeightChanges() {
+            guard source == nil, let outline, !pendingHeights.isEmpty else { return }
+            let heights = pendingHeights
+            pendingHeights = [:]
+            var changedRows = IndexSet()
+            for (key, height) in heights where hostedHeights[key] != height {
+                hostedHeights[key] = height
+                guard let node = nodes[key] else { continue }
+                let row = outline.row(forItem: node)
+                if row >= 0 { changedRows.insert(row) }
+            }
+            if !changedRows.isEmpty {
+                outline.noteHeightOfRows(withIndexesChanged: changedRows)
+                outline.enclosingScrollView?.invalidateIntrinsicContentSize()
+            }
+        }
+
+        func cachedHeight(for key: Key) -> CGFloat {
             if let height = hostedHeights[key] { return height }
-            if updateHostedRow(key) != nil, let height = hostedHeights[key] { return height }
             if case .group = key { return 30 }
             return 55
         }
@@ -350,6 +411,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
             }
             if oldHeights != hostedHeights {
                 outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows))
+                outline.enclosingScrollView?.invalidateIntrinsicContentSize()
             }
             for row in 0..<outline.numberOfRows {
                 if let node = outline.item(atRow: row) as? Node,
@@ -399,7 +461,8 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
         }
         func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
             guard let node = item as? Node else { return 30 }
-            return height(for: node.key)
+            if hostedHeights[node.key] == nil { updateHostedRow(node.key) }
+            return cachedHeight(for: node.key)
         }
         func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
             latest?.content == nil ? nil : HostedRow()
@@ -466,7 +529,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
                 }.prefix(3)
             let images = keys.compactMap { key -> NSImage? in
                 guard let cell = updateHostedRow(key) else { return nil }
-                let size = NSSize(width: width, height: height(for: key))
+                let size = NSSize(width: width, height: max(1, cell.host.fittingSize.height))
                 let originalFrame = cell.frame
                 defer { cell.frame = originalFrame; cell.layoutSubtreeIfNeeded() }
                 cell.frame.size = size
@@ -630,6 +693,7 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
                 guard let outline else { return }
                 outline.unhideRows(at: outline.hiddenRowIndexes, withAnimation: [])
                 self.applyLatest()
+                self.applyHostedHeightChanges()
                 outline.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<outline.numberOfRows))
             }
         }

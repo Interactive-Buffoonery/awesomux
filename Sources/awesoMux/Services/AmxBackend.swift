@@ -1425,6 +1425,27 @@ enum AmxBackend {
         return tokens.joined(separator: " ")
     }
 
+    /// OSC 7 belongs to the remote shell. The local foreground job's cwd
+    /// can instead be the directory where the SSH client started.
+    static func reportedCwd(_ sessionID: TerminalSessionID) async -> String? {
+        guard TerminalSessionID.isValid(sessionID.rawValue),
+            let executableURL = bundledExecutableURL()
+        else { return nil }
+        let runner = BoundedCommandRunner(
+            executableCandidates: [executableURL.path],
+            timeout: .seconds(2),
+            maxOutputBytes: 4 * 1024,
+            environment: bridgeProcessEnvironment()
+        )
+        guard
+            let data = await runner.runDetailed(
+                arguments: ["reported-cwd", sessionID.rawValue],
+                inDirectory: FileManager.default.currentDirectoryPath
+            ).completeData, !data.isEmpty
+        else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     /// Queries the current working directory of the running daemon by running
     /// `amx cwd <sessionID>`. Returns the first nonempty trimmed line of stdout,
     /// or nil on empty output, nonzero exit, timeout, or missing binary.

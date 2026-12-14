@@ -58,6 +58,7 @@ extension GhosttySurfaceNSView {
         sample: ForegroundProcessSample?
     ) {
         if commandBridgeSessionID != nil {
+            guard includeLibprocSample else { return (.bridgedIndeterminate, nil) }
             guard
                 let incarnation = commandBridgeEnactor.respawnLedger.lastIncarnation,
                 let daemonPID = pid_t(exactly: incarnation.pid),
