@@ -224,7 +224,7 @@ Stable publication additionally requires the environment variable
 step passes the public key and `--enable-sparkle` only outside the scheduled
 nightly lane. The private key is exposed only to the appcast generation step,
 only for a tag or dispatch that creates a draft GitHub Release, and is piped to
-Sparkle's resolved 2.9.6 `generate_appcast` tool through `--ed-key-file -`.
+Sparkle's resolved `generate_appcast` tool through `--ed-key-file -`.
 Never print, inspect, persist, or pass that private key in arguments.
 The workflow then pipes the same key to Sparkle's `sign_update --verify` to
 cryptographically verify the signed feed in place. Stable bundles set
