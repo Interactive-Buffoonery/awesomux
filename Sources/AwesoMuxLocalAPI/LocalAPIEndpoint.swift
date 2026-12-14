@@ -22,7 +22,17 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
         let opened = open(directoryPath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard opened >= 0 else {
             let code = errno
-            throw LocalAPIIO.socketAccessError(code, fallback: code == ENOENT ? .appUnavailable : .insecureEndpoint)
+            let missing: LocalAPIError = create ? .insecureEndpoint : .appUnavailable
+            guard code == EACCES || code == EPERM else {
+                throw code == ENOENT ? missing : LocalAPIError.insecureEndpoint
+            }
+            // A denied open can also mean the directory itself has unsafe permissions.
+            var named = stat()
+            guard lstat(directoryPath, &named) == 0 else {
+                let lookupError = errno
+                throw LocalAPIIO.socketAccessError(lookupError, fallback: lookupError == ENOENT ? missing : .insecureEndpoint)
+            }
+            throw Self.isSecureDirectory(named) ? LocalAPIError.socketAccessDenied : LocalAPIError.insecureEndpoint
         }
         do { try Self.validateDirectory(fd: opened, path: directoryPath) } catch {
             close(opened)
@@ -40,14 +50,16 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
         try Self.validateDirectory(fd: directoryFD, path: directoryPath)
     }
 
+    private static func isSecureDirectory(_ info: stat) -> Bool {
+        info.st_uid == geteuid() && info.st_mode & S_IFMT == S_IFDIR && info.st_mode & 0o777 == 0o700
+    }
+
     private static func validateDirectory(fd: Int32, path: String) throws {
         var held = stat()
         var named = stat()
         guard fstat(fd, &held) == 0 else { throw LocalAPIError.insecureEndpoint }
         guard lstat(path, &named) == 0 else { throw LocalAPIIO.socketAccessError(errno, fallback: .insecureEndpoint) }
-        guard held.st_dev == named.st_dev, held.st_ino == named.st_ino,
-            held.st_uid == geteuid(), held.st_mode & S_IFMT == S_IFDIR,
-            held.st_mode & 0o777 == 0o700
+        guard held.st_dev == named.st_dev, held.st_ino == named.st_ino, isSecureDirectory(held)
         else { throw LocalAPIError.insecureEndpoint }
     }
 

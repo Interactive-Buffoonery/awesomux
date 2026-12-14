@@ -15,7 +15,8 @@
             let support = try fixtureSupportDirectory(profile.environmentValue)
             let home = artifact.appending(path: "home").resolvingSymlinksInPath()
             guard support.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
-                ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] == artifact.path
+                let config = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"],
+                URL(fileURLWithPath: config).resolvingSymlinksInPath().path == artifact.resolvingSymlinksInPath().path
             else { throw E2EFailure(message: "Run --discovery with isolated CFFIXED_USER_HOME and XDG_CONFIG_HOME") }
 
             let workspace = TerminalSession(title: "Discovery fixture", workingDirectory: artifact.path)
@@ -92,7 +93,8 @@
                 check(
                     result.status == 0 && capabilities?["accessLevel"] as? String == level
                         && capabilities?["workspaceScope"] as? String == scope
-                        && capabilities?["workspaceID"] as? String == workspaceID?.uuidString
+                        && (workspaceID == nil
+                            ? capabilities?["workspaceID"] == nil : capabilities?["workspaceID"] as? String == workspaceID?.uuidString)
                         && (capabilities?["allowedOperations"] as? [String]).map(Set.init) == Set(allowed)
                         && capabilities?["operations"] as? [String] == LocalAPIOperation.allCases.map(\.rawValue),
                     "capabilities report current \(scope) \(level) grant", output: result.stdout
@@ -107,6 +109,16 @@
 
             try await checkConnectionFailure(
                 run(arguments, sandboxed: true), error: "socket_access_denied", guidance: "macOS denied"
+            )
+            guard let endpoint, chmod(endpoint.directoryPath, 0) == 0 else {
+                throw E2EFailure(message: "Could not restrict the fixture endpoint directory")
+            }
+            defer { chmod(endpoint.directoryPath, 0o700) }
+            let restricted = try await run(arguments)
+            let response = try JSONSerialization.jsonObject(with: Data(restricted.stdout.utf8)) as? [String: Any]
+            check(
+                restricted.status == 1 && response?["error"] as? String == "insecure_endpoint",
+                "unreadable endpoint directory reports insecure_endpoint", output: restricted.stdout
             )
             guard failures.isEmpty else { throw E2EFailure(message: failures.joined(separator: "\n")) }
         }
