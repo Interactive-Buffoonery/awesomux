@@ -270,6 +270,10 @@ extension GhosttySurfaceNSView {
         if let foregroundCommand,
             ShellRecognition.normalizedCommandName(foregroundCommand) == "ssh"
         {
+            if terminalEventState.sshForegroundObservation == nil {
+                // SSH may become observable after its first (now static) frame.
+                terminalEventState.lastDetectedAgentKind = nil
+            }
             terminalEventState.sshForegroundObservation = (
                 PaneStoreWriteKey(sessionID: sessionID, paneID: paneID), foregroundCommand, CACurrentMediaTime()
             )
@@ -891,10 +895,10 @@ extension GhosttySurfaceNSView {
 
         terminalEventState.lastAgentDetectionSample = now
         let visibleText = visibleTerminalText()
-        sampleUnmanagedSSHAgentIdentity(now: now)
+        let sshCommand = unmanagedSSHForeground(now: now)
         let liveKindForGate = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.agentKind ?? .shell
-        // Current Codex controls must never come from user-scrollable history.
-        let agentText = liveKindForGate == .codex ? terminalText(relativeTo: GHOSTTY_POINT_ACTIVE) : visibleText
+        // Current controls must never come from user-scrollable history.
+        let agentText = liveKindForGate == .codex || sshCommand != nil ? terminalText(relativeTo: GHOSTTY_POINT_ACTIVE) : visibleText
         guard visibleText != nil || agentText != nil else { return }
         // Pending questions need identity retries even without a text repaint.
         let foregroundIncarnation =
@@ -912,10 +916,16 @@ extension GhosttySurfaceNSView {
                 || (agentText != nil && agentText != terminalEventState.lastObservedAgentText)
                 || evaluationPending
         else { return }
-        let foregroundCommand =
-            agentText != nil && liveKindForGate == .codex
-            ? sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.freshRemoteForegroundComm()
-                ?? documentNudgeForegroundComm() : nil
+        let foregroundCommand: String?
+        if let sshCommand {
+            foregroundCommand = sshCommand
+        } else if agentText != nil, liveKindForGate == .codex {
+            foregroundCommand =
+                sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.freshRemoteForegroundComm()
+                ?? documentNudgeForegroundComm()
+        } else {
+            foregroundCommand = nil
+        }
         applyVisibleAgentSample(
             visibleText, agentText: agentText, now: now, liveAgentKind: liveKindForGate,
             foregroundCommand: foregroundCommand, foregroundIncarnation: foregroundIncarnation)
@@ -963,6 +973,16 @@ extension GhosttySurfaceNSView {
         // marks happen and the staleness threshold catches the dead state.
         if agentTextChanged, terminalEventState.hasObservedAgentActivity {
             sessionStore.markAgentActivityObserved(id: sessionID, paneID: paneID)
+        }
+
+        if let foregroundCommand, ShellRecognition.normalizedCommandName(foregroundCommand) == "ssh",
+            terminalEventState.sshForegroundObservation != nil
+        {
+            guard let command = unmanagedSSHForeground(now: now) else { return }
+            if let controls = UnmanagedSSHAgentIdentity.detectedControls(inActiveText: agentText) {
+                applyUnmanagedSSHControls(controls, text: agentText, command: command, now: now)
+                return
+            }
         }
 
         // The stored kind and observed-context latch can outlive Codex. Only
@@ -1075,38 +1095,44 @@ extension GhosttySurfaceNSView {
         return readTerminalText(surface: surface, selection: selection)
     }
 
-    private func sampleUnmanagedSSHAgentIdentity(now: TimeInterval) {
+    private func unmanagedSSHForeground(now: TimeInterval) -> String? {
         guard let observation = terminalEventState.sshForegroundObservation,
             observation.pane == PaneStoreWriteKey(sessionID: sessionID, paneID: paneID),
-            now - observation.sampledAt < 1,
+            (0..<1).contains(now - observation.sampledAt),
             let pane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID),
             pane.executionPlan == .local,
             !pane.agentKindIsRuntimeEstablished,
-            pane.freshRemoteForegroundComm() == nil,
-            let surface
-        else { return }
+            pane.freshRemoteForegroundComm() == nil
+        else { return nil }
+        return observation.command
+    }
 
-        // Read the editable bottom rows, independent of the user's scrollback
-        // viewport. Reuse the existing foreground probe rather than polling SSH again.
-        let rows = UInt32(ghostty_surface_size(surface).rows)
-        let selection = ghostty_selection_s(
-            top_left: ghostty_point_s(
-                tag: GHOSTTY_POINT_ACTIVE, coord: GHOSTTY_POINT_COORD_EXACT,
-                x: 0, y: rows > 8 ? rows - 8 : 0),
-            bottom_right: ghostty_point_s(
-                tag: GHOSTTY_POINT_ACTIVE, coord: GHOSTTY_POINT_COORD_BOTTOM_RIGHT,
-                x: 0, y: 0),
-            rectangle: false
-        )
-        guard let text = readTerminalText(surface: surface, selection: selection),
-            let kind = UnmanagedSSHAgentIdentity.detectedKind(inActiveText: text),
-            kind != pane.agentKind
+    private func applyUnmanagedSSHControls(
+        _ controls: (kind: AgentKind, state: AgentState?), text: String, command: String, now: TimeInterval
+    ) {
+        guard
+            terminalEventState.consumeVisibleTextForDetection(
+                text, now: now, liveAgentKind: controls.kind)
         else { return }
-
+        terminalEventState.hasObservedAgentActivity = true
         _ = sessionStore.applyUnmanagedSSHAgentIdentity(
-            id: sessionID, paneID: paneID, agentKind: kind,
-            foregroundCommand: observation.command
-        )
+            id: sessionID, paneID: paneID, agentKind: controls.kind, foregroundCommand: command)
+        // The local shell stays busy for the entire SSH connection. Only the
+        // remote controls can show a turn boundary. Preserve attention and unread.
+        guard let state = controls.state,
+            let pane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID),
+            pane.agentKind == controls.kind, pane.agentExecutionState != state.executionState,
+            pane.agentExecutionState != .error,
+            !shouldSuppressVisibleTextState(state, now: now)
+        else { return }
+        if sessionStore.applyDetectedAgentState(
+            id: sessionID, paneID: paneID, detectedState: state, clearsAttention: false),
+            pane.attentionReason == nil
+        {
+            announce(
+                terminalEventState.visibleTextAgentStateReducer.announcementIntent(
+                    priorDisplayState: pane.agentState, newDisplayState: state))
+        }
     }
 
     private func readTerminalText(surface: ghostty_surface_t, selection: ghostty_selection_s) -> String? {

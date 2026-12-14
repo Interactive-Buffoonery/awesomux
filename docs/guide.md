@@ -278,6 +278,8 @@ Run `ssh` directly for an ad hoc connection. **Workspace → Connect via SSH…*
 | Managed SSH with the helper | Activity status, file transfers and [opening web links on your Mac](#open-a-remote-link-on-your-mac). |
 | Named remote session | [Reattaching to a running process](#keep-a-remote-job-running) after a disconnect. |
 
+Over plain `ssh`, awesoMux estimates Claude Code and Codex activity from their on-screen controls. If the controls are hidden or change, the sidebar can show the previous status.
+
 ### Group work on a remote machine
 
 Set the destination in **Workspace → New Remote Workspace Group…**. New workspaces in the group connect to that host. If background sessions are off, **Enable and Create** turns them on for managed SSH.
