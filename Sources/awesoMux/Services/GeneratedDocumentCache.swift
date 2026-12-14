@@ -44,11 +44,13 @@ struct GeneratedDocumentCache: @unchecked Sendable {
     let fileNameSuffix: String
     let cacheDirectoryURL: URL
     let fileManager: FileManager
+    private let directoryPath: String
 
     init(cacheDirectoryURL: URL, fileNameSuffix: String, fileManager: FileManager = .default) {
         self.cacheDirectoryURL = cacheDirectoryURL
         self.fileNameSuffix = fileNameSuffix
         self.fileManager = fileManager
+        directoryPath = cacheDirectoryURL.standardizedFileURL.path
     }
 
     /// The support-directory location for a cache named `directoryName`.
@@ -61,24 +63,13 @@ struct GeneratedDocumentCache: @unchecked Sendable {
     /// a write and across a prune's enumerate-then-delete. Without it, a prune
     /// that enumerated before the new tab reached the store deletes the file a
     /// render just wrote and the document pane opens onto nothing.
-    ///
-    /// The lock orders the filesystem operations; it cannot refresh a keep-set.
-    /// A scheduled prune captures its references and authored generation before
-    /// running later. A render landing between capture and deletion is protected
-    /// by its newer generation; a write whose tab-open reaction is unfinished is
-    /// protected by a pending lease. Completed entries retire once a later prune
-    /// has crossed their generation, keeping this registry bounded.
-    /// `RemoteMarkdownSnapshotFetcher` solves the same race with a per-directory
-    /// task tail because its writes are eight-second SSH round trips that must
-    /// not block their caller; a generated-document write is a local write of a
-    /// couple of MiB at most, from a user-initiated command.
-    ///
-    /// The shared authored registry uses absolute paths; each prune stays inside
-    /// its validated directory. One lock orders filesystem operations across caches.
-    /// `ponytail:` key locks by directory if cross-cache contention is measured.
     nonisolated private static let cacheLock = NSLock()
+    /// Scheduling captures a generation and a copy-on-write lease snapshot
+    /// without waiting for disk I/O. When both locks are needed, take
+    /// `cacheLock` first. Keep every filesystem operation outside `pruneStateLock`.
+    nonisolated private static let pruneStateLock = NSLock()
 
-    private struct AuthoredPathState {
+    private struct AuthoredPathState: Sendable {
         /// The newest prune already scheduled when this write landed.
         var createdAfterPruneID: Int
         /// Cleared only after the caller has either opened the tab or abandoned
@@ -87,9 +78,9 @@ struct GeneratedDocumentCache: @unchecked Sendable {
         var leaseID: UUID?
     }
 
-    /// Same-process write leases, keyed by standardized absolute path.
-    // `nonisolated(unsafe)` promise: accessed only under `cacheLock`.
-    nonisolated(unsafe) private static var authoredPaths: [String: AuthoredPathState] = [:]
+    /// Same-process write leases, keyed by standardized directory and file paths.
+    // `nonisolated(unsafe)` promise: accessed only under `pruneStateLock`.
+    nonisolated(unsafe) private static var authoredPaths: [String: [String: AuthoredPathState]] = [:]
     nonisolated(unsafe) private static var nextPruneID = 0
     nonisolated(unsafe) private static var completedPruneIDs: [String: Int] = [:]
 
@@ -154,13 +145,16 @@ struct GeneratedDocumentCache: @unchecked Sendable {
             } catch {
                 return nil
             }
-            // Registration rides the write's critical section, so a prune can
-            // never hold a keep-set this write already falsified.
-            Self.authoredPaths[fileURL.standardizedFileURL.path] = AuthoredPathState(
-                createdAfterPruneID: Self.nextPruneID,
-                isPending: true,
-                leaseID: leaseID
-            )
+            // A prune can be scheduled while the write is on disk, but cannot
+            // inspect the file before its lease has been registered.
+            let path = fileURL.standardizedFileURL.path
+            Self.pruneStateLock.withLock {
+                Self.authoredPaths[directoryPath, default: [:]][path] = AuthoredPathState(
+                    createdAfterPruneID: Self.nextPruneID,
+                    isPending: true,
+                    leaseID: leaseID
+                )
+            }
             return fileURL
         }
     }
@@ -170,10 +164,12 @@ struct GeneratedDocumentCache: @unchecked Sendable {
     /// entry; a live or recently-closed tab still keeps the file itself.
     func completeWrite(at fileURL: URL, leaseID: UUID? = nil) {
         let path = fileURL.standardizedFileURL.path
-        Self.cacheLock.withLock {
-            guard var state = Self.authoredPaths[path], leaseID == nil || state.leaseID == leaseID else { return }
+        Self.pruneStateLock.withLock {
+            guard var state = Self.authoredPaths[directoryPath]?[path],
+                leaseID == nil || state.leaseID == leaseID
+            else { return }
             state.isPending = false
-            Self.authoredPaths[path] = state
+            Self.authoredPaths[directoryPath, default: [:]][path] = state
         }
     }
 
@@ -207,8 +203,7 @@ struct GeneratedDocumentCache: @unchecked Sendable {
     /// actual invariant, and it keeps a user's own file that happens to carry
     /// the suffix from being counted as app-authored.
     func contains(_ url: URL) -> Bool {
-        url.deletingLastPathComponent().standardizedFileURL.path
-            == cacheDirectoryURL.standardizedFileURL.path
+        url.deletingLastPathComponent().standardizedFileURL.path == directoryPath
     }
 
     func cacheFileName(cacheIdentityKey: String) -> String {
@@ -302,24 +297,25 @@ struct GeneratedDocumentCache: @unchecked Sendable {
         }
     }
 
-    private func scheduledPrune() -> (id: Int, authoredPaths: Set<String>) {
-        Self.cacheLock.withLock {
+    private func scheduledPrune() -> (id: Int, authoredPaths: [String: AuthoredPathState]) {
+        Self.pruneStateLock.withLock {
             Self.nextPruneID += 1
-            let paths = Set(Self.authoredPaths.keys.filter(belongsToThisCache))
-            return (Self.nextPruneID, paths)
+            return (Self.nextPruneID, Self.authoredPaths[directoryPath] ?? [:])
         }
     }
 
     private func pruneUnreferenced(
         keeping referencedFileURLs: Set<URL>,
         scheduledID: Int,
-        protecting authoredAtScheduling: Set<String>
+        protecting authoredAtScheduling: [String: AuthoredPathState]
     ) {
         Self.cacheLock.withLock {
-            let directoryPath = cacheDirectoryURL.standardizedFileURL.path
             // A newer prune may retire write protection before an older task
             // reaches this lock. Its stale keep-set must never run afterward.
-            guard scheduledID > Self.completedPruneIDs[directoryPath, default: 0] else { return }
+            let latestCompletedID = Self.pruneStateLock.withLock {
+                Self.completedPruneIDs[directoryPath, default: 0]
+            }
+            guard scheduledID > latestCompletedID else { return }
             // `createIfMissing: false`: a prune must never bring the directory
             // into existence, and a symlinked cache root is refused here too —
             // otherwise prune becomes a delete primitive aimed wherever the
@@ -341,19 +337,15 @@ struct GeneratedDocumentCache: @unchecked Sendable {
                 return
             }
             var referencedPaths = Set(referencedFileURLs.map(\.standardizedFileURL.path))
-            referencedPaths.formUnion(authoredAtScheduling)
+            referencedPaths.formUnion(authoredAtScheduling.keys)
             // A write after this prune was scheduled was absent from both the
             // captured authored set and the caller's earlier keep-set. Pending
             // writes need the same protection even when they predate the prune:
             // their tab-open reaction has not reached SessionStore yet.
-            referencedPaths.formUnion(
-                Self.authoredPaths.compactMap { path, state in
-                    guard belongsToThisCache(path),
-                        state.isPending || state.createdAfterPruneID >= scheduledID
-                    else { return nil }
-                    return path
-                }
-            )
+            let authored = Self.pruneStateLock.withLock { Self.authoredPaths[directoryPath] ?? [:] }
+            for (path, state) in authored where state.isPending || state.createdAfterPruneID >= scheduledID {
+                referencedPaths.insert(path)
+            }
             var completedAllEntries = true
             for entry in entries where !referencedPaths.contains(entry.standardizedFileURL.path) {
                 // Only the regular files a cache writes are ours to delete.
@@ -371,17 +363,13 @@ struct GeneratedDocumentCache: @unchecked Sendable {
             // Once a completed write has survived a prune scheduled strictly
             // after it landed, future prunes can trust their fresh store-derived
             // keep-set. Pending and post-schedule writes remain leased.
-            Self.authoredPaths = Self.authoredPaths.filter { path, state in
-                !belongsToThisCache(path)
-                    || state.isPending
-                    || state.createdAfterPruneID >= scheduledID
+            Self.pruneStateLock.withLock {
+                let remaining = Self.authoredPaths[directoryPath, default: [:]].filter { _, state in
+                    state.isPending || state.createdAfterPruneID >= scheduledID
+                }
+                Self.authoredPaths[directoryPath] = remaining.isEmpty ? nil : remaining
+                Self.completedPruneIDs[directoryPath] = scheduledID
             }
-            Self.completedPruneIDs[directoryPath] = scheduledID
         }
-    }
-
-    private func belongsToThisCache(_ path: String) -> Bool {
-        URL(fileURLWithPath: path).deletingLastPathComponent().standardizedFileURL.path
-            == cacheDirectoryURL.standardizedFileURL.path
     }
 }
