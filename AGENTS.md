@@ -77,8 +77,11 @@ Run `process-gate ./script/verify-runtime.sh` on a logged-in Mac with Accessibil
 and Screen Recording. It builds the sidebar and Watch harnesses, then stages the
 app in isolated profiles for the path bar and transcript Find journeys. Keep the
 printed evidence directory and the native reports it references. A failed
-permission probe or a foreground macOS security prompt skips the UI journeys and fails the run. Check the sidebar
-manually in both views as described above.
+permission probe or a foreground macOS security prompt skips the UI journeys and fails the run. Run
+`process-gate ./script/native-ui.sh --sidebar` with Codex installed to check
+both sidebar views and previews at 250 pt and 135% text. It starts Codex in
+an isolated home and supplies a synthetic prompt event. Inspect the captures
+for selection and layout.
 
 Run `process-gate ./script/runtime-benchmark/run.sh` with Git history available
 to compare the current renderer with the version at `7e7f77218`. It alternates

@@ -301,6 +301,7 @@ def main():
     parser.add_argument("--check-prerequisites", action="store_true")
     journeys = parser.add_mutually_exclusive_group()
     journeys.add_argument("--scrollback", action="store_true")
+    journeys.add_argument("--sidebar", action="store_true")
     journeys.add_argument("--pathbar", action="store_true")
     journeys.add_argument("--project-transcripts", action="store_true")
     parser.add_argument("--document-find", action="store_true")
@@ -716,6 +717,7 @@ def main():
                 "[terminal]\ncommand_bridge_enabled = true\n"
                 "[workspaces]\nconfirm_close_with_running_agent = true\n"
                 "[notifications]\nmuted = true\n"
+                + ("[appearance]\nui_text_scale = 1.35\nui_font = \"Georgia\"\n" if args.sidebar else "")
                 + (("[appearance]\nui_text_scale = " + os.environ.get("PR775_SCALE", "1.0") + "\nui_font = \"Georgia\"\n") if args.project_transcripts else ""))
             secret = secrets.token_hex(32)
             (fixtures / "secret").write_text(secret)
@@ -760,6 +762,8 @@ export GHOSTTY_SHELL_FEATURES=""
 ''')
             (fixtures / ".zshrc").write_text(startup)
             env.update(ZMX_DIR=str(socket), ZMX_DIR_MODE="700")
+            if args.sidebar:
+                run(["defaults", "write", profile["bundle"], "awesomux.sidebar.width", "-float", "250"], env=env)
             launch_app("initial")
             def initial_window():
                 """Wait for one unambiguous owned content window and retain failed observations."""
@@ -810,7 +814,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 return len(sessions()) == 1
             poll("first backend", first_backend)
             first = next(iter(sessions()))
-            if args.project_transcripts or args.diagnose_startup or args.scrollback or args.pathbar:
+            if args.project_transcripts or args.diagnose_startup or args.scrollback or args.pathbar or args.sidebar:
                 data = poll("shell identity", lambda: receipt(fixtures / (first + ".json")))
                 if data["session"] != first or data["profile"] != profile["profile"] \
                         or Path(data["namespace"]).resolve() != socket.resolve() or not alive(data["shellPID"]) \
@@ -824,6 +828,44 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
                 report["reason"] = "Startup ready; lifecycle and transcript journeys not executed"
                 log("startup", "pass")
+            elif args.sidebar:
+                report["mode"] = report["activeScenario"] = "sidebar"
+                poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
+                capture("shell")
+                codex = shutil.which("codex") or str(Path.home() / ".local/bin/codex")
+                if not os.access(codex, os.X_OK):
+                    raise Blocked("Install the Codex CLI to exercise the Agents sidebar")
+                # Use the real foreground process with an isolated home and a synthetic prompt event.
+                event = json.dumps(dict(v=1, source="codex", phase="promptSubmit", execution="thinking", kind="Codex"))
+                type_into(first, 'mkdir -p "$HOME/.codex" && echo ' + shlex.quote(event)
+                          + ' >> "$AWESOMUX_AGENT_EVENT_FILE" && CODEX_HOME="$HOME/.codex" ' + shlex.quote(codex))
+
+                def has_button(label):
+                    return any(b["description"] == label for b in snapshot()["buttons"])
+
+                poll("agent in footer", lambda: snapshot()["oneAgent"])
+                for name, switch, preview in [
+                    ("workspaces", "Show Agents Sidebar", "agent"),
+                    ("agents", "Show Workspaces Sidebar", "workspace"),
+                    ("returned", "Show Agents Sidebar", None),
+                ]:
+                    poll(name, lambda: has_button(switch))
+                    state = snapshot()
+                    report[name] = state
+                    if not state["focusedTerminal"] or not state["frontmost"]:
+                        raise RuntimeError(f"Lost terminal focus in {name}")
+                    if state["emptyAgents"] or (name != "agents" and not state["oneAgent"]):
+                        raise RuntimeError(f"Lost the active agent in {name}")
+                    capture(name)
+                    if preview:
+                        show, hide = f"Show {preview} preview", f"Hide {preview} preview"
+                        native("press", window_id, show)
+                        poll("opened preview", lambda: has_button(hide))
+                        capture(name + "-preview")
+                        native("press", window_id, hide)
+                        poll("closed preview", lambda: has_button(show))
+                        native("press", window_id, switch)
+                log("sidebar", "pass")
             elif args.pathbar:
                 report["mode"] = report["activeScenario"] = "pathbar"
                 branch_label = "Git branch " + branch

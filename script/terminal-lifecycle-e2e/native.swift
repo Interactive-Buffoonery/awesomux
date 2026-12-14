@@ -637,6 +637,12 @@ if command == "snapshot" {
         "focusedDescription": focusedElement.map { string($0, kAXDescriptionAttribute) } ?? "",
         "focusedValue": focusedElement.map { string($0, kAXValueAttribute) } ?? "",
         "terminals": terminalLabels,
+        "oneAgent": elements.contains {
+            string($0, kAXRoleAttribute) == kAXStaticTextRole && string($0, kAXValueAttribute) == "1 agent"
+        },
+        "emptyAgents": elements.contains {
+            string($0, kAXRoleAttribute) == kAXStaticTextRole && string($0, kAXValueAttribute) == "No agents to show"
+        },
         "modalCount": modals.count,
         "modalButtons": buttonRecords(modalElements),
         "buttons": buttonRecords(elements),
