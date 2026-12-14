@@ -101,6 +101,7 @@ let command = args.count > 1 ? args[1] : ""
 if command == "probe" {
     let console = consoleState()
     emit([
+        "securityPromptFrontmost": NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.SecurityAgent",
         "accessibility": AXIsProcessTrusted(), "screenCapture": CGPreflightScreenCaptureAccess(),
         "console": console["ready"] as? Bool == true, "consoleState": console,
     ])
@@ -651,10 +652,7 @@ if command == "snapshot" {
     // No AXRaise: an unlocked run accepted activation but returned
     // attributeUnsupported for it, so callers verify the resulting focus instead.
     let requested = app.activate(options: [])
-    // AppKit can accept the request while another process keeps keyboard focus.
-    let frontmost = AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-    result["frontmostRequestError"] = frontmost.rawValue
-    result["activationRequested"] = requested || frontmost == .success
+    result["activationRequested"] = requested
     emit(result)
 } else if command == "menu" {
     guard args.count == 6, let bar = attr(ax, kAXMenuBarAttribute) else { fail("menu requires window ID, menu and item") }

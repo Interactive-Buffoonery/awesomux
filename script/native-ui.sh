@@ -17,6 +17,8 @@ import json, sys
 from pathlib import Path
 probe = json.loads(Path(sys.argv[1]).read_text())
 print(json.dumps(probe, indent=2))
+if probe.get('securityPromptFrontmost'):
+    raise SystemExit('macOS SecurityAgent has focus. Have the Mac owner review the prompt before running native UI checks.')
 if not all(probe.get(key) is True for key in ('console', 'accessibility', 'screenCapture')):
     raise SystemExit('Native macOS UI prerequisites unavailable; no app was built or launched')
 PY

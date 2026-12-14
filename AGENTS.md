@@ -77,7 +77,7 @@ Run `process-gate ./script/verify-runtime.sh` on a logged-in Mac with Accessibil
 and Screen Recording. It builds the sidebar and Watch harnesses, then stages the
 app in isolated profiles for the path bar and transcript Find journeys. Keep the
 printed evidence directory and the native reports it references. A failed
-permission probe skips the UI journeys and fails the run. Check the sidebar
+permission probe or a foreground macOS security prompt skips the UI journeys and fails the run. Check the sidebar
 manually in both views as described above.
 
 Run `process-gate ./script/runtime-benchmark/run.sh` with Git history available
