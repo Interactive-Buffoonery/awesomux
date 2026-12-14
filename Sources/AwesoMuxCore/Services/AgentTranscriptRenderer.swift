@@ -72,7 +72,7 @@ public enum AgentTranscriptRenderer {
     /// voiding the guarantee.
     static let maximumRecordBytes = 256 * 1024
 
-    /// How much of the file's tail to read on the first attempt.
+    /// How much of the file's tail to consider on the first attempt.
     ///
     /// Sized against the two largest transcripts on the author's machine, end to
     /// end through this renderer: a 27 MB Claude session fits entirely inside the
@@ -82,12 +82,8 @@ public enum AgentTranscriptRenderer {
     /// `event_msg` records and `reasoning.encrypted_content` ciphertext, neither
     /// of which is rendered.
     ///
-    /// Note: one fixed window rather than a chunked backwards walk that keeps
-    /// reading until the budget is full. The window grows only for the one case a
-    /// fixed size gets badly *wrong* (below); an under-filled window still yields
-    /// hundreds of KB of recent conversation, which is more than a reader
-    /// consumes. Switch to a chunked read if a real session is ever seen where
-    /// the window, not the budget, is the binding constraint on useful history.
+    /// Linear providers read this window backwards in chunks and stop once the
+    /// output budget is full. Pi needs the entire window to resolve its branch.
     public static let initialWindowBytes = 32 * 1024 * 1024
 
     /// The ceiling on window growth. Growth exists solely so a tail that lands
@@ -212,39 +208,148 @@ public enum AgentTranscriptRenderer {
         let ceiling = bounds.ceiling
         var window = bounds.initial
         while true {
-            let tail: Data
-            let startOffset: UInt64
-            let precedingByte: UInt8?
+            let exhausted = window >= fileSize || window >= ceiling
+            let rendered: Rendered
             do {
-                (tail, startOffset, precedingByte) = try transcript.handle.readSuffix(
-                    maximumBytes: window
-                )
+                if provider != .pi,
+                    let reverse = try renderReverseWindow(
+                        transcript, provider: provider, chrome: chrome, window: window,
+                        isFinalWindow: exhausted, budgetBytes: budgetBytes
+                    )
+                {
+                    rendered = reverse
+                } else {
+                    let tail = try transcript.handle.readSuffix(maximumBytes: window)
+                    rendered = render(
+                        jsonlTail: tail.data, provider: provider, chrome: chrome,
+                        sessionID: transcript.sessionID, hasEarlierBytes: tail.startOffset > 0,
+                        startsOnRecordBoundary: tail.precedingByte == UInt8(ascii: "\n"),
+                        isFinalWindow: exhausted, budgetBytes: budgetBytes
+                    )
+                }
             } catch {
                 return .failure(.unreadable(error))
             }
-            let exhausted = window >= fileSize || window >= ceiling
-            let rendered = render(
-                jsonlTail: tail,
-                provider: provider,
-                chrome: chrome,
-                sessionID: transcript.sessionID,
-                // From the offset actually read, never from the size captured
-                // at `open`: a file truncated in between reads short from byte
-                // zero, and the stale comparison would drop a whole first
-                // record and claim turns were omitted that never existed.
-                hasEarlierBytes: startOffset > 0,
-                // A window that begins right after a newline begins on a whole
-                // record, so there is no leading fragment to drop.
-                startsOnRecordBoundary: precedingByte == UInt8(ascii: "\n"),
-                // The pure render accounts for what it drops only when there
-                // will be no wider window to try.
-                isFinalWindow: exhausted,
-                budgetBytes: budgetBytes
-            )
             if rendered.renderedRecordCount > 0 || exhausted {
                 return .success(rendered.text)
             }
-            window = min(window * 4, ceiling)
+            window = window > ceiling / 4 ? ceiling : window * 4
+        }
+    }
+
+    private static func renderReverseWindow(
+        _ transcript: AgentTranscript,
+        provider: AgentTranscriptImporter.Provider,
+        chrome: Chrome,
+        window: Int,
+        isFinalWindow: Bool,
+        budgetBytes: Int
+    ) throws(SecureFileReadError) -> Rendered? {
+        let handle = transcript.handle
+        let end = handle.readableSize
+        let start = end > UInt64(window) ? end - UInt64(window) : 0
+        var dropsLeadingFragment = false
+        if start > 0 {
+            let boundary = try handle.readRange((start - 1)..<(start + 1))
+            guard boundary.count == 2 else { return nil }
+            dropsLeadingFragment = boundary.first != UInt8(ascii: "\n")
+            // The fixed renderer drops its first nonempty line when the cut
+            // lands on the newline ending a partial record. Preserve that case.
+            if dropsLeadingFragment, boundary.last == UInt8(ascii: "\n") { return nil }
+        }
+
+        var records = ReverseRecords(handle: handle, start: start, end: end, dropsLeadingFragment: dropsLeadingFragment)
+        var output = JSONLOutput(
+            chrome: chrome, sessionID: transcript.sessionID, budgetBytes: budgetBytes,
+            hasEarlierBytes: start > 0)
+        while let record = try records.next() {
+            let chunk: String? =
+                if let data = record.data {
+                    renderRecord(data, provider: provider)
+                } else {
+                    elisionMarker(byteCount: record.count, chrome: chrome)
+                }
+            if let chunk, !output.append(chunk) {
+                // The fixed pass can still report the omitted leading fragment
+                // when the first renderable record exceeds a custom budget.
+                if isFinalWindow, dropsLeadingFragment, output.isEmpty { return nil }
+                break
+            }
+        }
+
+        // Re-anchor through the fixed reader if the file shrank during the walk.
+        guard !records.readShort, handle.readableSize >= end else { return nil }
+        return output.finish(droppedFragmentBytes: isFinalWindow ? records.droppedFragmentBytes : nil)
+    }
+
+    /// Walks a fixed descriptor range newest-first. Chunk boundaries can split
+    /// a record anywhere, including inside UTF-8, so only complete lines are
+    /// passed to the decoder. Oversize lines retain only their byte count.
+    private struct ReverseRecords {
+        private static let chunkBytes: UInt64 = 64 * 1024
+        private static let newline = UInt8(ascii: "\n")
+
+        let handle: SecureFileReadHandle
+        let start: UInt64
+        let dropsLeadingFragment: Bool
+        private var offset: UInt64
+        private var buffer = Data()
+        private(set) var readShort = false
+        private(set) var droppedFragmentBytes: Int?
+
+        init(handle: SecureFileReadHandle, start: UInt64, end: UInt64, dropsLeadingFragment: Bool) {
+            self.handle = handle
+            self.start = start
+            self.dropsLeadingFragment = dropsLeadingFragment
+            offset = end
+        }
+
+        mutating func next() throws(SecureFileReadError) -> (count: Int, data: Data?)? {
+            var count = 0
+            var parts: [Data] = []
+            while !buffer.isEmpty || offset > start {
+                if buffer.isEmpty {
+                    let lower = offset - min(offset - start, Self.chunkBytes)
+                    buffer = try handle.readRange(lower..<offset)
+                    guard buffer.count == Int(offset - lower) else {
+                        readShort = true
+                        return nil
+                    }
+                    offset = lower
+                }
+
+                let separator = buffer.withUnsafeBytes { (rawBytes: UnsafeRawBufferPointer) in
+                    rawBytes.lastIndex(of: Self.newline).map { buffer.startIndex + $0 }
+                }
+                let part = buffer[(separator.map { $0 + 1 } ?? buffer.startIndex)...]
+                buffer = buffer[..<(separator ?? buffer.startIndex)]
+                if separator != nil, count == 0, !part.isEmpty {
+                    return (part.count, part.count <= maximumRecordBytes ? part : nil)
+                }
+
+                count += part.count
+                if count > maximumRecordBytes {
+                    if !parts.isEmpty { parts.removeAll() }
+                } else if !part.isEmpty {
+                    parts.append(part)
+                }
+                if separator != nil, count > 0 { return (count, Self.join(parts)) }
+            }
+
+            guard count > 0 else { return nil }
+            if dropsLeadingFragment {
+                droppedFragmentBytes = count
+                return nil
+            }
+            return (count, Self.join(parts))
+        }
+
+        private static func join(_ parts: [Data]) -> Data? {
+            guard let first = parts.first else { return nil }
+            if parts.count == 1 { return first }
+            var line = Data()
+            for part in parts.reversed() { line.append(part) }
+            return line
         }
     }
 
@@ -414,17 +519,6 @@ public enum AgentTranscriptRenderer {
         isFinalWindow: Bool,
         budgetBytes: Int
     ) -> Rendered {
-        let header = header(chrome: chrome, sessionID: sessionID)
-        let truncationNotice = truncationNotice(chrome)
-        let emptyWindowNotice = emptyWindowNotice(chrome)
-        // Every notice is reserved up front, not charged when emitted: their
-        // sizes are known and the budget must survive the worst case where they
-        // all appear. Charging them late is how a "check after rendering" loop
-        // is reintroduced by accident.
-        let reserved =
-            header.utf8.count + truncationNotice.utf8.count + emptyWindowNotice.utf8.count
-        var remaining = budgetBytes - reserved
-
         var lines = jsonlTail.split(separator: UInt8(ascii: "\n"))
         // A window that starts mid-file usually starts mid-record, so its first
         // line is a fragment and is dropped. `startsOnRecordBoundary` is the
@@ -440,36 +534,19 @@ public enum AgentTranscriptRenderer {
             droppedFragmentBytes = lines.removeFirst().count
         }
 
-        var chunks: [String] = []
-        var isTruncated = hasEarlierBytes
         let piBranch = provider == .pi ? piBranchIndex(in: lines) : nil
-        // Fail open, but say so: a window that yields no Pi entry ids — a tail
-        // that begins before the newest record with an id, or renamed fields
-        // after schema drift — cannot prove branch membership, so every entry
-        // is rendered rather than nothing, with one notice instead of the
-        // silence that would present abandoned branches as the live
-        // conversation. Charged up front like the other notices, so the
-        // budget holds whether or not it appears.
-        var branchUnavailableNotice: String?
-        if provider == .pi, piBranch == nil {
-            let notice = italicNotice(chrome.branchUnavailableNotice)
-            remaining -= notice.utf8.count
-            branchUnavailableNotice = notice
-        }
+        // Without any Pi entry ids, show the window with a notice that branch
+        // membership could not be established.
+        var output = JSONLOutput(
+            chrome: chrome, sessionID: sessionID, budgetBytes: budgetBytes,
+            hasEarlierBytes: hasEarlierBytes, branchUnavailable: provider == .pi && piBranch == nil
+        )
         for index in lines.indices.reversed() {
             let line = lines[index]
-            guard !line.isEmpty else { continue }
-
             let chunk: String
             if line.count > maximumRecordBytes {
-                // Measured, not parsed. This branch is the whole reason the
-                // budget survives a 57 MB record — and it runs BEFORE the Pi
-                // branch filter, because deciding whether an oversized record
-                // belongs to the active branch would require decoding it. A Pi
-                // record past the cap reports its size like any other
-                // provider's, without proof it was on the branch; the marker
-                // names a size, not a turn, so the worst case is a reported
-                // omission for a record the reader was never going to see.
+                // Oversize records are measured before Pi's branch filter,
+                // since they were too large to include in the branch index.
                 chunk = elisionMarker(byteCount: line.count, chrome: chrome)
             } else {
                 if let piBranch, !piBranch.isActiveBranchLine(at: index) {
@@ -480,43 +557,66 @@ public enum AgentTranscriptRenderer {
                 }
                 chunk = rendered
             }
+            if !output.append(chunk) { break }
+        }
+        return output.finish(droppedFragmentBytes: isFinalWindow ? droppedFragmentBytes : nil)
+    }
 
+    private struct JSONLOutput {
+        let chrome: Chrome
+        let header: String
+        let truncationNotice: String
+        let emptyWindowNotice: String
+        let branchUnavailableNotice: String
+        private var remaining: Int
+        private var isTruncated: Bool
+        private var chunks: [String] = []
+
+        var isEmpty: Bool { chunks.isEmpty }
+
+        init(
+            chrome: Chrome, sessionID: String, budgetBytes: Int, hasEarlierBytes: Bool,
+            branchUnavailable: Bool = false
+        ) {
+            self.chrome = chrome
+            header = AgentTranscriptRenderer.header(chrome: chrome, sessionID: sessionID)
+            truncationNotice = AgentTranscriptRenderer.truncationNotice(chrome)
+            emptyWindowNotice = AgentTranscriptRenderer.emptyWindowNotice(chrome)
+            branchUnavailableNotice = branchUnavailable ? italicNotice(chrome.branchUnavailableNotice) : ""
+            // Reserve space for every notice before admitting any content.
+            let reserved =
+                header.utf8.count + truncationNotice.utf8.count + emptyWindowNotice.utf8.count
+                + branchUnavailableNotice.utf8.count
+            remaining = budgetBytes - reserved
+            isTruncated = hasEarlierBytes
+        }
+
+        mutating func append(_ chunk: String) -> Bool {
             let cost = chunk.utf8.count
             guard cost <= remaining else {
                 isTruncated = true
-                break
+                return false
             }
             remaining -= cost
             chunks.append(chunk)
+            return true
         }
 
-        // A tail that holds nothing but the end of one enormous record renders
-        // no turns at all: the fragment is dropped above, and whatever follows
-        // it is ignorable. Widening the window is the first answer, but a record
-        // bigger than the ceiling cannot be escaped that way — a 57 MB record
-        // trailed by 9.3 MiB of `attachment` lines defeats even 64 MiB. On the
-        // last pass, name what was dropped. Returning the bare "nothing here"
-        // notice would reproduce the blanked scrollback this feature exists to
-        // cure, and would do it while a record sat right there, unreported.
-        if chunks.isEmpty, isFinalWindow, let droppedFragmentBytes {
-            let marker = fragmentElisionMarker(atLeastBytes: droppedFragmentBytes, chrome: chrome)
-            if marker.utf8.count <= remaining {
-                chunks.append(marker)
+        mutating func finish(droppedFragmentBytes: Int?) -> Rendered {
+            // A final window may still start inside an enormous record. If no
+            // turn fit, show the fragment's measured lower bound.
+            if chunks.isEmpty, let droppedFragmentBytes {
+                let marker = fragmentElisionMarker(atLeastBytes: droppedFragmentBytes, chrome: chrome)
+                if marker.utf8.count <= remaining { chunks.append(marker) }
             }
-        }
 
-        var text = header
-        if isTruncated {
-            text += truncationNotice
-        }
-        if let branchUnavailableNotice {
+            var text = header
+            if isTruncated { text += truncationNotice }
             text += branchUnavailableNotice
+            if chunks.isEmpty { text += emptyWindowNotice }
+            text += chunks.reversed().joined()
+            return Rendered(text: text, renderedRecordCount: chunks.count, isTruncated: isTruncated)
         }
-        if chunks.isEmpty {
-            text += emptyWindowNotice
-        }
-        text += chunks.reversed().joined()
-        return Rendered(text: text, renderedRecordCount: chunks.count, isTruncated: isTruncated)
     }
 
     // MARK: Document chrome
