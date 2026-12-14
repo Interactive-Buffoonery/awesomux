@@ -1127,7 +1127,8 @@ final class GhosttyRuntime {
 
     private func scheduleShellActivityDebounceRefreshIfNeeded(
         _ hasPendingDebounce: Bool,
-        sessionStore: SessionStore
+        sessionStore: SessionStore,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
         let storeID = ObjectIdentifier(sessionStore)
         shellActivityDebounceRefreshTasks.removeValue(forKey: storeID)?.cancel()
@@ -1138,7 +1139,11 @@ final class GhosttyRuntime {
             SessionStore.shellActivityIdleDebounceInterval
         )
         shellActivityDebounceRefreshTasks[storeID] = Task { @MainActor [weak self, weak sessionStore] in
-            try? await Task.sleep(for: .seconds(delay))
+            do {
+                try await clock.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
             guard !Task.isCancelled, let self else { return }
             self.shellActivityDebounceRefreshTasks[storeID] = nil
             guard let sessionStore else { return }
