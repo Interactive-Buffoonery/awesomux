@@ -13,7 +13,7 @@ named in the table:
 | Sparkle | 2.10.0 | `Sparkle/LICENSE` |
 | Ghostty | `2f48b039c139b8afac2677e46b6a2aab6e9d24d6` | `Ghostty/LICENSE` |
 | iTerm2 Color Schemes (bundled by Ghostty) | `mbadolato/iTerm2-Color-Schemes` release `release-20261204-190047-9ad0646` | `iTerm2ColorSchemes/LICENSE` |
-| zmx / amx | `228fa6eb73512fa4ac2fe6fc3efb2d40e2b2a1cd` | `zmx/LICENSE` |
+| zmx / amx | `5fb288fc5804cf134755a3a0fe7f5899efc3839d` | `zmx/LICENSE` |
 | Hack Nerd Font Mono | `ryanoasis/nerd-fonts` 3.4.0 (self-reported by the bundled TTFs) | `HackNerdFontMono/LICENSE.md` |
 | OpenMono Nerd | `anomalyco/openmono` 1.001 | `OpenMonoNerd/OFL.txt` and `OpenMonoNerd/licenses/` |
 | Geist Sans | `vercel/geist-font` 1.700 (self-reported by the bundled TTFs) | `Geist/OFL.txt` |
