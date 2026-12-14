@@ -70,3 +70,12 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
   [merge-risk](.agents/skills/merge-risk/SKILL.md) under Notes, and the
   [PR template](.github/pull_request_template.md) with the linked issue.
   Never bypass hooks.
+
+### Runtime verification
+
+Run `process-gate ./script/verify-runtime.sh` on a logged-in Mac with Accessibility
+and Screen Recording. It builds the sidebar and Watch harnesses, then stages the
+app in isolated profiles for the path bar and transcript Find journeys. Keep the
+printed evidence directory and the native reports it references. A failed
+permission probe skips the UI journeys and fails the run. Check the sidebar
+manually in both views as described above.
