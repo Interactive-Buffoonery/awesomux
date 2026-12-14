@@ -53,11 +53,11 @@ struct ShellActivityReducer: Sendable {
         var targetActivityByPaneID: [TerminalPane.ID: ShellActivity] = [:]
         for group in groups {
             for session in group.sessions {
-                for pane in session.panes {
+                session.layout.forEachPane { pane in
                     guard pane.agentKind == .shell else {
                         debounceStateByPaneID[pane.id] = nil
                         targetActivityByPaneID[pane.id] = .idle
-                        continue
+                        return
                     }
 
                     let rawActivity: ShellActivity = busyByPaneID[pane.id] == true
@@ -75,37 +75,27 @@ struct ShellActivityReducer: Sendable {
             }
         }
 
-        // Phase 2: apply the computed activities to the panes.
-        //
-        // Only REASSIGN a session's layout when a pane actually changed. The
-        // inner closure already returns unchanged panes, but the outer
-        // `layout = mappingPanes { ... }` assignment fires `@Observable`
-        // unconditionally (the Observation setter notifies on every write, not
-        // just value changes) — so without the `changed` gate, this rewrote every
-        // session's layout on every ~250ms shell-activity sample, re-rendering the
-        // entire sidebar for 2 idle background shells while the user scrolled an
-        // unrelated agent pane (INT-523 scroll stutter — the dominant trigger).
-        // We can't gate on `newLayout != oldLayout`: `TerminalPane ==` is a
-        // render-only subset that excludes `shellActivity`, so a real busy/idle
-        // flip would compare equal and never apply.
+        // Check activity directly before rebuilding or publishing a layout.
+        // TerminalPane equality excludes shellActivity (INT-523).
         for groupIndex in groups.indices {
             for sessionIndex in groups[groupIndex].sessions.indices {
-                var changed = false
-                let newLayout = groups[groupIndex].sessions[sessionIndex].layout
-                    .mappingPanes { pane in
-                        guard let target = targetActivityByPaneID[pane.id],
-                              pane.shellActivity != target else {
-                            return pane
-                        }
-                        changed = true
-                        var pane = pane
-                        pane.shellActivity = target
+                let layout = groups[groupIndex].sessions[sessionIndex].layout
+                guard
+                    layout.contains(where: { pane in
+                        let target = targetActivityByPaneID[pane.id] ?? pane.shellActivity
+                        return target != pane.shellActivity
+                    })
+                else { continue }
+
+                groups[groupIndex].sessions[sessionIndex].layout = layout.mappingPanes { pane in
+                    guard let target = targetActivityByPaneID[pane.id], pane.shellActivity != target else {
                         return pane
                     }
-                if changed {
-                    groups[groupIndex].sessions[sessionIndex].layout = newLayout
-                    didChange = true
+                    var pane = pane
+                    pane.shellActivity = target
+                    return pane
                 }
+                didChange = true
             }
         }
 
