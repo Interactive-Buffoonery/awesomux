@@ -50,7 +50,12 @@ struct UnmanagedSSHAgentStatusTests {
         #expect(store.selectedSession?.agentState == .thinking)
         sample(waiting, history: working, age: 2)
         #expect(store.selectedSession?.agentState == .thinking)
+        store.recordOutputNotification(
+            sessionID: session.id, paneID: pane.id, reason: .bell, observedAt: ProcessInfo.processInfo.systemUptime, canNotify: true)
         sample(waiting, history: working)
+        #expect(store.selectedSession?.attentionReason == .bell)
+        #expect(store.selectedSession?.unreadNotificationCount == 1)
+        store.markPaneSeen(sessionID: session.id, paneID: pane.id)
         #expect(store.selectedSession?.agentState == .waiting)
     }
 }

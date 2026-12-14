@@ -1121,12 +1121,13 @@ extension GhosttySurfaceNSView {
         // remote controls can show a turn boundary. Preserve attention and unread.
         guard let state = controls.state,
             let pane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID),
-            pane.agentKind == controls.kind, pane.agentState != state,
-            pane.agentState != .error, pane.attentionReason == nil,
+            pane.agentKind == controls.kind, pane.agentExecutionState != state.executionState,
+            pane.agentExecutionState != .error,
             !shouldSuppressVisibleTextState(state, now: now)
         else { return }
         if sessionStore.applyDetectedAgentState(
-            id: sessionID, paneID: paneID, detectedState: state, clearsAttention: false)
+            id: sessionID, paneID: paneID, detectedState: state, clearsAttention: false),
+            pane.attentionReason == nil
         {
             announce(
                 terminalEventState.visibleTextAgentStateReducer.announcementIntent(
