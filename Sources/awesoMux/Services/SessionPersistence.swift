@@ -147,6 +147,7 @@ enum SessionPersistence {
     // Not `private` so a test asserting "no write landed" can size its wait
     // against the real interval instead of a literal that goes stale silently.
     nonisolated static let debounceInterval: Duration = .milliseconds(500)
+    private static let displayOnlyTitleCheckpointInterval: Duration = .seconds(5)
     nonisolated private static let jsonEncoder: JSONEncoder = {
         let encoder = JSONEncoder()
         // Sorted keys keep the digest stable if any Dictionary ever enters
@@ -185,7 +186,12 @@ enum SessionPersistence {
     )
     // Readable by tests so a deliberately stalled writer can be drained.
     private(set) static var pendingWrite: Task<Void, Never>?
-    private static var scheduledCheckpoint: Task<Void, Never>?
+    enum SaveReason {
+        case structural
+        case displayOnlyTitle
+    }
+
+    private static var scheduledCheckpoint: (reason: SaveReason, task: Task<Void, Never>)?
     private struct Checkpoint: Sendable {
         var snapshot: SessionSnapshot
         var capturedAt: Date
@@ -194,7 +200,7 @@ enum SessionPersistence {
     private static var latestCheckpoint: Checkpoint?
 
     private static func cancelAutomaticWrites() {
-        scheduledCheckpoint?.cancel()
+        scheduledCheckpoint?.task.cancel()
         scheduledCheckpoint = nil
         latestCheckpoint = nil
         pendingWrite?.cancel()
@@ -698,12 +704,12 @@ enum SessionPersistence {
         return maxDepth
     }
 
-    /// Coalesces mutations into fixed 500 ms windows. Later requests replace
-    /// the payload without moving the deadline, so continuous title changes
-    /// cannot starve structural checkpoints. This bounds scheduling delay, not
-    /// executor availability or successful disk I/O. COW makes capture cheap.
+    /// Coalesces requests into fixed windows. Structural changes promote a
+    /// pending title-only checkpoint to a 500 ms window. Later title requests
+    /// refresh the payload and leave a structural deadline in place.
     static func save(
         _ store: SessionStore,
+        reason: SaveReason = .structural,
         completion: (@MainActor @Sendable (Result<Void, RecoverySnapshotReplacementError>) -> Void)? = nil
     ) {
         validateSnapshotOnDiskIfNeeded()
@@ -712,10 +718,15 @@ enum SessionPersistence {
             return
         }
         latestCheckpoint = Checkpoint(snapshot: store.snapshot(), capturedAt: Date(), completion: completion)
-        guard scheduledCheckpoint == nil else { return }
+        if let scheduledCheckpoint {
+            guard scheduledCheckpoint.reason == .displayOnlyTitle, reason == .structural else { return }
+            scheduledCheckpoint.task.cancel()
+        }
         let environment = readEnvironment()
-        scheduledCheckpoint = Task { @MainActor in
-            try? await environment.sleep(debounceInterval)
+        let interval = reason == .structural ? debounceInterval : displayOnlyTitleCheckpointInterval
+        let task = Task<Void, Never> { @MainActor in
+            guard !Task.isCancelled else { return }
+            try? await environment.sleep(interval)
             guard !Task.isCancelled else { return }
             scheduledCheckpoint = nil
             guard let checkpoint = latestCheckpoint else { return }
@@ -736,6 +747,7 @@ enum SessionPersistence {
                 }
             }
         }
+        scheduledCheckpoint = (reason, task)
     }
 
     /// Cancels any pending debounced write before doing a synchronous final
