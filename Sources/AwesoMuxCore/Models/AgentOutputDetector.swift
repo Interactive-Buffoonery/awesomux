@@ -152,7 +152,7 @@ public struct AgentOutputDetector: Sendable {
             if containsCodexQuestionPrompt(lines) {
                 return AgentOutputDetection(state: .needsAttention, agentKind: .codex, codexUI: .question)
             }
-            if let composerState = codexComposerState(lines) {
+            if let composerState = Self.codexComposerState(lines.map { $0.trimmingCharacters(in: .whitespaces) }) {
                 return AgentOutputDetection(state: composerState, agentKind: .codex, codexUI: .composer)
             }
         }
@@ -624,8 +624,7 @@ public struct AgentOutputDetector: Sendable {
         return hasSelectedChoice
     }
 
-    private func codexComposerState(_ lines: [Substring]) -> AgentState? {
-        let trimmed = lines.map { $0.trimmingCharacters(in: .whitespaces) }
+    static func codexComposerState(_ trimmed: [String]) -> AgentState? {
         let bottom = trimmed.indices.filter { !trimmed[$0].isEmpty }.suffix(8)
         guard let footer = bottom.last,
             trimmed[footer].range(
