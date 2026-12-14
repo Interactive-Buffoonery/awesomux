@@ -27,11 +27,11 @@ struct UnmanagedSSHAgentStatusTests {
             "› Ask Codex to do anything\nGPT-6.3-Astra medium · ~/project · Example\n← for agents · ? for shortcuts    ⚠ 2 warnings · f2 to view"
         let working =
             kind == .claudeCode
-            ? "✻ Working… (esc to interrupt)\n\n" + claude
+            ? "✻ Working… (esc to interrupt · ctrl+t to show todos)\n  ⎿ Tip: Use /help for commands.\n\n" + claude
             : "• Working (40s • esc to interrupt)\n  └ Tip: Use ^x a to open the agent command center.\n\n" + codex
         let waiting =
             kind == .claudeCode
-            ? "✻ Baked for 49s · done 6:53 PM\n\n※ recap: Finished.\n\n" + claude
+            ? "✻ Baked for 49s · done 6:53 PM\n\n※ recap: Explained how to use esc to interrupt.\n\n" + claude
             : "• Worked for 40s\n\n" + codex
         func sample(_ active: String, history: String, age: TimeInterval = 0) {
             view.terminalEventState.sshForegroundObservation = (

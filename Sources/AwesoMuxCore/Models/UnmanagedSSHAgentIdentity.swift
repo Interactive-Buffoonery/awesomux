@@ -52,14 +52,12 @@ public enum UnmanagedSSHAgentIdentity {
         // Claude keeps its composer on screen during work. Only a turn timer
         // immediately above the prompt (possibly followed by a recap) ends it.
         let above = lines.dropLast(3).reversed().drop(while: { $0.isEmpty })
-        let last = above.first ?? ""
-        if footer.contains("esc to interrupt") || last.hasSuffix("esc to interrupt)") || last == "esc to interrupt" {
+        let paragraph = above.prefix(while: { !$0.isEmpty })
+        let isRecap = paragraph.last?.dropFirst().hasPrefix(" recap:") == true
+        if footer.contains("esc to interrupt") || (!isRecap && paragraph.contains(where: { $0.contains("esc to interrupt") })) {
             return (.claudeCode, .thinking)
         }
-        let paragraph = above.prefix(while: { !$0.isEmpty })
-        let timer =
-            paragraph.last?.dropFirst().hasPrefix(" recap:") == true
-            ? above.dropFirst(paragraph.count).first(where: { !$0.isEmpty }) : last
+        let timer = isRecap ? above.dropFirst(paragraph.count).first(where: { !$0.isEmpty }) : above.first
         if timer?.range(of: #"^\S \w+ for .+ · done \d{1,2}:\d{2}(?: [ap]m)?$"#, options: .regularExpression) != nil {
             return (.claudeCode, .waiting)
         }
