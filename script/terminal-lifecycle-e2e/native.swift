@@ -651,7 +651,10 @@ if command == "snapshot" {
     // No AXRaise: an unlocked run accepted activation but returned
     // attributeUnsupported for it, so callers verify the resulting focus instead.
     let requested = app.activate(options: [])
-    result["activationRequested"] = requested
+    // AppKit can accept the request while another process keeps keyboard focus.
+    let frontmost = AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    result["frontmostRequestError"] = frontmost.rawValue
+    result["activationRequested"] = requested || frontmost == .success
     emit(result)
 } else if command == "menu" {
     guard args.count == 6, let bar = attr(ax, kAXMenuBarAttribute) else { fail("menu requires window ID, menu and item") }
