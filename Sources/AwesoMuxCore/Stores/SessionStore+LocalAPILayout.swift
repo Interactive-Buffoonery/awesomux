@@ -53,15 +53,32 @@ public extension SessionStore {
     func resolveLocalAPIPane(
         _ request: LocalAPIRequest, scope: LocalAPITargetScope, matching expectedTarget: LocalAPIPane? = nil
     ) throws -> (TerminalSession, TerminalPane, LocalAPIPane) {
-        let nameKey = request.targetName.map(Self.localAPINameKey)
-        let matches = localAPIWorkspaces(scope).flatMap { workspace in
-            workspace.panes.filter { pane in
-                if let paneID = request.paneID { return pane.id == paneID }
-                return pane.isTitleUserEdited && Self.localAPINameKey(pane.title) == nameKey
-            }.map { (workspace, $0) }
+        let match: (TerminalSession, TerminalPane)
+        // UUID revalidation normally needs only the expected workspace. Keep
+        // scoped matching for names and duplicate IDs, including restored data.
+        if let paneID = request.paneID, let expectedTarget,
+            !index.duplicatePaneIDs.contains(paneID),
+            !index.duplicateSessionIDs.contains(expectedTarget.workspaceID)
+        {
+            guard paneID == expectedTarget.paneID, scope.allows(workspaceID: expectedTarget.workspaceID),
+                let expectedWorkspace = session(id: expectedTarget.workspaceID),
+                let currentPane = expectedWorkspace.layout.pane(id: paneID)
+            else { throw LocalAPIError.staleTarget }
+            match = (expectedWorkspace, currentPane)
+        } else {
+            let nameKey = request.targetName.map(Self.localAPINameKey)
+            let matches = localAPIWorkspaces(scope).flatMap { workspace in
+                workspace.panes.filter { pane in
+                    if let paneID = request.paneID { return pane.id == paneID }
+                    return pane.isTitleUserEdited && Self.localAPINameKey(pane.title) == nameKey
+                }.map { (workspace, $0) }
+            }
+            guard let first = matches.first else { throw LocalAPIError.notFound }
+            guard matches.count == 1 else { throw LocalAPIError.ambiguous }
+            match = first
         }
-        guard let (workspace, pane) = matches.first else { throw LocalAPIError.notFound }
-        guard matches.count == 1 else { throw LocalAPIError.ambiguous }
+
+        let (workspace, pane) = match
         let target = try localAPIPane(pane, workspaceID: workspace.id)
         if let expectedTarget,
             target.paneID != expectedTarget.paneID || target.workspaceID != expectedTarget.workspaceID
