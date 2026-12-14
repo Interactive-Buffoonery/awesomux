@@ -45,6 +45,8 @@ struct UnmanagedSSHAgentStatusTests {
         if kind == .claudeCode {
             sample(waiting, history: working)
             #expect(store.selectedSession?.agentState == .waiting)
+            sample("  ⎿  README.md: Press esc to interrupt the command.\n\n" + claude, history: waiting)
+            #expect(store.selectedSession?.agentState == .waiting)
         }
         sample(working, history: waiting)
         #expect(store.selectedSession?.agentState == .thinking)

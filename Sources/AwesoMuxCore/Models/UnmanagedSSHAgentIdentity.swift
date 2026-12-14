@@ -54,7 +54,13 @@ public enum UnmanagedSSHAgentIdentity {
         let above = lines.dropLast(3).reversed().drop(while: { $0.isEmpty })
         let paragraph = above.prefix(while: { !$0.isEmpty })
         let isRecap = paragraph.last?.dropFirst().hasPrefix(" recap:") == true
-        if footer.contains("esc to interrupt") || (!isRecap && paragraph.contains(where: { $0.contains("esc to interrupt") })) {
+        let hasInterruptControl =
+            !isRecap
+            && paragraph.contains { line in
+                line == "esc to interrupt"
+                    || line.range(of: #"\([^()]*\besc to interrupt(?: · [^()]*)?\)$"#, options: .regularExpression) != nil
+            }
+        if footer.contains("esc to interrupt") || hasInterruptControl {
             return (.claudeCode, .thinking)
         }
         let timer = isRecap ? above.dropFirst(paragraph.count).first(where: { !$0.isEmpty }) : above.first
