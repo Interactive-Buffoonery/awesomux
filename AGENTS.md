@@ -79,3 +79,8 @@ app in isolated profiles for the path bar and transcript Find journeys. Keep the
 printed evidence directory and the native reports it references. A failed
 permission probe skips the UI journeys and fails the run. Check the sidebar
 manually in both views as described above.
+
+Run `process-gate ./script/runtime-benchmark/run.sh` with Git history available
+to compare the current renderer with the version at `7e7f77218`. It alternates
+four runs each on the same synthetic Claude transcript and checks every output
+byte before reporting median speedup. This measures debug rendering only.
