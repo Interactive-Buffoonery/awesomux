@@ -180,6 +180,13 @@ jobs:
     # only a manual maintainer dispatch may skip it via the skip_tests input
     # (the tag lane cannot carry inputs, so the escape hatch is dispatch-only).
     if: ${{ !cancelled() && !inputs.skip_tests && (github.event_name != 'schedule' || needs.nightly-gate.outputs.should_build == 'true') }}
+    # Each leg sets only its own output. A leg that never gets a runner
+    # cannot report success, even if the matrix result looks green.
+    outputs:
+      zmx: ${{ steps.passed.outputs.zmx }}
+      timing: ${{ steps.passed.outputs.timing }}
+      sidebar: ${{ steps.passed.outputs.sidebar }}
+      nontiming: ${{ steps.passed.outputs.nontiming }}
     strategy:
       fail-fast: false
       matrix:
@@ -271,23 +278,33 @@ jobs:
         if: always() && steps.execute.outputs.result != 'success'
         run: exit 1
 
+      - name: Record passing shard
+        id: passed
+        env:
+          GROUP: ${{ matrix.group }}
+        run: echo "$GROUP=success" >> "$GITHUB_OUTPUT"
+
   release:
     name: Build, sign, and notarize
     needs: [nightly-gate, linux-helper, release-tests]
-    # Status-check functions (!cancelled/!failure) disable GitHub's default
-    # "skip me if a needed job was skipped" behavior, so the if fully governs:
-    #   - tag/dispatch: nightly-gate is skipped (not a failure), linux-helper
-    #     and the test gate run; event != schedule => release runs.
-    #   - schedule + build: linux-helper is skipped (not a failure), gate says
-    #     true and the test gate passed => release runs.
-    #   - schedule + skip: gate says false => release is skipped (green run, no
-    #     wasted signed build).
-    # !failure() still lets a real linux-helper failure block a tag/dispatch
-    # release, since that job is required for those lanes' assets — and lets a
-    # release-tests failure block EVERY lane, which is the point of the gate:
-    # no red suite ever reaches signing, and the environment approval prompt
-    # only appears after the suite is already green.
-    if: ${{ !cancelled() && !failure() && (github.event_name != 'schedule' || needs.nightly-gate.outputs.should_build == 'true') }}
+    # !cancelled() lets us handle intentionally skipped dependencies.
+    # Check job results separately because a runner can cancel just one job.
+    if: >-
+      ${{ !cancelled() &&
+          ((github.event_name == 'schedule' &&
+            needs.nightly-gate.result == 'success' &&
+            needs.nightly-gate.outputs.should_build == 'true' &&
+            needs.linux-helper.result == 'skipped') ||
+           (github.event_name != 'schedule' &&
+            needs.nightly-gate.result == 'skipped' &&
+            needs.linux-helper.result == 'success')) &&
+          ((needs.release-tests.result == 'success' &&
+            needs.release-tests.outputs.zmx == 'success' &&
+            needs.release-tests.outputs.timing == 'success' &&
+            needs.release-tests.outputs.sidebar == 'success' &&
+            needs.release-tests.outputs.nontiming == 'success') ||
+           (github.event_name == 'workflow_dispatch' && inputs.skip_tests &&
+            needs.release-tests.result == 'skipped')) }}
     # Xcode 27 uses the macOS 27 SDK and Icon Composer tooling.
     # This arm64 runner label is currently a GitHub public preview.
     runs-on: xcode-27

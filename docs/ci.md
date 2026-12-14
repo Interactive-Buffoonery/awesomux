@@ -185,7 +185,10 @@ not advisory: `release.yml` runs the hosted `all` split (zmx plus the `timing`,
 `sidebar`, and `nontiming` shards — not `announcement`) in its `release-tests`
 job on every lane —
 `v*` tag push, manual dispatch, and nightly cron — and blocks the signing job
-until all four legs are green. This is safe to run automatically because those
+until all four legs report success. A failed or cancelled leg blocks signing,
+including when a runner never picks up the job.
+
+This is safe to run automatically because those
 lanes execute only trusted, maintainer-owned refs: a tag points at a commit
 already on `main`, and the untrusted-pull-request trust boundary (see above)
 does not apply. `release-tests` holds no environment or signing secrets, runs
