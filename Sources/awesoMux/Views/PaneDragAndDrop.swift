@@ -177,8 +177,12 @@ struct PaneDragSource: NSViewRepresentable {
             return menu
         }
 
+        private final class MenuEntry: NSMenuItem {
+            var handler: (@MainActor () -> Void)?
+        }
+
         private func makeMenuItem(_ item: PaneContextMenuItem) -> NSMenuItem {
-            let entry = NSMenuItem(
+            let entry = MenuEntry(
                 title: item.title,
                 action: item.children == nil ? #selector(runMenuItem(_:)) : nil,
                 keyEquivalent: ""
@@ -195,7 +199,7 @@ struct PaneDragSource: NSViewRepresentable {
                 for child in children { submenu.addItem(makeMenuItem(child)) }
                 entry.submenu = submenu
             } else {
-                entry.representedObject = item.action
+                entry.handler = item.action
             }
             return entry
         }
@@ -215,8 +219,8 @@ struct PaneDragSource: NSViewRepresentable {
             return image
         }
 
-        @objc private func runMenuItem(_ sender: NSMenuItem) {
-            (sender.representedObject as? () -> Void)?()
+        @objc private func runMenuItem(_ sender: MenuEntry) {
+            sender.handler?()
         }
 
         private func beginDrag(with event: NSEvent) {
@@ -307,9 +311,7 @@ struct PaneDragSource: NSViewRepresentable {
 struct PaneContextMenuItem {
     let title: String
     let isEnabled: Bool
-    // AppKit invokes menu actions on the main thread. The representedObject
-    // cast in runMenuItem must match this closure type.
-    var action: () -> Void = {}
+    var action: @MainActor () -> Void = {}
     /// Non-nil → this item is a submenu parent and `action` is ignored.
     var children: [PaneContextMenuItem]? = nil
     /// A leading color swatch (e.g. a palette dot). Nil → no image.
