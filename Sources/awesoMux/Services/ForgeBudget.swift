@@ -150,7 +150,8 @@ actor ForgeBudget {
         if case .failure = result.result { counters.failedAttempts += 1 }
         let pause = result.feedback.flatMap { record($0, for: request) }
         try Task.checkCancellation()
-        if let pause { throw pause }
+        // Record the cooldown without losing a more specific failure from the request.
+        if let pause, case .success = result.result { throw pause }
         return try result.result.get()
     }
 

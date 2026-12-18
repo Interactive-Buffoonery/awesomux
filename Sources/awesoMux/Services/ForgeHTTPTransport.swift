@@ -27,6 +27,17 @@ struct ForgeHTTPResponse: Sendable {
         let data: Payload
     }
 
+    var ambiguousMutationThrottle: Bool {
+        guard status == 200, secondaryThrottle else { return false }
+        // A partial GraphQL response can include both a successful write and throttled fields.
+        guard body.count <= 64 * 1024,
+            let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            object["data"] == nil || object["data"] is NSNull,
+            let errors = object["errors"] as? [[String: Any]], !errors.isEmpty
+        else { return true }
+        return !errors.allSatisfy { $0["type"] as? String == "RATE_LIMITED" }
+    }
+
     var secondaryThrottle: Bool {
         guard status == 403 || status == 429 || status == 200 else { return false }
         if status == 429 || headers["retry-after"] != nil { return true }
