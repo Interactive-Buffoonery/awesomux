@@ -1042,29 +1042,8 @@ public enum AgentTranscriptRenderer {
         if isSidechain {
             header += " · subagent"
         }
-        let fence = String(repeating: "`", count: fenceLength(for: body))
+        let fence = MarkdownBackticks.fence(for: body)
         return "\(header)\n\n\(fence)text\n\(body)\n\(fence)\n\n"
-    }
-
-    /// The fence length CommonMark requires to contain `body`: one backtick more
-    /// than its longest run, never fewer than three.
-    ///
-    /// A closing fence is a line of at least as many backticks as the opener, so
-    /// exceeding the longest run anywhere in the content makes a content-borne
-    /// close impossible — including the mid-line runs that could not have closed
-    /// a fence anyway, counted here because the cheap answer is the safe one.
-    static func fenceLength(for body: String) -> Int {
-        var longest = 0
-        var current = 0
-        for byte in body.utf8 {
-            if byte == UInt8(ascii: "`") {
-                current += 1
-                longest = max(longest, current)
-            } else {
-                current = 0
-            }
-        }
-        return max(3, longest + 1)
     }
 
     /// Strips everything a content-derived string could use against the one
