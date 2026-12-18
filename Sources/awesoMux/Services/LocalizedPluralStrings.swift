@@ -37,36 +37,10 @@ enum LocalizedPluralStrings {
     private static let sidebarAgentsNeedInputKey = "accessibility.sidebar.agentsNeedInput"
     private static let sidebarErrorsKey = "accessibility.sidebar.errors"
 
-    /// Bundle used to re-resolve a plural format when the caller's bundle does
-    /// not contain `Localizable.stringsdict`. In a shipped app the localization
-    /// resources are staged into `Bundle.main` (the build hard-fails otherwise),
-    /// so `.main` is the single source of truth for every plural form and there
-    /// is no hand-rolled English table to drift from the stringsdict. Tests that
-    /// exercise the missing-bundle path point this at the package `Resources`
-    /// bundle via `withCanonicalBundle(_:)`; production never mutates it.
-    nonisolated(unsafe) static var canonicalBundle: Bundle = .main
-
-    private static let canonicalBundleLock = NSLock()
-
-    /// The lock spans `body` so concurrent callers (test suites run in
-    /// parallel) cannot interleave their save/set/restore and leak an
-    /// injected bundle past their own scope.
-    static func withCanonicalBundle<Result>(_ bundle: Bundle, _ body: () -> Result) -> Result {
-        canonicalBundleLock.lock()
-        defer { canonicalBundleLock.unlock() }
-        let previous = canonicalBundle
-        canonicalBundle = bundle
-        defer { canonicalBundle = previous }
-        return body()
-    }
-
-    /// Resolves `key` to its localized plural format string, retrying against
-    /// `canonicalBundle` when `bundle` lacks the entry so English forms always
-    /// come from `Localizable.stringsdict` rather than a hand-rolled table.
     private static func format(for key: String, bundle: Bundle, comment: StaticString) -> String {
         let format = String(localized: String.LocalizationValue(key), bundle: bundle, comment: comment)
-        guard format == key, bundle !== canonicalBundle else { return format }
-        return String(localized: String.LocalizationValue(key), bundle: canonicalBundle, comment: comment)
+        guard format == key, bundle !== Bundle.main else { return format }
+        return String(localized: String.LocalizationValue(key), bundle: .main, comment: comment)
     }
 
     static func dockBadgeSessionsNeedAttention(
