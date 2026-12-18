@@ -19,7 +19,6 @@ enum LocalizedPluralStrings {
     private static let documentRevisionIndicatorKey = "document.revisionIndicator"
     private static let diagnosticsProcessesKey = "accessibility.diagnostics.processes"
     private static let diagnosticsEventsKey = "accessibility.diagnostics.events"
-    private static let diagnosticsSamplesKey = "accessibility.diagnostics.samples"
     private static let diagnosticsMatchingEventsKey = "accessibility.diagnostics.matchingEvents"
     private static let diagnosticsShowingMatchingEventsKey = "diagnostics.showingMatchingEvents"
     private static let bridgePermissionQueuedCountKey = "accessibility.bridge.permissionQueued"
@@ -286,15 +285,6 @@ enum LocalizedPluralStrings {
             count: count,
             bundle: bundle,
             comment: "VoiceOver Diagnostics event count."
-        )
-    }
-
-    static func diagnosticsSamples(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsSamplesKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics history sample count."
         )
     }
 

@@ -47,10 +47,6 @@ struct DiagnosticsHistory: Equatable, Sendable {
         return samples.filter { $0.timestamp >= cutoff && $0.timestamp <= now }
     }
 
-    func summary(metric: DiagnosticsMetric, window: TimeInterval, now: Date) -> DiagnosticsHistorySummary {
-        projection(metric: metric, window: window, now: now).summary
-    }
-
     private static func summary(
         for samples: [DiagnosticsHistorySample],
         metric: DiagnosticsMetric
