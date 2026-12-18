@@ -111,7 +111,6 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
     /// Only the pinned section accepts drags from pinned tiles. Moving a
     /// workspace across that boundary requires the pin or unpin command.
     let activeDragSourceIsPinned: Bool
-    let allowsCrossGroupMoves: Bool
     let setInsertionIndex: (Int?) -> Void
     let onMoveSession: (TerminalSession.ID, SessionGroup.ID, Int) -> Void
     let onDragRefreshed: (SidebarDragKind) -> Void
@@ -123,7 +122,7 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
         return !isFiltering
             && activeDragKind == .workspace
             && activeDragID != nil
-            && (allowsCrossGroupMoves || activeWorkspaceDragSourceGroupID == groupID)
+            && activeWorkspaceDragSourceGroupID == groupID
             && info.hasItemsConforming(to: [UTType.utf8PlainText])
     }
 
@@ -210,8 +209,7 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
     }
 
     private func insertionIndex(for y: CGFloat) -> Int? {
-        if activeWorkspaceDragSourceGroupID == groupID,
-            let sourceID = activeWorkspaceDragSourceID,
+        if let sourceID = activeWorkspaceDragSourceID,
             let index = SidebarWorkspaceReorderPreview.insertionIndex(
                 forDropY: y, sourceID: sourceID, currentInsertionIndex: currentInsertionIndex,
                 orderedIDs: sessionIDs, frames: rowFrames
@@ -224,145 +222,6 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
             orderedIDs: sessionIDs,
             frames: rowFrames
         )
-    }
-
-}
-
-struct SidebarWorkspaceHeaderDropDelegate: DropDelegate {
-    let groupID: SessionGroup.ID
-    let isCollapsed: Bool
-    let isFiltering: Bool
-    let activeDragKind: SidebarDragKind?
-    let activeDragID: UUID?
-    /// See `SidebarWorkspaceListDropDelegate.activeDragSourceIsPinned` — a
-    /// drag from a pinned tile must not target group chrome.
-    let activeDragSourceIsPinned: Bool
-    let setIsTargeted: (Bool) -> Void
-    let onUncollapse: () -> Void
-    let onMoveSession: (TerminalSession.ID, SessionGroup.ID, Int) -> Void
-    let onDragRefreshed: (SidebarDragKind) -> Void
-    let onDropEnded: () -> Void
-    let onDropExited: () -> Void
-
-    func validateDrop(info: DropInfo) -> Bool {
-        guard !activeDragSourceIsPinned else { return false }
-        return !isFiltering
-            && activeDragKind == .workspace
-            && activeDragID != nil
-            && info.hasItemsConforming(to: [UTType.utf8PlainText])
-    }
-
-    func dropEntered(info: DropInfo) {
-        updateTargeted(info: info)
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard updateTargeted(info: info) else {
-            return nil
-        }
-        return DropProposal(operation: .move)
-    }
-
-    func dropExited(info: DropInfo) {
-        setIsTargeted(false)
-        onDropExited()
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer { onDropEnded() }
-        guard validateDrop(info: info),
-              let provider = info.itemProviders(for: [UTType.utf8PlainText]).first else {
-            return false
-        }
-
-        // The indicator sits just below the header, so the drop belongs
-        // at index zero even when the group needs to expand first.
-        let expectedDragID = activeDragID
-        decodeWorkspaceDragItem(from: provider, expectedDragID: expectedDragID) { item in
-            guard item.dragID == expectedDragID else {
-                return
-            }
-            if isCollapsed { onUncollapse() }
-            onMoveSession(item.sessionID, groupID, 0)
-        }
-        return true
-    }
-
-    @discardableResult
-    private func updateTargeted(info: DropInfo) -> Bool {
-        guard validateDrop(info: info) else {
-            setIsTargeted(false)
-            return false
-        }
-        onDragRefreshed(.workspace)
-        setIsTargeted(true)
-        return true
-    }
-}
-
-struct SidebarEmptyWorkspaceDropDelegate: DropDelegate {
-    let isFiltering: Bool
-    let activeDragKind: SidebarDragKind?
-    let activeDragID: UUID?
-    /// See `SidebarWorkspaceListDropDelegate.activeDragSourceIsPinned` — a
-    /// drag from a pinned tile must not target an empty group.
-    let activeDragSourceIsPinned: Bool
-    let setIsTargeted: (Bool) -> Void
-    let onAcceptDrop: (TerminalSession.ID) -> Void
-    let onDragRefreshed: (SidebarDragKind) -> Void
-    let onDropEnded: () -> Void
-    let onDropExited: () -> Void
-
-    func validateDrop(info: DropInfo) -> Bool {
-        guard !activeDragSourceIsPinned else { return false }
-        return !isFiltering
-            && activeDragKind == .workspace
-            && activeDragID != nil
-            && info.hasItemsConforming(to: [UTType.utf8PlainText])
-    }
-
-    func dropEntered(info: DropInfo) {
-        updateTargeted(info: info)
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard updateTargeted(info: info) else {
-            return nil
-        }
-        return DropProposal(operation: .move)
-    }
-
-    func dropExited(info: DropInfo) {
-        setIsTargeted(false)
-        onDropExited()
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer { onDropEnded() }
-        guard validateDrop(info: info),
-              let provider = info.itemProviders(for: [UTType.utf8PlainText]).first else {
-            return false
-        }
-
-        let expectedDragID = activeDragID
-        decodeWorkspaceDragItem(from: provider, expectedDragID: expectedDragID) { item in
-            guard item.dragID == expectedDragID else {
-                return
-            }
-            onAcceptDrop(item.sessionID)
-        }
-        return true
-    }
-
-    @discardableResult
-    private func updateTargeted(info: DropInfo) -> Bool {
-        guard validateDrop(info: info) else {
-            setIsTargeted(false)
-            return false
-        }
-        onDragRefreshed(.workspace)
-        setIsTargeted(true)
-        return true
     }
 }
 
@@ -482,34 +341,11 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
 }
 
 struct NewWorkspaceInGroupRow: View {
-    /// Keep drop-to-create disabled during filtering even if the row stays mounted.
-    let isFiltering: Bool
-    /// Disambiguates this row from the identical one in every other expanded
-    /// group. Without it the VoiceOver rotor lists N items all reading
-    /// "New workspace in group", with nothing to tell them apart.
     let groupName: String
-    /// False for a populated group: the enclosing `SidebarWorkspaceListDropDelegate`
-    /// already resolves anything below the last tile to append, exactly where this
-    /// row sits, so a second delegate here would fight it for the same drop.
-    /// When false, `isDropTargeted`
-    /// can never flip true; the list's insertion line is the only feedback.
-    let ownsDropDelegate: Bool
-    let activeDragKind: SidebarDragKind?
-    let activeDragID: UUID?
-    let activeDragSourceIsPinned: Bool
     let verticalPadding: CGFloat
     let onNewSessionInGroup: () -> Void
-    let onDragRefreshed: (SidebarDragKind) -> Void
-    let onDragEnded: () -> Void
-    let onDragExited: () -> Void
-    let onAcceptDrop: (TerminalSession.ID) -> Void
 
-    /// WCAG 2.5.8 minimum pointer target. The row IS the target — it is the
-    /// whole tap area for creating a workspace, and for an empty group it is
-    /// also the sole drop target.
-    /// Every child of its `HStack` is shorter than this (a 10pt glyph, a 10pt
-    /// mono face), so without an explicit floor compact density lands under the
-    /// minimum.
+    /// Keep the compact row at the WCAG 2.5.8 pointer target minimum.
     static let minimumPointerTargetHeight: CGFloat = 24
 
     /// Names the group so repeated rows are distinguishable in the VoiceOver
@@ -522,8 +358,6 @@ struct NewWorkspaceInGroupRow: View {
                 "VoiceOver label for the row that creates a workspace in a sidebar group, naming the group so repeated rows are distinguishable."
         )
     }
-
-    @State private var isDropTargeted = false
 
     var body: some View {
         Button {
@@ -548,61 +382,9 @@ struct NewWorkspaceInGroupRow: View {
                 alignment: .leading
             )
             .background(Color.aw.surface.elevated.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
-            // Reserve the dashed border for active drop targets, even in empty groups.
-            .overlay {
-                if activeDragKind == .workspace, isDropTargeted {
-                    RoundedRectangle(cornerRadius: 7)
-                        .stroke(
-                            Color.aw.mauve.opacity(0.90),
-                            style: StrokeStyle(lineWidth: 1.25, dash: [3, 3])
-                        )
-                }
-            }
         }
         .buttonStyle(.plain)
         .help("New Workspace in Group")
         .accessibilityLabel(Self.accessibilityLabel(forGroupNamed: groupName))
-        .sidebarDrop(
-            enabled: ownsDropDelegate && activeDragKind == .workspace && !isFiltering,
-            delegate: SidebarEmptyWorkspaceDropDelegate(
-                isFiltering: isFiltering,
-                activeDragKind: activeDragKind,
-                activeDragID: activeDragID,
-                activeDragSourceIsPinned: activeDragSourceIsPinned,
-                setIsTargeted: setDropTargeted,
-                onAcceptDrop: onAcceptDrop,
-                onDragRefreshed: onDragRefreshed,
-                onDropEnded: {
-                    clearDropTarget()
-                    onDragEnded()
-                },
-                onDropExited: {
-                    clearDropTarget()
-                    onDragExited()
-                }
-            )
-        )
-        .onChange(of: activeDragKind) { _, kind in
-            if kind != .workspace {
-                clearDropTarget()
-            }
-        }
-        .onChange(of: isFiltering) { _, filtering in
-            if filtering {
-                clearDropTarget()
-            }
-        }
-    }
-
-    private func setDropTargeted(_ targeted: Bool) {
-        guard isDropTargeted != targeted else {
-            return
-        }
-
-        isDropTargeted = targeted
-    }
-
-    private func clearDropTarget() {
-        isDropTargeted = false
     }
 }
