@@ -1,38 +1,11 @@
-import AwesoMuxCore
 import DesignSystem
 import SwiftUI
 
 struct NewWorkspaceSplitButton: View, Equatable {
     let restFill: Color
-    /// Unfiltered sidebar order, including the current group.
-    let otherGroups: [(id: SessionGroup.ID, name: String)]
-    let onNewWorkspace: () -> Void
-    /// Creates a workspace inside a specific group identified by ID. The
-    /// caller re-resolves the group at tap time so a rename / delete
-    /// between menu render and tap doesn't recreate a phantom group via
-    /// `addSession(groupName:)`'s create-if-missing fallback.
-    let onNewWorkspaceInGroup: (SessionGroup.ID) -> Void
-    let onNewWorkspaceGroup: () -> Void
+    let menu: NewWorkspaceMenu
     let primaryFocusRequestID: Int
     let primaryFocusIsActive: Bool
-
-    init(
-        restFill: Color,
-        otherGroups: [(id: SessionGroup.ID, name: String)],
-        onNewWorkspace: @escaping () -> Void,
-        onNewWorkspaceInGroup: @escaping (SessionGroup.ID) -> Void,
-        onNewWorkspaceGroup: @escaping () -> Void,
-        primaryFocusRequestID: Int = 0,
-        primaryFocusIsActive: Bool = false
-    ) {
-        self.restFill = restFill
-        self.otherGroups = otherGroups
-        self.onNewWorkspace = onNewWorkspace
-        self.onNewWorkspaceInGroup = onNewWorkspaceInGroup
-        self.onNewWorkspaceGroup = onNewWorkspaceGroup
-        self.primaryFocusRequestID = primaryFocusRequestID
-        self.primaryFocusIsActive = primaryFocusIsActive
-    }
 
     private let primarySize: CGFloat = AwSpacing.searchFieldHeight
     private let cornerRadius: CGFloat = 7
@@ -48,8 +21,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
     // Keep presentation stable during unrelated sidebar activity updates.
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.restFill == rhs.restFill
-            && lhs.otherGroups.count == rhs.otherGroups.count
-            && zip(lhs.otherGroups, rhs.otherGroups).allSatisfy { $0.id == $1.id && $0.name == $1.name }
+            && lhs.menu == rhs.menu
             && lhs.primaryFocusRequestID == rhs.primaryFocusRequestID
             && lhs.primaryFocusIsActive == rhs.primaryFocusIsActive
     }
@@ -129,13 +101,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 topTrailingRadius: cornerRadius - 2
             )
             .fill(isChevronHovering ? Color.aw.surface.hover : Color.clear)
-            AppDropdown(
-                items: [AppDropdownItem(title: String(localized: "New Workspace Group…"), action: onNewWorkspaceGroup)]
-                    + (otherGroups.isEmpty ? [] : [.heading(String(localized: "New Workspace in…"))])
-                    + otherGroups.map { entry in
-                        AppDropdownItem(title: entry.name, id: entry.id) { onNewWorkspaceInGroup(entry.id) }
-                    }, menuTitle: String(localized: "New Workspace Options")
-            ) {
+            AppDropdown(items: menu.items(for: .split), menuTitle: String(localized: "New Workspace Options")) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .medium))
                     .frame(width: chevronWidth, height: primarySize)
@@ -159,6 +125,6 @@ struct NewWorkspaceSplitButton: View, Equatable {
             return
         }
         lastCreateAt = now
-        onNewWorkspace()
+        menu.onNewWorkspace()
     }
 }
