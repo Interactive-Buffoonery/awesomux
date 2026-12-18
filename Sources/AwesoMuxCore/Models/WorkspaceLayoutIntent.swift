@@ -2,7 +2,7 @@ import AwesoMuxBridgeProtocol
 import Foundation
 
 /// A reusable, serializable description of a workspace's layout STRUCTURE with
-/// zero live-only state — the seam INT-757 named presets build on.
+/// zero live-only state.
 ///
 /// It cannot encode live-only state because it has no field for it: no pane id,
 /// `TerminalSessionID`, `PaneExecutionPlan`, working directory, `fileURL`,
@@ -22,8 +22,7 @@ import Foundation
 ///   SURVIVING SPLIT BOUNDARIES, not pruned-sibling pane geometry — if a nested
 ///   sibling is pruned, the surviving child inherits its parent's slot, not its
 ///   own former fraction. A preset therefore reproduces the surviving split
-///   structure; INT-757 may later normalize applied geometry if approximate
-///   visible proportions are wanted.
+///   structure.
 /// - A layout with no surviving preset-eligible leaf projects to `nil` (a preset
 ///   needs at least one terminal).
 ///

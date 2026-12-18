@@ -2,7 +2,7 @@ import AwesoMuxBridgeProtocol
 import Foundation
 
 public struct WorkspaceNotificationTracker: Sendable {
-    // Baselines are tracked PER PANE (INT-504 R2): a session-level baseline is
+    // Baselines are tracked PER PANE: a session-level baseline is
     // lossy when one pane is acknowledged (−1) while a sibling goes unread (+1)
     // — the session total is unchanged and the sibling's attention is missed.
     // The session sum is for badge DISPLAY only, never the fire/no-fire decision.
@@ -34,8 +34,7 @@ public struct WorkspaceNotificationTracker: Sendable {
         turnDoneAlertsWhenFocused: Bool = false,
         now: Date = Date()
     ) -> [WorkspaceNotificationEvent] {
-        // One banner per workspace (notification routing redesign is out of scope
-        // — INT-504 "What we are not doing"). We collect the first pane in each
+        // One banner per workspace. We collect the first pane in each
         // session that crosses its own baseline, then emit one event per session.
         var firingSessionIDs = Set<TerminalSession.ID>()
         var pendingEmissions: [(session: TerminalSession, groupName: String, kind: WorkspaceNotificationEvent.Kind)] = []
@@ -57,7 +56,7 @@ public struct WorkspaceNotificationTracker: Sendable {
 
                     // Muted workspaces swallow banners rather than defer them:
                     // advance the baseline so unmuting later doesn't burst-fire
-                    // banners for attention that arrived while muted (INT-598).
+                    // banners for attention that arrived while muted.
                     // The sidebar rollup still shows the unread state, so
                     // nothing is silently lost — it's just not interruptive.
                     if session.notificationsMuted {
@@ -120,13 +119,9 @@ public struct WorkspaceNotificationTracker: Sendable {
                                 continue
                             }
                         }
-                        // One banner per workspace (routing redesign is out of
-                        // scope): the workspace banner that fires this pass covers
-                        // EVERY pane that crossed its baseline, so advance each
-                        // crossing pane's baseline — not just the winner's — to
-                        // avoid a second banner for the same workspace next pass.
-                        // The sidebar rollup keeps a still-unread sibling loud, so
-                        // nothing is silently lost.
+                        // A single banner covers every pane that crossed its
+                        // baseline. Advance them all to avoid a repeat banner.
+                        // The sidebar still shows unread siblings.
                         unreadCountsByPaneID[pane.id] = currentCount
                         if firingSessionIDs.insert(session.id).inserted {
                             // Needs-attention is louder: if a real attention
@@ -185,8 +180,7 @@ public struct WorkspaceNotificationTracker: Sendable {
                 displayContext: displayContextBySessionID[emission.session.id],
                 // The loudest pane's kind, so the one-per-workspace banner icon
                 // matches the sidebar rollup badge rather than whichever pane
-                // happened to cross its baseline first in tree order (S2 /
-                // INT-504 R2).
+                // happened to cross its baseline first in tree order.
                 agentKind: emission.session.agentRollup().winningAgentKind,
                 unreadNotificationCount: emission.session.unreadNotificationCount,
                 kind: emission.kind

@@ -29,7 +29,7 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
     /// What kind of transition produced this banner, so the bridge can pick copy
     /// and presentation. `.needsAttention` is the louder permission/attention
     /// path; `.turnDone` is the quieter "agent finished its turn, waiting for
-    /// you" ping (INT-650 turn-end `.waiting`).
+    /// you" ping.
     public enum Kind: Equatable, Sendable {
         case needsAttention
         case turnDone
@@ -45,7 +45,7 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
     /// `displayContextsBySessionID`, which is called from another file.
     /// Canonical (not raw `FileManager` home) so the prefix strip below matches
     /// the canonicalized-at-ingest `session.workingDirectory` under a symlinked
-    /// home (INT-498).
+    /// home.
     static let processHomeDirectory = WorkingDirectoryValidator.canonicalHomeDirectory
 
     public let sessionID: TerminalSession.ID
@@ -82,10 +82,8 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
     }
 
     public func notificationSubtitle(showWorkspaceDetails: Bool) -> String {
-        // The workspace title is baseline identity and always shows (matching
-        // pre-INT-24 behavior) so multi-agent users can tell banners apart. The
-        // opt-in only gates the extra group/path *context*, which is where a
-        // username or project path could leak.
+        // Keep the title so users can distinguish banners. Group and path
+        // details are opt-in because they can expose a username or project.
         guard showWorkspaceDetails, let displayContext, !displayContext.isEmpty else {
             return title
         }

@@ -62,12 +62,10 @@ public enum BridgeSessionEndPolicy {
         }
 
         switch reason {
-        // INT-571 validated that respawning on an unknown/missing signal is
-        // safer than latching an error.
         case nil, .some(.unknown), .some(.daemonDied):
             return .respawnFresh
         // Shell exited. For local panes this is normal terminal lifecycle → close.
-        // For remote panes, split on the exit code (INT-769). ssh forwards the
+        // For remote panes, split on the exit code. ssh forwards the
         // remote shell's own status, and reserves 255 for its transport-layer
         // failures. So a *deliberate* remote exit — `exit`, `exit 1`, any code the
         // remote shell chose — means the user left; close the pane like a local

@@ -1,15 +1,14 @@
 import AwesoMuxBridgeProtocol
 import Foundation
 
-/// Pure decision for the passive "agent exited, shell survived" detector
-/// (INT-552). Providers without a trustworthy quit signal (OpenCode has no
+/// Pure decision for the passive "agent exited, shell survived" detector.
+/// Providers without a trustworthy quit signal (OpenCode has no
 /// quit hook; Codex's `SessionEnd` is deliberately ignored) leave `agentKind`
 /// set after the agent process exits back to the prompt, so the tile keeps
 /// showing an agent glyph for a non-running agent.
 ///
 /// Lives beside `QuitRiskPolicy` rather than on `ForegroundProcessLiveness`
-/// so the process classifier stays free of agent-lifecycle policy
-/// (cross-model plan review).
+/// so the process classifier stays free of agent-lifecycle policy.
 public enum AgentLivenessPolicy {
     /// Whether a pane's sampled foreground liveness proves its tracked agent
     /// has exited, so the agent chrome (glyph, execution state, attention)

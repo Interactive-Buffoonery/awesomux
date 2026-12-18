@@ -3,10 +3,6 @@ import UnicodeHygiene
 
 /// Turns a `git diff` into a bounded Markdown document.
 ///
-/// Three things shape every decision here, and they are the same three that
-/// shape `AgentTranscriptRenderer` — read that type's preamble first; this one
-/// records only what differs.
-///
 /// **The byte budget is the feature.** `DocumentURLValidator.maxFileSizeBytes`
 /// *rejects* an oversize document rather than truncating it, so a renderer that
 /// overshoots shows the user an error where the diff should be. The input is

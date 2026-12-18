@@ -22,7 +22,7 @@ public enum AgentProcessRecognition {
         // observes as `codex.exe`, and a pane this mapper fails to tag stays
         // `.shell` — which the gate rejects at its FIRST guard, long before the
         // name matching it was fixed in. Both mappers must agree on what a
-        // provider binary is called (multi-reviewer finding).
+        // provider binary is called.
         let name = ShellRecognition.normalizedCommandName(command)
         if name == "codex" || name.hasPrefix("codex-") {
             return .codex

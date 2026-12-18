@@ -1,6 +1,5 @@
-/// Shared login-shell name recognition. Extracted from INT-570's daemon GC so
-/// both daemon idleness (`DaemonGCPlan.isIdle`) and the INT-217 quit-risk
-/// liveness classifier use one shell set and one basename rule.
+/// Shared login-shell name recognition. Daemon idleness (`DaemonGCPlan.isIdle`)
+/// and the quit-risk liveness classifier use one shell set and one basename rule.
 public enum ShellRecognition {
     /// Login shells we recognize as "idle at a prompt" when they have no
     /// children. A foreground process that is NOT one of these means real work
@@ -38,9 +37,7 @@ public enum ShellRecognition {
     /// It lives here, beside `basename`, because BOTH name→provider mappers call
     /// through this type: `AgentProcessRecognition` (which decides a pane is an
     /// agent at all) and `AgentPromptGate` (which decides staging is safe). A
-    /// normalizer private to either one is guaranteed to drift from the other —
-    /// it did, and the pane-identity side was the layer that ran first
-    /// (multi-reviewer finding).
+    /// normalizer private to either one is guaranteed to drift from the other.
     ///
     /// Deliberately NOT folded into `basename`: `isRecognizedShell` and the
     /// quit-risk liveness classifier read raw names, and no macOS shell ships as

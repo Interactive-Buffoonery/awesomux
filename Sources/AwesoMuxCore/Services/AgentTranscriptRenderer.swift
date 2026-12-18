@@ -48,8 +48,7 @@ public enum AgentTranscriptRenderer {
     /// what the viewer will open, and tying the two together encodes a
     /// relationship that was never the binding one.
     ///
-    /// ponytail: a flat cap that only takes the easy third. The real fix for a
-    /// transcript that wants more history is a large-document mode that does not
+    /// More history needs a large-document mode that does not
     /// hold whole-document layout (see `DocumentURLValidator.maxFileSizeBytes`).
     public static let budgetBytes = 1024 * 1024
 
@@ -63,13 +62,9 @@ public enum AgentTranscriptRenderer {
     /// the newest record under it must still fit the budget *after* rendering.
     /// Rendering is not 1:1. The worst branch is a record made entirely of
     /// unknown content blocks, where 13 input bytes (`{"type":"i"},`) become 47
-    /// output bytes — an amplification of ~3.6x, not the "order of magnitude
-    /// below the budget" an earlier version of this comment claimed. At this cap
-    /// that is ~926 KiB of output against a ~1.5 MiB budget: a real margin of
-    /// ~1.7x. `theNewestRecordAlwaysFits` renders an actual worst-case record at
-    /// exactly this size rather than asserting a ratio between two constants, so
-    /// raising the cap past roughly 440 KiB fails a test instead of silently
-    /// voiding the guarantee.
+    /// output bytes — an amplification of ~3.6x, or roughly 926 KiB at this cap.
+    /// `theNewestRecordAlwaysFits` renders an actual worst-case record at exactly
+    /// this size so a cap change cannot silently void the guarantee.
     static let maximumRecordBytes = 256 * 1024
 
     /// How much of the file's tail to consider on the first attempt.

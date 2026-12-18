@@ -51,7 +51,7 @@ public enum FuzzyMatcher {
         // contiguous word-boundary `Cod` run). Try every viable starting
         // anchor and keep the best result. A failed greedy alignment proves
         // later anchors cannot match; successful repeated prefixes can still
-        // be quadratic. `ponytail:` add DP only if that becomes measured.
+        // be quadratic.
         var best: FuzzyMatchResult?
         var cursor = haystack.startIndex
         while cursor < haystack.endIndex {

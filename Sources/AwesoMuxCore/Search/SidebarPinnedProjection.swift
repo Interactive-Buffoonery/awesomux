@@ -23,7 +23,7 @@ public struct LiftedSessionEntry: Equatable, Sendable {
 /// synthetic Pinned section and hides them inside their origin groups.
 /// Pinning never moves a session in the store — this projection is the only
 /// place pin membership affects layout, which is what makes unpin
-/// return-to-origin structurally free (INT-737).
+/// return-to-origin structurally free.
 public enum SidebarPinnedProjection {
     public struct Output: Equatable, Sendable {
         public let pinned: [LiftedSessionEntry]
