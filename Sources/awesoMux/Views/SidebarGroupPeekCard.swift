@@ -197,90 +197,26 @@ struct SidebarGroupPeekCard: View {
                     .foregroundStyle(Color.aw.text)
             }
         } else {
-            let rows = VStack(alignment: .leading, spacing: 4) {
-                ForEach(items) { item in
-                    Button {
-                        onSelectSession(item.id)
-                    } label: {
-                        SessionPeekRow(item: item)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            SidebarPeekRowList(items: items, onSelect: onSelectSession) { item in
+                AgentTile(agent: item.agent, state: item.state, size: 20)
 
-            if items.count > SidebarPeekMetrics.maxVisibleRows {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        rows
-                    }
-                    .frame(maxHeight: CGFloat(SidebarPeekMetrics.maxVisibleRows) * SidebarPeekMetrics.rowHeight)
-                    .onAppear { scrollToActive(proxy) }
-                    .onChange(of: items.first(where: \.isActive)?.id) { _, _ in
-                        scrollToActive(proxy)
-                    }
-                }
-            } else {
-                rows
-            }
-        }
-    }
-
-    private func scrollToActive(_ proxy: ScrollViewProxy) {
-        guard let activeID = items.first(where: \.isActive)?.id else { return }
-        proxy.scrollTo(activeID, anchor: .center)
-    }
-}
-
-private struct SessionPeekRow: View {
-    let item: SessionPeekItem
-
-    var body: some View {
-        HStack(spacing: 8) {
-            AgentTile(agent: item.agent, state: item.state, size: 20)
-
-            Text(item.title)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text)
-                .lineLimit(1)
-
-            if let locationText = item.locationText {
-                Image(systemName: "network")
-                    .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text)
-
-                Text(locationText)
-                    .awFont(AwFont.Mono.meta)
+                Text(item.title)
+                    .awFont(AwFont.UI.meta)
                     .foregroundStyle(Color.aw.text)
                     .lineLimit(1)
-                    .truncationMode(.middle)
-            }
 
-            Spacer(minLength: 6)
+                if let locationText = item.locationText {
+                    Image(systemName: "network")
+                        .awFont(AwFont.Mono.meta)
+                        .foregroundStyle(Color.aw.text)
 
-            if item.unread > 0 {
-                AwPill(
-                    "\(item.unread)",
-                    state: .needs,
-                    baseSurface: pillBaseSurface
-                )
+                    Text(locationText)
+                        .awFont(AwFont.Mono.meta)
+                        .foregroundStyle(Color.aw.text)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
         }
-        .padding(.vertical, 3)
-        .padding(.horizontal, 6)
-        .background(
-            item.isActive
-                ? Color.aw.surface.hover
-                : Color.clear,
-            in: RoundedRectangle(cornerRadius: 6)
-        )
-        .contentShape(Rectangle())
-    }
-
-    private var pillBaseSurface: Color {
-        guard item.isActive else { return Color.aw.surface.elevated }
-        return Color.aw.composited(
-            Color.aw.surface.hover,
-            over: Color.aw.surface.elevated
-        )
     }
 }

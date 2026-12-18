@@ -126,52 +126,8 @@ struct SidebarSessionPeekCard: View {
         .allowsHitTesting(false)
     }
 
-    @ViewBuilder
     private var paneList: some View {
-        let rows = VStack(alignment: .leading, spacing: 4) {
-            ForEach(paneItems) { item in
-                Button {
-                    onSelectPane(item.id)
-                } label: {
-                    PanePeekRow(item: item)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-
-        if paneItems.count > SidebarPeekMetrics.maxVisibleRows {
-            // Scroll the active pane into view on open, so the highlighted row
-            // isn't stranded below the fold for a many-pane workspace whose
-            // active pane sorts past the visible cap.
-            ScrollViewReader { proxy in
-                ScrollView {
-                    rows
-                }
-                .frame(maxHeight: CGFloat(SidebarPeekMetrics.maxVisibleRows) * SidebarPeekMetrics.rowHeight)
-                .onAppear { scrollToActive(proxy) }
-                // Re-scroll if the active pane changes while the card stays open
-                // (a refresh swaps in new paneItems), so the highlight never sits
-                // off-screen in an overflow list.
-                .onChange(of: paneItems.first(where: \.isActive)?.id) { _, _ in
-                    scrollToActive(proxy)
-                }
-            }
-        } else {
-            rows
-        }
-    }
-
-    private func scrollToActive(_ proxy: ScrollViewProxy) {
-        guard let activeID = paneItems.first(where: \.isActive)?.id else { return }
-        proxy.scrollTo(activeID, anchor: .center)
-    }
-}
-
-private struct PanePeekRow: View {
-    let item: PanePeekItem
-
-    var body: some View {
-        HStack(spacing: 8) {
+        SidebarPeekRowList(items: paneItems, onSelect: onSelectPane) { item in
             Text("\(item.paneNumber)")
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color.aw.text2)
@@ -192,36 +148,7 @@ private struct PanePeekRow: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: 160)
             }
-
-            Spacer(minLength: 6)
-
-            if item.unread > 0 {
-                AwPill(
-                    "\(item.unread)",
-                    state: .needs,
-                    baseSurface: pillBaseSurface
-                )
-            }
         }
-        .padding(.vertical, 3)
-        .padding(.horizontal, 6)
-        .background(
-            item.isActive
-                ? Color.aw.surface.hover
-                : Color.clear,
-            in: RoundedRectangle(cornerRadius: 6)
-        )
-        // Whole row is the hit target, so a click between the icon and the
-        // pill still jumps.
-        .contentShape(Rectangle())
-    }
-
-    private var pillBaseSurface: Color {
-        guard item.isActive else { return Color.aw.surface.elevated }
-        return Color.aw.composited(
-            Color.aw.surface.hover,
-            over: Color.aw.surface.elevated
-        )
     }
 }
 
