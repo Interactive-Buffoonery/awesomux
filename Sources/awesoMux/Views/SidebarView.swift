@@ -1065,10 +1065,7 @@ struct SidebarView: View {
                 size: 40,
                 cornerRadius: AwRadius.panel,
                 restFill: Color.aw.surface.elevated.opacity(0.6),
-                otherGroups: sessionStore.groups.map { ($0.id, $0.name) },
-                onNewWorkspace: addWorkspaceInCurrentContext,
-                onNewWorkspaceInGroup: addWorkspace(inGroupID:),
-                onNewWorkspaceGroup: onNewWorkspaceGroup
+                menu: newWorkspaceMenu
             )
             .equatable()
         }
@@ -1139,10 +1136,7 @@ struct SidebarView: View {
             if isWorkspacesMode {
                 NewWorkspaceSplitButton(
                     restFill: Color.aw.surface.elevated,
-                    otherGroups: sessionStore.groups.map { ($0.id, $0.name) },
-                    onNewWorkspace: addWorkspaceInCurrentContext,
-                    onNewWorkspaceInGroup: addWorkspace(inGroupID:),
-                    onNewWorkspaceGroup: onNewWorkspaceGroup,
+                    menu: newWorkspaceMenu,
                     primaryFocusRequestID: emptyFocusRequestID,
                     primaryFocusIsActive: sessionStore.groups.isEmpty
                 )
@@ -1152,10 +1146,7 @@ struct SidebarView: View {
                     size: AwSpacing.searchFieldHeight,
                     cornerRadius: 7,
                     restFill: Color.aw.surface.elevated,
-                    otherGroups: sessionStore.groups.map { ($0.id, $0.name) },
-                    onNewWorkspace: addWorkspaceInCurrentContext,
-                    onNewWorkspaceInGroup: addWorkspace(inGroupID:),
-                    onNewWorkspaceGroup: onNewWorkspaceGroup,
+                    menu: newWorkspaceMenu,
                     forAgents: true
                 )
                 .equatable()
@@ -1196,6 +1187,15 @@ struct SidebarView: View {
         }
     }
 
+    private var newWorkspaceMenu: NewWorkspaceMenu {
+        NewWorkspaceMenu(
+            groups: sessionStore.groups.map { ($0.id, $0.name) },
+            onNewWorkspace: addWorkspaceInCurrentContext,
+            onNewWorkspaceInGroup: addWorkspace(inGroupID:),
+            onNewWorkspaceGroup: onNewWorkspaceGroup
+        )
+    }
+
     private func addWorkspaceInCurrentContext() {
         // INT-330: the top-level "+" button targets the currently selected
         // workspace's group. Cold-start falls back to the configured default.
@@ -1214,6 +1214,8 @@ struct SidebarView: View {
         }
     }
 
+    // A group can be renamed or deleted while the menu is open. Passing its old
+    // name to addSession would recreate the group.
     private func addWorkspace(inGroupID groupID: SessionGroup.ID) {
         guard let target = sessionStore.groups.first(where: { $0.id == groupID }) else {
             return

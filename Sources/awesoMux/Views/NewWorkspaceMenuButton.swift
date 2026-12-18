@@ -11,37 +11,19 @@ struct NewWorkspaceMenuButton: View, Equatable {
     /// `surface.elevated.opacity(0.6)` to match the search icon button
     /// stacked above it.
     let restFill: Color
-    /// Groups available for "New Workspace in…", in the order
-    /// they appear in the sidebar.
-    let otherGroups: [(id: SessionGroup.ID, name: String)]
-    /// Creates a workspace targeting the caller's chosen default group
-    /// (currently-selected workspace's group; see SidebarView.swift).
-    let onNewWorkspace: () -> Void
-    /// Creates a workspace inside a specific group identified by ID. The
-    /// caller re-resolves the group at tap time so a rename / delete
-    /// between menu render and tap doesn't recreate a phantom group via
-    /// `addSession(groupName:)`'s create-if-missing fallback.
-    let onNewWorkspaceInGroup: (SessionGroup.ID) -> Void
-    let onNewWorkspaceGroup: () -> Void
+    let menu: NewWorkspaceMenu
     /// Agents mode has no workspace context to infer a group from, so the
     /// menu asks for one instead of offering a default "New Workspace".
     var forAgents = false
-
-    // Keep presentation stable during unrelated sidebar activity updates.
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.size == rhs.size
-            && lhs.cornerRadius == rhs.cornerRadius
-            && lhs.restFill == rhs.restFill
-            && lhs.forAgents == rhs.forAgents
-            && lhs.otherGroups.count == rhs.otherGroups.count
-            && zip(lhs.otherGroups, rhs.otherGroups).allSatisfy { $0.id == $1.id && $0.name == $1.name }
-    }
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(restFill)
-            AppDropdown(items: menuItems, menuTitle: forAgents ? String(localized: "New Agent menu") : Self.workspaceMenuLabel) {
+            AppDropdown(
+                items: menu.items(for: forAgents ? .agents : .rail),
+                menuTitle: forAgents ? String(localized: "New Agent menu") : Self.workspaceMenuLabel
+            ) {
                 Image(systemName: "plus")
                     .font(.system(size: 13, weight: .semibold))
                     .frame(width: size, height: size)
@@ -75,22 +57,39 @@ struct NewWorkspaceMenuButton: View, Equatable {
     private static let workspaceMenuLabel = String(
         localized: "New Workspace menu",
         comment: "Accessibility label and tooltip for the sidebar menu that creates a workspace")
+}
 
-    private var menuItems: [AppDropdownItem] {
+@MainActor
+struct NewWorkspaceMenu: Equatable {
+    enum Placement { case rail, split, agents }
+
+    let groups: [(id: SessionGroup.ID, name: String)]
+    let onNewWorkspace: () -> Void
+    let onNewWorkspaceInGroup: (SessionGroup.ID) -> Void
+    let onNewWorkspaceGroup: () -> Void
+
+    // Keep an open dropdown stable across unrelated sidebar updates.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.groups.elementsEqual(rhs.groups) { $0 == $1 }
+    }
+
+    func items(for placement: Placement) -> [AppDropdownItem] {
+        let forAgents = placement == .agents
+        let newGroup = AppDropdownItem(
+            title: forAgents ? String(localized: "New Agent in New Group…") : String(localized: "New Workspace Group…"),
+            action: onNewWorkspaceGroup)
         var items: [AppDropdownItem] = []
-        if !forAgents {
+        if placement == .rail {
             items.append(AppDropdownItem(title: String(localized: "New Workspace"), action: onNewWorkspace))
         }
-        if !otherGroups.isEmpty {
+        if placement == .split { items.append(newGroup) }
+        if !groups.isEmpty {
             items.append(.heading(forAgents ? String(localized: "New Agent in") : String(localized: "New Workspace in…")))
-            items += otherGroups.map { entry in
-                AppDropdownItem(title: entry.name, id: entry.id) { onNewWorkspaceInGroup(entry.id) }
+            items += groups.map { group in
+                AppDropdownItem(title: group.name, id: group.id) { onNewWorkspaceInGroup(group.id) }
             }
         }
-        items.append(
-            AppDropdownItem(
-                title: forAgents ? String(localized: "New Agent in New Group…") : String(localized: "New Workspace Group…"),
-                action: onNewWorkspaceGroup))
+        if placement != .split { items.append(newGroup) }
         return items
     }
 }

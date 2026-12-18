@@ -572,11 +572,6 @@ struct SidebarGroupView: View {
             liveTitles: liveTitles,
             isKeyboardNavigating: $isKeyboardNavigating
         )
-        // Skips re-running this row's `body` (including its
-        // `.accessibilityElement(children: .combine)` node)
-        // when an unrelated row's store publish reconstructs
-        // this tile with identical rendered inputs — see
-        // `SidebarSessionTile.RenderKey`.
         .equatable()
         .modifier(SidebarPaneDropTarget(sessionID: session.id, displayMode: displayMode))
     }

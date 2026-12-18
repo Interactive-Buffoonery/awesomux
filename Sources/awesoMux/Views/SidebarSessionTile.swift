@@ -66,27 +66,11 @@ struct SidebarSessionTile: View {
     let onDragStarted: () -> UUID
     let onDragEnded: () -> Void
     let focusedRowTarget: FocusState<SidebarVisibleRowTarget?>.Binding
-    /// Snapshot of the sidebar's keyboard-modality flag at construction —
-    /// what `renderKey` compares and what the focus-ring gate below reads.
-    /// The OLD/NEW tile instances compared by `==` share the SAME
-    /// `@Binding`, so a read through the binding's live getter sees the
-    /// CURRENT value on both operands regardless of which value was current
-    /// when either instance was built — the comparison is permanently
-    /// equal and the field is inert. A plain `Bool` captured per-instance
-    /// doesn't have that problem.
+    /// Both copies of a row read the same live binding. Compare the captured
+    /// value for the focus ring and use the binding only to clear it.
     let isKeyboardNavigatingValue: Bool
-    /// The workspace's CURRENT titles, snapshotted by the enclosing
-    /// `LiveTitleScope`. A display-only OSC title write updates store storage
-    /// without publishing `groups` (issue #311), so `session` here can carry a
-    /// title several seconds old — these are what the row renders, and what
-    /// `RenderKey` compares so the row actually repaints when they move.
+    /// Display-only title updates can leave the stored session title stale (#311).
     var liveTitles: LiveTitles = .unavailable
-    /// Write-only plumbing: every read of keyboard-navigation state goes
-    /// through `isKeyboardNavigatingValue` above. This binding exists solely
-    /// so the tap handler and hover handler can clear keyboard-modality
-    /// state on a pointer-modality signal; it is deliberately excluded from
-    /// `RenderKey` (see the doc comment there) since a binding's identity
-    /// isn't comparable and its value is write-only from this view's side.
     @Binding var isKeyboardNavigating: Bool
 
     @State private var isHovered = false
@@ -1068,178 +1052,71 @@ struct SidebarSessionTile: View {
 // MARK: - Equatable render key
 
 extension SidebarSessionTile: Equatable {
-    /// When adding a stored property, include any value that affects rendering,
-    /// accessibility actions or captured handler inputs in this key. Pane and
-    /// session equality omit shell activity, so compare `effectiveChromeState`.
-    ///
-    /// Exclude closures and bindings themselves. Compare snapshots of focus
-    /// and keyboard modality because the old and new copies of a row read
-    /// the same current value from a shared binding. SwiftUI tracks local
-    /// state separately. On macOS 15, environment changes can stall behind
-    /// `.equatable()`, so compare settings such as `tintedHighContrast` too (PR #428).
-    private struct RenderKey: Equatable {
-        let sessionID: TerminalSession.ID
-        let title: String
-        let emoji: String?
-        // Folds the active pane's resolved remote host / cwd (and the
-        // accessibility label) through the SAME computed property `body`
-        // reads (`session.sidebarLocation`) — never raw pane fields.
-        let location: SidebarSessionLocation
-        let notificationsMuted: Bool
-        // Session-level cwd, NOT folded into `paneChrome`'s per-pane
-        // `workingDirectory` above: row closures (e.g. "New Workspace Here")
-        // capture the session VALUE, so a background pane's cwd report
-        // updating `session.workingDirectory` without touching the active
-        // pane's keyed cwd would otherwise leave an equal-comparing row
-        // holding a closure with a stale directory. Keying it here forces the
-        // row (and its captured closures) to rebuild.
-        let sessionWorkingDirectory: String
-        // Which pane is active isn't otherwise implied by `paneChrome` below
-        // (that array carries no per-pane "is active" flag), so this stays a
-        // dedicated field — it drives `location` above and which pane-jump
-        // action reads "active pane" in `paneJumpActionLabel`.
-        let activePaneID: TerminalPane.ID
-        let paneChrome: [PaneChromeKey]
-        let match: SessionMatch?
-        // Keyed on the accent alone, not the whole `ProjectTint` — `hue` and
-        // `borderHue` are pure functions of `accent` (see `ProjectTint.init`),
-        // and `ProjectTint` itself isn't `Equatable`. The same accent always
-        // renders identically, so this is a lossless, cheaper projection.
-        let tintAccent: AwTintAccent
-        let isActive: Bool
-        let displayMode: SidebarWidthMode
-        let isKeyboardFocused: Bool
-        let showsSearchFocusCue: Bool
-        let jumpIndex: Int?
-        let hasBackgroundedFloatingWork: Bool
-        let isPromotedInsertion: Bool
-        let isPromotionPulseActive: Bool
-        let isFiltering: Bool
-        let duplicateDisambiguation: SidebarDuplicateDisambiguation?
-        let indexInGroup: Int
-        let sessionCountInGroup: Int
-        let previousNeighborGroup: NeighborKey?
-        let nextNeighborGroup: NeighborKey?
-        let otherGroups: [NeighborKey]
-        let verticalPadding: CGFloat
-        let tintedHighContrast: Bool
-        let alwaysShowJumpNumbers: Bool
-        let canMarkSeen: Bool
-        let canMakeWorkspaceManaged: Bool
-        let canReorderWithinGroup: Bool
-        let isPinned: Bool
-        let originGroupPhrase: String?
-        let isKeyboardNavigatingValue: Bool
-    }
-
-    /// One pane's rendered contribution. `id` + array order together let the
-    /// key detect a pane reorder even when every pane's own content is
-    /// unchanged. `agentKind` is included because `SessionAgentRollup.from`
-    /// (which drives the tile's `AgentTile` icon/badge and `tileBorder`'s
-    /// `.needs` check) picks its winning pane purely from
-    /// `(chromeState.priority, input order)` — `chromeState` + array order
-    /// alone determine WHICH pane wins, but `agentKind` is needed to know
-    /// what icon that winner contributes.
-    private struct PaneChromeKey: Equatable {
-        let id: TerminalPane.ID
-        let chromeState: AgentState
-        let agentKind: AgentKind
-        let unread: Int
-        let attentionReason: AttentionReason?
-        let progressReport: TerminalProgressReport?
-        let title: String
-        // `remotePresentationHost`, not the raw ephemeral `remoteHost` field
-        // — the former is what `sidebarLocation` and the per-pane jump-action
-        // label actually render (a durable SSH plan can win over a stale/nil
-        // observed `remoteHost`).
-        let remoteHost: String?
-        let workingDirectory: String
-    }
-
-    private struct NeighborKey: Equatable {
-        let id: SessionGroup.ID
-        let name: String
-    }
-
-    // `nonisolated` because `Equatable.==` is not main-actor (same rationale
-    // as `AgentTile.==`, above): the compared fields are all value-type,
-    // effectively-Sendable data — `SidebarSessionTile` gets its actor
-    // isolation from being a `View`, not from any of the data it holds.
-    nonisolated private var renderKey: RenderKey {
-        RenderKey(
-            sessionID: session.id,
-            // The DISPLAYED titles, not the struct's — a display-only OSC title
-            // write never publishes `groups`, so a key built from `session`
-            // alone compares equal forever and the row never repaints while an
-            // agent spinner runs (issue #311, the change's highest-consequence
-            // failure mode).
-            //
-            // Branches exactly as `titleText` does, and must keep doing so. On a
-            // title match the row renders the MATCH'S scored string (for range
-            // provenance) while the live channel is coarse, so keying the live
-            // title there compares two strings the row is not showing: for a
-            // prefix query `match` scores identically across both titles, the
-            // gate suppresses the repaint, and a FILTERED row keeps a superseded
-            // title. Key what you render.
-            title: match?.matchedTitle ?? liveTitles.workspaceTitle(for: session),
-            emoji: session.emoji,
-            location: session.sidebarLocation,
-            notificationsMuted: session.notificationsMuted,
-            sessionWorkingDirectory: session.workingDirectory,
-            activePaneID: session.activePaneID,
-            paneChrome: session.panes.map { pane in
-                PaneChromeKey(
-                    id: pane.id,
-                    chromeState: pane.effectiveChromeState,
-                    agentKind: pane.agentKind,
-                    unread: pane.unreadNotificationCount,
-                    attentionReason: pane.attentionReason,
-                    progressReport: pane.progressReport,
-                    title: liveTitles.paneTitle(for: pane),
-                    remoteHost: pane.remotePresentationHost,
-                    workingDirectory: pane.workingDirectory
-                )
-            },
-            match: match,
-            tintAccent: tint.accent,
-            isActive: isActive,
-            displayMode: displayMode,
-            isKeyboardFocused: isKeyboardFocused,
-            showsSearchFocusCue: showsSearchFocusCue,
-            jumpIndex: jumpIndex,
-            hasBackgroundedFloatingWork: hasBackgroundedFloatingWork,
-            isPromotedInsertion: isPromotedInsertion,
-            isPromotionPulseActive: isPromotionPulseActive,
-            isFiltering: isFiltering,
-            duplicateDisambiguation: duplicateDisambiguation,
-            indexInGroup: indexInGroup,
-            sessionCountInGroup: sessionCountInGroup,
-            previousNeighborGroup: previousNeighborGroup.map { NeighborKey(id: $0.id, name: $0.name) },
-            nextNeighborGroup: nextNeighborGroup.map { NeighborKey(id: $0.id, name: $0.name) },
-            otherGroups: otherGroups.map { NeighborKey(id: $0.id, name: $0.name) },
-            verticalPadding: verticalPadding,
-            tintedHighContrast: tintedHighContrast,
-            alwaysShowJumpNumbers: alwaysShowJumpNumbers,
-            canMarkSeen: canMarkSeen,
-            canMakeWorkspaceManaged: canMakeWorkspaceManaged,
-            canReorderWithinGroup: canReorderWithinGroup,
-            isPinned: isPinned,
-            originGroupPhrase: originGroupPhrase,
-            // The immutable snapshot, not the live `@Binding` — the OLD and
-            // NEW tile instances compared by `==` share the same binding, so
-            // reading through its getter here would see the CURRENT value on
-            // both sides regardless of which value was live when each
-            // instance was built, making the comparison permanently equal.
-            // `isKeyboardNavigatingValue` is captured once at construction,
-            // so it differs across old/new instances exactly when the
-            // caller's value actually changed. Writes still go through the
-            // binding (see its declaration above) — this key never touches it.
-            isKeyboardNavigatingValue: isKeyboardNavigatingValue
-        )
-    }
-
+    // Keep the accessibility node stable across unrelated updates. Include
+    // values captured by actions and settings that can stall behind .equatable()
+    // on macOS 15, such as tintedHighContrast (#428).
     nonisolated static func == (lhs: SidebarSessionTile, rhs: SidebarSessionTile) -> Bool {
-        lhs.renderKey == rhs.renderKey
+        guard
+            lhs.session.id == rhs.session.id,
+            lhs.renderedTitle == rhs.renderedTitle,
+            lhs.session.emoji == rhs.session.emoji,
+            lhs.session.sidebarLocation == rhs.session.sidebarLocation,
+            lhs.session.notificationsMuted == rhs.session.notificationsMuted,
+            // New Workspace Here captures the session directory, which can
+            // change independently of the active pane.
+            lhs.session.workingDirectory == rhs.session.workingDirectory,
+            lhs.session.activePaneID == rhs.session.activePaneID,
+            lhs.match == rhs.match,
+            // The accent determines both tint colors.
+            lhs.tint.accent == rhs.tint.accent,
+            lhs.isActive == rhs.isActive,
+            lhs.displayMode == rhs.displayMode,
+            lhs.isKeyboardFocused == rhs.isKeyboardFocused,
+            lhs.showsSearchFocusCue == rhs.showsSearchFocusCue,
+            lhs.jumpIndex == rhs.jumpIndex,
+            lhs.hasBackgroundedFloatingWork == rhs.hasBackgroundedFloatingWork,
+            lhs.isPromotedInsertion == rhs.isPromotedInsertion,
+            lhs.isPromotionPulseActive == rhs.isPromotionPulseActive,
+            lhs.isFiltering == rhs.isFiltering,
+            lhs.duplicateDisambiguation == rhs.duplicateDisambiguation,
+            lhs.indexInGroup == rhs.indexInGroup,
+            lhs.sessionCountInGroup == rhs.sessionCountInGroup,
+            sameGroup(lhs.previousNeighborGroup, rhs.previousNeighborGroup),
+            sameGroup(lhs.nextNeighborGroup, rhs.nextNeighborGroup),
+            lhs.otherGroups.elementsEqual(rhs.otherGroups, by: sameGroup),
+            lhs.verticalPadding == rhs.verticalPadding,
+            lhs.tintedHighContrast == rhs.tintedHighContrast,
+            lhs.alwaysShowJumpNumbers == rhs.alwaysShowJumpNumbers,
+            lhs.canMarkSeen == rhs.canMarkSeen,
+            lhs.canMakeWorkspaceManaged == rhs.canMakeWorkspaceManaged,
+            lhs.canReorderWithinGroup == rhs.canReorderWithinGroup,
+            lhs.isPinned == rhs.isPinned,
+            lhs.originGroupPhrase == rhs.originGroupPhrase,
+            lhs.isKeyboardNavigatingValue == rhs.isKeyboardNavigatingValue
+        else { return false }
+
+        // Pane order breaks ties in the agent rollup. Pane equality itself
+        // omits shell activity, so compare the chrome each pane contributes.
+        return lhs.session.panes.elementsEqual(rhs.session.panes) { left, right in
+            left.id == right.id
+                && left.effectiveChromeState == right.effectiveChromeState
+                && left.agentKind == right.agentKind
+                && left.unreadNotificationCount == right.unreadNotificationCount
+                && left.attentionReason == right.attentionReason
+                && left.progressReport == right.progressReport
+                && lhs.liveTitles.paneTitle(for: left) == rhs.liveTitles.paneTitle(for: right)
+                && left.remotePresentationHost == right.remotePresentationHost
+                && left.workingDirectory == right.workingDirectory
+        }
+    }
+
+    nonisolated private static func sameGroup(_ lhs: SessionGroup?, _ rhs: SessionGroup?) -> Bool {
+        lhs?.id == rhs?.id && lhs?.name == rhs?.name
+    }
+
+    // Search highlights index the scored title even if a newer live title exists.
+    nonisolated private var renderedTitle: String {
+        match?.matchedTitle ?? liveTitles.workspaceTitle(for: session)
     }
 }
 

@@ -112,16 +112,6 @@ final class KeyboardCheatsheetController {
             self?.dismiss()
         }
         panel.handlesKeyEvent = { [weak self, weak panel] event in
-            if FloatingPanelEventPolicy.isDismissChord(
-                type: event.type,
-                keyCode: event.keyCode,
-                isARepeat: event.isARepeat,
-                modifiers: event.modifierFlags
-            ) || FloatingPanelEventPolicy.isCloseChord(event) {
-                self?.dismiss()
-                return true
-            }
-
             if KeyboardCheatsheetShortcut.matches(event) {
                 self?.dismiss()
                 return true

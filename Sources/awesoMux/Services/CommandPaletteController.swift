@@ -297,26 +297,12 @@ final class CommandPaletteController {
         panel.onModifierFlagsChanged = { [weak self] flags in
             self?.focusState.modifierFlags = flags
         }
-        panel.handlesKeyEvent = { [weak self, weak panel] event in
-            if FloatingPanelEventPolicy.isDismissChord(
-                type: event.type,
-                keyCode: event.keyCode,
-                isARepeat: event.isARepeat,
-                modifiers: event.modifierFlags
-            ) || FloatingPanelEventPolicy.isCloseChord(event) {
-                panel?.onDismiss?()
-                return true
-            }
-
+        panel.handlesKeyEvent = { [weak self] event in
             if let command = CommandPaletteSearchCommand.modifiedReturnCommand(for: event) {
                 return self?.performPaletteCommand(command, presenter: presenter) ?? false
             }
 
-            if FloatingPanelEventPolicy.isGlobalWorkspaceJumpChord(event) {
-                return true
-            }
-
-            return false
+            return FloatingPanelEventPolicy.isGlobalWorkspaceJumpChord(event)
         }
     }
 
