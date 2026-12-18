@@ -162,8 +162,7 @@ public struct ConfigFileStore: Sendable {
             // (typically 022 → 0o644, world-readable) and only fix perms
             // afterward, leaving a brief window where another local user could
             // open the config — which grows into tool-trust state.
-            //   - O_CREAT|O_EXCL preserves the exclusive-create guarantee the
-            //     old `.withoutOverwriting` option provided, and refuses to
+            //   - O_CREAT|O_EXCL refuses to overwrite an existing file or
             //     follow a symlink planted at the temp path.
             //   - O_CLOEXEC keeps the fd from leaking into the shell/agent child
             //     processes Ghostty surfaces spawn (matching the agent-event
@@ -175,11 +174,8 @@ public struct ConfigFileStore: Sendable {
                 let savedErrno = errno
                 throw POSIXError(POSIXErrorCode(rawValue: savedErrno) ?? .EIO)
             }
-            // `open`'s mode is masked by umask (0o600 & ~umask), which can only
-            // clear bits — never world-readable, but a restrictive umask could
-            // leave the file at 0o400/000. fchmod pins it to exactly 0o600,
-            // restoring the exact-mode guarantee the old write-then-chmod had,
-            // still before any bytes are written.
+            // A restrictive umask can clear owner bits. Pin the mode to
+            // exactly 0o600 before writing any bytes.
             if fchmod(descriptor, 0o600) != 0 {
                 let savedErrno = errno
                 close(descriptor)
@@ -267,7 +263,7 @@ public struct ConfigFileStore: Sendable {
         // (eventually) tool-trust state, so it must never end up wider than
         // owner-only, even if a prior tool left it world-readable (e.g. a 0o644
         // restore). The first-write path already lands at 0o600; this keeps the
-        // replace path from re-widening it. INT-539.
+        // replace path from re-widening it.
         let clampedPermissions = rawPermissions & ~UInt16(0o077)
 
         try FileManager.default.setAttributes(
@@ -277,7 +273,7 @@ public struct ConfigFileStore: Sendable {
     }
 
     /// Clears every group/other permission bit on `url`, leaving the owner bits
-    /// untouched. The config must never end up wider than owner-only (INT-539);
+    /// untouched. The config must never end up wider than owner-only;
     /// the replace path needs this because `replaceItemAt` restores the original
     /// file's mode onto the swapped-in result, overriding the clamped temp.
     private func clampToOwnerOnly(at url: URL) throws {

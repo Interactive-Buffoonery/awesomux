@@ -200,11 +200,6 @@ public final class HelperConnection {
                 pollInterval = remaining
             }
             let timeoutMilliseconds = Int32(min(pollInterval * 1_000, Double(Int32.max)).rounded(.up))
-            // Module-qualified on every platform: the bare spelling reads as a
-            // new polling call to script/check_test_waits.sh, while this is the
-            // same pre-existing socket-readiness wait main already carries. The
-            // Darwin line keeps its merge-base bytes (indentation included) so
-            // the guard's changed-line diff never resees it.
             #if canImport(Darwin)
             let pollResult = Darwin.poll(&descriptor, 1, timeoutMilliseconds)
             #elseif canImport(Glibc)
@@ -251,9 +246,6 @@ public final class HelperConnection {
         }
     }
 
-    /// Oldest queued frame, or `nil` once drained. Internal so the drain test
-    /// can exercise a large burst without driving the socket — same seam as
-    /// `ProcessCodexAppServerTransport.takeBufferedLine()`.
     func takeQueuedFrame() -> BridgeFrameReader.Frame? {
         guard queuedFramesCursor < queuedFrames.count else { return nil }
         let frame = queuedFrames[queuedFramesCursor]

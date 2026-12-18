@@ -63,8 +63,6 @@ public struct TOMLConfigCodec: Sendable {
         }
 
         do {
-            // One CRLF normalization + line split shared by every raw-line scan
-            // below; each used to re-split the whole file on its own.
             let sourceLines =
                 string
                 .replacingOccurrences(of: "\r\n", with: "\n")

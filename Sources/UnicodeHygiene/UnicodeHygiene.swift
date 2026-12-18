@@ -1,10 +1,7 @@
 import Foundation
 
-/// Single source of truth for sanitizing user- and agent-supplied display
-/// strings — workspace titles, session-group names, and the config
-/// `default_group`. `AwesoMuxCore` and `AwesoMuxConfig` both route through here
-/// so the spoofing-scalar policy can't drift between the two (it used to live as
-/// hand-mirrored copies in each module). See INT-92 / INT-93 / INT-434.
+/// Shared spoofing protections for workspace titles, session-group names
+/// and the config `default_group` (INT-92, INT-93, INT-434).
 public enum UnicodeHygiene {
 
     // MARK: - Public API
@@ -13,8 +10,7 @@ public enum UnicodeHygiene {
     ///
     /// 1. **Bound the work.** A chatty or hostile OSC title can carry megabytes,
     ///    but we only ever keep `maxLength`. Capping raw scalars first keeps the
-    ///    hot path `O(rawScalarCap)` instead of `O(input)` — the same beachball
-    ///    class as INT-471, just in our Swift rather than libghostty.
+    ///    hot path `O(rawScalarCap)` instead of `O(input)` (INT-471).
     /// 2. **NFKC-fold** compatibility look-alikes so fullwidth `Ａ` and
     ///    math-bold `𝐚` collapse to canonical ASCII and can't masquerade as a
     ///    trusted name. NFKC does not fold cross-script homoglyphs like
@@ -97,10 +93,8 @@ public enum UnicodeHygiene {
     ///
     /// Marks (combining/enclosing), separators, and control/format scalars do
     /// **not** count: on their own they render as a blank or dotted-circle (◌́)
-    /// row and defeat the downstream `!isEmpty` guards. INT-434 first caught the
-    /// format-only (Cf) case; the old `!= .format` gate let combining-mark-only
-    /// and Hangul-filler strings through, so INT-92 widens "invisible" to the
-    /// full set of non-graphic categories.
+    /// row and defeat the downstream `!isEmpty` guards. Checking only for
+    /// format characters misses combining marks and Hangul fillers.
     ///
     /// U+2800 BRAILLE PATTERN BLANK is category `.otherSymbol`, but it is
     /// excluded because it renders blank in many fonts and can spoof an empty
@@ -288,32 +282,17 @@ public enum UnicodeHygiene {
             // "\u{A7CA}\u{0430}.com".
             0x2C60...0x2C7F,
             0xA720...0xA7FF,
-            // Latin Extended-E, minus U+AB65 GREEK LETTER SMALL CAPITAL
-            // OMEGA embedded in the same block (folded into .greek below) —
-            // a pre-existing gap from before this PR, fixed in passing
-            // since it's the identical bug class.
+            // Latin Extended-E contains U+AB65 GREEK LETTER SMALL CAPITAL
+            // OMEGA, handled by the Greek case below.
             0xAB30...0xAB64,
             0xAB66...0xAB6F,
             0x10780...0x107BF,
             0x1DF00...0x1DFFF,
-            // Phonetic Extensions / Phonetic Extensions Supplement, minus
-            // the Greek/Cyrillic-lookalike letters scattered through the
-            // SAME block (see the exclusion list on the .greek/.cyrillic
-            // cases below — this isn't a clean sub-range split, the
-            // exceptions are individual codepoints threaded throughout).
-            // An earlier pass listed the whole block as Latin, which
-            // misclassified those codepoints instead of their real script;
-            // multi-reviewer + cross-model review caught it before merge.
-            // A first CORRECTED pass then over-corrected 5 codepoints
-            // (1D45, 1D9B, 1DA5, 1DB2, 1DB7) into .greek based on their
-            // visually-Greek-derived IPA names — cross-model review caught
-            // that too, citing Unicode's actual Script property: all 5
-            // NFKC-decompose to Script=Latin IPA letters (U+0251/0252/0269/
-            // 0278/028A), not Greek. This table has bitten this exact way
-            // THREE times in one PR — treat any future edit here as
-            // suspect until verified against Unicode's real Script
-            // property (not just letter names, which can mislead both
-            // ways), and prefer that over guessing from visual resemblance.
+            // The Phonetic Extensions blocks interleave Latin, Greek and
+            // Cyrillic letters. Check Unicode's Script property, since IPA
+            // names can mislead. U+1D45, 1D9B, 1DA5, 1DB2 and 1DB7 look
+            // Greek but NFKC-decompose to Latin IPA letters (U+0251, 0252,
+            // 0269, 0278 and 028A).
             0x1D00...0x1D25,
             0x1D2C...0x1D5C,
             0x1D62...0x1D65,

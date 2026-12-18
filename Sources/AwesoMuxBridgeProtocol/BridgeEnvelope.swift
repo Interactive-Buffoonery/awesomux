@@ -155,20 +155,9 @@ public enum BridgeMessage: Sendable, Equatable {
     /// the two numbers can't drift apart.
     static let maximumPossibleLineByteCount = max(4 * 1024, 8 * 1024)
 
-    /// Free-text field length caps. The spec bounds only the whole-frame
-    /// KiB size, not individual fields, so these two are the only numeric
-    /// per-field caps this type enforces — and both cite a *pre-existing*
-    /// repo convention rather than a number invented for this task:
-    /// `title` reuses the app's real pane-title limit, `path` reuses
-    /// `AmxBackend.parseCwdOutput`'s remote-path bound. `tool`/`summary`/
-    /// `target` deliberately do NOT get an extra invented cap here — an
-    /// earlier draft added 256/512/2048-byte limits for them, but the spec
-    /// never publishes those numbers, so a spec-compliant helper sending
-    /// an otherwise-valid ≤8 KiB permission frame could get silently
-    /// dropped for exceeding a cap this repo made up. The type's own
-    /// per-type byte cap (`maximumLineByteCount`, already enforced before
-    /// full decode) is the real, spec-mandated bound on those three;
-    /// scalar-safety (no NUL/bidi/zero-width) still applies to all of them.
+    /// `title` and `path` reuse the pane-title and remote-path limits.
+    /// The protocol bounds `tool`, `summary`, and `target` by the whole-frame
+    /// byte cap, not additional per-field caps; scalar-safety still applies.
     public enum FieldLimit {
         public static let title = 200  // same semantic field as the local pane title.
         static let path = 1024  // matches AmxBackend.parseCwdOutput's remote-path bound.
@@ -295,9 +284,6 @@ public struct PermissionDecision: Sendable, Equatable {
 }
 
 public struct PermissionResolved: Sendable, Equatable {
-    /// `connection-lost`/`overflow` are spelled with a hyphen on the wire;
-    /// `agentCancelled` maps from `agent-cancelled` the same way
-    /// `AgentRuntimePhase.openDocument` maps from `open-document`.
     public enum Reason: String, Sendable, Equatable, Codable {
         case expired
         case agentCancelled = "agent-cancelled"
@@ -345,10 +331,6 @@ private struct LenientString: Codable {
 }
 
 extension BridgeEnvelope {
-    /// Flat Codable wire shape for every message type, mirroring
-    /// `AmxStatusEvent.Wire`: one struct, shape-specific fields optional,
-    /// so a single decode/encode path handles all six types without a
-    /// hand-written `init(from:)`/`encode(to:)` per case.
     fileprivate struct Wire: Codable {
         var v: Int
         var type: String
@@ -563,9 +545,6 @@ extension BridgeEnvelope.Wire {
         UnicodeHygiene.containsUnsafePathScalars(raw) ? nil : raw
     }
 
-    /// `title`/`path` additionally enforce a numeric length cap that cites
-    /// a real pre-existing repo convention (see `FieldLimit`'s doc comment)
-    /// rather than a number invented for this task.
     fileprivate static func validatedFreeText(_ raw: String, maxLength: Int) -> String? {
         guard raw.utf8.count <= maxLength, let validated = validatedFreeText(raw) else {
             return nil

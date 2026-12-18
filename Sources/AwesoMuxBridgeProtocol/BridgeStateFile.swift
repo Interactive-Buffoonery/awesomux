@@ -7,11 +7,9 @@ import UnicodeHygiene
 /// {"proto":"awesomux-bridge-v1","gen":3,"socket":"/tmp/awesomux-bridge-9f3a1c…d2.sock","token":"4f3c…a19b"}
 /// ```
 ///
-/// The app atomically replaces this file (unique temp name + `rename(2)`) on
-/// every attach; the remote helper reads it fresh at every invocation — per
-/// the contributor ruling on INT-698, there is no durable helper-side epoch
-/// cache, so this parse path (and `BridgeStateFileCustody`, which delivers
-/// the bytes to it) runs on every read, not just the first.
+/// The app atomically replaces the file on each attach. The helper keeps
+/// no durable epoch cache, so each invocation must read and validate the
+/// file again through `BridgeStateFileCustody` (INT-698).
 public struct BridgeStateFile: Sendable, Equatable, Codable {
     /// Carried, not gated: `parse` deliberately does not reject an unknown
     /// `proto`. Version negotiation happens at the handshake (the spec's

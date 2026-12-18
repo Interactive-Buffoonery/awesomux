@@ -4,7 +4,7 @@ public struct AppearanceConfig: Codable, Equatable, Sendable {
     @TOMLDefault<DefaultUIFont> public var uiFont: String
     @TOMLDefault<DefaultMonoFont> public var monoFont: String
     @TOMLDefault<DefaultFontSize> public var fontSize: Double
-    /// Chrome text-size multiplier (INT-237). macOS has no Dynamic Type slider
+    /// Chrome text-size multiplier. macOS has no Dynamic Type slider
     /// for app UI, so awesoMux ships its own; this factor drives `@ScaledMetric`
     /// via `AwTextScale`. 1.0 is parity with the unscaled tokens.
     @TOMLDefault<DefaultUITextScale> public var uiTextScale: Double
@@ -13,7 +13,7 @@ public struct AppearanceConfig: Codable, Equatable, Sendable {
     @TOMLDefault<DefaultCRTScanlines> public var crtScanlines: Bool
     @TOMLDefault<DefaultCursorGlow> public var cursorGlow: Bool
     @TOMLDefault<DefaultAlwaysShowJumpNumbers> public var alwaysShowJumpNumbers: Bool
-    /// Opt-in tinted workspace accents under macOS Increase Contrast (INT-645).
+    /// Opt-in tinted workspace accents under macOS Increase Contrast.
     /// The neutral treatment stays default; see SidebarSessionTile.tileBorder.
     @TOMLDefault<DefaultTintedHighContrast> public var tintedHighContrast: Bool
     /// Opt-in synthetic Needs Input section at the top of the sidebar. Off by

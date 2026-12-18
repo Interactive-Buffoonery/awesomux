@@ -43,8 +43,6 @@ public extension KeyedDecodingContainer {
     /// Resolves when a struct's synthesized `Decodable` calls
     /// `container.decode(TOMLDefault<P>.self, forKey:)`. A present key decodes
     /// normally; a *missing* key returns `P.defaultValue` rather than throwing.
-    /// This single overload is what makes one `@TOMLDefault` annotation behave
-    /// like the old hand-written `decodeIfPresent(...) ?? default`.
     ///
     /// This is a module-global overload (it participates in overload resolution
     /// for every `Decodable` in any module importing `AwesoMuxConfig`), but it

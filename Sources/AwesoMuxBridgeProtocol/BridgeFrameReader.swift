@@ -1,20 +1,9 @@
 import Foundation
 
-/// Turns raw bytes read off a `awesomux-bridge-v1` connection into decoded
-/// frames plus a connection-lifecycle action.
-///
-/// Pure state machine: no I/O, no wall-clock reads. `now` is injected so the
-/// partial-line deadline is testable without a real clock, mirroring
-/// `AmxStatusFileWatcher.consume`'s split between a stateless pure core and
-/// the stateful watcher that feeds it real bytes/time.
-///
-/// The parse contract requires partial-line hold, the exact 65,536-byte line
-/// cap, and a 10 s partial-frame deadline. Forwards and sockets are
-/// connection-scoped resources —
-/// this type is the connection's byte-level half; everything about *when* a
-/// connection may accept non-hello frames, token/proto/session validation for
-/// `hello` itself, and hello-nack-vs-plain-close semantics is the connection
-/// actor's job (C2), not this reader's).
+/// Decodes bridge frames without I/O. The caller supplies the time so the
+/// reader can hold partial lines for up to 10 seconds and enforce the
+/// 65,536-byte line cap. The connection actor owns handshake validation,
+/// admission of non-hello frames and the choice between a nack and a close.
 public enum BridgeFrameReader {
 
     /// Held partial-line bytes plus the moment they started waiting for a
