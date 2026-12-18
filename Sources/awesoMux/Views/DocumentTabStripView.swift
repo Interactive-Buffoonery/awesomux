@@ -460,7 +460,7 @@ private struct DocumentTabPill: View {
                 ))
         case .pullRequest:
             parts.append(
-                String(localized: "pull request snapshot, read-only", comment: "Spoken qualifier on a generated pull request document tab"))
+                String(localized: "live pull request, read-only", comment: "Spoken qualifier on a live pull request tab"))
         case .unknown:
             parts.append(
                 String(

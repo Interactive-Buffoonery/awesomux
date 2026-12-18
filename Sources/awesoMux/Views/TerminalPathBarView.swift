@@ -51,6 +51,7 @@ struct TerminalPathBarView: View {
     @State private var resolvedForgeProfile: SourceControlProfile?
     @State private var forgeRefreshProblem: String?
     @State private var lastAutomaticForgeAttempt: (key: PathBarForgeBadgeKey, time: ContinuousClock.Instant)?
+    @State private var displayedPullRequestMatch: ForgePullRequestMatch?
     @State private var displayedForgeBadgeKey: PathBarForgeBadgeKey?
     @State private var headRevision: UInt64 = 0
     @State private var headReadRevision: UInt64 = 0
@@ -191,6 +192,7 @@ struct TerminalPathBarView: View {
                 guard notification.object as? UUID == resolvedForgeProfile?.id else { return }
                 forgeIdentityRevision &+= 1
                 displayedForgeBadgeKey = nil
+                displayedPullRequestMatch = nil
                 model.pullRequest = nil
                 model.ciStatus = nil
             }
@@ -409,6 +411,7 @@ struct TerminalPathBarView: View {
             }
             async let workflow = ForgeDiscovery.latestWorkflow(source: source, intent: intent)
             if displayedForgeBadgeKey != key {
+                displayedPullRequestMatch = nil
                 model.pullRequest = nil
                 model.ciStatus = nil
             }
@@ -417,10 +420,14 @@ struct TerminalPathBarView: View {
             do {
                 let match = try await ForgeDiscovery.pullRequest(source: source, intent: intent)
                 guard isCurrent() else { return }
+                displayedPullRequestMatch = match
                 model.pullRequest = match?.info
             } catch {
                 guard isCurrent() else { return }
-                if !canKeepBadges(after: error) { model.pullRequest = nil }
+                if !canKeepBadges(after: error) {
+                    displayedPullRequestMatch = nil
+                    model.pullRequest = nil
+                }
                 failure = error
             }
             do {
@@ -435,6 +442,7 @@ struct TerminalPathBarView: View {
             if intent == .explicit, let failure { forgeRefreshProblem = refreshMessage(failure) }
         } catch {
             guard !Task.isCancelled, forgeBadgeKey == key else { return }
+            displayedPullRequestMatch = nil
             model.pullRequest = nil
             model.ciStatus = nil
             if intent == .explicit { forgeRefreshProblem = refreshMessage(error) }
@@ -442,7 +450,8 @@ struct TerminalPathBarView: View {
     }
 
     private func canKeepBadges(after error: Error) -> Bool {
-        switch error as? ForgeError {
+        if error is CancellationError { return true }
+        return switch error as? ForgeError {
         case .paused, .offline, .transportFailure, .providerStatus(500...599), .providerStatus(429): true
         default: false
         }
@@ -1098,13 +1107,25 @@ struct TerminalPathBarView: View {
 
     @ViewBuilder
     private var pullRequestChip: some View {
-        if hasCurrentForgeBadges, let pullRequest = model.pullRequest {
+        if hasCurrentForgeBadges, let match = displayedPullRequestMatch, model.pullRequest == match.info {
             PathBarPRChip(
-                pullRequest: pullRequest,
-                onOpen: { openInBrowser(pullRequest.url) },
-                onCopyURL: { copyURL(pullRequest.url) }
+                pullRequest: match.info,
+                onOpen: { openPinnedPullRequest(match) },
+                onOpenInBrowser: { openInBrowser(match.info.url) },
+                onCopyURL: { copyURL(match.info.url) }
             )
         }
+    }
+
+    private func openPinnedPullRequest(_ match: ForgePullRequestMatch) {
+        guard hasCurrentForgeBadges, let key = displayedForgeBadgeKey,
+            let pane = session.activePane, displayedPullRequestMatch?.number == match.number,
+            displayedPullRequestMatch?.credentialGeneration == match.credentialGeneration
+        else { return }
+        NotificationCenter.default.post(
+            name: .openLivePullRequest,
+            object: PullRequestBadgeOpenRequest(sessionID: session.id, paneID: pane.id, repoRoot: key.root, match: match)
+        )
     }
 
     @ViewBuilder

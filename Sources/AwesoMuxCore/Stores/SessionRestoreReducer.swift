@@ -745,16 +745,7 @@ struct SessionRestoreReducer: Sendable {
             for index in restoredGroup.tabs.indices {
                 let tab = restoredGroup.tabs[index]
                 guard !seenPaneIDs.insert(tab.id).inserted else { continue }
-                let remintedTab = DocumentPane(
-                    id: UUID(),
-                    fileURL: tab.fileURL,
-                    title: tab.title,
-                    associatedTerminalPaneID: tab.associatedTerminalPaneID,
-                    remoteResourceIdentity: tab.remoteResourceIdentity,
-                    remoteReadPolicy: tab.remoteReadPolicy, agentTranscriptIdentity: tab.agentTranscriptIdentity,
-                    branchChangesIdentity: tab.branchChangesIdentity,
-                    generatedDocumentKind: tab.generatedDocumentKind
-                )
+                let remintedTab = tab.reminted()
                 seenPaneIDs.insert(remintedTab.id)
                 if restoredGroup.selectedTabID == tab.id {
                     restoredGroup.selectedTabID = remintedTab.id

@@ -19,7 +19,7 @@ enum ForgeDiscoveryError: Error {
 
 @MainActor
 enum ForgeDiscovery {
-    struct Source: Sendable {
+    struct Source: Equatable, Sendable {
         let root: String
         let branch: String
         let head: ForgeRepository

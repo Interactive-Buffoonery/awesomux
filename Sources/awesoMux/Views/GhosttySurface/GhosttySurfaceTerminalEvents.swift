@@ -1428,6 +1428,9 @@ extension GhosttySurfaceNSView {
     }
 
     func markNeedsAttentionPromptAnswered() {
+        if sessionStore.selectedSessionID == sessionID {
+            PullRequestTerminalActivity.noteInput(in: sessionID)
+        }
         runtime.cancelCommandRetry(toPane: paneID)
         if runtime.restartedSessionNotices[paneID]?.kind == .freshShell {
             runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)

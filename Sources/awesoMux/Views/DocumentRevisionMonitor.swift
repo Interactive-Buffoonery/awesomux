@@ -187,7 +187,7 @@ final class DocumentRevisionMonitor {
         // document: live refresh rewrites the file for as long as the agent
         // runs, so an entry and a watcher here would record and speak
         // "N lines changed" on every refresh for edits nobody made.
-        let tabs = tabs.filter { $0.agentTranscriptIdentity == nil }
+        let tabs = tabs.filter { $0.agentTranscriptIdentity == nil && $0.pullRequestIdentity == nil }
         self.tabs = tabs
         self.selectedTabID = selectedTabID
 
@@ -278,6 +278,7 @@ final class DocumentRevisionMonitor {
     /// silently adopting disk content — even when the remounting pane's render
     /// completes (and advances the live baseline) before the read commits.
     func reconcile(tab: DocumentPane) {
+        guard tab.pullRequestIdentity == nil else { return }
         let path = tab.fileURL.standardizedFileURL.path
         guard let entry = entries[tab.id], entry.sourcePath == path else { return }
         pendingReconcileTabIDs.insert(tab.id)

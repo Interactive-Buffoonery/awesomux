@@ -53,6 +53,10 @@ public struct DocumentPane: Identifiable, Hashable, Sendable {
     /// as the two above: the typed identity is the provenance and the cache URL
     /// is only implementation storage.
     public internal(set) var branchChangesIdentity: BranchChangesIdentity?
+    public private(set) var pullRequestIdentity: PullRequestIdentity?
+    public internal(set) var pullRequestViewState: PullRequestViewState?
+    /// An explicit open can trigger one read. Restoring snapshots never creates one.
+    public internal(set) var pullRequestOpenRequestID: UUID?
     /// Durable fail-closed ownership marker. Unlike the typed identities, this
     /// has an `.unknown` fallback specifically for forward-written snapshots.
     public internal(set) var generatedDocumentKind: GeneratedDocumentKind?
@@ -120,6 +124,38 @@ public struct DocumentPane: Identifiable, Hashable, Sendable {
         self.remoteResourceIdentity = remoteResourceIdentity
         self.remoteReadPolicy = remoteReadPolicy
     }
+
+    public init(
+        id: UUID = UUID(),
+        identity: PullRequestIdentity,
+        associatedTerminalPaneID: TerminalPane.ID? = nil,
+        viewState: PullRequestViewState = .init()
+    ) {
+        self.init(
+            id: id,
+            fileURL: identity.webURL,
+            title: identity.tabTitle,
+            associatedTerminalPaneID: associatedTerminalPaneID,
+            generatedDocumentKind: .pullRequest
+        )
+        pullRequestIdentity = identity
+        pullRequestViewState = viewState
+    }
+
+    func reminted() -> DocumentPane {
+        if let pullRequestIdentity {
+            return DocumentPane(
+                identity: pullRequestIdentity, associatedTerminalPaneID: associatedTerminalPaneID,
+                viewState: pullRequestViewState ?? .init()
+            )
+        }
+        return DocumentPane(
+            fileURL: fileURL, title: title, associatedTerminalPaneID: associatedTerminalPaneID,
+            remoteResourceIdentity: remoteResourceIdentity, remoteReadPolicy: remoteReadPolicy,
+            agentTranscriptIdentity: agentTranscriptIdentity, branchChangesIdentity: branchChangesIdentity,
+            generatedDocumentKind: generatedDocumentKind
+        )
+    }
 }
 
 extension DocumentPane: Codable {
@@ -134,10 +170,23 @@ extension DocumentPane: Codable {
         case agentTranscriptIdentity
         case branchChangesIdentity
         case generatedDocumentKind
+        case pullRequestIdentity
+        case pullRequestViewState
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let kind = try? container.decode(GeneratedDocumentKind.self, forKey: .generatedDocumentKind)
+        if container.contains(.pullRequestIdentity) || kind == .pullRequest {
+            let identity = try container.decode(PullRequestIdentity.self, forKey: .pullRequestIdentity)
+            self.init(
+                id: try container.decode(UUID.self, forKey: .id),
+                identity: identity,
+                associatedTerminalPaneID: try container.decodeIfPresent(TerminalPane.ID.self, forKey: .associatedTerminalPaneID),
+                viewState: (try? container.decode(PullRequestViewState.self, forKey: .pullRequestViewState)) ?? .init()
+            )
+            return
+        }
         let schemaVersion =
             (decoder.userInfo[.snapshotSchemaVersion] as? Int)
             ?? SessionSnapshot.assumedLegacyVersionWhenAbsent
@@ -285,9 +334,16 @@ extension DocumentPane: Codable {
         }
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
-        try container.encode(fileURL, forKey: .fileURL)
-        try container.encode(title, forKey: .title)
+        // Keep a safe provider URL and neutral title for older decoders.
+        try container.encode(pullRequestIdentity?.webURL ?? fileURL, forKey: .fileURL)
+        try container.encode(pullRequestIdentity?.tabTitle ?? title, forKey: .title)
         try container.encodeIfPresent(associatedTerminalPaneID, forKey: .associatedTerminalPaneID)
+        if let pullRequestIdentity {
+            try container.encode(.pullRequest as GeneratedDocumentKind, forKey: .generatedDocumentKind)
+            try container.encode(pullRequestIdentity, forKey: .pullRequestIdentity)
+            try container.encodeIfPresent(pullRequestViewState, forKey: .pullRequestViewState)
+            return
+        }
         try container.encodeIfPresent(remoteResourceIdentity, forKey: .remoteResourceIdentity)
         try container.encode(remoteReadPolicy, forKey: .remoteReadPolicy)
         // No validity guard, unlike `remoteResourceIdentity`: an
@@ -387,7 +443,7 @@ public struct DocumentGroup: Identifiable, Hashable, Sendable {
 
     public func tab(forNormalizedURL normalizedURL: URL) -> DocumentPane? {
         tabs.first(where: {
-            $0.remoteResourceIdentity == nil
+            $0.remoteResourceIdentity == nil && $0.pullRequestIdentity == nil
                 && $0.fileURL.standardizedFileURL == normalizedURL
         })
     }

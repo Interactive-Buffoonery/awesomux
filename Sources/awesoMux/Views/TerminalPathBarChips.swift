@@ -104,6 +104,7 @@ struct PathBarDirtyChip: View {
 struct PathBarPRChip: View {
     let pullRequest: PullRequestInfo
     let onOpen: () -> Void
+    let onOpenInBrowser: () -> Void
     let onCopyURL: () -> Void
 
     private var tone: Color {
@@ -168,13 +169,20 @@ struct PathBarPRChip: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Pull request \(pullRequest.number), \(stateDescription)")
-        .accessibilityHint("Opens the pull request in your browser.")
+        .accessibilityHint("Opens the pull request beside the terminal.")
         .accessibilityActions {
+            Button("Open in Browser") { onOpenInBrowser() }
             Button("Copy Pull Request URL") { onCopyURL() }
         }
         .contextMenu {
             Button {
                 onOpen()
+            } label: {
+                Label("Open Pull Request", systemImage: "arrow.triangle.pull")
+            }
+
+            Button {
+                onOpenInBrowser()
             } label: {
                 Label("Open in Browser", systemImage: "safari")
             }

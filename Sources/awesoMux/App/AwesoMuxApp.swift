@@ -1005,6 +1005,13 @@ package struct AwesoMuxApp: App {
             ) { _ in
                 replayQueuedManagedSSHOffer()
             }
+                .onReceive(NotificationCenter.default.publisher(for: .openLivePullRequest)) { notification in
+                    guard let pinned = notification.object as? PullRequestBadgeOpenRequest else { return }
+                    openPullRequestForActivePane(pinned: pinned)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .openSourceControlSettings)) { _ in
+                    openSettingsWindow(section: .sourceControl)
+                }
             .onReceive(NotificationCenter.default.publisher(for: .awesoMuxFocusSidebarRequested)) { _ in
                 requestSidebarFocus()
             }
@@ -1556,11 +1563,14 @@ package struct AwesoMuxApp: App {
                 Button(
                     String(
                         localized: "Open Pull Request",
-                        comment: "Menu command to open a read-only snapshot of the local branch's connected GitHub pull request")
+                        comment: "Menu command to open the local branch’s live pull request")
                 ) {
                     openPullRequestForActivePane()
                 }
-                .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+                .disabled(
+                    sessionStore.selectedSession?.activePane?.executionPlan != .local
+                        || sessionStore.selectedSession?.activePane?.remotePresentationHost != nil || isAnySheetPresented
+                )
 
                 Button("Grow Active Pane") {
                     sessionStore.resizeActiveSplit(by: 0.05)
@@ -4486,30 +4496,33 @@ package struct AwesoMuxApp: App {
         scheduleQuickRunToastDismissal(id: toastID)
     }
 
-    private func openPullRequestForActivePane(lookupDirectory: String? = nil) {
+    private func openPullRequestForActivePane(
+        lookupDirectory: String? = nil,
+        pinned: PullRequestBadgeOpenRequest? = nil,
+        selection: String? = nil
+    ) {
         healSheetWedgeBeforeGatedCommand()
         guard !isAnySheetPresented, let session = sessionStore.selectedSession,
-            let pane = session.layout.pane(id: session.activePaneID)
+            let pane = session.layout.pane(id: session.activePaneID),
+            pinned.map({ $0.sessionID == session.id && $0.paneID == pane.id }) ?? true
         else { return }
         appDelegate.surfacePrimaryWindowIfNotVisible()
         let ticket = UUID()
         pullRequestDocumentTask?.cancel()
         pullRequestDocumentGeneration = ticket
-        TerminalAccessibilityAnnouncer.announce(
-            String(localized: "Opening pull request.", comment: "VoiceOver pending state while GitHub is queried for the current branch"))
-        var focusIntent = documentTabActions.beginFocusIntent()
+        TerminalAccessibilityAnnouncer.announce(String(localized: "Opening pull request."))
         pullRequestDocumentTask = Task { @MainActor in
             defer {
-                focusIntent?.cancel()
                 if pullRequestDocumentGeneration == ticket {
                     pullRequestDocumentGeneration = nil
                     pullRequestDocumentTask = nil
                 }
             }
-            let opener = PullRequestDocumentOpener()
-            let sourceUnchanged: @MainActor @Sendable () -> Bool = {
+            let stillCurrent: @MainActor @Sendable () -> Bool = {
                 guard !Task.isCancelled, self.pullRequestDocumentGeneration == ticket,
+                    self.sessionStore.selectedSessionID == session.id,
                     let liveSession = self.sessionStore.session(id: session.id),
+                    liveSession.activePaneID == pane.id,
                     let livePane = liveSession.layout.pane(id: pane.id),
                     livePane.executionPlan == pane.executionPlan,
                     livePane.remotePresentationHost == pane.remotePresentationHost,
@@ -4519,60 +4532,65 @@ package struct AwesoMuxApp: App {
                 else { return false }
                 return true
             }
-            let stillCurrent: @MainActor @Sendable () -> Bool = {
-                sourceUnchanged() && pane.executionPlan == .local && pane.remotePresentationHost == nil
-            }
-            if lookupDirectory == nil, pane.executionPlan == .local, pane.remotePresentationHost == nil,
+            if pinned == nil, selection == nil, lookupDirectory == nil,
+                pane.executionPlan == .local, pane.remotePresentationHost == nil,
                 await choosePullRequestWorktree(session: session, pane: pane, stillCurrent: stillCurrent, onlyIfMultiple: true)
             {
                 return
             }
-            let result = await opener.open(session: session, pane: pane, lookupDirectory: lookupDirectory, ifStillCurrent: stillCurrent)
-            defer {
-                if case .success(let opened) = result {
-                    opener.cache.completeWrite(at: opened.fileURL, leaseID: opened.leaseID)
-                    SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore)
-                }
-            }
-            guard !Task.isCancelled, pullRequestDocumentGeneration == ticket else { return }
-            let outcome: Result<OpenedPullRequestDocument, PullRequestDocumentFailure> =
-                sourceUnchanged() ? result : .failure(.sourceChanged)
-            if case .failure(.sourceChanged) = outcome {
-                TerminalAccessibilityAnnouncer.announce(PullRequestDocumentFailure.sourceChanged.description)
-            }
-            if case .success(let opened) = outcome {
+            do {
+                let identity = try await PullRequestDocumentOpener().open(
+                    session: session, pane: pane, lookupDirectory: lookupDirectory,
+                    pinned: pinned, selection: selection, ifStillCurrent: stillCurrent
+                )
                 guard stillCurrent(),
-                    let tabID = sessionStore.openDocumentPane(
-                        fileURL: opened.fileURL, in: session.id, associatedWith: pane.id,
-                        generatedDocumentKind: .pullRequest, generatedDocumentTitle: opened.title
-                    )
+                    sessionStore.openPullRequestPane(identity, in: session.id, associatedWith: pane.id) != nil
                 else { return }
-                TerminalAccessibilityAnnouncer.announce(
-                    String(
-                        localized: "Pull request opened.", comment: "VoiceOver confirmation after opening a read-only pull request snapshot"
-                    ))
-                if let intent = focusIntent, documentTabActions.requestFocus(for: tabID, in: session.id, intent: intent) {
-                    focusIntent = nil
-                }
-            } else if case .failure(let failure) = outcome {
-                let title = String(
-                    localized: "Can't Open Pull Request", comment: "Alert title when the connected pull request snapshot could not open")
-                let context = await Task.detached {
-                    TerminalPathBarModel.make(pane: pane, session: session, lookupDirectory: lookupDirectory)
-                }.value
-                guard sourceUnchanged() else { return }
-                let detail =
-                    failure.description + "\n\n" + (context.validatedRepoRootPath ?? context.copyPath)
-                    + "\n" + (context.gitBranch ?? context.branch ?? "")
-                guard stillCurrent(), let parent = AppDialog.primary, parent.isVisible, parent.attachedSheet == nil else {
+                TerminalAccessibilityAnnouncer.announce(String(localized: "Pull request opened."))
+            } catch {
+                guard stillCurrent() else { return }
+                let title = String(localized: "Can’t Open Pull Request")
+                switch (error as? PullRequestDocumentFailure, error as? ForgeError, error as? ForgeDiscoveryError) {
+                case (.noMatchingPullRequest, _, _), (.ambiguousPullRequest, _, _), (.invalidSelection, _, _):
+                    let choice = await PullRequestSelectionPrompt.choose(detail: error.localizedDescription, initialValue: selection)
+                    guard stillCurrent() else { return }
+                    switch choice {
+                    case .selection(let value):
+                        openPullRequestForActivePane(lookupDirectory: lookupDirectory, selection: value)
+                    case .worktree:
+                        _ = await choosePullRequestWorktree(session: session, pane: pane, stillCurrent: stillCurrent)
+                    case nil:
+                        break
+                    }
+                case (.connectionRequired, _, _), (_, .authenticationRequired, _), (_, .accountMismatch, _):
+                    AppDialog.notice(
+                        title, PullRequestDocumentFailure.connectionRequired.localizedDescription,
+                        actionTitle: String(localized: "Source Control Settings")
+                    ) { openSettingsWindow(section: .sourceControl) }
+                case (_, .profileChanged, _), (_, _, .sourceChanged):
+                    AppDialog.notice(title, PullRequestDocumentFailure.sourceChanged.localizedDescription)
+                case (_, _, .noRemote):
+                    AppDialog.notice(
+                        title, String(localized: "No Git remote is available for this branch."),
+                        actionTitle: String(localized: "Source Control Settings")
+                    ) { openSettingsWindow(section: .sourceControl) }
+                case (_, .offline, _):
+                    AppDialog.notice(title, String(localized: "The provider is unreachable. Check the network and try again."))
+                case (_, .paused(_, let until), _):
+                    let detail =
+                        until.map { String(localized: "The connection is paused until \($0.formatted()).") }
+                        ?? String(localized: "The connection is temporarily paused.")
                     AppDialog.notice(title, detail)
-                    return
-                }
-                if await AppDialog.choose(
-                    title: title, detail: detail, rows: [],
-                    action: String(localized: "Choose Worktree…")) != nil, stillCurrent()
-                {
-                    _ = await choosePullRequestWorktree(session: session, pane: pane, stillCurrent: stillCurrent)
+                case (let failure?, _, _):
+                    AppDialog.notice(title, failure.localizedDescription)
+                default:
+                    if let failure = error as? SourceControlProfileError {
+                        AppDialog.notice(title, failure.localizedDescription, actionTitle: String(localized: "Source Control Settings")) {
+                            openSettingsWindow(section: .sourceControl)
+                        }
+                    } else {
+                        AppDialog.notice(title, String(localized: "The provider could not open a pull request for this branch."))
+                    }
                 }
             }
         }

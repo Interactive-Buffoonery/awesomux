@@ -572,16 +572,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             var remintedTabs: [DocumentPane] = []
             var selectedTabID: DocumentPane.ID?
             for tab in group.tabs {
-                let reminted = DocumentPane(
-                    id: UUID(),
-                    fileURL: tab.fileURL,
-                    title: tab.title,
-                    associatedTerminalPaneID: tab.associatedTerminalPaneID,
-                    remoteResourceIdentity: tab.remoteResourceIdentity,
-                    remoteReadPolicy: tab.remoteReadPolicy, agentTranscriptIdentity: tab.agentTranscriptIdentity,
-                    branchChangesIdentity: tab.branchChangesIdentity,
-                    generatedDocumentKind: tab.generatedDocumentKind
-                )
+                let reminted = tab.reminted()
                 if group.selectedTabID == tab.id {
                     selectedTabID = reminted.id
                 }
