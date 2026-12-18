@@ -27,14 +27,6 @@ extension GhosttySurfaceNSView {
         return ProcessLivenessProbe.localShellOwnsTerminal(daemonPID: daemonPID)
     }
 
-    /// Sample foreground-process liveness for the quit gate. Bridged panes are
-    /// authoritatively safe (work survives quit); otherwise classify from
-    /// libghostty's foreground pid + a libproc child check.
-    @MainActor
-    func foregroundProcessLiveness() -> ForegroundProcessLiveness {
-        foregroundProcessLivenessAndSample().liveness
-    }
-
     /// One sampling pass for the close-confirmation snapshot, keeping the
     /// private libproc sample inside this file while returning its two public
     /// facts together.
