@@ -1429,10 +1429,8 @@ final class GhosttyRuntime {
         )
         var environmentKeys: [UnsafeMutablePointer<CChar>] = []
         var environmentValues: [UnsafeMutablePointer<CChar>] = []
-        // Sort by key so the env-var array order is deterministic across
-        // process launches. Swift dictionaries hash-randomize per process,
-        // and a stable order makes diagnostic logs diffable when chasing
-        // env-leak regressions (the class of bug this PR addresses).
+        // Swift randomizes dictionary order per process. Keep the environment
+        // passed to libghostty in a reproducible order across launches.
         let sortedEnvironment = surfaceEnvironment.sorted { $0.key < $1.key }
         for variable in sortedEnvironment {
             guard let key = strdup(variable.key) else {

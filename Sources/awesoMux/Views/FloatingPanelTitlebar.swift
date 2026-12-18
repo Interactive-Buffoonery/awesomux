@@ -34,17 +34,10 @@ struct FloatingPanelTitlebar: View {
                 .fill(Color.aw.border2)
                 .frame(height: 0.5)
         }
-        // A heading, not decoration, and the panel's single accessible
-        // identity. Settings sets the same trait on the band element that
-        // carries its identity and hides only the second, echoing label
-        // (`SettingsShell.swift:119` and `:139`). Hiding this one instead would
-        // leave the cheatsheet with no heading at all until a search matched
-        // something, so its Headings rotor would be empty on open.
-        //
-        // The hosts deliberately carry no container label of their own: with
-        // one here and one there, entering the panel announced its name, then
-        // immediately announced it again as the first element inside. AppKit
-        // still reads the window title from `panel.title` on window focus.
+        // Give the Headings rotor a destination even before a cheatsheet
+        // search finds a match. Leave the host unlabeled so VoiceOver does
+        // not repeat the title on entry. AppKit announces `panel.title`
+        // separately on window focus.
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)

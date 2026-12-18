@@ -4,9 +4,7 @@ import SwiftUI
 
 struct NewWorkspaceSplitButton: View, Equatable {
     let restFill: Color
-    /// Groups available for "New Workspace in…", in the order
-    /// they appear in the sidebar. Unfiltered — includes the current group,
-    /// same as `NewWorkspaceMenuButton`'s existing behavior.
+    /// Unfiltered sidebar order, including the current group.
     let otherGroups: [(id: SessionGroup.ID, name: String)]
     let onNewWorkspace: () -> Void
     /// Creates a workspace inside a specific group identified by ID. The
@@ -38,13 +36,9 @@ struct NewWorkspaceSplitButton: View, Equatable {
 
     private let primarySize: CGFloat = AwSpacing.searchFieldHeight
     private let cornerRadius: CGFloat = 7
-    /// The 296pt-wide expanded row has room for a comfortable hit target —
-    /// this doesn't also need to fit the 60pt collapsed rail. 24pt is the
-    /// WCAG 2.5.8 minimum pointer target size; 22pt fell 2pt short.
+    /// Reserve a 24 pt target for the expanded row's menu (WCAG 2.5.8).
     private let chevronWidth: CGFloat = 24
-    /// Rapid double-clicks used to be impossible: the old `Menu`-gated
-    /// control consumed the first click opening the menu. A plain `Button`
-    /// doesn't have that natural debounce, so this guards it explicitly.
+    /// A double-click on the primary button should create only one workspace.
     private let doubleClickGuardInterval: Duration = .milliseconds(400)
 
     @State private var isPrimaryHovering = false
@@ -80,14 +74,8 @@ struct NewWorkspaceSplitButton: View, Equatable {
     }
 
     private var primaryButton: some View {
-        // The hover fill is a ZStack sibling of the Button, both pinned to
-        // the same outer `.frame`, rather than the fill living inside the
-        // Button's own `.background` — this guarantees the highlight spans
-        // the full declared segment regardless of how the interactive
-        // control inside sizes its own content. Same structure as
-        // `chevronButton` below, where a `Menu`'s internal sizing made a
-        // `.background` on the Menu itself hug just the glyph instead of
-        // filling the segment.
+        // Size both hover fills independently of the controls so a label
+        // that hugs its glyph still highlights the entire segment.
         ZStack {
             // Square inner corners keep the hover fill flush against the divider.
             UnevenRoundedRectangle(
@@ -102,10 +90,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
         }
         .frame(width: primarySize, height: primarySize)
         .onHover { isPrimaryHovering = $0 }
-        // `.onHover(false)` isn't guaranteed when the view is torn down
-        // mid-hover (see TerminalPaneView / SidebarSessionTile) — reset so a
-        // rebuild over the old frame doesn't keep a stale hover fill. Same
-        // reasoning applies to the chevron segment below.
+        // SwiftUI can remove either segment without sending a final hover exit.
         .onDisappear { isPrimaryHovering = false }
         .help("New Workspace")
     }
@@ -113,16 +98,9 @@ struct NewWorkspaceSplitButton: View, Equatable {
     private var primaryAction: some View {
         Button(action: guardedNewWorkspace) {
             Image(systemName: "plus")
-                // Matches the expanded search icon's exact size/weight
-                // (SidebarView.swift:697) — .semibold at a larger size
-                // rasterizes with more opaque pixels than .medium, so it
-                // read as a brighter color even at the identical RGB
-                // value.
+                // Match the search icon's weight. Heavier glyphs look brighter
+                // even with the same foreground color.
                 .font(.system(size: 12.5, weight: .medium))
-                // Applied directly on the glyph, not inherited from an
-                // ancestor .foregroundStyle — Menu (below) doesn't
-                // reliably pass that down to its label, so both glyphs
-                // set their own color explicitly to actually match.
                 .foregroundStyle(Color.aw.railText)
                 .frame(width: primarySize, height: primarySize)
                 .contentShape(Rectangle())
@@ -159,10 +137,6 @@ struct NewWorkspaceSplitButton: View, Equatable {
                     }, menuTitle: String(localized: "New Workspace Options")
             ) {
                 Image(systemName: "chevron.down")
-                    // Kept compact for the narrower segment, but matches the
-                    // search icon's .medium weight — see the primary
-                    // segment's comment above for why weight (not color)
-                    // was the actual mismatch.
                     .font(.system(size: 9, weight: .medium))
                     .frame(width: chevronWidth, height: primarySize)
                     .contentShape(Rectangle())
@@ -179,12 +153,8 @@ struct NewWorkspaceSplitButton: View, Equatable {
 
     private func guardedNewWorkspace() {
         let now = ContinuousClock.now
-        // ContinuousClock, not Date/wall-clock: a wall-clock step backward
-        // (NTP correction, wake-from-sleep RTC resync, manual clock change)
-        // would make timeIntervalSince negative — always < the guard
-        // interval — silently blocking every future click. Same reasoning
-        // as ColdStartSurfaceCreationPolicy.swift and
-        // WindowFrameSettlePolicy.swift, which hit this exact class of bug.
+        // A backward wall-clock adjustment could block new clicks until
+        // the clock caught up with the previous click.
         if let lastCreateAt, now - lastCreateAt < doubleClickGuardInterval {
             return
         }

@@ -190,31 +190,24 @@ private struct Context {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         let lower = trimmed.lowercased()
 
-        // Check the close tag first: `</mark>` also starts with `<` and would otherwise
-        // need the negative-prefix guard the previous version relied on.
         if lower.hasPrefix("</mark>") {
-            // Close </mark>: move collected indices to pending; disarm open collection.
-            // Guard against a stray close with no matching open — it must not clobber a
-            // legitimate pending set that is still waiting for its comment marker.
+            // A stray close must not erase a pending span that is still
+            // waiting for its comment marker.
             guard isMarkOpen else { return }
             pendingMarkRunIndices = openMarkRunIndices
             openMarkRunIndices = []
             isMarkOpen = false
         } else if lower.hasPrefix("<mark>") || lower.hasPrefix("<mark ") {
-            // Open <mark>: arm collection. Discard any unresolved pending from a prior
-            // mark whose comment never arrived, so a later comment cannot retroactively
-            // cross-wire onto those abandoned runs. Nested marks are unsupported: a new
-            // open while one is already live re-arms and drops the outer runs collected
-            // so far (documented limitation, not a silent correctness claim).
+            // A new mark abandons any span still waiting for a comment so a
+            // later marker cannot attach to it. Nested marks drop the outer runs.
             isMarkOpen = true
             openMarkRunIndices = []
             pendingMarkRunIndices = []
         } else if let marker = PlanAnnotationMarker.parse(trimmed) {
             consumeMarker(marker, forcedAnchor: nil)
         } else if let (n, note) = Self.parseCommentMarker(trimmed) {
-            // Legacy marker: surfaces as an annotation with the integer as a
-            // string id. `by=user` is an assumption the legacy format cannot
-            // record; it matches how those markers were created (contract).
+            // Legacy markers have numeric IDs and no author field. Assume
+            // user authorship when importing them.
             recordAnnotation(PlanAnnotation(
                 id: String(n),
                 author: .user,
