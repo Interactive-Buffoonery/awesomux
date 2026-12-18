@@ -2,42 +2,19 @@ import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import Foundation
 
-/// Adapts validated `awesomux-bridge-v1` frames into the app's existing local
-/// agent read model. This is the read-model half of C2's frame-sink seam:
-/// `frameSink` matches `BridgeConnectionSupervisor.FrameSink`, so D4 can hand
-/// this adapter the supervisor's post-handshake frames for a session's
-/// generation without D4 or the supervisor knowing anything about the read
-/// model. It handles agent-status, pane-rename, and handoff-notify messages.
-///
-/// Design intent — mirror the LOCAL channel, do not re-derive it. `agent-status`
-/// and `pane-rename` are reconstructed into the very same `AgentRuntimeEvent`
-/// the local `awesomux-agent-v1` file drop produces, then handed to the same
-/// apply path (`applyEvent`). That is deliberate: `(eventID, ts)` dedupe,
-/// staleness (equal-or-older dropped, future `ts` clamped to now), the rename
-/// empty-vs-non-empty-vs-absent contract, and the `SessionUpdate` /
-/// `SessionAgentRollup` mapping ALL live in the one shared
-/// `AgentRuntimeEventReducer` behind that path — a second copy here would be a
-/// place for the two channels to silently diverge. The adapter's own job is the
-/// narrow bridge-only concerns: reconstructing the event from the flat frame,
-/// running consent **per-event at apply time against a live settings read**
-/// (never a spawn-time snapshot — a provider disabled after attach must drop the
-/// next frame), and surfacing a `handoff-notify` without ever touching the
-/// filesystem.
+/// Adapts validated bridge frames through the local `AgentRuntimeEvent` apply
+/// path so dedupe, staleness, rename semantics, and rollup mapping stay shared.
+/// Consent is read per event at apply time: disabling a provider after attach
+/// must drop its next frame. Handoff notifications never access the filesystem.
 struct BridgeAgentStatusAdapter: Sendable {
-    /// Live consent read, evaluated once per applied event. D4 wires this to
-    /// the current `appSettingsStore.agentIntegrations.value`, exactly like the
-    /// local surface's `applyAgentRuntimeEvent`. MainActor-isolated and
-    /// synchronous so the read and the store mutation below happen in ONE hop
-    /// with no suspension between them — see `applyOnMain`.
+    /// Live consent read, synchronous on MainActor so settings cannot change
+    /// between authorization and store mutation.
     private let consent: @MainActor @Sendable () -> AgentRuntimeConsent
-    /// The shared local apply path. D4 resolves `session` (the frame's
-    /// correlation id, a `TerminalSessionID` string) to a store + pane and calls
-    /// `SessionStore.applyAgentRuntimeEvent` — the same reducer the file drop
-    /// uses, which is why dedupe/staleness/mapping are not re-implemented here.
+    /// The shared local apply path, resolving the session correlation id to
+    /// its store and pane.
     private let applyEvent: @MainActor @Sendable (_ event: AgentRuntimeEvent, _ session: String) -> Void
-    /// Surfaces a `handoff-notify` (a remote inbox path + advisory metadata) to
-    /// the pane. The bridge only NOTIFIES; the actual byte transfer and any
-    /// filesystem access are INT-699's, out of scope here.
+    /// Surfaces the remote inbox path and advisory metadata without transferring
+    /// bytes or accessing the filesystem.
     private let surfaceHandoff: @MainActor @Sendable (_ notify: HandoffNotify, _ session: String) -> Void
 
     init(
@@ -50,26 +27,17 @@ struct BridgeAgentStatusAdapter: Sendable {
         self.surfaceHandoff = surfaceHandoff
     }
 
-    /// The C2 seam. `generation` correlates a permission-decision reply to the
-    /// connection that issued its request; the read-model frame types this
-    /// adapter handles do not reply on the connection, so it is intentionally
-    /// dropped here. Permission-lifecycle frames ride the same seam but are a
-    /// different component's responsibility (see `apply`).
+    /// Read-model frames do not reply on the connection, so its generation is
+    /// intentionally ignored. Permission lifecycle belongs to another consumer.
     var frameSink: BridgeConnectionSupervisor.FrameSink {
         { envelope, _ in await apply(envelope) }
     }
 
-    /// Core translation, called by `frameSink` (and directly by tests, which
-    /// cannot mint a `BridgeConnectionActor.Generation`). Hops to the MainActor
-    /// once; all read-model work happens in `applyOnMain`.
     func apply(_ envelope: BridgeEnvelope) async {
         await MainActor.run { applyOnMain(envelope) }
     }
 
-    /// Every envelope here is already validated by `BridgeEnvelope.parse` — the
-    /// A0 UnicodeHygiene fence on `title`/`path`/`name` runs there, so a hostile
-    /// free-text field never becomes an envelope in the first place and the
-    /// adapter deliberately does NOT re-validate.
+    /// `BridgeEnvelope.parse` already validates free-text Unicode safety.
     ///
     /// Consent and application run back-to-back with no `await` between them, so
     /// no other MainActor work can interleave a settings change into the gap —

@@ -50,9 +50,7 @@ enum AgentPluginProvider: String, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// The product of rendering a plugin marketplace tree: the marketplace root the
-/// provider CLI is later pointed at (P4), and the hook configs whose helper path
-/// was baked in.
+/// The rendered marketplace root and hook configs with baked helper paths.
 struct AgentPluginRenderedTree: Equatable, Sendable {
     var provider: AgentPluginProvider
     var marketplaceRootURL: URL
@@ -252,11 +250,9 @@ struct AgentPluginTemplateRenderer: @unchecked Sendable {
     ///      tolerates.
     /// The bundle id is the installing bundle's own (trusted, `[A-Za-z0-9.-]`),
     /// so no shell metacharacters reach the single-quoted mdfind query.
-    /// ponytail: the Spotlight branch re-runs on every hook invocation while the
-    /// app stays moved (each provider spawns a fresh shell, nothing caches the
-    /// resolved path); acceptable because it fires only on the already-degraded
-    /// path and is bounded by the hook timeout. Durable fix is launch-time
-    /// self-heal that rewrites the baked path — follow-up, issue #164 option 2.
+    /// The Spotlight branch re-runs on every hook invocation while the app
+    /// stays moved: each provider spawns a fresh shell and does not cache the
+    /// resolved path. This degraded path is bounded by the hook timeout.
     private func helperResolutionSnippet(helperPath: String) -> String {
         let quotedPath = shellSingleQuoted(helperPath)
         let name = AgentRuntimeEnvironment.hookExecutableName

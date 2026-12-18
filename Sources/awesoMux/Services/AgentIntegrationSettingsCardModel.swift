@@ -267,9 +267,8 @@ final class AgentIntegrationSettingsCardModel {
         scheduleWatchdog(provider: provider, setup: setup, generation: generation)
     }
 
-    /// Internal (not private) so the generation-guard test can drive a stale
-    /// publication directly — reaching this path through `startProbe` always
-    /// involves cancellation, which would mask the guard under test.
+    /// Direct access lets tests exercise the generation guard without
+    /// cancellation filtering out a stale result first.
     func apply(
         _ probe: AgentIntegrationProviderProbe,
         provider: AgentIntegrationInstallProvider,

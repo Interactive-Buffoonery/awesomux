@@ -4,12 +4,9 @@ import Foundation
 /// version-keyed cache snapshot, Codex's registered plugin directory — against
 /// what the running app would render today.
 ///
-/// The install-record staleness gate can only see the installing app's own
-/// bookkeeping; it is blind to whatever the provider CLI currently executes.
-/// That blindness caused INT-882: an app replaced in place left Claude serving
-/// a months-old snapshot while every record looked fresh, and Repair no-op'd
-/// against the version-keyed cache. This inspector reads the deployed bytes so
-/// status and the clean-reinstall gate act on provider-side reality instead.
+/// An in-place app update can leave a stale copy in the provider's cache
+/// even when the app's install record looks current. Check deployed bytes
+/// before deciding whether a clean reinstall is needed (INT-882).
 enum AgentPluginDeployedCopyInspector {
     /// Resolves a Spotlight bundle identifier baked into a runtime-resolution
     /// ladder to whether an executable hook helper currently sits behind it —

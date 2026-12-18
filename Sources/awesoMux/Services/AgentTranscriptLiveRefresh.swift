@@ -99,13 +99,8 @@ final class AgentTranscriptLiveRefresh {
 
     // MARK: Seams
 
-    /// Full discovery, reporting its typed failure rather than an erased `nil`.
-    ///
-    /// The distinction is load-bearing: `.notFound` from discovery is the
-    /// ordinary "the agent has not written the log yet" case and is exactly
-    /// what the bounded retry exists for, while `.wrongOwner` is a refusal that
-    /// repeats. Erasing both to `nil` made the documented three-attempt
-    /// recovery unreachable for every lookup failure.
+    /// A missing log may appear on retry. Preserve the failure type so
+    /// ownership and size refusals stop recovery immediately.
     typealias DiscoverOperation =
         @Sendable () async -> Result<AgentTranscript, AgentTranscriptUnavailable>
 
@@ -129,14 +124,9 @@ final class AgentTranscriptLiveRefresh {
         case giveUp
     }
 
-    /// Each failed attempt re-runs full discovery after a delivered provider
-    /// hierarchy event. Past it the loop stops and the tab keeps its last good render —
-    /// the behaviour a transcript tab had before it refreshed at all.
-    ///
-    /// Three failures *in a row*, not three in a lifetime: a successful render
-    /// resets the count. A six-hour session that hits three unrelated transient
-    /// blips has recovered from each of them, and spending a lifetime budget on
-    /// them would silently stop refreshing a tab that is working.
+    /// Count consecutive failures. A successful render resets the budget
+    /// so unrelated transient errors cannot exhaust it over a long session.
+    /// When retries run out the tab keeps its last good render.
     static let maximumRediscoveries = 3
 
     /// Exhaustive on purpose: a new failure case should be a compile error

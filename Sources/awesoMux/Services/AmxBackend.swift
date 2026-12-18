@@ -31,10 +31,6 @@ struct AmxStatusChannel: Equatable {
 /// surface's child instead of a login shell; `amx` is also the awesoMux-owned
 /// seam for daemon queries (cwd, idle/`wait`, history) that should be sourced
 /// out-of-band rather than scraped from forwarded OSC.
-///
-/// This type is intentionally just the locator; the attach/list/wait/history
-/// command surface and the `TerminalSessionID` mapping land with the bridge
-/// implementation (INT-561 Increment 2).
 enum AmxBackend {
     static let executableName = "amx"
     private static let envExecutablePath = "/usr/bin/env"
@@ -119,7 +115,7 @@ enum AmxBackend {
     /// OpenSSH's own `ControlPath ~/.ssh/sockets/%C` convention): unlike the
     /// earlier per-launch `mkdtemp` under world-writable `/tmp`, the parent is
     /// user-owned, so no other local user can pre-create or symlink the path.
-    /// Stability is load-bearing, not just tidy (INT-698 live-smoke finding #8):
+    /// Stability is load-bearing:
     /// a reattached pane's inner ssh — held alive by the persistent local zmx
     /// session — rides the ControlPath it was SPAWNED with. With a per-launch
     /// random dir, a relaunched app's bridge preflight forwarded through a fresh
@@ -624,7 +620,7 @@ enum AmxBackend {
         return AmxStatusChannel(fileURL: fileURL, token: token)
     }
 
-    // MARK: - Bridge attach assembly (INT-698 D1)
+    // MARK: - Bridge attach assembly
 
     /// The exec-channel command's result: a shell command to run over the
     /// shared ControlMaster and the JSON payload to pipe on its **stdin**.
@@ -1171,10 +1167,7 @@ enum AmxBackend {
             "echo \"awesoMux: no amx or zmx found on this host."
                 + " Install one, or reconnect without a remote session name.\" >&2"
         )
-        // 127 is the shell's own not-found status, which is what this is.
-        // awesoMux does not branch on it — every nonzero exit latches the same
-        // overlay — so this is for a human reading the raw status, and a seam
-        // for the exit-code plumbing #238 left as follow-up.
+        // Use the shell's not-found status; every nonzero exit shows the reconnect overlay.
         clauses.append("exit 127")
         return "exec \"$SHELL\" -lc " + shellQuote(clauses.joined(separator: "; "))
     }
@@ -1260,17 +1253,11 @@ enum AmxBackend {
         return tokens.joined(separator: " ")
     }
 
-    /// Removes exactly one remote bridge STATE FILE by its exact minted path
-    /// (INT-698 live-smoke finding #7): teardown previously cancelled the
-    /// forward and removed the socket but left `~/.awesomux/bridge/<session>.json`
-    /// behind forever on every clean pane close — not the spec's accepted
-    /// crash-leak. Same exact-path/no-glob discipline as the socket removal.
-    ///
-    /// The delete is GUARDED on generation identity (adversarial-review
-    /// finding): the state path is per-SESSION, shared with any successor
-    /// re-mint, and teardown's ssh round trips suspend long enough for a
-    /// close-then-reopen successor to publish at the same path — an
-    /// unconditional `rm` would then delete the successor's live file and
+    /// Removes one remote bridge state file by its exact path, never a glob.
+    /// The path is shared with successor attaches, so deletion is guarded by
+    /// generation identity: teardown SSH round trips can suspend long enough
+    /// for a close-then-reopen successor to publish at the same path. An
+    /// unconditional removal would delete that successor's live file and
     /// silently kill its bridge until the next attach. `grep -qsF` for this
     /// generation's unique socket BASENAME (never the full path: JSONEncoder
     /// escapes `/` as `\/` inside the file, and the basename is slash-free
