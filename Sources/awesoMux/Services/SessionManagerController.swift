@@ -64,7 +64,7 @@ final class SessionManagerController {
         // Inject the a11y announce sink so model snapshot diffs are spoken
         // against this panel (a non-key window's announcements are dropped).
         model.announce = { [weak self] message in
-            self?.postAnnouncement(message)
+            self?.panel?.postAnnouncement(message)
         }
 
         let panel = panel ?? makePanel(model: model)
@@ -75,7 +75,7 @@ final class SessionManagerController {
         presentPanel(panel)
         isVisible = true
         model.startPolling()
-        postAnnouncement(introduction(for: model), priority: .high)
+        panel.postAnnouncement(introduction(for: model), priority: .high)
     }
 
     private func introduction(for model: SessionManagerModel) -> String {
@@ -167,7 +167,7 @@ final class SessionManagerController {
             action, row.label
         )
         model.setActivationState(id: row.id, status: pending)
-        postAnnouncement(pending)
+        panel?.postAnnouncement(pending)
         let token = UUID()
         activationToken = token
         activationTask = Task { [weak self] in
@@ -184,17 +184,17 @@ final class SessionManagerController {
             switch result {
             case let .opened(sessionID, paneID):
                 model.setActivationState(id: nil, status: nil)
-                postAnnouncement(SessionManagerPrimaryAction.open.successLabel(for: row.label))
+                panel?.postAnnouncement(SessionManagerPrimaryAction.open.successLabel(for: row.label))
                 onSelect(sessionID, paneID)
                 dismiss()
             case let .restored(sessionID, paneID):
                 model.setActivationState(id: nil, status: nil)
-                postAnnouncement(SessionManagerPrimaryAction.restore.successLabel(for: row.label))
+                panel?.postAnnouncement(SessionManagerPrimaryAction.restore.successLabel(for: row.label))
                 onSelect(sessionID, paneID)
                 dismiss()
             case let .recovered(sessionID, paneID):
                 model.setActivationState(id: nil, status: nil)
-                postAnnouncement(SessionManagerPrimaryAction.recover.successLabel(for: row.label))
+                panel?.postAnnouncement(SessionManagerPrimaryAction.recover.successLabel(for: row.label))
                 onSelect(sessionID, paneID)
                 dismiss()
             case .unavailable:
@@ -203,21 +203,21 @@ final class SessionManagerController {
                     comment: "Session Manager activation failed because the daemon disappeared"
                 )
                 model.setActivationState(id: nil, status: message)
-                postAnnouncement(message)
+                panel?.postAnnouncement(message)
             case .changed:
                 let message = String(
                     localized: "Session state changed. The list was refreshed.",
                     comment: "Session Manager activation stopped because the selected daemon changed"
                 )
                 model.setActivationState(id: nil, status: message)
-                postAnnouncement(message)
+                panel?.postAnnouncement(message)
             case .inventoryUnavailable:
                 let message = String(
                     localized: "Couldn't verify the session. Try again.",
                     comment: "Session Manager could not verify the daemon before activation"
                 )
                 model.setActivationState(id: nil, status: message)
-                postAnnouncement(message)
+                panel?.postAnnouncement(message)
             }
         }
     }
@@ -272,21 +272,6 @@ final class SessionManagerController {
             y: min(max(unclampedY, minY), maxY)
         ))
         panel.invalidateShadow()
-    }
-
-    private func postAnnouncement(
-        _ message: String,
-        priority: NSAccessibilityPriorityLevel = .medium
-    ) {
-        guard let panel else { return }
-        NSAccessibility.post(
-            element: panel,
-            notification: .announcementRequested,
-            userInfo: [
-                .announcement: message,
-                .priority: priority.rawValue
-            ]
-        )
     }
 }
 

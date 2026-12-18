@@ -176,6 +176,20 @@ final class FloatingSwiftUIPanelWindow: NSPanel {
         setContentSize(size)
     }
 
+    func postAnnouncement(
+        _ message: String,
+        priority: NSAccessibilityPriorityLevel = .medium
+    ) {
+        NSAccessibility.post(
+            element: self,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: message,
+                .priority: priority.rawValue,
+            ]
+        )
+    }
+
     private func configureFloatingPanelChrome() {
         isFloatingPanel = true
         level = .floating
