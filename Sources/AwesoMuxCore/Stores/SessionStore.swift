@@ -11,30 +11,11 @@ public struct BranchChangesTabReplacement: Equatable, Sendable {
 @MainActor
 @Observable
 public final class SessionStore {
-    // Mutation post-condition matrix (F30 — commit(_:now:) is sole derived-state writer):
-    //   1. Structural: commit(needsFullRebuild: true) [+ selection: .set when needed].
-    //   2. Bulk restore (replaceState): isReplacingState + reset reducers inline,
-    //      then commit(needsFullRebuild: true).
-    //   3. Attention / risk / remote membership: commit(unreadChange / riskSessionIDs /
-    //      remotePaneMembership). Multiple commits per public entry are allowed.
-    //   4. No-commit family: rename group, set color, set active pane, pin reorder,
-    //      markAgentActivityObserved (INT-420/523), updateShellActivity (INT-523).
     nonisolated public static let defaultAcknowledgementDwellNanoseconds: UInt64 = 500_000_000
-    /// The ONE live-title coalescing window — it gates both the per-tick coarse
-    /// publish on a session's `LiveTitleBox` and the `liveTitleGeneration` bump
-    /// (`tickLiveTitle`). ~1 Hz: fast enough that a title an agent just set is
-    /// searchable before the user finishes typing a query, slow enough that a
-    /// 10 Hz spinner cannot drive sidebar-wide re-derivation or row re-layout.
-    ///
-    /// Measured, not guessed: with the fine channel already carrying the pane
-    /// title bars, the residual per-animating-pane cost sat in the sidebar rows.
-    /// 1 Hz is where that cost stops registering while the staleness stays
-    /// invisible — a name in a sidebar row is not an animation; nobody perceives
-    /// "cargo build" arriving a second late. And since issue #327 it is the ONLY
-    /// such interval: the coarse mirror used to keep its own constant here so
-    /// the two could be tuned independently, and the same value under two names
-    /// was still two independently PHASED windows. There is no second drum to
-    /// beat against.
+    /// Shared window for the coarse `LiveTitleBox` publish and
+    /// `liveTitleGeneration` bump in `tickLiveTitle` (ADR-0031).
+    /// At 1 Hz, sidebar layout and projections avoid 10 Hz spinner churn while
+    /// pane title bars retain their fine-grained animation channel.
     nonisolated public static let defaultLiveTitleGenerationInterval: TimeInterval = 1
     nonisolated public static let maxRecentlyClosed: Int = RecentlyClosedWorkspaceReducer.maxRecentlyClosed
     nonisolated public static let recentlyClosedTTL: TimeInterval = RecentlyClosedWorkspaceReducer.recentlyClosedTTL
@@ -49,7 +30,7 @@ public final class SessionStore {
 
     // Hand-written stand-in for what @Observable synthesizes for a stored
     // property, so that storage can also be written *without* publishing — see
-    // `withSilentGroupMutation` below (issue #311).
+    // `withSilentGroupMutation` below.
     // Same manual-conformance shape as `selectedSessionID`.
     //
     // `get` and `_modify` match the macro expansion. `set` deliberately does
@@ -63,7 +44,7 @@ public final class SessionStore {
     //
     // `_modify` is not optional here: without it Swift falls back to
     // get-modify-writeback, which adds a whole array-buffer copy to every
-    // in-place mutation (`_groups[i].sessions[j] = …`) at ~150 call sites.
+    // in-place mutation (`_groups[i].sessions[j] = …`) at every call site.
     var _groups: [SessionGroup] {
         get {
             access(keyPath: \._groups)
@@ -89,13 +70,10 @@ public final class SessionStore {
     /// Mutates group storage in place **without** publishing: no `access`, no
     /// `withMutation`, so no observer of `groups` is woken.
     ///
-    /// Used for display-only OSC title writes (issue #311) and one-time color
-    /// normalization during initialization or an already-published structural commit.
-    /// For title writes, storage stays
-    /// current, so every consumer that reads `session.title` / `pane.title` off
-    /// the struct still sees the new value on its next render — the write simply
-    /// stops *being* the thing that schedules that render, which is the whole
-    /// point when an agent spinner reports 10 titles/sec.
+    /// Display-only OSC title writes keep storage current without scheduling a
+    /// render on every spinner frame. Other readers see the new struct title on
+    /// their next render. Also used for one-time color normalization during
+    /// initialization or an already-published structural commit.
     ///
     /// The caller must guarantee no observer needs waking for the write it makes
     /// here. `withObservationTracking` cannot catch misuse: to the tracking
@@ -124,13 +102,8 @@ public final class SessionStore {
             return existing
         }
         let box = LiveTitleBox()
-        // Bounds- and identity-checked for symmetry with `refreshLiveTitleBoxes`,
-        // the other reader of the same index → storage path: both are `public`
-        // or `public`-reachable (`LiveTitleScope.body` calls this one), and
-        // neither has a way to know whether `commit` has repaired `index` yet.
-        // No caller is known to reach here mid-structural-mutation today; an
-        // unguarded subscript that only holds because of that is the wrong thing
-        // to leave next to a guarded sibling.
+        // The index may still precede a structural write; the shared lookup
+        // refuses stale positions until `commit` repairs it.
         if let session = storedSessionForLiveTitleBox(sessionID) {
             box.adopt(session)
         }
@@ -158,31 +131,14 @@ public final class SessionStore {
         return session.id == sessionID ? session : nil
     }
 
-    /// One silent title tick's entire downstream effect, run through ONE
-    /// per-session coalescing gate.
+    /// Runs a silent title write through one per-session coalescing gate
+    /// (ADR-0031). Every report updates an existing box's fine channel for pane
+    /// title bars. Only an elapsed window publishes the coarse mirror and bumps
+    /// `liveTitleGeneration`, keeping sidebar rows and title-derived projections
+    /// on the same snapshot.
     ///
-    /// When the window has NOT elapsed, only the box's fine-grained properties
-    /// move — pane title bars animate per report — and both the coarse mirror
-    /// and `liveTitleGeneration` hold. When it HAS, the generation bump and the
-    /// coarse publish fire off the SAME timestamp check: the bump re-runs the
-    /// bodies that derive search haystacks / duplicate ordinals / rotor labels,
-    /// and the boxes those projections resolve titles from published in the same
-    /// breath. The two used to drift through independently phased windows on
-    /// separate clocks, so a row and the projections beside it could name the
-    /// same workspace differently (issue #327, WCAG 4.1.2); one gate makes them
-    /// provably in phase.
-    ///
-    /// The window is stamped before the box publishes, then the generation is
-    /// bumped after publication so synchronous observers resolve the new coarse
-    /// snapshot. An unrendered session has no box, but the generation still
-    /// bumps because sidebar projections cover the whole roster. This never
-    /// creates a box: an unobserved session has no one to notify. (`SidebarView`
-    /// seeds boxes for the roster via `liveTitleBox(for:)` when building its
-    /// resolved-title map — a different path with its own seeding semantics.)
-    ///
-    /// The narrow counterpart to `refreshLiveTitleBoxes`, for the silent OSC
-    /// path, which is the only writer that both knows exactly which pane moved
-    /// and runs often enough for the difference to matter.
+    /// Sessions without a box still advance the generation because projections
+    /// cover the whole roster. Only `liveTitleBox` creates boxes on demand.
     func tickLiveTitle(paneID: TerminalPane.ID, in session: TerminalSession, now: Date) {
         // Backwards-clock / non-finite-interval semantics live in the shared
         // check — see `liveTitleCoalescingWindowHasElapsed`.
@@ -214,38 +170,21 @@ public final class SessionStore {
         }
     }
 
-    /// Re-seeds every live box from storage.
+    /// Re-seeds live boxes on the publishing path, from `_groups`' `set` and
+    /// `_modify`, so every writer refreshes the mirrors that shadow storage.
+    /// The silent OSC path bypasses those accessors and uses `tickLiveTitle`.
+    /// `adopt` is value-guarded, so unrelated mutations publish nothing.
     ///
-    /// Called from `_groups`' `set` and `_modify` rather than from the mutators
-    /// themselves, because "remembered to refresh the box" is exactly the kind
-    /// of per-call-site obligation that four of five writers had already
-    /// forgotten. A box that shadows storage is worse than no box at all —
-    /// `LiveTitles.workspaceTitle(for:)` prefers it over the struct, so a stale
-    /// box shows a superseded title *indefinitely*, not for one frame. Hanging
-    /// the refresh off the storage accessor makes forgetting impossible: any
-    /// write a future mutator makes through `_groups` is covered by
-    /// construction.
+    /// `storedSessionForLiveTitleBox` checks bounds and identity while the index
+    /// awaits repair by `commit`; `reconcileLiveTitleBoxes` refreshes boxes
+    /// afterward.
     ///
-    /// Affordable because it rides the PUBLISHING path only — the silent OSC
-    /// path bypasses these accessors by design and drives `tickLiveTitle`
-    /// instead. A write that reaches here already committed to waking every
-    /// `groups` observer (~100 ms of SwiftUI invalidation, issue #311); walking
-    /// the roster-bounded set of boxes is noise beside it.
-    /// `adopt` is value-guarded, so an unrelated mutation publishes nothing.
-    ///
-    /// Bounds and identity come from `storedSessionForLiveTitleBox` — see there
-    /// for why the index can be wrong at this point.
-    ///
-    /// Precondition: no observer of a `LiveTitleBox` mutates `_groups`
-    /// synchronously from inside its `onChange`. `adopt` publishes while the
-    /// enclosing `_groups` write is still on the stack, so such an observer
-    /// could land a newer value and refresh the box to it, only for the outer
-    /// write to resume and overwrite storage with its own captured session. No
-    /// production observer does this — every box consumer is a SwiftUI body that
-    /// schedules a render — and the assumption is recorded here rather than
-    /// defended in code because the defence (deferring the refresh out of the
-    /// accessor) would give back the "a writer forgot" class of bug this
-    /// placement exists to remove.
+    /// Precondition: no `LiveTitleBox` observer mutates `_groups` synchronously
+    /// inside `onChange`. `adopt` publishes while the enclosing write is on the
+    /// stack: a re-entrant write could refresh a newer value, then be overwritten
+    /// when the outer write resumes with its captured session. Production
+    /// consumers are SwiftUI bodies that schedule a render. Deferring this
+    /// refresh would let storage and its preferred mirror diverge.
     private func refreshLiveTitleBoxes() {
         guard !liveTitles.isEmpty else { return }
         for (sessionID, box) in liveTitles {
@@ -274,72 +213,34 @@ public final class SessionStore {
         refreshLiveTitleBoxes()
     }
 
-    /// Coarse "some workspace's displayed title moved" tick for values DERIVED
-    /// from titles inside a body that a silent write no longer re-runs — the
-    /// sidebar's search haystack, duplicate "N of M" ordinals, VoiceOver rotor
-    /// labels, the agent activity panel. Those must not go stale, but they also
-    /// do not need to be right within one animation frame, which is what makes
-    /// a coarse counter the right currency: one shared counter, so an observer
-    /// pays a single invalidation however many workspaces moved.
+    /// Invalidates title-derived projections after a silent write. The counter
+    /// is shared, but `tickLiveTitle` coalesces per session so one workspace's
+    /// spinner cannot suppress another's only title change.
     ///
-    /// Leading-edge on a time check taken at write time — deliberately not a
-    /// timer or a debounce task, because coalescing that trails the last write
-    /// needs a scheduled wake-up and the repo ratchets against new
-    /// sleeps/polling in production (`script/check_test_waits.sh`).
+    /// The gate is leading-edge, without a timer or debounce task (ADR-0031).
+    /// A final display-only write inside its session's window can leave the
+    /// whole sidebar — row, search, and rotor together — on the previous title
+    /// until another publish. Attention, unread, agent-state, structural, or
+    /// selection changes can refresh projections; another session's generation
+    /// bump also re-derives them. None guarantees a trailing flush.
     ///
-    /// The counter is shared but the coalescing is **per session** — see
-    /// `tickLiveTitle`. Coalescing globally made one workspace's churn able to
-    /// swallow another's only title change outright.
-    ///
-    /// Ceiling — the surviving leading-edge gap, stated exactly: a session's
-    /// projections lag when its FINAL event is a display-only title write that
-    /// landed less than `liveTitleGenerationInterval` after that same session's
-    /// previous bump, and nothing publishes afterwards. "Nothing" is strict: no
-    /// attention / unread / agent-state change, no structural mutation, no
-    /// selection change, and no later title write by any session (the counter is
-    /// shared, so any other session's bump re-derives this one's projections
-    /// too). While it holds, the sidebar names that workspace by its previous
-    /// title — on the row AND in search AND in the rotor, together. The
-    /// projections used to be able to disagree with the row on this; issue #327
-    /// killed that by putting both the bump and the coarse publish on this one
-    /// gate, so the gap is now a lag the whole sidebar shares, never a split.
-    ///
-    /// Mitigation, and it is a mitigation rather than a guarantee: an agent that
-    /// stops reporting titles is almost always an agent whose state changed, and
-    /// attention / unread / agent-state changes all route through `commit`, which
-    /// publishes `groups` and re-derives every projection from storage.
-    ///
-    /// Upgrade path if a lagging projection is ever actually observed: fold the
-    /// trailing flush into scheduling that already exists rather than adding a
-    /// timer here — `onDisplayOnlyTitleWrite` already kicks the debounced
-    /// `SessionPersistence.save`, which is a real trailing edge. Not done now
-    /// because that path is gated on the `restoreWorkspaces` setting, and render
-    /// correctness must not depend on whether the user persists sessions.
+    /// `onDisplayOnlyTitleWrite` schedules a debounced persistence save, but that
+    /// path is gated by `restoreWorkspaces`. Render correctness must not depend
+    /// on whether the user persists sessions.
     public internal(set) var liveTitleGeneration: Int = 0
 
     @ObservationIgnored private let liveTitleGenerationInterval: TimeInterval
-    /// Leading-edge coalescing timestamps, keyed by session.
-    ///
-    /// One shared timestamp cross-suppressed unrelated workspaces: a workspace
-    /// whose agent spins at 10 Hz kept the store permanently "not due", so a
-    /// second workspace's single title change never bumped the counter and its
-    /// derived projections never re-ran. Pruned in `reconcileLiveTitleBoxes`.
-    ///
-    /// Cost of the split: N spinning workspaces can bump N times per interval
-    /// instead of once. Bounded by the number of workspaces reporting titles,
-    /// and the alternative is a workspace that search cannot find by its own
-    /// displayed name.
+    /// Per-session leading-edge timestamps, pruned in `reconcileLiveTitleBoxes`.
+    /// N spinning workspaces can bump N times per interval; a global stamp would
+    /// let one spinner suppress unrelated workspaces' title changes.
     @ObservationIgnored private var lastLiveTitleBumpBySessionID: [TerminalSession.ID: Date] = [:]
 
     /// One resolved sidebar title per roster session.
     ///
-    /// Every sidebar surface that names a workspace must resolve from HERE, not
-    /// from `groups` storage: the sidebar row renders the `LiveTitleBox`
-    /// coarse mirror, and issue #327 exists because the derived surfaces used
-    /// to read the fresher struct title on a different clock and name the same
-    /// workspace differently (WCAG 4.1.2). A value is the session's box coarse
-    /// title re-run through `TerminalSession.displayTitle(overridingRawTitle:)`,
-    /// which preserves the synthetic-title localization path.
+    /// Every name-bearing sidebar surface resolves from the same coarse mirror
+    /// rather than fresher `groups` storage, so rows, search, and VoiceOver name
+    /// the same workspace (ADR-0031). `displayTitle(overridingRawTitle:)` retains
+    /// synthetic-title localization.
     ///
     /// Reads storage directly (like `liveTitleBox(for:)`), so a view that only
     /// wants the map does not pick up a `groups` dependency on the way in. For
@@ -386,7 +287,7 @@ public final class SessionStore {
         let box = liveTitleBox(for: session.id)
         // The flag gates, so the title cannot be nil here; `?? ""` keeps the
         // override's non-optional contract that an empty coarse title is a
-        // valid snapshot (issue #329).
+        // valid snapshot.
         return box.hasCoarseSnapshot
             ? session.displayTitle(
                 bundle: bundle,
@@ -396,26 +297,15 @@ public final class SessionStore {
             : session.displayTitle(bundle: bundle, locale: locale)
     }
 
-    /// Called after a display-only title write has landed silently, so the app
-    /// can schedule the session save that the suppressed `groups` publish would
-    /// otherwise have triggered. Without it a title-only change would schedule
-    /// no save at all, widening the crash-loss window to "until the next
-    /// unrelated publish" — which, for a workspace running an agent, is
-    /// minutes. Clean quit is unaffected: `SessionPersistence.flush`
-    /// re-snapshots unconditionally.
-    ///
-    /// A plain callback and not an `@Observable` property: an observable bump
-    /// would wake the Scene body at the title throttle rate (~4×/sec, #306),
-    /// reintroducing exactly the app-wide invalidation issue #311 exists to
-    /// remove. That is also why it needs no coalescing here — the handler's
-    /// `SessionPersistence.save` already cancels and re-debounces its pending
-    /// write, so the per-call cost is one COW snapshot and no view work.
+    /// Schedule persistence without waking the Scene body on every title tick.
+    /// Silent writes bypass the groups observer, so a crash could otherwise lose
+    /// all titles since the last unrelated mutation. `SessionPersistence.save`
+    /// already debounces writes, and a clean quit flushes the latest snapshot.
     @ObservationIgnored public var onDisplayOnlyTitleWrite: (@MainActor () -> Void)?
 
     /// Ordered pin list for the sidebar's synthetic Pinned section. Membership
     /// = pinned, array order = display order. Sessions stay inside their
-    /// origin group; this is a render-time projection input, never a move
-    /// (INT-737).
+    /// origin group; this is a render-time projection input, never a move.
     ///
     /// Pinned wins over lifted, so every pin membership change is also a lifted
     /// membership change. Reconciling from the observer rather than from
@@ -425,22 +315,16 @@ public final class SessionStore {
         didSet { reconcileLiftedSessionIDs() }
     }
 
-    /// Ordered lifted list for the sidebar's synthetic Needs Attention section.
-    /// Membership = lifted and not pinned, array order = ARRIVAL order: first to
-    /// ask sits at the top and new arrivals append at the bottom, so an existing
-    /// row is never shoved down under the user's pointer. Re-asking while
-    /// already listed does not move a row — it has been waiting longest.
-    ///
-    /// Same shape as `pinnedSessionIDs`, except auto-maintained rather than
-    /// user-curated: `reconcileLiftedSessionIDs()` owns every write.
-    /// Runtime-only; arrival order is not persisted (a relaunch rebuilds it in
-    /// group order from the two attention reasons `SessionRestoreReducer` keeps).
     @ObservationIgnored var localAPITargets: [UUID: LocalAPITargetRecord] = [:]
     @ObservationIgnored var localAPITracking = false
     @ObservationIgnored var localAPIInstanceID: UUID?
     @ObservationIgnored var localAPIAttentionJournal: LocalAPIAttentionJournal?
     @ObservationIgnored var localAPIActiveAttention: [UUID: LocalAPIActiveAttention] = [:]
 
+    /// Needs Attention excludes pinned sessions. Append new arrivals and keep
+    /// repeat requests in place so rows never move under the user's pointer.
+    /// Only `reconcileLiftedSessionIDs()` writes this list. Arrival order lasts
+    /// for one run. Restore rebuilds it in group order from surviving requests.
     public internal(set) var liftedSessionIDs: [TerminalSession.ID] = []
 
     public var hasAttentionToDismiss: Bool {
@@ -550,9 +434,6 @@ public final class SessionStore {
     /// fires at most once per turn.
     ///
     /// The value is optional because not every provider reports a session id.
-    /// ponytail: a dictionary because identity is the whole model now; if a
-    /// future escalation needs "how long has it been waiting", widen the value
-    /// to a struct carrying the timestamp too.
     var unansweredTurns: [TerminalPane.ID: String?] = [:]
 
     /// Membership only — what the lift predicate needs. Hoist it into a local
@@ -620,8 +501,8 @@ public final class SessionStore {
 
     // Same-value writes must keep notifying observers: clicking the already-
     // selected sidebar tile re-assigns the same ID, and that publication re-runs
-    // the surface mount whose focus reclaim hands the terminal first responder
-    // (INT-652). The synthesized @Observable setter suppresses equal writes, so
+    // the surface mount whose focus reclaim hands the terminal first responder.
+    // The synthesized @Observable setter suppresses equal writes, so
     // this property uses explicit tracking around an ignored backing value.
     public var selectedSessionID: TerminalSession.ID? {
         get {
@@ -816,7 +697,7 @@ public final class SessionStore {
             dwellNanoseconds: acknowledgementDwellNanoseconds
         )
         // Assign before commit(needsFullRebuild) so pin prune validates restored
-        // pins against the freshly built index rather than an empty one (INT-737).
+        // pins against the freshly built index rather than an empty one.
         self.pinnedSessionIDs = pinnedSessionIDs
         commit(WorkspaceMutationEffect(needsFullRebuild: true))
     }
@@ -842,14 +723,9 @@ public final class SessionStore {
         undoManager.setActionName(actionName)
     }
 
-    /// Atomically replaces store state with components restored from a sanitized `SessionSnapshot`.
-    ///
-    /// Pending selection acknowledgements are cancelled before replacement. The replacement swaps in
-    /// the restored workspace groups, selected session, and recently closed workspaces; clears
-    /// runtime-only state including `lastClosedTransient`, the shell activity reducer, and the
-    /// runtime event reducer; then rebuilds derived state. Persisted badge counts are not restored:
-    /// the restore reducer reconstructs each session without its `unreadNotificationCount`, so unread
-    /// notification totals are reset to zero as part of the rebuild.
+    /// Replaces state from a sanitized snapshot, cancelling pending selection
+    /// acknowledgements and clearing runtime-only state before rebuilding the
+    /// derived caches. Restored notification counts start at zero.
     @discardableResult
     public func replaceState(
         restoring snapshot: SessionSnapshot
@@ -872,12 +748,9 @@ public final class SessionStore {
         // session opened — and if it were that pane's only report, the sidebar
         // would name the workspace by its restored-at title indefinitely.
         //
-        // The boxes themselves are deliberately kept: `bulkRestoreRefreshesBoxes`
-        // pins that a box held across a restore lands current, and the `_groups`
-        // write below re-seeds every survivor through `adopt`. Only the window —
-        // which lives here, and nowhere else since issue #327 made it the one
-        // clock for both the coarse mirror and the generation — is a new
-        // lifetime.
+        // Keep existing boxes so their observers survive the restore. The
+        // `_groups` write re-seeds them through `adopt`; only the coalescing
+        // window starts a new lifetime.
         lastLiveTitleBumpBySessionID.removeAll()
         daemonRecoveryTokens.removeAll()
         actionableAgentPaneIDs = []
@@ -944,10 +817,6 @@ public final class SessionStore {
     /// deferred work holding a pane id from earlier has to re-resolve the owner
     /// rather than trust the workspace it started in — otherwise a live moved
     /// pane reads as a closed one.
-    ///
-    /// `ponytail: linear scan; the store index is keyed by session id only, and
-    /// this has one deferred-completion caller. Add a pane→session index if a
-    /// per-frame caller ever appears.`
     public func sessionIDContainingPane(_ paneID: TerminalPane.ID) -> TerminalSession.ID? {
         _groups.lazy.flatMap(\.sessions).first { $0.layout.pane(id: paneID) != nil }?.id
     }
@@ -969,7 +838,7 @@ public final class SessionStore {
 
     /// Sessions currently at risk of losing work on quit. Durable-risk sessions
     /// are cached; freshness-candidate sessions are time-filtered live against
-    /// `now` since their risk can lapse purely from elapsed time (INT-420).
+    /// `now` since their risk can lapse purely from elapsed time.
     ///
     /// NOT safe to read reactively from a SwiftUI `body`: this mostly reads
     /// `@ObservationIgnored index`, so a safe->risk transition where the
@@ -997,7 +866,7 @@ public final class SessionStore {
             // is actually at risk (`position(for:)` always resolves to the first
             // one) — fall back to evaluating every session value directly, same
             // as before this cache existed, rather than risk under-reporting
-            // quit risk for a session that's merely a duplicate (INT-420).
+            // quit risk for a session that's merely a duplicate.
             return _groups.lazy.flatMap(\.sessions).filter { $0.isQuitRisk(at: now) }
         }
         let freshRiskIDs = freshnessCandidateSessionIDsCurrentlyAtRisk(at: now)
@@ -1023,7 +892,7 @@ public final class SessionStore {
     /// session IDs are a tolerated anomaly elsewhere in this store (see
     /// `unreadNotificationTotal`'s first-occurrence-wins handling), but for a
     /// value whose entire purpose is warning before data loss, "possibly wrong"
-    /// isn't an acceptable degradation — only the brute-force fallback is (INT-420).
+    /// isn't an acceptable degradation — only the brute-force fallback is.
     private var hasUniqueSessionIDs: Bool {
         let allIDs = _groups.flatMap { $0.sessions.map(\.id) }
         return Set(allIDs).count == allIDs.count
@@ -1034,10 +903,8 @@ public final class SessionStore {
     /// than re-deriving the freshness condition, so this can never drift from
     /// `QuitRiskPolicy`.
     ///
-    /// Ceiling: this is the one part of the read path that isn't O(1) — it's
-    /// O(candidate sessions), bounded by concurrent in-flight non-shell agent
-    /// executions rather than total session count. Revisit if agent fleets grow
-    /// to thousands of concurrently-executing sessions.
+    /// O(candidate sessions), bounded by concurrent in-flight non-shell agents
+    /// rather than total session count.
     private func freshnessCandidateSessionIDsCurrentlyAtRisk(at now: Date) -> Set<TerminalSession.ID> {
         index.freshnessCandidateSessionIDs.filter { sessionID in
             guard let position = position(for: sessionID) else { return false }
@@ -1049,11 +916,9 @@ public final class SessionStore {
     #if DEBUG
         /// Verifies the cached quit-risk sets agree with a brute-force recompute
         /// using the SAME `now` on both sides, so this can't spuriously fail near
-        /// the 60s staleness boundary (INT-420). Skipped under duplicate session IDs
-        /// for the same reason the sibling `unreadNotificationTotal` assert above
-        /// skips itself: the cache sets dedupe by ID while the brute-force sum does
-        /// not, so the two are not comparable when IDs collide (a tolerated existing
-        /// anomaly, not something this cache needs to define new semantics for).
+        /// the 60s staleness boundary. Skipped under duplicate session IDs:
+        /// the cache resolves the first occurrence while the brute-force walk
+        /// evaluates every session value, so they are not comparable.
         func assertQuitRiskCacheMatches(now: Date) {
             guard hasUniqueSessionIDs else { return }
             // Compare full ID sets, not just counts: a count-only comparison can
@@ -1066,39 +931,21 @@ public final class SessionStore {
         }
     #endif
 
-    /// How long the freshness stamp is allowed to coast before a new activity
-    /// observation rewrites it. This bump exists ONLY to keep a long-running,
-    /// same-state agent from aging into quit-risk staleness
-    /// (`TerminalPane.staleAgentActivityThreshold` = 60s). It is never displayed,
-    /// yet it lives in the `@Observable` model, so writing a fresh `Date` on every
-    /// ~0.5s activity sample re-rendered the entire sidebar for nothing — the
-    /// dominant INT-523 scroll-stutter trigger. Coarsening to a fraction of the
-    /// staleness window keeps freshness with comfortable margin while collapsing a
-    /// stream of activity into at most one store mutation per interval.
+    /// Coalesces activity-stamp writes so ~0.5s samples do not invalidate the
+    /// sidebar through the observed model. The stamp keeps a same-state agent
+    /// from aging past `TerminalPane.staleAgentActivityThreshold` (60s).
+    /// Coarsening can make quit-risk staleness fire up to this interval early.
     ///
-    /// Ceiling: freshness genuinely belongs outside the observed display model
-    /// (a runtime-only side table keyed by paneID). Until that refactor, this
-    /// coarsening is the cheap fix; it can make quit-risk staleness fire up to
-    /// this interval early, which is immaterial against a 60s heuristic.
-    ///
-    /// `nonisolated`: a plain compile-time constant with no actor-isolated
-    /// state — `WorkspaceAttentionReducer` (deliberately nonisolated/`Sendable`
-    /// so it stays testable without SwiftUI) reads it directly from
-    /// `updatePane` to coarsen the same heartbeat this doc comment describes.
+    /// Nonisolated so `WorkspaceAttentionReducer.updatePane` can share the same
+    /// heartbeat interval without actor-isolated state.
     nonisolated static let agentActivityFreshnessCoarsening: TimeInterval = 10
 
     /// Deliberately does NOT call `reclassifyRiskMembership` — only bumps
     /// `lastAgentStateChangeAt`, which quit-risk classification doesn't read
-    /// (see the doc comment on `reclassifyRiskMembership`, INT-420).
+    /// (see `SessionStoreIndex.classifySessionRisk`).
     ///
-    /// Also deliberately state-agnostic: this bumps the freshness stamp for
-    /// ANY `agentExecutionState`, including `.idle`/`.done`/`.error`, with no
-    /// gate on which states count as "worth refreshing". Gating here would
-    /// duplicate a policy decision that already lives on the read side —
-    /// `isQuitRisk`/`classifySessionRisk` are what decide whether a pane's
-    /// state makes it quit-risk-eligible in the first place; this call only
-    /// answers "is the observed activity still fresh," which is meaningless
-    /// to filter by state a second time.
+    /// State-agnostic: `isQuitRisk` / `classifySessionRisk` decide whether a
+    /// pane's state is eligible. This only records whether its activity is fresh.
     public func markAgentActivityObserved(
         id: TerminalSession.ID,
         paneID: TerminalPane.ID? = nil
@@ -1135,17 +982,14 @@ public final class SessionStore {
             }
     }
 
-    /// Pane-keyed snapshots are the only quit-confirm sync entry point: tests
-    /// drive the same interface production does. Single-pane construction
-    /// convenience lives in test support (`TerminalQuitConfirmationSnapshot.active`),
-    /// deliberately kept out of this module so no session-keyed seam can silently
-    /// clear a sibling pane's flag (C3 / INT-504 R4).
+    /// Pane-keyed quit-confirmation sync: a session-keyed sample could silently
+    /// clear a sibling pane's flag. Single-pane construction stays in test support.
     public func updateTerminalQuitConfirmationRisks(
         _ snapshots: [TerminalQuitConfirmationSnapshot]
     ) {
         // `apply` walks every session (including ones absent from `snapshots`,
         // which it resets to safe), so the changed-session set it returns is the
-        // only reliable way to know which sessions to reclassify (INT-420).
+        // only reliable way to know which sessions to reclassify.
         let changedSessionIDs = TerminalQuitConfirmationReducer.apply(
             risksByPaneID: TerminalQuitConfirmationReducer.risks(from: snapshots),
             promptObservedByPaneID: TerminalQuitConfirmationReducer.promptObserved(from: snapshots),
@@ -1160,10 +1004,8 @@ public final class SessionStore {
         )
     }
 
-    /// Pane-keyed snapshots are the only shell-activity sync entry point; see the
-    /// note on `updateTerminalQuitConfirmationRisks`. Single-pane construction
-    /// convenience lives in test support, so tests pass through the same per-pane
-    /// prompt-seen trust gate (`ShellActivityReducer`) production does (C3).
+    /// Pane-keyed shell-activity sync, through `ShellActivityReducer`'s per-pane
+    /// prompt-seen trust gate. Single-pane construction stays in test support.
     @discardableResult
     public func updateShellActivity(
         _ snapshots: [ShellActivitySnapshot],
@@ -1171,8 +1013,8 @@ public final class SessionStore {
     ) -> Bool {
         // Run on a LOCAL copy so the reducer's `inout` doesn't fire @Observable:
         // passing `&_groups` directly copies back on return every call (even with
-        // no change), re-rendering the whole sidebar on every idle shell sample
-        // (INT-523 scroll stutter). Publish only when a pane's activity changed.
+        // no change), re-rendering the whole sidebar on every idle shell sample.
+        // Publish only when a pane's activity changed.
         var copy = _groups
         let result = shellActivityReducer.update(snapshots: snapshots, groups: &copy, now: now)
         if result.didChange {
@@ -1324,7 +1166,7 @@ public final class SessionStore {
         guard let previousName = _groups.first(where: { $0.id == groupID })?.name else {
             return false
         }
-        // No-commit family (F30): name change doesn't affect positions, panes,
+        // No commit: name change doesn't affect positions, panes,
         // unread, risk, or pins — no derived-cache repair.
         guard WorkspaceTreeReducer.renameGroup(in: &_groups, id: groupID, to: rawGroupName) else {
             return false
@@ -1425,16 +1267,10 @@ public final class SessionStore {
             &_groups[position.groupIndex].sessions[position.sessionIndex],
             paneID: activePaneID
         )
-        // Ack-on-read must not reach this mark, on any surface. The dwell's own
-        // body already refuses to passively clear a BLOCKING `awaitsExplicitAnswer`
-        // prompt, but that guard reads `attentionReason`, and an idle prompt
-        // deliberately sets none — so it never covered this signal, which is why
-        // the bug existed. The rule is the same either way: reading a finished
-        // turn is not answering it. It bites harder here, because `idle_prompt`
-        // fires at most once per turn, so a passive clear retires the signal for
-        // good. Verified against a live build: the selected workspace was the
-        // one workspace this signal could not reach.
-        //
+        // Reading a finished turn is not answering it. The dwell guard checks
+        // `attentionReason`, but an idle prompt deliberately sets none, so this
+        // independent signal needs its own guard. `idle_prompt` fires at most
+        // once per turn: a passive clear would retire it permanently.
         // Pane navigation does not call this API; arrival is not an answer.
         if answersUnansweredTurn {
             clearUnansweredTurn(paneIDs: [activePaneID])
@@ -1443,8 +1279,9 @@ public final class SessionStore {
     }
 
     /// Legacy deliberate attention dismissal for every pane in one workspace.
-    /// The notification-only ⌘⇧K action uses markWorkspaceSeen instead. Distinct from `acknowledgeSession` (active pane only) and
-    /// `acknowledgeAllSessions` (every workspace). INT-504 R3.
+    /// The notification-only ⌘⇧K action uses `markWorkspaceSeen` instead.
+    /// Distinct from `acknowledgeSession` (active pane only) and
+    /// `acknowledgeAllSessions` (every workspace).
     public func acknowledgeAllPanes(in id: TerminalSession.ID) {
         guard let position = position(for: id) else { return }
         if id == selectedSessionID {
@@ -1487,7 +1324,7 @@ public final class SessionStore {
     /// Removes a workspace from `groups` and pushes a snapshot of it onto
     /// `recentlyClosed` so ⌘+⇧+T (Reopen Closed Workspace) can resurrect it.
     ///
-    /// **Capture-on-close invariant (INT-415):** This is the single point
+    /// **Capture-on-close invariant:** This is the single point
     /// at which a workspace is removed from `groups`. Explicit UI close
     /// gestures (⌘+⇧+W, sidebar context menu, sidebar close button, and
     /// single-pane ⌘W — `closeActivePane` routes that case through
@@ -1506,7 +1343,7 @@ public final class SessionStore {
     /// reopen feature silently degrades. Capture is the default, not
     /// unconditional: see the permanent-clear exception below.
     ///
-    /// Permanent clear (INT-282) passes `captureRecentlyClosed: false` — the
+    /// Permanent clear passes `captureRecentlyClosed: false` — the
     /// same single removal point, deliberately without capture, so the
     /// workspace is unrecoverable by design. The caller owns daemon teardown;
     /// a live workspace never has a row in either reopen tier (reopen drains
@@ -1568,7 +1405,7 @@ public final class SessionStore {
 
     /// Retract any reopen entry captured for `sessionID` from both tiers.
     ///
-    /// Backs permanent clear's race with a self-closing workspace (INT-282):
+    /// Backs permanent clear's race with a self-closing workspace:
     /// if the last pane's process exits while the clear-confirm dialog is up,
     /// the exit path soft-closes the session through `closeSession` and
     /// captures a reopen entry — coexisting with a confirmed "can't be
@@ -1656,7 +1493,7 @@ public final class SessionStore {
     }
 
     /// Closes the group's workspaces through `closeSession` — keeping the
-    /// capture-on-close invariant (INT-415), selection fixup, and per-pane
+    /// capture-on-close invariant, selection fixup, and per-pane
     /// reducer cleanup in the single existing path — then attempts to
     /// remove the group. Returns whether the group was removed:
     /// `removeGroup` refuses a still-populated group. Closing the sole group
@@ -1714,7 +1551,7 @@ public final class SessionStore {
     /// both. `removeGroup` only ever removes an empty group, so there are no
     /// sessions to collide with on the way back in.
     ///
-    /// ponytail: workspaces closed by `closeGroup` are NOT part of this — they
+    /// Workspaces closed by `closeGroup` are NOT part of this — they
     /// leave through `closeSession`, whose recovery path is Reopen Closed
     /// Workspace (⌘⇧T). Undoing that close returns the group shell to reopen
     /// them into.
@@ -1756,11 +1593,8 @@ public final class SessionStore {
                 comment: "Undo action for moving a workspace within or between groups."
             )
         ) { target in
-            // ponytail: the restore index is the captured source index, clamped
-            // by the reducer. If a non-undoable close shifts positions before
-            // undo, the workspace lands near — not exactly at — its old slot.
-            // ID-anchored ordering would fix that at the cost of a bespoke
-            // ordering model; revisit only if drift shows up in practice.
+            // The captured source index is clamped by the reducer. A
+            // non-undoable close can shift the restored workspace's old slot.
             target.moveSession(
                 id: sessionID,
                 toGroupID: sourceGroupID,
@@ -1793,9 +1627,8 @@ public final class SessionStore {
             // could reorder an unrelated group.
             guard let currentIndex = target._groups.firstIndex(where: { $0.id == groupID })
             else { return }
-            // ponytail: sourceIndex is the captured original index, clamped by
-            // the reducer — same near-not-exact ceiling as the moveSession
-            // inverse when a non-undoable close shifted positions in between.
+            // The original index is clamped by the reducer. Non-undoable
+            // closes can shift the group away from its old slot.
             target.moveGroup(from: currentIndex, to: sourceIndex)
         }
     }
@@ -1818,11 +1651,9 @@ public final class SessionStore {
         }
     }
 
-    /// Mirrors `WorkspaceTreeReducer.moveGroup`'s index convention exactly so
-    /// Task 7's drag-reorder code can feed both call sites the same indices:
-    /// `toIndex` is the desired FINAL index (not a pre-removal insertion
-    /// point), clamped into the original array's bounds, with a no-op when
-    /// that resolves to the source's own position.
+    /// Uses `WorkspaceTreeReducer.moveGroup`'s index convention: `toIndex` is
+    /// the desired FINAL index, not a pre-removal insertion point. It is clamped
+    /// to the original array's bounds; the source's own position is a no-op.
     public func movePinnedSession(fromIndex: Int, toIndex: Int) {
         guard pinnedSessionIDs.indices.contains(fromIndex) else { return }
         let clampedTarget = max(0, min(toIndex, pinnedSessionIDs.count - 1))
@@ -1931,7 +1762,7 @@ public final class SessionStore {
             ?? (associationPolicy == .captureActivePaneWhenNil ? session.activePaneID : nil)
         // Default keeps the compose-guard behaviour: a selection swap remounts
         // the document view, so while a comment popover holds a typed draft,
-        // append without selecting (INT-748). Callers that refresh an already
+        // append without selecting. Callers that refresh an already
         // open remote tab in the background (restore re-fetch) pass `false` so
         // a late SSH round-trip cannot steal the selected tab.
         let shouldSelectNewTab = selectingNewTab ?? !DocumentComposeGuard.isComposing()
@@ -2076,8 +1907,7 @@ public final class SessionStore {
         }
         // Re-arm the dwell on focus activation even when the pane was already
         // active (e.g. the window regains key on the active pane) so the active
-        // pane's notification still gets the read-then-ack treatment rather than
-        // the old immediate, guard-bypassing clear (S3).
+        // pane's notification still gets the read-then-ack treatment.
         rescheduleAcknowledgementIfSelected(sessionID)
     }
 
@@ -2121,10 +1951,10 @@ public final class SessionStore {
     }
 
     /// Re-arms the selection dwell after the active pane changes within the
-    /// selected workspace. The dwell acks the ACTIVE pane only (R3), so without
+    /// selected workspace. The dwell acks the ACTIVE pane only, so without
     /// re-baselining on the new active pane the pending dwell would bail and the
     /// new pane would stay loud — and focus/mouse activation that routes through
-    /// here gets the same 500ms read guard as a workspace selection (S3).
+    /// here gets the same 500ms read guard as a workspace selection.
     private func rescheduleAcknowledgementIfSelected(_ sessionID: TerminalSession.ID) {
         guard sessionID == selectedSessionID else { return }
         scheduleAcknowledgementForSelectedSession()
