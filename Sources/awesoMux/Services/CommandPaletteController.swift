@@ -195,7 +195,10 @@ final class CommandPaletteController {
 
         panel.presentAndFocus(focusHostedContent: false)
         isVisible = true
-        postSummonAnnouncement()
+        panel.postAnnouncement(
+            "Command palette. Type to search workspaces and actions. Press Escape to dismiss.",
+            priority: .high
+        )
     }
 
     func dismiss() {
@@ -241,7 +244,7 @@ final class CommandPaletteController {
         isVisible = true
         // The palette dismisses then re-shows centered; announce it so VoiceOver
         // users get feedback that the reset happened.
-        postAnnouncement("Command palette centered.", priority: .high)
+        panel.postAnnouncement("Command palette centered.", priority: .high)
     }
 
     func hideIfKeyWindow() -> Bool {
@@ -261,7 +264,7 @@ final class CommandPaletteController {
                 self?.dismiss()
             },
             onAnnounce: { [weak self] message in
-                self?.postAnnouncement(message)
+                self?.panel?.postAnnouncement(message)
             }
         )
         if let appSettingsStore {
@@ -407,28 +410,6 @@ final class CommandPaletteController {
         // baseline it so dismiss() doesn't mistake it for one.
         lastProgrammaticOrigin = panel.frame.origin
         panel.invalidateShadow()
-    }
-
-    private func postSummonAnnouncement() {
-        postAnnouncement(
-            "Command palette. Type to search workspaces and actions. Press Escape to dismiss.",
-            priority: .high
-        )
-    }
-
-    private func postAnnouncement(
-        _ message: String,
-        priority: NSAccessibilityPriorityLevel = .medium
-    ) {
-        guard let panel else { return }
-        NSAccessibility.post(
-            element: panel,
-            notification: .announcementRequested,
-            userInfo: [
-                .announcement: message,
-                .priority: priority.rawValue
-            ]
-        )
     }
 }
 
