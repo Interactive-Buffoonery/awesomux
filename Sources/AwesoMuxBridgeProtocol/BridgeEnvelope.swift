@@ -68,19 +68,9 @@ public struct BridgeEnvelope: Sendable, Equatable {
 
     // MARK: - Encoding
 
-    /// Serializes back to the flat single-line JSON shape the spec defines.
-    /// Used for app → helper frames (`permission-decision`) and round-trip
-    /// tests; production frame writes go through this so the wire shape
-    /// can't drift from `parse`'s expectations.
-    ///
-    /// The payload structs (`PermissionRequest`, `HandoffNotify`, etc.) have
-    /// plain public initializers with no validation of their own — nothing
-    /// stops app code from constructing, say, a `title` that's too long or
-    /// carries a bidi override, and encoding it. Re-decoding the freshly
-    /// encoded line and asserting it comes back equal to `self` is the
-    /// cheapest way to guarantee `encodedLine()` never emits a frame that
-    /// `parse` would then drop, without duplicating every validation rule
-    /// a second time on the encode path.
+    /// Payload initializers don't validate untrusted fields. Round-trip
+    /// the flat JSON line through `parse` before sending it so the encoder
+    /// can't emit a frame the receiver would drop.
     public func encodedLine() throws -> String {
         let data = try Self.encoder.encode(Wire(envelope: self))
         let line = String(decoding: data, as: UTF8.self)
@@ -96,17 +86,10 @@ public struct BridgeEnvelope: Sendable, Equatable {
 
 // MARK: - Message payloads
 
-/// The six bridge message payloads. Cases carry only the fields the spec
-/// documents for that `type` — flat on the same JSON object as the envelope,
-/// never nested.
-///
-/// Adding a case here is a guaranteed compile error at `wireType` and
-/// `Wire.init(envelope:)` (both switch exhaustively on this enum) until
-/// both are updated — but `Wire.asBridgeMessage`'s decode switch is keyed
-/// on the wire's `String` `type`, which Swift cannot exhaustively check.
-/// Forgetting to add that decode branch compiles clean and silently drops
-/// every frame of the new type as "unrecognized type" forever; there's no
-/// compiler backstop for that half of adding a seventh case.
+/// Payload fields share the envelope's top-level JSON object. Adding a
+/// case forces updates to the exhaustive encoding switches, but the decoder
+/// switches on a string. Update both `Wire.asBridgeMessage` and
+/// `maximumLineByteCount(forWireType:)` or the new frames drop silently.
 public enum BridgeMessage: Sendable, Equatable {
     case agentStatus(AgentStatus)
     case paneRename(title: String)
@@ -131,9 +114,7 @@ public enum BridgeMessage: Sendable, Equatable {
         }
     }
 
-    /// Per-type raw-line byte cap from the spec's Message types section.
-    /// `nil` for any unrecognized `type` — the caller treats that as
-    /// "unknown type, drop the frame", not "no cap".
+    /// A nil cap means the wire type is unknown and the frame must be dropped.
     static func maximumLineByteCount(forWireType type: String) -> Int? {
         switch type {
         case "agent-status", "pane-rename", "permission-resolved":
@@ -536,11 +517,8 @@ extension BridgeEnvelope.Wire {
         }
     }
 
-    /// Rejects NUL/bidi/zero-width scalars (`UnicodeHygiene`'s path-safety
-    /// fence — the spec calls out this exact guard for every free-text
-    /// field, not just paths). No length cap: the field's own per-type
-    /// frame byte cap (already enforced before this ever runs) is the
-    /// real bound; see `tool`/`summary`/`target`/`name` call sites below.
+    /// Apply the path-safety checks to free text too. The frame byte cap
+    /// bounds fields without a tighter limit of their own.
     fileprivate static func validatedFreeText(_ raw: String) -> String? {
         UnicodeHygiene.containsUnsafePathScalars(raw) ? nil : raw
     }

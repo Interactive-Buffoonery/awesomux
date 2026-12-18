@@ -444,7 +444,8 @@ actor BridgeAttachPreflight {
             mintedAt: now()
         )
 
-        // 7. A missing master or rejected cancel can't undo publication.
+        // 7. Retire the previous generation. A missing master or rejected
+        //    cancel can't undo publication.
         await breakOldGeneration(previousEntry: previousEntry)
         current = CurrentGeneration(
             listener: listener,

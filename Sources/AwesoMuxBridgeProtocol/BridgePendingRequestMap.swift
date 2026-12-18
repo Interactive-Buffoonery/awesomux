@@ -29,10 +29,6 @@ public struct BridgePendingRequestMap: Sendable, Equatable {
         }
     }
 
-    /// The four ways an entry can reach a terminal state, per the spec:
-    /// "a valid `permission-decision` (applied, entry cleared), the deadline
-    /// expiring ..., the agent abandoning the prompt (`agent-cancelled`), or
-    /// the connection dying (`connection-lost`)."
     public enum TerminalEvent: Sendable, Equatable {
         case decisionApplied
         case expired
@@ -80,9 +76,7 @@ public struct BridgePendingRequestMap: Sendable, Equatable {
         entries[id]
     }
 
-    /// Admits a new request. `expiresAt` is whatever deadline the caller has
-    /// already decided on (the spec's clamp/derivation is a wrapper's job,
-    /// not this type's); this map does not compute it.
+    /// The caller computes and clamps the deadline before admission.
     public mutating func admit(id: String, target: String, tool: String, expiresAt: Date) -> AdmitOutcome {
         guard entries[id] == nil else {
             return .duplicate

@@ -16,9 +16,9 @@ struct BridgeChannel: Sendable, Equatable {
     /// budget as the ControlMaster socket.
     static let sockaddrUnPathLimit = AmxBackend.sockaddrUnPathLimit
 
-    /// Mint a fresh random token and unpredictable remote socket path.
-    /// The caller captures `$HOME` over the exec channel and supplies the
-    /// local socket path once the listener has bound with this token.
+    /// Mint a fresh token and unpredictable remote socket path.
+    /// Preflight passes an empty local path, binds the listener with the
+    /// minted token, then rebuilds the channel with the bound path.
     ///
     /// `previousGeneration` has no default on purpose: `gen`'s whole job is
     /// same-epoch concurrent-write detection, and a defaulted `0` would let
@@ -26,11 +26,10 @@ struct BridgeChannel: Sendable, Equatable {
     /// serialized attach owner threads the last published value; `0` is
     /// only ever passed explicitly, for a genuinely fresh epoch.
     ///
-    /// Helpers never expand `~`, so the captured home must be absolute. The
-    /// scalar-safety fence matches the one `BridgeStateFile.parse` applies
-    /// to its `socket` field: `remoteHome` is host-supplied text (a live
-    /// `$HOME` capture), and an embedded bidi/zero-width scalar would make
-    /// the path this process displays differ from the one it uses.
+    /// Returns nil unless the captured home is a safe absolute path.
+    /// Helpers never expand `~`. Check host-supplied `$HOME` for the same
+    /// unsafe scalars as `BridgeStateFile.parse` checks on the socket path:
+    /// bidi or zero-width text could disguise the path being used.
     static func mint(
         session: TerminalSessionID,
         previousGeneration: Int,

@@ -19,8 +19,8 @@ actor BridgeSocketLedger {
 
     private var entries: [TerminalSessionID: Entry] = [:]
 
-    /// An empty ledger starts a fresh epoch at generation 1, including
-    /// on the first attach after an app restart.
+    /// A session with no entry starts at generation 1, including the
+    /// first attach after an app restart.
     func previousGeneration(for session: TerminalSessionID) -> Int {
         entries[session]?.generation ?? 0
     }

@@ -135,17 +135,14 @@ public enum BridgeFrameReader {
         }
     }
 
-    /// Drops (never closes) a line that's oversized, empty, unparseable,
-    /// names an unknown type/`v`, or — for envelope frames only — carries
-    /// the wrong token or session. Per the spec's parse contract this is a
-    /// silent drop; the connection stays open.
+    /// Drop malformed or oversized complete lines and mismatched envelopes
+    /// without closing the connection. Handshakes have separate validation.
     private static func decodeLine(
         _ lineWithoutNewline: Data.SubSequence,
         expectedToken: String,
         expectedSession: String
     ) -> Frame? {
-        // +1 restores the newline byte `split` consumed, matching the spec's
-        // "including its terminating newline" line-cap wording.
+        // The line cap includes the newline consumed by `split`.
         guard !lineWithoutNewline.isEmpty, lineWithoutNewline.count + 1 <= maximumLineByteCount else {
             return nil
         }

@@ -1133,7 +1133,8 @@ enum AmxBackend {
     }
 
     /// `-O forward` gives the shared ControlMaster unambiguous ownership
-    /// of the reverse forward. Cancel it on teardown with the same pair.
+    /// of the reverse forward. Cancel it on teardown with the same
+    /// remote and local socket paths.
     static func bridgeReverseForwardCommand(
         controlPath: String,
         remote: RemoteTarget,

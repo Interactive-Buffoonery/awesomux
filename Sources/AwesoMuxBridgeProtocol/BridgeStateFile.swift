@@ -11,11 +11,8 @@ import UnicodeHygiene
 /// no durable epoch cache, so each invocation must read and validate the
 /// file again through `BridgeStateFileCustody` (INT-698).
 public struct BridgeStateFile: Sendable, Equatable, Codable {
-    /// Carried, not gated: `parse` deliberately does not reject an unknown
-    /// `proto`. Version negotiation happens at the handshake (the spec's
-    /// mandatory unknown-version reject lives there) — the state file only
-    /// tells the helper which proto to *offer* in its `hello`, so a helper
-    /// that supports a future v2 can keep using this same reader.
+    /// Preserve unknown versions here. The helper checks protocol support
+    /// separately, and the app validates the version offered in `hello`.
     public let proto: String
     public let gen: Int
     public let socket: String
@@ -28,34 +25,16 @@ public struct BridgeStateFile: Sendable, Equatable, Codable {
         self.token = token
     }
 
-    /// The spec's 4 KiB custody read cap. `BridgeStateFileCustody` already
-    /// enforces this against the file's `st_size` before it ever reads a
-    /// byte; this is a second, independent cap on the decode path itself, so
-    /// a caller that obtains the bytes some other way (a test fixture, a
-    /// future in-process transport) still can't hand this parser an
-    /// unbounded buffer.
+    /// Enforce the custody read cap again on decode, including for bytes
+    /// obtained without going through `BridgeStateFileCustody`.
     public static let maximumByteCount = 4096
 
     private static let decoder = JSONDecoder()
 
-    /// Decodes and validates a bridge state file's raw bytes. Returns `nil`
-    /// — never a partially-trusted value — for an oversized buffer,
-    /// malformed JSON, a missing required field, or a `socket` that is not
-    /// an absolute path.
-    ///
-    /// The non-absolute-socket rejection matters because helpers never
-    /// expand `~` (the same rule the spec states for `AWESOMUX_BRIDGE_STATE`
-    /// itself): a relative or empty `socket` value is not a path this
-    /// process could ever connect to, so treating the whole file as unusable
-    /// is more honest than trying to interpret it relative to some assumed
-    /// cwd.
-    ///
-    /// The scalar-safety fence on `socket` matters for a different reason
-    /// than display spoofing: an embedded NUL means the NUL-terminated C
-    /// string a later `connect(2)` actually receives is a *prefix* of the
-    /// value this parser validated — "absolute path" would then describe a
-    /// different path than the one used. Same fence
-    /// (`containsUnsafePathScalars`) the spec mandates for every path field.
+    /// Reject malformed or oversized data and require an absolute socket
+    /// path. Helpers never expand `~` or assume a working directory.
+    /// An embedded NUL would make `connect(2)` see only a prefix of the
+    /// validated path, so reject unsafe scalars before trusting it.
     public static func parse(data: Data) -> BridgeStateFile? {
         guard data.count <= maximumByteCount,
             let decoded = try? decoder.decode(BridgeStateFile.self, from: data),

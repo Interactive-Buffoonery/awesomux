@@ -179,6 +179,8 @@ final class BridgeGenerationRegistry {
         await teardown(for: session)
     }
 
+    /// Remove the generation before suspending so repeated calls for the
+    /// same generation are harmless, even during best-effort remote cleanup.
     func teardown(for session: TerminalSessionID) async {
         guard let generation = generations.removeValue(forKey: session) else {
             return
