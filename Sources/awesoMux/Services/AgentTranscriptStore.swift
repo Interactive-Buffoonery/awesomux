@@ -111,10 +111,6 @@ struct AgentTranscriptStore: Sendable {
         cache.completeWrite(at: fileURL)
     }
 
-    static func cacheFileName(agentKind: AgentKind, sessionID: String) -> String {
-        "\(stableHash(cacheIdentityKey(agentKind: agentKind, sessionID: sessionID)))\(fileNameSuffix)"
-    }
-
     /// Length-prefixed, so the boundary between fields cannot be shifted.
     static func cacheIdentityKey(
         agentKind: AgentKind, sessionID: String, projectDirectory: String? = nil
@@ -129,14 +125,6 @@ struct AgentTranscriptStore: Sendable {
             domain: "agent-transcript",
             fields: [agentKind.rawValue, sessionID]
         )
-    }
-
-    static func stableHash(_ value: String) -> String {
-        GeneratedDocumentCache.stableHash(value)
-    }
-
-    static func stableHash(_ data: Data) -> String {
-        GeneratedDocumentCache.stableHash(data)
     }
 
     // MARK: - Pruning
