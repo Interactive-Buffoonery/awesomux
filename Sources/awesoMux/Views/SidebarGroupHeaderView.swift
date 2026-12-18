@@ -202,6 +202,16 @@ struct SidebarGroupHeaderRow: View {
         isPeekVisible = false
     }
 
+    private func refreshPeek() {
+        peekModel.refreshGroup(
+            group: group,
+            tint: tint,
+            sessions: sessions,
+            activeSessionID: selectedSessionID,
+            titles: displayedTitles
+        )
+    }
+
     /// The count text's scale relative to its 100% size, so the close-X can
     /// multiply its base 9pt glyph / 20pt frame and stay proportional.
     private var textScaleFactor: CGFloat {
@@ -442,13 +452,7 @@ struct SidebarGroupHeaderRow: View {
             // catch: any add/remove/reorder also changes this array's length
             // or order.
             .onChange(of: sessions.map(\.peekRefreshKey)) { _, _ in
-                peekModel.refreshGroup(
-                    group: group,
-                    tint: tint,
-                    sessions: sessions,
-                    activeSessionID: selectedSessionID,
-                    titles: displayedTitles
-                )
+                refreshPeek()
             }
             // Keyed on the group VALUE, not just the derived signals below.
             // The card reads `group.name` and `group.sessions` directly, and
@@ -458,46 +462,22 @@ struct SidebarGroupHeaderRow: View {
             // Relying on that coupling means a change to how the summary counts
             // panes silently staled the card.
             .onChange(of: group) { _, _ in
-                peekModel.refreshGroup(
-                    group: group,
-                    tint: tint,
-                    sessions: sessions,
-                    activeSessionID: selectedSessionID,
-                    titles: displayedTitles
-                )
+                refreshPeek()
             }
             .onChange(of: executionSummary) { _, _ in
-                peekModel.refreshGroup(
-                    group: group,
-                    tint: tint,
-                    sessions: sessions,
-                    activeSessionID: selectedSessionID,
-                    titles: displayedTitles
-                )
+                refreshPeek()
             }
             // The roster's active-row highlight is derived from
             // `selectedSessionID`, which can change without touching this
             // group's own `entries` (e.g. selecting a session in a different
             // group) — without this the highlight goes stale on a live card.
             .onChange(of: selectedSessionID) { _, _ in
-                peekModel.refreshGroup(
-                    group: group,
-                    tint: tint,
-                    sessions: sessions,
-                    activeSessionID: selectedSessionID,
-                    titles: displayedTitles
-                )
+                refreshPeek()
             }
             .onChange(of: displayedTitleKey) { _, _ in
                 // A publishing store mutation can advance the coarse snapshot
                 // without changing the already-captured session values.
-                peekModel.refreshGroup(
-                    group: group,
-                    tint: tint,
-                    sessions: sessions,
-                    activeSessionID: selectedSessionID,
-                    titles: displayedTitles
-                )
+                refreshPeek()
             }
             .onChange(of: displayMode) { _, _ in
                 // Re-evaluate on a ⌘\ toggle even when the pointer never moves
