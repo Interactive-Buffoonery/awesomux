@@ -1,4 +1,5 @@
 import AwesoMuxCore
+import AwesoMuxTestSupport
 import Foundation
 import Testing
 @testable import awesoMux
@@ -118,10 +119,8 @@ struct RecoverySummaryPresentationTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).bundle")
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("en.lproj"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         try FileManager.default.copyItem(
-            at: root.appendingPathComponent("Resources/en.lproj/Localizable.stringsdict"),
+            at: packageResourcesURL.appendingPathComponent("en.lproj/Localizable.stringsdict"),
             to: directory.appendingPathComponent("en.lproj/Localizable.stringsdict")
         )
         let info = ["CFBundleIdentifier": "app.awesomux.recovery-test", "CFBundleDevelopmentRegion": "en"]

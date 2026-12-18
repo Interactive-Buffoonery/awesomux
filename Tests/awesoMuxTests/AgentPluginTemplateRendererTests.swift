@@ -177,7 +177,7 @@ struct AgentPluginTemplateRendererTests {
                 support
                 .appending(path: "AgentIntegrations/rendered/claude_code", directoryHint: .isDirectory)
             let renderer = AgentPluginTemplateRenderer(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support,
                 fileManager: RendererPermissionFailingFileManager(path: target.path)
             )
@@ -359,14 +359,6 @@ struct AgentPluginTemplateRendererTests {
         }
 
         let hooks: [String: [Entry]]
-    }
-
-    private static var packageResourcesURL: URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "Resources", directoryHint: .isDirectory)
     }
 
     /// Asserts the baked command carries the full runtime resolution ladder:

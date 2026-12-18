@@ -160,7 +160,7 @@ struct ClaudeCodexPluginTemplateTests {
             "agy CLI not found on PATH"
         )
 
-        let pluginDir = try Self.packageRootURL()
+        let pluginDir = try packageRootURL()
             .appendingPathComponent("Resources/AgentIntegrations/antigravity/plugins/awesomux-antigravity-status")
         let result = try Self.run(agyURL, arguments: ["plugin", "validate", pluginDir.path])
         #expect(
@@ -186,19 +186,6 @@ struct ClaudeCodexPluginTemplateTests {
         try packageRootURL()
             .appendingPathComponent("Resources/AgentIntegrations")
             .appendingPathComponent(provider.directory)
-    }
-
-    private static func packageRootURL() throws -> URL {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let manifest = root.appendingPathComponent("Package.swift")
-        try #require(
-            FileManager.default.fileExists(atPath: manifest.path),
-            "Package.swift not found at \(manifest.path); the test file likely moved depth"
-        )
-        return root
     }
 
     private static func executableOnPath(_ name: String) -> URL? {
