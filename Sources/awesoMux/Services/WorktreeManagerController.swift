@@ -36,14 +36,6 @@ final class WorktreeManagerController {
     static let defaultSize = CGSize(width: 640, height: 520)
     private static let screenInset: CGFloat = 16
 
-    func toggle(model: WorktreeManagerModel, relativeTo parentWindow: NSWindow?) {
-        if isVisible {
-            dismiss()
-        } else {
-            show(model: model, relativeTo: parentWindow)
-        }
-    }
-
     func show(model: WorktreeManagerModel, relativeTo parentWindow: NSWindow?, presentingCreateForm: Bool = false) {
         // A menu/palette re-invoke while already showing this SAME model is
         // just "bring back to front" — not a fresh presentation — so it

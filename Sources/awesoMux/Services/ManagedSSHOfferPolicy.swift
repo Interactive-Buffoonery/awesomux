@@ -68,25 +68,6 @@ enum ManagedSSHOfferPolicy {
         normalizedAlwaysManaged(in: config)[target.sshDestination]
     }
 
-    /// Whether the config records this destination *with this owner* — the
-    /// check the connect sheet makes after writing, to tell a real save from a
-    /// rejected one.
-    ///
-    /// It cannot be spelled `alwaysManagedEntry(…)?.sessionName == name`:
-    /// optional chaining flattens that to `String?`, so a destination that was
-    /// never stored compares nil-to-nil against a local-amx execution and a
-    /// failed save reports itself as a success.
-    static func records(
-        target: RemoteTarget,
-        sessionName: RemoteSessionName?,
-        in config: WorkspaceConfig
-    ) -> Bool {
-        guard let entry = alwaysManagedEntry(target: target, config: config) else {
-            return false
-        }
-        return entry.sessionName == sessionName?.rawValue
-    }
-
     /// Destinations for display, ordered. The store is keyed, so it has no
     /// order of its own and an unsorted render would reshuffle on every edit.
     static func sortedAlwaysManagedDestinations(in config: WorkspaceConfig) -> [String] {

@@ -151,29 +151,6 @@ enum LayoutPresetStore {
 
     // MARK: - Save
 
-    static func presetFileExists(
-        named name: String,
-        forWorkingDirectory workingDirectory: String,
-        fileManager: FileManager = .default
-    ) -> Bool {
-        guard let clean = sanitizedPresetName(name),
-            let root = projectRoot(
-                forWorkingDirectory: workingDirectory,
-                fileManager: fileManager
-            ),
-            let directory = try? validatedLayoutsDirectory(
-                root: root,
-                fileManager: fileManager,
-                createIfMissing: false
-            )
-        else {
-            return false
-        }
-        return fileManager.fileExists(
-            atPath: presetFileURL(named: clean, in: directory).path
-        )
-    }
-
     @discardableResult
     static func save(
         _ intent: WorkspaceLayoutIntent,
@@ -349,13 +326,6 @@ enum LayoutPresetStore {
             }
         }
         return current
-    }
-
-    private static func presetFileURL(named clean: String, in directory: URL) -> URL {
-        directory.appendingPathComponent(
-            clean + "." + fileExtension,
-            isDirectory: false
-        )
     }
 
     // MARK: - Descriptor-relative file I/O

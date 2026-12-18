@@ -89,7 +89,7 @@ final class WorktreeManagerModel {
     /// otherwise silently dropped (see `SessionManagerController`, same shape).
     @ObservationIgnored var announce: (String) -> Void = { _ in }
 
-    @ObservationIgnored private let service: any GitWorktreeManaging
+    @ObservationIgnored private let service: GitWorktreeService
     @ObservationIgnored private let projection: WorktreeWorkspaceProjection
     @ObservationIgnored private let groups: () -> [SessionGroup]
     @ObservationIgnored private let currentGroupID: () -> SessionGroup.ID?
@@ -104,7 +104,7 @@ final class WorktreeManagerModel {
 
     init(
         repositoryContext: GitRepositoryContext,
-        service: any GitWorktreeManaging = GitWorktreeService(),
+        service: GitWorktreeService = GitWorktreeService(),
         projection: WorktreeWorkspaceProjection = WorktreeWorkspaceProjection(),
         groups: @escaping () -> [SessionGroup],
         currentGroupID: @escaping () -> SessionGroup.ID?,
@@ -126,7 +126,7 @@ final class WorktreeManagerModel {
 
     convenience init(
         repositoryContext: GitRepositoryContext,
-        service: any GitWorktreeManaging = GitWorktreeService(),
+        service: GitWorktreeService = GitWorktreeService(),
         sessionStore: SessionStore
     ) {
         self.init(
@@ -238,13 +238,6 @@ final class WorktreeManagerModel {
     }
 
     var destinationWorkspaceGroupID: SessionGroup.ID? { currentGroupID() }
-
-    func validateNewBranchName(_ name: String) async -> Bool {
-        if case .valid = await service.validateNewBranchName(name, in: repositoryContext) {
-            return true
-        }
-        return false
-    }
 
     @discardableResult
     func create(request: GitWorktreeCreateRequest, destination: WorktreeOpenDestination = .newWorkspace) async

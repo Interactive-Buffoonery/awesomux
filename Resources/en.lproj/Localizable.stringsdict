@@ -806,20 +806,6 @@
             <key>other</key><string>%lld events</string>
         </dict>
     </dict>
-    <key>accessibility.diagnostics.samples</key>
-    <dict>
-        <key>NSStringLocalizedFormatKey</key><string>%#@items@</string>
-        <key>items</key><dict>
-            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-            <key>NSStringFormatValueTypeKey</key><string>lld</string>
-            <key>zero</key><string>%lld samples</string>
-            <key>one</key><string>%lld sample</string>
-            <key>two</key><string>%lld samples</string>
-            <key>few</key><string>%lld samples</string>
-            <key>many</key><string>%lld samples</string>
-            <key>other</key><string>%lld samples</string>
-        </dict>
-    </dict>
     <key>accessibility.diagnostics.matchingEvents</key>
     <dict>
         <key>NSStringLocalizedFormatKey</key><string>%#@items@</string>

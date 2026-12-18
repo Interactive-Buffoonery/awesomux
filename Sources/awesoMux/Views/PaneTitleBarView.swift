@@ -333,17 +333,7 @@ struct PaneTitleBarView: View {
         )
     }
 
-    /// Shared pane display title for the title bar and sidebar peek row: the
-    /// pane title, else the working-directory basename.
-    ///
-    /// `nonisolated` so the pure logic is callable off the main actor (the view
-    /// itself is implicitly `@MainActor`); the unit test exercises it directly.
-    nonisolated static func displayTitle(for pane: TerminalPane) -> String {
-        displayTitle(title: pane.title, workingDirectory: pane.workingDirectory)
-    }
-
-    /// Same derivation against a title supplied separately, for callers holding
-    /// a live title that the `pane` value hasn't caught up with (issue #311).
+    /// The pane snapshot can lag its live title (issue #311).
     nonisolated static func displayTitle(title: String, workingDirectory: String) -> String {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty { return trimmed }
