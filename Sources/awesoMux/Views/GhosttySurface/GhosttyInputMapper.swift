@@ -32,7 +32,7 @@ enum GhosttyInputMapper {
     /// surface, inject Shift on every motion: libghostty clears `over_link`
     /// in `cursorPosCallback`, so one unmodified motion can disarm a click.
     /// The TUI may see the same modifiers as a physical Cmd-Shift gesture.
-    /// Never inject Shift into key events or kitty modifier reports break.
+    /// Injecting Shift into key events corrupts kitty modifier reports.
     ///
     /// For plain hover, libghostty's `linkAtPos` requires exactly Ctrl or
     /// Super to recognize an OSC 8 link. Callers set `armLinkHover` only for

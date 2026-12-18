@@ -16,9 +16,9 @@ import Foundation
 /// scrollback dumps can be hosted in floating/companion panels, so any
 /// window's sheet vetoes theirs. A run-modal window vetoes everything.
 ///
-/// SAFETY INVARIANT: consent, trust, or destructive-confirmation sheets must
-/// never be modeled as healable request vars — every key here must be safe to
-/// silently discard. SSH host-key trust lives in the spawned ssh child.
+/// Recovery silently discards requests. Never include a consent, trust or
+/// destructive confirmation sheet. The SSH connection request is safe to
+/// discard because the spawned ssh child handles host-key trust.
 enum SheetWedgeRecoveryPolicy {
     /// Stable name for the scrollback-dump operand, keyed by pane rather than
     /// being one of the request vars.

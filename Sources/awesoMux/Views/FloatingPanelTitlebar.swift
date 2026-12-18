@@ -5,8 +5,8 @@ import SwiftUI
 /// use its normal leading padding. Reserve the wordmark for main windows
 /// and Settings.
 ///
-/// These panels open at a fixed anchor and dismiss on resign-key, so the
-/// title bar doesn't add a drag gesture.
+/// These panels open at a fixed anchor and dismiss on resign-key.
+/// Leave dragging disabled here and via `isMovableByWindowBackground`.
 struct FloatingPanelTitlebar: View {
     let title: String
     /// Optional description of what the panel is for. It rides with the title

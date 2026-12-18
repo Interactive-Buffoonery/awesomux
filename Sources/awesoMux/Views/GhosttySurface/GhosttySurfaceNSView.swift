@@ -572,9 +572,8 @@ final class GhosttySurfaceNSView: NSView {
         updateSurfaceDisplayID()
         sizeDidChange(contentSize)
 
-        // Only refresh on RE-attach. A freshly-created surface has no stale
-        // frame to clear; an already-existing one being reattached to a
-        // window is the workspace-return path.
+        // Returning to a workspace can reattach a stale frame. A newly
+        // created surface has nothing to clear.
         if window != nil, surfaceExistedBeforeMount {
             refreshSurfaceDisplay()
         }
@@ -595,11 +594,11 @@ final class GhosttySurfaceNSView: NSView {
     /// container already adopted it: SwiftUI may give the outgoing split
     /// subtree one more update pass with the stale layout, which steals the
     /// view into a container that is then dismantled. The surviving container
-    /// still claims the view but gets no further `updateNSView` in an idle app, so nothing re-runs `mount()` and
-    /// the pane stays blank. One runloop after a detach — once legitimate
-    /// reparents (workspace switch, pane drag, close) have settled — ask the
-    /// runtime to nudge SwiftUI if this pane is still supposed to be on
-    /// screen. A false positive costs one no-op re-render.
+    /// still claims the view but gets no further `updateNSView` in an idle
+    /// app. Without another `mount()` the pane stays blank. Give workspace
+    /// switches, pane drags and closes one run loop to settle, then nudge
+    /// SwiftUI if the pane still belongs on screen. A false positive costs
+    /// one no-op render.
     private func scheduleOrphanRescueCheckAfterDetach() {
         // Unlike scheduleColdStartRecheck's DispatchWorkItem, a closure passed
         // directly to DispatchQueue.main.async IS statically MainActor-isolated

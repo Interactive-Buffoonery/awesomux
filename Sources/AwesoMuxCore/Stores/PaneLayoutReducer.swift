@@ -22,8 +22,9 @@ struct PaneLayoutReducer: Sendable {
 
     /// Use one classification for both the reducer and the publish decision.
     /// `TerminalPane ==` compares a render-only subset and misses live-title
-    /// and connection-health changes. Cover new fields in
-    /// `PaneChangeClassificationTests` when extending `updatePane`.
+    /// and connection-health changes. An omitted field can be dropped as
+    /// unchanged or ride a title write without publishing `groups`. Cover new
+    /// `updatePane` fields in `PaneChangeClassificationTests`.
     static func paneChangeKind(from old: TerminalPane, to new: TerminalPane) -> PaneChangeKind {
         if new.workingDirectory != old.workingDirectory
             || new.remoteHost != old.remoteHost
@@ -1252,8 +1253,8 @@ struct PaneLayoutReducer: Sendable {
         }
 
         // A user-renamed workspace wins. Otherwise follow the active pane's
-        // live title. A lone pane has no title bar, so its pinned title
-        // (including agent renames) needs the workspace bar to stay visible.
+        // live title. A lone pane has no title bar, so only the workspace bar
+        // can show its pinned title, including agent renames.
         if !session.isTitleUserEdited {
             if !session.layout.hasMultiplePanes, activePane.isTitleUserEdited {
                 session.title = activePane.title

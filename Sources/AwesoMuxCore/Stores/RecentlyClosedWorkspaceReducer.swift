@@ -401,17 +401,13 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                     reserved: groups.map(\.name)
                 )
                 : lookupName
+            // Recreate a deleted group with its captured SSH target so a remote
+            // workspace cannot silently reopen locally. The first reopen sets
+            // the target. Later entries use the live group even if it was
+            // retargeted between closes.
             groups.append(SessionGroup(
                 id: groupID,
                 name: groupName,
-                // Carry the SSH target captured at close time so the last
-                // workspace of a deleted remote group reopens REMOTE, not
-                    // silently local. Only this recreate path reads it —
-                // a matched LIVE group is authoritative over the stale capture,
-                // which also makes reopen ORDER decide the target when a group
-                // was retargeted between closes: the first reopened entry's
-                // capture recreates the group, later entries fold into it and
-                // their (older or newer) captures are deliberately discarded.
                 remote: entry.groupRemote,
                 sessions: []
             ))
@@ -527,14 +523,11 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                 terminalSessionID: terminalSessionID,
                 terminalBackendMetadata: terminalBackendMetadata,
                 title: sanitisedTitle,
-                // Drop the freeze if the pinned title sanitized away to a
-                    // synthetic fallback — mirrors restore.
+                    // A synthetic fallback must remain renameable, as on restore.
                 isTitleUserEdited: pane.isTitleUserEdited
                     && !SessionStoreText.titleSanitizesToFallback(pane.title),
                 workingDirectory: pane.workingDirectory,
-                // Keep the pane's name-plate tint — it's durable user intent
-                // (red = prod, etc.), and restore preserves it, so reopen must
-                    // too rather than coming back colourless.
+                    // Pane color can identify a production shell. Preserve it as on restore.
                 color: pane.color,
                 agentKind: pane.agentKind,
                     // Provenance survives reopen only when this pane can

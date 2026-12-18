@@ -230,6 +230,10 @@ struct AgentRuntimeEventReducer: Sendable {
             state.hasAppliedEvent
             && !state.lifecycle.currentIsStopped
             && !state.lifecycle.isEnded
+        // The ID check matters for `.promptSubmit`. For `.sessionStart`, a
+        // stopped or ended session already permits a restart, and a latched
+        // ID otherwise implies a live turn. Keep the check in case a latch
+        // ever survives without an applied event.
         let boundaryProvesForeignSession =
             (event.phase == .sessionStart || event.phase == .promptSubmit)
             && idsProveAnotherSession(event.providerSessionID, latched: state.providerSessionID)
@@ -474,8 +478,9 @@ struct AgentRuntimeEventReducer: Sendable {
             break
         }
 
-        // Background tools can finish after Stop. A late toolEnd must not
-        // hide a receptive pane's needs-input row and document send button.
+        // Background tools and subagents can finish after Stop. A late
+        // `toolEnd` (including `SubagentStop`) must not hide a receptive
+        // pane's needs-input row and document send button.
         //
         // A background toolStart still asserts thinking (11 of 32 turn-ends
         // in a 4,588-event trace). The wire can't distinguish it from a real

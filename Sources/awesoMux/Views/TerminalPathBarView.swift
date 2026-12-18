@@ -1367,13 +1367,13 @@ extension TerminalPathBarView: Equatable {
     ///
     /// In particular, `bridgePollKey` must see the transition from empty
     /// to established metadata after first render, and a replacement AMX
-    /// session on the same pane. The displayed cwd also belongs here even
-    /// though restarting the poll on its own cwd write would loop.
+    /// session on the same pane. Include the displayed cwd here even though
+    /// `bridgePollKey` omits it to avoid restarting on its own write-back.
     ///
-    /// Keep the active pane's title for title-driven resolution. Reading
-    /// every pane's title puts the whole bar back on background spinner
-    /// updates (issue #311). Compare the active pane ID for closures that
-    /// capture it. Local `@State` changes already invalidate the view.
+    /// Keep the active pane's title for title-driven resolution. Reading every
+    /// pane's title would refresh the bar on background spinner updates.
+    /// Compare the active pane ID for closures that capture it. Local
+    /// `@State` changes already invalidate the view.
     nonisolated private var renderKey: RenderKey {
         let pane = session.activePane
         return RenderKey(

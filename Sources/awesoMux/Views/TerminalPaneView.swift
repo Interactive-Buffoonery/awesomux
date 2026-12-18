@@ -418,7 +418,7 @@ struct TerminalPaneLayoutView: View {
 
         case let .documentGroup(group):
             // Tab close and send-to-agent use NSButtons that refuse first
-            // responder to preserve terminal focus across the split (INT-562).
+            // responder to preserve terminal focus across the split.
             // A populated group has a selected tab. Browser-only groups use
             // the same leaf for the transient Files host below.
             if let selectedTab = group.selectedTab {

@@ -1744,18 +1744,12 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // see `GhosttyInputMapper.mouseModifiers` for why one-shot isn't
         // enough and why the motion-report trade-off is accepted.
         //
-        // The capture state feeds `armLinkHover` (plain-hover link
-        // detection, which the peek dwell needs, is safe only on an uncaptured
-        // surface), so button-free motion reads it every event where the old
-        // code short-circuited behind a ⌘ test. Plain DRAGS must skip the read
-        // entirely: `mouse_captured` takes libghostty's renderer mutex, the
-        // render thread holds that mutex through selection redraws, and one
-        // extra acquire per drag-motion event beachballed live text selection
-        // — a held button already disables `armLinkHover`, so
-        // the read buys nothing there. ⌘-drags keep it for the Cmd bypass.
-        // The read-then-push pair is not atomic against the IO thread flipping
-        // mouse mode, so one motion event can straddle the transition with a
-        // stale decision — the same window the ⌘-shift bypass has always had.
+        // Button-free hover needs the capture state to arm link peeks safely.
+        // Skip the read on plain drags. A held button disables `armLinkHover`,
+        // and taking libghostty's renderer mutex on every motion stalled text
+        // selection during redraw. ⌘-drags still need the read for the bypass.
+        // The IO thread can flip mouse mode between read and push, leaving
+        // one motion event with a stale decision.
         let pos = mousePosition(for: event)
         let buttonFree = hasNoMouseButtonHeld
         let needsCaptureState = buttonFree || event.modifierFlags.contains(.command)

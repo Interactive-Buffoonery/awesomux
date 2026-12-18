@@ -542,6 +542,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
 
+        // Without a delegate, macOS silently files foreground notifications
+        // instead of consulting our presentation policy.
         UNUserNotificationCenter.current().delegate = self
 
         // Sweep stale temp PNGs once per launch in the background to avoid a
@@ -1431,9 +1433,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Recheck queued announcements at delivery. VoiceOver needs the
-    /// current title and winning agent even when the rollup state hasn't
-    /// changed. Skip workspaces that no longer warrant an announcement.
+    /// Rebuild queued announcements from the live rollup at delivery.
+    /// VoiceOver needs the current title and winning agent even when the
+    /// state hasn't changed. Skip workspaces that no longer need attention.
     private func drainWorkspaceAttentionAnnouncements(
         _ batch: [WorkspaceAttentionAnnouncementTracker.Announcement]
     ) {

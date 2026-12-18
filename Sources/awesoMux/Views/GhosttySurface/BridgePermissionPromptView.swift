@@ -322,8 +322,9 @@ struct BridgePermissionPromptView: View {
     }
 }
 
-/// Gate both Allow and Deny on deliberate focus via `focusPermissionPrompt`.
-/// Bare Return and keypad Enter stay unbound even with focus.
+/// Require deliberate focus via `focusPermissionPrompt` before ⌘Return
+/// or the physical A key can allow, or Escape can deny. Bare Return and
+/// keypad Enter remain unbound even with focus.
 enum BridgePermissionPromptKey {
     enum Action: Equatable {
         case allow

@@ -456,7 +456,7 @@ final class CommandBridgeEnactor {
     /// against patterns rather than one exact executable (the document-nudge
     /// prompt gate). Nil means no usable evidence, which every consumer
     /// must treat as deny.
-    /// Each deny names its guard in the log (field diagnostics).
+    /// Log which guard denied access so failures can be diagnosed in the field.
     func foregroundComm(
         probe: (pid_t) -> String? = {
             ProcessLivenessProbe.terminalForegroundComm(daemonPID: $0)

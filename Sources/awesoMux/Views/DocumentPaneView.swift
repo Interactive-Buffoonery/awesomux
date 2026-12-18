@@ -1699,7 +1699,8 @@ struct DocumentPaneView: View {
             //
             // Never cache size rejections, even on first load. Seeding a
             // remount with that error would prevent a retry after the file
-            // shrinks. A rejection has no source for `noteRenderCompleted`.
+            // shrinks. Skipping `noteRenderCompleted` is safe because it
+            // does nothing without a source.
             if !result.isRejectedForSize,
                 Self.sourceChanged(doc, priorDoc)
             {

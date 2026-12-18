@@ -888,18 +888,13 @@ extension GhosttySurfaceNSView {
         invalidateSurfaceAfterResize()
     }
 
-    /// Called by the scroll container whenever this view is adopted by a
-    /// container it wasn't already parented under. A remount can cross
-    /// containers within the same window (split collapse, pane swap), in which
-    /// case `viewDidMoveToWindow` never fires — and libghostty self-drives
-    /// rendering, so a surface whose last pushed state is stale has nothing else to correct it.
-    /// Invalidating the applied state forces the next size update onto the
-    /// `applyImmediately` path, which re-pushes scale, size, and occlusion and
-    /// refreshes the display. That update is `mount()`'s own trailing
-    /// `synchronizeLayout()`, which runs right after this and carries the
-    /// adopting container's settled geometry — an eager push here would fire
-    /// at the PREVIOUS container's stale `contentSize` and reflow the PTY
-    /// twice per adoption.
+    /// A split collapse or pane swap can change containers within one window,
+    /// skipping `viewDidMoveToWindow`. libghostty drives its own rendering
+    /// and would keep the stale scale, size and occlusion.
+    ///
+    /// Invalidate now so `mount()`'s trailing `synchronizeLayout()` applies
+    /// the new container's settled geometry immediately. Pushing here would
+    /// use the previous container's `contentSize` and reflow the PTY twice.
     func surfaceWasRemounted() {
         lifecycleState.lastAppliedSurfaceBackingState = nil
         updateSurfaceDisplayID()
