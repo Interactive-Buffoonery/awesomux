@@ -11,6 +11,8 @@ public struct AwButtonStyle: ButtonStyle {
         case ghost
         /// Bare accent text.
         case link
+        /// Bare accent text that wraps to fit the available width.
+        case wrappingLink
     }
 
     let kind: Kind
@@ -40,9 +42,8 @@ private struct AwButtonBody: View {
     var body: some View {
         styledLabel
             .awFont(AwFont.Mono.meta)
-            .lineLimit(1)
-            // Rows and footers give way around buttons; labels never truncate.
-            .fixedSize()
+            .lineLimit(kind == .wrappingLink ? nil : 1)
+            .fixedSize(horizontal: kind != .wrappingLink, vertical: true)
             .frame(minHeight: 28)
             .contentShape(shape)
             // Ghost stays legible disabled: Back on the first step keeps its place.
@@ -81,7 +82,7 @@ private struct AwButtonBody: View {
                 .frame(minHeight: 28)
                 .background(isActive ? Color.aw.surface.hover : Color.clear, in: shape)
                 .overlay { shape.stroke(Color.aw.border2, lineWidth: 0.5) }
-        case .link:
+        case .link, .wrappingLink:
             configuration.label
                 .fontWeight(.medium)
                 .foregroundStyle(Color.aw.accentOnChrome(accent))

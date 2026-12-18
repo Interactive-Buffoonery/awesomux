@@ -33,12 +33,15 @@ struct PullRequestPaneView: View {
     var localWorkspace: TerminalSession?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.awTextScale) private var textScale
     @State private var feed: PullRequestFeed?
     @State private var documentSearch = DocumentSearch()
     @State private var viewer = UUID()
     @State private var startedRefreshRequest: UUID?
     @State private var refreshBaseline: UUID?
     @State private var reviewedRevision: PullRequestPaneReviewedRevisions.Entry?
+    @State private var activeMerge: PullRequestWriteTarget?
+    @State private var mergePresentations = PullRequestMergePresentations.shared
     @State private var activeReview: PullRequestWriteTarget?
     @State private var publishedReviewSnapshot: PublishedChangesSnapshot?
     @State private var reviewDrafts = PullRequestReviewDraftStore.shared
@@ -73,7 +76,44 @@ struct PullRequestPaneView: View {
         return PullRequestConversationContext(pullRequest: identity, feed: feed)
     }
 
-    private var verifiedReviewTarget: PullRequestWriteTarget? {
+    private var mergeStatus: String {
+        guard let feed = currentFeed, feed.problem == nil, let summary = feed.summary else {
+            return String(localized: "Merge status unavailable")
+        }
+        switch summary.state {
+        case .merged: return String(localized: "Merged")
+        case .closed: return String(localized: "Closed")
+        case .open: break
+        }
+        if let identity, let outcome = mergePresentations.outcomes[identity] {
+            return PullRequestMergeConfirmationView.status(outcome)
+        }
+        switch summary.mergeState {
+        case "CLEAN": return String(localized: "GitHub · Mergeable")
+        case "BLOCKED": return String(localized: "GitHub · Blocked")
+        case "BEHIND": return String(localized: "GitHub · Branch behind")
+        case "DIRTY": return String(localized: "GitHub · Conflicts")
+        case "DRAFT": return String(localized: "Draft")
+        case "UNSTABLE", "HAS_HOOKS": return String(localized: "GitHub · Rules apply")
+        default: return String(localized: "Merge status unavailable")
+        }
+    }
+
+    private var mergeObservations: String {
+        guard let feed = currentFeed, feed.problem == nil, let summary = feed.summary else { return "" }
+        return PullRequestMergeConfirmationView.observationLabels(
+            checks: summary.checkStatus, review: summary.reviewDecision
+        )
+    }
+
+    private func openMergeStatus(_ target: PullRequestWriteTarget) {
+        guard activeReview == nil, activeMerge == nil else { return }
+        dismissFind()
+        onDocumentUnavailable?()
+        activeMerge = target
+    }
+
+    private var verifiedWriteTarget: PullRequestWriteTarget? {
         guard let identity, let feed = currentFeed, let generation = feed.verifiedCredentialGeneration,
             let summary = feed.summary
         else { return nil }
@@ -81,25 +121,25 @@ struct PullRequestPaneView: View {
     }
 
     private var reviewTarget: PullRequestWriteTarget? {
-        guard let target = verifiedReviewTarget, target.state == .open else { return nil }
+        guard let target = verifiedWriteTarget, target.state == .open else { return nil }
         return target
     }
 
     private var acceptedPublishedRevision: PublishedChangesRevision? {
-        guard let target = verifiedReviewTarget else { return nil }
+        guard let target = verifiedWriteTarget else { return nil }
         return (reviewedRevision ?? PullRequestPaneReviewedRevisions.byDocument[document.id])
             .flatMap { $0.matches(target) ? $0.revision : nil }
     }
 
     private var hasReviewedLatest: Bool {
-        guard currentFeed?.problem == nil, let target = verifiedReviewTarget, let acceptedPublishedRevision,
+        guard currentFeed?.problem == nil, let target = verifiedWriteTarget, let acceptedPublishedRevision,
             let revision = PublishedChangesRevision(base: target.baseOID, head: target.headOID)
         else { return false }
         return acceptedPublishedRevision.matches(revision)
     }
 
     private func initializeReviewedRevision() {
-        guard isVisible, currentFeed?.problem == nil, let target = verifiedReviewTarget else { return }
+        guard isVisible, currentFeed?.problem == nil, let target = verifiedWriteTarget else { return }
         if let entry = PullRequestPaneReviewedRevisions.byDocument[document.id], entry.matches(target) {
             if reviewedRevision?.matches(target) != true { reviewedRevision = entry }
         } else if let revision = PublishedChangesRevision(base: target.baseOID, head: target.headOID) {
@@ -118,7 +158,7 @@ struct PullRequestPaneView: View {
 
     private func acceptPublishedRevision(_ snapshot: PublishedChangesSnapshot) {
         guard isVisible, scope == .changes, currentFeed?.problem == nil,
-            let target = verifiedReviewTarget, snapshot.comparison == .entire, snapshot.fallback == nil,
+            let target = verifiedWriteTarget, snapshot.comparison == .entire, snapshot.fallback == nil,
             snapshot.revision.head == target.headOID.lowercased(), snapshot.revision.base == target.baseOID.lowercased(),
             snapshot.credentialGeneration == target.credentialGeneration
         else { return }
@@ -137,14 +177,14 @@ struct PullRequestPaneView: View {
 
     @ViewBuilder
     private var activeReviewComposer: some View {
-        if let activeReview, let current = verifiedReviewTarget,
+        if let activeReview, let current = verifiedWriteTarget,
             PullRequestReviewDraftStore.Key(activeReview).matchesVerifiedIdentity(.init(current))
         {
             PullRequestReviewComposer(
                 target: activeReview, snapshot: publishedReviewSnapshot,
                 isCurrent: isCurrentReview(activeReview), isAuthor: isPullRequestAuthor,
                 onSuccess: {
-                    if let latest = verifiedReviewTarget,
+                    if let latest = verifiedWriteTarget,
                         PullRequestReviewDraftStore.Key(latest).matchesVerifiedIdentity(.init(current))
                     {
                         currentFeed?.refresh()
@@ -203,12 +243,12 @@ struct PullRequestPaneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            titleBar
+            titleBar.disabled(activeMerge != nil)
             rule
-            if scope == .pullRequest && !isEditingDescription {
+            if activeMerge == nil && scope == .pullRequest && !isEditingDescription {
                 DocumentFindBar(search: documentSearch, isTranscript: false)
             }
-            if let conversation, let key = conversation.uncertainKey,
+            if activeMerge == nil, let conversation, let key = conversation.uncertainKey,
                 !requiresSettings(currentFeed?.problem)
             {
                 PullRequestConversationFeedback(context: conversation, key: key)
@@ -216,11 +256,38 @@ struct PullRequestPaneView: View {
                     .padding(AwSpacing.panelPadding)
                 rule
             }
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ZStack {
+                content
+                    .opacity(activeMerge == nil ? 1 : 0)
+                    .disabled(activeMerge != nil)
+                    .allowsHitTesting(activeMerge == nil)
+                    .accessibilityHidden(activeMerge != nil)
+                if let activeMerge {
+                    PullRequestMergeConfirmationView(
+                        target: activeMerge, currentTarget: verifiedWriteTarget,
+                        unavailableConnection: currentFeed?.problem != nil,
+                        inspectedRevision: hasReviewedLatest,
+                        onReviewChanges: {
+                            self.activeMerge = nil
+                            show(.changes)
+                        },
+                        onProviderUpdate: {
+                            if verifiedWriteTarget?.profile == activeMerge.profile,
+                                verifiedWriteTarget?.credentialGeneration == activeMerge.credentialGeneration
+                            {
+                                currentFeed?.refresh()
+                            }
+                        },
+                        dismiss: { self.activeMerge = nil }
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             rule
-            activeReviewComposer
-            footer
+            if activeMerge == nil {
+                activeReviewComposer
+                footer
+            }
         }
         .foregroundStyle(Color.aw.text)
         .background(Color.aw.surface.window)
@@ -230,7 +297,7 @@ struct PullRequestPaneView: View {
             updateConnection()
             initializeReviewedRevision()
         }
-        .onChange(of: verifiedReviewTarget.map(PullRequestReviewDraftStore.Key.init), initial: true) {
+        .onChange(of: verifiedWriteTarget.map(PullRequestReviewDraftStore.Key.init), initial: true) {
             initializeReviewedRevision()
         }
         .onChange(of: currentFeed?.problem == nil) { initializeReviewedRevision() }
@@ -261,33 +328,61 @@ struct PullRequestPaneView: View {
         }
     }
 
+    private func titleBarBranch(_ branch: String) -> some View {
+        Text(branch)
+            .awFont(AwFont.Mono.meta)
+            .foregroundStyle(Color.aw.railText)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(branch)
+    }
+
     private var titleBar: some View {
         HStack(spacing: 8) {
-            Button {
-                show(.pullRequest)
-            } label: {
-                Label("PR #\(identity?.number ?? 0)", systemImage: "arrow.triangle.branch")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { scopeButtons(showIcon: true) }
+                    .fixedSize(horizontal: true, vertical: false)
+                HStack(spacing: 8) { scopeButtons(showIcon: false) }
+                    .fixedSize(horizontal: true, vertical: false)
+                AgentActionFlowLayout(spacing: 4) { scopeButtons(showIcon: false) }
             }
-            .awButtonStyle(scope == .pullRequest ? .primary : .link)
-            .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])
-
-            Button("Changes") { show(.changes) }
-                .awButtonStyle(scope == .changes ? .primary : .link)
-                .accessibilityAddTraits(scope == .changes ? .isSelected : [])
+            .layoutPriority(1)
 
             Spacer(minLength: 0)
             if let branch = currentFeed?.summary?.headRef {
-                Text(branch)
-                    .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(branch)
+                ViewThatFits(in: .horizontal) {
+                    titleBarBranch(branch)
+                        .fixedSize(horizontal: true, vertical: false)
+                    titleBarBranch(branch)
+                        .frame(idealWidth: 68 * textScale)
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(.horizontal, 9)
-        .frame(height: AwSpacing.titlebar)
+        .frame(minHeight: AwSpacing.titlebar)
         .background(Color.aw.surface.chrome)
+    }
+
+    @ViewBuilder
+    private func scopeButtons(showIcon: Bool) -> some View {
+        Button {
+            show(.pullRequest)
+        } label: {
+            if showIcon {
+                Label("PR #\(identity?.number ?? 0)", systemImage: "arrow.triangle.branch")
+            } else {
+                Text("PR #\(identity?.number ?? 0)")
+            }
+        }
+        .awButtonStyle(scope == .pullRequest ? .primary : .link)
+        .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])
+
+        Button("Changes") { show(.changes) }
+            .awButtonStyle(scope == .changes ? .primary : .link)
+            .accessibilityAddTraits(scope == .changes ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -376,24 +471,42 @@ struct PullRequestPaneView: View {
         }
     }
 
+    private func descriptionIdentity(_ summary: PullRequestSummary) -> some View {
+        let repository = identity?.repository ?? ""
+        let state = Label(stateLabel(summary), systemImage: "arrow.triangle.branch")
+            .foregroundStyle(stateColor(summary))
+            .fixedSize()
+        let repo = Text(repository)
+            .foregroundStyle(Color.aw.railText)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(repository)
+        let number = Text("#\(summary.number)")
+            .foregroundStyle(Color.aw.railText)
+            .fixedSize()
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 7) {
+                state
+                repo
+                number
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: 4) {
+                state
+                HStack(spacing: 7) {
+                    repo
+                    number
+                }
+            }
+        }
+        .awFont(AwFont.UI.label)
+    }
+
     private func description(_ summary: PullRequestSummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Label {
-                    Text(stateLabel(summary))
-                } icon: {
-                    Image(systemName: "arrow.triangle.branch")
-                }
-                .foregroundStyle(stateColor(summary))
-                Text(identity?.repository ?? "")
-                    .foregroundStyle(Color.aw.railText)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text("#\(summary.number)")
-                    .foregroundStyle(Color.aw.railText)
-                    .fixedSize()
-            }
-            .awFont(AwFont.UI.label)
+            descriptionIdentity(summary)
 
             Text(summary.title)
                 .awFont(AwFont.UI.sectionHead)
@@ -496,15 +609,85 @@ struct PullRequestPaneView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 9) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) {
+                mergeStatusControl
+                mergeAction
+                footerControls
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 9) {
+                    mergeStatusControl
+                    mergeAction
+                }
+                HStack(spacing: 9) { footerControls }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: 8) {
+                mergeStatusControl
+                AgentActionFlowLayout(spacing: 6) {
+                    mergeAction
+                    footerControls
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .frame(minHeight: AwSpacing.footerChrome)
+        .background(Color.aw.surface.chrome)
+    }
+
+    @ViewBuilder
+    private var mergeStatusControl: some View {
+        if let target = verifiedWriteTarget, currentFeed?.problem == nil {
+            Button {
+                openMergeStatus(target)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mergeStatus).awFont(AwFont.UI.meta)
+                    if !mergeObservations.isEmpty {
+                        Text(mergeObservations).awFont(AwFont.UI.meta).foregroundStyle(Color.aw.railText)
+                    }
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .awButtonStyle(.wrappingLink)
+            .disabled(activeReview != nil)
+        } else if identity != nil {
+            Text(mergeStatus)
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.railText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var mergeAction: some View {
+        if let target = verifiedWriteTarget, currentFeed?.problem == nil, target.state == .open,
+            !mergePresentations.hasPending(for: target.identity)
+        {
+            Button(String(localized: "Merge…")) { openMergeStatus(target) }
+                .awButtonStyle(.ghost)
+                .disabled(activeReview != nil)
+        }
+    }
+
+    @ViewBuilder
+    private var footerControls: some View {
+        Group {
             if let identity {
                 Text("PR #\(identity.number)")
                     .awFont(AwFont.Mono.meta)
                     .foregroundStyle(Color.aw.railText)
                     .lineLimit(1)
+                    .frame(minHeight: 28)
             }
-            Spacer(minLength: 0)
-            if let target = verifiedReviewTarget {
+            if let target = verifiedWriteTarget {
                 let draft = reviewDrafts[.init(target)]
                 if target.state == .open || draft.hasContent || draft.isUncertain {
                     Button("Review") { openReview(target) }
@@ -568,9 +751,6 @@ struct PullRequestPaneView: View {
                 .awButtonStyle(.link)
             }
         }
-        .padding(.horizontal, 9)
-        .frame(minHeight: AwSpacing.footerChrome)
-        .background(Color.aw.surface.chrome)
     }
 
     private var rule: some View { Rectangle().fill(Color.aw.border2).frame(height: 1).accessibilityHidden(true) }
