@@ -175,7 +175,8 @@ struct SurfaceRemountOnSplitCollapseTests {
         doomedContainer.removeFromSuperview()
         #expect(survivorView.window == nil)
 
-        await drainMainQueue()
+        // The orphan rescue defers its check one main-queue turn past the detach.
+        await drainMainQueue(rounds: 1)
 
         #expect(runtime.surfaceRemountNudgeRevision > revisionBefore)
     }
@@ -198,7 +199,7 @@ struct SurfaceRemountOnSplitCollapseTests {
         runtime.discardSurface(for: fixture.siblingPane.id)
         #expect(survivorView.window == nil)
 
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
 
         #expect(runtime.surfaceRemountNudgeRevision == revisionBefore)
     }
@@ -243,7 +244,7 @@ struct SurfaceRemountOnSplitCollapseTests {
             fixture.store.setActivePane(id: fixture.deadPane.id, in: fixture.session.id)
         }
         if scenario == "inactiveWorkspace" { fixture.store.selectedSessionID = nil }
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
 
         if ["vacant", "document", "tab"].contains(scenario) {
             #expect(window.firstResponder === surface)
@@ -294,16 +295,6 @@ struct SurfaceRemountOnSplitCollapseTests {
             pane: fixture.siblingPane,
             enabledAgentRuntimeFileDropSources: [], grokIconEnabled: false
         )
-    }
-
-    /// The orphan rescue defers its check one main-queue turn past the detach;
-    /// enqueueing behind it and awaiting guarantees the check has run.
-    private func drainMainQueue() async {
-        await awaitSignal { continuation in
-            DispatchQueue.main.async {
-                continuation.resume()
-            }
-        }
     }
 
     private func makeSplitFixture(deadPaneIsActive: Bool = false) throws -> SplitFixture {
