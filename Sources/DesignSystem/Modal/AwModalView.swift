@@ -54,9 +54,9 @@ public struct AwModalView<Content: View>: View {
         .background {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(Color.aw.surface.chrome)
-                // The full-opacity black shadow in .sheet and .overlay
-                // leaves a dark halo on the transparent panel. The scrim
-                // already separates the card, so use a soft contact shadow.
+                // The larger .sheet and .overlay blurs leave a dark halo
+                // on the transparent panel. The scrim already separates
+                // the card, so use a soft contact shadow.
                 .awShadow(.handle)
         }
         // The borderless panel clips to its frame, and AwModal sizes it to

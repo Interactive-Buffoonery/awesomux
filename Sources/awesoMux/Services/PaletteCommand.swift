@@ -338,7 +338,7 @@ enum PaletteCommandRegistry {
         // Keyboard/VoiceOver route to the reconnect overlay's button, which is
         // pointer-reachable only (the dead surface swallows Tab). Enabled only
         // while the active pane is showing the enabled `.disconnected` overlay —
-        // `.reconnecting` is already in flight (INT-697 fix #3b).
+        // `.reconnecting` is already in flight.
         let selectedActivePaneIsDisconnected: Bool = {
             if case .disconnected = selected?.activePane?.remoteReconnect { return true }
             return false

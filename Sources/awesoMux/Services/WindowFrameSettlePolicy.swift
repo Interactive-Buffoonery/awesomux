@@ -26,6 +26,7 @@ struct WindowFrameSettleState: Equatable {
 /// Spawning a shell mid-layout gives one-shot TIOCGWINSZ users such as fastfetch
 /// a narrow column count that remains baked into scrollback (INT-548). A pane
 /// width can appear stable while the surrounding window is still moving.
+/// Watching the frame leaves multi-display restoration to SwiftUI and AppKit.
 ///
 /// Every frame change restarts `settleInterval`; `safetyCapInterval` still
 /// permits spawn when a tiling window manager never lets the frame quiesce.

@@ -506,9 +506,6 @@ struct SidebarView: View {
                                         )
                                 }
                             )
-                                // The stack-level delegate covers the viewport
-                                // while row targets are disabled for a group drag.
-                                // A section delegate could apply the move twice.
                         }
                         }
 
@@ -582,6 +579,8 @@ struct SidebarView: View {
                         }
                     }
                     .sidebarDrop(
+                        // The stack owns group reordering across the viewport.
+                        // A second delegate on each section could apply the move twice.
                         enabled: activeDragKind == .group && !isFiltering,
                         delegate: SidebarGroupReorderDropDelegate(
                             groupIDs: visibleGroupIDs,

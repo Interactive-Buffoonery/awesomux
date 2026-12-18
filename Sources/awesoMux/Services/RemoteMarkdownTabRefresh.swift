@@ -257,15 +257,12 @@ enum RemoteMarkdownTabRefresh {
         return outcome
     }
 
-    /// Marks restored snapshots as saved copies unless launch fetching is enabled.
-    /// Opted-in fetches update tabs in place without changing selection.
-    ///
-    /// At most `maxConcurrentRestoreRefreshes` round trips are in flight at
-    /// once, and fetches for one SSH target still serialize inside
-    /// `RemoteMarkdownFetchCoordinator` — so N remote tabs cost ~8s×N/hosts
-    /// wall-clock in the worst case rather than an SSH storm.
+    /// Bound SSH fan-out across hosts. Fetches to a single target also
+    /// serialize within each cache directory.
     private static let maxConcurrentRestoreRefreshes = 4
 
+    /// Mark restored snapshots as saved copies before starting any opted-in
+    /// refresh. Fetches update eligible tabs without changing selection.
     @MainActor
     static func scheduleRestoreRefresh(
         for store: SessionStore,

@@ -186,11 +186,10 @@ final class FloatingSwiftUIPanelWindow: NSPanel {
         isReleasedWhenClosed = false
     }
 
-    /// Unhides only — `styleMask` is deliberately untouched.
-    /// `swiftUIFloatingStyleMask` omits `.miniaturizable`, which is exactly what
-    /// makes the middle well render disabled-gray the way About This Mac does;
-    /// `StandardWindowButtonVisibility.visible` unions `.miniaturizable` back
-    /// in and would silently turn that into an enabled minimize.
+    /// These panels keep their traffic lights across key changes without
+    /// the forced title-bar layout Settings needs. Change visibility alone:
+    /// `StandardWindowButtonVisibility.visible` would add `.miniaturizable`
+    /// and enable the deliberately disabled middle button.
     private func applyStandardWindowButtonVisibility() {
         let isHidden = !showsStandardWindowButtons
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {

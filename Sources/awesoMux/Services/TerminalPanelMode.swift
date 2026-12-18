@@ -24,7 +24,8 @@ struct TerminalPanelMode: Equatable {
     var sizeStoreKey: String
     var minimumSize: CGSize
     var defaultSize: CGSize
-    /// Window title / accessibility label.
+    /// Window title and accessibility label. The floating panel keeps its
+    /// original literal title while the companion uses a localized string.
     var windowTitle: String
 
     static let companion = TerminalPanelMode(

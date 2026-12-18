@@ -6,9 +6,8 @@ enum ManagedSSHOfferEffect: Equatable {
     case present
     case convert(sessionName: RemoteSessionName?)
 
-    /// `target` is nil when there is no pending offer for this pane, which is
-    /// the overwhelmingly common case — every `.task(id:)` firing that is not a
-    /// fresh SSH connection lands here.
+    /// Resolve without consuming the offer. The app can defer a sheet
+    /// while a connection is still awaiting authentication.
     static func resolve(target: RemoteTarget?, config: WorkspaceConfig) -> ManagedSSHOfferEffect {
         guard let target else {
             return .doNothing
