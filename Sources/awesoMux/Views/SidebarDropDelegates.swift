@@ -3,6 +3,20 @@ import DesignSystem
 import SwiftUI
 import UniformTypeIdentifiers
 
+// A drop on its own row is valid even though it draws no insertion line.
+private func updateReorderIndicator(
+    candidate: Int?, sourceID: UUID?, orderedIDs: [UUID], setInsertionIndex: (Int?) -> Void
+) -> Bool {
+    guard let candidate else {
+        setInsertionIndex(nil)
+        return false
+    }
+    setInsertionIndex(
+        SidebarInsertionResolver.visibleReorderInsertionIndex(
+            candidateIndex: candidate, sourceID: sourceID, orderedIDs: orderedIDs))
+    return true
+}
+
 struct SidebarGroupReorderDropDelegate: DropDelegate {
     let groupIDs: [SessionGroup.ID]
     let groupFrames: [SessionGroup.ID: CGRect]
@@ -68,17 +82,11 @@ struct SidebarGroupReorderDropDelegate: DropDelegate {
             return false
         }
         onDragRefreshed(.group)
-        // `performDrop` refuses unless the resolver places the drop, so the
-        // proposal must be gated on the same condition — otherwise the pointer
-        // shows a move cursor and the drop is then silently rejected. Gated on
-        // the RAW index: a nil visible index only means "no indicator to draw"
-        // for a no-op self-move, which `performDrop` still accepts.
-        guard insertionIndex(for: info.location.y) != nil else {
-            setInsertionIndex(nil)
-            return false
-        }
-        setInsertionIndex(visibleInsertionIndex(for: info.location.y))
-        return true
+        return updateReorderIndicator(
+            candidate: insertionIndex(for: info.location.y),
+            sourceID: activeGroupDragSourceID,
+            orderedIDs: groupIDs,
+            setInsertionIndex: setInsertionIndex)
     }
 
     private func insertionIndex(for y: CGFloat) -> Int? {
@@ -86,17 +94,6 @@ struct SidebarGroupReorderDropDelegate: DropDelegate {
             forDropY: y,
             orderedIDs: groupIDs,
             frames: groupFrames
-        )
-    }
-
-    private func visibleInsertionIndex(for y: CGFloat) -> Int? {
-        guard let candidate = insertionIndex(for: y) else {
-            return nil
-        }
-        return SidebarInsertionResolver.visibleReorderInsertionIndex(
-            candidateIndex: candidate,
-            sourceID: activeGroupDragSourceID,
-            orderedIDs: groupIDs
         )
     }
 }
@@ -205,22 +202,11 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
             return false
         }
         onDragRefreshed(.workspace)
-        // `performDrop` refuses unless the resolver places the drop, so the
-        // proposal must be gated on the same condition — otherwise the pointer
-        // shows a move cursor and the drop is then silently rejected. Gated on
-        // the RAW index: a nil visible index only means "no indicator to draw"
-        // for a no-op self-move, which `performDrop` still accepts.
-        guard let candidate = insertionIndex(for: info.location.y) else {
-            setInsertionIndex(nil)
-            return false
-        }
-        setInsertionIndex(
-            SidebarInsertionResolver.visibleReorderInsertionIndex(
-                candidateIndex: candidate,
-                sourceID: activeWorkspaceDragSourceID,
-                orderedIDs: sessionIDs
-            ))
-        return true
+        return updateReorderIndicator(
+            candidate: insertionIndex(for: info.location.y),
+            sourceID: activeWorkspaceDragSourceID,
+            orderedIDs: sessionIDs,
+            setInsertionIndex: setInsertionIndex)
     }
 
     private func insertionIndex(for y: CGFloat) -> Int? {
@@ -479,17 +465,11 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
             return false
         }
         onDragRefreshed(.workspace)
-        // `performDrop` refuses unless the resolver places the drop, so the
-        // proposal must be gated on the same condition — otherwise the pointer
-        // shows a move cursor and the drop is then silently rejected. Gated on
-        // the RAW index: a nil visible index only means "no indicator to draw"
-        // for a no-op self-move, which `performDrop` still accepts.
-        guard insertionIndex(for: info.location.y) != nil else {
-            setInsertionIndex(nil)
-            return false
-        }
-        setInsertionIndex(visibleInsertionIndex(for: info.location.y))
-        return true
+        return updateReorderIndicator(
+            candidate: insertionIndex(for: info.location.y),
+            sourceID: activeWorkspaceDragSourceID,
+            orderedIDs: pinnedSessionIDs,
+            setInsertionIndex: setInsertionIndex)
     }
 
     private func insertionIndex(for y: CGFloat) -> Int? {
@@ -497,17 +477,6 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
             forDropY: y,
             orderedIDs: pinnedSessionIDs,
             frames: rowFrames
-        )
-    }
-
-    private func visibleInsertionIndex(for y: CGFloat) -> Int? {
-        guard let candidate = insertionIndex(for: y) else {
-            return nil
-        }
-        return SidebarInsertionResolver.visibleReorderInsertionIndex(
-            candidateIndex: candidate,
-            sourceID: activeWorkspaceDragSourceID,
-            orderedIDs: pinnedSessionIDs
         )
     }
 }
