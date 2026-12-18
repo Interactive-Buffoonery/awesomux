@@ -281,16 +281,7 @@ struct BuildAndRunScriptTests {
             printf 'trash_called=%s\n' "$TRASH_CALLED"
             """
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", bash]
-        let captured = try captureOutput(of: process)
-
-        return ShellResult(
-            exitStatus: process.terminationStatus,
-            output: captured.stdout,
-            error: captured.stderr
-        )
+        return try runBash(bash)
     }
 
     private static func runRetiredBundleCleanupSnippet() throws -> ShellResult {
@@ -333,16 +324,7 @@ struct BuildAndRunScriptTests {
             printf 'trashed=%s\n' "$TRASHED"
             """
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", bash]
-        let captured = try captureOutput(of: process)
-
-        return ShellResult(
-            exitStatus: process.terminationStatus,
-            output: captured.stdout,
-            error: captured.stderr
-        )
+        return try runBash(bash)
     }
 
     private static func runPartialLSOFResultSnippet() throws -> ShellResult {
@@ -376,16 +358,7 @@ struct BuildAndRunScriptTests {
             fi
             """
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", bash]
-        let captured = try captureOutput(of: process)
-
-        return ShellResult(
-            exitStatus: process.terminationStatus,
-            output: captured.stdout,
-            error: captured.stderr
-        )
+        return try runBash(bash)
     }
 
     private static func candidatePIDsFunction(from script: String) throws -> String {
@@ -479,16 +452,7 @@ struct BuildAndRunScriptTests {
             awesomux_candidate_pids
             """
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", bash]
-        let captured = try captureOutput(of: process)
-
-        return ShellResult(
-            exitStatus: process.terminationStatus,
-            output: captured.stdout,
-            error: captured.stderr
-        )
+        return try runBash(bash)
     }
 
     private static func selfTerminationGuardFunctions(from script: String) throws -> String {
@@ -521,16 +485,7 @@ struct BuildAndRunScriptTests {
             printf 'kill_called=%s\\n' "${KILL_CALLED:-no}"
             """
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", bash]
-        let captured = try captureOutput(of: process)
-
-        return ShellResult(
-            exitStatus: process.terminationStatus,
-            output: captured.stdout,
-            error: captured.stderr
-        )
+        return try runBash(bash)
     }
 
     /// `ps` is stubbed to fail outright, simulating the ancestry walk losing
@@ -556,16 +511,7 @@ struct BuildAndRunScriptTests {
             printf 'kill_called=%s\\n' "${KILL_CALLED:-no}"
             """
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", bash]
-        let captured = try captureOutput(of: process)
-
-        return ShellResult(
-            exitStatus: process.terminationStatus,
-            output: captured.stdout,
-            error: captured.stderr
-        )
+        return try runBash(bash)
     }
 
     /// `app_bundle_in_state` through `terminate_app_bundle_and_wait`'s closing
@@ -609,10 +555,13 @@ struct BuildAndRunScriptTests {
             \(command)
             """
 
+        return try runBash(bash)
+    }
+
+    private static func runBash(_ bash: String) throws -> ShellResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-c", bash]
-
         let captured = try captureOutput(of: process)
         return ShellResult(
             exitStatus: process.terminationStatus,
