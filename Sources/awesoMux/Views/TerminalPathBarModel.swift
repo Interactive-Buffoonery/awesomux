@@ -297,8 +297,7 @@ private struct PathInfo {
             .standardizedFileURL
         // The first ancestor that actually exists. When the cwd was deleted out
         // from under a shell, this backs off to a live directory so the label,
-        // tooltip, Copy Path, and Reveal all agree on one real folder (INT-507
-        // review: previously they could point at three different places).
+        // tooltip, Copy Path, and Reveal all agree on one real folder.
         let effectiveURL =
             Self.existingDirectoryURL(
                 startingAt: directoryURL,

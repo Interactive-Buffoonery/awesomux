@@ -1,22 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Title bar band for the window-family floating panels.
+/// Give the traffic lights their own row (ADR-0032) so panel content can
+/// use its normal leading padding. Reserve the wordmark for main windows
+/// and Settings.
 ///
-/// These panels host real traffic lights (ADR-0032). Without a band, each
-/// header has to reserve leading space to step around them, which reads as
-/// stray indentation rather than layout. The band owns the row instead, so
-/// content below it starts at the panel's own padding again.
-///
-/// Settings established this shape first (`SettingsShell.titlebar`), and this
-/// borrows its look without the brand zone: the wordmark identifies the app in
-/// Settings and the main window, and repeating it on an auxiliary panel would
-/// claim more than the panel is.
-///
-/// ponytail: no `WindowDragGesture` here, unlike Settings. These panels are
-/// summoned at a fixed anchor and dismiss on resign-key, so dragging one is a
-/// rare gesture, and `isMovableByWindowBackground` is deliberately false on
-/// them. Add the gesture to this band if panels ever become movable.
+/// These panels open at a fixed anchor and dismiss on resign-key, so the
+/// title bar doesn't add a drag gesture.
 struct FloatingPanelTitlebar: View {
     let title: String
     /// Optional description of what the panel is for. It rides with the title

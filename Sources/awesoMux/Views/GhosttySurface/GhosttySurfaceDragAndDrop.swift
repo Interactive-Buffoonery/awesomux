@@ -46,8 +46,7 @@ enum GhosttyDragDropContent {
 }
 
 /// `NSDraggingDestination` conformance for dragging a file, URL, or plain
-/// text from Finder/Safari/etc onto a terminal surface. awesoMux previously
-/// had zero drag-and-drop support here — only `Cmd+V` paste worked.
+/// text from Finder/Safari/etc onto a terminal surface.
 ///
 /// Mirrors Ghostty's `SurfaceView_AppKit.swift:2211-2268`. Deliberately does
 /// NOT reuse `GhosttyClipboardBridge`'s `TerminalPasteboardString` for the

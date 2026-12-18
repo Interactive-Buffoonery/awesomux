@@ -25,8 +25,6 @@ struct AboutInfo {
         sourceRevision = Self.normalized(infoValue("AwesoMuxSourceRevision") as? String)
     }
 
-    /// Trim and treat a blank string as absent — every info value goes through
-    /// this so a whitespace-only key never renders literally.
     static func normalized(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         return (trimmed?.isEmpty == false) ? trimmed : nil

@@ -95,7 +95,7 @@ struct DocumentGroupView: View {
     // a non-atomic agent rewrite can read as a transient comment-free file, so
     // the drop must persist across this interval before the notice shows.
     @State private var settleTask: Task<Void, Never>?
-    // INT-748 PR2: per-tab render + scroll-position session-memory so a tab
+    // Per-tab render + scroll-position session-memory so a tab
     // switch neither flashes a spinner nor loses the reading position.
     @State private var tabMemory = DocumentTabMemory()
     // Full revision details yield to a compact per-tab marker after a short
@@ -308,7 +308,7 @@ struct DocumentGroupView: View {
                         )
                     },
                     // A link inside a document inherits the CURRENT tab's
-                    // terminal, not the active pane's (INT-748 PR2).
+                    // terminal, not the active pane's.
                     onOpenDocumentLink: { url in
                         // Preserve the source tab's association only when it is
                         // still live. A stale id must not poison an existing
@@ -339,7 +339,7 @@ struct DocumentGroupView: View {
                         // Re-assert the router's contract at the sink: the old
                         // GhosttyRuntime.openURL path re-ran this exact check,
                         // and a future caller that skips the router shouldn't
-                        // get a free pass into the tab model (review finding).
+                        // get a free pass into the tab model.
                         guard let documentURL = MarkdownLinkIntercept.documentURL(forFileURL: url) else { return }
                         if let openedID = sessionStore.openDocumentPane(
                             fileURL: documentURL,

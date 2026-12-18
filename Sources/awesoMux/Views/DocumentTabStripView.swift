@@ -5,18 +5,13 @@ import SwiftUI
 
 // MARK: - DocumentTabStripView
 
-/// The document viewer's tab strip (INT-748 PR2): one pill per open tab plus
-/// the trailing Files toggle. Replaces `DocumentPaneTitleBarView` — the strip
-/// shows even with a single tab so the title and close affordance never
-/// disappear. Its height equals a terminal pane's focus-accent band plus
-/// title bar (see `Self.height`) so the chrome stacks align in mixed splits.
+/// Keep the title and close button visible even for one tab. Match the
+/// terminal's focus band plus title bar so mixed splits align.
 ///
-/// Tab *selection* is a plain SwiftUI button: it mutates only `selectedTabID`,
-/// hands keyboard and accessibility focus to the selected document.
-/// Per-tab *close* is `PaneCloseButton` (NSButton, `refusesFirstResponder`):
-/// closing the last tab collapses the split and remounts the terminal surface,
-/// which only reclaims keyboard focus when the first responder is vacant — a
-/// SwiftUI button would hold it and blank the survivor (INT-562 PR1).
+/// A SwiftUI button can select a tab and move focus into the document.
+/// Closing the last tab collapses the split and remounts the terminal,
+/// which can reclaim focus only if the first responder is vacant.
+/// `PaneCloseButton` refuses first responder for that reason.
 ///
 /// `Equatable` + `.equatable()` at the call site skip re-rendering the whole
 /// strip when a sibling terminal retitles (the same gate `PaneTitleBarView`
@@ -44,8 +39,6 @@ struct DocumentTabStripView: View {
     /// within the full strip rather than a title-bar-only sub-band.
     static let height: CGFloat = PaneTitleBarView.height + PaneFocusAccent.reservedHeight
 
-    /// Every pill in the strip (tabs, Files toggle, revision) shares this
-    /// height and centers within the bar, action-bar style.
     static let pillHeight: CGFloat = PaneTitleBarView.height
 
     private var accentColor: Color { Color.aw.accent(accent) }

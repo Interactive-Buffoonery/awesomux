@@ -1362,22 +1362,13 @@ struct TerminalPathBarView: View {
 extension TerminalPathBarView: Equatable {
     /// Everything `body` renders or keys a `.task` on that is NOT `@State`.
     ///
-    /// Full non-closure stored-property enumeration of `TerminalPathBarView`, so
-    /// a reviewer can diff key fields against stored properties without leaving
-    /// this comment:
-    ///   session, sendTextToActivePane (closure), sessionStore (stable ref),
-    ///   isCommandBridgeEnabled, openInIDE (closure), openInIDEWithApp (closure),
-    ///   isOpenInIDEEnabled, idePriority, isWindowActive, accent, liveTitles,
-    ///   presentedMenu (@Binding), and the twelve `@State`s.
-    ///
     /// `@State` needs no field: a state write invalidates this view directly, so
     /// `model`'s resolve results still paint through the gate. `sessionStore` is
     /// a stable reference held for the bar's whole lifetime. The closures capture
     /// only stable references plus `session.activePaneID`, which IS keyed — so a
     /// pane switch rebuilds them rather than leaving a stale capture.
     ///
-    /// **Getting this list wrong freezes the bar silently.** Two fields carry the
-    /// change's own risk:
+    /// **Missing inputs freeze the bar silently.** Title reactivity needs both rules:
     ///
     /// - `activePaneTitle` keeps the title-driven fallback reactive alongside
     ///   live HEAD watching (INT-523) and refreshes displayed title inputs.

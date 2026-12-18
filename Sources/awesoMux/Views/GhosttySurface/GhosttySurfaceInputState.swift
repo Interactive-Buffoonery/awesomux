@@ -12,7 +12,7 @@ final class GhosttySurfaceInputState {
     var mouseOverLink: String?
     var reportedMousePosition: CGPoint?
     var reportedMouseSurfaceIdentity: UInt64?
-    /// OSC 8 hyperlink peek-preview state (INT-453). See `GhosttySurfaceLinkPeek`.
+    /// OSC 8 hyperlink peek-preview state. See `GhosttySurfaceLinkPeek`.
     /// `peekedLink` is the link the popover is currently presenting (distinct from
     /// `mouseOverLink`, which is only the hovered link — they differ during the
     /// dwell window before a preview appears).
@@ -20,7 +20,7 @@ final class GhosttySurfaceInputState {
     var linkPeekShowWorkItem: DispatchWorkItem?
     var linkPeekDismissWorkItem: DispatchWorkItem?
     var peekedLink: String?
-    /// INT-453: link armed by a PLAIN left press while hovered, opened app-side
+    /// Link armed by a PLAIN left press while hovered, opened app-side
     /// on the matching non-dragged release (libghostty's own release-time
     /// activation requires exactly ⌘, so plain clicks must be app-driven).
     /// Snapshotted at press because libghostty can clear `over_link` — and thus
@@ -28,12 +28,11 @@ final class GhosttySurfaceInputState {
     /// never armed; libghostty handles those, so each click has exactly one
     /// opener.
     ///
-    /// ponytail: the snapshot can go stale if terminal output rewrites the cell
+    /// The snapshot can go stale if terminal output rewrites the cell
     /// under a stationary pointer between hover and click — libghostty re-derives
     /// at release for ⌘-clicks, but exposes no link-at-position query API for the
     /// app to do the same. Every open still routes through the resolve/classify
-    /// gates (blocked classes always confirm). Upgrade path: a narrow query API
-    /// in the ghostty fork, then re-derive here instead of snapshotting.
+    /// gates (blocked classes always confirm).
     var armedLinkClickValue: String?
     /// Bound Markdown clicks retain their raw path and press-time authority.
     var armedMarkdownClick: GhosttySurfaceMarkdownClick?
@@ -45,11 +44,10 @@ final class GhosttySurfaceInputState {
     /// the open instead of racing it — the first press of the pair still has
     /// `clickCount == 1`, so a press-time gate alone can't tell them apart.
     var pendingLinkOpenWorkItem: DispatchWorkItem?
-    /// INT-632: computed once at left mouseDown, reused unchanged for the
+    /// Computed once at left mouseDown, reused unchanged for the
     /// paired mouseUp. Never recompute at release time — ⌘ can be released
     /// mid-gesture, and a press/release pair that disagreed on the injected
-    /// Shift bit would desync libghostty's mouse-report suppression the same
-    /// way INT-607 desynced press/release pairing before.
+    /// Shift bit would desync libghostty's mouse-report suppression.
     var leftClickLinkBypassActive = false
     /// The cursor libghostty last requested via `GHOSTTY_ACTION_MOUSE_SHAPE`.
     /// `nil` until the first request arrives, matching Ghostty's own

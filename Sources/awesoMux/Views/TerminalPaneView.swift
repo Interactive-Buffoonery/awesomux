@@ -173,12 +173,10 @@ struct TerminalPaneLayoutView: View {
             // pass drives the native surface size. The focus accent and the
             // pane title bar are real VStack rows that RESERVE height (the accent
             // no longer overlays the surface edge, and the title bar never
-            // overlaps the terminal — INT-283 F1).
+            // overlaps the terminal).
             GeometryReader { _ in
-                // Pane-scoped attention (superseding the INT-721 session fold): a
-                // needy pane shows the peach rail itself, active or not, so the
-                // rail identifies WHICH pane wants input. The merely-focused pane
-                // keeps its normal accent.
+                // The peach rail identifies the pane that needs input even
+                // when a different pane has focus and keeps its own accent.
                 let accentState = session.focusAccentAwState(for: pane)
                 let showsFocusAccent =
                     accentState == .needs
@@ -358,10 +356,6 @@ struct TerminalPaneLayoutView: View {
                                 )
                             }
                         }
-                        // The pane's drag source now lives in the title bar
-                        // (PaneTitleBarView hosts PaneDragSource as the drag
-                        // handle), so there's no separate corner grab glyph over
-                        // the surface anymore (INT-283 Task 7).
                     }
                 }
                 // The accent rail rides ON TOP of the whole pane stack rather
@@ -423,11 +417,8 @@ struct TerminalPaneLayoutView: View {
             )
 
         case let .documentGroup(group):
-            // The group leaf is the session's single document viewer: tab strip
-            // (INT-748 PR2) over the selected tab's rendered document. The
-            // strip's per-tab close X and the send-to-agent button are real
-            // NSButtons with refusesFirstResponder so they never steal focus
-            // from the terminal surface across the split (INT-562 PR1/PR2).
+            // Tab close and send-to-agent use NSButtons that refuse first
+            // responder to preserve terminal focus across the split (INT-562).
             // A populated group has a selected tab. Browser-only groups use
             // the same leaf for the transient Files host below.
             if let selectedTab = group.selectedTab {

@@ -10,14 +10,8 @@ import SwiftUI
 /// the surface beneath. Suppressed under `accessibilityReduceTransparency`
 /// to honour users who disable decorative effects system-wide.
 ///
-/// Implementation: a 1×4pt NSImage with one dark stripe is built once
-/// process-wide and tiled via `Image.resizable(resizingMode: .tile)`. The
-/// previous implementation used a `Canvas` with a `while` loop that
-/// drew N fills per render — at typical pane heights of ~1200pt with a
-/// 4pt stride that was 300 fill ops per render, and the Canvas
-/// re-rendered on every GeometryReader size proposal (every drag of a
-/// split divider). The tile pattern is GPU-composited and costs a
-/// single texture sample regardless of pane size.
+/// A process-wide 1×4pt tile avoids hundreds of per-render fills during
+/// split-divider resizing (~300 fills at a 1200pt pane height and 4pt stride).
 struct CRTScanlinesOverlay: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -103,19 +97,9 @@ struct PaneFocusAccent: View {
     }
 }
 
-/// Darkens an inactive (non-focused) split pane so the active surface stands
-/// out. Paired with the brighter focus stripe, this is the familiar
-/// terminal-multiplexer "where am I" cue — dim the panes you're not in —
-/// pushed a bit harder so it actually registers at a glance.
-///
-/// This is an additive scrim composited *above* the libghostty surface — a
-/// plain source-over blend of one solid layer. It is deliberately NOT a
-/// `.opacity` / `.saturation` applied to the host layer: that was tried and
-/// rejected (PR #62, see `FloatingPanelView`) because a filter on the parent
-/// of the Metal sublayer forces an offscreen flatten-and-recomposite every
-/// frame the surface draws. An overlay sibling layer carries the same visual
-/// recede for a single extra blend, with no offscreen pass — so a background
-/// agent streaming output into an inactive pane stays cheap.
+/// Dims an inactive pane with a sibling overlay. Applying `.opacity` or
+/// `.saturation` to the Metal surface's host layer would force an offscreen
+/// flatten-and-recomposite on every draw; this scrim needs one extra blend.
 struct InactivePaneScrim: View {
     let isInactive: Bool
 

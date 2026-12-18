@@ -1,8 +1,6 @@
 import DesignSystem
 import SwiftUI
 
-/// Shared chrome for the app’s button-opened menus: rounded panel,
-/// chrome fill, accent hairline, and overlay shadow.
 struct AppMenuChrome: ViewModifier {
     let accent: Color
 

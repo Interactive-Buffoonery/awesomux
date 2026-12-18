@@ -29,8 +29,6 @@ final class CommandBridgeEnactor {
     /// refills its budget via `CommandBridgeRespawnLedger.refillBudget` and
     /// respawns indefinitely — by design: sustained uptime reads as "mostly
     /// working" and the non-destructive respawn is preferable to latching error.
-    /// Upgrade path if abuse surfaces: replace the hard reset-on-grace with a
-    /// sliding-window attempt count (e.g. attempts in the last N seconds).
     static let budgetRefillGrace: TimeInterval = 5
 
     /// `unowned` is safe only because the host strongly owns this enactor (via a
@@ -54,7 +52,7 @@ final class CommandBridgeEnactor {
     var exitResolutionPending = false
     var exitProbeInFlight = false
     private var legacyExitProbeGeneration = 0
-    /// True while the async bridge attach preflight (INT-698 D4) is resolving for
+    /// True while the async bridge attach preflight is resolving for
     /// this pane. Blocks `createSurfaceIfNeeded` re-entry the same way
     /// `exitProbeInFlight` does: the surface stays nil during the preflight's
     /// off-main ssh round trips, so cold-start/resize layout passes re-enter — and
@@ -280,8 +278,8 @@ final class CommandBridgeEnactor {
             guard let baseAttachCommand else { return .localShell }
             // No pre-attach existence check: `amx attach` recreates a dead
             // daemon (zmx ensureSession), so an established-but-dead session
-            // respawns a fresh shell silently instead of latching to blank
-            // (INT-571). A live daemon reconnects with full scrollback.
+            // respawns a fresh shell silently instead of latching to blank.
+            // A live daemon reconnects with full scrollback.
             sessionID = pane.terminalSessionID
             // Capture before surface creation stamps the current spawn metadata.
             if recoveryRecord?.hadEstablishedSessionAtFirstAttach == nil {
@@ -458,7 +456,7 @@ final class CommandBridgeEnactor {
     /// against patterns rather than one exact executable (the document-nudge
     /// prompt gate). Nil means no usable evidence, which every consumer
     /// must treat as deny.
-    /// Each deny names its guard in the log (INT-569 field diagnostics).
+    /// Each deny names its guard in the log (field diagnostics).
     func foregroundComm(
         probe: (pid_t) -> String? = {
             ProcessLivenessProbe.terminalForegroundComm(daemonPID: $0)
@@ -486,13 +484,13 @@ final class CommandBridgeEnactor {
         return probe(daemonPID)
     }
 
-    /// INT-569 field diagnostics for the document-nudge evidence chain.
+    /// Field diagnostics for the document-nudge evidence chain.
     nonisolated private static let nudgeGateLogger = Logger(
         subsystem: "com.interactivebuffoonery.awesomux",
         category: "DocumentNudgeGate"
     )
 
-    /// Break this pane's live bridge generation (INT-698 D4 teardown parity):
+    /// Break this pane's live bridge generation:
     /// cancel the reverse forward, `rm` the remote socket by exact ledger path,
     /// shut the listener/supervisor/coordinator, and retire the per-session
     /// preflight. Fire-and-forget (teardown is async best-effort) and idempotent
@@ -501,7 +499,7 @@ final class CommandBridgeEnactor {
     /// local-shell fallback, session re-point, error latch — are the other
     /// lifecycle events that end a bridge generation WITHOUT going through that
     /// hook. A heal/respawn deliberately does NOT call this: the generation is
-    /// transferred and D2's attach step 5 breaks the old one only after the
+    /// transferred and the attach breaks the old one only after the
     /// successor publishes (the recovery-record survival contract).
     private func tearDownBridgeGeneration(for session: TerminalSessionID?) {
         guard let session else { return }
@@ -516,8 +514,8 @@ final class CommandBridgeEnactor {
         tearDownBridgeGeneration(for: recoverySessionID)
         // A pane falling back from a bridge session to a local shell must not
         // inherit the dead bridge session's OSC 9;4 progress — the old view's
-        // expiry timer died with it, so nothing else would ever clear it
-        // (INT-609). Gated on having actually been bridged: this method also
+        // expiry timer died with it, so nothing else would ever clear it.
+        // Gated on having actually been bridged: this method also
         // runs on every `createSurfaceIfNeeded` for plain local panes (before
         // the `surface == nil` guard), where clearing would stomp live
         // progress from the running shell.
@@ -599,16 +597,10 @@ final class CommandBridgeEnactor {
     /// before writing it; direct-SSH fallback has no status feed at all. Without
     /// this, either path can sit behind a keypress.
     ///
-    /// Enacts on a LATER main-actor turn, and that is load-bearing rather than
-    /// stylistic. `Surface.childExited` keeps using the surface after this
-    /// action returns — it reads `self.config.wait_after_command` and may call
-    /// `self.close()` — while supervision's first act is to dispose that same
-    /// native surface, whose `ghostty_surface_free` destroys the allocation the
-    /// Zig frame is standing on and joins the IO thread that queued this very
-    /// message. Deciding here and enacting a turn later keeps the claim (which
-    /// must be answered now) separate from the teardown (which must not run
-    /// now). `closeSurface`, the callback this pane's exit used to arrive
-    /// through, has always hopped the same way.
+    /// Claim the event synchronously but defer teardown one main-actor
+    /// turn. `Surface.childExited` still reads the surface after this callback
+    /// and may close it. Freeing it here would destroy the allocation under
+    /// the Zig frame and join the IO thread that queued the message.
     func handleChildExited() -> Bool {
         // A non-nil bridge session is the managed-attach identity. Local-shell
         // fallback and session-repoint paths clear it before a plain shell can
@@ -748,7 +740,7 @@ final class CommandBridgeEnactor {
                 // `created` on a first attach means amx launched a new daemon
                 // (prior one gone), so any restored `.waiting` is dead. Safe
                 // versus a live reattach: `created` == brand-new session, no
-                // running agent (INT-672).
+                // running agent.
                 let didPresentRestart =
                     outcome == .fresh
                     || (created && outcome == .firstAttach && recoveryRecord?.hadEstablishedSessionAtFirstAttach == true)
@@ -785,7 +777,7 @@ final class CommandBridgeEnactor {
                 let targetChange = targetBeforeReset.flatMap { before in localAPIPane().map { (before, $0) } }
                 finishDaemonAttachWaits(targetChange: targetChange)
 
-                // Confirm a pending manual remote reconnect (INT-697). The
+                // Confirm a pending manual remote reconnect. The
                 // `attached` event is the same recovery signal the heal path
                 // already trusts, so we key off it for all outcomes. On the
                 // first attach after `beginManualReconnect` this nils the
@@ -799,10 +791,10 @@ final class CommandBridgeEnactor {
                 // Read the reconnect payload BEFORE confirm clears it, so the
                 // recovery announcement names the host that was actually dialed
                 // rather than whatever the live group target resolves to now —
-                // the group can move mid-handshake (fix #9). Skip the
+                // the group can move mid-handshake. Skip the
                 // announcement when a fresh-shell notice already announced
                 // this same event: one announcement per
-                // event (fix #10b).
+                // event.
                 let reconnectState = sessionStore.session(id: hostSessionID)?
                     .layout.pane(id: paneID)?.remoteReconnect
                 if sessionStore.confirmPaneRemoteReconnected(
@@ -941,7 +933,7 @@ final class CommandBridgeEnactor {
 
     // MARK: - Manual reconnect
 
-    /// User-initiated reconnect from the disconnected overlay (INT-697). Mirrors
+    /// User-initiated reconnect from the disconnected overlay. Mirrors
     /// the `.respawnFresh` arm's re-attach mechanically — no new spawn path — but
     /// is driven by a click instead of a status event.
     func beginManualReconnect() {
@@ -951,7 +943,7 @@ final class CommandBridgeEnactor {
         // in flight — that path will drive its own decision. The
         // `remoteReconnect != nil` guard is load-bearing now that the palette
         // "Reconnect Remote Pane" command is a second caller: it must no-op on a
-        // pane that isn't showing the disconnected overlay (INT-697 fix #6).
+        // pane that isn't showing the disconnected overlay.
         guard errorLatched,
               !exitProbeInFlight,
               !exitResolutionPending,
@@ -991,10 +983,9 @@ final class CommandBridgeEnactor {
 
         // Snapshot whether the status feed was armed BEFORE disposing the surface:
         // `disposeNativeSurface()` calls `statusWatcher?.stop()`, which flips
-        // `isArmed` to false. Reading it after dispose (as this did) made the
-        // status-driven branch permanently unreachable — every exit fell through to
-        // the legacy `exitCode`/`amx list` path, so a runtime daemon-death never
-        // respawned via the authoritative session-end reason. Capture first.
+        // `isArmed` to false. Reading it after dispose would make the status-driven
+        // branch unreachable and send every exit through the legacy `exitCode` /
+        // `amx list` path instead of the authoritative session-end reason.
         let statusFeedWasArmed = statusWatcher?.isArmed == true
         if statusFeedWasArmed, latestSessionEndReason == nil {
             statusWatcher?.drainPendingEvents()
@@ -1055,7 +1046,7 @@ final class CommandBridgeEnactor {
         // reads a file only this attach's wrapper writes. ssh forwards the
         // remote shell's own status and reserves 255 for its transport
         // failures, so a 0 is a deliberate `exit` (close the pane exactly like a
-        // local shell — INT-769) and anything else, including a missing file, is
+        // local shell) and anything else, including a missing file, is
         // a failure worth surfacing.
         if host.pane.executionPlan.remoteOwnedExecution != nil {
             let status = remoteOwnedExitStatusFile.flatMap(remoteOwnedExitStatusConsumer)
@@ -1178,15 +1169,9 @@ final class CommandBridgeEnactor {
             // difference is chrome handling on the next `attached` event, which
             // the incarnation hook owns.
             //
-            // Only `.respawnFresh` spends a budget unit: it is crash recovery,
-            // and the bounded-respawn cap exists to stop a crash loop. A
-            // `.reconnect` is a user-initiated detach coming back to a live
-            // daemon — a normal lifecycle event, NOT a failure — so metering it
-            // against the crash budget would latch `.error` on a healthy session
-            // for a detach-happy user. The fail-safe nil→respawnFresh case (the
-            // attach client was killed before writing session-end, or the app
-            // quit) lands here too — INT-571 validated that a silent
-            // non-destructive respawn beats latching a blank/error pane.
+            // Count crash recovery, including a missing session-end report.
+            // A user detach reconnects to a healthy daemon and must not
+            // exhaust the crash budget.
             if command == .respawnFresh {
                 respawnLedger.recordRespawnAttempt()
             }
@@ -1202,7 +1187,7 @@ final class CommandBridgeEnactor {
             // (which owns the reset for ambiguous respawns — a nil/unknown
             // reason may be a same-daemon reconnect whose progress is live).
             // Clear it BEFORE remount so the new surface's first frame is
-            // clean (INT-609).
+            // clean.
             if reason == .daemonDied {
                 sessionStore.updatePane(
                     sessionID: hostSessionID,
@@ -1377,8 +1362,7 @@ final class CommandBridgeEnactor {
         // A remote latch sets `remoteReconnect`, and the disconnected overlay
         // fires its own "Disconnected from <host>. Reconnect available."
         // announcement — the single voice for that transition. Suppress the
-        // generic "Session error." here so VoiceOver doesn't speak both
-        // (INT-697 fix #10a).
+        // generic "Session error." here so VoiceOver doesn't speak both.
         let latchedRemoteReconnect = sessionStore.session(id: hostSessionID)?
             .layout.pane(id: paneID)?.remoteReconnect != nil
         if !latchedRemoteReconnect {

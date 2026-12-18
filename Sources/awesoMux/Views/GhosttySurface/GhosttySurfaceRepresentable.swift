@@ -18,7 +18,7 @@ struct GhosttySurfaceRepresentable: NSViewRepresentable {
     /// Snapshot of `GhosttyRuntime.surfaceRemountNudgeRevision`. Stored so a
     /// bump changes this struct's value and SwiftUI re-runs `updateNSView`,
     /// letting `mount()` re-adopt a surface view orphaned by split-collapse
-    /// container churn (INT-600). Never read directly — its only job is to
+    /// container churn. Never read directly — its only job is to
     /// differ.
     let remountNudge: UInt64
 
@@ -27,7 +27,7 @@ struct GhosttySurfaceRepresentable: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: GhosttySurfaceContainerView, context: Context) {
-        // The INT-600 collapse churn can hand the OUTGOING split subtree one
+        // The collapse churn can hand the OUTGOING split subtree one
         // more update pass carrying the stale layout — after the closed pane's
         // surface was already discarded. Creating a surface view here would
         // resurrect a zombie cache entry (and eventually a shell) for a dead

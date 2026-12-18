@@ -177,9 +177,8 @@ struct DocumentTabMemory {
 /// when they come back. Renders and scroll anchors deliberately stay with the
 /// view (they are large and cheap to rebuild); a set of keys is neither.
 ///
-/// ponytail: never pruned. A closed tab's id never comes back, so the cost
-/// of a stale entry is a few strings; prune from the tab-close path if a
-/// long session ever makes that matter.
+/// Never pruned. A closed tab's id never comes back, so stale entries
+/// retain a few strings for the process lifetime.
 final class FoldRegistry: @unchecked Sendable {
     static let shared = FoldRegistry()
 

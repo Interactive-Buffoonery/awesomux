@@ -24,10 +24,10 @@ enum GhosttySurfaceFocusReadiness {
 /// focus through its own `requestFocusIfWindowHasNoTarget` path.
 ///
 /// A sidebar control that creates a workspace is still first responder when the
-/// new surface mounts, and SwiftUI only reconciles that away ~0.5s later
-/// (INT-652). The mount-time reclaim refuses anything that isn't vacant — by
+/// new surface mounts, and SwiftUI only reconciles that away ~0.5s later.
+/// The mount-time reclaim refuses anything that isn't vacant — by
 /// design, or it would steal focus mid-typing — so the new workspace comes up
-/// with a dead keyboard until you click into it (#285).
+/// with a dead keyboard until you click into it.
 ///
 /// The surface does not exist yet at creation time. Vacating allows its
 /// mount-time reclaim to work; sidebar creation also hands focus over after
@@ -173,7 +173,7 @@ final class GhosttySurfaceContainerView: NSView {
             // A container-to-container move within the same window fires no
             // AppKit window callbacks, so the surface's pushed backing state
             // (size, scale, occlusion) can be stale after a split collapse or
-            // swap — re-push it here (INT-600).
+            // swap — re-push it here.
             surfaceView.surfaceWasRemounted()
         }
 
@@ -182,7 +182,7 @@ final class GhosttySurfaceContainerView: NSView {
         // fires into a vacant responder (nil, the window, or a peer surface),
         // so re-running it on every mount is idempotent — and a collapse can
         // leave the vacancy on a mount where the old edge gate would have
-        // skipped it (INT-562 recurrence family).
+        // skipped it.
         let needsFocus = isActive
             && surfaceView.window?.firstResponder !== surfaceView
         if Self.terminalDiagnosticsEnabled {
