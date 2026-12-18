@@ -22,13 +22,9 @@ private func sanitizeInheritedTerminalContextFromProcessEnvironment() {
     for key in AgentRuntimeEnvironmentKey.paneScopedKeys {
         unsetenv(key)
     }
-    // Compact-terminal spawn markers describe the parent terminal's surface,
-    // not this instance's fresh panes — same rationale as the pane-scoped keys
-    // above. Without this, launching awesoMux from a compact terminal leaks the
-    // marker into every regular pane's shell.
-    // Deliberately NOT in `inheritedTerminalContextKeys`: that list is also
-    // stripped from the per-surface merge dict, which would delete the
-    // deliberately-injected marker and break the feature.
+    // Compact-terminal spawn markers describe the parent's surface, not fresh panes.
+    // Keep them out of `inheritedTerminalContextKeys`: that list is also stripped
+    // from each surface's merge dict and would erase deliberately injected markers.
     unsetenv(FloatingPanelStoreFactory.spawnEnvironmentKey)
     unsetenv(CompactTerminalKind.spawnEnvironmentKey)
     // When a coding agent launches awesoMux, its tool-call environment describes
@@ -53,27 +49,16 @@ private func sanitizeInheritedTerminalContextFromProcessEnvironment() {
     for key in agentRunKeys {
         unsetenv(key)
     }
-    // Strip the GHOSTTY_*/CMUX_* families too. When awesoMux is launched from
-    // inside another ghostty-based terminal (Ghostty, cmux, or awesoMux
-    // itself), the child process inherits GHOSTTY_RESOURCES_DIR / GHOSTTY_BIN_DIR
-    // / GHOSTTY_SHELL_FEATURES pointing at the PARENT's bundle. In release
-    // builds libghostty's resources-dir detection trusts GHOSTTY_RESOURCES_DIR
-    // first (see vendor/ghostty os/resourcesdir.zig), so it would load the
-    // parent's shell integration and ours would never install — no OSC 133
-    // prompt markers, so `cursorIsAtPrompt` is always false and the quit-confirm
-    // gate fires on every shell. Stripping these forces libghostty to
-    // re-detect our own bundle via selfExePath. Same rationale as the
-    // tmux/zellij markers above: they describe the parent terminal, not the
-    // fresh pane.
-    // ZMX_*/AMX_* describe the PARENT's daemon world when we're launched from
-    // inside a bridge pane: ZMX_DIR points at the parent profile's socket dir
-    // and AMX_STATUS_TOKEN is the parent pane's status-forgery guard. Our own
-    // bridge pins ZMX_DIR/ZMX_DIR_MODE explicitly per attach, so nothing here
-    // relies on the inherited values — but every non-bridge pane shell we spawn
-    // would, letting a "dev" pane's `amx list`/`kill` silently operate on the
-    // production daemon set. AWESOMUX_PROFILE is launcher/helper-script input
-    // (amx-reap.sh); the app resolves its profile from the bundle id and must
-    // not forward a stale inherited value into pane shells.
+    // libghostty trusts inherited GHOSTTY_RESOURCES_DIR before bundle detection
+    // (see vendor/ghostty os/resourcesdir.zig). Parent resources can suppress our
+    // OSC 133 shell integration, leaving `cursorIsAtPrompt` false and causing
+    // quit confirmation on every shell. Remove the parent's terminal context.
+    //
+    // ZMX_*/AMX_* describe the parent's daemon world. Leaking its ZMX_DIR or
+    // AMX_STATUS_TOKEN could let a dev pane operate on production daemons or
+    // inherit another pane's status-forgery guard. Bridge attaches pin their own
+    // ZMX_DIR/ZMX_DIR_MODE. AWESOMUX_PROFILE is launcher input; the app resolves
+    // its profile from the bundle id and must not forward an inherited value.
     for key in ProcessInfo.processInfo.environment.keys
     where key.hasPrefix("GHOSTTY_") || key.hasPrefix("CMUX_")
         || key.hasPrefix("ZMX_") || key.hasPrefix("AMX_")
@@ -82,19 +67,11 @@ private func sanitizeInheritedTerminalContextFromProcessEnvironment() {
         unsetenv(key)
     }
 
-    // Then assert our OWN resources dir authoritatively. libghostty's release
-    // resources-dir lookup is env-var-first, then selfExePath detection; by
-    // setting GHOSTTY_RESOURCES_DIR to our bundle we don't merely strip the
-    // impostor, we pin libghostty to our shell integration regardless of how
-    // we were launched. Guarded by an existence check so a non-bundle launch
-    // (e.g. `swift run`) falls back to detection instead of forcing a bad path.
     if let resourcePath = Bundle.main.resourcePath {
         let ownGhosttyResources = resourcePath + "/ghostty"
-        // Pin only if our bundle actually carries the shell integration. A bare
-        // `ghostty` dir without `shell-integration` would reintroduce the
-        // no-OSC-133 symptom with no fallback; if it's absent (e.g. `swift run`,
-        // unstaged dev binary) leave GHOSTTY_RESOURCES_DIR unset so libghostty's
-        // selfExePath detection takes over.
+        // A bare `ghostty` directory without shell integration would suppress OSC 133
+        // with no fallback. Leave the variable unset for unstaged/non-bundle launches
+        // so libghostty can use selfExePath detection.
         if FileManager.default.fileExists(atPath: ownGhosttyResources + "/shell-integration") {
             setenv("GHOSTTY_RESOURCES_DIR", ownGhosttyResources, 1)
         }
@@ -203,26 +180,19 @@ package struct AwesoMuxApp: App {
     @State private var remoteFileContextEditor = RemoteFileContextEditor.shared
     @State private var remoteAdditionalSSHFeaturesSheetPresenter =
         RemoteAdditionalSSHFeaturesSheetPresenter.shared
-    // True only after a request sheet's content actually appeared. Guards the
-    // shared onDismiss replay: onDismiss semantics for an item that never
-    // mounted are unverified, and a wedge-heal that nils a request must never
-    // count as a dismissal (issue #202).
+    // True only after a request sheet's content appeared. `onDismiss` semantics
+    // for an item that never mounted are unverified, and a wedge heal that nils
+    // a request must never count as a dismissal for the shared offer replay.
     @State private var activeSheetDidPresent = false
     @State private var sheetWedgeReconciliationWorkItem: DispatchWorkItem?
     @State private var recoveryWarning: SessionPersistence.SessionRecoveryWarning?
     @State private var remoteCloseRefreshesInFlight: Set<String> = []
     @State private var didPresentRecoveryWarning = false
-    /// The alerts are worded for launch, which is where the gate used to be
-    /// only reachable from. Turning "Restore workspaces" on now validates the
-    /// snapshot mid-session, with the user's workspaces sitting right there —
-    /// so the launch wording ("opened with fresh workspaces") would read as
-    /// though awesoMux had just wiped them.
-    ///
-    /// One-way for the rest of the process, not per-warning: the launch
-    /// warning is assigned at `init` before any of this can run, and every
-    /// warning raised after the first toggle is itself mid-session, so there is
-    /// nothing to reset it for. A future site that assigns `recoveryWarning`
-    /// directly would inherit the last value — set it explicitly there.
+    /// Turning "Restore workspaces" on validates the snapshot mid-session; use
+    /// wording that does not imply the user's current workspaces were wiped.
+    /// This flag stays set for the process: the launch warning is assigned in
+    /// `init`, and every warning after the first toggle is mid-session. Any new
+    /// site assigning `recoveryWarning` directly must set this flag explicitly.
     @State private var recoveryWarningAppearedMidSession = false
     @State private var isRecoveryReplacementInProgress = false
     @State private var recoveryReplacementSuccessID: UUID?
@@ -254,9 +224,9 @@ package struct AwesoMuxApp: App {
     @State private var sidebarCommandTargetAvailability = SidebarCommandTargetAvailability()
     @State private var quickRunToast: QuickRunToast?
     @State private var isConfigurationReloadInProgress = false
-    /// Carries the workspace order across a run of consecutive Previous/Next
-    /// presses so a sticky release mid-walk can't reorder the list underfoot
-    /// (INT-819). Any selection change from another path invalidates it.
+    /// Carries workspace order across consecutive Previous/Next presses so a
+    /// sticky release mid-walk cannot reorder the list underfoot. Any selection
+    /// change from another path invalidates it.
     @State private var workspaceTraversalRun: WorkspaceNavigationOrder.TraversalRun?
     @State private var documentTabActions = DocumentComposeTabActionHandler()
     @State private var primaryPaneTree = PrimaryPaneTree()
@@ -405,8 +375,7 @@ package struct AwesoMuxApp: App {
             eventRecorder: diagnosticEvents
         )
         _diagnosticsModel = State(initialValue: diagnosticsModel)
-        // ponytail: recorded on first launch only; a config created later
-        // never brings Welcome back.
+        // Recorded on first launch only; a config created later never brings Welcome back.
         let ghosttyEnvironment = GhosttyConfigEnvironment.snapshot()
         _firstRunTourController = State(
             initialValue: FirstRunTourController(
@@ -480,10 +449,8 @@ package struct AwesoMuxApp: App {
         )
 
         Window("awesoMux", id: AwesoMuxSceneID.primary) {
-            // Split into chained `let` sub-expressions: this modifier chain
-            // was already at the type-checker's budget, and the extra
-            // `.onChange` this task adds tips it over ("unable to type-check
-            // this expression in reasonable time").
+            // Chained `let` sub-expressions keep this modifier chain within the Swift
+            // type-checker's budget.
             //
             // Any future animation in this root view should check
             // `@Environment(\.accessibilityReduceMotion)` before animating.
@@ -812,9 +779,8 @@ package struct AwesoMuxApp: App {
             let rootContentAfterAppear =
                 rootContent
             .onAppear {
-                // Give the floating-panel controllers the settings store so
-                // their detached SwiftUI roots carry the appearance bridge
-                // (accent, glow, UI font, text scale). See INT-237/INT-367.
+                    // Detached SwiftUI roots need the settings store for their appearance bridge
+                    // (accent, glow, UI font, text scale).
                 commandPaletteController.appSettingsStore = appSettingsStore
                 keyboardCheatsheetController.appSettingsStore = appSettingsStore
                 aboutPanelController.appSettingsStore = appSettingsStore
@@ -992,12 +958,8 @@ package struct AwesoMuxApp: App {
                 ghosttyRuntime.applyTerminalSettings()
             }
             .onChange(of: appSettingsStore.appearance.value.accent, initial: true) { _, newAccent in
-                // Single writer for the non-view-facing accent
-                // mailbox. AppearanceBridge previously fired its own
-                // .task here, which produced N writers when the
-                // modifier was installed in multiple windows. Hoisting
-                // the write to the primary scene root guarantees exactly
-                // one update per accent change.
+                    // Write the accent mailbox at the primary scene root so multiple windows
+                    // installing AppearanceBridge cannot create competing writers.
                 AwAccentRuntime.current = AwAccent(configAccent: newAccent)
                     appDelegate.menuBarAccentDidChange()
             }
@@ -1006,10 +968,9 @@ package struct AwesoMuxApp: App {
                 ghosttyRuntime: ghosttyRuntime,
                 preferencesCache: terminalAppearancePreferencesCache
             )
-            // Sheet-wedge recovery triggers (issue #202): scenePhase is too
-            // coarse on macOS and sleep/wake can fire neither activation
-            // notification (see SidebarSplitController's trigger set), so key
-            // on all three. Cheap no-ops when nothing is pending.
+                // scenePhase is too coarse on macOS, and sleep/wake can fire neither
+                // activation notification (see SidebarSplitController's trigger set), so
+                // sheet-wedge recovery listens to all three. No-ops when nothing is pending.
             .onReceive(
                 NotificationCenter.default.publisher(
                     for: NSApplication.didBecomeActiveNotification
@@ -1237,15 +1198,9 @@ package struct AwesoMuxApp: App {
                 .disabled(isAnySheetPresented)
 
                 Button(commandPaletteMenuTitle) {
-                    // A real `.keyboardShortcut` auto-repeats its action while
-                    // held, unlike the deleted NSEvent interceptor which
-                    // explicitly swallowed repeats. Scoped to THIS closure
-                    // (not `toggleCommandPalette()` itself) so the sidebar's
-                    // magnifying-glass button and the palette's own
-                    // "Command Palette" list entry — both call
-                    // `toggleCommandPalette()` too — are never gated on
-                    // ambient `NSApp.currentEvent`, which reflects whatever
-                    // the app last dispatched, not what triggered THEIR call.
+                    // A `.keyboardShortcut` auto-repeats while held. Gate repeats only here:
+                    // sidebar and palette callers must not depend on ambient `NSApp.currentEvent`,
+                    // which reflects the last dispatched event rather than their invocation.
                     guard !(NSApp.currentEvent?.type == .keyDown && NSApp.currentEvent?.isARepeat == true) else {
                         ShortcutDiagnostics.log("stage=commandPaletteMenuAction repeat=true action=ignore")
                         return
@@ -1289,12 +1244,8 @@ package struct AwesoMuxApp: App {
                 }
                 .disabled(isAnySheetPresented)
 
-                // Also disabled with no groups: `SSHWorkspaceGroupTargeting`
-                // ends in `?? groups.first`, so an empty tree resolves to nil
-                // and the command silently does nothing. Closing the last
-                // group is now a deliberate destination rather than a
-                // transient launch state, so that no-op is reachable and
-                // sitting in.
+                // An empty group tree gives `SSHWorkspaceGroupTargeting` no destination,
+                // so the command would silently do nothing.
                 Button("Connect via SSH…") { requestConnectViaSSH() }
                     .disabled(isAnySheetPresented || sessionStore.groups.isEmpty)
 
@@ -1379,9 +1330,8 @@ package struct AwesoMuxApp: App {
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.reopenClosedWorkspace))
                 .disabled(!sessionStore.canReopenClosedWorkspace)
 
-                // Non-most-recent reopen (INT-282). SwiftUI twin of the Dock
-                // "Recent Workspaces" submenu; identity by sessionID (at most
-                // one reopen entry per sessionID — drain before restore).
+                // The Dock "Recent Workspaces" twin identifies entries by sessionID:
+                // at most one reopen entry per sessionID, drained before restore.
                 let recentWorkspaces = sessionStore.recentWorkspaces(
                     limit: SessionStore.maxRecentlyClosed
                 )
@@ -1396,8 +1346,7 @@ package struct AwesoMuxApp: App {
 
                 Divider()
 
-                // Separated from the reversible actions above: Clear is the
-                // one permanent, unrecoverable close (INT-282).
+                // Separate Clear from reversible actions: it is permanent and unrecoverable.
                 Button("Clear Workspace") {
                     clearSelectedSession()
                 }
@@ -1479,14 +1428,6 @@ package struct AwesoMuxApp: App {
                 #if DEBUG
                     Divider()
 
-                    // Debug-only test affordance. The notification policy +
-                    // tracker chain (PR #29 / INT-183) and any future producer
-                    // (INT-182) both depend on something flipping a session into
-                    // .needsAttention. Until INT-182 lands, the only natural
-                    // path is libghostty's bell handler — which Claude Code
-                    // doesn't trigger for prompts. This button gives manual
-                    // testers a way to exercise the notification chain end-to-end
-                    // without waiting for the real producer.
                     Button("Debug: Fire Needs Attention on Active Workspace") {
                         if let id = sessionStore.selectedSessionID {
                             sessionStore.markSessionNeedsAttention(id: id, unreadNotificationDelta: 1)
@@ -1561,8 +1502,6 @@ package struct AwesoMuxApp: App {
                 }
                 .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
 
-                // Binds ⌘⌥R, which the palette already advertises — without this
-                // menu item the shortcut was shown but not wired (Codex).
                 Button("Rename Pane…") {
                     requestRenameActivePane()
                 }
@@ -1593,11 +1532,8 @@ package struct AwesoMuxApp: App {
                 }
                 .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
 
-                // Gated exactly like its neighbours and no further. Whether the
-                // pane's agent HAS a readable transcript is a question with six
-                // different answers, each of which the user can act on — so the
-                // command stays live and explains, rather than greying out and
-                // leaving them to guess which of the six applies.
+                // Keep the command enabled when the transcript is unavailable: the user can
+                // act on the reason reported instead of guessing why it is disabled.
                 Button(
                     String(
                         localized: "Open Agent Transcript",
@@ -1609,11 +1545,8 @@ package struct AwesoMuxApp: App {
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.openAgentTranscript))
                 .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
 
-                // Gated exactly like its neighbours and no further, for the
-                // same reason: whether this pane HAS a branch diff to show has
-                // several answers, most of which the user can act on, so the
-                // command stays live and explains. No shortcut — the
-                // Reconnect Remote Pane precedent.
+                // Keep the command enabled when no branch diff is available so it can
+                // explain the reason. Several causes are actionable by the user.
                 Button(
                     String(
                         localized: "Show Branch Changes",
@@ -1668,24 +1601,16 @@ package struct AwesoMuxApp: App {
                     Array(shortcuts(KeyboardShortcutCatalog.focusPaneBindings).enumerated()),
                     id: \.element.id
                 ) { offset, binding in
-                    // The bindings are built from a `1...n` range in order, so the
-                    // 0-based enumeration offset maps to pane index N = offset + 1.
-                    // Compute it once rather than scatter `offset + 1`.
                     let paneIndex = offset + 1
                     Button(binding.action) {
                         paneFocusCommandHandler.focusPane(at: paneIndex)
                     }
                     .keyboardShortcut(binding)
-                    // Gate on the real pane count, not just "has multiple":
-                    // an enabled "Focus Pane 5" in a 3-pane session would
-                    // silently no-op and erode trust in the shortcut family.
                     .disabled(paneIndex > selectedSessionPaneCount)
                 }
 
-                // The keyboard counterpart of the transcript tab's Resume
-                // button, which refuses first responder (INT-562) and is
-                // therefore unreachable with Full Keyboard Access — same class
-                // of fix as Close Document Tab above (review finding).
+                // The transcript tab's Resume button refuses first responder, so this
+                // command provides access with Full Keyboard Access.
                 Button(
                     String(
                         localized: "Resume Agent Session",
@@ -1752,11 +1677,9 @@ package struct AwesoMuxApp: App {
 
                 Divider()
 
-                // Keyboard access to the document tab strip (INT-748 PR2): the
-                // strip's close buttons refuse first responder, so without
-                // these commands keyboard users couldn't switch tabs at all.
-                // Selection routes through selectDocumentTab, so the "Now
-                // showing" VoiceOver announcement fires like any other path.
+                // The tab strip's close buttons refuse first responder, so these commands
+                // provide keyboard access. `selectDocumentTab` posts the same "Now showing"
+                // VoiceOver announcement as other selection paths.
                 Button("Previous Document Tab") {
                     selectAdjacentDocumentTab(offset: -1)
                 }
@@ -1790,9 +1713,8 @@ package struct AwesoMuxApp: App {
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.showKeyboardCheatsheet))
                 .disabled(isAnySheetPresented)
 
-                // Same URL and picker as the sidebar footer's feedback menu
-                // (SidebarStatusFooter) — the Help menu just makes it
-                // keyboard-reachable and discoverable outside the sidebar (INT-324).
+                // Use the sidebar footer's feedback URL and picker so Help provides the
+                // same flow through the keyboard and outside the sidebar.
                 Button("Report a Bug or Suggest a Feature…") {
                     NSWorkspace.shared.open(SidebarStatusFooter.feedbackURL)
                 }
@@ -1806,10 +1728,10 @@ package struct AwesoMuxApp: App {
             .environment(localAPIAccessStore)
             .environment(ghosttyRuntime)
                 .environment(settingsSectionRequest)
-                // Keys pane manages custom command shortcuts (INT-755).
+                // Keys pane manages custom command shortcuts.
                 .environment(customCommandStore)
             .environment(agentSetupStore)
-                // Notifications pane reads/writes per-workspace mute (INT-598).
+                // Notifications pane reads/writes per-workspace mute.
                 .environment(sessionStore)
                 .environment(diagnosticsModel)
                 .appearanceBridge(appSettingsStore)
@@ -1930,12 +1852,10 @@ package struct AwesoMuxApp: App {
         clearWorkspace(session)
     }
 
-    /// Permanent close (INT-282): mirrors `closeWorkspace(_:)` but skips the
-    /// recently-closed capture and kills the pane daemons — main layout AND
-    /// the workspace's floating slot, whose separate store `evictFloatingSlot`
-    /// never kills — so there is no recovery path. Always confirms — soft
-    /// close is undoable via ⌘⇧T, clear is not, and its chord is one modifier
-    /// away from soft close.
+    /// Permanent close skips recently-closed capture and kills pane daemons in
+    /// both the main layout and the floating slot. `evictFloatingSlot` alone does
+    /// not kill its daemons. Always confirm: clear is unrecoverable and its chord
+    /// is one modifier away from soft close.
     @MainActor
     private func clearWorkspace(_ session: TerminalSession) {
         guard let live = sessionStore.session(id: session.id) else { return }
@@ -2007,15 +1927,12 @@ package struct AwesoMuxApp: App {
         }
     }
 
-    /// Always shown, unlike `confirmCloseIfNeeded` — clearing is
-    /// unrecoverable, so it is not gated on `confirmCloseWithRunningAgent`
-    /// (that setting governs interruption warnings, not deletion). Adds the
-    /// INT-214 activity line when the session is quit-risky. Same button
-    /// order and keyboard behaviour as the close confirm (see its doc).
+    /// Always confirm: clearing is unrecoverable, while
+    /// `confirmCloseWithRunningAgent` governs interruption warnings, not deletion.
+    /// Include activity when quit-risky, with the close confirm's button ordering.
     ///
-    /// `isCloseConfirmAlertPresented` is deliberately SHARED across close /
-    /// clear / group-close confirms — a per-action flag would let a rapid
-    /// double-invoke stack two modal alerts.
+    /// Share `isCloseConfirmAlertPresented` across close, clear and group-close
+    /// confirms so rapid invocations cannot stack modal alerts.
     @MainActor
     private func confirmClearWorkspace(
         _ session: TerminalSession,
@@ -2064,13 +1981,9 @@ package struct AwesoMuxApp: App {
         ) ? .proceed : .userCancelled
     }
 
-    /// Closes every workspace in a group and removes the group (INT-206).
-    ///
-    /// Mirrors `closeWorkspace(_:)`: re-fetch the group by ID so a stale
-    /// context-menu capture can't act on outdated membership, refresh
-    /// prompt-marker quit state, then gate on one aggregate confirm before
-    /// tearing down runtime surfaces and mutating the store. Empty groups
-    /// confirm only when removal loses an SSH creation default.
+    /// Re-fetch group membership, refresh prompt-marker quit state, and use one
+    /// aggregate confirm before tearing down surfaces and removing the group.
+    /// Empty groups confirm only when removal loses an SSH creation default.
     @MainActor
     private func closeWorkspaceGroup(_ group: SessionGroup) {
         let key = "group:\(group.id.uuidString)"
@@ -2343,40 +2256,19 @@ package struct AwesoMuxApp: App {
         case suppressed
     }
 
-    /// Returns `true` when the close should proceed. Snapshots quit-risk
-    /// state at modal-open time intentionally — if the agent finishes
-    /// during the (potentially long) modal display, we still close.
-    /// Predictable UX beats "you confirmed close but we silently bailed
-    /// because the agent happened to finish a moment later."
+    /// Snapshot risk when opening the alert. A confirmed close still proceeds
+    /// if the agent finishes while the alert is open.
     ///
-    /// Uses `isCloseRisk(at:)` — this flow destroys the session
-    /// (soft-close orphans a bridged daemon, unlike quit), so bridged panes
-    /// are not safe here. The `⌘Q` quit path keeps `isQuitRisk`. The per-pane check
-    /// otherwise combines the pane's `agentExecutionState` (active states
-    /// are risky), its prompt-marker quit state
-    /// (`needsTerminalQuitConfirmation`), and 60-second staleness aging from
-    /// INT-217. Doing the same here means ⌘W on a busy `vim` pane prompts even
-    /// when the agent is `.idle`.
+    /// Closing also destroys a bridged daemon session that would survive quit.
+    /// Use `isCloseRisk(at:)` so foreground work such as Vim can trigger the
+    /// warning even when the agent is idle.
     ///
-    /// Button order is **Cancel added first** so NSAlert's natural
-    /// "first-button-is-default" behavior wires Return → Cancel without
-    /// any post-hoc `keyEquivalent` surgery. Esc → Cancel comes from
-    /// NSAlert's localized-"Cancel" title fallback (the button literally
-    /// titled with the locale's "Cancel" string is treated as the cancel
-    /// key target). This matches the macOS destructive-action convention
-    /// (Empty Trash, Move to Trash): Cancel is the safe default; the
-    /// destructive verb is on the right but not the default.
+    /// Keep Cancel as the default through `NSAlert.confirmDestructive`.
+    /// Its accept monitor handles both ⌘Return and ⌘keypad Enter.
     ///
-    /// The workspace title is bidi-isolated (`U+2068` … `U+2069`) for
-    /// the dialog text — an RTL or control-character title can't reorder
-    /// the surrounding LTR template — and trimmed to 60 chars so a
-    /// paste-bombed title can't blow out the dialog layout. The bidi
-    /// isolates are dialog-only; the VoiceOver announcement uses
-    /// `compactTitle` (newline-strip + truncate, no isolate codepoints
-    /// since they don't help speech and may add spoken artifacts).
-    /// - Parameter alsoGateOnPaneActionConfirm: When true, also treat
-    ///   `confirmDestructivePaneActionWithRunningAgent` as a gate — the
-    ///   ⌘W → single-pane route (see `closeWorkspace(_:alsoGateOnPaneActionConfirm:)`).
+    /// - Parameter alsoGateOnPaneActionConfirm: Also honor
+    ///   `confirmDestructivePaneActionWithRunningAgent` for the ⌘W single-pane
+    ///   route; see `closeWorkspace(_:alsoGateOnPaneActionConfirm:)`.
     @MainActor
     private func confirmCloseIfNeeded(
         _ session: TerminalSession,
@@ -2561,10 +2453,8 @@ package struct AwesoMuxApp: App {
         return (singlePane, riskReason, riskyPaneCount)
     }
 
-    /// Issue #190 mechanism 3: the confirmation chain used to discard WHY a
-    /// pane is close-risky, so a false "activity" warning was unattributable
-    /// in the field. Logs every risky pane's reason plus the raw quit-risk
-    /// inputs at the moment a close-risk dialog fires.
+    /// Log each risky pane's reason and raw quit-risk inputs when a dialog fires,
+    /// so an incorrect activity warning can be diagnosed in the field.
     private static let closeRiskLogger = Logger(
         subsystem: "com.interactivebuffoonery.awesomux",
         category: "CloseRiskConfirm"
@@ -2586,20 +2476,17 @@ package struct AwesoMuxApp: App {
             )
         }
         if floatingPanelAtRisk {
-            // The floating-slot store isn't enumerable from here; without this
-            // line a floating-panel-only risk would fire the dialog and log
-            // nothing — the exact unattributability #190 mechanism 3 fixes.
+            // The floating-slot store isn't enumerable here; record its risk separately
+            // or a floating-panel-only dialog would log no cause.
             Self.closeRiskLogger.info(
                 "close-risk confirm (\(trigger, privacy: .public)): session \(session.id.uuidString, privacy: .public) risky floating-panel session (panes not enumerated)"
             )
         }
     }
 
-    /// The flip side of `logCloseRiskConfirmation`: a bridged pane that closes
-    /// WITHOUT a dialog destroys its daemon session on a single probe sample,
-    /// so a misclassification would otherwise leave no forensic trail at all
-    /// (issue #190 security-review follow-through). Non-bridged panes stay
-    /// unlogged — their silent close was always the norm.
+    /// A bridged pane closed without a dialog destroys its daemon session on a
+    /// single probe sample. Log the decision so a misclassification leaves a
+    /// forensic trail.
     private func logSilentBridgedCloseIfNeeded(in session: TerminalSession, at now: Date) {
         guard let pane = session.activePane else { return }
         switch pane.foregroundProcessLiveness {
@@ -2723,11 +2610,9 @@ package struct AwesoMuxApp: App {
         }
     }
 
-    /// Targeted reopen for the "Recently Closed" submenu and its palette twin
-    /// (INT-282). Same semantics as `dockReopenRecentWorkspace(_:)`: the entry
-    /// may have been reopened or aged out since the list was built — `reopen`
-    /// returns nil then, so beep instead of surfacing the window. VoiceOver
-    /// announcement mirrors `reopenMostRecentlyClosedWorkspace`.
+    /// A recently-closed entry may have reopened or aged out since the submenu
+    /// or palette was built. If `reopen` returns nil, beep instead of surfacing
+    /// the window. VoiceOver feedback mirrors `reopenMostRecentlyClosedWorkspace`.
     private func reopenRecentWorkspace(_ entry: RecentlyClosedWorkspace) {
         let restoredID = sessionStore.reopen(entry)
         guard restoredID != nil else {
@@ -2833,13 +2718,11 @@ package struct AwesoMuxApp: App {
         return IDEOpenTarget.isEligible(session: session)
     }
 
-    /// Cycles the selected session's document viewer to the tab `offset`
-    /// positions away, wrapping at both ends (INT-748 PR2). No-ops while a
-    /// comment draft is open: switching remounts the document view and would
-    /// silently destroy typed text — the same protection `DocumentComposeGuard`
-    /// gives agent-driven opens, which keyboard selection would otherwise
-    /// bypass (review finding). A mouse selection involves a click that has
-    /// already dismissed the transient popover, so it needs no guard.
+    /// Cycle the selected document tab by `offset`, wrapping at both ends.
+    /// Do not switch while a comment draft is open: remounting the document view
+    /// would destroy typed text, bypassing `DocumentComposeGuard`'s protection
+    /// for agent-driven opens. Mouse selection already dismisses the transient
+    /// popover before switching and needs no guard.
     private func selectAdjacentDocumentTab(offset: Int) {
         guard let session = sessionStore.selectedSession,
             let targetTabID = session.layout.firstDocumentGroup?.adjacentTabID(offset: offset)
@@ -2849,11 +2732,9 @@ package struct AwesoMuxApp: App {
         documentTabActions.selectTab(targetTabID, in: session.id, store: sessionStore)
     }
 
-    /// Closes the selected document tab — the keyboard counterpart of the tab
-    /// pill's close X, which refuses first responder (INT-562) and is
-    /// therefore unreachable with Full Keyboard Access (review finding).
-    /// Same compose-draft guard as tab cycling: closing the selected tab
-    /// destroys an open draft.
+    /// The tab pill's close X refuses first responder, so this command provides
+    /// Full Keyboard Access. Apply the tab-cycling compose guard: closing the
+    /// selected tab would destroy an open draft.
     private func closeSelectedDocumentTab() {
         documentTabActions.perform {
             guard let session = sessionStore.selectedSession,
@@ -3111,10 +2992,9 @@ package struct AwesoMuxApp: App {
         }
     }
 
-    // ⌘1-9 jump and Previous/Next resolve from the sidebar's lifted-first visual
-    // order (INT-737) so a ⌘-digit lands on the tile showing that badge. Stays
-    // filter-blind — as this action side always was — since the sidebar's
-    // filtered badge snapshot is view-local and out of scope to thread here.
+    // Resolve jumps and Previous/Next from the sidebar's lifted-first visual
+    // order so digit shortcuts land on the tile showing that badge. Navigation
+    // stays filter-blind; the sidebar's filtered badge snapshot is view-local.
     private func workspaceNavigationOrder() -> [TerminalSession.ID] {
         WorkspaceNavigationOrder.liftedFirstSessionIDs(
             in: sessionStore.groups,
@@ -3247,14 +3127,10 @@ package struct AwesoMuxApp: App {
             return
         }
 
-        // No floating surface owns key. If a sheet is presented, Cmd-W is a
-        // sheet-class action — swallow it rather than fall through to pane
-        // destruction in a workspace behind the sheet the user can't see
-        // (INT-269). Every other workspace command is already
-        // `.disabled(isAnySheetPresented)`; Cmd-W routes through here instead
-        // of a menu item, so it needs the guard explicitly. This runs BEFORE
-        // the auxiliary-window routing below: a presented sheet is its own key
-        // NSWindow, and swallowing here keeps Cmd-W from force-closing it.
+        // Without a key floating surface, swallow Cmd-W while a sheet is presented
+        // rather than destroy a workspace pane behind it. Other workspace commands
+        // use `.disabled(isAnySheetPresented)`; this routed command needs its own
+        // guard before auxiliary-window routing, since the sheet is its own NSWindow.
         guard !isAnySheetPresented else { return }
 
         // Cmd-W is a global menu command — it fires regardless of which window
@@ -3503,24 +3379,10 @@ package struct AwesoMuxApp: App {
         )
     }
 
-    /// Explicit "Restart Shell" command (command palette): recycles the
-    /// active pane's shell in place. This is the ADR-0002 amendment's named
-    /// replacement for the old single-pane ⌘W silent recycle — that trigger
-    /// now closes the workspace instead (see `closeActivePane` above), so
-    /// restarting a shell in place is only reachable as a deliberate,
-    /// separately-confirmed command. Session-scoped, not pane-count-gated:
-    /// `recycleAndAnnounce` replaces whichever pane is active, so this works
-    /// the same for a single-pane or multi-pane session.
-    ///
-    /// ponytail: always confirms — no
-    /// `DestructivePaneActionConfirmationPolicy` risk pre-check, unlike the
-    /// routed ⌘W close-pane action. This is a deliberately-invoked command
-    /// rather than a routed keystroke, so the unconditional prompt mirrors
-    /// `clearWorkspace`'s "always confirm" precedent. Wire it through the
-    /// policy's risk gate instead if the always-on prompt proves too naggy.
-    /// The dialog COPY still branches on risk (see
-    /// `confirmDestructivePaneActionIfNeeded`) — only the decision to show a
-    /// prompt at all is unconditional.
+    /// Restart the active shell in place, for single- or multi-pane sessions.
+    /// Always confirm this deliberate destructive command, like `clearWorkspace`,
+    /// rather than applying the routed ⌘W risk gate. The dialog copy still branches
+    /// on risk; only the decision to show the prompt is unconditional.
     private func restartActiveShell() {
         guard let actionSession = selectedWorkspaceActionSession() else { return }
         ghosttyRuntime.refreshTerminalQuitConfirmationRisks(in: sessionStore)
@@ -3803,12 +3665,10 @@ package struct AwesoMuxApp: App {
 
     /// Converts the pane in place and discards its old surface so the managed
     /// replacement can attach. Returns false when the pane or its workspace is
-    /// gone, or when local-amx persistence would need a command bridge that is
-    /// switched off.
+    /// gone, or local-amx persistence requires the command bridge but it is off.
     ///
-    /// No `sessionName` default: both callers pass it, and the default was what
-    /// made dropping the argument compile — which is exactly the owner
-    /// inversion this signature exists to prevent. Let the compiler enforce it.
+    /// Require an explicit `sessionName` to prevent silently choosing the wrong
+    /// session owner when a caller omits the argument.
     private func reconnectPaneAsManagedSSH(
         sessionID: TerminalSession.ID,
         paneID: TerminalPane.ID,
@@ -3908,12 +3768,10 @@ package struct AwesoMuxApp: App {
         quickSettingsRequest = QuickSettingsRequest()
     }
 
-    // MARK: - Sheet wedge recovery (issue #202)
+    // MARK: - Sheet wedge recovery
 
-    /// Replaces the old `.onChange(of: isAnySheetPresented)` offer replay.
-    /// `onDismiss` fires per dismissed sheet, and the presented-mark keeps a
-    /// wedge heal (or an item that never mounted) from replaying the queued
-    /// managed-SSH offer during a dismissal that never visually happened.
+    /// The presented-mark prevents a wedge heal or an item that never mounted
+    /// from replaying a queued managed-SSH offer as though a sheet had closed.
     private func handleRequestSheetDismiss() {
         // Every genuine sheet close is also a reconciliation trigger: a wedge
         // that coexisted with a live sheet would otherwise persist until the
@@ -4032,10 +3890,9 @@ package struct AwesoMuxApp: App {
         _ keys: Set<String>,
         scrollbackPaneIDs: Set<TerminalPane.ID>
     ) {
-        // ponytail: healing sshWorkspaceConnect discards an already-consumed
-        // managed-SSH offer (the setter consumed it from the store before the
-        // sheet failed to mount); acceptable and logged — re-parking the offer
-        // needs store support that doesn't exist yet.
+        // Healing sshWorkspaceConnect discards an already-consumed managed-SSH offer:
+        // the setter consumed it before the sheet failed to mount. This loss is logged;
+        // re-parking the offer needs store support that does not exist yet.
         typealias Key = SheetWedgeRecoveryPolicy.RequestKey
         if keys.contains(Key.workspaceEdit) { workspaceEditRequest = nil }
         if keys.contains(Key.paneEdit) { paneEditRequest = nil }
@@ -4202,9 +4059,6 @@ package struct AwesoMuxApp: App {
         )
     }
 
-    // menu/palette entry points only ever show the panel, never dismiss it —
-    // there's no keyboard-shortcut toggle affordance for this yet, so there's
-    // nothing left that should call a dismiss-on-second-invocation `toggle`.
     private func showWorktreeManager() {
         guard !isAnySheetPresented, let worktreeManagerModel else { return }
         worktreeManagerController.show(
@@ -4773,14 +4627,10 @@ package struct AwesoMuxApp: App {
             BranchChangesOpener.failureDescription(for: failure))
     }
 
-    /// Stages the selected transcript's resume command into its terminal.
-    ///
-    /// The keyboard route to `DocumentPaneSendBar`'s Resume button, which
-    /// refuses first responder (INT-562) and so cannot be reached with Full
-    /// Keyboard Access or switch control. Both routes run the same ladder in
-    /// `AgentTranscriptResumeStaging`, including its in-flight guard, so
-    /// pressing the chord while the button is already probing cannot stage the
-    /// payload twice.
+    /// The send bar's Resume button refuses first responder, so this command
+    /// provides Full Keyboard Access and switch control. Both routes use
+    /// `AgentTranscriptResumeStaging`'s in-flight guard so concurrent invocations
+    /// cannot stage the payload twice.
     private func resumeSelectedTranscriptSession() {
         guard let session = sessionStore.selectedSession,
             let tab = selectedSessionTranscriptTab,
@@ -4853,9 +4703,8 @@ package struct AwesoMuxApp: App {
             AgentTranscriptOpener.unavailableDescription(for: failure))
     }
 
-    /// Keyboard/VoiceOver route to the disconnected pane's reconnect button
-    /// (INT-697 fix #3b). The enactor's own `beginManualReconnect` guard no-ops
-    /// unless the active pane is actually showing the disconnected overlay.
+    /// Keyboard/VoiceOver access to reconnect. `beginManualReconnect` no-ops
+    /// unless the active pane is showing the disconnected overlay.
     private func reconnectActiveRemotePane() {
         guard let session = sessionStore.selectedSession else {
             return
@@ -4863,8 +4712,8 @@ package struct AwesoMuxApp: App {
         _ = ghosttyRuntime.reconnectRemotePane(in: session.activePaneID)
     }
 
-    /// Runs the consent-gated terminfo setup (#760) in a new local tab; the
-    /// helper itself asks before connecting.
+    /// The terminfo helper runs in a new local tab and asks for consent before
+    /// connecting to the remote host.
     private func setUpRemoteTerminalForActivePane() {
         guard let remote = sessionStore.selectedSession?.activePane?.executionPlan.remoteTarget,
             let command = AmxBackend.terminalSetupCommand(for: remote)
@@ -5078,11 +4927,9 @@ package struct AwesoMuxApp: App {
                 runAgentSetup(id: setupID)
                 return true
             }
-            // A recently-closed entry drained between palette-open and Enter
-            // (reopened from another surface, or TTL-expired) is absent from
-            // the rebuilt list. The palette has already dismissed by now, so
-            // without this the miss is totally silent — match the menu/Dock
-            // paths' stale-entry beep (INT-282).
+            // An entry reopened elsewhere or TTL-expired is absent from the rebuilt
+            // palette list. The palette has already dismissed, so match menu/Dock
+            // stale-entry feedback rather than silently ignoring the command.
             if commandID.hasPrefix(PaletteCommandRegistry.reopenRecentIDPrefix) {
                 signalReopenEntryUnavailable()
                 return true
@@ -5210,8 +5057,8 @@ package struct AwesoMuxApp: App {
     }
 
     private func runQuickRunInNewTab(_ quickRun: PaletteQuickRunResult) {
-        // QuickRun keeps its historical shape: tab titled with the command
-        // text itself, unpinned so Ghostty's live title sync takes over.
+        // Leave QuickRun's command-text title unpinned so Ghostty's live title
+        // sync can take over.
         runCommandInNewTab(
             command: quickRun.command,
             tabTitle: quickRun.command,
@@ -5765,18 +5612,14 @@ package struct AwesoMuxApp: App {
         IDEOpener.openInIDE(session: session, settings: appSettingsStore)
     }
 
-    // MARK: - Layout presets (INT-757)
+    // MARK: - Layout presets
 
-    /// The directory the preset root is resolved FROM: the active pane's
-    /// live-validated cwd — what the path bar shows — falling back to the
-    /// session's declared cwd. A session created with a default cwd ("~") can
-    /// silently anchor somewhere the user never looks; save/apply/list must all
-    /// resolve from the location the user can SEE, and all from the same one.
+    /// Resolve save/apply/list from the active pane's live-validated cwd, as
+    /// shown in the path bar, falling back to the session's declared cwd.
+    /// A default-cwd session must not anchor presets somewhere the user cannot see.
     ///
-    /// The active pane is excluded entirely when it carries a remote execution
-    /// plan: a remote pane's `workingDirectory` is a path reported by the far
-    /// side and may coincidentally exist locally, which would silently anchor
-    /// presets in an unrelated local repository (INT-757 review).
+    /// Exclude remote execution plans: a remote workingDirectory may coincidentally
+    /// exist locally and anchor presets in an unrelated local repository.
     private func layoutPresetAnchorDirectory(for session: TerminalSession) -> String {
         let activeLocalDirectory: String? = session.activePane.flatMap { pane in
             guard pane.executionPlan.remoteTarget == nil else { return nil }
@@ -5975,9 +5818,9 @@ package struct AwesoMuxApp: App {
         }
     }
 
-    /// File → Open Markdown / ⌘O / palette. Local sessions keep `NSOpenPanel`;
-    /// SSH panes and remote snapshot tabs get a typed-path sheet instead — never
-    /// the Mac disk browser, and never View Files directory listing (VF-0).
+    /// File → Open Markdown / ⌘O / palette. Local sessions use `NSOpenPanel`;
+    /// SSH panes and remote snapshot tabs use a typed-path sheet, never the Mac
+    /// disk browser or View Files directory listing.
     private func setRemoteFileContext() {
         guard !isAnySheetPresented, let session = sessionStore.selectedSession,
             let pane = session.activePane
@@ -6229,13 +6072,6 @@ package struct AwesoMuxApp: App {
         var body: some Commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Workspace") {
-                    // Honor `workspaces.default_group` for cold-start
-                    // / menu-driven creation — previously this used
-                    // `addSession()`'s hard-coded "awesoMux" default,
-                    // so the configured default group was silently
-                    // ignored unless the user happened to have an
-                    // existing session selected (which routes through
-                    // its owner group).
                     sessionStore.addSession(
                         groupName: appSettingsStore.workspaces.value.defaultGroup
                     )
@@ -6303,8 +6139,8 @@ package struct AwesoMuxApp: App {
         guard let paneEditRequest else {
             return
         }
-        // If the pane (or its session) exited/closed while the sheet was open,
-        // Save/Reset would silently target a dead id — dismiss instead (Codex).
+        // Dismiss if the pane or session closed while the sheet was open, or
+        // Save/Reset would silently target a dead id.
         let targetExists =
             sessionStore.session(id: paneEditRequest.sessionID)?
             .layout.pane(id: paneEditRequest.paneID) != nil
@@ -6530,9 +6366,8 @@ extension AwesoMuxApp {
         }
     }
 
-    /// Installed once, on the store the Scene owns: a display-only title write
-    /// is deliberately invisible to `.onChange(of: sessionStore.groups)`
-    /// (issue #311), so it schedules its own save here instead.
+    /// Display-only title writes do not trigger `.onChange(of: sessionStore.groups)`.
+    /// Install this once on the Scene-owned store to schedule their saves.
     private func installDisplayOnlyTitleSaveHandler() {
         sessionStore.onDisplayOnlyTitleWrite = {
             [weak sessionStore, appSettingsStore, failure = $sessionSaveFailure] in
