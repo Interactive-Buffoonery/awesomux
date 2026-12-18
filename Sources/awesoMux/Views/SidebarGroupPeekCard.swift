@@ -83,8 +83,6 @@ struct SidebarGroupPeekCard: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.aw.surface.elevated)
                 .overlay {
-                    // Tint wash: reads as "this card is about a group" at a
-                    // glance without fighting the row content's own colors.
                     RoundedRectangle(cornerRadius: 8)
                         .fill(tint.hue.opacity(Self.tintWashOpacity))
                 }
@@ -103,8 +101,8 @@ struct SidebarGroupPeekCard: View {
         }
         .onHover { onHoverChanged($0) }
         // Transient floating overlay; VoiceOver reaches the same jump
-        // targets via the group header's own accessibility actions
-        // (Task 5), so the card stays out of the a11y tree — same
+        // targets via the group header's own accessibility actions,
+        // so the card stays out of the a11y tree — same
         // reasoning as SidebarSessionPeekCard.
         .accessibilityHidden(true)
     }

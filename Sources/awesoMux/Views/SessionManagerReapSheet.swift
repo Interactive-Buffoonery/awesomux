@@ -6,10 +6,6 @@ import SwiftUI
 /// Full reap-confirm sheet for a *non-orphan* daemon (owned or detached). Names
 /// the shell and scrollback that will be lost, even if an open pane reconnects. Orphans use
 /// the cheaper inline confirm in `SessionManagerPanel`.
-///
-/// The "clear reopen entry / permanent close" checkbox from the mockup is
-/// deliberately omitted here — that's tracked separately (INT-282) and out of
-/// scope for this surface.
 @MainActor
 struct SessionManagerReapSheet: View {
     let row: DaemonRow
@@ -31,7 +27,6 @@ struct SessionManagerReapSheet: View {
                     .foregroundStyle(Color.aw.text)
             }
 
-            // The daemon, restated with its lifecycle, activity, identity, owner.
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     StateTag(lifecycle: row.lifecycle)

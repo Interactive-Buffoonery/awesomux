@@ -38,14 +38,10 @@ struct NewWorkspaceMenuButton: View, Equatable {
     }
 
     var body: some View {
-        // The rail shares its resting fill and hit target with the search button.
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(restFill)
             AppDropdown(items: menuItems, menuTitle: forAgents ? String(localized: "New Agent menu") : Self.workspaceMenuLabel) {
-                // Matches the rail's search button glyph exactly (same font
-                // size and weight) so the two rail controls read as one
-                // family.
                 Image(systemName: "plus")
                     .font(.system(size: 13, weight: .semibold))
                     .frame(width: size, height: size)

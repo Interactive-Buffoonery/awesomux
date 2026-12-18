@@ -30,11 +30,7 @@ extension EnvironmentValues {
 /// confirms loss of an SSH creation default. This X is the sole pointer path
 /// for every group: it rests
 /// visible (no hover needed) in an expanded EMPTY group, and is a hover reveal
-/// everywhere else. `NewWorkspaceInGroupRow` used to carry a second persistent
-/// X for empty groups precisely because this one was hover-only; now that the
-/// empty case rests visible here, that duplicate is gone — two pointer paths to
-/// the same destructive action invited the wrong one being clicked, and one of
-/// them sat in a row whose entire purpose is creation.
+/// everywhere else.
 ///
 /// `isCollapsed` (the group's own rows hidden — distinct from the
 /// rail-collapsed `displayMode`, which suppresses the X entirely) keeps the
@@ -392,26 +388,16 @@ struct SidebarGroupHeaderRow: View {
                 cancelPeek()
                 peekModel.hideGroup(for: group.id)
             }
-            // A drag suppresses tracking-area exit events, so the origin
-            // header's hover flag would strand true (and the hover X strand
-            // visible and armed) after the group lands elsewhere. (Was a
-            // parent-level `.onChange(of: activeDragKind)`; moved here with the
-            // state.) The resting X is covered by the policy's own
-            // `isDragActive` term instead — nothing to reset, since it never
-            // read hover in the first place.
+            // Dragging suppresses tracking-area exits. Clear hover so the
+            // close button cannot stay armed when the group moves.
             .onChange(of: effectiveDragActive) { _, active in
                 if active {
                     isHeaderHovered = false
                     cancelPeek()
                 }
             }
-            // Arming the X requires a fresh hover: without this, clearing the
-            // filter by keyboard while the pointer rests on a header widens the
-            // gate under a stationary pointer and the X becomes clickable with
-            // no hover gesture (stale-state-plus-widened-gate, INT-562 family).
-            // For an expanded empty group the X also becomes VISIBLE at that
-            // moment — that part is intended; being immediately clickable is
-            // not. (Was a parent-level `.onChange(of: isFiltering)`.)
+            // Clearing the filter by keyboard can reveal a close button
+            // beneath a stationary pointer. Require fresh hover to arm it.
             .onChange(of: isFiltering) { _, _ in
                 isHeaderHovered = false
                 cancelPeek()
@@ -621,7 +607,7 @@ struct SidebarGroupHeaderRow: View {
         }
     }
 
-    // ponytail: extracted out of `body`'s modifier chain — the compiler
+    // Extracted out of `body`'s modifier chain — the compiler
     // times out type-checking the whole chain as one expression once it grows
     // past ~a dozen modifiers; splitting the menu content into its own
     // `@ViewBuilder` var gives it a separate, fast-to-check expression.

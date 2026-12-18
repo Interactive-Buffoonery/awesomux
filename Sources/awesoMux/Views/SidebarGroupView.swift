@@ -88,7 +88,6 @@ struct SidebarGroupView: View {
 
     private var coordinateSpaceName: String { "sidebar-group-\(group.id.uuidString)" }
 
-    /// "Other groups" for the context-menu `Move to Group…` picker — excludes self.
     private var otherGroups: [SessionGroup] {
         allGroups.filter { $0.id != group.id }
     }
@@ -420,8 +419,6 @@ struct SidebarGroupView: View {
             if kind != .workspace {
                 clearWorkspaceHoverState()
             }
-            // The header's own hover reset on drag-start now lives in
-            // `SidebarGroupHeaderRow` (it owns `isHeaderHovered`).
         }
         .onChange(of: activeDragID) { _, dragID in
             if dragID != nil {
@@ -435,8 +432,6 @@ struct SidebarGroupView: View {
             if filtering {
                 clearWorkspaceHoverState()
             }
-            // The header's own hover reset on filter change now lives in
-            // `SidebarGroupHeaderRow` (it owns `isHeaderHovered`).
         }
     }
 
@@ -498,9 +493,6 @@ struct SidebarGroupView: View {
         activeDragID != nil && activeDragID == suppressedWorkspaceDragID
     }
 
-    /// One workspace row. Split out of the `ForEach` above so the row can sit
-    /// inside a `LiveTitleScope` without nesting its whole construction one
-    /// level deeper.
     @ViewBuilder
     private func sessionRow(
         entry: SidebarSessionEntry,

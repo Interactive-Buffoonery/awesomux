@@ -67,7 +67,6 @@ struct SidebarDensity {
 struct ProjectTint {
     let accent: AwTintAccent
 
-    /// Bright fill for the group dot, active rail, and selection glow.
     let hue: Color
 
     /// Contrast-tuned variant for the selected-row border: bright in Mocha,

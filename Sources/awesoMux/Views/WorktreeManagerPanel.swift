@@ -12,7 +12,7 @@ struct WorktreeManagerPanel: View {
     // identity's FIRST appearance, so a later `show()` with a genuinely
     // different model would have silently kept rendering the OLD one. A
     // plain property picks up whatever `model` the hosting reassignment
-    // hands it, every time (INT-857 round-7 smoke).
+    // hands it, every time.
     let model: WorktreeManagerModel
     let onDismiss: () -> Void
     // Controlled-clock seam (deterministic-guard requirement: new sleeps
@@ -28,7 +28,7 @@ struct WorktreeManagerPanel: View {
     // (branch name, target path, validation message) survives with it. A
     // fresh token per presentation forces `WorktreeCreateForm` to rebuild
     // from scratch every time instead of reopening with the PREVIOUS
-    // presentation's leftover fields (INT-857 round-7 smoke).
+    // presentation's leftover fields.
     @State private var createFormPresentationToken = UUID()
 
     var body: some View {
@@ -84,19 +84,12 @@ struct WorktreeManagerPanel: View {
             // fresh presentation token in that case would silently discard
             // whatever the user already typed. Only (re)present when it's
             // not already up; already-open just no-ops, leaving the form and
-            // its in-progress fields alone (INT-857 round-7 smoke).
+            // its in-progress fields alone.
             guard !isShowingCreateForm else { return }
             model.resetCreateResult()
             createFormPresentationToken = UUID()
             isShowingCreateForm = true
         }
-        // Round-6 smoke: "After the worktree is created and opened we should
-        // close this window." Focus already moved to the new workspace
-        // behind the sheet — leaving it (and the panel) open just to show a
-        // banner nobody's looking at is dead weight. The failure path is
-        // untouched: only `.opened` closes anything, the sheet stays put
-        // with the error otherwise. Brief delay so the success text is
-        // actually readable before both windows go away.
         // `model` is reassigned by the controller across `show()` calls but
         // this hosted view (and its `@State`) is reused, not recreated —
         // same reason `createFormPresentationToken` exists above. Without
@@ -108,7 +101,7 @@ struct WorktreeManagerPanel: View {
         // — a refresh landing on the SAME rows is a no-op state change.
         // Keying on the model's own identity clears it the instant a
         // genuinely different model gets hosted, before any refresh even
-        // runs (INT-857 review).
+        // runs.
         .task(id: ObjectIdentifier(model)) {
             openError = nil
         }
@@ -129,15 +122,8 @@ struct WorktreeManagerPanel: View {
         }
     }
 
-    // The "WORKTREE MANAGER" kicker moved into `FloatingPanelTitlebar`, which
-    // also freed this row from stepping around the traffic lights. The
-    // repository name stays here rather than moving up: it changes per repo,
-    // and a title bar that renames itself with its content stops reading as
-    // the window's identity.
     private var header: some View {
         HStack(spacing: 9) {
-            // Grounds the bare repository name the way the path bar's root chip
-            // does, so this row reads as a place rather than a loose word.
             Image(systemName: "folder")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Color.aw.text3)
@@ -155,12 +141,6 @@ struct WorktreeManagerPanel: View {
         }
     }
 
-    // Moved off the title row (INT-857 round 3): "+ New Worktree / Refresh"
-    // crowded the title next to the close button. Bottom toolbar mirrors
-    // SessionManagerPanel's header/list/footer layout precedent — including
-    // the spacer-before-actions placement, which right-aligns them the same
-    // way SessionManagerPanel's own footer right-aligns its trailing content
-    // (round-6 smoke: these read as left-aligned stragglers otherwise).
     private var footer: some View {
         HStack(spacing: 10) {
             Spacer(minLength: 0)

@@ -2,19 +2,12 @@ import AwesoMuxCore
 import DesignSystem
 import SwiftUI
 
-/// The expanded workspace header keeps direct creation beside its options menu.
 struct NewWorkspaceSplitButton: View, Equatable {
-    /// Resting background fill. Matches the search field's own fill it sits
-    /// beside — a bordered pill (see the `.overlay` stroke in `body`), not
-    /// blended into the sidebar.
     let restFill: Color
     /// Groups available for "New Workspace in…", in the order
     /// they appear in the sidebar. Unfiltered — includes the current group,
     /// same as `NewWorkspaceMenuButton`'s existing behavior.
     let otherGroups: [(id: SessionGroup.ID, name: String)]
-    /// Creates a workspace targeting the caller's chosen default group.
-    /// Wired to the primary segment's plain click — no menu involved, no
-    /// dropdown opens.
     let onNewWorkspace: () -> Void
     /// Creates a workspace inside a specific group identified by ID. The
     /// caller re-resolves the group at tap time so a rename / delete
@@ -43,8 +36,6 @@ struct NewWorkspaceSplitButton: View, Equatable {
         self.primaryFocusIsActive = primaryFocusIsActive
     }
 
-    /// Matches the search field chip's height so the two chips on the
-    /// expanded header's row read as one size.
     private let primarySize: CGFloat = AwSpacing.searchFieldHeight
     private let cornerRadius: CGFloat = 7
     /// The 296pt-wide expanded row has room for a comfortable hit target —
@@ -81,9 +72,6 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 .accessibilityHidden(true)
             chevronButton
         }
-        // Filled pill + hairline border, matching the search field's own
-        // treatment right beside it (SidebarView.swift's expandedSearchHeader)
-        // rather than a flat, borderless box — reads as more "button-y".
         .background(restFill, in: RoundedRectangle(cornerRadius: cornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
@@ -101,10 +89,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
         // `.background` on the Menu itself hug just the glyph instead of
         // filling the segment.
         ZStack {
-            // Zero radius on the trailing (divider-facing) side so the
-            // highlight sits flush against the divider instead of leaving a
-            // rounded gap there — a symmetric RoundedRectangle curved away
-            // from the divider on that inner edge.
+            // Square inner corners keep the hover fill flush against the divider.
             UnevenRoundedRectangle(
                 topLeadingRadius: cornerRadius - 2,
                 bottomLeadingRadius: cornerRadius - 2,
@@ -132,7 +117,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 // (SidebarView.swift:697) — .semibold at a larger size
                 // rasterizes with more opaque pixels than .medium, so it
                 // read as a brighter color even at the identical RGB
-                // value (diagnosed via Codex, not a color bug).
+                // value.
                 .font(.system(size: 12.5, weight: .medium))
                 // Applied directly on the glyph, not inherited from an
                 // ancestor .foregroundStyle — Menu (below) doesn't
@@ -158,8 +143,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
 
     private var chevronButton: some View {
         ZStack {
-            // Zero radius on the leading (divider-facing) side — mirror of
-            // primaryButton's shape above, same reasoning.
+            // Square inner corners keep the hover fill flush against the divider.
             UnevenRoundedRectangle(
                 topLeadingRadius: 0,
                 bottomLeadingRadius: 0,
@@ -188,7 +172,6 @@ struct NewWorkspaceSplitButton: View, Equatable {
         .frame(width: chevronWidth, height: primarySize)
         .onHover { isChevronHovering = $0 }
         .onDisappear { isChevronHovering = false }
-        // Same reasoning as primaryButton above.
         .accessibilityLabel("New Workspace Options")
         .accessibilityHint("Opens a menu to create a new workspace group or a workspace in a specific group.")
         .help("New Workspace Options")

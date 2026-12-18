@@ -18,7 +18,7 @@ struct SidebarSessionPeekCard: View {
     /// (that card stays non-interactive).
     let onSelectPane: (TerminalPane.ID) -> Void
     /// Pointer entered/left the card — drives the hover-handoff grace so the
-    /// card doesn't vanish under a cursor reaching for a row (538 R5). Wired
+    /// card doesn't vanish under a cursor reaching for a row. Wired
     /// only on the multi-pane path.
     let onHoverChanged: (Bool) -> Void
 
@@ -45,7 +45,7 @@ struct SidebarSessionPeekCard: View {
         .padding(12)
         .background {
             // Visual chrome only — never a click target, so the card's padding
-            // and header never eat a terminal/divider click behind it (538 R4).
+            // and header never eat a terminal/divider click behind it.
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.aw.surface.elevated)
                 .overlay(alignment: .leading) {
@@ -142,7 +142,7 @@ struct SidebarSessionPeekCard: View {
         if paneItems.count > SidebarPeekMetrics.maxVisibleRows {
             // Scroll the active pane into view on open, so the highlighted row
             // isn't stranded below the fold for a many-pane workspace whose
-            // active pane sorts past the visible cap (INT-538 review).
+            // active pane sorts past the visible cap.
             ScrollViewReader { proxy in
                 ScrollView {
                     rows

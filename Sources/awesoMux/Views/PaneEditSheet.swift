@@ -45,8 +45,7 @@ struct PaneEditSheet: View {
             HStack {
                 // Parity with the inline editor / context menu / agent path,
                 // which can all reset to the live terminal title. Without this the
-                // palette sheet would be the only rename path that can't reset
-                // (cross-task review).
+                // palette sheet would be the only rename path that can't reset.
                 Button("Reset to Terminal Title") { onReset() }
                     .disabled(!canReset)
 
@@ -72,7 +71,7 @@ struct PaneEditSheet: View {
     private func save() {
         // No re-entrancy latch needed: onSave dismisses the sheet immediately
         // (the parent clears paneEditRequest), so the view is gone before a
-        // second submit can land (review finding).
+        // second submit can land.
         guard !trimmedTitle.isEmpty else { return }
         guard trimmedTitle != title else { onCancel(); return }
         onSave(trimmedTitle)

@@ -70,8 +70,6 @@ struct SetupWizardPage: View {
     private static let focusInset: CGFloat = 3
 
     var body: some View {
-        // Same frame as the tour it replaced: section gap above the footer,
-        // panel padding all round (the focus inset is given back below).
         VStack(alignment: .leading, spacing: AwSpacing.sectionGap - Self.focusInset) {
             if isMeasuring {
                 content
@@ -119,8 +117,6 @@ struct SetupWizardPage: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(stepLabel)
             .accessibilityFocused($stepFocused)
-            // Step turns and in-step changes (a row appearing, an error line)
-            // both move this height; the panel follows it.
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { _ in
                 guard !isMeasuring else { return }
                 controller.fitPanelToCurrentStep()
@@ -317,8 +313,6 @@ private struct SetupWizardAppearanceStep: View {
         Binding(
             get: {
                 guard appearance.terminalBackgroundMode != .custom, !usesGhosttyBackground else { return "" }
-                // Same trim/lowercase normalization as the catalog, matching
-                // the Appearance pane's picker.
                 let normalized = appearance.terminalThemeID?
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                     .lowercased()
@@ -580,7 +574,6 @@ private struct SetupWizardAgentsStep: View {
             guard !isMeasuring else { return }
             agents.reconcileSetups(from: previous, to: current)
         }
-        // Back from System Settings with notifications allowed.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             guard !isMeasuring else { return }
             notifications.refresh()
@@ -733,7 +726,6 @@ private struct SetupWizardAgentRow: View {
                     }
                 }
             } detail: {
-                // Only problems earn a second line; healthy rows stay one line.
                 if isEnabled {
                     detailText(state.distWarning)
                     if let installError {
@@ -864,8 +856,6 @@ private struct SetupWizardAgentRow: View {
     }
 }
 
-/// The Agents pane's integration plumbing, cut down to what the wizard shows:
-/// one switch, one status, and Install per provider, without path editing.
 @MainActor
 @Observable
 final class SetupWizardAgentsModel {
@@ -933,7 +923,7 @@ final class SetupWizardAgentsModel {
     }
 
     private func target(_ provider: AgentPluginProvider, setup: AgentIntegrationSetup) -> AgentPluginTarget {
-        // ponytail: primary config folder only; extra folders stay in Agents settings.
+        // Primary config folder only; extra folders stay in Agents settings.
         pluginViewModel.targets(provider: provider, setup: setup)[0]
     }
 
@@ -1104,7 +1094,6 @@ enum SetupWizardCopy {
     }
 }
 
-/// A settings-style row: a hairline above every row but the first.
 private struct WizardRow<Content: View>: View {
     var isFirst = false
     @ViewBuilder var content: Content
@@ -1135,7 +1124,6 @@ private struct WizardLabel: View {
     }
 }
 
-/// Status dot plus mono label, the wizard's flat take on the Settings badge.
 private struct WizardStatus: View {
     let label: String
     let color: Color
@@ -1221,8 +1209,6 @@ private struct WizardChips<Value: Hashable>: View {
     }
 }
 
-/// A labelled chip row: chips beside the label, then under it, then in a
-/// column, whichever fits first.
 private struct WizardChoiceRow<Value: Hashable>: View {
     let title: String
     var isFirst = false
@@ -1304,7 +1290,6 @@ private struct WizardChipBody: View {
             }
         }
         .overlay {
-            // Softer than the primary button, so the chip never reads as the CTA.
             if isSelected {
                 shape.strokeBorder(
                     Color.aw.accent(accent).opacity(contrast == .increased ? 1 : 0.4),
@@ -1457,8 +1442,6 @@ private struct DaveMark: View {
 }
 
 extension View {
-    /// The tour's gap between D.A.V.E. and the beat below, inside a step
-    /// stack that is otherwise tighter.
     fileprivate func daveMarkGap() -> some View {
         padding(.bottom, AwSpacing.sectionGap - 16)
     }

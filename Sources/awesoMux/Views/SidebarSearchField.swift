@@ -134,12 +134,9 @@ struct SidebarSearchField: NSViewRepresentable {
             textView: NSTextView,
             doCommandBy commandSelector: Selector
         ) -> Bool {
-            // Modified arrows (shift/option/command) never reach here as
-            // moveDown:/moveUp: — AppKit's key-binding table maps them to
-            // selection/paragraph selectors first — so plain moveDown:/moveUp:
-            // need no modifier-flag gate. Gating on NSApp.currentEvent flags
-            // previously rejected real hardware arrows, which always carry
-            // .function and .numericPad.
+            // AppKit maps modified arrows to other selectors. Filtering on
+            // event flags would reject plain hardware arrows too, because
+            // they carry .function and .numericPad.
             switch commandSelector {
             case #selector(NSResponder.moveDown(_:)):
                 return onMoveFocus(1)

@@ -214,7 +214,6 @@ final class SidebarInteractionMonitor {
         return Self.containsAccessibilityElement(element, in: root)
     }
 
-    /// Climb the accessibility-parent chain (cycle-guarded) to the first NSView.
     static func accessibilityAncestorView(of element: Any?) -> NSView? {
         var current: Any? = element
         var visited: Set<ObjectIdentifier> = []
