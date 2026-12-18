@@ -142,15 +142,13 @@ To run the tests without the rest of the preflight:
 ```sh
 ./script/test.sh all                          # zmx plus the full Swift suite
 ./script/test.sh zmx                          # the vendored zmx unit suite
-./script/swift-test.sh --filter SomeTests     # one suite, by type name
+./script/swift-test.sh --filter WorkspaceEmojiSidebarTests
 ```
 
-`--filter` matches Swift **identifiers** — a suite's type name or a test's
-function name — and not the display strings in `@Suite("…")` or `@Test("…")`. So
-`--filter AboutWindowInfoTests` and `--filter creditNamesUnique` both work, while
-`--filter "Credit names are unique"` matches nothing. The
-`./script/swift-test.sh` wrapper fails if a filter matches zero tests.
-Check the reported count to confirm you ran the tests you intended.
+Use a Swift suite or function name with `--filter`. For example,
+`--filter emojiChangeRerenders` runs one test in `WorkspaceEmojiSidebarTests`.
+Display names in `@Suite` and `@Test` do not match. The wrapper fails on zero
+matches. Check the reported count.
 
 The preflight runs the fast source, formatting, licensing, and automation guards,
 then the full zmx and Swift test suite (`./script/test.sh all`), followed by a

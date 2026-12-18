@@ -37,24 +37,13 @@ those fixtures finish and clean up.
 The ruleset does not require a branch to be up to date before merging. Other
 checks, including pull-request sizing and native CI, remain useful but advisory.
 
-The strongest pre-PR gate remains local:
+Run `./script/preflight.sh` before opening a PR. It runs the guards, zmx
+tests and Swift suite, then builds, signs and launches the staged app.
+On a headless Mac, `./script/preflight.sh --checks-only` skips the final
+`./script/build_and_run.sh --verify` step. Report that gap separately.
 
-```sh
-./script/preflight.sh
-```
-
-Native preparation installs Node.js 24 for Swift test fixtures. Local
-contributors need Node.js 22.6 or newer on `PATH`. The Pi integration regression
-test validates support for
-`--experimental-strip-types` before evaluating the bundled TypeScript template;
-an unsupported runtime fails with an explicit prerequisite diagnostic.
-
-It runs the fast guards, the complete Swift suite, and the existing staged-app
-build, signing, and launch verification. For headless validation, use
-`./script/preflight.sh --checks-only`: it runs all the same guards and tests,
-omitting only the final `./script/build_and_run.sh --verify`. A checks-only
-pass leaves staged-app build, signing, and launch verification unverified;
-it is not a full preflight pass. Unknown arguments are rejected.
+Use Node.js 22.6 or newer on `PATH` for the Pi template test. It needs
+`--experimental-strip-types`. Native CI installs Node.js 24.
 
 Run focused native groups with:
 
