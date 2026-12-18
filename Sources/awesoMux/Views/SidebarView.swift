@@ -322,9 +322,6 @@ struct SidebarView: View {
                                 // actions to the FIRST occurrence's index).
                                 currentGroupIndex: groupIndexLookup[entry.group.id],
                                 totalGroupCount: sessionStore.groups.count,
-                                onUncollapse: {
-                                    collapsedGroupIDs.remove(entry.group.id)
-                                },
                                 onClose: {
                                     onCloseWorkspace(
                                         Self.workspaceActionSession($0, title: displayedTitles[$0.id])

@@ -64,7 +64,6 @@ struct SidebarGroupView: View {
     /// mutation paths read `currentGroupIndex` directly and gate on non-nil.
     private var resolvedGroupIndex: Int { currentGroupIndex ?? 0 }
 
-    let onUncollapse: () -> Void
     let onClose: (TerminalSession) -> Void
     let onClear: (TerminalSession) -> Void
     let onRename: (TerminalSession) -> Void
@@ -79,7 +78,6 @@ struct SidebarGroupView: View {
     @State private var rowFrames: [TerminalSession.ID: CGRect] = [:]
     @State private var rowFrameCache = SidebarDragFrameCache<TerminalSession.ID>()
     @State private var workspaceDropIndex: Int?
-    @State private var headerWorkspaceDropTargeted = false
     @State private var suppressedWorkspaceDragID: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // Read here (ungated) and passed into the tile as a compared snapshot —
@@ -113,13 +111,9 @@ struct SidebarGroupView: View {
                 headerRow.padding(.top, 10)
             case .newWorkspace:
                 NewWorkspaceInGroupRow(
-                    isFiltering: false, groupName: group.name, ownsDropDelegate: false,
-                    activeDragKind: nil, activeDragID: nil, activeDragSourceIsPinned: false,
+                    groupName: group.name,
                     verticalPadding: density.emptyGroupVerticalPadding,
-                    onNewSessionInGroup: onNewSessionInGroup,
-                    onDragRefreshed: onDragRefreshed, onDragEnded: onDragEnded,
-                    onDragExited: onDragExited,
-                    onAcceptDrop: { _ in }
+                    onNewSessionInGroup: onNewSessionInGroup
                 )
             case let .workspace(id):
                 if let offset = nativeWorkspaceOffset, entries.indices.contains(offset), entries[offset].session.id == id {
@@ -187,7 +181,7 @@ struct SidebarGroupView: View {
             ? activeWorkspaceDragSourceID.flatMap {
                 SidebarWorkspaceReorderPreview(
                     sourceID: $0,
-                    insertionIndex: headerWorkspaceDropTargeted ? 0 : workspaceDropIndex,
+                    insertionIndex: workspaceDropIndex,
                     orderedIDs: sessionIDs,
                     frames: dragRowFrames,
                     spacing: density.sessionStackSpacing
@@ -195,67 +189,7 @@ struct SidebarGroupView: View {
             } : nil
 
         VStack(alignment: .leading, spacing: density.sessionStackSpacing) {
-            // The header lives in its own view so a hover enter/exit invalidates
-            // only that subview — `isHeaderHovered` moved there with it. Left as
-            // `@State` on `SidebarGroupView`, one pointer sweep re-evaluated this
-            // whole `body` (and every `SidebarSessionTile` in the `ForEach`) per
-            // group crossed. The drop modifiers stay here (below) because they
-            // mutate this view's shared drop state (`headerWorkspaceDropTargeted`,
-            // `workspaceDropIndex`) and don't read hover — moving them would only
-            // buy binding churn, not fewer invalidations.
             headerRow
-            // The header accepts workspace drops as a broad target: expanded
-            // groups insert at the top where the indicator appears, while
-            // collapsed groups append then auto-expand. Group reorders are
-            // owned by the sidebar stack-level delegate so header and stack
-            // drops cannot double-apply one move.
-            //
-                // Legacy .onDrop bridges the native source's UTF8 payload on macOS 15.
-            // Indicator above the bracket so it anchors to the header's real
-            // bottom edge. BETWEEN the two paddings it would anchor to the
-            // padded bottom and draw `sessionStackSpacing` too low; after
-            // the reclaim it would also be correct, but this placement makes
-            // the intent unambiguous without depending on reclaim order.
-            .overlay(alignment: .bottom) {
-                    if activeDragKind == .workspace && !isFiltering && headerWorkspaceDropTargeted && reorderPreview == nil {
-                    SidebarInsertionIndicator(tint: tint.hue)
-                        .offset(y: SidebarInsertionIndicator.height / 2)
-                        .allowsHitTesting(false)
-                }
-            }
-            // Reach down through the header→first-tile gap so a workspace
-            // drag crossing it never hits dead space (which fires
-            // dropExited and blinks the insertion indicator out mid-aim).
-            // Bottom-only keeps the origin put; the negative padding below
-            // reclaims the layout space so nothing visually moves.
-            .padding(.bottom, density.sessionStackSpacing)
-            .sidebarDrop(
-                enabled: activeDragKind == .workspace && !isFiltering && displayMode != .collapsed,
-                delegate: SidebarWorkspaceHeaderDropDelegate(
-                    groupID: group.id,
-                    isCollapsed: isCollapsed,
-                    isFiltering: isFiltering,
-                    activeDragKind: activeDragKind,
-                    activeDragID: activeDragID,
-                    activeDragSourceIsPinned: activeDragSourceIsPinned,
-                    setIsTargeted: setHeaderWorkspaceDropTargeted,
-                    onUncollapse: onUncollapse,
-                        onMoveSession: { sessionID, destinationGroupID, index in
-                            var transaction = Transaction()
-                            transaction.disablesAnimations = activeWorkspaceDragSourceGroupID == destinationGroupID
-                            withTransaction(transaction) {
-                                onMoveSession(sessionID, destinationGroupID, index)
-                            }
-                        },
-                    onDragRefreshed: onDragRefreshed,
-                    onDropEnded: {
-                        clearWorkspaceHoverState()
-                        onDragEnded()
-                    },
-                        onDropExited: onDragExited
-                )
-            )
-            .padding(.bottom, -density.sessionStackSpacing)
 
             if !isCollapsed {
                 VStack(spacing: density.sessionStackSpacing) {
@@ -286,38 +220,6 @@ struct SidebarGroupView: View {
                                         key: SidebarRowFramePreferenceKey.self,
                                         value: [session.id: proxy.frame(in: .named(coordinateSpaceName))]
                                     )
-                            }
-                        )
-                    }
-
-                    // Hidden while filtering: the row's drop delegate already
-                    // refuses filtered drags, but its BUTTON would still fire —
-                    // creating a workspace that instantly fails the active
-                    // filter and vanishes, which reads as a broken click. A
-                    // create affordance that produces invisible results is
-                    // worse than no affordance.
-                    if displayMode != .collapsed, !isFiltering {
-                        // Empty groups need their own target; populated groups
-                        // already resolve bottom-row drops through the list.
-                        let isGroupEmpty = entries.isEmpty
-                        NewWorkspaceInGroupRow(
-                            isFiltering: isFiltering,
-                            groupName: group.name,
-                            ownsDropDelegate: isGroupEmpty,
-                            activeDragKind: activeDragKind,
-                            activeDragID: activeDragID,
-                            activeDragSourceIsPinned: activeDragSourceIsPinned,
-                            verticalPadding: density.emptyGroupVerticalPadding,
-                            onNewSessionInGroup: onNewSessionInGroup,
-                            onDragRefreshed: onDragRefreshed,
-                            onDragEnded: onDragEnded,
-                            onDragExited: onDragExited,
-                            onAcceptDrop: { sessionID in
-                                onMoveSession(
-                                    sessionID,
-                                    group.id,
-                                    isGroupEmpty ? 0 : SessionStore.appendIndex
-                                )
                             }
                         )
                     }
@@ -371,14 +273,7 @@ struct SidebarGroupView: View {
                             .allowsHitTesting(false)
                     }
                 }
-                // Reach down through the inter-group gutter (LazyVStack spacing
-                // in SidebarView owns it and its only delegate rejects workspace
-                // drags), so a cross-group drag stays over a live target the
-                // whole way. Bottom-only: row frames are measured in
-                // `.named(coordinateSpaceName)` while DropInfo.location is
-                // relative to this view, and padding only the bottom leaves the
-                // shared top-left origin untouched — so no hit-test math moves.
-                // `.padding(.top,)` here would offset every drop by half a gap.
+                // Extend the last slot into the gutter without moving the origin used by rowFrames.
                 .padding(.bottom, density.groupStackSpacing)
                 // AppKit must still hit a painted destination when the source row becomes an empty gap.
                 .background(Color.aw.surface.sidebar)
@@ -396,7 +291,6 @@ struct SidebarGroupView: View {
                         activeWorkspaceDragSourceID: activeWorkspaceDragSourceID,
                         activeWorkspaceDragSourceGroupID: activeWorkspaceDragSourceGroupID,
                         activeDragSourceIsPinned: activeDragSourceIsPinned,
-                        allowsCrossGroupMoves: displayMode != .collapsed,
                         setInsertionIndex: setWorkspaceDropIndex,
                         onMoveSession: onMoveSession,
                         onDragRefreshed: onDragRefreshed,
@@ -436,48 +330,9 @@ struct SidebarGroupView: View {
     }
 
     private func setWorkspaceDropIndex(_ index: Int?) {
-        if index != nil, activeDragID == nil {
-            workspaceDropIndex = nil
-            headerWorkspaceDropTargeted = false
-            return
-        }
-
-        if index != nil, isCurrentWorkspaceDragSuppressed {
-            workspaceDropIndex = nil
-            headerWorkspaceDropTargeted = false
-            return
-        }
-
-        guard workspaceDropIndex != index else {
-            return
-        }
-
-        workspaceDropIndex = index
-        if index != nil {
-            headerWorkspaceDropTargeted = false
-        }
-    }
-
-    private func setHeaderWorkspaceDropTargeted(_ targeted: Bool) {
-        if targeted, activeDragID == nil {
-            workspaceDropIndex = nil
-            headerWorkspaceDropTargeted = false
-            return
-        }
-
-        if targeted, isCurrentWorkspaceDragSuppressed {
-            workspaceDropIndex = nil
-            headerWorkspaceDropTargeted = false
-            return
-        }
-
-        guard headerWorkspaceDropTargeted != targeted else {
-            return
-        }
-
-        headerWorkspaceDropTargeted = targeted
-        if targeted {
-            workspaceDropIndex = nil
+        let next = activeDragID != nil && !isCurrentWorkspaceDragSuppressed ? index : nil
+        if workspaceDropIndex != next {
+            workspaceDropIndex = next
         }
     }
 
@@ -486,7 +341,6 @@ struct SidebarGroupView: View {
             suppressedWorkspaceDragID = activeDragID
         }
         workspaceDropIndex = nil
-        headerWorkspaceDropTargeted = false
     }
 
     private var isCurrentWorkspaceDragSuppressed: Bool {
