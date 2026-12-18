@@ -90,6 +90,7 @@ struct PaneSearchBar: View {
     let close: () -> Void
     var scope: String? = nil
     var fieldFocusChanged: (Bool) -> Void = { _ in }
+    var compact: Bool? = nil
 
     @State private var matchAnnouncementWorkItem: DispatchWorkItem?
     @Environment(\.awAccent) private var accentResolver
@@ -138,41 +139,76 @@ struct PaneSearchBar: View {
         }
     }
 
+    @ViewBuilder
     private var controls: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(accentColor)
-                .accessibilityHidden(true)
-
-            searchField
-
-            Text(searchState.matchCountText)
-                .awFont(AwFont.Mono.kbd)
-                .monospacedDigit()
-                .foregroundStyle(Color.aw.text3)
-                .help(searchState.spokenSummary)
-                .accessibilityLabel(searchState.spokenSummary)
-
-            Divider()
-                .frame(height: 18)
-
-            navButton(
-                systemName: "chevron.up",
-                help: "Previous match",
-                action: { navigate(.previous) }
-            )
-            navButton(
-                systemName: "chevron.down",
-                help: "Next match",
-                action: { navigate(.next) }
-            )
-            navButton(
-                systemName: "xmark",
-                help: "Close find",
-                action: { close() }
-            )
+        if let compact {
+            let layout =
+                compact
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                if !compact { searchGlyph }
+                searchField
+                HStack(spacing: 8) {
+                    matchCount
+                    if compact {
+                        Spacer(minLength: 0)
+                    } else {
+                        matchDivider
+                    }
+                    navigationButtons
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                searchGlyph
+                searchField
+                matchCount
+                matchDivider
+                navigationButtons
+            }
         }
+    }
+
+    private var searchGlyph: some View {
+        Image(systemName: "magnifyingglass")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(accentColor)
+            .accessibilityHidden(true)
+    }
+
+    private var matchCount: some View {
+        Text(searchState.matchCountText)
+            .awFont(AwFont.Mono.kbd)
+            .monospacedDigit()
+            .foregroundStyle(Color.aw.text3)
+            .lineLimit(compact == true ? 1 : nil)
+            .help(searchState.spokenSummary)
+            .accessibilityLabel(searchState.spokenSummary)
+    }
+
+    private var matchDivider: some View {
+        Divider()
+            .frame(height: 18)
+    }
+
+    @ViewBuilder
+    private var navigationButtons: some View {
+        navButton(
+            systemName: "chevron.up",
+            help: "Previous match",
+            action: { navigate(.previous) }
+        )
+        navButton(
+            systemName: "chevron.down",
+            help: "Next match",
+            action: { navigate(.next) }
+        )
+        navButton(
+            systemName: "xmark",
+            help: "Close find",
+            action: { close() }
+        )
     }
 
     private var searchField: some View {
@@ -180,7 +216,7 @@ struct PaneSearchBar: View {
             .textFieldStyle(.plain)
             .font(AwFont.mono(.terminal))
             .foregroundStyle(Color.aw.text)
-            .frame(maxWidth: 200)
+            .frame(maxWidth: compact == true ? .infinity : 200)
             .padding(.vertical, 5)
             .padding(.horizontal, 8)
             .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 4))

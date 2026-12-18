@@ -28,7 +28,7 @@ struct BranchChangesCompletionTests {
                     repositoryName: "awesomux"
                 )
             ),
-            markdown: markdown
+            source: markdown
         )
     }
 
@@ -87,7 +87,7 @@ struct BranchChangesCompletionTests {
             // not as somebody else's edit.
             let context = DocumentPaneView.selfWriteRegistry.context(
                 fileURL: result.fileURL,
-                onDiskSource: try #require(result.markdown)
+                onDiskSource: try #require(result.source)
             )
             #expect(context?.isSelfWrite == true)
         case .cancelledCompletionFinalizesItsWrite:
@@ -108,7 +108,7 @@ struct BranchChangesCompletionTests {
             #expect(completedWrites == [result.fileURL])
             let context = DocumentPaneView.selfWriteRegistry.context(
                 fileURL: result.fileURL,
-                onDiskSource: try #require(result.markdown)
+                onDiskSource: try #require(result.source)
             )
             #expect(context?.isSelfWrite == true)
         case .closedPaneRunRegistersItsWrite:
@@ -137,7 +137,7 @@ struct BranchChangesCompletionTests {
             #expect(alerts == [.paneClosed])
             let context = DocumentPaneView.selfWriteRegistry.context(
                 fileURL: result.fileURL,
-                onDiskSource: try #require(result.markdown)
+                onDiskSource: try #require(result.source)
             )
             #expect(context?.isSelfWrite == true)
         case .supersededFailureRegistersNothing:
@@ -212,7 +212,7 @@ struct BranchChangesCompletionTests {
             #expect(completedWrites == [result.fileURL])
             let context = DocumentPaneView.selfWriteRegistry.context(
                 fileURL: result.fileURL,
-                onDiskSource: try #require(result.markdown)
+                onDiskSource: try #require(result.source)
             )
             #expect(context?.isSelfWrite == true)
         case .closedOriginatingTabDoesNotShowFailure:
@@ -274,7 +274,7 @@ struct BranchChangesCompletionTests {
         let staleRender = OpenedBranchChanges(
             fileURL: currentRender.fileURL,
             identity: currentRender.identity,
-            markdown: "# stale\n"
+            source: "# stale\n"
         )
 
         BranchChangesCompletion.apply(
@@ -300,12 +300,12 @@ struct BranchChangesCompletionTests {
         // run's bytes — not the stale run's.
         let context = DocumentPaneView.selfWriteRegistry.context(
             fileURL: currentRender.fileURL,
-            onDiskSource: try #require(currentRender.markdown)
+            onDiskSource: try #require(currentRender.source)
         )
         #expect(context?.isSelfWrite == true)
         let staleContext = DocumentPaneView.selfWriteRegistry.context(
             fileURL: currentRender.fileURL,
-            onDiskSource: try #require(staleRender.markdown)
+            onDiskSource: try #require(staleRender.source)
         )
         #expect(staleContext?.isSelfWrite != true)
     }

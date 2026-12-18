@@ -241,6 +241,16 @@
         }
       }
     },
+    "%arg → %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg → %2$arg"
+          }
+        }
+      }
+    },
     "%arg compared with %arg." : {
       "comment" : "Notice text after refreshing a branch changes tab when its branch, base, or repository comparison changed",
       "localizations" : {
@@ -578,8 +588,24 @@
         }
       }
     },
+    "%arg/%arg viewed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg/%2$arg viewed"
+          }
+        }
+      }
+    },
     "`codex agents` and remote control need the shared server. With the alias, start them with `command codex`." : {
       "comment" : "Codex --no-daemon tradeoff. Preserve the commands in backticks."
+    },
+    "+%arg" : {
+
+    },
+    "−%arg" : {
+
     },
     "▮▮ %arg" : {
 
@@ -780,6 +806,26 @@
     },
     "Add Repository Mapping" : {
 
+    },
+    "Added line %arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Added line %1$arg, %2$arg"
+          }
+        }
+      }
+    },
+    "Additions %arg, deletions %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Additions %1$arg, deletions %2$arg"
+          }
+        }
+      }
     },
     "Adds an accent halo to the chrome cursor indicator. Does not affect the libghostty surface cursor." : {
       "comment" : "Terminal settings hint."
@@ -1341,7 +1387,7 @@
     "Banner notifications for agent attention and workspace events." : {
       "comment" : "Notification settings subtitle."
     },
-    "Base" : {
+    "Binary file changed" : {
 
     },
     "Block (libghostty default)" : {
@@ -1375,6 +1421,9 @@
     },
     "Branch %arg was created, but the worktree was not." : {
       "comment" : "Branch-only partial worktree creation announcement.\nBranch-only partial worktree creation result."
+    },
+    "Branch + edits" : {
+
     },
     "Branch changes are rendered from the repository and cannot be edited." : {
       "comment" : "Alert body explaining why a generated branch diff rejects an edit"
@@ -1496,9 +1545,6 @@
     },
     "Change to a directory you own before opening a Terminal Browser split" : {
       "comment" : "Terminal Browser error when the caller's working directory cannot be used to start the new pane."
-    },
-    "Changed files (%arg)" : {
-
     },
     "Changes" : {
 
@@ -1846,6 +1892,9 @@
     "Codex now runs agents in one shared background server, so awesoMux can't always tell which pane an update came from. Panes on the shared server still show status from what's on screen, just less precisely." : {
       "comment" : "Explains Codex shared-server pane status limitations."
     },
+    "Collapse all" : {
+
+    },
     "Collapse All" : {
       "comment" : "Send-bar button on a branch changes tab that folds every file section"
     },
@@ -1927,25 +1976,14 @@
     "Comment annotation intent" : {
       "comment" : "Accessibility label for the comment annotation intent option"
     },
-    "Committed and uncommitted work on this branch is included. Untracked files are not." : {
-      "comment" : "Notice in a rendered branch diff explaining which changes the comparison covers"
-    },
     "Compact mode" : {
       "comment" : "Settings field label for the sidebar compact mode toggle"
     },
     "Compact rows" : {
       "comment" : "Setup wizard switch for sidebar compact mode"
     },
-    "Compared with %arg in %arg." : {
-      "comment" : "Line under the heading of a rendered branch diff naming the base ref and repository it is compared against; both arguments are Markdown code spans",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Compared with %1$arg in %2$arg."
-          }
-        }
-      }
+    "Compare pushes" : {
+
     },
     "Comparison changed" : {
       "comment" : "Notice heading after refreshing a branch changes tab when its branch, base, or repository comparison changed"
@@ -2042,6 +2080,9 @@
       "comment" : "Button that copies the codex --no-daemon shell alias."
     },
     "Copy Branch" : {
+
+    },
+    "Copy Diff Text" : {
 
     },
     "Copy Draft" : {
@@ -2143,6 +2184,9 @@
 
     },
     "Could not launch agent setup" : {
+
+    },
+    "Could not load the selected comparison." : {
 
     },
     "Could Not Open in %arg" : {
@@ -2489,8 +2533,15 @@
     "Delete annotation intent" : {
       "comment" : "Accessibility label for the delete annotation intent option"
     },
-    "deleted" : {
-      "comment" : "Status after a file path heading in a rendered branch diff, for a file the branch deleted"
+    "Deleted line %arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deleted line %1$arg, %2$arg"
+          }
+        }
+      }
     },
     "Delivery" : {
       "comment" : "Notification settings title."
@@ -2584,6 +2635,9 @@
       "comment" : "VoiceOver when timed rediscovery clears a partial Diagnostics banner"
     },
     "Diagnostics summary: %arg" : {
+
+    },
+    "Diff truncated. Some changes are omitted." : {
 
     },
     "directory unavailable" : {
@@ -2899,6 +2953,9 @@
     "Enter one emoji, or clear the field to remove the current emoji." : {
       "comment" : "Explains how to save or remove the workspace emoji using the keyboard."
     },
+    "Entire PR" : {
+
+    },
     "Error" : {
       "comment" : "Agent state label\nDiagnostics event severity",
       "localizations" : {
@@ -2954,6 +3011,9 @@
     },
     "Expand agent preview" : {
       "comment" : "Open the agent preview as the full sidebar"
+    },
+    "Expand all" : {
+
     },
     "Expand All" : {
       "comment" : "Send-bar button on a branch changes tab that unfolds every file section"
@@ -3060,6 +3120,9 @@
     "Finished — unread" : {
       "comment" : "Completed agent with unread output"
     },
+    "First seen" : {
+
+    },
     "Fix in System Settings" : {
       "comment" : "Notification settings label."
     },
@@ -3119,6 +3182,9 @@
     },
     "from %arg" : {
       "comment" : "Appended to a lifted sidebar workspace's VoiceOver rotor label when the state it just spoke already named why the row was lifted, so only the group it returns to is left to say. The argument is a user-chosen group name."
+    },
+    "From %arg" : {
+
     },
     "From %arg into %arg" : {
       "localizations" : {
@@ -3251,9 +3317,6 @@
     "Grow Active Pane" : {
 
     },
-    "Head" : {
-
-    },
     "Help & Feedback" : {
 
     },
@@ -3265,6 +3328,9 @@
     },
     "Hide agent preview" : {
       "comment" : "Footer preview control"
+    },
+    "Hide file browser" : {
+
     },
     "Hide resolved annotations" : {
 
@@ -3348,8 +3414,14 @@
     "Includes workspace names and project context in macOS notification previews." : {
       "comment" : "Notification settings hint shared with accessibility."
     },
+    "Incomplete hunk" : {
+
+    },
     "Info" : {
       "comment" : "Diagnostics event severity"
+    },
+    "Inline diff unavailable" : {
+
     },
     "Install" : {
       "comment" : "Setup wizard button installing an agent integration"
@@ -3429,6 +3501,9 @@
     "It's your turn — %arg is waiting for your next message." : {
       "comment" : "Notification body for turn-done banners. Argument is the agent product name."
     },
+    "Jump to changed line" : {
+
+    },
     "Jump to Workspace" : {
       "comment" : "Setup wizard shortcut row for jumping to workspaces 1 to 9"
     },
@@ -3476,9 +3551,6 @@
     },
     "Latest error" : {
       "comment" : "Advanced settings label."
-    },
-    "Latest push" : {
-
     },
     "Launch %@, setup %@" : {
       "comment" : "Launch setup name and list position",
@@ -3538,7 +3610,10 @@
     "live pull request, read-only" : {
       "comment" : "Spoken qualifier on a live pull request tab"
     },
-    "Load latest revision" : {
+    "Load Changes" : {
+
+    },
+    "Load Latest" : {
 
     },
     "Load more replies" : {
@@ -3553,6 +3628,9 @@
     "Loading branches…" : {
       "comment" : "Branch chip status while the branch list is being read"
     },
+    "Loading changes" : {
+
+    },
     "Loading checks" : {
 
     },
@@ -3565,14 +3643,32 @@
     "Loading Markdown files" : {
 
     },
+    "Loading preview" : {
+
+    },
+    "Loading published changes" : {
+
+    },
+    "Loading published changes was interrupted." : {
+
+    },
+    "Loading published changes…" : {
+
+    },
     "Loading pull request" : {
 
     },
     "Loading remote Markdown." : {
       "comment" : "Progress status and VoiceOver announcement while fetching a remote Markdown snapshot"
     },
+    "Loading untracked files" : {
+
+    },
     "Loading worktrees…" : {
       "comment" : "Worktree Manager loading state."
+    },
+    "Local" : {
+
     },
     "Local · SSH default %arg" : {
       "comment" : "Location summary for local panes in a group that retains an SSH creation default."
@@ -3701,6 +3797,9 @@
     },
     "Mark notifications seen without approving requests" : {
       "comment" : "Keyboard shortcut description"
+    },
+    "Mark Reviewed Locally" : {
+
     },
     "Mark Workspace as Seen" : {
       "comment" : "Clear workspace notifications without approving requests"
@@ -3981,8 +4080,11 @@
     "New Custom Command" : {
       "comment" : "Title of the sheet that creates a custom command"
     },
-    "new file" : {
-      "comment" : "Status after a file path heading in a rendered branch diff, for a file the branch created"
+    "New line" : {
+
+    },
+    "New push" : {
+
     },
     "New Remote Workspace Group" : {
 
@@ -4062,6 +4164,9 @@
     "Next Document Tab" : {
 
     },
+    "Next file" : {
+
+    },
     "Next Pane" : {
 
     },
@@ -4099,6 +4204,9 @@
 
     },
     "No comments" : {
+
+    },
+    "No comparison loaded" : {
 
     },
     "No conversation turns could be rendered from the most recent history." : {
@@ -4140,6 +4248,9 @@
     "No matching shortcuts" : {
 
     },
+    "No newline at end of file" : {
+
+    },
     "No notification banners or sounds, and the Dock icon won’t bounce." : {
 
     },
@@ -4164,6 +4275,9 @@
     "No recently closed workspace to reopen" : {
       "comment" : "VoiceOver announcement when Cmd-Shift-T is invoked but the recently-closed cache is empty or fully expired."
     },
+    "No review checkpoint yet. Showing the entire PR." : {
+
+    },
     "No scrollback to show." : {
       "comment" : "Empty state in the Show Scrollback sheet when the pane returned no scrollback\nVoiceOver announcement when Show Scrollback finishes with no terminal history"
     },
@@ -4178,6 +4292,9 @@
     },
     "No Supported IDEs Found" : {
       "comment" : "Alert title shown when Open in IDE cannot find an installed supported IDE."
+    },
+    "No untracked files" : {
+
     },
     "no workspace" : {
 
@@ -4280,6 +4397,19 @@
     "OK" : {
 
     },
+    "Old line" : {
+
+    },
+    "Old line %arg, new line %arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Old line %1$arg, new line %2$arg, %3$arg"
+          }
+        }
+      }
+    },
     "omitted" : {
       "comment" : "Heading marking one agent transcript record that was too large to display"
     },
@@ -4358,9 +4488,6 @@
     "Open prefilled email?" : {
       "comment" : "OSC 8 confirmation dialog title segment when a mailto URL has prefill parameters."
     },
-    "Open published files in browser" : {
-
-    },
     "Open Pull Request" : {
       "comment" : "Command to open the connected pull request for the current branch\nMenu command to open the local branch’s live pull request"
     },
@@ -4368,6 +4495,9 @@
 
     },
     "Open pull request in browser" : {
+
+    },
+    "Open Pull Request in Browser" : {
 
     },
     "Open Recent Link" : {
@@ -4405,6 +4535,12 @@
     },
     "Open this link on your Mac?" : {
       "comment" : "Remote browser request confirmation title"
+    },
+    "Open Thread" : {
+
+    },
+    "Open thread in browser" : {
+
     },
     "Open URL anyway" : {
       "comment" : "VoiceOver label for the destructive Open button on the OSC 8 hyperlink confirmation dialog. More descriptive than the visual 'Open' so a user who tabs to the button still has context."
@@ -4603,6 +4739,9 @@
     },
     "pastes this session's resume command into the terminal without running it" : {
       "comment" : "Accessibility/tooltip phrase describing what the transcript resume button does"
+    },
+    "Patch" : {
+
     },
     "Path" : {
       "comment" : "Advanced settings label."
@@ -4829,6 +4968,9 @@
     "Preview of terminal background" : {
 
     },
+    "Preview unavailable. This file may be binary, too large, or no longer untracked." : {
+
+    },
     "Preview: %arg" : {
       "comment" : "Preview line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized single-line preview.\nPreview line in the unsafe-paste confirmation dialog. Argument is a sanitized single-line preview of the pending paste content."
     },
@@ -4886,13 +5028,19 @@
     "Provider paused requests until %arg" : {
 
     },
+    "Provider requests are paused. Try again when the connection is available." : {
+
+    },
     "Proxy" : {
 
     },
     "Proxy URL" : {
 
     },
-    "Published changes" : {
+    "Published" : {
+
+    },
+    "Published changes are available after the pull request is verified." : {
 
     },
     "Pull Request" : {
@@ -5118,7 +5266,13 @@
     "Refresh needs a local terminal" : {
       "comment" : "Caption under a disabled Refresh button on a branch changes tab whose terminal is remote"
     },
+    "Refresh needs the original local terminal" : {
+
+    },
     "Refresh pull request" : {
+
+    },
+    "Refresh Pull Request" : {
 
     },
     "Refresh Pull Request and Workflow" : {
@@ -5390,9 +5544,6 @@
     },
     "Rename…" : {
       "comment" : "Pane title-bar context-menu and VoiceOver action for renaming a pane."
-    },
-    "renamed from %arg" : {
-      "comment" : "Status after a file path heading in a rendered branch diff, naming the path the file had before"
     },
     "Rendered agent transcripts can't browse to other files" : {
       "comment" : "Help text for the Files toggle when the visible document is a rendered agent transcript"
@@ -5668,6 +5819,16 @@
     "Reveal opens Finder. Open uses your default editor. Reload re-reads the file from disk." : {
       "comment" : "Advanced settings hint."
     },
+    "Review %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Review %1$arg %2$arg"
+          }
+        }
+      }
+    },
     "Review how awesoMux should handle the protected saved workspace file" : {
 
     },
@@ -5752,6 +5913,9 @@
       "comment" : "Alert title for naming a new layout preset."
     },
     "Save Layout as Preset…" : {
+
+    },
+    "Save the displayed revision as your local review checkpoint" : {
 
     },
     "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another." : {
@@ -6035,6 +6199,9 @@
     "Show editor choices in the path bar and set which editor opens by default. The top installed editor is used automatically." : {
       "comment" : "Workspace settings subtitle."
     },
+    "Show file browser" : {
+
+    },
     "Show Floating Panel" : {
       "comment" : "Dock right-click menu item that shows the floating terminal panel."
     },
@@ -6110,6 +6277,9 @@
     "Sign in required" : {
 
     },
+    "Sign in through Source Control Settings to see this comparison." : {
+
+    },
     "Sign in with the GitHub CLI for this connection, then test again." : {
 
     },
@@ -6123,6 +6293,12 @@
           }
         }
       }
+    },
+    "Since last look" : {
+
+    },
+    "Since review" : {
+
     },
     "Skip" : {
       "comment" : "Welcome tour button dismissing the tour"
@@ -6144,9 +6320,6 @@
         }
       }
     },
-    "Snapshot taken at %arg. Run Show Branch Changes again to refresh it." : {
-      "comment" : "Notice in a rendered branch diff naming when it was taken and how to refresh it"
-    },
     "Some characters or spacing will be adjusted. This name will be saved as “{savedName}”." : {
       "comment" : "Visual or spoken feedback in workspace group create and rename sheets. Preserve {savedName}; visual callers replace it with the exact saved name wrapped in bidi isolates."
     },
@@ -6158,6 +6331,9 @@
     },
     "Some status plugin files are missing. Choose Repair to restore them." : {
       "comment" : "An in-place Claude plugin is incomplete but its remaining files match the installed version"
+    },
+    "Some untracked files are omitted." : {
+
     },
     "Something replaced the saved workspace file while awesoMux was checking it, and awesoMux could not preserve the version it had already read. Your open workspaces are untouched, but automatic session saving is paused. Keep the live file, or explicitly replace it with the workspaces currently open in awesoMux." : {
       "comment" : "Recovery warning shown mid-session when saved workspace data changed while being read and the opened bytes could not be archived"
@@ -6474,7 +6650,13 @@
     "That custom command no longer exists." : {
       "comment" : "Feedback when a palette custom command was deleted before it ran"
     },
+    "That line is unavailable in this comparison." : {
+
+    },
     "That pane is no longer available." : {
+
+    },
+    "That review line is unavailable in this comparison." : {
 
     },
     "That workspace is no longer available to reopen" : {
@@ -6516,11 +6698,20 @@
     "The badge uses your accent color when a workspace needs acknowledgement or has an unanswered turn." : {
       "comment" : "Menu bar attention badge settings hint"
     },
+    "The base commit changed. Showing the entire PR." : {
+
+    },
+    "The branch history changed. Showing the entire PR." : {
+
+    },
     "The bundled remote helper is unavailable" : {
       "comment" : "Bundled helper unavailable title"
     },
     "The bundled status helper could not be resolved" : {
       "comment" : "Antigravity integration status or repair guidance"
+    },
+    "The cached diff is unavailable. Showing the last comparison." : {
+
     },
     "The caller must be in a local shell pane with the command bridge disabled" : {
       "comment" : "Terminal Browser error when the caller is not in an eligible local pane."
@@ -6528,8 +6719,14 @@
     "The change was not saved." : {
       "comment" : "Document note save failure message"
     },
+    "The checkpoint commit is unavailable. Showing the entire PR." : {
+
+    },
     "The command palette changed. Open it and choose again." : {
       "comment" : "VoiceOver announcement when a command palette action is rejected because its captured target or availability changed."
+    },
+    "The commits are unavailable locally and the provider is offline." : {
+
     },
     "The config file on disk is invalid. Changes made here won't be saved until it's fixed." : {
       "comment" : "Settings warning when the config file cannot be loaded."
@@ -6700,10 +6897,19 @@
     "The preset's layout has more terminals than awesoMux supports." : {
       "comment" : "Failure reason when a layout preset exceeds the terminal count cap."
     },
+    "The previous file is no longer in this comparison." : {
+
+    },
+    "The previous line changed. Showing the file header." : {
+
+    },
     "The provider could not open a pull request for this branch." : {
 
     },
     "The provider denied access. Check this connection’s GitHub CLI account." : {
+
+    },
+    "The provider does not have a supported comparison for these commits." : {
 
     },
     "The provider is unreachable. Check the network and proxy, then test again." : {
@@ -6787,6 +6993,9 @@
     "The terminal runtime is not available." : {
 
     },
+    "The terminal’s comparison changed. Use Refresh to open its current branch or comparison." : {
+      "comment" : "Local Changes status when the current terminal no longer matches this cached comparison"
+    },
     "The terminal's current directory is unavailable. Choose a base directory or replace the path with a full /… or ~/… path." : {
       "comment" : "Help explaining how to resolve a remote relative link without trustworthy cwd metadata"
     },
@@ -6825,16 +7034,25 @@
     "This agy version does not support plugin list --json" : {
       "comment" : "Antigravity integration status or repair guidance"
     },
-    "This branch matches %arg. There is nothing to show." : {
-      "comment" : "Notice in a rendered branch diff when the branch and its base are identical"
-    },
     "This branch's diff is larger than awesoMux can render. Compare a narrower range in the terminal instead." : {
       "comment" : "Branch diff failure when the diff exceeded both the size cap and the deadline"
+    },
+    "This cached comparison is unavailable." : {
+
     },
     "This can't be undone." : {
       "comment" : "Message of the confirmation dialog before deleting a custom command"
     },
+    "This comparison is incomplete. Open the pull request for the full patch." : {
+
+    },
+    "This comparison is too large to load here." : {
+
+    },
     "This connection cannot access the pull request." : {
+
+    },
+    "This connection cannot access the selected commits." : {
 
     },
     "This connection changed. Select it again in Settings." : {
@@ -6854,9 +7072,6 @@
     },
     "This destination is set to be managed automatically. Adding it here will stop that." : {
       "comment" : "Warning when adding an SSH destination to the don’t-ask list removes it from the always-manage list"
-    },
-    "This diff is incomplete." : {
-      "comment" : "Notice shown above and below a branch diff that was cut short"
     },
     "This document is empty." : {
 
@@ -7134,6 +7349,9 @@
     "Unicode tables and grapheme handling — MIT and Unicode License V3" : {
       "comment" : "About credit for uucode and its Unicode data"
     },
+    "Unified diff" : {
+
+    },
     "Unknown" : {
       "comment" : "Composer placeholder when the terminal has not reported a folder"
     },
@@ -7178,6 +7396,12 @@
     },
     "Untitled Workspace" : {
       "comment" : "Dock menu label for a workspace that has no title."
+    },
+    "Untracked Files" : {
+
+    },
+    "Untracked files are unavailable for this comparison." : {
+
     },
     "Untrusted tool request · revision %arg" : {
 
@@ -7229,6 +7453,9 @@
     },
     "Update…" : {
       "comment" : "Menu action to start an available app update\nReview a status plugin update"
+    },
+    "Updated %arg" : {
+
     },
     "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
       "comment" : "Claude status plugin updated in place"
@@ -7313,6 +7540,9 @@
         }
       }
     },
+    "Verify the connection in Source Control Settings to see this comparison." : {
+
+    },
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
 
     },
@@ -7333,11 +7563,17 @@
     "View all files" : {
 
     },
+    "View Changes" : {
+
+    },
     "View Files" : {
       "comment" : "Command palette action that opens the Markdown file browser"
     },
     "View license" : {
       "comment" : "Button that opens the bundled Geist Sans license"
+    },
+    "Viewed" : {
+
     },
     "Visibility" : {
       "comment" : "Menu bar visibility settings label"
@@ -7347,6 +7583,9 @@
     },
     "Visual-only overlay. Off by default." : {
       "comment" : "Settings field hint for the CRT scanlines toggle"
+    },
+    "vs %arg" : {
+
     },
     "Waiting" : {
       "comment" : "Agent state label",
@@ -7441,6 +7680,9 @@
     },
     "Working" : {
       "comment" : "Active agents section"
+    },
+    "Working tree" : {
+
     },
     "Workspace" : {
 
