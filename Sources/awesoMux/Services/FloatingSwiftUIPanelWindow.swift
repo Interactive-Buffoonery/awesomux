@@ -84,8 +84,19 @@ final class FloatingSwiftUIPanelWindow: NSPanel {
             onModifierFlagsChanged?(event.modifierFlags.intersection(.deviceIndependentFlagsMask))
         }
 
-        if event.type == .keyDown, handlesKeyEvent?(event) == true {
-            return
+        if event.type == .keyDown {
+            if let onDismiss,
+                FloatingPanelEventPolicy.isDismissChord(
+                    type: event.type,
+                    keyCode: event.keyCode,
+                    isARepeat: event.isARepeat,
+                    modifiers: event.modifierFlags
+                ) || FloatingPanelEventPolicy.isCloseChord(event)
+            {
+                onDismiss()
+                return
+            }
+            if handlesKeyEvent?(event) == true { return }
         }
 
         if !isKeyWindow,

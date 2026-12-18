@@ -89,18 +89,6 @@ final class AboutPanelController {
         panel.onKeyStateChanged = { [weak self] isKey in
             self?.isKeyWindow = isKey
         }
-        panel.handlesKeyEvent = { [weak panel] event in
-            if FloatingPanelEventPolicy.isDismissChord(
-                type: event.type,
-                keyCode: event.keyCode,
-                isARepeat: event.isARepeat,
-                modifiers: event.modifierFlags
-            ) || FloatingPanelEventPolicy.isCloseChord(event) {
-                panel?.onDismiss?()
-                return true
-            }
-            return false
-        }
         return panel
     }
 }

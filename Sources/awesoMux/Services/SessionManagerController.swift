@@ -236,23 +236,7 @@ final class SessionManagerController {
         panel.onKeyStateChanged = { [weak self] isKeyWindow in
             self?.focusState.isKeyWindow = isKeyWindow
         }
-        panel.handlesKeyEvent = { [weak panel] event in
-            if FloatingPanelEventPolicy.isDismissChord(
-                type: event.type,
-                keyCode: event.keyCode,
-                isARepeat: event.isARepeat,
-                modifiers: event.modifierFlags
-            ) || FloatingPanelEventPolicy.isCloseChord(event) {
-                panel?.onDismiss?()
-                return true
-            }
-
-            if FloatingPanelEventPolicy.isGlobalWorkspaceJumpChord(event) {
-                return true
-            }
-
-            return false
-        }
+        panel.handlesKeyEvent = FloatingPanelEventPolicy.isGlobalWorkspaceJumpChord
         return panel
     }
 
