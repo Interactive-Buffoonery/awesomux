@@ -70,7 +70,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
     /// Fires on every divider resize tick with the sidebar pane's live width.
     var onLiveWidthChange: ((CGFloat) -> Void)?
 
-    /// Fires once when a user divider drag ends (wired in A6).
+    /// Fires once when a user divider drag ends.
     var onCommitWidth: ((CGFloat) -> Void)?
 
     /// Moves focus out of the sidebar before it becomes zero-width and reports
@@ -640,7 +640,6 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
         return position == .left ? safeCoordinate : extent - safeCoordinate
     }
 
-    /// Pure clamp, factored out for unit testing.
     static func clampedWidth(_ proposed: CGFloat, maxWidth: CGFloat) -> CGFloat {
         SidebarWidthPolicy.constrainedLiveWidth(for: proposed, maxWidth: maxWidth)
     }
@@ -1580,8 +1579,6 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
             userChoseRail: userChoseRail,
             isDraggingDivider: splitView.isTrackingDividerDrag
         ) {
-        // Both cases carry a target width and apply identically; only the pure
-        // decision distinguishes restore-on-grow from a starvation clamp.
         case let .restoreExpanded(width), let .clamp(width):
             applyPosition(width)
         case .none:

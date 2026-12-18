@@ -7,7 +7,7 @@ import Foundation
 /// SSH the pwd silently goes stale and the local-only Path Bar affordances would
 /// act on the wrong machine. Ghostty does NOT host-validate the title (OSC 0/2),
 /// so a remote shell's `user@host` prompt title still reaches us; that title is
-/// the only in-repo signal a pane went remote. (INT-508 SSH addendum. The robust
+/// the only in-repo signal a pane went remote. (The robust
 /// signals — Ghostty's OSC 3008 context signal, the pty child pid — aren't in
 /// libghostty's C API yet and are deferred.)
 public enum RemoteSessionSignal: Equatable, Sendable {
@@ -217,8 +217,7 @@ public enum RemoteSessionDetector {
 /// A pane whose title shows this machine's own LAN interface
 /// IP (e.g. `user@192.168.1.50`) is not in this set and would read as remote. That's
 /// the fail-safe direction (it only hides local affordances, never acts on the
-/// wrong machine), so the interface-IP set (getifaddrs) is intentionally omitted
-/// for the MVP.
+/// wrong machine), so the interface-IP set (getifaddrs) is intentionally omitted.
 public enum LocalHostnames {
     public static func resolve() -> Set<String> {
         var names: Set<String> = []

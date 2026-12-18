@@ -531,8 +531,7 @@ private struct TerminalBackgroundSettings: View {
     // pattern — but a 75ms trailing debounce coalesces a drag (30-60Hz
     // value updates) into a single AppSettingsStore write. Without this,
     // every drag tick fires AppearanceStore.update → attemptPersist →
-    // ConfigFileStore.save → atomic disk write (Codex flagged the disk
-    // churn + UI jank).
+    // ConfigFileStore.save → atomic disk write.
     private static let persistDebounceMilliseconds: UInt64 = 75
 
     let theme: AppearanceConfig.Theme
@@ -541,8 +540,7 @@ private struct TerminalBackgroundSettings: View {
     @Binding var colorHex: String
     // Draft + debounce Task are owned by AppearanceSettingsPane (not local @State
     // here) so its resetToDefaults() can cancel the debounce and resync the draft
-    // synchronously — see the comment on resetToDefaults() for why. Everything
-    // else about the draft/debounce pattern is unchanged: the draft updates live
+    // synchronously — see resetToDefaults() for why. The draft updates live
     // during a ColorPicker drag without committing every intermediate tick, and
     // commits to `colorHex` on a trailing debounce; preset clicks commit
     // immediately because they ARE the commit gesture, not a continuous drag.
@@ -651,9 +649,6 @@ private struct TerminalBackgroundSettings: View {
 
             TerminalBackgroundPreview(backgroundHex: previewHex, usesGhosttyConfig: mode == .ghostty)
         }
-        // draftColorHex's initial seed and its resync against external writes to
-        // colorHex both live on AppearanceSettingsPane now — it owns the @State,
-        // so it owns the .onAppear/.onChange that maintain it.
     }
 
     private var presetSelectionBinding: Binding<String> {
@@ -751,12 +746,6 @@ private struct TerminalBackgroundPresetGrid: View {
 /// the feature silently — nothing crashes, the swatch just lies.
 enum TerminalBackgroundPreviewForeground {
     static func color(for background: NSColor) -> Color {
-        // Defers to the shared crossover rather than repeating the luminance
-        // math: this previously applied the Rec. 709 coefficients to raw sRGB
-        // (no gamma expansion) against a 0.5 cut, which misread backgrounds
-        // just below the real WCAG black-vs-white crossover at ~0.179 and
-        // picked white where black was more readable.
-        //
         // Deliberately opaque. `backgroundIsDark` compares *opaque* black and
         // white, so any alpha here would decide on one colour and render
         // another — at #757575 the softened pair inverts the winner (white
@@ -779,9 +768,8 @@ struct TerminalBackgroundPreview: View {
             // override — the user's `~/.config/ghostty/config` controls
             // the actual color. Drawing a colored swatch here would lie
             // (we'd show Catppuccin Mocha while their Ghostty config may
-            // be Solarized, Gruvbox, anything). Show a neutral badge
-            // until awesoMux can read the resolved background from
-            // libghostty — tracked in INT-285.
+            // be Solarized, Gruvbox, anything). The resolved libghostty
+            // background is unavailable here, so show a neutral badge.
             HStack(spacing: 10) {
                 Image(systemName: "terminal")
                     .foregroundStyle(Color.aw.text2)

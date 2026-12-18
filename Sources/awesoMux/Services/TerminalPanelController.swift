@@ -46,8 +46,7 @@ final class TerminalPanelController {
     // MARK: - Floating-mode state
     //
     // Populated only in floating mode (`slots != nil`); companion leaves these
-    // dormant. Absorbed from the former floating panel controller so one
-    // controller serves both invocation modes.
+    // dormant.
 
     /// Per-workspace slot bookkeeping. `nil` in companion mode (single app-wide
     /// store); non-nil in floating mode. Every floating helper guards on it.
@@ -118,7 +117,7 @@ final class TerminalPanelController {
         )
     }
 
-    /// Pure display-change resize decision (INT-799 comment 2). A drag to
+    /// Pure display-change resize decision. A drag to
     /// another monitor sets `panelUserPositioned` *before* `didChangeScreen`
     /// fires, so the reload must NOT gate on it or the destination display's
     /// remembered size never loads. A live resize owns the size and short-
@@ -255,7 +254,7 @@ final class TerminalPanelController {
         slots?.store(for: workspaceID ?? FloatingSlotBook.unattachedWorkspaceID)?.selectedSession?.activePaneID
     }
 
-    /// Close-scoped variant (Task 8 consumer): does the floating slot for
+    /// Close-scoped variant: does the floating slot for
     /// `workspaceID` hold sessions whose close-risk gate would fire?
     func hasRiskyFloatingSessionsOnClose(for workspaceID: TerminalSession.ID) -> Bool {
         guard let store = slots?.store(for: workspaceID) else { return false }
@@ -1028,9 +1027,7 @@ final class TerminalPanelController {
 
     // MARK: - Floating mode
     //
-    // Absorbed verbatim (adjusting `floatingStores` -> `slots`, and the stored
-    // `isVisible` writes -> `presentation`) from the former
-    // floating panel controller. Floating is standalone: no `bind`, no parent
+    // Floating is standalone: no `bind`, no parent
     // observers, no child-window attach; the panel is the same titled+resizable
     // window the companion builds, positioned one-shot and re-bound per show.
 

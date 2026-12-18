@@ -33,7 +33,7 @@ enum ProcessLivenessProbe {
     /// PID recycled by the OS within the same wall-clock second would
     /// otherwise compare equal to a stale incarnation at second precision —
     /// `proc_bsdinfo` already reports `pbi_start_tvusec` for free, so there is
-    /// no reason to discard it (review finding).
+    /// no reason to discard it.
     static func processStartTime(pid: pid_t) -> Int? {
         guard pid > 0 else { return nil }
         var info = proc_bsdinfo()

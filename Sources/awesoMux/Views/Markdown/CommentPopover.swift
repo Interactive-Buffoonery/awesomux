@@ -16,14 +16,9 @@ struct AnnotationHandoffPresentation {
 
 // MARK: - FullCommentPopover
 
-/// Bigfoot-style annotation view shown when the user clicks a `•••` pill on an
-/// existing `<mark>` annotation. Shows the quoted text, the note, the thread,
-/// and inline edit / resolve / delete / reply actions. Edit drops into a
-/// native multiline editor in place.
-///
-/// Fix 2 (INT-562): removed dead Spacers and fixed heights; the view sizes to
-/// its intrinsic content height so short notes yield short popovers.
-/// Fix 4 (INT-562): all chrome colors use Catppuccin Mauve via `Color.aw`.
+/// Annotation view shown when the user clicks a `•••` pill on an existing
+/// `<mark>` annotation. Sizes to its intrinsic content so short notes yield
+/// short popovers.
 struct FullCommentPopover: View {
     let displayNumber: Int
     let annotation: PlanAnnotation
@@ -276,8 +271,8 @@ struct FullCommentPopover: View {
             }
 
             // Reply field. Return submits, and the visible send button gives
-            // switch/voice-control users a real target (review: a submit-only
-            // field has no accessible "send" action).
+            // switch/voice-control users a real target: a submit-only
+            // field has no accessible "send" action.
             if allowsEditing && !isEditing {
                 Divider()
                     .padding(.horizontal, 12)
@@ -422,11 +417,8 @@ struct FullCommentPopover: View {
 // MARK: - ComposeCommentPopover
 
 /// Popover for composing a new annotation on a selected text span.
-///
-/// Fix 3 (INT-562): auto-presented when the user finalises a text selection.
-/// Fix 2 (INT-562): compact layout — sizes to content.
-/// INT-580: a typed-intent picker chooses comment / replace / delete; the text
-/// field is the note, the replacement text, or an optional delete rationale.
+/// The typed-intent picker chooses comment / replace / delete; the text
+/// field holds a note, replacement text, or optional delete rationale.
 struct ComposeCommentPopover: View {
     let onSave: (String, PlanAnnotationIntent) async -> AnnotationSaveOutcome
     let onCancel: () -> Void
@@ -592,19 +584,9 @@ struct ComposeCommentPopover: View {
             .padding(10)
         }
         .frame(width: 300)
-        // Round-2 maintainer finding: the Comment/Replace/Delete segmented
-        // control read as a muted gray-purple with a stray divider instead of
-        // a crisp mauve pill — it looked nothing like the same component in
-        // Settings. Root cause: this view has no opaque background of its
-        // own, so it inherits NSPopover's default vibrant material; the
-        // segmented control's selected-fill (`accentSoft`, a 22%-opacity
-        // overlay per SettingsSegmented.swift) is exactly the kind of
-        // translucent content that vibrancy remaps, while Settings renders
-        // the identical component against a plain opaque window and looks
-        // correct. `AwModalView` (also hosted outside a normal window, see
-        // its own `panelBackground` comment) solves the identical class of
-        // problem the same way — give this popover its own opaque backdrop
-        // instead of trusting NSPopover's default material.
+        // NSPopover's vibrant material remaps the segmented control's translucent
+        // `accentSoft` selected fill. Use an opaque backdrop, as `AwModalView` does,
+        // so the same control keeps its Settings appearance.
         .background(Color.aw.surface.chrome)
         .disabled(submission.isInFlight)
         .accessibilityElement(children: .contain)
@@ -697,17 +679,13 @@ private struct AnnotationNoteTextViewRepresentable: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     let accessibilityLabel: String
-    // OpenCode review: the old TextField's placeholder doubled as its
-    // accessibility label; this bridge's label is fixed ("Annotation note"),
-    // so the intent-specific guidance ("Add a note…" vs "Replacement text…"
-    // vs "Why remove? (optional)") needs to reach VoiceOver as a hint instead.
+    // The fixed accessibility label ("Annotation note") identifies the field;
+    // intent-specific guidance belongs in its hint instead.
     let accessibilityHint: String
     let onSave: () -> Void
-    // The ancestor VStack carries `.disabled(submission.isInFlight)`; SwiftUI's
-    // native TextField picks that up for free, but an NSViewRepresentable
-    // doesn't unless it reads the environment explicitly (review finding:
-    // without this, the field stayed editable while Cancel/Save/segmented
-    // control correctly grayed out during an in-flight save).
+    // The ancestor VStack's `.disabled(submission.isInFlight)` does not reach
+    // an NSViewRepresentable automatically. Read the environment so the editor
+    // stays disabled alongside Cancel, Save, and the intent picker.
     @Environment(\.isEnabled) private var isEnabled
 
     @Environment(\.awTextScale) private var textScale
@@ -776,7 +754,7 @@ private struct AnnotationNoteTextViewRepresentable: NSViewRepresentable {
         textView.isSelectable = isEnabled
 
         if isFocused, isEnabled, textView.window?.firstResponder !== textView {
-            // Cross-model review: re-check state inside the dispatched closure,
+            // Re-check state inside the dispatched closure,
             // not just at schedule time — isFocused can change before the next
             // runloop tick (Binding reads live); isEditable reflects the AppKit
             // side's own current truth, which any intervening updateNSView call

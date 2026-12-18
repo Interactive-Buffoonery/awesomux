@@ -46,10 +46,6 @@ struct KeyboardCheatsheetView: View {
         .accessibilityElement(children: .contain)
     }
 
-    // The "Keyboard / Shortcuts" title block is gone entirely: the title bar
-    // band above already names the window, and repeating it here left the
-    // search field — the surface's actual content — pushed a row down for a
-    // label that said nothing new.
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {

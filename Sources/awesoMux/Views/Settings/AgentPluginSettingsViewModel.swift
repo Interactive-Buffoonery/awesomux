@@ -181,7 +181,7 @@ final class AgentPluginSettingsViewModel {
     @ObservationIgnored private var revisions: [AgentPluginProvider: UInt] = [:]
     @ObservationIgnored private var waitingForIdle: [AgentPluginProvider: [CheckedContinuation<Void, Never>]] = [:]
     /// The op kind in flight per folder, set on entry and cleared alongside
-    /// `probing`/`mutating`. Absent ⇒ idle. Gates the card's Cancel affordance (#8).
+    /// `probing`/`mutating`. Absent ⇒ idle. Gates the card's Cancel affordance.
     private(set) var inflightOp: [AgentPluginTarget: AgentPluginOpKind] = [:]
     /// Transient guidance/failure surfaced by the last action, cleared on the next.
     private(set) var actionGuidance: [AgentPluginTarget: String] = [:]
@@ -298,7 +298,7 @@ final class AgentPluginSettingsViewModel {
             ? (report?.status ?? .notInstalled)
             : .notConfigured
         // Neutral "Checking" until this folder's first report lands, whether its
-        // probe is running, queued, cancelled, or skipped; the next probe resolves it (#9).
+        // probe is running, queued, cancelled, or skipped; the next probe resolves it.
         let isCheckingInitialStatus = setup.enabled && report == nil
 
         return AgentPluginCardState(

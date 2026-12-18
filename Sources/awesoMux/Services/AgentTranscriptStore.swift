@@ -20,9 +20,6 @@ struct AgentTranscriptStore: Sendable {
     var cacheDirectoryURL: URL { cache.cacheDirectoryURL }
     var fileManager: FileManager { cache.fileManager }
 
-    /// Hand-written rather than synthesized: the stored property is now a
-    /// `GeneratedDocumentCache`, and a memberwise initialiser over that would
-    /// force every call site to construct one.
     init(
         cacheDirectoryURL: URL = GeneratedDocumentCache.supportDirectoryURL(
             named: AgentTranscriptStore.directoryName

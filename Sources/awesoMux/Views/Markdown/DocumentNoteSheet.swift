@@ -183,7 +183,7 @@ struct DocumentNoteSheet: View {
         } else {
             // Structurally unreachable now that the sheet captures its note at
             // open time; kept as a backstop so a future regression dead-ends
-            // into a recoverable state instead of an empty shell (review).
+            // into a recoverable state instead of an empty shell.
             ContentUnavailableView {
                 Label("Note Removed", systemImage: "note.text")
             } description: {

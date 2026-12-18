@@ -14,10 +14,6 @@ struct BranchDiffSectionIndex: Equatable {
     struct Hunk: Equatable {
         let runIndex: Int
         let header: HunkHeader?
-        // ponytail: no per-line numbering yet. A gutter (spec §6) can derive
-        // every line's old/new number from `header` plus the same walk that
-        // counts lines here; storing tens of thousands of pairs per tab for a
-        // feature that does not exist is memory spent on nothing.
     }
 
     struct Section: Equatable {
@@ -42,7 +38,7 @@ struct BranchDiffSectionIndex: Equatable {
     /// Keys are unique by construction (`key(keyText:occurrence:)` disambiguates
     /// repeats), so this is a total index of `sections`. Stored rather than
     /// scanned: the attributed-string builder asks once per heading, which was
-    /// O(n²) in changed-file count on the main thread (review).
+    /// O(n²) in changed-file count on the main thread.
     private let sectionsByKey: [String: Section]
 
     var keys: [String] { sections.map(\.key) }
@@ -72,7 +68,7 @@ struct BranchDiffSectionIndex: Equatable {
     /// Maximal spans of consecutive level-2 heading runs, in document order —
     /// one span per file heading, including its inline italic status run. Shared
     /// with `MarkdownAttributedStringBuilder.sectionKeysByRun`, which must derive
-    /// the SAME spans or a heading silently loses its chrome (review).
+    /// the SAME spans or a heading silently loses its chrome.
     static func headingSpans(in runs: [RenderedRun]) -> [Range<Int>] {
         var spans: [Range<Int>] = []
         var i = 0

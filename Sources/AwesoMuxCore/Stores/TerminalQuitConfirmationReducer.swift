@@ -40,11 +40,11 @@ struct TerminalQuitConfirmationReducer: Sendable {
 
     /// Returns the IDs of sessions with >=1 pane whose quit-risk inputs actually
     /// changed, so callers can reclassify
-    /// exactly those sessions' quit-risk cache membership (INT-420). This includes
+    /// exactly those sessions' quit-risk cache membership. This includes
     /// sessions whose panes were absent from the snapshot batch and got reset to
     /// safe defaults — `apply` walks every session, not just the ones sampled.
     /// Deliberately NOT `@discardableResult`: the one caller must reclassify
-    /// every changed session or the quit-risk cache silently drifts (INT-420).
+    /// every changed session or the quit-risk cache silently drifts.
     static func apply(
         risksByPaneID: [TerminalPane.ID: Bool],
         promptObservedByPaneID: [TerminalPane.ID: Bool],

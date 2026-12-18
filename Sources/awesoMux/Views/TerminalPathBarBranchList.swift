@@ -96,13 +96,9 @@ enum BranchListMenuModel {
         return checkoutSafe.filter { $0 != currentBranch }
     }
 
-    /// Cap on clickable rows in the foldout. `for-each-ref` is recency-sorted
-    /// (`--sort=-committerdate`), so the first 12 are the branches the user
-    /// actually switches between; deeper needs mean typing the checkout
-    /// yourself (or a future filter field). The cap replaces the old
-    /// `ScrollView`-past-8 path, which never worked: a ScrollView inside the
-    /// menu's `.fixedSize(horizontal: true, vertical: false)` container
-    /// collapses its content to zero height (pinned row + phantom gap only).
+    /// Show the 12 most recent branches. A ScrollView inside the menu's
+    /// `.fixedSize(horizontal: true, vertical: false)` container collapses
+    /// to zero height, so excess branches use a static overflow row.
     static let maxVisibleRows = 12
 
     static func visibleRows(_ branches: [String]) -> (visible: [String], overflow: Int) {

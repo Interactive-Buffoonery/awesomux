@@ -18,7 +18,6 @@ struct RailGroupAttentionBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPulsing = false
 
-    /// Only true attention states breathe; thinking stays calm.
     private var breathes: Bool { state == .needs || state == .error }
 
     var body: some View {
@@ -52,7 +51,7 @@ struct RailGroupAttentionBadge: View {
         .onChange(of: reduceMotion, initial: true) { _, _ in syncPulse() }
         .onChange(of: breathes) { _, _ in syncPulse() }
         .onDisappear {
-            // Stop the repeatForever loop so a recycled instance starts clean.
+            // Tear down repeatForever so a recycled instance starts clean.
             withAnimation(.linear(duration: 0)) { isPulsing = false }
         }
         // Spoken via the group header's accessibilityValue (collapsedStatePhrase);
@@ -71,9 +70,6 @@ struct RailGroupAttentionBadge: View {
     }
 }
 
-/// Counts of the attention states a collapsed group rolls up. `primaryState`
-/// resolves the single state the badge/dot renders, ordered needs > error >
-/// thinking (matching `AwState`'s own priority).
 struct CollapsedGroupAttention {
     var needs = 0
     var error = 0

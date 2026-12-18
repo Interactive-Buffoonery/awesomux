@@ -203,7 +203,7 @@ final class DiagnosticsModel {
         // superseding refresh) publishes committed state.
         guard ownedCapture else { return }
         // If a newer capture generation committed after our flight finished,
-        // skip stale sample effects (Codex residual: sample A overwriting refresh B).
+        // skip stale sample effects so an older sample cannot overwrite a newer refresh.
         guard outcome.generation == captureGeneration else { return }
         if let result = outcome.result {
             successfulSampleCount = nextIndex

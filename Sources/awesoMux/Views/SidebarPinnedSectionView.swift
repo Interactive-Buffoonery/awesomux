@@ -148,8 +148,6 @@ struct SidebarPinnedSectionView: View {
                         )
                     )
                     .accessibilityHint("")
-                    // Per-tile frame cache for the y-hit-test, scoped to the
-                    // pinned section's coordinate space.
                     .background(
                         GeometryReader { proxy in
                             Color.clear
@@ -194,9 +192,6 @@ struct SidebarPinnedSectionView: View {
                 )
                 .accessibilityAddTraits(.isHeader)
         } else {
-            // Mirror SidebarGroupView.groupHeader's expanded typography (the
-            // pin glyph stands in for the group's chevron + tint marker; a
-            // synthetic section has neither).
             HStack(spacing: 8) {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 9, weight: .bold))
@@ -229,8 +224,6 @@ struct SidebarPinnedSectionView: View {
         .id(session.id)
     }
 
-    /// The row itself. Separate from the scope above so its construction does
-    /// not nest a level deeper.
     @ViewBuilder
     private func row(
         for item: LiftedSessionEntry,

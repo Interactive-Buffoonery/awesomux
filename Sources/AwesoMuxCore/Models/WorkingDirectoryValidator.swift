@@ -5,7 +5,7 @@ public enum WorkingDirectoryValidator {
     /// Canonical form for stored/display paths: symlinks resolved + standardized.
     /// Form-only — never adds existence or ownership semantics. Canonicalizing once
     /// at ingest is what keeps the raw home-prefix strips in the display layer
-    /// correct under a symlinked/non-canonical home (INT-498) without pushing
+    /// correct under a symlinked/non-canonical home without pushing
     /// filesystem hits (and macOS firmlink asymmetry) into pure model code.
     public static func canonicalizedPath(_ path: String) -> String {
         // Absolute paths only: `URL(fileURLWithPath:)` resolves relative (and
@@ -32,7 +32,7 @@ public enum WorkingDirectoryValidator {
     /// for a reported live cwd — a user can legitimately `cd` into any directory
     /// they have search permission on (`/usr/share`, `/opt`, …). Requiring
     /// ownership for a reported cwd froze the path bar at the persisted value for
-    /// every non-user-owned directory (INT-576), so reported-cwd callers leave it
+    /// every non-user-owned directory, so reported-cwd callers leave it
     /// at the default `false`; only `validatedStartupDirectory` opts in.
     ///
     /// The `false` default is display/reveal-only. Any code that SPAWNS a process
@@ -181,7 +181,7 @@ public enum WorkingDirectoryValidator {
         // final symlink, so checking the caller-named path would let a
         // user-owned symlink into a root-owned dir (e.g. /tmp) pass the spawn
         // guard. Form-only for the relaxed reported-cwd path — ownership is
-        // skipped there entirely (INT-576), so its semantics are untouched.
+        // skipped there entirely, so its semantics are untouched.
         let canonicalPath = canonicalizedPath(path)
 
         // Ownership is a startup-dir guard only (see `validatedReportedDirectory`).

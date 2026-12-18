@@ -10,7 +10,7 @@ public enum SidebarWidthMode: Equatable, Sendable {
 /// Canonical sidebar-width policy for the main shell.
 ///
 /// The sidebar drags freely; its dynamic maximum is enforced by the split
-/// delegate against the live window width (INT-535). A commit preserves the
+/// delegate against the live window width. A commit preserves the
 /// exact dragged width above the rail threshold and settles to the tight rail
 /// below it.
 public enum SidebarWidthPolicy {
@@ -71,7 +71,7 @@ public enum SidebarWidthPolicy {
         }
 
         // Preserve the exact free width so `⌘\` restores what the user dragged to,
-        // not a snapped canonical (INT-535). Only fall back when the stored width
+        // not a snapped canonical. Only fall back when the stored width
         // is itself collapsed-band or non-finite.
         let committed = committedWidth(for: width)
         return mode(for: committed) == .collapsed
@@ -94,7 +94,7 @@ public enum SidebarWidthPolicy {
         currentWidth: CGFloat,
         previousLastNonCollapsedWidth: CGFloat?
     ) -> CGFloat {
-        // Preserve the exact free width (INT-535) — only retain the previous value
+        // Preserve the exact free width — only retain the previous value
         // when the current width is in the collapsed band.
         let committed = committedWidth(for: currentWidth)
         if mode(for: committed) == .collapsed {

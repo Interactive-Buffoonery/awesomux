@@ -1,11 +1,7 @@
 import Foundation
 
-/// Lifted-first flattened session order — the sidebar's visual order when no
-/// filter is active. Jump digits, Previous/Next Workspace, the Dock menu, and
-/// the sidebar badges must all resolve from THIS order or ⌘-digit labels lie
-/// (INT-737 plan review). Lives in the app-facing core (not on the `internal`
-/// `WorkspaceTreeReducer`) so the SidebarView label map and the app's
-/// jump/prev/next actions share one definition.
+/// Use the unfiltered sidebar order for jump digits, Previous/Next Workspace,
+/// Dock items and badges so each shortcut selects the workspace it labels.
 public enum WorkspaceNavigationOrder {
     /// Needs Input first, then pinned in pin order, then the remaining sessions
     /// in group order. Stale IDs (no live session) are dropped so the order
@@ -32,7 +28,7 @@ public enum WorkspaceNavigationOrder {
     /// that row out of Needs Input and reorders the very list the walk came
     /// from. Re-deriving the position from the mutated order on the next press
     /// skips a workspace and revisits one already seen (`A → B → A`), so a run
-    /// keeps walking the order captured at its first press (INT-819).
+    /// keeps walking the order captured at its first press.
     public struct TraversalRun: Equatable, Sendable {
         public var order: [TerminalSession.ID]
         /// The selection this run last produced. Anything else means selection

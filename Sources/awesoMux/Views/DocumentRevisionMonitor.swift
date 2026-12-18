@@ -8,7 +8,7 @@ import Observation
 /// group's stable id, so background watching survives the group view
 /// unmounting on a session switch. Edits made while the user works in another
 /// session keep recording; the remount reveals them instead of silently
-/// re-baselining (INT-782 review finding).
+/// re-baselining.
 ///
 /// A monitor is released — watchers stopped — only when its group has left
 /// every session layout. The group view sweeps on appearance and

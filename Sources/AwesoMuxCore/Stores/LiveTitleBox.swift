@@ -227,56 +227,21 @@ public final class LiveTitleBox {
                 channel.title = title
             }
         } else {
-            // Load-bearing, NOT dead — do not delete it as unreachable.
-            // `SessionStore.liveTitleBox(for:)` caches a new box
-            // unconditionally but only adopts when
-            // `storedSessionForLiveTitleBox` finds the session, which it
-            // deliberately does not mid-structural-mutation. That box has no
-            // channels, and the next silent report lands right here. Dropping
-            // the title instead would freeze that pane's bar until the next
-            // publish; seeding costs one session-wide wake, once per pane.
+            // A box cached before the session index is repaired can
+            // start without channels. Seed the missing one on the first
+            // silent report or its pane title freezes until the next publish.
             paneChannels[paneID] = LivePaneTitle(title: title)
         }
 
-        // The publish trigger is the caller's leading-edge gate, stamped at
-        // write time — deliberately not a timer or a trailing debounce held by
-        // the box: coalescing that trails the last write needs a scheduled
-        // wake-up, and the repo ratchets against new sleeps/polling in
-        // production code (`script/check_test_waits.sh`). Keeping ONE gate in
-        // the store is also what makes the row and the title-derived
-        // projections provably in phase; a second per-box window (its old
-        // home) let them phase independently (issue #327).
+        // SessionStore.tickLiveTitle gates both this mirror and the sidebar
+        // projections. A separate timer could put the row out of sync with
+        // search results and VoiceOver labels (ADR-0031).
         //
-        // Ceiling, stated exactly: a title tick that lands inside the window,
-        // with no later tick and no other publish, leaves the coarse mirror one
-        // title behind — so a sidebar row can name a workspace by its
-        // second-to-last title until something else publishes. Every surface
-        // derived from the mirror lags TOGETHER with it; what it cannot do any
-        // more is disagree with the row.
-        //
-        // Partial mitigation, and the limits of it matter as much as the
-        // mitigation: attention / unread / agent-state changes publish `groups`,
-        // which routes through `adopt` and updates the mirror unthrottled, so an
-        // AGENT pane that goes quiet is usually corrected. That does NOT cover a
-        // plain foreground process with no agent state — a `vite` / `cargo
-        // watch` / `pytest -f` watcher that titles itself twice per rebuild and
-        // then sits idle publishes no `groups` at all (`updateShellActivity`
-        // fires only on an activity CHANGE, and the shell stays busy). For that
-        // pane the mirror can name the previous rebuild's outcome for as long as
-        // the user leaves it alone. That is a real, ordinary case, not a
-        // theoretical one; it is accepted here rather than hidden.
-        //
-        // Upgrade path if it is ever actually reported: fold a trailing flush
-        // into scheduling that already exists — the same `onDisplayOnlyTitleWrite`
-        // hook `liveTitleGeneration` names — rather than adding a timer here. Not
-        // done now because that hook is gated on the `restoreWorkspaces` setting,
-        // and render correctness must not depend on whether the user persists
-        // sessions.
-        //
-        // Any consumer that uses these titles as an edge-triggered SIGNAL rather
-        // than as text must stay on the fine channel — a coalesced channel drops
-        // intermediate values, and a dropped edge is not a late edge. See
-        // `LiveTitleReads.workspaceAndPaneTitle`.
+        // A final title change inside the window can stay hidden until the
+        // next publish. Agent-state changes usually trigger one, but a long-
+        // running shell command can stay busy without publishing again.
+        // Consumers that need every transition must use the fine channel
+        // (`LiveTitleReads.workspaceAndPaneTitle`).
         if publishCoarseNow {
             publishCoarse()
         }
@@ -301,15 +266,8 @@ public final class LiveTitleBox {
 }
 
 /// One pane's displayed title, as its own observable so that writing it wakes
-/// only the views rendering that pane.
-///
-/// File-private, and `LiveTitleBox.paneChannels` is private, so a reference
-/// cannot escape the box. `adopt` reuses a live pane's channel, but a channel is
-/// dropped when its pane closes and a pane that returns gets a fresh one — so a
-/// captured reference can outlive the channel the box actually writes to, and
-/// whatever registered on it would freeze. That is the one obligation this
-/// design could have left to a future caller to remember, and the visibility
-/// removes it rather than documenting it.
+/// only the views rendering that pane. Keep the channel private because a
+/// reopened pane gets a new channel and observers of the old one stop updating.
 @MainActor
 @Observable
 private final class LivePaneTitle {

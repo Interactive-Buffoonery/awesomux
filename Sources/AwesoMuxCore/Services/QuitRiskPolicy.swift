@@ -6,7 +6,7 @@ public struct QuitRiskInputs: Sendable, Hashable {
     public var agentExecutionState: AgentExecutionState
     public var lastAgentStateChangeAt: Date
     /// The OSC-133 prompt-marker signal (`!cursorIsAtPrompt`). A corroborating
-    /// risk signal, not the sole one — see INT-217 / the PR #142 lesson.
+    /// risk signal, not the sole one.
     public var awayFromPrompt: Bool
     /// Whether this pane has emitted at least one trustworthy prompt marker.
     /// Before that, `awayFromPrompt` is also Ghostty's startup default and
@@ -48,7 +48,7 @@ public struct QuitRiskDecision: Sendable, Hashable {
     static func risk(_ reason: QuitRiskReason) -> QuitRiskDecision { .init(isRisk: true, reason: reason) }
 }
 
-/// Pure quit-risk decision (INT-217). Process liveness is the primary signal;
+/// Pure quit-risk decision. Process liveness is the primary signal;
 /// OSC-133 away-from-prompt corroborates; agent-execution freshness is the
 /// fallback when no live foreground is sampled. Testable without SwiftUI.
 public enum QuitRiskPolicy {
@@ -134,7 +134,7 @@ public enum QuitRiskPolicy {
         // the same standing `.idleShell` has on the non-bridged path. Only the
         // unverified case still needs a runtime-observed OSC-133 marker, which
         // resets on app relaunch and would otherwise nag every reattached idle
-        // pane (issue #190, mechanism 2).
+        // pane.
         if inputs.liveness == .bridgedIndeterminate && !inputs.promptObserved {
             return .risk(.indeterminate)
         }

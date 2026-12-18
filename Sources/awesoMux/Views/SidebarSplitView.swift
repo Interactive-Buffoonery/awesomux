@@ -12,9 +12,7 @@ import SwiftUI
 /// `onCommitWidth` (drag end → persists the width).
 struct SidebarSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresentable {
     let terminalMinimumWidth: CGFloat
-    /// Initial divider position (the persisted width). Applied once.
     let initialWidth: CGFloat
-    /// Channel for `ContentView` to command the divider (the `⌘\` toggle).
     let proxy: SidebarSplitProxy
     let hostPresentation: SidebarHostPresentationState
     var position: AppearanceConfig.SidebarPosition = .left

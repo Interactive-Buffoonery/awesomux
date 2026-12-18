@@ -117,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    // MARK: - Dock / menu bar command menu (INT-633, INT-635)
+    // MARK: - Dock / menu bar command menu
 
     /// Right-click Dock menu. Rebuilt on every request so it always reflects the
     /// current recents. Every item targets the delegate (which holds the stores)
@@ -448,7 +448,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Workspace-selection shortcuts (⌘1…⌘9, ⇧⌘[ / ⇧⌘]) leak through the
     /// floating terminal panel; unconditional surfacing would let them steal
     /// key status from the panel mid-use. Only surface when no primary window
-    /// is on screen — the zero-window/miniaturized case INT-718 fixes.
+    /// is on screen — the zero-window/miniaturized case.
     func surfacePrimaryWindowIfNotVisible(
         caller: StaticString = #function,
         fileID: StaticString = #fileID,
@@ -542,15 +542,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
 
-        // Bug 1 fix: opt the foreground app into banner + sound presentation.
-        // macOS otherwise quietly stuffs notifications into the Notification
-        // Center list while awesoMux is frontmost — the user only notices
-        // them when something else takes focus and surfaces the queue.
+        // Without a delegate, macOS silently files foreground notifications
+        // instead of consulting our presentation policy.
         UNUserNotificationCenter.current().delegate = self
 
-        // Sweep stale temp PNGs from prior sessions in the background. Cleanup
-        // runs here exactly once per launch instead of on every image paste —
-        // the per-paste version showed up as a main-thread directory walk.
+        // Sweep stale temp PNGs once per launch in the background to avoid a
+        // main-thread directory walk on every image paste.
         ClipboardPasteImageStore.scheduleCleanup()
 
         installWindowFrameObservers()
@@ -623,7 +620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Persist the primary window's frame under our stable key on every
-    /// resize/move so the next launch restores it (INT-548). One-shot install;
+    /// resize/move so the next launch restores it. One-shot install;
     /// the observers live for the process. `didResize` (not just
     /// `didEndLiveResize`) is intentional — it also captures programmatic resizes
     /// from a tiling WM or a display reconfiguration, which is exactly the state
@@ -749,23 +746,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isSystemInitiated = isSystemInitiatedQuit
 
         // The synchronous risk walk (surface enumeration + libproc sampling)
-        // now runs on the system-quit path too — this used to return
-        // .terminateNow before touching libghostty to protect loginwindow's
-        // shutdown timer. Accepted tradeoff: sampling is inherent to warning
-        // about risky sessions at all, and the walk is bounded by the open
-        // surface count. The timeout below caps everything after it.
-        //
-        // INT-185: this used to resample the shared surface dictionary once
-        // per consuming store — main + every floating slot + the pop-up
-        // store, unbounded in floating-slot count. `GhosttyRuntime` now
-        // exposes `currentTerminalQuitConfirmationSnapshots()` so this scan
-        // samples ONCE and fans the same snapshot out to all three — the
-        // measured per-surface libproc cost itself (~17-75µs depending on
-        // shape) was never the multiplier, the redundant resampling was.
-        // Libghostty FFI reads, OSC-133 prompt-marker sampling, and the
-        // `SessionPersistence.flush` below remain unmeasured by this change —
-        // if a real report of felt quit lag shows up, look there next, not
-        // back at this probe.
+        // also runs on system quit so risky sessions can be warned about. It
+        // is bounded by the open surface count; the timeout below caps only
+        // the work after it. Sample once and share across all stores to avoid
+        // multiplying the scan by floating-slot count. The measured libproc
+        // cost was ~17–75µs per surface; libghostty FFI reads, OSC-133 sampling,
+        // and `SessionPersistence.flush` remain unmeasured.
         if let ghosttyRuntime {
             let snapshots = ghosttyRuntime.currentTerminalQuitConfirmationSnapshots()
             sessionStore?.updateTerminalQuitConfirmationRisks(snapshots)
@@ -1025,7 +1011,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Live read (not a stored flag): the popover is .transient and closes on
         // any outside click without notifying our code, so only isShown at open
-        // time is trustworthy (INT-748).
+        // time is trustworthy.
         DocumentComposeGuard.isComposing = {
             DocumentPaneView.activeCommentPopover?.isShown == true
         }
@@ -1301,7 +1287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let extra = sessions.count > 3
             ? LocalizedPluralStrings.quitOverflowSuffix(count: sessions.count - 3)
             : ""
-        // Tailor the noun to the actual cause. After INT-216, "agent activity"
+        // Tailor the noun to the actual cause. "Agent activity"
         // would lie to a user who is only running shell processes (vim, ssh,
         // npm) — VoiceOver users in particular have no other channel to
         // disambiguate why the prompt fired.
@@ -1357,7 +1343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `NSApp.isActive` at task-execution time — and a quick resign/become
     /// flap inside the hop would have us evaluating a `didResignActive`
     /// event as if the app were still active, suppressing the deferred
-    /// banner this PR exists to surface.
+    /// banner.
     func evaluateAndPostNotifications(isAppActiveOverride: Bool? = nil) {
         guard let sessionStore else {
             return
@@ -1427,7 +1413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         pendingWorkspaceAnnouncements.append(contentsOf: announcements)
-        // Non-resetting batch drain (INT-504 R2 item 1): a single drain task
+        // Non-resetting batch drain: a single drain task
         // owns one fair 500ms window. Later announcements ride the in-flight
         // window instead of cancelling-and-restarting it — a resetting timer let
         // a steady trickle of crossings starve an earlier valid announcement
@@ -1447,13 +1433,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Rebuilds each queued crossing from the LIVE rollup at drain time, then
-    /// speaks the collapsed result. Rebuilding (not re-validating the captured
-    /// snapshot) fixes the stale-identity bug (INT-504 R2 item 2): a workspace's
-    /// title / winning pane / winning agent kind may have changed while its
-    /// rollup stayed announce-worthy, and VoiceOver must speak the current
-    /// identity. A workspace that left the announce-worthy set returns nil and is
-    /// dropped.
+    /// Rebuild queued announcements from the live rollup at delivery.
+    /// VoiceOver needs the current title and winning agent even when the
+    /// state hasn't changed. Skip workspaces that no longer need attention.
     private func drainWorkspaceAttentionAnnouncements(
         _ batch: [WorkspaceAttentionAnnouncementTracker.Announcement]
     ) {
@@ -1476,17 +1458,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WorkspaceAttentionAnnouncementDelivery.deliver(live)
     }
 
-    // Bug 2 fix: focus changes need to re-fire the policy evaluation.
+    // Focus changes need to re-fire the policy evaluation.
     // Otherwise an attention transition that landed while the user was
     // looking at awesoMux (visible-state-only) never gets the interruptive
     // banner upgrade when they later look away.
     //
-    // The active-space (Mission Control) observer was tried and dropped.
-    // `NSApp.isActive` does not change on a Spaces switch alone, so the
-    // observer fired but the policy couldn't see the difference. Worse, it
-    // interrupted macOS's own VoiceOver Space-name announcement on every
-    // swipe. The `didResign/didBecomeActive` pair already covers the cases
-    // where awesoMux's effective foreground status actually changes.
+    // `NSApp.isActive` does not change on a Spaces switch alone. Observing
+    // active-space changes would interrupt macOS's VoiceOver Space-name
+    // announcement without changing the policy result. The
+    // `didResign/didBecomeActive` pair covers effective foreground changes.
     private func installFocusObservers() {
         let appCenter = NotificationCenter.default
 

@@ -9,7 +9,7 @@ struct PaneLayoutReducer: Sendable {
 
     /// How far apart two revisions of the same pane are, for the two decisions
     /// that have to agree about it: whether `updatePane` produced anything at
-    /// all, and whether `SessionStore` publishes `groups` for it (issue #311).
+    /// all, and whether `SessionStore` publishes `groups` for it.
     enum PaneChangeKind: Sendable {
         case unchanged
         /// Only chrome text moved, so the write can route to the live-title
@@ -20,15 +20,11 @@ struct PaneLayoutReducer: Sendable {
         case durable
     }
 
-    /// Deliberately one list serving both decisions. They were hand-maintained
-    /// complements, and a field added to only one of them would be classified
-    /// display-only and land silently — the exact freeze #311 fixed. Adding a
-    /// field `updatePane` can move now means editing this function and nothing
-    /// else; `PaneChangeClassificationTests` scrapes the assignments below to
-    /// prove the two stay in step.
-    ///
-    /// `TerminalPane ==` cannot stand in here: it is a render-only subset and
-    /// would miss live-title and connection-health changes entirely.
+    /// Use one classification for both the reducer and the publish decision.
+    /// `TerminalPane ==` compares a render-only subset and misses live-title
+    /// and connection-health changes. An omitted field can be dropped as
+    /// unchanged or ride a title write without publishing `groups`. Cover new
+    /// `updatePane` fields in `PaneChangeClassificationTests`.
     static func paneChangeKind(from old: TerminalPane, to new: TerminalPane) -> PaneChangeKind {
         if new.workingDirectory != old.workingDirectory
             || new.remoteHost != old.remoteHost
@@ -125,7 +121,7 @@ struct PaneLayoutReducer: Sendable {
         if !preserveFocus { session.activePaneID = newPane.id }
         // Re-sync chrome for the transition out of the lone-pane carve-out: a
         // pinned lone pane owns the workspace title, but the moment it gains a
-        // sibling F6 applies and the title must revert to the live-derived
+        // sibling the title must revert to the live-derived
         // name. Synchronize with whichever pane now owns focus.
         syncSessionChromeToActivePane(&session, releasingLonePaneTitle: releasingLonePaneTitle)
         return (session, newPane.id)
@@ -962,7 +958,7 @@ struct PaneLayoutReducer: Sendable {
                     // can differ from its original-path title. Neither is a prompt
                     // title while an idle local shell owns the terminal: no SSH
                     // client is running, so the host is a stale or unresolved
-                    // local name (#698). Probed last; it reads process state.
+                    // local name. Probed last; it reads process state.
                     let isLocalTitle =
                         pane.executionPlan == .local
                         && (sanitized == directoryBasename || localShellOwnsTerminal())
@@ -1151,7 +1147,7 @@ struct PaneLayoutReducer: Sendable {
     /// Calls `syncSessionChromeToActivePane` when the renamed pane is active so
     /// the workspace title refreshes immediately. In a split, sync reads the
     /// pane's `liveTerminalTitle`, never its custom `title`, so the custom name
-    /// can't leak into the workspace title (F6 — pane titles stay independent of
+    /// can't leak into the workspace title (pane titles stay independent of
     /// the workspace title). On a LONE pane the pin deliberately becomes the
     /// workspace title — see the lone-pane carve-out in sync.
     static func renamePane(
@@ -1256,15 +1252,9 @@ struct PaneLayoutReducer: Sendable {
             return
         }
 
-        // Workspace title follows the active pane's live title, not its pinned
-        // custom pane title (F6) — EXCEPT on a lone pane, which has no pane
-        // title bar: the workspace bar is the only surface its pinned title
-        // can show ("a single full-window pane stays bare — the workspace bar
-        // already names it", INT-283 design). Only agent channels (local
-        // runtime rename + bridge pane-rename) can pin a lone pane's title —
-        // the pane-bar rename affordance needs 2+ panes — so this carve-out
-        // changes no user-driven rename semantics. A user-renamed workspace
-        // still wins over both.
+        // A user-renamed workspace wins. Otherwise follow the active pane's
+        // live title. A lone pane has no title bar, so only the workspace bar
+        // can show its pinned title, including agent renames.
         if !session.isTitleUserEdited {
             if !session.layout.hasMultiplePanes, activePane.isTitleUserEdited {
                 session.title = activePane.title

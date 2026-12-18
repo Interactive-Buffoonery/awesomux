@@ -2,10 +2,8 @@ import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import Foundation
 
-/// Pins for the session manager: the user "forever" backstop that exempts a
-/// daemon from idle/age reaping. Persisted as app-support JSON — NOT config.toml,
-/// because pins are keyed by ephemeral, machine-local daemon UUIDs that mean
-/// nothing in a portable human-edited config (see design spec §8).
+/// Pinned daemons are exempt from idle and age limits. Their machine-local
+/// UUIDs belong in Application Support, outside portable `config.toml`.
 final class DaemonPolicyStore {
     private struct Payload: Codable { let pins: [TerminalSessionID] }
 

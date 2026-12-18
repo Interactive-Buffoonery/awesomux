@@ -5,11 +5,6 @@ import SwiftUI
 
 // MARK: - AgentPluginCard
 
-/// Settings card for a CLI-driven agent provider (Claude Code, Codex). Mirrors the
-/// file-drop `AgentIntegrationSettingsCard` layout (header + status badge,
-/// editable binary/config-home fields, path summary) and adds the CLI-specific
-/// surfaces: rendered plugin source row, resolved helper path row, dist/ warning
-/// banner, and one `AgentPluginFolderSection` per config folder.
 struct AgentPluginCard: View {
     /// The config field's folder; provider-wide fields come from it.
     let state: AgentPluginCardState
@@ -27,9 +22,9 @@ struct AgentPluginCard: View {
     /// keeps the card from owning the runner.
     var confirmation: (AgentPluginTarget, AgentPluginAction) -> AgentPluginConfirmation
     var onConfirmedAction: (AgentPluginTarget, AgentPluginAction) -> Void
-    /// Triggers a manual read-only status re-probe of one folder (#6).
+    /// Triggers a manual read-only status re-probe of one folder.
     var onCheckStatus: (AgentPluginTarget) -> Void
-    /// Cancels an in-flight probe (#8). Only surfaced while a probe is running.
+    /// Cancels an in-flight probe. Only surfaced while a probe is running.
     var onCancel: () -> Void
     var onAddFolder: (String) -> Void
     var onForgetFolder: (AgentPluginTarget) -> Void
@@ -469,7 +464,7 @@ struct AgentPluginFolderSection: View {
         // Enabled whenever the provider is on and nothing is in flight. Unlike the
         // mutating buttons it is not gated on status: a re-probe is always valid,
         // and it is the manual escape for a stale "Needs review" after an
-        // out-of-band approval (#6).
+        // out-of-band approval.
         let enabled = isEnabled && !state.isBusy
         return Button(action: onCheckStatus) {
             Label("Check status", systemImage: "arrow.clockwise.circle")
@@ -484,7 +479,7 @@ struct AgentPluginFolderSection: View {
     private var cancelButton: some View {
         // Only shown while a probe is in flight (state.canCancel). A probe closes
         // its transport cleanly on cancel; mutations expose no Cancel because the
-        // CLI op is not cancellation-aware (#8).
+        // CLI op is not cancellation-aware.
         Button(action: onCancel) {
             Label("Cancel check", systemImage: "xmark.circle")
         }

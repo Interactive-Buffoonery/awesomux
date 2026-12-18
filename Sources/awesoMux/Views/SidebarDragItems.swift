@@ -12,8 +12,6 @@ import UniformTypeIdentifiers
 // always reaches drop targets. We discriminate workspace vs. group drags
 // at the application layer via a `kind` field, not at the UTType layer.
 
-/// On-the-wire kind discriminator. Embedded in every dragged payload so
-/// drop targets can validate they're receiving the right kind of drag.
 enum SidebarDragKind: String, Codable {
     case workspace
     case group
@@ -55,8 +53,6 @@ struct WorkspaceGroupDragItem: Codable {
 
 // MARK: - NSItemProvider register/decode helpers
 
-/// Register a Codable drag payload onto the provider under
-/// `UTType.utf8PlainText`. Used by `.onDrag` callsites.
 func registerSidebarDragPayload<T: Encodable>(
     _ value: T,
     on provider: NSItemProvider

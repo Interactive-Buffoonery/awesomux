@@ -4,7 +4,7 @@ import UnicodeHygiene
 /// Routes OSC 8 hyperlink click-throughs to either a direct open or a
 /// block-confirm modal, based on the URL's threat profile.
 ///
-/// v1 posture (INT-16), refined per TR39 in INT-454:
+/// TR39 policy:
 /// - Block a host when a DNS label either mixes scripts that could be
 ///   confused for one another (the classic Latin/Cyrillic/Greek homograph
 ///   triad — see `UnicodeHygiene.hasSuspiciousScriptMixing`) OR is a
@@ -37,8 +37,8 @@ import UnicodeHygiene
 ///   recognizes Latin/Cyrillic/Greek, so non-Latin scripts outside that
 ///   triad never register as "mixed" in the first place. Revisit if a
 ///   real confusable combination outside the triad shows up.
-/// - **Whole-script confusables outside the curated Cyrillic table**
-///   (#143). `hostHasWholeScriptConfusableLabel` flags a pure-non-Latin
+/// - **Whole-script confusables outside the curated Cyrillic table**.
+///   `hostHasWholeScriptConfusableLabel` flags a pure-non-Latin
 ///   label only when every letter is in a small hand-audited Cyrillic→Latin
 ///   lookalike set, chosen to keep false positives near zero on legitimate
 ///   single-script domains. The accepted ceiling: a Latin string needing a
@@ -52,7 +52,6 @@ import UnicodeHygiene
 ///   degrades the visual spoof). Widen the table or add scripts when a real
 ///   miss surfaces — but weigh each addition's false-positive cost on
 ///   legitimate single-script text.
-/// - **Peek-popover** for safe URLs — preview-before-click is INT-453.
 public enum URLClassifier {
     public enum Decision: Equatable, Sendable {
         case openDirect
@@ -242,7 +241,7 @@ public enum URLClassifier {
             return hostContainsPunycodeLabel(displayHost)
         }()
 
-        // TR39 mixed-script detection (INT-454): block a label only when it
+        // TR39 mixed-script detection: block a label only when it
         // mixes scripts that could be confused for one another — the same
         // Latin/Cyrillic/Greek homograph policy `UnicodeHygiene` already
         // enforces for display strings elsewhere in the app. A label that's
@@ -256,12 +255,11 @@ public enum URLClassifier {
         // `displayHost` here has already been through Foundation's IDNA
         // processing, which folds some compatibility characters (`µ` →
         // Greek `μ`). That's fine for this call site specifically: a folded
-        // host that now "mixes" is either genuinely non-ASCII (already
-        // blocked pre-INT-454 too — no new false positive) or a punycode
+        // host that now "mixes" is either genuinely non-ASCII or a punycode
         // round-trip Foundation already normalized before we ever see it.
         let hostIsMixedScript = displayHost.map(hostHasMixedScriptLabel) ?? false
 
-        // TR39 whole-script confusables (#143): mixed-script leaves a label
+        // TR39 whole-script confusables: mixed-script leaves a label
         // that's *entirely* one non-Latin script untouched, so a pure-Cyrillic
         // label that spells a Latin word in homoglyphs (`аррӏе` ≈ "apple")
         // reads clean above. Catch it here and route to the same soft confirm.
@@ -351,7 +349,7 @@ public enum URLClassifier {
     }
 
     /// Cyrillic letters that are convincing *lowercase* Latin homoglyphs —
-    /// the whole-script-confusable alphabet (#143). Values are lowercase and
+    /// the whole-script-confusable alphabet. Values are lowercase and
     /// `labelIsWholeScriptConfusable` lowercases its input first, so uppercase
     /// Cyrillic is covered for free (Swift's `String.lowercased()` is
     /// Unicode-aware: `А` → `а`) without a second table.
@@ -390,7 +388,7 @@ public enum URLClassifier {
         "\u{0443}",  // у → y
     ]
 
-    /// TR39 whole-script confusable detection (#143), per DNS label — the same
+    /// TR39 whole-script confusable detection, per DNS label — the same
     /// per-label scoping as `hostHasMixedScriptLabel`, so a dangerous label
     /// (`аррӏе`) is flagged even when a safe sibling label (`.com`, or a
     /// non-confusable Cyrillic label) sits beside it.

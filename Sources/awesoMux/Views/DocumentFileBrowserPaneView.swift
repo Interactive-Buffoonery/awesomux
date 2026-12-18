@@ -1,7 +1,6 @@
 import AwesoMuxCore
 import SwiftUI
 
-/// Hosts the existing file browser before a document has been selected.
 struct DocumentFileBrowserPaneView: View {
     let group: AwesoMuxCore.DocumentGroup
     let session: TerminalSession

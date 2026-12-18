@@ -10,8 +10,7 @@ import os
 /// Keep this as one bridge type with focused extensions for surface lifecycle,
 /// input, terminal events, process-exit handling, and text input. Three focused
 /// state holders store lifecycle, terminal-event, and input state while unsafe
-/// native storage remains exclusively on this view. Introduce a coordinator only
-/// if bridge ownership grows beyond those responsibilities.
+/// native storage remains exclusively on this view.
 final class GhosttySurfaceNSView: NSView {
     static let terminalDiagnosticsLogger = Logger(
         subsystem: "com.interactivebuffoonery.awesomux",
@@ -294,7 +293,7 @@ final class GhosttySurfaceNSView: NSView {
         // exit supervision — which disposes as the front half of a respawn — can
         // still read them.
         commandBridgeEnactor.notifyNativeSurfaceDisposed()
-        // INT-632: the bypass latch describes an in-flight gesture on THIS
+        // The bypass latch describes an in-flight gesture on THIS
         // surface incarnation — a respawn mid-gesture must not staple a
         // synthetic Shift onto a release the new surface never saw a press
         // for. Not reset in update(session:pane:...): that runs on every
@@ -481,8 +480,8 @@ final class GhosttySurfaceNSView: NSView {
         // land on a zombie "Terminal content area" stop under the overlay;
         // restore when the overlay clears. Driven from `update` (which re-runs
         // whenever `remoteReconnect` changes, same as the overlay gate) so latch,
-        // reconnect, re-latch, and heal are all covered by one seam (INT-697
-        // fix #3c). Change-guarded to keep the re-render hot path free of
+        // reconnect, re-latch, and heal are all covered by one seam.
+        // Change-guarded to keep the re-render hot path free of
         // redundant AppKit writes.
         let shouldBeAccessibilityElement = pane.remoteReconnect == nil
         if !shouldBeAccessibilityElement {
@@ -573,9 +572,8 @@ final class GhosttySurfaceNSView: NSView {
         updateSurfaceDisplayID()
         sizeDidChange(contentSize)
 
-        // Only refresh on RE-attach. A freshly-created surface has no stale
-        // frame to clear; an already-existing one being reattached to a
-        // window is the workspace-return path INT-196 exists to fix.
+        // Returning to a workspace can reattach a stale frame. A newly
+        // created surface has nothing to clear.
         if window != nil, surfaceExistedBeforeMount {
             refreshSurfaceDisplay()
         }
@@ -595,13 +593,12 @@ final class GhosttySurfaceNSView: NSView {
     /// A split collapse can detach this view AFTER the surviving single-pane
     /// container already adopted it: SwiftUI may give the outgoing split
     /// subtree one more update pass with the stale layout, which steals the
-    /// view into a container that is then dismantled (observed live —
-    /// INT-600). The surviving container still claims the view but gets no
-    /// further `updateNSView` in an idle app, so nothing re-runs `mount()` and
-    /// the pane stays blank. One runloop after a detach — once legitimate
-    /// reparents (workspace switch, pane drag, close) have settled — ask the
-    /// runtime to nudge SwiftUI if this pane is still supposed to be on
-    /// screen. A false positive costs one no-op re-render.
+    /// view into a container that is then dismantled. The surviving container
+    /// still claims the view but gets no further `updateNSView` in an idle
+    /// app. Without another `mount()` the pane stays blank. Give workspace
+    /// switches, pane drags and closes one run loop to settle, then nudge
+    /// SwiftUI if the pane still belongs on screen. A false positive costs
+    /// one no-op render.
     private func scheduleOrphanRescueCheckAfterDetach() {
         // Unlike scheduleColdStartRecheck's DispatchWorkItem, a closure passed
         // directly to DispatchQueue.main.async IS statically MainActor-isolated
@@ -617,7 +614,7 @@ final class GhosttySurfaceNSView: NSView {
                     """
                 )
                 // A rescue that doesn't land would otherwise fail silently and
-                // re-latch the INT-600 blank with a log line claiming it was
+                // leave the pane blank with a log line claiming it was
                 // handled — check back after the nudged render pass and record
                 // the miss. Diagnostics-only: production schedules nothing.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
@@ -684,7 +681,7 @@ final class GhosttySurfaceNSView: NSView {
 
     /// The pane's CURRENT title. `pane` is refreshed only by `updateNSView`,
     /// which a display-only OSC title write deliberately no longer triggers
-    /// (issue #311) — so every spoken label below reads the live channel
+    /// — so every spoken label below reads the live channel
     /// instead, or VoiceOver would announce the title as of the last unrelated
     /// store publish. Accessibility reads are pull-based, so this costs
     /// nothing until assistive tech actually asks.

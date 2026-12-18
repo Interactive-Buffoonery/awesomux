@@ -42,12 +42,8 @@ extension GhosttySurfaceNSView {
         updateLinkPeek(for: link)
     }
 
-    /// Handles `GHOSTTY_ACTION_MOUSE_SHAPE`. Ghostty's own app stores this
-    /// in a `@Published` `pointerStyle` consumed by its NSScrollView wrapper's
-    /// `documentCursor` (`SurfaceScrollView.swift:146`) — awesoMux has no such
-    /// wrapper (and the plan's Global Constraints say not to add one), so this
-    /// feeds the existing `resetCursorRects()`/`addCursorRect` mechanism that
-    /// `updateMouseOverLink` above already uses.
+    /// Handles `GHOSTTY_ACTION_MOUSE_SHAPE` through the same
+    /// `resetCursorRects()`/`addCursorRect` mechanism as `updateMouseOverLink`.
     func setCursorShape(_ shape: ghostty_action_mouse_shape_e) {
         guard let style = GhosttyCursorMapper.style(for: shape) else {
             // Unknown/unmapped shape: leave the current cursor unchanged,
@@ -213,7 +209,7 @@ extension GhosttySurfaceNSView {
             return
         }
 
-        // INT-698 D4: a local-amx remote pane takes the
+        // A local-amx remote pane takes the
         // async make-before-break bridge preflight instead of the synchronous
         // spawn. Local panes, remote-owned carriers and direct-SSH fallback
         // use synchronous surface creation without managed bridge helpers.
@@ -234,7 +230,7 @@ extension GhosttySurfaceNSView {
     /// The synchronous spawn + post-create bookkeeping, shared by the local /
     /// bridge-off path (called inline from `createSurfaceIfNeeded`) and the async
     /// bridge preflight's ready/degraded completion. `launch` carries the exact
-    /// spawn string — the D1 env-prefixed remote command on a live bridge, the
+    /// spawn string — the env-prefixed remote command on a live bridge, the
     /// bare attach command on a degraded/no-bridge attach, the ssh `zmx attach`
     /// on a remote-owned pane, or nothing for a plain local shell — plus which
     /// kind it is, which is what `applyPostSpawnPaneState` forks on.
@@ -384,19 +380,14 @@ extension GhosttySurfaceNSView {
         case .localShell:
             // Fresh local shell, no bridge reattach: any restored `.waiting`
             // is dead and nothing else clears it (non-bridged panes have no
-            // attach hook). No-ops for a genuinely fresh pane (INT-672).
+            // attach hook). No-ops for a genuinely fresh pane.
             sessionStore.resetPaneAgentChromeToShell(sessionID: sessionID, paneID: paneID)
         }
     }
 
-    /// Kicks the async bridge attach preflight (INT-698 D4 item A). Sets the
-    /// in-flight latch (blocks `createSurfaceIfNeeded` re-entry while the surface
-    /// stays nil across the ssh round trips), resolves the remote `$HOME` once per
-    /// attach over the exec channel (item 2), then runs the make-before-break
-    /// preflight and hands the outcome to `finishBridgePreflight`. The whole flow
-    /// is one MainActor task whose `await`s yield rather than pin the main thread
-    /// (the ssh work runs off-main inside `BridgeExecChannel`), mirroring
-    /// `beginExitSupervision`'s `Task { @MainActor … await AmxBackend.sessionExists }`.
+    /// Block `createSurfaceIfNeeded` re-entry while the surface is nil
+    /// across SSH round trips. The main-actor task awaits remote work off
+    /// the main thread and hands the outcome to `finishBridgePreflight`.
     private func beginBridgePreflight(baseCommand: String) {
         guard let remote = pane.executionPlan.remoteTarget else {
             // Lost the remote target between the gate and here — fail open.
@@ -605,12 +596,10 @@ extension GhosttySurfaceNSView {
     /// Per-host single-flight cache of the resolved remote `$HOME`, keyed by ssh
     /// destination (`user@host`). Stores the in-flight *resolution task*, not just
     /// the final string, so two panes attaching to the same host at once share
-    /// one ssh round trip instead of racing two (the spec's "resolve exactly once
-    /// per host and reuse", see `bridgeHomeResolutionCommand`). A user's home on a
-    /// given host is process-stable, so a succeeded task is kept for the process
-    /// lifetime; keying by `sshDestination` matches that documented "per host"
-    /// contract and deliberately does not try to detect a mid-session ssh-config
-    /// alias re-point (out of scope for a process cache).
+    /// one ssh round trip instead of racing two. A user's home on a given host is
+    /// process-stable, so a succeeded task is kept for the process lifetime.
+    /// Keying by `sshDestination` deliberately does not detect a mid-session
+    /// ssh-config alias re-point.
     @MainActor private static var remoteHomeTasks: [String: Task<String?, Never>] = [:]
 
     /// Returns the remote `$HOME`, awaiting the in-flight per-host resolution when
@@ -638,10 +627,9 @@ extension GhosttySurfaceNSView {
         return home
     }
 
-    /// Resolves the remote `$HOME` over the shared ControlMaster (spec: the
-    /// one-time `$HOME` capture; also `mkdir -p ~/.awesomux/bridge`). `nonisolated`
-    /// so the ssh work runs off the main actor. Returns nil on any failure — an
-    /// unusable home fails the attach open to no-bridge, never wrong.
+    /// Read-only remote `$HOME` probe over the shared ControlMaster.
+    /// `nonisolated` keeps ssh work off the main actor. Returns nil on failure
+    /// or an unusable path, so the attach can continue without the bridge.
     nonisolated static func resolveRemoteHome(controlPath: String, remote: RemoteTarget) async -> String? {
         let command = AmxBackend.bridgeHomeResolutionCommand(controlPath: controlPath, remote: remote)
         guard let data = try? await BridgeExecChannel.run(command: command, stdin: nil) else {
@@ -653,7 +641,7 @@ extension GhosttySurfaceNSView {
     }
 
     /// Read-only managed-target gate. A compatible installed helper is the
-    /// capability marker until richer target profiles land; absent or garbage
+    /// capability marker for this gate; absent or garbage
     /// output fails open to a normal remote terminal with rich chrome disabled.
     nonisolated static func remoteHelperSupportsBridge(
         controlPath: String,
@@ -693,7 +681,7 @@ extension GhosttySurfaceNSView {
     ) async {
         // Keep `bridgePreflightInFlight` true until this method returns so a
         // published live-coordinator Observation cannot re-enter
-        // `createSurfaceIfNeeded` while `surface` is still nil (review R-4).
+        // `createSurfaceIfNeeded` while `surface` is still nil.
         defer {
             if lifecycleState.bridgePreflightGeneration == generation {
                 if surface == nil {
@@ -780,11 +768,8 @@ extension GhosttySurfaceNSView {
             await acknowledgeReady(preflight, channel.token)
             return
         }
-        // Distinct breadcrumbs per outcome: a degraded attach also proceeds to
-        // spawn (fail-open), and logging it as "-ready" cost a live-smoke
-        // debugging session a half hour chasing a phantom post-publish
-        // teardown. Name the degraded reason so the log alone answers "did the
-        // bridge come up, and if not, which step said no."
+        // A degraded attach still spawns (fail-open). Log its reason separately
+        // from ready so the log distinguishes a usable terminal from a live bridge.
         if case .degraded(let reason) = outcome {
             logSurfaceGeometryDiagnostics(
                 event: "surface-create-bridge-preflight-degraded-\(reason)"
@@ -903,19 +888,13 @@ extension GhosttySurfaceNSView {
         invalidateSurfaceAfterResize()
     }
 
-    /// Called by the scroll container whenever this view is adopted by a
-    /// container it wasn't already parented under. A remount can cross
-    /// containers within the same window (split collapse, pane swap), in which
-    /// case `viewDidMoveToWindow` never fires — and libghostty self-drives
-    /// rendering (the synchronous `draw(_:)` fallback is gone since #285), so a
-    /// surface whose last pushed state is stale has nothing else to correct it.
-    /// Invalidating the applied state forces the next size update onto the
-    /// `applyImmediately` path, which re-pushes scale, size, and occlusion and
-    /// refreshes the display. That update is `mount()`'s own trailing
-    /// `synchronizeLayout()`, which runs right after this and carries the
-    /// adopting container's settled geometry — an eager push here would fire
-    /// at the PREVIOUS container's stale `contentSize` and reflow the PTY
-    /// twice per adoption (review finding).
+    /// A split collapse or pane swap can change containers within one window,
+    /// skipping `viewDidMoveToWindow`. libghostty drives its own rendering
+    /// and would keep the stale scale, size and occlusion.
+    ///
+    /// Invalidate now so `mount()`'s trailing `synchronizeLayout()` applies
+    /// the new container's settled geometry immediately. Pushing here would
+    /// use the previous container's `contentSize` and reflow the PTY twice.
     func surfaceWasRemounted() {
         lifecycleState.lastAppliedSurfaceBackingState = nil
         updateSurfaceDisplayID()
@@ -927,7 +906,7 @@ extension GhosttySurfaceNSView {
     /// Single funnel for `ghostty_surface_set_occlusion` so every visibility
     /// push is observable. Occlusion is what pauses/resumes libghostty's
     /// self-driven renderer; a surface that never sees a `visible=true` push
-    /// after a remount stays paused and renders blank (INT-600).
+    /// after a remount stays paused and renders blank.
     func pushSurfaceOcclusion(
         _ surface: ghostty_surface_t,
         isVisible: Bool,
@@ -982,7 +961,7 @@ extension GhosttySurfaceNSView {
         // Cold start: SwiftUI/AppKit can step the window through intermediate
         // frames while scene placement, screen constraints, and split layout
         // settle. Spawning mid-ramp bakes a too-narrow PTY that one-shot
-        // `.zshrc` tools (fastfetch) never reflow (INT-548). Hold until the
+        // `.zshrc` tools (fastfetch) never reflow. Hold until the
         // window frame stops moving, THEN run the width settle. `windowIsVisible`
         // above already implies a non-nil window; the guard is defensive so a
         // surprise nil window re-checks rather than silently skipping the frame

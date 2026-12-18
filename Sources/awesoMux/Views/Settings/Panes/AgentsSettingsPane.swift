@@ -164,7 +164,7 @@ struct AgentsSettingsPane: View {
             // Re-probe when the settings window regains key/active focus: after a
             // Codex install the card sits at needsReview; the user approves the hook
             // out-of-band, returns to this still-open pane, and nothing would refresh
-            // the stale status without this (#6). A probe already in flight is left
+            // the stale status without this. A probe already in flight is left
             // alone by the busy-skip in the helper.
             if newState == .key {
                 probeEnabledPluginProviders()
@@ -323,11 +323,8 @@ struct AgentsSettingsPane: View {
         }
     }
 
-    /// Probe every enabled CLI provider that is not already busy. Skipping busy
-    /// providers is load-bearing: `startPluginTask` cancels any in-flight task for
-    /// the provider, so probing one mid-mutation would orphan that mutation — the
-    /// exact non-cancellable-mutation invariant #8 protects. Auto-triggers (appear,
-    /// focus) go through here; only idle providers get re-probed.
+    /// Skip busy providers on appear and focus. `startPluginTask` cancels the
+    /// provider's previous task, which could orphan a running mutation.
     private func probeEnabledPluginProviders() {
         for provider in AgentPluginProvider.allCases where pluginViewModel.settingsTasks[provider] == nil {
             if pluginDraftSetup(for: provider).enabled {
@@ -617,7 +614,7 @@ private struct AgentIntegrationSettingsCard: View {
         // Only when the resolved status is new. Every draft keystroke pause
         // withdraws and restores authority, so announcing each restoration
         // would repeat the same unchanged status at a VoiceOver user for the
-        // whole time they are editing a path field (review finding).
+        // whole time they are editing a path field.
         .onChange(of: state.isAuthoritative) { _, isAuthoritative in
             guard isAuthoritative, state.status.label != lastAnnouncedStatusLabel else { return }
             lastAnnouncedStatusLabel = state.status.label

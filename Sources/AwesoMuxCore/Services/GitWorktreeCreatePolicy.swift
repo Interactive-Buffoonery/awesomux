@@ -22,18 +22,8 @@ public struct GitWorktreeCreatePolicy: Sendable {
         return targetContainerPath(repositoryContext: repositoryContext).appendingPathComponent(component, isDirectory: true)
     }
 
-    /// Just the `.worktrees/` container, no branch leaf — lets a caller show
-    /// where a worktree WILL land before a branch name exists to complete
-    /// `candidateTargetPath` (round-6 smoke: an empty branch name left the
-    /// create form's Target path hint completely blank).
-    ///
-    /// Anchored to `mainRepositoryRoot`, NOT `repositoryContext.invocationRoot`:
-    /// worktrees created from inside an already-linked worktree used to nest
-    /// under THAT worktree's own root (`invocationRoot` is genuinely that
-    /// worktree's own `git rev-parse --show-toplevel`, confirmed against real
-    /// git), producing an ever-deepening `.worktrees/a/.worktrees/b/...`
-    /// instead of flat siblings under the repo's actual checkout (INT-857
-    /// round-8 smoke).
+    /// The `.worktrees/` container before a branch name is available.
+    /// Anchored to the main checkout so linked worktrees create flat siblings.
     public func targetContainerPath(repositoryContext: GitRepositoryContext) -> URL {
         mainRepositoryRoot(repositoryContext: repositoryContext).appendingPathComponent(".worktrees", isDirectory: true)
     }
@@ -79,18 +69,9 @@ public struct GitWorktreeCreatePolicy: Sendable {
                 issues.append(.parentDirectoryNotWritable)
             }
         } else if candidate.starts(with: canonicalPathComponents(targetContainerPath(repositoryContext: request.repositoryContext))) {
-            // `git worktree add` creates missing intermediate directories
-            // itself (verified against the installed `git`), and this app's
-            // OWN `.worktrees/` convention routinely doesn't exist yet for a
-            // freshly-created worktree — the exact suggested path this form
-            // pre-fills was still blocked here even after the prefill fix
-            // closed the placeholder/bound-value split (INT-857 round-7
-            // smoke: the error changed from "must be absolute" to "parent
-            // directory does not exist", but Create still never succeeded).
-            // Only require the repo's actual checkout root itself — which
-            // definitely exists — to be writable; git materializes
-            // everything under `.worktrees/` on its own. A target OUTSIDE
-            // this convention still needs its immediate parent to exist.
+            // `git worktree add` creates missing intermediate directories under
+            // `.worktrees/`; only the main checkout root needs to be writable.
+            // Targets outside this convention still need an existing parent.
             if !fileManager.isWritableFile(atPath: mainRepositoryRoot(repositoryContext: request.repositoryContext).path) {
                 issues.append(.parentDirectoryNotWritable)
             }
@@ -100,20 +81,9 @@ public struct GitWorktreeCreatePolicy: Sendable {
         if fileManager.fileExists(atPath: request.targetPath.path) {
             issues.append(.targetAlreadyExists)
         }
-        // The exemption set for the "target NESTED UNDER an existing
-        // worktree" half of this check is {main} ∪ {whichever worktree the
-        // request was INVOKED FROM}, unconditionally — not just main (round-5
-        // smoke) and not ONLY the invocation root (round-857 smoke: the
-        // default suggestion nests under main via `targetContainerPath`, but
-        // a hand-typed or "Choose…"-picked path nested under the CURRENT
-        // worktree is equally git-allowed and must validate clean too).
-        // A target nested under any OTHER worktree still rejects. The OTHER
-        // half — an existing worktree nested under the new TARGET, i.e. the
-        // target is some ancestor of the worktree you're standing in — stays
-        // unconditional: an ancestor of a worktree that already exists on
-        // disk always already exists itself, so it's normally caught by
-        // `targetAlreadyExists` above regardless, but exempting it here too
-        // would be a silent gap if that assumption ever stops holding.
+        // Targets may nest under main or the invocation worktree, but not
+        // another linked worktree. An existing worktree nested under the
+        // target remains an overlap regardless of where this was invoked.
         let invocationRoot = canonicalPathComponents(request.repositoryContext.invocationRoot)
         for record in currentWorktrees where !record.isMainWorktree {
             let existing = canonicalPathComponents(record.canonicalPath)
@@ -132,12 +102,8 @@ public struct GitWorktreeCreatePolicy: Sendable {
 
     public func sanitizedPathComponent(_ branchName: String) -> String {
         let invalid = CharacterSet(charactersIn: "/\\:").union(.controlCharacters)
-        // Trim stray leading/trailing dots and spaces only — NOT hyphens.
-        // Branch names routinely end in "-" mid-typing (e.g. "test-" before
-        // "branch" lands), and the live-suggestion path in
-        // `WorktreeCreateForm.suggestPath()` recomputes this on every
-        // keystroke; trimming the hyphen away used to leave the suggestion
-        // showing a truncated "test" instead of "test-branch" (round-4 smoke).
+        // Preserve trailing hyphens while the user types a branch name;
+        // the live suggestion is recomputed on every keystroke.
         return branchName.unicodeScalars.map { invalid.contains($0) ? "-" : String($0) }
             .joined()
             .trimmingCharacters(in: CharacterSet(charactersIn: ". "))

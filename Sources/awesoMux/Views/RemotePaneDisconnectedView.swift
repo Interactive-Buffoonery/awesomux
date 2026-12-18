@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The three-way overlay text/button content for `RemotePaneDisconnectedView`,
 /// pulled out as a pure function so the label/enabled logic is testable
-/// without standing up a view hierarchy (INT-697 §6).
+/// without standing up a view hierarchy.
 struct RemotePaneDisconnectedContent {
     let title: String
     let description: String
@@ -21,7 +21,7 @@ struct RemotePaneDisconnectedContent {
     ///   - isRemoteOwned: whether the far host owns the session. Such a pane can
     ///     land here from a second, entirely different failure — ssh connected
     ///     fine and the remote backend was missing — so pure connectivity
-    ///     guidance would misdiagnose it (#238).
+    ///     guidance would misdiagnose it.
     static func make(
         state: RemoteReconnectState,
         liveTarget: RemoteTarget?,
@@ -61,9 +61,8 @@ struct RemotePaneDisconnectedContent {
             )
         }
 
-        // While reconnecting, the title reflects the in-flight state so the
-        // overlay isn't stuck reading "Disconnected" over a live retry (INT-697
-        // fix #7).
+        // While reconnecting, show the in-flight state rather than "Disconnected"
+        // over a live retry.
         let title: String
         if isReconnecting {
             title = String(
@@ -72,7 +71,7 @@ struct RemotePaneDisconnectedContent {
             )
         } else if isRemoteOwned {
             // Claiming SSH failed is a coin flip for this pane: the far host's
-            // backend failing to launch reaches the same latch (#238).
+            // backend failing to launch reaches the same latch.
             title = String(
                 localized: "Remote session unavailable",
                 comment: "Title on the overlay covering a remote-owned pane whose session could not be reached"
@@ -96,7 +95,7 @@ struct RemotePaneDisconnectedContent {
         // If the session moved to a DIFFERENT remote host while latched, the
         // button names the live host but the description names the captured
         // one — spell out the move so the two hostnames aren't silently
-        // contradictory (INT-697 fix #11).
+        // contradictory.
         if let liveTarget, liveTarget.host != captured.host {
             description +=
                 "\n"
@@ -155,7 +154,7 @@ struct RemotePaneDisconnectedContent {
     }
 }
 
-/// Opaque overlay shown over a remote pane whose bridge died (INT-697). Gated
+/// Opaque overlay shown over a remote pane whose bridge died. Gated
 /// by the caller on `pane.remoteReconnect != nil` alone; this view only picks
 /// the three-way content once shown. Borrows `RuntimeUnavailableView`'s shape
 /// (ContentUnavailableView + prominent button + announce-once-on-appear) but
@@ -167,7 +166,7 @@ struct RemotePaneDisconnectedView: View {
     let runtime: GhosttyRuntime
     let paneID: TerminalPane.ID
     /// Tree-order pane descriptor for a split, computed by the caller (which
-    /// has the session); nil in a single-pane session (INT-697 fix #8).
+    /// has the session); nil in a single-pane session.
     let paneDescriptor: String?
 
     // Tracks the last disconnected state we announced, so a
@@ -176,11 +175,9 @@ struct RemotePaneDisconnectedView: View {
     // `.reconnecting`), mirroring `RuntimeUnavailableView.lastAnnouncedMessage`.
     @State private var lastAnnouncementID: String?
 
-    // The button resolves its fill from the accent; reading the bare
-    // `Color.aw.accent` global inside the representable establishes no SwiftUI
-    // dependency, so a live accent change in Settings never re-ran
-    // `updateNSView` (live smoke finding, PR #506). Passing the
-    // environment-resolved accent down as an input does.
+    // Pass the resolved accent into the button. Reading `Color.aw.accent`
+    // inside the representable creates no SwiftUI dependency, so changing
+    // the accent in Settings would never trigger `updateNSView`.
     @Environment(\.awAccent) private var accentResolver
     @Environment(AppSettingsStore.self) private var appSettingsStore
 
@@ -216,12 +213,6 @@ struct RemotePaneDisconnectedView: View {
                 }
                 .foregroundStyle(.secondary)
 
-                // An NSButton with `refusesFirstResponder` rather than a SwiftUI
-                // Button: a plain SwiftUI Button click over/near a ghostty pane
-                // steals first responder and blanks the sibling pane's surface
-                // (and breaks its reclaim-when-vacant path) — the INT-562/748
-                // bug this repo fixed twice. Same precedent as `PaneCloseButton`
-                // / the document `SendToAgentButton` (INT-697 fix #3a).
                 RemoteReconnectButton(
                     title: content.buttonLabel,
                     isEnabled: content.buttonEnabled,
@@ -372,10 +363,9 @@ struct RemotePaneDisconnectedView: View {
     }
 }
 
-/// First-responder-safe reconnect button for `RemotePaneDisconnectedView`:
-/// a titled native button. Reconnect preserves sibling terminal focus; the
-/// diagnostic Copy action opts into ordinary keyboard traversal.
-/// Mirrors the document `SendToAgentButton` shape.
+/// Reconnect refuses first responder so the sibling terminal can reclaim
+/// focus. A SwiftUI button could occupy the responder slot and prevent that
+/// handoff. The diagnostic Copy action opts into keyboard traversal.
 private struct RemoteReconnectButton: NSViewRepresentable {
     let title: String
     let isEnabled: Bool
@@ -434,7 +424,7 @@ private struct RemoteReconnectButton: NSViewRepresentable {
         let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
         // Text on the accent fill picks black/white by the design system's
         // WCAG crossover — the default peach accent is LIGHT, so hardcoded
-        // white text fails contrast on it (live smoke finding, PR #506).
+        // white text fails contrast on it.
         let onAccent: NSColor = Color.aw.backgroundIsDark(accentFill) ? .white : .black
         let color: NSColor = enabled ? (prominent ? onAccent : .labelColor) : .secondaryLabelColor
         let result = NSMutableAttributedString()

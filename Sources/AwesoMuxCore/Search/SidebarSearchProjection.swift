@@ -14,7 +14,7 @@ public struct SessionMatch: Equatable, Sendable {
     /// `.title` match. `ranges` provably index THIS string, which is the one
     /// the sidebar row must render and speak: the projection's haystack is a
     /// coarse-mirror snapshot that neither the session struct nor the box can
-    /// be assumed to still agree with by render time (issue #327), so the
+    /// be assumed to still agree with by render time, so the
     /// render carries its provenance instead of re-reading a "fresher"
     /// source and string-indexing it with ranges from another string.
     public let matchedTitle: String?

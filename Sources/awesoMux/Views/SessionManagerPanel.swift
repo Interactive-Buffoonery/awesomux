@@ -131,8 +131,6 @@ struct StateTag: View {
     }
 }
 
-/// Short daemon id — `amx:` faint prefix + first 8 chars of the session id.
-/// The row's primary identity now that the agent/task column is deferred.
 struct ShortID: View {
     let id: TerminalSessionID
 
@@ -145,7 +143,6 @@ struct ShortID: View {
     }
 }
 
-/// Owner cell — "workspace · pane" with a tint dot, or an italic "no owner".
 struct OwnerCell: View {
     let owner: String?
 
@@ -191,9 +188,7 @@ struct SessionManagerPanel: View {
     let onActivate: (DaemonRow) -> Void
     let onConfigureAutoCleanup: () -> Void
 
-    /// Orphan (abandoned/expired) row awaiting the cheap inline confirm.
     @State private var inlineRow: DaemonRow?
-    /// Live/restorable row awaiting the full confirm sheet.
     @State private var sheetRow: DaemonRow?
     @State private var query = ""
     @State private var searchAnnouncementWorkItem: DispatchWorkItem?
@@ -316,11 +311,6 @@ struct SessionManagerPanel: View {
 
     // MARK: Header
 
-    // The window identity moved into `FloatingPanelTitlebar`, so the kicker
-    // that used to repeat it is gone and this row no longer steps around the
-    // traffic lights. What stays is the part carrying live data: the daemon
-    // count, which the band cannot show because a title bar should not change
-    // meaning as its content does.
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             Text("Background sessions")
@@ -462,7 +452,6 @@ struct SessionManagerPanel: View {
                 .fill(isConfirming ? Color.aw.peach.opacity(0.08) : Color.aw.surface.hover.opacity(0.0))
         }
         .overlay(alignment: .leading) {
-            // Left accent rail on pinned rows.
             if row.pinned {
                 RoundedRectangle(cornerRadius: 1)
                     .fill(Color.aw.accent)
@@ -841,7 +830,6 @@ extension SessionManagerPrimaryAction {
 
 // MARK: - Button styles
 
-/// Ghost (outlined) button — Cancel in the inline confirm and the reap sheet.
 struct SessionManagerGhostButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -860,7 +848,6 @@ struct SessionManagerGhostButtonStyle: ButtonStyle {
     }
 }
 
-/// Solid destructive button — the Reap confirm action.
 struct SessionManagerDangerButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

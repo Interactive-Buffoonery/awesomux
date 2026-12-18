@@ -42,7 +42,7 @@ struct DocumentPaneSendBar: View {
     /// Why the last Resume click failed, kept typed rather than collapsed into
     /// `nudgeFailed`. Six reasons share one Boolean otherwise, and the button's
     /// generic "this document's terminal isn't running" is the wrong sentence
-    /// for five of them (review finding). Unlike the nudge flash, a typed
+    /// for five of them. Unlike the nudge flash, a typed
     /// denial PERSISTS: it names world state the user can act on, and the
     /// caption and accessibility label both read it until the verdict changes
     /// or the next attempt starts.
@@ -55,7 +55,7 @@ struct DocumentPaneSendBar: View {
     // Same convention as TerminalPaneView/SidebarSessionTile: read settings
     // through the environment-injected store, not `runtime`'s provider-closure
     // indirection, so enabling an integration recomputes `body` immediately
-    // instead of waiting on an unrelated render (CodeRabbit finding).
+    // instead of waiting on an unrelated render.
     @Environment(AppSettingsStore.self) private var appSettingsStore
     @Environment(\.branchChangesRefresh) private var branchChangesRefresh
     @Environment(\.remoteMarkdownRefresh) private var remoteMarkdownRefresh
@@ -91,17 +91,10 @@ struct DocumentPaneSendBar: View {
                 "nudge verdict: document \(pane.id.uuidString, privacy: .public) AVAILABLE via pane \(target.id.uuidString, privacy: .public) kind \(String(describing: target.agentKind), privacy: .public)"
             )
         case .unavailable(let reason):
-            // Identity only — the observed `p_comm` is logged by
-            // `GhosttyRuntime.foregroundComm(in:)`, which the resolution above
-            // already called. Re-probing here would issue a second live
-            // process syscall on every render of a disabled send bar.
-            //
-            // The target lookup is a recursive layout walk, so it goes INSIDE
-            // the interpolation: `os_log` arguments are autoclosures and cost
-            // nothing when debug logging is off, but a `let` above the call
-            // would run on every render of every disabled send bar in every
-            // build (review finding). One helper, so it walks once, not once
-            // per field.
+            // The resolution already logged `p_comm`. Probing again would
+            // repeat a syscall on each render of a disabled send bar.
+            // Keep the recursive lookup in one log interpolation so it runs
+            // once for all fields and only when debug logging is enabled.
             Self.nudgeGateLogger.debug(
                 "nudge verdict: document \(pane.id.uuidString, privacy: .public) DENIED \(String(describing: reason), privacy: .public); \(Self.deniedTargetDescription(session.layout, pane.id), privacy: .public)"
             )
@@ -907,7 +900,7 @@ enum DocumentPaneChrome {
 /// A first-responder-safe, prominent "Send to {Agent}" call-to-action for the
 /// document pane's bottom bar. Uses the same `NSButton` + `refusesFirstResponder =
 /// true` pattern as `PaneCloseButton` so clicking it cannot steal focus from the
-/// sibling terminal surface (the split-collapse blank-surface bug, INT-562 PR1) — a
+/// sibling terminal surface (the split-collapse blank-surface bug) — a
 /// SwiftUI `Button` would, which is why this stays AppKit.
 ///
 /// Styling — an outline ("ghost") button: accent border + accent text/glyph over a
@@ -1215,19 +1208,6 @@ struct TranscriptReloadSelectionDeferral {
 
 // MARK: - DocumentPaneView
 
-/// Renders a `DocumentPane` — validates the URL, loads the markdown file, and
-/// displays it using `MarkdownTextView` (Task 3+). The `MarkdownView` fallback
-/// this used to name is gone: `.loaded` never arrives without a rendered
-/// document, so the branch was unreachable.
-///
-/// Load lifecycle (PR2 Task 3: read-once on appear, no live reload):
-///   1. `DocumentURLValidator` checks scheme, extension, and size.
-///   2. `DocumentLoader` reads the file and returns its source.
-///   3. `AttributedMarkdownBuilder` builds the `RenderedDocument` (off-main).
-///   4. `MarkdownTextView` renders the document via TextKit with custom
-///      `NSAttributedString` attributes for source-offset mapping and marks.
-///
-/// Error states are shown inline; the pane never crashes on bad input.
 struct DocumentPaneView: View {
     private struct ReloadTaskID: Equatable {
         let fileURL: URL
@@ -1259,10 +1239,10 @@ struct DocumentPaneView: View {
     /// (INT-683). Defaulted so existing call sites and previews stay unchanged.
     var onCommentCountChanged: (Int) -> Void = { _ in }
     /// Reports every completed (re)load so the tab strip's session-memory can
-    /// seed the next remount of this tab without a spinner flash (INT-748 PR2).
+    /// seed the next remount of this tab without a spinner flash.
     var onRenderCompleted: ((DocumentTabMemory.Render) -> Void)?
     /// Opens a clicked document link as a tab inheriting THIS tab's terminal
-    /// association (INT-748 PR2). When nil, document links fall back to the
+    /// association. When nil, document links fall back to the
     /// static `GhosttyRuntime.openDocumentHandler` path.
     var onOpenDocumentLink: ((URL) -> Void)?
     /// Reports external file edits so the parent chrome can surface a transient
@@ -1278,7 +1258,7 @@ struct DocumentPaneView: View {
     /// handoff does not depend on session-memory timing.
     var onSendAnnotation: (String, [String]) -> Void = { _, _ in }
     /// Surfaces the coordinator's scroll-anchor capture to the group view so it
-    /// can snapshot the outgoing tab's position on a tab switch (INT-748 PR2).
+    /// can snapshot the outgoing tab's position on a tab switch.
     var onRegisterScrollAnchorCapture: ((@escaping @MainActor () -> Int?, @escaping @MainActor (Int) -> Bool) -> Void)?
     /// Collapsed branch-diff section keys, owned by the group's tab memory.
     /// The index itself is NOT an input: this view owns it (`localSectionIndex`),
@@ -1290,13 +1270,13 @@ struct DocumentPaneView: View {
     /// preserve the user's explicit mode choice.
     var onCopyModeChanged: (Bool) -> Void
 
-    /// Task 6: terminal background propagated by TerminalPaneView so the highlight
+    /// Terminal background propagated by TerminalPaneView so the highlight
     /// contrast is measured against the actual painted surface, not the app chrome.
     @Environment(\.terminalBackgroundColor) private var terminalBackgroundColor
 
     @State private var loadResult: DocumentLoader.LoadResult? = nil
     @State private var renderedDoc: RenderedDocument? = nil
-    /// Task 6 reads this to drive fold state; declared here since it comes from
+    /// Drives fold state; declared here since it comes from
     /// the same render pass as `renderedDoc`. `nil` on branch-changes tabs
     /// whose load rejected or errored, and always nil off that pane kind.
     @State private var localSectionIndex: BranchDiffSectionIndex? = nil
@@ -1334,13 +1314,10 @@ struct DocumentPaneView: View {
     @State private var reloadCompletion = DocumentReloadCompletion()
     @State private var renderTask: Task<(DocumentLoader.LoadResult, RenderedDocument?)?, Never>? = nil
 
-    // Bigfoot: driven by NSPopover directly so we can anchor to a pill rect.
     @State private var nsPopover: NSPopover? = nil
-    /// NSTextView reference surfaced from MarkdownTextView for popover anchoring.
     @State private var markdownNSTextView: NSTextView? = nil
     @State private var documentSearch = DocumentSearch()
 
-    /// Task 7: live filesystem watch + source-anchored reload.
     @State private var watcher: DocumentFileWatcher? = nil
     @State private var watcherReloadTask: Task<Void, Never>? = nil
     @State private var watcherReloadGeneration = 0
@@ -1444,23 +1421,11 @@ struct DocumentPaneView: View {
         isBannerShowing ? nil : snapshot
     }
 
-    /// Whether a reload must report its render to the tab cache: yes when
-    /// either side is missing (an error clears cached content; a first render
-    /// seeds it) or the on-disk source differs from what was rendered.
-    ///
-    /// Compares UTF-8 bytes (`utf8.elementsEqual`), matching `DocumentLoader`,
-    /// which makes the same byte-exact comparison when deciding whether to
-    /// rebuild. Two notions of equality on one path would strand the cache: a
-    /// document rewritten between normalization forms (NFD ↔ NFC) renders
-    /// identically, but its bytes change — `DocumentLoader` correctly rebuilds,
-    /// while a canonically-equivalent `String !=` here would suppress the
-    /// report and leave every remount reseeding the stale render forever. The
-    /// walk is O(n), bounded by the 2 MiB document size cap
-    /// (`DocumentURLValidator.maxFileSizeBytes`). A digest computed at load
-    /// time would give the fast comparison safely; that's a follow-up, not
-    /// something to hand-roll here.
-    ///
-    /// Static and pure so the rule is checkable without hosting the view.
+    /// Report the first render and clear cached content on errors. Match
+    /// DocumentLoader's byte comparison on reload. Swift string equality
+    /// treats NFC and NFD as equal, so it could leave a rebuilt document
+    /// out of the tab cache and restore stale content on every remount.
+    /// The scan is bounded by `DocumentURLValidator.maxFileSizeBytes`.
     static func sourceChanged(_ doc: RenderedDocument?, _ priorDoc: RenderedDocument?) -> Bool {
         switch (doc?.source, priorDoc?.source) {
         case let (source?, priorSource?):
@@ -1616,7 +1581,7 @@ struct DocumentPaneView: View {
             // Reuse the current document when the on-disk source is unchanged:
             // the build is a pure function of the source, so a remount seeded
             // from the tab cache (or a watcher wobble) skips the whole
-            // attributed rebuild (INT-748 PR2).
+            // attributed rebuild.
             let priorDoc = renderedDoc
             renderTask?.cancel()
             let task = Task.detached(priority: .userInitiated) {
@@ -1729,38 +1694,16 @@ struct DocumentPaneView: View {
                 pendingScrollAnchor = nil
                 onDocumentUnavailable?()
             }
-            // Report only when the content actually changed. The compare is
-            // byte-exact (see `sourceChanged`) because `DocumentLoader` decides
-            // whether to rebuild on UTF-8 bytes too — a canonical-equivalence
-            // compare here would disagree with it and strand the cache on a
-            // normalization-only rewrite. An unchanged
-            // reload re-storing an identical entry would invalidate the whole
-            // group view for nothing on every watcher wobble; the cache
-            // already holds this content (it seeded us or stored the first
-            // load). Errors (doc == nil) report too — the cache should stop
-            // seeding content the disk can no longer back.
+            // Avoid invalidating the group on unchanged watcher reloads.
+            // `sourceChanged` also reports errors to clear stale cache entries.
             //
-            // Except an over-cap rejection, which is never cached at all. The
-            // disk still backs that content perfectly well; only this viewer
-            // declines to render it, and the file can drop back under the cap.
-            // Caching it makes the failure *sticky* — every later remount is
-            // seeded straight into the error with no reload attempt — and an
-            // agent appending to an open plan file crosses the line routinely.
-            //
-            // Deliberately not conditioned on having a prior render: a tab
-            // whose file is already over cap when it first mounts has no prior
-            // render to protect, and caching the rejection there strands it
-            // just the same. Re-reading costs nothing either way, because the
-            // size check runs in the validator before any I/O.
-            //
-            // Skipping the callback also skips `noteRenderCompleted`, which is
-            // already a no-op here: it guards on a non-nil source, and a
-            // rejection carries none.
+            // Never cache size rejections, even on first load. Seeding a
+            // remount with that error would prevent a retry after the file
+            // shrinks. Skipping `noteRenderCompleted` is safe because it
+            // does nothing without a source.
             if !result.isRejectedForSize,
                 Self.sourceChanged(doc, priorDoc)
             {
-                // `doc` is `RenderedDocument?` here (a rejected or unreadable
-                // file has none).
                 let sectionIndex = pane.generatedDocumentKind == .branchChanges ? doc.map(BranchDiffSectionIndex.init(document:)) : nil
                 localSectionIndex = sectionIndex  // nil on failures so a stale index never outlives its document
                 onRenderCompleted?(
@@ -1772,8 +1715,8 @@ struct DocumentPaneView: View {
             // notice intentionally survives such a transient read failure too:
             // nothing is reported, so nothing retracts it.
             if let doc {
-                // The document note counts toward the all-resolved notice
-                // (review decision): resolving it should feel the same as
+                // The document note counts toward the all-resolved notice:
+                // resolving it should feel the same as
                 // resolving the last inline comment. `openAnnotationCount`
                 // itself stays span-only for the inline affordances.
                 let openDocumentNote = doc.documentNote?.status == .open ? 1 : 0
@@ -1811,7 +1754,7 @@ struct DocumentPaneView: View {
                     SelectionSourceMapping.spanTouchesExistingMark($0, in: doc)
                 } ?? false
             // Hoisted: body re-evaluates per selection event, and these build
-            // fresh collections (review: avoid re-deriving them ~6x per pass).
+            // fresh collections.
             let hiddenIDs = DocumentCopyModePolicy.hiddenAnnotationIDs(
                 in: annotationProjection,
                 copyModeAvailable: copyModeAvailable,
@@ -1874,7 +1817,6 @@ struct DocumentPaneView: View {
                                 )
                             },
                             onAddPillClicked: { pillRect, anchorView in
-                                // Secondary affordance: still works if user clicks the add pill.
                                 guard !isReadOnly, let snapshot,
                                     let span = selectedSourceSpan, !spanTouchesMark
                                 else { return }
@@ -1897,7 +1839,7 @@ struct DocumentPaneView: View {
                                     localized: "\(pane.title), document content",
                                     comment:
                                         "Accessibility label for a document text view with content; the placeholder is the file name"),
-                            // Fix 3 (INT-562): auto-present compose popover when the user
+                            // Auto-present compose popover when the user
                             // finalizes a selection (mouseUp with a non-empty, non-mark-touching
                             // span). Guard: don't re-present if a popover is already open (covers
                             // the "select-to-copy" case where user cancelled then re-selects —
@@ -1905,7 +1847,6 @@ struct DocumentPaneView: View {
                             // correctly re-opens the composer with a clean state).
                             onSelectionFinalized: { span, trailingRect, tv in
                                 guard !isReadOnly, let snapshot else { return }
-                                // If a popover is already showing, don't stack another one.
                                 if let existing = nsPopover, existing.isShown {
                                     return
                                 }
@@ -1968,7 +1909,7 @@ struct DocumentPaneView: View {
                                         let span = selectedSourceSpan, !spanTouchesMark
                                     else { return }
                                     if let tv = markdownNSTextView {
-                                        // Fix 5 (INT-562): anchor to the VISIBLE clip-view centre,
+                                        // Anchor to the VISIBLE clip-view centre,
                                         // not tv.bounds.midY (which is the full document height and
                                         // will be offscreen when the document is scrolled). The clip
                                         // view's visibleRect in text-view coordinates always resolves
@@ -2355,17 +2296,17 @@ struct DocumentPaneView: View {
             ))
         // Size the popover to the SwiftUI content's intrinsic height. Without this,
         // NSPopover uses a fixed default content size, leaving a short note floating
-        // in a large empty box (INT-562 live-smoke fix).
+        // in a large empty box.
         hosting.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hosting
         popover.show(relativeTo: pillRect, of: anchorView, preferredEdge: .maxY)
         nsPopover = popover
         Self.activeCommentPopover = popover
 
-        // Fix 3 (INT-562): restore first responder to the text view when the popover
+        // Restore first responder to the text view when the popover
         // closes. NSPopover with .transient behavior can steal first responder from the
         // SwiftUI TextField inside it, which would leave the adjacent ghostty terminal
-        // blanked (the split-collapse first-responder bug, PR1). Explicitly returning
+        // blanked (the split-collapse first-responder bug). Explicitly returning
         // focus to the document's text view on dismiss ensures the terminal is never
         // left without a first responder.
         registerPopoverFirstResponderRestore(popover)
@@ -2378,7 +2319,6 @@ struct DocumentPaneView: View {
         doc: RenderedDocument,
         snapshot: MarkdownDocumentSnapshot
     ) {
-        // Nested-mark guard.
         if SelectionSourceMapping.spanTouchesExistingMark(span, in: doc) {
             showNestedMarkAlert(span: span, doc: doc)
             return
@@ -2424,7 +2364,7 @@ struct DocumentPaneView: View {
         nsPopover = popover
         Self.activeCommentPopover = popover
 
-        // Fix 3: same first-responder restore as showCommentPopover.
+        // Same first-responder restore as showCommentPopover.
         registerPopoverFirstResponderRestore(popover)
     }
 
@@ -2490,7 +2430,7 @@ struct DocumentPaneView: View {
     /// One rejection message for the nested-annotation rule, shared by the
     /// compose pre-check and the insert path. When every overlapped mark is
     /// currently hidden by the resolved filter, say so — a rejection citing a
-    /// mark the user cannot see reads as the tool malfunctioning (review).
+    /// mark the user cannot see reads as the tool malfunctioning.
     private func showNestedMarkAlert(span: Range<Int>, doc: RenderedDocument) {
         let overlapped = Set(
             doc.runs.compactMap { run -> String? in
@@ -2762,7 +2702,7 @@ struct DocumentPaneView: View {
         return generation
     }
 
-    // MARK: - Watcher (Task 7)
+    // MARK: - Watcher
 
     private func startWatcher() {
         watcher?.stop()

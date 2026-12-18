@@ -5,12 +5,8 @@ import Foundation
 /// Where a provider CLI keeps its per-user state — `CLAUDE_CONFIG_DIR` /
 /// `CODEX_HOME`, or the integration's `config_home` override.
 ///
-/// Lifted out of `ProcessAgentPluginRunner`'s `claudeConfigHome` / `codexHome`,
-/// which now delegate here. It moved because a second copy appeared the moment
-/// something outside plugin installation needed the answer: an operator who
-/// points `config_home` at a non-default directory installs the hook there, so
-/// the transcript that hook's session writes is there too, and a resolver that
-/// disagreed with the installer would look for it in `~`.
+/// Installers and transcript lookup must agree on the configured home:
+/// a hook installed in a non-default directory writes its transcript there.
 enum AgentConfigHome {
     /// - Returns: `nil` for a kind with no known config home. An unmapped kind
     ///   must not silently resolve to another provider's directory.
@@ -51,8 +47,6 @@ enum AgentConfigHome {
         }
     }
 
-    /// The integration settings for one kind, so callers do not each re-write
-    /// the same six-case switch over `AgentIntegrationsConfig`.
     static func setup(
         for kind: AgentKind,
         in integrations: AgentIntegrationsConfig

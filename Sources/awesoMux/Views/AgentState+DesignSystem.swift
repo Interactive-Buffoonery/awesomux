@@ -7,9 +7,6 @@ extension AgentState {
     /// The mapping is total and 1:1. If you need to remap (e.g. collapse running into
     /// thinking again), that's a design-system contract change — update this switch and
     /// the `AwState` color/label tokens together so the visual language stays coherent.
-    /// Untested directly because this file straddles the AwesoMuxCore/DesignSystem
-    /// boundary inside the executable target; see Linear follow-up for extraction
-    /// into a testable bridge module.
     var awState: AwState {
         switch self {
         case .idle:

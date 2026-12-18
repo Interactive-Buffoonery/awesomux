@@ -14,8 +14,7 @@ struct SessionDetailView: View {
     let onManageSSHConnection: (TerminalSession.ID, TerminalPane.ID) -> Void
     /// Announcing reopen handler shared with the menu / keyboard command so the
     /// on-screen button posts the same VoiceOver feedback on both success and
-    /// nil (INT-166 review: the button used to call the store directly and
-    /// silently no-op when reopen returned nil).
+    /// nil.
     let onReopenClosedWorkspace: () -> Void
     let onOpenSelectedWorkspaceInIDE: () -> Void
     let onOpenSelectedWorkspaceInIDEWithApp: (URL, InstalledIDE) -> Void
@@ -40,7 +39,7 @@ struct SessionDetailView: View {
             VStack(spacing: 0) {
                 ZStack {
                     VStack(spacing: 0) {
-                        // INT-698 D4: the remote-agent permission banner for the
+                        // The remote-agent permission banner for the
                         // active pane, above the terminal. Self-gates on
                         // `activePrompt != nil`; only mounted when a live bridge
                         // generation for the active pane has a coordinator.
@@ -250,7 +249,7 @@ enum EmptyWorkspaceMode: Equatable {
     ///
     /// A truly empty tree is a genuine cold launch / all-closed state; a
     /// non-empty tree with no selection is a returning user between
-    /// workspaces, so don't greet them as new (INT-166 review).
+    /// workspaces, so don't greet them as new.
     static func resolve(hasRecoveryWarning: Bool, hasAnyGroup: Bool) -> EmptyWorkspaceMode {
         if hasRecoveryWarning { return .recovered }
         return hasAnyGroup ? .noSelection : .firstLaunch
@@ -283,9 +282,7 @@ enum EmptyWorkspaceCopy {
             )
         case .firstLaunch, .noSelection:
             // Reopen is offered as a button, not a shortcut, so the copy only
-            // names the New Workspace chord to match the actual bound keys
-            // (INT-166 review: the hint used to advertise Cmd-N for reopen,
-            // which nothing binds).
+            // names the New Workspace chord to match the actual bound keys.
             if canReopen {
                 return (
                     visible: String(
@@ -408,7 +405,7 @@ struct EmptyWorkspaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Let the real children (heading, body, buttons) carry the spoken copy
         // rather than a container label/hint that can diverge from what's on
-        // screen and be swallowed under `.contain` (INT-166 review).
+        // screen and be swallowed under `.contain`.
         .accessibilityElement(children: .contain)
     }
 

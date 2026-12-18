@@ -4,50 +4,19 @@ import AwesoMuxCore
 import Foundation
 import Observation
 
-/// The app-side twin of the `permission-request` lifecycle for ONE remote
-/// attach (spec §"Permission lifecycle", §"Accessibility contract"). It wraps
-/// the A4 invariant core (`BridgePendingRequestMap`) — it does NOT reimplement
-/// the cap, the first-terminal-event-wins atomicity, or the deadline-wins
-/// relabel — and layers the policy the spec makes app-authoritative on top:
+/// Presents one permission prompt at a time in arrival order for one remote
+/// attach. The helper's map is untrusted, so the app enforces its own cap and
+/// denies excess requests without UI. Helper deadlines are per process and
+/// resolution notices may never arrive. The app therefore times out queued
+/// requests too, even before they reach the front.
 ///
-///  - **Own per-connection cap (4).** A request past the cap is answered with an
-///    immediate `deny` decision frame and never enqueued in UI. The helper's map
-///    is untrusted; the app enforces its own cap independently (spec: "the app's
-///    own per-connection cap denies … without enqueueing UI even when the
-///    helper's map claims otherwise").
-///  - **Authoritative local deadline** `min(expiresAt, now + 120s)`. The app
-///    twin is authoritative because the helper's per-*process* cap/timeout can't
-///    span processes (B2 caveat) — a helper that never sends
-///    `permission-resolved` still can't leave a zombie prompt.
-///  - **FIFO one-at-a-time presentation.** A single active prompt; the rest wait
-///    in arrival order. Queued requests keep their own clocks — one can expire
-///    before it ever presents, which advances the FIFO and announces the
-///    timeout.
-///  - **Never-send-after-resolved.** Resolution (peek → `resolve`, single
-///    authoritative map, all synchronous on this MainActor) precedes any frame
-///    write, so a late decision for an already-resolved id is never written.
-///  - **`scope: session` grants** keyed to the exact `{tool, target}` pair *and*
-///    the connection generation. A re-mint (new generation) evicts them; a
-///    matching grant answers a request immediately with no UI.
-///  - **Generation-tagged decision writes.** Every decision goes out through the
-///    connection actor with the request's generation (C1), so a late decision
-///    can't land on a replaced fd. Connection loss default-denies pendings
-///    *locally* and writes nothing to the dead connection.
+/// Resolve requests synchronously in one main-actor `BridgePendingRequestMap`
+/// before sending a decision. The first terminal event wins, so a late reply
+/// must never be written. The send must not reenter a half-resolved map.
 ///
-/// **One authoritative instance, serialized on the MainActor.** The A4 map is a
-/// value type; its atomicity holds only within a single instance behind a
-/// serialization boundary. This class is `@MainActor`, so every map mutation,
-/// FIFO update, grant read, and observable-state publish runs on one actor with
-/// no interleaving — the same boundary the read-model adapter (E2) uses. Frame
-/// writes are the one place we touch another isolation domain: state mutation
-/// completes *synchronously* first, then `sendDecision` (a fire-and-forget hop
-/// into the connection actor) runs, so an `await`-driven reentrancy during the
-/// send can never observe a half-resolved map.
-///
-/// Exposes `frameSink`/`connectionLostSink` matching C2's seams (mirrors E2);
-/// D4 fans the supervisor's post-handshake frames to both this coordinator and
-/// the read-model adapter. This coordinator owns the permission-lifecycle
-/// frames; E2 owns agent-status/rename/handoff and drops permission frames.
+/// Session grants match the tool, target and connection generation. Tag writes
+/// with that generation so a late reply cannot reach a replacement connection.
+/// A disconnect denies pending requests locally without writing to the dead socket.
 @MainActor
 @Observable
 final class BridgePermissionCoordinator {
@@ -73,19 +42,10 @@ final class BridgePermissionCoordinator {
     /// rather than a `Bool` so repeated requests each re-fire even if the banner
     /// never cleared the prior one.
     private(set) var focusRequestToken: Int = 0
-    /// True only while the user has deliberately focused the presented prompt
-    /// via `requestFocus()` (the `focusPermissionPrompt` palette command) AND
-    /// that same prompt is still the one presented. Gates the keyboard-Allow
-    /// mappings in `BridgePermissionPromptKey` (USER RULING, INT-698
-    /// addendum) — independently of SwiftUI's own `@FocusState`, which this
-    /// coordinator has no guarantee resets cleanly across the banner's
-    /// disappear/reappear cycle between prompts (repo memory: stale
-    /// transient state kept alive by a widened gate). Narrowest-correct
-    /// clearing, in two places: `publish()` clears it the instant the
-    /// presented id changes for ANY reason (resolve, advance, teardown,
-    /// connection loss, generation change all funnel through it), and
-    /// `clearPromptFocus()` clears it when the SAME prompt is still presented
-    /// but SwiftUI focus itself moved back to the terminal.
+    /// Keyboard Allow requires an explicit `requestFocus()` for this prompt.
+    /// SwiftUI's `@FocusState` can survive banner replacement. `publish()`
+    /// clears the grant when the presented ID changes, and `clearPromptFocus()`
+    /// clears it when focus leaves the same prompt.
     private(set) var promptFocused: Bool = false
 
     // MARK: - Injected collaborators / bookkeeping (not observed)
@@ -97,18 +57,13 @@ final class BridgePermissionCoordinator {
     @ObservationIgnored private let now: @Sendable () -> Date
     /// Fire-and-forget decision write. Synchronous by design so a write stays
     /// inside this MainActor's atomic section (the async hop into the connection
-    /// actor lives in the production closure, not here). Generation-tagged per C1.
+    /// actor lives in the production closure, not here). Generation-tagged per connection.
     @ObservationIgnored private let sendDecision:
         @MainActor @Sendable (BridgeEnvelope, BridgeConnectionActor.Generation) -> Void
     @ObservationIgnored private let announce:
         @MainActor @Sendable (String, NSAccessibilityPriorityLevel) -> Void
-    /// Live read of the agent-integrations master switch — the same gate
-    /// `shouldRunPreflight` consults at attach time, but read PER REQUEST here
-    /// so flipping the switch off mid-session actually stops the permission
-    /// surface (review finding: the read-model adapter already re-reads consent
-    /// live, but permission prompts kept appearing after the toggle went off).
-    /// A request that arrives while the switch is off is fail-closed denied
-    /// with no UI — the agent unblocks deterministically rather than hanging.
+    /// Consent can change after attach. Recheck it for each request and
+    /// before allowing a prompt that was already visible when consent changed.
     @ObservationIgnored private let permissionEnabled: @MainActor @Sendable () -> Bool
     @ObservationIgnored private let pendingCountChanged: @MainActor @Sendable (Int, Int) -> Void
     /// Injected so a test can drive expiry deterministically instead of racing a
@@ -116,12 +71,12 @@ final class BridgePermissionCoordinator {
     /// nearest deadline.
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async -> Void
 
-    /// The A4 invariant core — cap, duplicate detection, first-terminal-event
+    /// The pending-request core — cap, duplicate detection, first-terminal-event
     /// atomicity, deadline-wins relabel. Wrapped, never reimplemented.
     @ObservationIgnored private var pending = BridgePendingRequestMap()
     /// FIFO arrival order of pending ids. `first` is the presented prompt.
     @ObservationIgnored private var order: [String] = []
-    /// Per-id routing/display metadata the A4 `Entry` doesn't carry (generation
+    /// Per-id routing/display metadata the pending-request `Entry` doesn't carry (generation
     /// for the reply, `summary` for display, the resolved local deadline for
     /// scheduling). Kept in lockstep with the map: every add/remove touches both,
     /// always gated on the map's own outcome so it can't diverge.
@@ -137,16 +92,12 @@ final class BridgePermissionCoordinator {
     /// all overdue entries, not a per-id alarm.
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
 
-    /// When the last connection-loss cancellation was ANNOUNCED. A flapping
-    /// bridge (die → reconnect → die) drains and default-denies its pendings
-    /// every cycle, which is correct — but announcing "permission request
-    /// cancelled" on every cycle machine-guns VoiceOver (review finding). The
-    /// drain/deny still runs each time; only the spoken announcement is
-    /// coalesced within `connectionLostAnnouncementDebounce`.
+    /// A flapping bridge must deny pending requests on every disconnect.
+    /// Coalesce only the VoiceOver announcement.
     @ObservationIgnored private var lastConnectionLostAnnouncedAt: Date?
     private static let connectionLostAnnouncementDebounce: TimeInterval = 3
     /// After FIFO advances, ignore user decisions until this instant so a
-    /// double-click cannot authorize the *next* prompt (review finding).
+    /// double-click cannot authorize the *next* prompt.
     @ObservationIgnored private var decisionsDisarmedUntil: Date = .distantPast
     /// The prompt id the user deliberately focused via `requestFocus`. Keyboard
     /// Allow/Deny bind to this id — never the live head — so a late key cannot
@@ -194,7 +145,7 @@ final class BridgePermissionCoordinator {
         expiryTask?.cancel()
     }
 
-    /// Generation/pane teardown (D4): the connection this coordinator served is
+    /// Generation/pane teardown: the connection this coordinator served is
     /// gone, so drop every pending prompt locally — no frames to a dead fd — and
     /// stop the expiry timer, without an announcement (a genuine pane close /
     /// re-mint is not a user-facing "cancelled" event the way a live connection
@@ -214,13 +165,10 @@ final class BridgePermissionCoordinator {
         publish()
     }
 
-    // MARK: - C2 seams (mirrors E2's `frameSink`)
+    // MARK: - Connection callbacks
 
-    /// Every validated post-handshake frame for this attach, generation-tagged.
-    /// Consumes `permission-request` (and `permission-resolved`, the helper's
-    /// terminal-state notice — see `handleHelperResolved`); ignores the
-    /// read-model types E2 owns and the app→helper `permission-decision` that
-    /// never arrives inbound.
+    /// Receives all validated frames after the handshake. Only permission
+    /// requests and the helper's resolution notices affect this queue.
     var frameSink: BridgeConnectionSupervisor.FrameSink {
         { [weak self] envelope, generation in
             await self?.handle(envelope, generation: generation)
@@ -249,7 +197,7 @@ final class BridgePermissionCoordinator {
         case .permissionResolved(let resolved):
             handleHelperResolved(resolved)
         case .agentStatus, .paneRename, .handoffNotify, .permissionDecision, .browserOpenRequest, .browserOpenResult:
-            // agent-status/rename/handoff are E2's read-model frames;
+            // agent-status/rename/handoff are read-model frames;
             // permission-decision is app→helper and never arrives inbound.
             break
         }
@@ -262,14 +210,10 @@ final class BridgePermissionCoordinator {
     ) {
         handleGenerationChange(to: generation)
 
-        // Master-switch gate, read live per request (review finding): if the
-        // agent-integrations switch went off after this bridge attached,
-        // fail-closed deny with no UI so the remote agent unblocks rather than
-        // hanging on a prompt the user will never see. Mirrors the read-model
-        // adapter's live consent read; a duplicate of an existing pending id
-        // can't reach here because nothing is pending once the switch is off.
+        // Reply even with integrations off so the remote agent never waits
+        // for a prompt the user cannot see.
         guard permissionEnabled() else {
-            // Also drain any live queue admitted before the toggle (review H2):
+            // Also drain any live queue admitted before the toggle:
             // leave no actionable banner after integrations are off.
             drainAllWithDenyFrames(reason: .cancelled)
             writeDecision(inReplyTo: id, decision: .deny, scope: .once, target: request.target, generation: generation)
@@ -292,7 +236,7 @@ final class BridgePermissionCoordinator {
         // answers immediately with no UI — but ONLY while the request is still
         // live. A grant never overrides the deadline: a request already past its
         // deadline on arrival is fail-closed by the normal path below, never
-        // auto-allowed (deadline wins, same rule the A4 map enforces once
+        // auto-allowed (deadline wins, same rule the pending-request map enforces once
         // admitted). A near-miss ({tool, other-target} / {other-tool, target})
         // does not match either and falls through to the prompt.
         if deadline > nowDate,
@@ -337,7 +281,7 @@ final class BridgePermissionCoordinator {
             break
         case .invalidDeadline:
             // Belt-and-suspenders fail-closed deny so a buggy admit path never
-            // hangs the agent (review R-7).
+            // hangs the agent.
             writeDecision(inReplyTo: id, decision: .deny, scope: .once, target: request.target, generation: generation)
         }
     }
@@ -347,10 +291,6 @@ final class BridgePermissionCoordinator {
     /// resolved it, so the app writes NO decision — it only tears down the UI
     /// and announces. `expired` announces as a timeout; the rest as a
     /// cancellation.
-    ///
-    /// `permission-resolved` is admitted inbound by the C1 connection actor's
-    /// `isAllowedInbound` (commit 39e820ac), so this path is LIVE — a helper's
-    /// terminal-state notice reaches here and tears down the matching prompt UI.
     private func handleHelperResolved(_ resolved: PermissionResolved) {
         let event: BridgePendingRequestMap.TerminalEvent
         switch resolved.reason {
@@ -386,15 +326,9 @@ final class BridgePermissionCoordinator {
         decide(id: id, allow: allow, scope: scope)
     }
 
-    /// The banner's Allow/Deny, bound to the EXACT prompt the view rendered.
-    /// A decision is authoritative only for the prompt it was shown against
-    /// (adversarial-review finding, convergent across two lanes): a second
-    /// click delivered as the banner re-renders in place — the first click
-    /// resolved the head and `publish()` promoted the next prompt into the
-    /// same on-screen position — would otherwise resolve a request the user
-    /// never saw. Same "act only on what you saw" guarantee `publish()`'s
-    /// focus reset already gives the keyboard path; this closes the mouse
-    /// path. No-ops when `id` is no longer the head.
+    /// Bind decisions to the prompt the user saw. A second click can land
+    /// in the same spot after the next prompt takes its place, so ignore a
+    /// decision whose ID no longer matches the head of the queue.
     func allow(id: String, scope: PermissionDecision.Scope = .once) {
         decide(id: id, allow: true, scope: scope)
     }
@@ -498,7 +432,6 @@ final class BridgePermissionCoordinator {
         switch effective {
         case .expired:
             // The deadline already passed — the user's allow/deny is too late.
-            // Deny + announce the timeout it already was (A4's deadline-wins).
             if let generation {
                 writeDecision(inReplyTo: id, decision: .deny, scope: .once, target: entry.target, generation: generation)
             }
@@ -514,7 +447,7 @@ final class BridgePermissionCoordinator {
                     sessionGrants.insert(SessionGrant(tool: entry.tool, target: entry.target, generation: generation))
                 }
             }
-            // Confirm the decision to VoiceOver (review finding): the success
+            // Confirm the decision to VoiceOver: the success
             // path was the one terminal state left unspoken. A FIFO advance,
             // if one follows in `finishResolution`, reads naturally after this
             // ("Permission granted. Next permission request.").
@@ -535,9 +468,7 @@ final class BridgePermissionCoordinator {
 
     // MARK: - Expiry (queued clocks keep running)
 
-    /// Test/timer entry point: sweep every overdue entry (inclusive boundary via
-    /// A4), deny + announce each, then advance the FIFO. A queued prompt can
-    /// expire here before it ever presented.
+    /// Expiry includes the deadline itself, even for prompts still in the queue.
     func processExpirations() {
         let previousHead = order.first
         let expired = pending.sweepExpired(now: now())

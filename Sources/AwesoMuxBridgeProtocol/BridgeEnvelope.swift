@@ -68,19 +68,9 @@ public struct BridgeEnvelope: Sendable, Equatable {
 
     // MARK: - Encoding
 
-    /// Serializes back to the flat single-line JSON shape the spec defines.
-    /// Used for app → helper frames (`permission-decision`) and round-trip
-    /// tests; production frame writes go through this so the wire shape
-    /// can't drift from `parse`'s expectations.
-    ///
-    /// The payload structs (`PermissionRequest`, `HandoffNotify`, etc.) have
-    /// plain public initializers with no validation of their own — nothing
-    /// stops app code from constructing, say, a `title` that's too long or
-    /// carries a bidi override, and encoding it. Re-decoding the freshly
-    /// encoded line and asserting it comes back equal to `self` is the
-    /// cheapest way to guarantee `encodedLine()` never emits a frame that
-    /// `parse` would then drop, without duplicating every validation rule
-    /// a second time on the encode path.
+    /// Payload initializers don't validate untrusted fields. Round-trip
+    /// the flat JSON line through `parse` before sending it so the encoder
+    /// can't emit a frame the receiver would drop.
     public func encodedLine() throws -> String {
         let data = try Self.encoder.encode(Wire(envelope: self))
         let line = String(decoding: data, as: UTF8.self)
@@ -96,17 +86,10 @@ public struct BridgeEnvelope: Sendable, Equatable {
 
 // MARK: - Message payloads
 
-/// The six bridge message payloads. Cases carry only the fields the spec
-/// documents for that `type` — flat on the same JSON object as the envelope,
-/// never nested.
-///
-/// Adding a case here is a guaranteed compile error at `wireType` and
-/// `Wire.init(envelope:)` (both switch exhaustively on this enum) until
-/// both are updated — but `Wire.asBridgeMessage`'s decode switch is keyed
-/// on the wire's `String` `type`, which Swift cannot exhaustively check.
-/// Forgetting to add that decode branch compiles clean and silently drops
-/// every frame of the new type as "unrecognized type" forever; there's no
-/// compiler backstop for that half of adding a seventh case.
+/// Payload fields share the envelope's top-level JSON object. Adding a
+/// case forces updates to the exhaustive encoding switches, but the decoder
+/// switches on a string. Update both `Wire.asBridgeMessage` and
+/// `maximumLineByteCount(forWireType:)` or the new frames drop silently.
 public enum BridgeMessage: Sendable, Equatable {
     case agentStatus(AgentStatus)
     case paneRename(title: String)
@@ -131,9 +114,7 @@ public enum BridgeMessage: Sendable, Equatable {
         }
     }
 
-    /// Per-type raw-line byte cap from the spec's Message types section.
-    /// `nil` for any unrecognized `type` — the caller treats that as
-    /// "unknown type, drop the frame", not "no cap".
+    /// A nil cap means the wire type is unknown and the frame must be dropped.
     static func maximumLineByteCount(forWireType type: String) -> Int? {
         switch type {
         case "agent-status", "pane-rename", "permission-resolved":
@@ -155,20 +136,9 @@ public enum BridgeMessage: Sendable, Equatable {
     /// the two numbers can't drift apart.
     static let maximumPossibleLineByteCount = max(4 * 1024, 8 * 1024)
 
-    /// Free-text field length caps. The spec bounds only the whole-frame
-    /// KiB size, not individual fields, so these two are the only numeric
-    /// per-field caps this type enforces — and both cite a *pre-existing*
-    /// repo convention rather than a number invented for this task:
-    /// `title` reuses the app's real pane-title limit, `path` reuses
-    /// `AmxBackend.parseCwdOutput`'s remote-path bound. `tool`/`summary`/
-    /// `target` deliberately do NOT get an extra invented cap here — an
-    /// earlier draft added 256/512/2048-byte limits for them, but the spec
-    /// never publishes those numbers, so a spec-compliant helper sending
-    /// an otherwise-valid ≤8 KiB permission frame could get silently
-    /// dropped for exceeding a cap this repo made up. The type's own
-    /// per-type byte cap (`maximumLineByteCount`, already enforced before
-    /// full decode) is the real, spec-mandated bound on those three;
-    /// scalar-safety (no NUL/bidi/zero-width) still applies to all of them.
+    /// `title` and `path` reuse the pane-title and remote-path limits.
+    /// The protocol bounds `tool`, `summary`, and `target` by the whole-frame
+    /// byte cap, not additional per-field caps; scalar-safety still applies.
     public enum FieldLimit {
         public static let title = 200  // same semantic field as the local pane title.
         static let path = 1024  // matches AmxBackend.parseCwdOutput's remote-path bound.
@@ -295,9 +265,6 @@ public struct PermissionDecision: Sendable, Equatable {
 }
 
 public struct PermissionResolved: Sendable, Equatable {
-    /// `connection-lost`/`overflow` are spelled with a hyphen on the wire;
-    /// `agentCancelled` maps from `agent-cancelled` the same way
-    /// `AgentRuntimePhase.openDocument` maps from `open-document`.
     public enum Reason: String, Sendable, Equatable, Codable {
         case expired
         case agentCancelled = "agent-cancelled"
@@ -345,10 +312,6 @@ private struct LenientString: Codable {
 }
 
 extension BridgeEnvelope {
-    /// Flat Codable wire shape for every message type, mirroring
-    /// `AmxStatusEvent.Wire`: one struct, shape-specific fields optional,
-    /// so a single decode/encode path handles all six types without a
-    /// hand-written `init(from:)`/`encode(to:)` per case.
     fileprivate struct Wire: Codable {
         var v: Int
         var type: String
@@ -554,18 +517,12 @@ extension BridgeEnvelope.Wire {
         }
     }
 
-    /// Rejects NUL/bidi/zero-width scalars (`UnicodeHygiene`'s path-safety
-    /// fence — the spec calls out this exact guard for every free-text
-    /// field, not just paths). No length cap: the field's own per-type
-    /// frame byte cap (already enforced before this ever runs) is the
-    /// real bound; see `tool`/`summary`/`target`/`name` call sites below.
+    /// Apply the path-safety checks to free text too. The frame byte cap
+    /// bounds fields without a tighter limit of their own.
     fileprivate static func validatedFreeText(_ raw: String) -> String? {
         UnicodeHygiene.containsUnsafePathScalars(raw) ? nil : raw
     }
 
-    /// `title`/`path` additionally enforce a numeric length cap that cites
-    /// a real pre-existing repo convention (see `FieldLimit`'s doc comment)
-    /// rather than a number invented for this task.
     fileprivate static func validatedFreeText(_ raw: String, maxLength: Int) -> String? {
         guard raw.utf8.count <= maxLength, let validated = validatedFreeText(raw) else {
             return nil

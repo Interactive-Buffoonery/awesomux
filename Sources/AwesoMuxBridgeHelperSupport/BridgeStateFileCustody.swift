@@ -31,10 +31,8 @@ public enum BridgeStateFileCustody {
     /// Reads and validates the bridge state file at `path`.
     ///
     /// - Parameters:
-    ///   - path: The value of `AWESOMUX_BRIDGE_STATE`. The app always
-    ///     injects the fully resolved absolute path (see the spec's env
-    ///     table); helpers never expand `~`, so a non-absolute value here is
-    ///     itself malformed input and is rejected before any `open(2)`.
+    ///   - path: The absolute `AWESOMUX_BRIDGE_STATE` path supplied by the app.
+    ///     Helpers never expand `~`, so reject relative input before opening.
     ///   - effectiveUID: Overridable for tests; defaults to the real
     ///     effective UID.
     public static func read(path: String, effectiveUID: uid_t = geteuid()) -> BridgeStateFile? {

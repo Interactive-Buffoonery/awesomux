@@ -4,15 +4,13 @@ import DesignSystem
 
 /// One row in the multi-pane peek card. A flat, pre-computed value so the card
 /// never re-walks `session.layout` in `body`. Each field is sourced from the
-/// pane's OWN agent state (post-INT-504), so a needy pane never paints its
-/// calm sibling needy — the lie the pre-504 session-aggregate placeholder would
-/// have shipped (538 R1).
+/// pane's own agent state so a needy pane never paints its calm sibling needy.
 struct PanePeekItem: Identifiable, Equatable {
     let id: TerminalPane.ID
     /// 1-based position matching the `⌘⌥1…⌘⌥6` "Focus Pane N" shortcuts and
     /// `focusPane(at:)` indexing, so the card row, the jump shortcut, and the
     /// focus reducer all agree on "which pane is third" even for nested splits
-    /// whose depth-first order is not purely spatial (538 R8). Past pane 6 the
+    /// whose depth-first order is not purely spatial. Past pane 6 the
     /// number is position-only — there is no `⌘⌥7` — because the shortcut family
     /// stops where pane density stops being readable, not because layouts do.
     let paneNumber: Int

@@ -11,36 +11,18 @@ enum BridgePermissionPromptFocusRegion: Hashable {
     case target
 }
 
-/// The in-pane permission banner (INT-698, binding contributor ruling): a
-/// attention-bar-style strip on the remote pane showing the requested tool +
-/// target, Allow/Deny buttons, and a queue badge when more prompts wait. Not a
-/// floating card, not activity-panel-only.
+/// The permission banner stays in the remote pane without taking focus
+/// when a request arrives. Allow and Deny use `NSButton` with
+/// `refusesFirstResponder` so a click can't blank the terminal surface
+/// (see `PaneCloseButton`). VoiceOver can still activate both buttons.
 ///
-/// **Accessibility contract (spec §"Accessibility contract"), enforced here:**
-/// - **Arrival never steals focus.** The banner self-gates on
-///   `coordinator.activePrompt`; it is not made first responder on appear, so a
-///   prompt landing mid-keystroke leaves the terminal's first responder intact.
-/// - **Allow/Deny are `NSButton`s with `refusesFirstResponder`.** A SwiftUI
-///   `Button` next to a ghostty surface steals first responder on click and
-///   blanks the surface (documented repo gotcha; see `PaneCloseButton`). These
-///   buttons never take first responder — clicking Allow/Deny doesn't blank the
-///   terminal — while VoiceOver still activates them via the AX tree (which does
-///   not require first responder).
-/// - **Bare Return/default never maps to Allow — inviolable.** There is no
-///   `.defaultAction`, no `.keyboardShortcut`, no default button anywhere in
-///   this view. Bare Return (36) and keypad Enter (76) map to nothing, always,
-///   focused or not. The one keyboard path to Allow is ⌘⏎ or the plain `A` key,
-///   and only while the prompt is deliberately focused via
-///   `focusPermissionPrompt` (USER RULING, INT-698 addendum) — never reachable
-///   by a stray keystroke aimed at the terminal. Escape→deny is also gated on
-///   deliberate prompt focus via `BridgePermissionPromptKey`.
-/// - **Escape denies via the early-deny path**, through a scoped local
-///   `NSEvent` key monitor active only while the banner is deliberately focused
-///   (the documented-gotcha alternative to `.onExitCommand`) — so a terminal
-///   user's Escape (vim) is untouched until they move focus to the prompt.
-/// - **Full `target` is visible and reaches assistive tech**,
-///   via the accessibility label. The queued count is exposed to AT through the
-///   stringsdict plural and shown as a badge.
+/// Neither button is a default action. Bare Return and keypad Enter must
+/// never approve a request. Only deliberate prompt focus enables shortcuts
+/// through `BridgePermissionPromptKey`, leaving Escape available to the TUI
+/// until the user moves focus here.
+///
+/// Keep the full target visible and in the accessibility label. Announce
+/// the queued count even if the user never navigates to the badge.
 struct BridgePermissionPromptView: View {
     @Bindable var coordinator: BridgePermissionCoordinator
     let onFocusReturned: () -> Void
@@ -128,7 +110,7 @@ struct BridgePermissionPromptView: View {
                 StatusDot(.needs)
                     // Decorative: meaning is in the description element + buttons.
                     // Leaving it visible under `.contain` parked VO on an unlabeled
-                    // graphic (accessibility review finding B3).
+                    // graphic.
                     .accessibilityHidden(true)
 
                 Text("permission needed")
@@ -291,7 +273,7 @@ struct BridgePermissionPromptView: View {
             // The count is already in the banner's primary label (which every
             // VoiceOver user hears); hiding the badge avoids speaking it twice
             // on an element-by-element pass without risking it being missed by
-            // a user who never navigates to the badge (review finding).
+            // a user who never navigates to the badge.
             .accessibilityHidden(true)
     }
 
@@ -340,16 +322,9 @@ struct BridgePermissionPromptView: View {
     }
 }
 
-/// The key mapping the banner honors. Escape denies (the early-deny path) only
-/// while the prompt owns interaction. Bare Return (36) and keypad Enter (76)
-/// NEVER map to anything — that half of "Return never maps to Allow" is
-/// inviolable and does not depend on `focused`. The one keyboard path to
-/// Allow is ⌘⏎ or the plain `A` key (keyCode 0), and ONLY when `focused` is
-/// `true` — the coordinator sets that only when the user deliberately focused
-/// the prompt via `focusPermissionPrompt` (USER RULING, INT-698 addendum), so
-/// it is never reachable by a stray keystroke aimed at the terminal. Pure and
-/// testable — keyCode + modifiers + focused-flag in, action out; the
-/// enforcement is one function, not scattered view modifiers.
+/// Require deliberate focus via `focusPermissionPrompt` before ⌘Return
+/// or the physical A key can allow, or Escape can deny. Bare Return and
+/// keypad Enter remain unbound even with focus.
 enum BridgePermissionPromptKey {
     enum Action: Equatable {
         case allow

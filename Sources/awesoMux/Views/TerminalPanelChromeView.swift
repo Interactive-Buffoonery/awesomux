@@ -8,7 +8,7 @@ import SwiftUI
 /// Unified chrome for both terminal-panel modes. The header and footer adapt to
 /// `mode`: companion shows minimize + close and a promote/⌘W footer; floating
 /// shows a folder + subtitle and an esc/⌘W/⌘⏎ footer. Both host `TerminalPaneView`
-/// and fill the resizable window. Supersedes `PopUpTerminalView` + `FloatingPanelView`.
+/// and fill the resizable window.
 @MainActor
 struct TerminalPanelChromeView: View {
     let mode: TerminalPanelMode
@@ -426,9 +426,6 @@ private struct PopUpTerminalPromoteButton: View {
             .foregroundStyle(Color.aw.text3)
         }
         .buttonStyle(.plain)
-        // Same never-rendered-ring defect as close and minimize (#372), which
-        // the issue never catalogued. Keeps its own view: a KBD chip plus a
-        // label in a Capsule is not the 28pt glyph circle those two share.
         .awPanelFocusRing(
             Capsule(),
             color: Color.aw.accent(accentResolver.accent),

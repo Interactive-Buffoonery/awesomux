@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure v4→v5 layout migration for INT-748 (documents became tabs).
+/// Pure v4→v5 layout migration (documents became tabs).
 ///
 /// Layer 1 of the migration is shape-level and lives in
 /// `TerminalPaneLayout.init(from:)`: each legacy `.document` leaf decodes into a

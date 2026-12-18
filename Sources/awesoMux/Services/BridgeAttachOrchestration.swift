@@ -4,33 +4,15 @@ import AwesoMuxCore
 import Foundation
 import Observation
 
-/// The three full-runtime decisions the D4 keystone makes on the surface-view
-/// hot path, factored out as pure functions so they are unit-testable without a
-/// live `GhosttyRuntime`, `ssh`, or a bound socket. Everything stateful (the
-/// preflight actor, the connection actor, the coordinator store) is wired around
-/// these; the branch logic itself lives here.
-///
-/// The standing posture is fail-open to
-/// no-bridge: every not-`ready` outcome must still hand the pane a usable attach.
+/// Pure attach decisions. Every outcome except cancellation must leave the
+/// pane with a usable attach, even when the bridge is unavailable.
 enum BridgeAttachDecision {
-    /// Whether `createSurfaceIfNeeded` kicks the async bridge preflight for this
-    /// surface creation, instead of taking today's synchronous
-    /// `prepareAttach` → `createSurface` path.
+    /// Only a local-amx remote pane can use the bridge. A `.remoteZmx` pane's
+    /// local carrier runs only SSH and would never read the published state.
+    /// A missing command or a latched error leaves nothing to wrap.
     ///
-    /// The gate requires a local-amx remote pane. `bridgeEnabled` (the
-    /// command-bridge master toggle) and
-    /// `attachCommandAvailable`/`!errorLatched` are the same preconditions
-    /// today's attach already requires — a preflight over a pane that has no
-    /// attach command, or one already latched to error, would have nothing to
-    /// wrap. Agent-integration enablement is deliberately not a precondition:
-    /// shell activity, liveness, and file handoff all use this channel too.
-    ///
-    /// Takes the whole execution plan rather than an `isRemote` flag because
-    /// "remote" alone is no longer the gate: a `.remoteZmx` pane's session lives
-    /// on the far host. Its local carrier only runs SSH, so the preflight
-    /// would bind a socket and publish a state file around a command that never
-    /// reads them. A boolean would leave every call site free to get that
-    /// distinction wrong; the plan makes it unrepresentable.
+    /// Shell activity and liveness still use the channel with every agent
+    /// integration switched off.
     static func shouldRunPreflight(
         bridgeEnabled: Bool,
         executionPlan: PaneExecutionPlan,
@@ -45,16 +27,9 @@ enum BridgeAttachDecision {
         return bridgeEnabled && attachCommandAvailable && !errorLatched
     }
 
-    /// The command the pane is actually spawned with, given a preflight outcome
-    /// and the base attach command `prepareAttach` already minted.
-    ///
-    /// - `.ready`: the preflight already env-prefixed the base command with the
-    ///   `AWESOMUX_BRIDGE_*` values (`bridgeEnvironmentPrefixedRemoteCommand`),
-    ///   so its `command` is what runs.
-    /// - `.degraded`: fail-open to no-bridge — the pane attaches with the base
-    ///   command, byte-identical to a bridge-off remote attach. No bridge env.
-    /// - `.cancelled`: a superseding attach owns the pane; this run spawns
-    ///   nothing (returns nil, and the caller must NOT create a surface).
+    /// Degrade to the unmodified attach command without bridge environment
+    /// variables. On cancellation the superseding attach owns the pane, so
+    /// the caller must not create a surface.
     static func finalCommand(
         for outcome: BridgeAttachPreflight.Outcome,
         baseCommand: String
@@ -69,15 +44,9 @@ enum BridgeAttachDecision {
         }
     }
 
-    /// The remote helper path, resolved against the captured `$HOME` (contributor
-    /// ruling): a fixed convention beside the `~/.awesomux/bridge` state dir.
-    /// The attach only assumes the convention when a compatible helper is
-    /// already available. A separate user-approved handoff remediation may
-    /// install or update it. `remoteHome` is already an absolute path (helpers
-    /// never expand `~`), so this is pure string
-    /// composition with the same
-    /// trailing-slash normalization `BridgeChannel.mint` applies to the state
-    /// path so `/` (root home) can't bake a `//`.
+    /// Attach assumes a compatible helper at this path. Installation or
+    /// updates require user approval (ADR-0023 §4). As in `BridgeChannel.mint`,
+    /// strip trailing slashes so a root home doesn't produce a leading `//`.
     static func helperPath(remoteHome: String) -> String {
         var home = remoteHome
         while home.hasSuffix("/") { home.removeLast() }
@@ -85,11 +54,6 @@ enum BridgeAttachDecision {
     }
 }
 
-/// Whether an `AgentIntegrationsConfig` counts as "agent chrome on" for the
-/// bridge gate — any provider enabled. The bridge exists to give a remote agent
-/// the same sidebar chrome a local one gets; if the user has turned every agent
-/// integration off, there is nothing for the bridge to surface, so the preflight
-/// (which opens ssh exec channels and binds a socket) should not run.
 extension AgentIntegrationsConfig {
     var anyProviderEnabled: Bool {
         claudeCode.enabled || codex.enabled || grok.enabled || openCode.enabled || pi.enabled
@@ -97,27 +61,10 @@ extension AgentIntegrationsConfig {
     }
 }
 
-/// The session-keyed lookup the D4 keystone owns (contributor ruling: "keep it on
-/// GhosttyRuntime or the enactor, matching how `commandBridgeRecoveryRecords` is
-/// keyed"). Held by `GhosttyRuntime`, `@MainActor`-isolated like its sibling
-/// record store, so the banner, the focus command, and the make-before-break
-/// teardown all read/mutate it inline with no actor hop.
-///
-/// It carries two maps, and the split is load-bearing for the make-before-break
-/// invariant:
-///
-///  - **`staged`, keyed by the per-attach TOKEN.** `makeListener` (D2 step 3,
-///    bind) builds the supervisor/coordinator trio *before* the attach commits,
-///    but the banner must keep showing the OLD generation's coordinator until
-///    the new one publishes (spec: the old generation stays fully working until
-///    the readiness commit). So a freshly-built trio is *staged* by token, not
-///    promoted to the live banner slot; a rollback (pre-commit failure) discards
-///    the staged entry and never touches the live one. The ready handler pulls
-///    the staged trio and promotes it.
-///  - **`live`, keyed by SESSION.** The banner/focus lookup. Set only at the
-///    readiness commit; cleared by compare-and-match so a torn-down old
-///    generation can never evict the successor that replaced it (mirrors
-///    `BridgeSocketLedger.forget(_:ifMatches:)`).
+/// `GhosttyRuntime` stages each attach by token so the banner and focus
+/// lookup keep using the live coordinator for the session until publication.
+/// Rollback discards only the staged entry. Teardown clears the live slot
+/// only if it still matches, so an old generation can't evict its successor.
 @MainActor
 @Observable
 final class BridgeCoordinatorStore {
@@ -206,7 +153,7 @@ final class BridgeDecisionRouter {
     }
 }
 
-// MARK: - GhosttyRuntime bridge trio assembly (INT-698 D4, items B/C/D)
+// MARK: - GhosttyRuntime bridge trio assembly
 
 extension GhosttyRuntime {
     @MainActor
@@ -271,7 +218,7 @@ extension GhosttyRuntime {
                 sessionStore: sessionStore
             )
             // Start the accept loop only after the drainer (supervisor) is wired,
-            // so the very first frame is processed — the placeholder's warning.
+            // so the very first frame is processed.
             await built.supervisor.start()
             return BridgeAttachPreflight.PreparedListener(
                 socketPath: built.socketPath,
@@ -316,8 +263,8 @@ extension GhosttyRuntime {
                 router.enqueue(envelope, generation: generation)
             },
             permissionEnabled: { [weak self] in
-                // Same master-switch source as the attach-time preflight gate,
-                // read live so a mid-session toggle-off stops permission prompts.
+                // Read live so turning off all providers stops permission
+                // prompts without disabling the rest of the bridge.
                 self?.agentIntegrations.anyProviderEnabled ?? false
             },
             pendingCountChanged: { [weak self, weak sessionStore] oldCount, newCount in
@@ -347,21 +294,13 @@ extension GhosttyRuntime {
                     surfaceView: self?.cachedSurfaceView(for: paneID))
             },
             surfaceHandoff: { _, _ in
-                // INT-699 owns the scp + inbox-path derivation + the
-                // pane-facing surface. The bridge only NOTIFIES; there is nothing
-                // for D4 to do with the notice yet, so drop it rather than invent a
-                // surface INT-699 will define. Wire the real surfacing when INT-699
-                // lands.
+                // Handoff byte transfer and inbox surfacing are not wired here.
             }
         )
 
-        // Route each validated frame to the ONE consumer that owns its type,
-        // via a cheap non-isolated enum switch BEFORE any MainActor hop
-        // (review finding): fanning every frame to both sinks paid two hops
-        // where each type needs at most one, and a chatty per-second
-        // agent-status heartbeat × N panes lands those wasted hops on the same
-        // actor the sidebar renders on. `permissionDecision` is app→helper and
-        // never arrives inbound — routed to neither.
+        // Route each frame to its owning consumer before hopping to MainActor,
+        // avoiding duplicate hops for frequent status heartbeats.
+        // `permissionDecision` is app-to-helper and never arrives inbound.
         let browserTarget = sessionStore.session(id: workspaceSessionID)?.layout.pane(id: paneID)?.executionPlan.remoteTarget
         let browser = RemoteBrowserCoordinator(
             token: token,
@@ -439,7 +378,7 @@ extension GhosttyRuntime {
     }
 
     /// Disposal path for a COMMITTED (`.ready`) preflight outcome whose pane is
-    /// gone or no longer creatable (review finding): the transport is already
+    /// gone or no longer creatable: the transport is already
     /// published (forward up, state file written, ledger advanced, trio staged),
     /// so it must be torn down through the registry — the one owner of the
     /// exact-path `-O cancel` + `rm` + trio shutdown — never just dropped.
@@ -468,12 +407,8 @@ extension GhosttyRuntime {
         await registry.discardCommitted(generation, for: session)
     }
 
-    /// The readiness commit (spec attach step 4+): promote the staged coordinator
-    /// to the live banner slot and register the generation with the registry so
-    /// genuine-close teardown (discard hook, enactor parity) can break it. A
-    /// re-mint replaces the prior live coordinator + registry entry here; the
-    /// preflight already broke the old transport (D2 step 5) before this runs, and
-    /// the old trio's teardown clears its own live slot only if still matched.
+    /// Promote only after publication. Preflight has already retired the
+    /// previous transport, and the registry now owns teardown on close.
     @MainActor
     func promoteBridgeGeneration(
         session: TerminalSessionID,

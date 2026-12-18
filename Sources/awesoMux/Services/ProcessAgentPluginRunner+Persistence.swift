@@ -238,7 +238,7 @@ extension AgentPluginProvider {
 
     /// The marketplace name baked into the bundled `marketplace.json`, used only
     /// as a confirmation-copy fallback when no rendered tree exists yet
-    /// (decision 6 derives the live value from the rendered manifest).
+    /// (the live value comes from the rendered manifest).
     var fallbackMarketplaceName: String {
         switch self {
         case .claudeCode: "awesomux-claude"

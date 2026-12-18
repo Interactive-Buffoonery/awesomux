@@ -1,7 +1,7 @@
 import AwesoMuxBridgeProtocol
 import Foundation
 
-/// Verified-agent-prompt policy for document-pane handoff (INT-569).
+/// Verified-agent-prompt policy for document-pane handoff.
 ///
 /// Staged nudge text is safe at a cooked-mode shell prompt (no trailing
 /// newline; the user presses Return) but dangerous in a raw-mode TUI, which
@@ -13,7 +13,7 @@ import Foundation
 ///
 /// One verdict drives the send-bar label, the enabled state, and the
 /// click-time action, so UI wording can never claim a verified agent when
-/// staging is unsafe. INT-582's provider-aware annotation handoff must route
+/// staging is unsafe. Provider-aware annotation handoff must route
 /// through this same policy before staging text.
 ///
 /// **Known window where the gate declines a genuinely ready agent.** A
@@ -41,7 +41,7 @@ import Foundation
 /// time, so comparing incarnations tells "still the process we verified"
 /// from "a same-name replacement" without trusting a bare comm-name match
 /// alone. Used to bind `AgentPromptGate.verdict`'s `.waiting` evidence to the
-/// exact process a real hook confirmed it against (INT-569 follow-up).
+/// exact process a real hook confirmed it against.
 ///
 /// `startedAt`'s unit is an opaque, source-defined tick (AMX daemon epoch
 /// seconds for a bridged pane, local `proc_pidinfo` epoch MICROSECONDS for a
@@ -59,7 +59,7 @@ public struct AgentForegroundIncarnation: Equatable, Sendable {
 }
 
 public enum AgentPromptGate {
-    /// The v1 provider scope modeled by INT-569. Grok and generic agents are
+    /// The supported provider scope. Grok and generic agents are
     /// excluded until they can provide a trusted waiting-at-input signal.
     static let supportedProviders: Set<AgentKind> = [
         .claudeCode, .codex, .pi, .openCode, .antigravity,
@@ -196,8 +196,7 @@ public enum AgentPromptGate {
         case .claudeCode:
             // `isBareVersionName` reads the RAW name: the native installer
             // executes a version-named file that carries no suffix, so feeding
-            // it the stripped name would newly admit `2.1.214.exe` — a widening
-            // nobody asked for (review finding).
+            // it the stripped name would newly admit `2.1.214.exe`.
             if name == "claude" || name.hasPrefix("claude-") || isBareVersionName(rawName) {
                 return true
             }
@@ -235,8 +234,7 @@ public enum AgentPromptGate {
         // The `rawName` checks are belt and braces: no entry in either list
         // carries a suffix today, so they cannot currently differ from their
         // `name` counterparts — they become load-bearing the moment an entry
-        // does (review finding: the earlier comment here claimed they already
-        // were).
+        // does.
         guard !ShellRecognition.recognizedShells.contains(name),
             !ShellRecognition.recognizedShells.contains(rawName),
             !knownNonAgentForegrounds.contains(name),
@@ -251,7 +249,7 @@ public enum AgentPromptGate {
         // configured basename may only be observable as its prefix. That
         // comparison stays on the RAW pair: truncation can cut mid-suffix
         // (`…my-agent.ex`), which the stripped forms can no longer match at
-        // either end (review finding). Exact matching uses the normalized pair.
+        // either end. Exact matching uses the normalized pair.
         return name == candidate
             || (rawName.count >= 15 && rawCandidate.hasPrefix(rawName))
     }

@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - OSC 8 link peek decision + geometry (pure)
 
-/// Pure logic for the OSC 8 hyperlink "peek" preview (INT-453): decide whether a
+/// Pure logic for the OSC 8 hyperlink "peek" preview: decide whether a
 /// hovered link should surface a preview and where to anchor it. Kept free of
 /// live-view state so the gate and anchor math are unit-testable, mirroring
 /// `GhosttySurfaceNSView.viewMousePosition`.
@@ -21,7 +21,7 @@ enum OSC8LinkPeek {
     /// the peek can never disagree with what a click would open: `openURL` routes
     /// through `OpenURLAction.resolve` then `URLClassifier.classify`. Preview only
     /// for `.openDirect` — `.blockConfirm` decisions are handled by the existing
-    /// modal (a preview would be redundant, per the issue), and `file:`/markdown
+    /// modal (a preview would be redundant), and `file:`/markdown
     /// document links resolve to a `file:` URL that classifies as
     /// `.disallowedScheme` (block-confirm) so they never peek either.
     static func previewURL(forLink link: String?) -> URL? {
@@ -61,7 +61,6 @@ extension GhosttySurfaceNSView {
     /// Grace before a "cursor left the link" dismiss actually closes the popover.
     /// Absorbs the transient `mouseExited` a screen-edge-flipped popover can emit
     /// by covering the cursor; a re-entered same link cancels the pending dismiss.
-    /// ponytail: drop the grace (dismiss inline) if live smoke shows it's unneeded.
     static let linkPeekDismissGrace: TimeInterval = 0.15
 
     /// Entry point from `updateMouseOverLink` (hover changed) — reads the live
@@ -155,7 +154,7 @@ extension GhosttySurfaceNSView {
         // `dismissLinkPeek` (transient outside-click, Esc). Without it the stored
         // popover + hosting graph linger and a stationary hover on the same link
         // can never re-peek — `updateMouseOverLink` dedups the unchanged URL, so
-        // no event would replace the stale reference (review finding).
+        // no event would replace the stale reference.
         popover.delegate = self
         let hosting = NSHostingController(rootView: OSC8LinkPeekView(urlText: url.absoluteString))
         hosting.sizingOptions = [.preferredContentSize]
@@ -180,7 +179,7 @@ extension GhosttySurfaceNSView {
     /// bridge, separate file) must route through the same grace — near the top
     /// screen edge AppKit flips a `.maxY` popover below the anchor where it
     /// covers the cursor and fires a transient `mouseExited`; an immediate
-    /// dismiss there closes the peek the instant it opens (review finding).
+    /// dismiss there closes the peek the instant it opens.
     func scheduleLinkPeekDismiss() {
         guard inputState.linkPeekPopover != nil else {
             inputState.peekedLink = nil

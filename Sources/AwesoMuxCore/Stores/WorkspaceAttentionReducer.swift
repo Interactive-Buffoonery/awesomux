@@ -99,7 +99,7 @@ struct WorkspaceAttentionReducer: Sendable {
     }
 
     /// Applies a `SessionUpdate` to one pane (the agent fields) and the session
-    /// (title / working directory). Post INT-504 agent state lives on the pane;
+    /// (title / working directory). Agent state lives on the pane;
     /// the session derives its rollup. `paneID` is the pane the runtime event was
     /// keyed to, so split sessions no longer collapse to last-write-wins.
     ///
@@ -195,7 +195,7 @@ struct WorkspaceAttentionReducer: Sendable {
 
             if let attentionReason = update.attentionReason {
                 // No-downgrade rule lives on `TerminalPane` so the legacy
-                // display-state path obeys it too (INT-506). Retraction is
+                // display-state path obeys it too. Retraction is
                 // handled below and obeys the same priority principle: an
                 // INFERRED clear cannot take back a reason that
                 // `awaitsExplicitAnswer` — only an authoritative one can.
@@ -260,7 +260,7 @@ struct WorkspaceAttentionReducer: Sendable {
             observedAt >= (pane.lastOutputNotificationAt ?? -.infinity)
         else { return PaneUpdateOutcome(unreadChange: nil, didMutate: false) }
         // Ghostty already spaces identical desktop callbacks five seconds apart.
-        // shortcut: no request IDs; ten seconds quiet separates bursts until the protocol supplies identity.
+        // No request IDs; ten seconds quiet separates bursts until the protocol supplies identity.
         let quiet = observedAt - (pane.lastOutputNotificationAt ?? -.infinity) >= 10
         pane.lastOutputNotificationAt = observedAt
         var changed = false
@@ -333,7 +333,7 @@ struct WorkspaceAttentionReducer: Sendable {
         let previousPending = pane.pendingPermissionPromptCount
         let nextPending = max(0, previousPending + countDelta)
         let seenPending = max(0, previousPending - pane.unreadPermissionPromptCount)
-        // shortcut: count-only removals cannot identify an expired request; retire seen credits first.
+        // Count-only removals cannot identify an expired request; retire seen credits first.
         // Unread can conservatively persist until seen or drained; exact attribution needs request IDs.
         let unreadDelta =
             nextPending > previousPending
@@ -423,9 +423,9 @@ struct WorkspaceAttentionReducer: Sendable {
     }
 
     /// Records that a pane's process exited with an error. The attention lands on
-    /// `paneID` — the held-dead pane (INT-506) when one exists, else the active
+    /// `paneID` — the held-dead pane when one exists, else the active
     /// pane. A non-focused terminal also gets an unread badge so the workspace
-    /// row surfaces the failure. INT-504 R7.
+    /// row surfaces the failure.
     static func recordPaneExitError(
         _ session: inout TerminalSession,
         paneID: TerminalPane.ID,
@@ -443,7 +443,7 @@ struct WorkspaceAttentionReducer: Sendable {
             }
             // Guard on `attentionReason == nil` so a live prompt (e.g. a
             // permission request the user still needs to answer) isn't silently
-            // overwritten by `.processError` (consistency, INT-504 review).
+            // overwritten by `.processError`.
             if enteringNeedsAttention {
                 pane.attentionReason = .processError
             }

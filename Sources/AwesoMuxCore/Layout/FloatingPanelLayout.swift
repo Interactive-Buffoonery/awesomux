@@ -2,8 +2,7 @@ import CoreGraphics
 
 public enum FloatingPanelLayout {
     public static let defaultSize = CGSize(width: 640, height: 480)
-    /// Floating panels become user-resizable in the unified controller; this
-    /// is the resize floor and the size-store validity floor.
+    /// The resize floor and the size-store validity floor.
     public static let minimumSize = CGSize(width: 480, height: 360)
     /// Shared by the SwiftUI chrome (clip + strokes) and the AppKit
     /// content-layer mask — the two must agree or a hairline of content
@@ -21,9 +20,6 @@ public enum FloatingPanelLayout {
             return nil
         }
 
-        // Center the panel over the parent window on both axes. (It used to
-        // ride a fixed offset down from the top edge, which bled into the tab
-        // chrome on shorter windows.)
         let proposedX = referenceFrame.midX - panelSize.width / 2
         let proposedY = referenceFrame.midY - panelSize.height / 2
         let minX = screenFrame.minX + minimumScreenInset

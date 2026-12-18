@@ -12,9 +12,8 @@ enum RichInputSendResult: Equatable {
     case failed(String)
 }
 
-/// A multiline prompt composer (INT-754 v1). Evolves the document pane's
-/// one-shot "send to agent" nudge into an editable box: the user can revise or
-/// extend the seeded text before it is staged into the associated terminal.
+/// A multiline prompt composer: the user can revise or extend seeded text
+/// before it is staged into the associated terminal.
 ///
 /// Enter copies for Codex or stages text for other providers; Shift/Option-Enter
 /// inserts a newline. Staging reuses the existing send path, which pastes the block into

@@ -224,7 +224,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // picks exactly the chosen row in all real data. Removing a single row also keeps a twin's daemon reachable
         // (DaemonGCPlan keys on terminalSessionID).
         //
-        // ponytail: a corrupted snapshot with two rows sharing BOTH sessionID and
+        // A corrupted snapshot with two rows sharing BOTH sessionID and
         // closedAt but pointing at different daemons would still be ambiguous.
         // That needs a stable per-entry id + a Codable migration — add it if such
         // corruption ever shows up; unreachable from normal closes today.
@@ -279,7 +279,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // Seed the collision sets with every identity already live in the
         // window. The reopened panes keep their own `terminalSessionID` AND their
         // own `pane.id` so they reattach to the still-running daemon and keep
-        // receiving its agent events (INT-578) — the agent runtime event file is
+        // receiving its agent events — the agent runtime event file is
         // keyed on `pane.id` (AgentRuntimeEnvironment), so reminting it would
         // reattach the terminal yet silently sever attention/unread/rename
         // events. A stored id that duplicates a LIVE pane's is reassigned
@@ -322,7 +322,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // Prefer the remapped original active pane; fall back to the first
         // terminal pane. If the restored layout has no terminal pane at all
         // (a doc-only entry that should never have been persisted), bail
-        // rather than trapping in `firstPaneID` (C1).
+        // rather than trapping in `firstPaneID`.
         guard let restoredActivePaneID = paneIDRemap[entry.activePaneID]
             ?? restoredLayout.firstPane?.id
         else {
@@ -377,7 +377,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             // No session-level agentState: `reidentifiedLayout` already set each
             // pane's execution state per policy (.waiting round-trips with kept
             // daemon identity, everything else .idle); a session-level value
-            // would fold over and clobber the active pane's (INT-504 R5).
+            // would fold over and clobber the active pane's.
             layout: restoredLayout,
             activePaneID: restoredActivePaneID
         )
@@ -390,13 +390,10 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             // than trust the stored ID (mirrors the restore path's dedup).
             let liveGroupIDs = Set(groups.map(\.id))
             let groupID = liveGroupIDs.contains(entry.groupID) ? UUID() : entry.groupID
-            // A live group with the same NAME (user deleted the group, then
-            // hand-created a namesake) gets the restore path's disambiguation
-            // ("staging 2") rather than a twin: folding in by name would hand
-            // the session the namesake's remote — silently re-local-izing a
-            // remote session, the INT-773 bug through the side door — and a
-            // duplicate name breaks name-keyed session routing (`addSession`
-            // and `insertSession` match groups by lookup key).
+            // A newly created namesake can have a different remote target.
+            // Disambiguate the restored name as on launch: merging by name
+            // could change where the session runs, and duplicate names break
+            // routing in `addSession` and `insertSession`.
             let lookupName = SessionStoreText.groupLookupKey(entry.groupName)
             let groupName = WorkspaceTreeReducer.containsGroup(in: groups, named: lookupName)
                 ? SessionRestoreReducer.disambiguatedName(
@@ -404,17 +401,13 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                     reserved: groups.map(\.name)
                 )
                 : lookupName
+            // Recreate a deleted group with its captured SSH target so a remote
+            // workspace cannot silently reopen locally. The first reopen sets
+            // the target. Later entries use the live group even if it was
+            // retargeted between closes.
             groups.append(SessionGroup(
                 id: groupID,
                 name: groupName,
-                // Carry the SSH target captured at close time so the last
-                // workspace of a deleted remote group reopens REMOTE, not
-                // silently local (INT-773). Only this recreate path reads it —
-                // a matched LIVE group is authoritative over the stale capture,
-                // which also makes reopen ORDER decide the target when a group
-                // was retargeted between closes: the first reopened entry's
-                // capture recreates the group, later entries fold into it and
-                // their (older or newer) captures are deliberately discarded.
                 remote: entry.groupRemote,
                 sessions: []
             ))
@@ -453,7 +446,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         if trimmed.isEmpty || trimmed == "~" {
             return false
         }
-        // Canonical home: stored cwds are canonicalized at ingest (INT-498), so
+        // Canonical home: stored cwds are canonicalized at ingest, so
         // a raw NSHomeDirectory() compare would misclassify a home-directory
         // session as meaningful under a symlinked home.
         if trimmed == WorkingDirectoryValidator.canonicalHomeDirectory {
@@ -490,7 +483,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                 index: indexHint
             )
             // Keep this pane's daemon identity so reopen reattaches to the
-            // still-running daemon (INT-578). Daemon identity is COUPLED to the
+            // still-running daemon. Daemon identity is COUPLED to the
             // pane id: the daemon's inner agent is bound to the ORIGINAL pane.id
             // (its baked-in AWESOMUX_PANE_ID / event file), so it can only be
             // reattached if we kept that pane.id. If the pane.id had to be
@@ -516,28 +509,18 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                 terminalBackendMetadata = .empty
                 preservedDaemonIdentity = false
             }
-            // Preserve each pane's own kind so reopening a split workspace
-            // doesn't downgrade a sibling agent pane to a bare shell (INT-504).
-            // Execution state follows launch restore's policy
-            // (`restoredAgentExecutionState`: `.waiting` round-trips, everything
-            // else clamps to `.idle`) — but only when the daemon identity was
-            // kept, because `.waiting` only survives when the reopened pane can
-            // reattach to the still-blocked agent (INT-578). A fresh daemon has
-            // no waiting agent, so it comes back `.idle`. Attention/unread are
-            // still dropped, like restore.
+            // Keep each split's agent kind and identifying color. As on launch,
+            // unpin synthetic fallback titles so live updates can replace them.
+            // Only the original daemon can still have a waiting agent. New
+            // daemons start idle, and attention and unread counts never carry over.
             return .pane(TerminalPane(
                 id: newID,
                 terminalSessionID: terminalSessionID,
                 terminalBackendMetadata: terminalBackendMetadata,
                 title: sanitisedTitle,
-                // Drop the freeze if the pinned title sanitized away to a
-                // synthetic fallback (INT-283 / QA H1) — mirrors restore.
                 isTitleUserEdited: pane.isTitleUserEdited
                     && !SessionStoreText.titleSanitizesToFallback(pane.title),
                 workingDirectory: pane.workingDirectory,
-                // Keep the pane's name-plate tint — it's durable user intent
-                // (red = prod, etc.), and restore preserves it, so reopen must
-                // too rather than coming back colourless (QA).
                 color: pane.color,
                 agentKind: pane.agentKind,
                     // Provenance survives reopen only when this pane can

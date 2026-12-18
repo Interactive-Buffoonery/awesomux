@@ -1,22 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Title bar band for the window-family floating panels.
+/// Give the traffic lights their own row (ADR-0032) so panel content can
+/// use its normal leading padding. Reserve the wordmark for main windows
+/// and Settings.
 ///
-/// These panels host real traffic lights (ADR-0032). Without a band, each
-/// header has to reserve leading space to step around them, which reads as
-/// stray indentation rather than layout. The band owns the row instead, so
-/// content below it starts at the panel's own padding again.
-///
-/// Settings established this shape first (`SettingsShell.titlebar`), and this
-/// borrows its look without the brand zone: the wordmark identifies the app in
-/// Settings and the main window, and repeating it on an auxiliary panel would
-/// claim more than the panel is.
-///
-/// ponytail: no `WindowDragGesture` here, unlike Settings. These panels are
-/// summoned at a fixed anchor and dismiss on resign-key, so dragging one is a
-/// rare gesture, and `isMovableByWindowBackground` is deliberately false on
-/// them. Add the gesture to this band if panels ever become movable.
+/// These panels open at a fixed anchor and dismiss on resign-key.
+/// Leave dragging disabled here and via `isMovableByWindowBackground`.
 struct FloatingPanelTitlebar: View {
     let title: String
     /// Optional description of what the panel is for. It rides with the title
@@ -44,17 +34,10 @@ struct FloatingPanelTitlebar: View {
                 .fill(Color.aw.border2)
                 .frame(height: 0.5)
         }
-        // A heading, not decoration, and the panel's single accessible
-        // identity. Settings sets the same trait on the band element that
-        // carries its identity and hides only the second, echoing label
-        // (`SettingsShell.swift:119` and `:139`). Hiding this one instead would
-        // leave the cheatsheet with no heading at all until a search matched
-        // something, so its Headings rotor would be empty on open.
-        //
-        // The hosts deliberately carry no container label of their own: with
-        // one here and one there, entering the panel announced its name, then
-        // immediately announced it again as the first element inside. AppKit
-        // still reads the window title from `panel.title` on window focus.
+        // Give the Headings rotor a destination even before a cheatsheet
+        // search finds a match. Leave the host unlabeled so VoiceOver does
+        // not repeat the title on entry. AppKit announces `panel.title`
+        // separately on window focus.
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)

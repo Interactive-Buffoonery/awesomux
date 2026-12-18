@@ -2,11 +2,9 @@ import Foundation
 
 // MARK: - AgentPluginMarketplaceRef
 
-/// The marketplace + plugin identity the provider CLIs key on, derived from the
-/// rendered `marketplace.json` rather than hardcoded. The marketplace name is the
-/// manifest's top-level `name`; the plugin name is `plugins[0].name`. The install
-/// ref the provider CLIs consume is `<plugin>@<marketplace>` (decision 6,
-/// Context7-confirmed: e.g. `awesomux-runtime-status@awesomux-claude`).
+/// Marketplace and plugin identity derived from the rendered `marketplace.json`.
+/// The marketplace is its top-level `name`; the plugin is `plugins[0].name`.
+/// Provider CLIs consume the install ref as `<plugin>@<marketplace>`.
 struct AgentPluginMarketplaceRef: Equatable, Sendable {
     static let legacyClaude = AgentPluginMarketplaceRef(marketplaceName: "awesomux-claude", pluginName: "awesomux-claude-status")
 

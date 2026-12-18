@@ -3,18 +3,10 @@ import Foundation
 public enum AppRuntimeProfile: Equatable, Sendable {
     case production
     case development(worktreeID: String?)
-    /// A test process. It carries no bundle identity of its own, so it used to
-    /// fall through to `.development(nil)` — byte-identical to the profile a
-    /// plain `./script/build_and_run.sh` build runs under. The suite therefore
-    /// wrote status files into the live dev build's amx socket directory and
-    /// then tripped over its own leftovers on the next run (#296).
-    ///
-    /// Carries the pid so no two CONCURRENT runs share a directory. Pids are
-    /// recycled, though, so that alone would let a much later run inherit a dead
-    /// one's residue — #296 again, rarer. `AmxBackend.sessionSocketDirectory`
-    /// closes that by clearing the directory once per process: a pid is unique
-    /// among LIVE processes, so anything already there belongs to a run that has
-    /// already exited.
+    /// Tests lack a bundle identity and must not share a live development
+    /// build's socket directory. The PID isolates concurrent runs.
+    /// `AmxBackend.sessionSocketDirectory` clears leftovers once per process
+    /// because a later run can reuse the same PID (#296).
     case test(processID: Int32)
 
     // Must stay byte-identical to script/runtime-profile.sh, which stamps the

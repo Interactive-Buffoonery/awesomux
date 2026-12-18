@@ -151,7 +151,7 @@ struct SidebarPresentationLayoutPolicy {
     }
 }
 
-/// Live sidebar width published on every divider tick (INT-535, A4).
+/// Live sidebar width published on every divider tick.
 ///
 /// Scoped deliberately: only the sidebar pane reads `value`, so a drag
 /// re-renders just that pane — NOT `ContentView`'s body or the terminal pane
@@ -250,7 +250,7 @@ final class SidebarPeekModel {
 
     /// True while the pointer rests over the (hittable) multi-pane card. Gates
     /// the graced hide so the card can't vanish under a cursor reaching for a
-    /// row (538 R5). `@ObservationIgnored` — it drives the hide timer, not the
+    /// row. `@ObservationIgnored` — it drives the hide timer, not the
     /// rendered card, so it must not invalidate the overlay.
     @ObservationIgnored private var isPointerOverCard = false
     /// INVARIANT: every method that mutates `session` (`show`/`hide`) and every
@@ -285,7 +285,7 @@ final class SidebarPeekModel {
         // old card A's `onHover(false)` lands, A's late false event no-ops on the
         // session-id guard and would otherwise leave `isPointerOverCard == true`
         // stuck — permanently blocking B's `requestHide` at the `!isPointerOverCard`
-        // gate, stranding B's card open (Codex 538 review).
+        // gate, stranding B's card open.
         setPointerOverCardState(false)
         group = nil
         groupSessionItems = []
@@ -350,7 +350,7 @@ final class SidebarPeekModel {
 
     /// The pointer entered (`over == true`) or left the hittable multi-pane
     /// card. Entering cancels a pending graced hide so the card persists while
-    /// the user reaches for a row; leaving requests a graced hide (538 R5).
+    /// the user reaches for a row; leaving requests a graced hide.
     func setPointerOverCard(_ over: Bool, for id: TerminalSession.ID) {
         guard session?.id == id else { return }
         setPointerOverCardState(over)
@@ -366,7 +366,7 @@ final class SidebarPeekModel {
     /// offset right of the rail, so while crossing the gap the pointer is over
     /// neither tile nor card; an immediate hide there would dismiss the card
     /// mid-reach. If the pointer lands on the card during the grace,
-    /// `setPointerOverCard(true:)` cancels this (538 R5).
+    /// `setPointerOverCard(true:)` cancels this.
     func requestHide(for id: TerminalSession.ID) {
         guard session?.id == id else { return }
         hideGraceTask?.cancel()

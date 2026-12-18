@@ -84,9 +84,9 @@ final class BridgePreflightTerminationBarrier: @unchecked Sendable {
 /// stands up a fresh transport (mint → bind listener → reverse forward →
 /// owner-only admission → atomic state-file publish) entirely before it touches
 /// the previous generation, and breaks the old generation only after the
-/// publish — the readiness commit. A failure anywhere before the commit rolls
-/// back **only the new resources**; the old generation's state file, forward,
-/// socket, and listener stay intact and working by construction.
+/// publish — the readiness commit. A failure before the commit rolls back
+/// only the new resources. A lost acknowledgement can leave the state file
+/// pointing at the rolled-back generation (see the publish error path).
 ///
 /// Serialized per pane, single-flight: a second `attach` while one is preparing
 /// cancels-and-restarts, mirroring `GhosttySurfaceNSView`'s
@@ -122,12 +122,8 @@ actor BridgeAttachPreflight {
         let controlPath: String
     }
 
-    /// A bound local listener as this state machine needs to see it: where to
-    /// point the reverse forward, and how to tear it down. Produced by the
-    /// `makeListener` seam; the live default wraps a real
-    /// `BridgeConnectionActor` (C1). This is the seam's return *shape*, not a
-    /// competing listener abstraction — the preflight only ever needs these two
-    /// things from whatever C1 exposes.
+    /// A bound local listener's socket path and shutdown hook. The preflight
+    /// needs no other part of `BridgeConnectionActor`'s interface.
     struct PreparedListener: Sendable {
         let socketPath: String
         let shutdown: @Sendable () async -> Void
@@ -136,15 +132,13 @@ actor BridgeAttachPreflight {
     enum DegradedReason: Sendable, Equatable {
         /// `BridgeChannel.mint` returned nil — an unusable remote home.
         case mintFailed
-        /// The local listener would not bind (spec step 2).
         case listenerFailed
         /// The bridge-ready pane command could not be assembled.
         case commandFailed
-        /// The reverse forward would not establish (spec step 3, forward).
         case forwardFailed
-        /// The remote socket stat'd not-owner-only, or the probe failed (step 3).
+        /// The socket failed the owner-only check or the probe itself failed.
         case admissionRejected
-        /// The atomic state-file publish failed (spec step 4).
+        /// The atomic state-file publish failed.
         case publishFailed
     }
 
@@ -269,11 +263,8 @@ actor BridgeAttachPreflight {
         // Only the latest requester clears the slot; an older one that a newer
         // attach already superseded must not stomp the newer task's handle.
         guard requestCounter == myID else {
-            // A newer attach superseded this one. If we already committed
-            // `.ready`, return that outcome so the caller's stale path can
-            // `discardCommittedBridgeGeneration` — remapping to `.cancelled`
-            // previously dropped cleanup duty onto a successor that may never
-            // publish (review finding R-2).
+            // A committed result still needs stale-generation cleanup even if a
+            // newer attach superseded it; that successor may never publish.
             return outcome
         }
         if !awaitsReadyCompletion {
@@ -381,11 +372,8 @@ actor BridgeAttachPreflight {
                 )
             }
         } catch {
-            // A thrown exec cannot prove the forward never registered: a
-            // timeout or cancellation can race a `-O forward` the master
-            // already accepted. Cancelling an unestablished forward is a
-            // harmless no-op (spec finding 16a), so always attempt the cancel
-            // rather than leak a forward on the ambiguous-completion path.
+            // A timeout can race a forward the master already accepted.
+            // Always try to cancel it. An unregistered forward is harmless.
             await rollbackNew(request: request, channel: channel, listener: listener)
             return Task.isCancelled ? .cancelled : .degraded(.forwardFailed)
         }
@@ -394,12 +382,9 @@ actor BridgeAttachPreflight {
             return .cancelled
         }
 
-        // 5. Owner-only admission on the just-bound remote socket. The
-        //    bind→stat→publish window is a TOCTOU a same-UID remote process
-        //    could exploit by re-binding after the check — but a same-UID
-        //    process is already inside the trust boundary (spec Security
-        //    analysis), and the per-attach token still gates every frame, so
-        //    the worst case stays no-misdelivery.
+        // 5. A same-UID process can rebind the socket between this check
+        //    and publication. It is already inside the trust boundary,
+        //    and the per-attach token still gates every frame.
         let admissionOutput: Data
         do {
             admissionOutput = try await terminationBarrier.performMutation {
@@ -441,16 +426,10 @@ actor BridgeAttachPreflight {
                 try await self.execChannel(write.command, write.stdinData)
             }
         } catch {
-            // A thrown publish is treated as failed and rolled back to the
-            // prior generation (spec step-4 rollback). The one ambiguous case —
-            // the remote `rename(2)` actually landed but the local ssh was
-            // killed before returning 0 — leaves the published state file
-            // naming this new, now-torn-down generation. That is
-            // degraded-never-wrong: the new token matches no live listener
-            // (this one is closing; the old one holds a different token), so no
-            // frame can be misdelivered, and the next attach re-mints and
-            // re-publishes (the AMX_STATUS_TOKEN self-healing model). Verifying
-            // the write would need an extra read the spec does not mandate.
+            // The remote rename may have succeeded just before ssh died.
+            // Rollback can then leave the state file naming the torn-down
+            // generation. Its token can't match the previous listener, so
+            // frames can't be misdelivered. The next attach republishes.
             await rollbackNew(request: request, channel: channel, listener: listener)
             return Task.isCancelled ? .cancelled : .degraded(.publishFailed)
         }
@@ -465,10 +444,8 @@ actor BridgeAttachPreflight {
             mintedAt: now()
         )
 
-        // 7. Break the old generation, only now. Its teardown commands are
-        //    best-effort no-ops when the master is already gone or rejects the
-        //    cancel (spec finding 16 a/b/c) — a failure here never demotes a
-        //    committed `ready`.
+        // 7. Retire the previous generation. A missing master or rejected
+        //    cancel can't undo publication.
         await breakOldGeneration(previousEntry: previousEntry)
         current = CurrentGeneration(
             listener: listener,
@@ -482,12 +459,8 @@ actor BridgeAttachPreflight {
         )
     }
 
-    /// Tears down this run's own staged forward + listener + the exact remote
-    /// socket this run minted. The ledger is the sole deletion authority for
-    /// *committed* paths; an uncommitted mint never entered the ledger, so
-    /// rolling back without an exact-path `rm` permanently leaked
-    /// `/tmp/awesomux-bridge-*.sock` on every failed admission/publish
-    /// (review finding Codex #3).
+    /// Rolls back this run's staged forward, listener, and exact minted socket.
+    /// Uncommitted paths never enter the ledger, so rollback owns their removal.
     private func rollbackNew(request: Request, channel: BridgeChannel, listener: PreparedListener) async {
         _ = try? await execChannel(
             AmxBackend.bridgeReverseForwardCancelCommand(
@@ -526,7 +499,7 @@ actor BridgeAttachPreflight {
             // already-known old path, neither reads the other's result, both
             // best-effort — so run them concurrently rather than serializing
             // two ssh round trips on the make-before-break path that gates the
-            // pane spawn (review finding). Both ride the same ControlMaster,
+            // pane spawn. Both ride the same ControlMaster,
             // which handles concurrent local clients fine.
             let exec = execChannel
             let cancelCommand = AmxBackend.bridgeReverseForwardCancelCommand(
@@ -554,19 +527,9 @@ actor BridgeAttachPreflight {
         try await BridgeExecChannel.run(command: command, stdin: stdin)
     }
 
-    /// Binds a real C1 listener for this attach. The bound socket path and a
-    /// shutdown hook are all the *preflight* needs to point a forward at it and
-    /// tear it down.
-    ///
-    /// ⚠️ Placeholder pending integration: this default deliberately does NOT
-    /// call `connection.start()` or wire a `BridgeConnectionSupervisor` to
-    /// drain `connection.frames` — starting the accept loop with no drainer
-    /// would buffer frames unboundedly. The integration task that gives
-    /// `BridgeAttachPreflight` its first caller must supply a `makeListener`
-    /// that also stands up the supervisor (and retains it for the pane's
-    /// lifetime), or a bridge bound here would accept the forward but never
-    /// process a single frame. There is no caller of `attach(_:)` yet, so this
-    /// placeholder is inert rather than a live defect.
+    /// Binds a listener without starting its accept loop. Callers must inject
+    /// a listener factory that also retains a supervisor and drains frames
+    /// before starting acceptance.
     private static let liveMakeListener: MakeListener = { token, session in
         let connection = try BridgeConnectionActor(
             expectedToken: token,

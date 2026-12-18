@@ -21,10 +21,7 @@ public struct LineDiffCount: Equatable, Sendable {
         // into a fresh plan file must read as pure additions, not "+N / -1".
         let oldLines = old.isEmpty ? [] : old.split(separator: "\n", omittingEmptySubsequences: false)
         let newLines = new.isEmpty ? [] : new.split(separator: "\n", omittingEmptySubsequences: false)
-        // ponytail: a gutter-diff upgrade should return this CollectionDifference
-        // instead of flattening it into count-only UI. Lines compare as raw
-        // substrings, so a CRLF<->LF-normalizing editor counts every line as
-        // changed; normalize here if that ever bites a real workflow.
+        // Raw line comparison counts line-ending changes too.
         let difference = newLines.difference(from: oldLines)
         let added = difference.insertions.count
         let removed = difference.removals.count

@@ -37,13 +37,11 @@ final class SidebarPresentationModel {
 
     @ObservationIgnored private let store: SidebarPresentationPreferenceStore
     @ObservationIgnored private let delay: @Sendable (Duration) async -> Void
-    // Authority 1: edge distance. Authority 2: revealed-surface occupancy.
     @ObservationIgnored private var trackerState: ProximityState = .dormant
     @ObservationIgnored private var occupancy: Set<RevealedSurface> = []
     @ObservationIgnored private var delayedHideTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
-    /// Any sensor keeping the revealed sidebar up.
     private var isRevealHeld: Bool { !occupancy.isEmpty }
     /// Pointer-over presence only (excludes keyboard/AX). Rejection fallback
     /// uses this: an interaction-only reveal that the host rejects has no

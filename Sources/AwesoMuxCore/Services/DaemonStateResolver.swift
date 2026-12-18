@@ -81,10 +81,7 @@ public enum DaemonPresentationProjector {
     }
 }
 
-/// Pure derivation of session-manager rows from a daemon list + the facts the
-/// app gathers around it. Lifecycle × activity × pin are orthogonal axes (see
-/// the design spec §4); keeping this pure makes the whole matrix unit-testable,
-/// like `DaemonGCPlan`.
+/// Session-manager rows track lifecycle, activity and pin independently.
 public enum DaemonStateResolver {
     public struct Inputs {
         public var live: [LiveDaemon]

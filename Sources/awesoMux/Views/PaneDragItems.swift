@@ -14,8 +14,6 @@ import UniformTypeIdentifiers
 /// a pane drag can't be mistaken for a sidebar workspace/group drag even though
 /// all three ride the same UTType wire format.
 struct PaneDragItem: Codable {
-    /// Reuses the sidebar discriminator namespace by adding a `pane` case there;
-    /// a dedicated wire kind keeps every plain-text drag self-describing.
     let kind: PaneDragKind
     let sessionID: TerminalSession.ID
     let paneID: TerminalPane.ID

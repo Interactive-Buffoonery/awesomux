@@ -2,14 +2,8 @@ import AwesoMuxConfig
 import DesignSystem
 import SwiftUI
 
-/// Two-pane settings layout: a fixed-width sidebar over the chrome sidebar
-/// surface tone, and a scrollable detail column with the design-handoff
-/// content insets.
-///
-/// Replaces the stock `NavigationSplitView` look. Sidebar selection is
-/// driven by a `Selection` enum supplied by the caller so the shell is
-/// reusable for any settings shape we land on (the full Settings scene
-/// today, potentially a chrome-overlay route later).
+/// Two-pane settings layout with a fixed-width sidebar and scrollable detail.
+/// The caller supplies the selection enum so the shell is reusable.
 ///
 /// The shell renders its title bar inside the full-size SwiftUI content view,
 /// matching the main window's chrome geometry while `WindowChromeConfigurator`

@@ -77,7 +77,7 @@ public enum NudgeComposer {
         return path
     }
 
-    /// Legacy generic composition retained for callers and migration guidance.
+    /// Uses a placeholder provider ID and omits annotation IDs.
     public static func text(displayPath: String) -> String {
         compose(
             displayPath: displayPath,

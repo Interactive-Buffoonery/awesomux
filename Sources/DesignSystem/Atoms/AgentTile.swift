@@ -117,9 +117,7 @@ public struct AgentTile: View, Equatable {
             }
     }
 
-    // Uniform tile for every agent: identity is carried by the glyph shape +
-    // its hue, not by a per-agent background. (Claude previously had a peach
-    // tile; the peach moved into the burst glyph so the set reads as a family.)
+    // Glyph shape and hue identify the agent on a shared background.
     private var tileFill: Color {
         Color.aw.surface.elevated
     }
@@ -232,10 +230,7 @@ private struct AgentStatusBadge: View {
                 .fill(glyph.badgeForeground)
                 .frame(width: 5, height: 5)
         case .pause:
-            // Pause bars — quiet "waiting for your next turn" (INT-599;
-            // replaced the block-cursor bar that read as a blinking
-            // cursor/eye). Two vertical bars stay distinct from `.play`'s
-            // triangle for color-blind users (see AwStateGlyph.text).
+            // Pause and play must remain distinguishable without color (see AwStateGlyph.text).
             Image(systemName: "pause.fill")
                 .font(.system(size: 6, weight: .bold))
                 .foregroundStyle(glyph.badgeForeground)

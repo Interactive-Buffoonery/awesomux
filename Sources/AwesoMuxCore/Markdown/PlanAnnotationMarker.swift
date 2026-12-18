@@ -12,7 +12,7 @@ import Foundation
 
 /// The `by=` author of an annotation or thread note. Values are the exact
 /// runtime provider identifiers plus `user`; there is deliberately no generic
-/// "agent" case (INT-580 provider scope). A marker with an unrecognized author
+/// "agent" case. A marker with an unrecognized author
 /// fails to parse and stays an ordinary, invisible HTML comment.
 public enum PlanAnnotationAuthor: String, Equatable, Sendable, CaseIterable {
     case user
@@ -168,7 +168,7 @@ extension PlanAnnotationMarker {
             // For KNOWN keys the first occurrence wins, matching the render
             // model's first-writer-wins stance. Unknown keys are all preserved
             // — including duplicates — so a future schema's repeated field
-            // survives a rewrite through this build (adversarial review).
+            // survives a rewrite through this build.
             switch key {
             case "id": if id == nil {
                     id = value
@@ -243,8 +243,7 @@ extension PlanAnnotationMarker {
     /// Reverse of the sanitizer's escapes. Table pipes: GFM strips `\|` inside
     /// tables before we see it; outside tables the raw marker still carries it.
     /// The `-->` zero-width-space split is reversed too, so the user gets back
-    /// the exact bytes they typed (review decision — the legacy one-way
-    /// behavior silently mutated payloads).
+    /// the exact bytes they typed.
     private static func desanitize(_ payload: String, usesLineEncoding: Bool) -> String {
         let tableSafe = payload
             .replacingOccurrences(of: "--\u{200B}>", with: "-->")

@@ -37,7 +37,7 @@ enum TerminalAccessibilityAnnouncer {
     }
 
     /// Posted after a Markdown→Markdown open whose destination carried a
-    /// `#fragment`. Fragment scroll is deferred (same as local INT-758), so
+    /// `#fragment`. Fragment scroll is deferred, so
     /// the document opens at the top — VoiceOver says so instead of leaving
     /// the user hunting for the section.
     static func announceRemoteMarkdownOpenedAtTop() {
@@ -119,7 +119,7 @@ enum TerminalAccessibilityAnnouncer {
     /// title is appended when present. Mirrors the view-side
     /// `livePaneDescriptorForAnnouncement`, shared so the reconnect/disconnect
     /// announcements (which fire from the enactor and overlay, not that view
-    /// extension) use the identical form (INT-697 fix #8).
+    /// extension) use the identical form.
     static func paneDescriptor(
         for paneID: TerminalPane.ID,
         in session: TerminalSession?
@@ -141,8 +141,7 @@ enum TerminalAccessibilityAnnouncer {
     /// `SessionStoreText.sanitizedTitle` → `UnicodeHygiene.sanitize` (bidi
     /// overrides/isolates and control scalars stripped — pinned by
     /// `SessionStoreSanitizationTests.stripsBidiOverrides`). Kept here anyway
-    /// so an overlong or multi-line title can't dominate a spoken string
-    /// (INT-668).
+    /// so an overlong or multi-line title can't dominate a spoken string.
     private static func compactTitle(_ raw: String) -> String {
         let oneLine =
             raw
@@ -211,10 +210,10 @@ enum TerminalAccessibilityAnnouncer {
     }
 
     /// Spoken when a remote pane's bridge dies and the reconnect overlay
-    /// appears (INT-697). `host` names the dropped host; `paneDescriptor`
+    /// appears. `host` names the dropped host; `paneDescriptor`
     /// disambiguates a split. The single voice for the disconnect transition —
     /// `markError` suppresses its generic "Session error." for this case.
-    /// `isRemoteOwned` must track the overlay's own branch (#238). A sighted
+    /// `isRemoteOwned` must track the overlay's own branch. A sighted
     /// user can read the corrected copy and self-correct; this announcement is
     /// the only signal a VoiceOver user gets when focus is elsewhere, so it is
     /// the LAST place that can afford to keep asserting a connectivity cause.
@@ -291,8 +290,8 @@ enum TerminalAccessibilityAnnouncer {
         )
     }
 
-    /// Spoken when a manual remote reconnect lands its `attached` confirmation
-    /// (INT-697), the recovery counterpart to the disconnect announcement.
+    /// Spoken when a manual remote reconnect lands its `attached` confirmation,
+    /// the recovery counterpart to the disconnect announcement.
     /// `host` is nil when the pane had moved to a local group (a plain restart,
     /// no host to name) — success is still announced so it's never silent.
     ///
@@ -371,11 +370,8 @@ enum TerminalAccessibilityAnnouncer {
         )
     }
 
-    /// Compacts before trimming: `paneDescriptor(for:in:)` embeds the pane's
-    /// raw title, so without this an overlong or multi-line title would
-    /// dominate the spoken string — the case `compactTitle` exists to prevent
-    /// (INT-668). Applied here rather than at each announcement so a new
-    /// caller inherits the bound instead of having to remember it.
+    /// Compact the raw pane title here so a long or multiline title cannot
+    /// overwhelm any VoiceOver announcement that includes the descriptor.
     private static func trimmedPaneDescriptor(_ descriptor: String?) -> String? {
         guard
             let trimmed = descriptor.map(compactTitle)?
@@ -391,8 +387,7 @@ enum TerminalAccessibilityAnnouncer {
     /// is a split — two panes in one session would otherwise speak identical
     /// strings and a VoiceOver user couldn't tell which pane is ready. The
     /// descriptor carries a tree-order ordinal because pane titles can be
-    /// duplicated (split clones the seed title) or blank by design
-    /// (cross-model review, INT-419).
+    /// duplicated (split clones the seed title) or blank by design.
     static func waitingForInputAnnouncement(
         sessionTitle: String,
         paneDescriptor: String? = nil
@@ -422,7 +417,7 @@ enum TerminalAccessibilityAnnouncer {
             )
     }
 
-    /// `.high` priority is deliberate (INT-419): "agent ready for your input" is
+    /// `.high` priority is deliberate: "agent ready for your input" is
     /// the transition the user is actively waiting on, unlike the passive
     /// error-entered/cleared signals which stay at `.medium`.
     static func announceWaitingForInput(sessionTitle: String, paneDescriptor: String? = nil) {
@@ -448,14 +443,10 @@ enum TerminalAccessibilityAnnouncer {
         )
     }
 
-    // MARK: - Remote permission prompts (INT-698)
+    // MARK: - Remote permission prompts
 
-    /// Prompt-arrival announcement — a remote agent is asking for authorization.
-    /// Names the pane so a VoiceOver user knows *where*, and (per the spec's
-    /// accessibility contract) is spoken because a prompt that surfaces silently
-    /// as an attention badge is indistinguishable from one that never arrived.
-    /// Pure builder; the caller posts it (or a test asserts on it) so the
-    /// announcement seam stays injectable, matching `waitingForInputAnnouncement`.
+    /// A silent badge can leave a VoiceOver user unaware of a blocking
+    /// request. Name the pane when available so they can find the prompt.
     static func permissionPromptArrivedAnnouncement(
         sessionTitle: String,
         paneDescriptor: String? = nil
@@ -511,10 +502,8 @@ enum TerminalAccessibilityAnnouncer {
         )
     }
 
-    /// Decision-confirmation announcement — the user's Allow/Deny went through
-    /// (review finding: every other terminal state was announced except the
-    /// success path, so a VoiceOver user activating Allow on the last prompt
-    /// got total silence and had to guess whether it registered).
+    /// Decision-confirmation announcement so activating Allow/Deny on the
+    /// last prompt still gives a VoiceOver user an explicit outcome.
     static func permissionPromptDecidedAnnouncement(
         allowed: Bool,
         sessionTitle: String,
@@ -614,7 +603,7 @@ enum TerminalAccessibilityAnnouncer {
         )
     }
 
-    /// Focus-move announcement (INT-698 addendum) — spoken when the
+    /// Focus-move announcement — spoken when the
     /// `focusPermissionPrompt` palette command deliberately moves keyboard
     /// focus to the banner. The focus move itself is otherwise only
     /// perceivable visually (the contrasting focus ring); a VoiceOver user

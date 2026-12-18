@@ -39,7 +39,7 @@ final class BranchDiffStickyHeaderView: NSView {
     /// (shorter than the bar) that is its `minY` — the bar sits exactly over it
     /// and nothing reads twice. For a wrapped heading taller than the bar it is
     /// the point where the bar would hide the last line; pinning at `minY` there
-    /// drew the heading twice, once in place and once in the bar (review).
+    /// drew the heading twice, once in place and once in the bar.
     nonisolated static func placement(
         visibleTop: CGFloat,
         rows: [(minY: CGFloat, maxY: CGFloat)],
@@ -48,7 +48,6 @@ final class BranchDiffStickyHeaderView: NSView {
         func pinPoint(_ row: (minY: CGFloat, maxY: CGFloat)) -> CGFloat {
             max(row.minY, row.maxY - headerHeight)
         }
-        // ponytail: linear scan, binary search if a thousand-file diff makes this show up
         var pinned: Int? = nil
         for (offset, row) in rows.enumerated() {
             guard pinPoint(row) <= visibleTop else { break }

@@ -1,11 +1,6 @@
 import Foundation
 
 /// Small bounded UTF-8 file reader for helper/test fixtures.
-///
-/// Production bridge paths use descriptor-safe readers elsewhere; `--emit`
-/// previously called `String(contentsOfFile:)`, which could allocate an
-/// arbitrary fixture into memory. Keep the helper's model aligned with bounded
-/// production reads.
 public enum BoundedUTF8FileReader {
     public enum ReadError: Error, Equatable, Sendable {
         case unreadable

@@ -167,7 +167,7 @@ public extension View {
     }
 }
 
-// MARK: - UI font family (INT-367)
+// MARK: - UI font family
 
 /// Resolves the user-configured UI font family (`appearance.ui_font`) into a
 /// concrete `Font`, falling back safely to the system font when the family is
@@ -313,7 +313,7 @@ public enum AwSpacing {
     /// `minHeight` (not a fixed height) at both call sites so the rows grow
     /// together under Dynamic Type instead of clipping their scaling text.
     public static let footerChrome: CGFloat = 38
-    /// Fixed carve-out (INT-237 audit decision): the titlebar row abuts the
+    /// The titlebar row has a fixed height because it abuts the
     /// macOS traffic-light controls, which do not scale with the app's text-size
     /// setting. Growing this row would misalign the window's close/minimize/zoom
     /// buttons against the system's fixed geometry. Inner labels use `awFont` so

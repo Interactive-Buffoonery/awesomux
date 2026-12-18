@@ -10,7 +10,7 @@ public enum DocumentNudgeUnavailableReason: Hashable, Sendable {
     /// The target terminal is not a verified live supported-agent surface — a
     /// plain shell, an unknown TUI, an out-of-scope provider, or an agent pane
     /// whose foreground process could not be positively confirmed
-    /// (`AgentPromptGate`, INT-569).
+    /// (`AgentPromptGate`).
     case noVerifiedAgent
     case agentIntegrationDisabled(AgentKind)
     /// The verified agent is not waiting at its prompt (running, thinking,

@@ -1,5 +1,5 @@
 /// Bridges swift-markdown's 1-based (line, byte-column) SourceLocations to absolute UTF-8 byte
-/// offsets. SourceLocation exposes no offset of its own, so PR2 needs this to turn a node's range
+/// offsets. SourceLocation exposes no offset of its own, so this turns a node's range
 /// into a sliceable span.
 public struct SourceOffsetMapper: Sendable {
     private let lineStartOffsets: [Int]

@@ -156,7 +156,7 @@ extension ProcessAgentPluginRunner {
         }
 
         if matchingHooks.contains(where: { $0.trustStatus == .modified }) {
-            // Decision 5: treat `modified` as needs-review in v1; hash-comparison
+            // Treat `modified` as needs-review; hash-comparison
             // repair (user edit vs. our render drift) is a follow-up.
             return AgentPluginStatusReport(status: .needsReview("The hook changed since it was approved; re-approve it in Codex"))
         }
@@ -295,7 +295,7 @@ extension ProcessAgentPluginRunner {
         return finding.differsFromCurrentRender || !finding.helperReachable
     }
 
-    /// Matches by `pluginId == <plugin>@<marketplace>` first (decision 6), by the
+    /// Matches by `pluginId == <plugin>@<marketplace>` first, by the
     /// bare plugin name for older builds, then by the command only when
     /// `pluginId` is absent.
     func codexHookMatches(_ hook: HookEntry, ref: AgentPluginMarketplaceRef) -> Bool {
@@ -420,7 +420,7 @@ extension ProcessAgentPluginRunner {
         let recordWarning = recordInstallWarning(provider: .codex, setup: setup, tree: tree, ref: ref)
 
         // After install, set the hook enabled-state via config/batchWrite, keyed
-        // on the exact `hooks/list` key (Context7 correction). Discover the key,
+        // on the exact `hooks/list` key. Discover the key,
         // then upsert.
         switch await codexSetEnabled(true, executable: executable, home: home, ref: ref) {
         case .success:
@@ -604,7 +604,7 @@ extension ProcessAgentPluginRunner {
 
     /// Sets the awesoMux hook's enabled-state by discovering its exact
     /// `hooks/list` key, then upserting `hooks.state[<key>] = {enabled}` via
-    /// `config/batchWrite` (Context7 correction: key from the wire, never
+    /// `config/batchWrite` (key from the wire, never
     /// reconstructed). One app-server session for read + write, closed via defer.
     private func codexSetEnabled(
         _ enabled: Bool,

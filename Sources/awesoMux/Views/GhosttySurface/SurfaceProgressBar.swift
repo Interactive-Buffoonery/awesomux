@@ -6,12 +6,9 @@ import SwiftUI
 /// Hand-rolled because upstream found `ProgressView` unreliable on macOS 26.
 struct SurfaceProgressBar: View {
     let report: TerminalProgressReport
-    // Passed by value from the mount site (which reads `@Environment(\.awAccent)`)
-    // instead of an `@Environment` read here: environment invalidation does NOT
-    // reliably cross the `.equatable()` gate this view sits behind — live smoke
-    // showed the bar stuck on a stale accent after a few flips (PR #428). Riding
-    // the compared value makes accent changes repaint via the documented
-    // value-diff path.
+    // Passed by value from the mount site's `@Environment(\.awAccent)` read:
+    // environment invalidation does not reliably cross the `.equatable()` gate
+    // this view sits behind. A compared value makes accent changes repaint.
     let accent: AwAccent
 
     var renderedProgress: UInt8? {
@@ -117,13 +114,9 @@ struct SurfaceProgressBar: View {
     }
 }
 
-// Synthesized `==` covers `report` AND `accent` — both stored properties.
-// The accent MUST participate in equality: this view sits behind
-// `.equatable()` in `TerminalPaneView`, and `@Environment` invalidation
-// proved unreliable across that gate (stale-accent bug caught in PR #428's
-// live smoke), so accent changes repaint via the value-diff path instead.
-// Still lets `TerminalPaneView` skip re-rendering the bar for a sibling
-// pane's unrelated update, mirroring `PaneTitleBarView`.
+// Synthesized `==` covers `report` AND `accent`. Both must participate:
+// `.equatable()` skips sibling-pane updates, and environment invalidation
+// does not reliably cross that gate.
 extension SurfaceProgressBar: Equatable {}
 
 private struct BouncingProgressBar: View {

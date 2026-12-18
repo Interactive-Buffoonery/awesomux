@@ -38,11 +38,9 @@ extension GhosttySurfaceNSView {
             return
         }
 
-        // M2 (INT-504 review): record the error on the EXITING pane while it is
-        // still in the layout, BEFORE `closePane` removes it. The prior ordering
-        // closed first, so the dead pane was already gone and the badge no-oped —
-        // a regression from the pre-PR session-level `.processError`. Recording
-        // first lands the badge on the correct pane and never on the surviving
+        // Record the error on the EXITING pane while it is
+        // still in the layout, BEFORE `closePane` removes it. Recording first
+        // lands the badge on the correct pane and never on the surviving
         // sibling. Capture focus before any teardown: once the surface is gone
         // this view detaches from its window and `terminalIsFocused` reads false,
         // defeating the "don't badge when focused" guard.
@@ -105,7 +103,7 @@ extension GhosttySurfaceNSView {
         commandBridgeEnactor.handleStatusEvents(events)
     }
 
-    /// User-initiated reconnect from the disconnected overlay (INT-697),
+    /// User-initiated reconnect from the disconnected overlay,
     /// forwarded from `GhosttyRuntime.reconnectRemotePane(in:)`.
     @MainActor
     func reconnectRemotePane() {

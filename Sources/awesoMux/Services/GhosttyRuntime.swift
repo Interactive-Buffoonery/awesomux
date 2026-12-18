@@ -161,11 +161,7 @@ final class GhosttyRuntime {
     @ObservationIgnored
     private(set) var commandBridgeRecoveryRecords: [TerminalSessionID: CommandBridgeRecoveryRecord] = [:]
 
-    /// The live bridge generations for remote panes (INT-698). Optional and
-    /// nil until D4 constructs it with the shared `BridgeSocketLedger` and
-    /// starts registering successful attaches; the discard/quit hooks below
-    /// no-op while it is nil, so this task ships the teardown mechanism without
-    /// pre-deciding the enactor wiring D4 owns.
+    /// Live remote bridge generations, sharing the runtime's socket ledger.
     @ObservationIgnored
     var bridgeGenerationRegistry: BridgeGenerationRegistry?
 
@@ -240,7 +236,7 @@ final class GhosttyRuntime {
     @ObservationIgnored
     let bridgeSocketLedger = BridgeSocketLedger()
 
-    /// The session-keyed permission-coordinator lookup (INT-698 D4): the banner,
+    /// The session-keyed permission-coordinator lookup: the banner,
     /// the focus-prompt command, and the make-before-break teardown all resolve a
     /// live bridge generation's coordinator through here.
     @ObservationIgnored
@@ -618,7 +614,7 @@ final class GhosttyRuntime {
 
     /// CURRENT foreground-process incarnation for a pane, sampled fresh —
     /// pairs with `foregroundComm(in:)` as the other half of the document-nudge
-    /// gate's generation check (INT-569 follow-up).
+    /// gate's generation check.
     func foregroundGeneration(in paneID: TerminalPane.ID) -> AgentForegroundIncarnation? {
         let observed = surfaceViews[paneID]?.documentNudgeForegroundGeneration()
         // The generation guard is the only deny in this chain that named no
@@ -871,7 +867,7 @@ final class GhosttyRuntime {
             // Genuine close: break this session's live bridge generation now
             // (cancel the reverse forward, rm the remote socket by exact ledger
             // path, shut the listener). The heal branch deliberately does none of
-            // this — the generation is transferred, and D2's attach step 5 breaks
+            // this — the generation is transferred, and the attach sequence breaks
             // the old one only after the successor publishes (the recovery-record
             // survival contract). Fire-and-forget: teardown is async best-effort
             // and must not block the discard, which runs during AppKit layout.
@@ -898,7 +894,7 @@ final class GhosttyRuntime {
         //
         // Also tear down bridge preflight/registry on cache-miss: without this,
         // a healed-but-unmounted workspace close left reverse-forwards and
-        // listeners live until app quit (review finding Codex #4).
+        // listeners live until app quit.
         for pane in session.panes {
             discardSurface(for: pane.id)
             discardCommandBridgeRecoveryRecord(for: pane.terminalSessionID)
@@ -1261,8 +1257,7 @@ final class GhosttyRuntime {
     /// The long-lived attach preflight for a remote bridge session, created on
     /// first attach and reused across every reattach (its `current` listener is
     /// the make-before-break handle). Built with the session-bound `makeListener`
-    /// that stands up the supervisor/coordinator trio — the seam D2's placeholder
-    /// deliberately left unwired.
+    /// that stands up the supervisor/coordinator trio.
     @MainActor
     func bridgeAttachPreflight(
         for session: TerminalSessionID,
@@ -1434,10 +1429,8 @@ final class GhosttyRuntime {
         )
         var environmentKeys: [UnsafeMutablePointer<CChar>] = []
         var environmentValues: [UnsafeMutablePointer<CChar>] = []
-        // Sort by key so the env-var array order is deterministic across
-        // process launches. Swift dictionaries hash-randomize per process,
-        // and a stable order makes diagnostic logs diffable when chasing
-        // env-leak regressions (the class of bug this PR addresses).
+        // Swift randomizes dictionary order per process. Keep the environment
+        // passed to libghostty in a reproducible order across launches.
         let sortedEnvironment = surfaceEnvironment.sorted { $0.key < $1.key }
         for variable in sortedEnvironment {
             guard let key = strdup(variable.key) else {
@@ -1603,9 +1596,8 @@ final class GhosttyRuntime {
         confirmClipboardReadProvider = { initialConfirmClipboardRead }
         copyOnSelectProvider = { initialCopyOnSelect }
         commandBridgeEnabledProvider = { initialCommandBridgeEnabled }
-        // The generation registry shares the one per-runtime ledger. Built here
-        // (not left nil for D4 to assign) so the discard/quit teardown hooks are
-        // live from construction; both no-op while no generation is registered.
+        // Sharing the runtime ledger keeps discard/quit teardown live from
+        // construction; both hooks no-op while no generation is registered.
         bridgeGenerationRegistry = BridgeGenerationRegistry(ledger: bridgeSocketLedger)
         initialize()
     }
@@ -1917,7 +1909,7 @@ final class GhosttyRuntime {
         }
     }
 
-    // Ponytail note: this covers only KeyboardShortcutCatalog's current
+    // This covers only KeyboardShortcutCatalog's current
     // punctuation/arrow characters, not a full US or non-US keyboard layout.
     // Extend it when the catalog grows.
     // `internal` (not private) so the table's entries are unit-testable.
@@ -2198,9 +2190,8 @@ final class GhosttyRuntime {
 
 }
 extension GhosttyRuntime {
-    // ponytail: minimal recovery action is reload() (full "start over"),
-    // not a session-preserving relaunch — see plan Task 8 context note.
-    // ponytail: this watchdog only detects wedges where a wakeup arrives
+    // Recovery uses reload(), which tears down every open pane.
+    // This watchdog only detects wedges where a wakeup arrives
     // but its tick Task cannot run while the watchdog's main-queue timer
     // still can (stuck coalescer latch, priority inversion) — a wedge
     // that blocks the main thread itself (the original #562

@@ -113,8 +113,8 @@ public struct TerminalAppearancePreferences: Equatable, Sendable {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 
     public var terminalSpawnEnvironment: [String: String] {
-        // Identity is awesoMux (ADR-0011 follow-up: process-tree tools see the
-        // `amx` daemon, but env-trusting tools should name the real terminal).
+        // Process-tree tools see the `amx` daemon, but environment-based
+        // detection should identify awesoMux as the terminal (ADR-0011).
         // Capability stays `TERM=xterm-ghostty` — that's the signal CLI tools
         // use for Ghostty features like terminal graphics.
         var environment = [

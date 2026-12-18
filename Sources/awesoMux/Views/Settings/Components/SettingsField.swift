@@ -6,7 +6,7 @@ import SwiftUI
 /// the label, and the caller-provided control on the trailing edge.
 ///
 /// Every row draws a 0.5pt top hairline so consecutive fields read as
-/// a vertical stack of dividers — handoff `settings.jsx` contract.
+/// a vertical stack of dividers.
 /// Pass app copy as `String(localized:comment:)` at its definition so the
 /// catalog extractor sees it. Keep user-authored names and commands verbatim.
 struct SettingsField<Control: View>: View {

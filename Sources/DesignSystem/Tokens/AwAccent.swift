@@ -103,10 +103,8 @@ public enum AwAccent: String, CaseIterable, Sendable {
     }
 }
 
-/// Environment-resolved current accent. Phase A introduced this token
-/// additively. Phase D flipped the bare `Color.aw.accent` getter to read
-/// `AwAccentRuntime.current`, and views that need to re-render on accent
-/// change should read `@Environment(\.awAccent)` and pass the value through
+/// Views that need to re-render on accent change should read
+/// `@Environment(\.awAccent)` and pass the value through
 /// the explicit `Color.aw.accent(_:)` API.
 // Equatable so SwiftUI can prove a same-value environment rewrite is a no-op
 // for all \.awAccent readers, instead of relying on the reflection fallback.

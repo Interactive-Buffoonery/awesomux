@@ -174,7 +174,7 @@ public struct AwColors: Sendable {
     /// step body text, row status and detail lines, captions, unselected chips,
     /// the Ghostty note, the Ready sign-off and dots, and ghost buttons
     /// (`AwButtonStyle.ghost`).
-    /// See F44 / INT-480 follow-up.
+    /// See INT-480.
     public var railText: Color {
         Color(nsColor: NSColor.awDynamic(
             mocha: mocha.subtext0,
@@ -468,7 +468,7 @@ public struct AwColors: Sendable {
         /// technology. The dot must therefore clear WCAG 1.4.11's 3:1 floor
         /// against `surface.elevated`. Stock Latte teal
         /// sits at 2.43:1; Latte is darkened to the same value as `done`
-        /// (shared teal-on-elevated failure class). See F44 / INT-480.
+        /// (shared teal-on-elevated failure class). See INT-480.
         public var floatingWork: Color {
             Color(nsColor: NSColor.awDynamic(
                 mocha: "#94e2d5", latte: "#116e74",

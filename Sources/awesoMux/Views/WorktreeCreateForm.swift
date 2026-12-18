@@ -32,10 +32,7 @@ struct WorktreeCreateForm: View {
     // `model.createSubmissionState` flips to `.submitting` as the first
     // statement in `create(request:)`, before any `await` — so this is
     // busy from the moment Create is tapped, with no separate pre-submit
-    // flag needed. (An earlier version re-validated the new branch name
-    // here first, which left a gap where dismissal wasn't blocked yet;
-    // `GitWorktreeService.create` already re-validates it internally, so
-    // that duplicate check was removed rather than patched.)
+    // flag needed.
     private var isBusy: Bool { model.createSubmissionState.isSubmitting }
 
     private let policy = GitWorktreeCreatePolicy()
@@ -73,7 +70,7 @@ struct WorktreeCreateForm: View {
                 .truncationMode(.middle)
                 // Button claims its natural width first; the field yields —
                 // without this a long path rendered UNDER "Choose…" instead
-                // of shrinking for it (round-6 smoke).
+                // of shrinking for it.
                 .layoutPriority(-1)
                 Button(String(localized: "Choose…", comment: "Open a folder picker for the worktree target path.")) {
                     chooseTargetPath()
@@ -122,7 +119,7 @@ struct WorktreeCreateForm: View {
         }
         .formStyle(.grouped)
         // 520 clipped Target path mid-word with no ellipsis for anything but
-        // the shortest branch names (round-4 smoke). 640 matches
+        // the shortest branch names. 640 matches
         // WorktreeManagerController's panel width — still no truncation
         // affordance for a very deep home directory, but that's a real
         // AppKit-level fix (head-truncating NSTextField), not a width tweak.
@@ -139,21 +136,12 @@ struct WorktreeCreateForm: View {
         .onChange(of: newBranchName) { _, _ in
             suggestPath(); validationMessage = nil
         }
-        // Round-3 smoke bug: a failed submit's error stuck around after the
-        // user fixed the field it complained about — e.g. Create pressed on
-        // an empty Target path shows "must be absolute", then as the user
-        // types a real absolute path the stale message just sits there,
-        // reading as if the freshly-typed value were still rejected. The
-        // message belongs to a submit attempt, not the field's live value —
-        // clear it the moment any field the next submit reads changes.
+        // A submission error describes the previous values. Clear it on any
+        // edit so the corrected path doesn't appear to have been rejected.
         .onChange(of: targetPath) { _, _ in validationMessage = nil }
     }
 
-    // Pre-submit and branch-loading failures previously only set the visible
-    // `validationMessage` Text — a sighted user sees it, but nothing spoken
-    // reaches VoiceOver (unlike refresh/create results, which already
-    // announce through the model). Route every validation message through
-    // this so all of them do too.
+    // Updating the visible validation text alone does not alert VoiceOver.
     private func reportValidation(_ message: String) {
         validationMessage = message
         model.announce(message)
@@ -177,7 +165,7 @@ struct WorktreeCreateForm: View {
     // hint at all about where the worktree will land. With no branch name
     // typed yet either, `candidateTargetPath` has no leaf to build — fall
     // back to the container root plus a placeholder leaf token so the field
-    // is never simply blank (round-6 smoke).
+    // is never simply blank.
     private var targetPathPlaceholder: String {
         let name = mode == .existing ? selectedBranch : newBranchName
         if let candidate = policy.candidateTargetPath(repositoryContext: model.repositoryContext, branchName: name) {
@@ -218,9 +206,7 @@ struct WorktreeCreateForm: View {
         return policy.candidateTargetPath(repositoryContext: model.repositoryContext, branchName: name)?.lastPathComponent ?? ""
     }
 
-    // A bare panel opens wherever the user last browsed — not this repo —
-    // which is how round-4 smoke ended up with "/test" (picked the volume
-    // root, then appended the branch name). Prefer the already-typed path's
+    // A bare panel opens wherever the user last browsed. Prefer the already-typed path's
     // parent (refining an existing choice); fall back to the repo root
     // itself, which always exists, rather than the system default.
     private func startingDirectoryForChoosePanel() -> URL {

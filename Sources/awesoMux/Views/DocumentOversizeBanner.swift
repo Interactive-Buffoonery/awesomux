@@ -46,26 +46,13 @@ enum DocumentOversizePolicy {
         try? await ContinuousClock().sleep(for: settleInterval)
     }
 
-    /// File paths currently held behind the banner, so a remount raises it
-    /// again immediately instead of re-deriving it after a full read.
+    /// Preserve the banner across remounts. Without it a tab switch can
+    /// bypass `.settle` during a non-atomic write and cache an under-cap
+    /// prefix as a successful render of the whole file.
     ///
-    /// This bit has to outlive the view. `.settle` — the window that keeps a
-    /// non-atomic writer's under-cap prefix off screen — is only reachable
-    /// while the banner is up, and the banner is `@State`. A tab switch inside
-    /// that window used to remount, see no banner, and `.apply` the truncated
-    /// prefix, which is worse than a flicker: `.apply` reports the render, and
-    /// the `isRejectedForSize` skip does not cover a `.loaded` prefix, so the
-    /// half-written document became the tab's cached seed for every later
-    /// remount.
-    ///
-    /// Keyed by standardized path, not by tab: the file is what is over cap,
-    /// and two panes can show the same one.
-    ///
-    /// ponytail: entries for files that never drop back under cap outlive
-    /// their tab (one path string each), and a second pane opening the same
-    /// over-cap file with no prior render of its own clears the entry from
-    /// under the first. Add per-tab bookkeeping only if either shows up in
-    /// real use.
+    /// Panes share the standardized path. An over-cap path can outlive its
+    /// tab, and a second pane with no prior render can clear the entry for
+    /// the first.
     @MainActor private(set) static var oversizePaths: Set<String> = []
 
     @MainActor

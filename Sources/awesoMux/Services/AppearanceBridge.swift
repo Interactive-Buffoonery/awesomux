@@ -3,25 +3,13 @@ import AwesoMuxConfig
 import DesignSystem
 import SwiftUI
 
-/// Bridges user-configured appearance into the design system's runtime
-/// resolvers and the SwiftUI environment.
+/// Supply appearance values to each SwiftUI root. Views that must redraw
+/// on accent changes read `\.awAccent` from the environment. The bare
+/// `Color.aw.accent` getter reads `AwAccentRuntime.current` without
+/// registering a SwiftUI dependency.
 ///
-/// Two channels share the same source of truth (`AppearanceConfig`):
-///
-/// 1. `AwAccentRuntime.current` — main-actor mailbox read by the bare
-///    `Color.aw.accent` / `accentSoft` / `accentGlow` getters. Updated here
-///    so non-view callers (`AttributedString.foregroundColor`, `NSColor`
-///    consumers) see the configured accent without rewiring their plumbing.
-///
-/// 2. `\.awAccent` / `\.awGlowStrength` environment values — read by views
-///    that need their bodies to re-evaluate when the accent or glow
-///    strength changes. The modifier writes these on every body
-///    evaluation so SwiftUI's diff propagates the new values down the tree.
-///
-/// Install once at the top of the main window's view tree via
-/// `.appearanceBridge(appSettingsStore)`. Subsequent reads of
-/// `\.awAccent` and `\.awGlowStrength` in descendant views resolve against
-/// the user's config.
+/// The primary scene in `AwesoMuxApp` updates that shared value. Writing
+/// here would give every window its own writer for the same accent.
 struct AppearanceBridge: ViewModifier {
     let appSettingsStore: AppSettingsStore
 
@@ -30,18 +18,7 @@ struct AppearanceBridge: ViewModifier {
     @State private var hostWindow: NSWindow?
 
     func body(content: Content) -> some View {
-        // Depend only on the appearance section so accent/theme/glow
-        // changes don't have to ride through the whole-config invalidation
-        // path. Sidebar/workspace/notification edits no longer cause this
-        // bridge's body to re-evaluate.
-        //
-        // AwAccentRuntime.current is owned by the AppSettingsStore via
-        // `syncAwAccentRuntime` so there's exactly one writer per
-        // accent change — even when AppearanceBridge is installed in
-        // multiple windows (main scene, QuickSettingsSheet,
-        // Settings scene). Previously each install fired its own
-        // `.task` write, which was benign at steady state but
-        // racy under any future per-window accent override.
+        // Observe only appearance so unrelated settings edits skip this tree.
         let appearance = appSettingsStore.appearance.value
         let accent = AwAccent(configAccent: appearance.accent)
 
@@ -56,18 +33,11 @@ struct AppearanceBridge: ViewModifier {
             // Drive chrome text scaling (INT-237): the continuous user factor
             // that every `awFont` call site multiplies into its scaled size.
             .awTextScale(appearance.uiTextScale)
-            // Theme rides the bridge rather than each scene, because a
-            // detached NSHostingView (every FloatingSwiftUIPanelWindow root,
-            // and the Settings scene) inherits the SYSTEM appearance, not the
-            // main window's `.preferredColorScheme`. Those diverge for anyone
-            // whose in-app theme differs from their system theme, which showed
-            // up as a dark welcome tour floating over a light app.
+            // Detached hosting views inherit the system theme even when the
+            // main window overrides it. Apply the user's theme to each root.
             .preferredColorScheme(appearance.theme.colorScheme)
-            // `.preferredColorScheme(nil)` does not clear an NSWindow override
-            // SwiftUI already installed for a concrete scheme, so going Latte
-            // -> System left the window pinned light while the system was dark.
-            // Asserting the desired state is idempotent: a no-op when nothing
-            // was stuck, and the un-stick when something was.
+            // Switching back to System with `.preferredColorScheme(nil)`
+            // can leave an NSWindow override behind. Clear it explicitly.
             .background(WindowAccessor { hostWindow = $0 })
             .onChange(of: appearance.theme) { _, _ in
                 syncWindowAppearance(appearance.theme.colorScheme)
@@ -107,10 +77,7 @@ extension AwUIFontResolver {
 }
 
 extension View {
-    /// Wires `AppSettingsStore.appearance` into the design-system runtime
-    /// mailbox (`AwAccentRuntime`) and into the SwiftUI environment values
-    /// `\.awAccent` and `\.awGlowStrength`. Install once near the root of
-    /// each window's view tree.
+    /// Install near the root of each window's view tree.
     func appearanceBridge(_ appSettingsStore: AppSettingsStore) -> some View {
         modifier(AppearanceBridge(appSettingsStore: appSettingsStore))
     }

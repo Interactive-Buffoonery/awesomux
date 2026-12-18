@@ -338,7 +338,7 @@ enum PaletteCommandRegistry {
         // Keyboard/VoiceOver route to the reconnect overlay's button, which is
         // pointer-reachable only (the dead surface swallows Tab). Enabled only
         // while the active pane is showing the enabled `.disconnected` overlay —
-        // `.reconnecting` is already in flight (INT-697 fix #3b).
+        // `.reconnecting` is already in flight.
         let selectedActivePaneIsDisconnected: Bool = {
             if case .disconnected = selected?.activePane?.remoteReconnect { return true }
             return false
@@ -535,7 +535,7 @@ enum PaletteCommandRegistry {
                 // actions.closePane routes single-pane sessions through
                 // closeWorkspace(_:) (mirrors closeActivePane()'s App-menu
                 // conditional), so the palette title has to match.
-                // ponytail: like every row here, the title snapshots at
+                // Like every row here, the title snapshots at
                 // palette-open (see the daemon-row snapshot comment in
                 // AwesoMuxApp); a layout change while the palette floats can
                 // stale it until the next summon. Live retitling needs

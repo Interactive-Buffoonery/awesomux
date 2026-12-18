@@ -74,15 +74,14 @@ final class GhosttySurfaceTerminalEventState {
     /// requires this to match the CURRENTLY observed foreground incarnation
     /// before trusting a nudge target — closes the same-provider-relaunch
     /// window where a fresh process gets recognized/scraped into `.waiting`
-    /// before its own first real hook ever fires (INT-569 follow-up).
+    /// before its own first real hook ever fires.
     var verifiedWaitingForegroundIncarnation: AgentForegroundIncarnation?
 
     /// Auto-clears a `progressReport` that never receives its OSC 9;4
     /// `remove` state — e.g. the emitting process is killed or crashes
     /// mid-report. Re-armed on every visible progress write, invalidated on
     /// `.remove` or teardown. Mirrors Ghostty's `progressReport` `didSet`
-    /// timer (`SurfaceView_AppKit.swift:23-33`), which this port didn't
-    /// originally carry over. See `updateProgressReport`.
+    /// timer (`SurfaceView_AppKit.swift:23-33`). See `updateProgressReport`.
     var progressReportExpiryWorkItem: DispatchWorkItem?
 
     /// Both are keyed on the pane so a recycled view cannot carry one pane's

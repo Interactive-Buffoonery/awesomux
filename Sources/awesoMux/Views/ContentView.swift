@@ -96,7 +96,6 @@ struct ContentView: View {
     let onOpenSelectedWorkspaceInIDE: () -> Void
     let onOpenSelectedWorkspaceInIDEWithApp: (URL, InstalledIDE) -> Void
     let onTerminalFooterHeightChange: (CGFloat) -> Void
-    /// Jump to an exact agent pane from the sidebar activity panel (INT-722).
     let onFocusAgentPane: (TerminalSession.ID, UUID) -> Void
     let onFocusActiveTerminal: (SidebarFocusHandoffRequest) -> SidebarFocusHandoffOutcome?
     let sidebarPresentationCommandMailbox: SidebarPresentationCommandMailbox
@@ -111,7 +110,6 @@ struct ContentView: View {
     /// pane (not ContentView's body) so a drag re-renders just that pane. The
     /// titlebar tracks drags through `hostPresentation` instead (#77).
     @State private var sidebarLiveWidth = SidebarLiveWidth(value: SidebarWidthPreferenceStore().width())
-    /// Command channel to move the native divider (the `⌘\` toggle).
     @State private var splitProxy = SidebarSplitProxy()
     @State private var deliveredSidebarFocusRequestID: UUID?
     @State private var hostPresentation = SidebarHostPresentationState()
@@ -169,7 +167,7 @@ struct ContentView: View {
             .background(WindowAccessor { hostingWindow = $0 })
             // The always-mounted sweep for document-group revision monitors:
             // a group closed while its session is unmounted has no group view
-            // left to release its watchers (INT-782 review finding).
+            // left to release its watchers.
             .onChange(of: liveDocumentGroupIDs) { (_, live: Set<UUID>) in
                 DocumentRevisionMonitorRegistry.prune(keeping: live)
             }
@@ -531,13 +529,13 @@ struct ContentView: View {
 
     /// Wire the multi-pane peek card's click-to-jump once, when the overlay is
     /// installed. Re-resolves the live workspace and confirms the pane still
-    /// exists before acting — a pane can close while the card is open (538 R6).
+    /// exists before acting — a pane can close while the card is open.
     /// Navigation does not acknowledge or answer a request. setActivePane still
     /// establishes the destination before terminal focus and the guarded dwell.
     ///
     /// VoiceOver gets the same "Focused pane N" announcement the keyboard
     /// `⌘⌥N` path emits, so an assistive-tech user who triggers the jump from
-    /// the tile's per-pane action hears that focus moved (INT-538 a11y review).
+    /// the tile's per-pane action hears that focus moved.
     private func wirePeekSelection() {
         peekModel.onSelectPane = { [weak peekModel] sessionID, paneID in
             guard let live = sessionStore.session(id: sessionID),
@@ -585,8 +583,6 @@ struct ContentView: View {
         peekModel.onPointerChanged = sidebarPresentation.peekPointerChanged
     }
 
-    /// Persist a free-drag width on commit (drag end). Preserves the exact width
-    /// (no snap) and updates the last-non-collapsed restore width.
     private func commitSidebarWidth(_ width: CGFloat) {
         let committed = SidebarWidthPolicy.committedWidth(for: width)
         let updatedLastNonCollapsedWidth = SidebarWidthPolicy.updatedLastNonCollapsedWidth(
@@ -598,8 +594,6 @@ struct ContentView: View {
         lastNonCollapsedSidebarWidth = updatedLastNonCollapsedWidth
         sidebarWidthPreferenceStore.saveWidth(committed)
         sidebarWidthPreferenceStore.saveLastNonCollapsedWidth(updatedLastNonCollapsedWidth)
-        // Move the divider to the committed width: snaps a rail-zone release tight to
-        // the collapsed width, and is a no-op when the user released above it.
         splitProxy.setSelectedWidth?(committed)
     }
 
@@ -619,8 +613,6 @@ struct ContentView: View {
                 : sidebarLiveWidth.value,
             lastNonCollapsedWidth: lastNonCollapsedSidebarWidth
         )
-        // Collapse/expand by commanding the native divider directly — instant
-        // (commitSidebarWidth moves the divider).
         commitSidebarWidth(targetWidth)
     }
 
@@ -682,9 +674,7 @@ struct AppTitlebarView: View {
                 .gesture(WindowDragGesture())
                 .allowsWindowActivationEvents(true)
         }
-        // No bottom hairline: the sidebar column runs seamless into the titlebar
-        // band, and on the terminal side the top-row pane focus bands draw the
-        // tab-edge line that separates panes from the workspace title (#82).
+        // Pane focus bands provide the terminal-side separator; the sidebar stays seamless.
     }
 
     // Static titlebar (#77): hidden and overlay share one constant lockup
@@ -1010,8 +1000,6 @@ struct WindowDragRenameHandle: NSViewRepresentable {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
         override func mouseDown(with event: NSEvent) {
-            // A double-click is a rename intent — clear the drag origin so no
-            // later mouseDragged fires, and forward to the rename flow.
             if event.clickCount >= 2 {
                 mouseDownEvent = nil
                 onDoubleClick?()
@@ -1041,8 +1029,6 @@ struct WindowDragRenameHandle: NSViewRepresentable {
         }
 
         override func mouseUp(with event: NSEvent) {
-            // A press that never crossed the threshold is a plain click on the
-            // name — nothing to do (matches the prior click-through no-op).
             mouseDownEvent = nil
         }
     }
@@ -1060,7 +1046,6 @@ private struct SidebarPeekCardOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var cardHeight: CGFloat = 0
 
-    /// Keep the whole card on-screen near the rail's top/bottom edges.
     private static let edgeInset: CGFloat = 8
 
     var body: some View {
@@ -1086,7 +1071,7 @@ private struct SidebarPeekCardOverlay: View {
                 let overlayOrigin = proxy.frame(in: .global).origin
                 // Only the multi-pane card is interactive — its rows jump. The
                 // single-pane summary has no actionable content, so it stays
-                // non-hittable and never steals a terminal click (538 R4).
+                // non-hittable and never steals a terminal click.
                 let interactive = session.layout.paneCount > 1
                 SidebarSessionPeekCard(
                     session: session,
@@ -1148,8 +1133,7 @@ private struct SidebarPeekCardOverlay: View {
                     onNewWorkspace: { model.onNewSessionInGroup?(group.id) },
                     onHoverChanged: { over in model.setPointerOverGroupCard(over, for: group.id) }
                 )
-                // Always hittable — every row jumps, unlike the
-                // session card's single-pane summary variant.
+                // Every group row jumps; unlike a single-pane summary, this card stays hittable.
                 .frame(width: SidebarPeekMetrics.cardWidth, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) {

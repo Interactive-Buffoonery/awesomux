@@ -62,7 +62,7 @@ extension SessionStore {
         _groups[position.groupIndex].sessions[position.sessionIndex] = session
     }
 
-    /// Sets or clears a workspace's per-workspace notification mute (INT-598).
+    /// Sets or clears a workspace's per-workspace notification mute.
     /// Muting gates only the interruptive channels (macOS banner + sound);
     /// sidebar indicators, unread badges, and the dock badge are unaffected.
     /// Idempotent: returns true when the session exists, false otherwise.
@@ -423,8 +423,7 @@ extension SessionStore {
             return false
         }
         // Local copy first: mutating through `&_groups[…]` fires the whole-store
-        // @Observable publish even when the reducer changes nothing (INT-523
-        // family — same fix as updateShellActivity).
+        // @Observable publish even when the reducer changes nothing.
         var session = _groups[position.groupIndex].sessions[position.sessionIndex]
         let outcome = WorkspaceAttentionReducer.updatePane(
             &session,
@@ -457,9 +456,9 @@ extension SessionStore {
     /// STRICT: the error lands on that exact pane, never a fallback. If the pane
     /// is already gone from the layout — the common case, since `closePane`
     /// removes the dead pane and promotes a sibling to active before this fires —
-    /// there is no held-dead pane yet (INT-506), so the error has nowhere to live
-    /// and this no-ops rather than badging an innocent surviving sibling
-    /// (INT-504 R7 / M2). Returns whether the error was recorded.
+    /// there is no held-dead pane yet, so the error has nowhere to live
+    /// and this no-ops rather than badging an innocent surviving sibling.
+    /// Returns whether the error was recorded.
     @discardableResult
     public func recordSiblingPaneExitError(
         in sessionID: TerminalSession.ID,
@@ -484,8 +483,8 @@ extension SessionStore {
     /// closing or recycling it. Used when a persistent-session attach client can
     /// no longer prove that its daemon session exists.
     ///
-    /// Remote-group panes additionally latch `remoteReconnect = .disconnected`
-    /// (INT-697), driving the reconnect overlay; local (nil-target) deaths
+    /// Remote-group panes additionally latch `remoteReconnect = .disconnected`,
+    /// driving the reconnect overlay; local (nil-target) deaths
     /// leave it nil since there's no host to reconnect to. `SessionUpdate` has
     /// no field for this and shouldn't grow one for this single caller, so it's
     /// a direct pane mutation after the reducer call, same as
@@ -504,8 +503,7 @@ extension SessionStore {
         }
         // Snapshot BEFORE the reducer flips the pane to `.error`: this records
         // whether the latch actually displaced a non-error pane, so recovery
-        // only resets `.error` when the bridge death (not agent output) set it
-        // (INT-697 fix #2).
+        // only resets `.error` when the bridge death (not agent output) set it.
         let displacedNonErrorState = pane.agentExecutionState != .error
         let now = Date()
         // Local copy + didMutate gate (see `applyPaneUpdate`): skips the
@@ -571,7 +569,7 @@ extension SessionStore {
 
     /// Clears a pane's reconnect affordance on confirmed attach — the
     /// `attached` status event, the same signal the command-bridge heal path
-    /// already trusts (INT-697). A same-incarnation manual reconnect never
+    /// already trusts. A same-incarnation manual reconnect never
     /// routes through `resetPaneAgentChromeToShell` (that would wipe the agent
     /// identity a reconnect is meant to preserve), so this is the only place
     /// that un-sticks a bridge-death `.error` after a successful reconnect —
@@ -605,7 +603,7 @@ extension SessionStore {
     /// a *non-error* pane, resets `.error` to the kind-appropriate idle state
     /// (NOT a hardcoded shell reset — a same-incarnation reconnect preserves the
     /// agent identity). Shared by the status-driven confirm and the heal recovery
-    /// paths (INT-697 fix #1/#2). Returns whether anything changed.
+    /// paths. Returns whether anything changed.
     @discardableResult
     private func clearingRemoteReconnect(_ pane: inout TerminalPane) -> Bool {
         guard let state = pane.remoteReconnect else { return false }
@@ -618,7 +616,7 @@ extension SessionStore {
 
     /// Fetch → mutate → reinsert a single pane by id, rebuilding the layout tree.
     /// Returns false when the session/pane is absent or the layout can't be
-    /// rebuilt. The INT-697 reconnect setters share this exact shape.
+    /// rebuilt. The reconnect setters share this exact shape.
     @discardableResult
     private func mutatePane(
         sessionID: TerminalSession.ID,
@@ -687,7 +685,7 @@ extension SessionStore {
 
     /// Flips a latched `.disconnected` pane to `.reconnecting`, keeping the
     /// captured target unchanged, right before a manual respawn attempt
-    /// (`CommandBridgeEnactor.beginManualReconnect`, INT-697). No-ops when the
+    /// (`CommandBridgeEnactor.beginManualReconnect`). No-ops when the
     /// pane isn't currently `.disconnected` — doubles as the idempotence guard
     /// against a racing second click.
     @discardableResult
@@ -777,8 +775,7 @@ extension SessionStore {
         // un-stick a latched remote pane. The status `.attached` confirm covers
         // the manual reconnect path, but degraded mode — the status channel
         // failed to mint — recovers ONLY through heal, so without this the
-        // overlay would sit "Reconnecting…" forever over a healthy pane
-        // (INT-697 fix #1).
+        // overlay would sit "Reconnecting…" forever over a healthy pane.
         let clearedReconnect = clearingRemoteReconnect(&pane)
         changed = changed || clearedReconnect
 
@@ -1050,7 +1047,7 @@ extension SessionStore {
         case .open(let url):
             // The event's pane is the document's terminal association — an
             // agent-opened document sends/stages back to the pane whose hook
-            // opened it (INT-748).
+            // opened it.
             guard openDocumentPane(fileURL: url, in: sessionID, associatedWith: paneID) != nil else {
                 // A rejected open skips the final commit. The reducer may
                 // still have changed which conversation owns the alert.
@@ -1061,11 +1058,9 @@ extension SessionStore {
             break
         }
 
-        // ponytail: agent-touched paths share the same 20-slot recent-links ring
+        // Agent-touched paths share the same 20-slot recent-links ring
         // as pointer-hover links, so a burst of edits can evict hovered links.
-        // Deliberate reuse — it inherits the palette surface and Markdown open
-        // routing for free. Give them their own store only if the eviction
-        // proves annoying in practice.
+        // Reusing the ring also shares the palette surface and Markdown open routing.
         switch decision.recentLinkAction {
         case .record(let value):
             if let session = PaneLayoutReducer.recordRecentTerminalLink(
@@ -1117,7 +1112,7 @@ extension SessionStore {
         let isRemote = session.layout.pane(id: paneID)?.remotePresentationHost != nil
 
         // An agent spinner reports ~10 titles/sec. Publishing `groups` for one
-        // is what costs ~100 ms of app-wide invalidation (issue #311), so a
+        // is what costs ~100 ms of app-wide invalidation, so a
         // report that moved nothing but chrome text lands silently and notifies
         // the session's own live-title channel instead. Storage stays current
         // either way, so every reader that takes `title` off the struct is
@@ -1488,7 +1483,7 @@ extension SessionStore {
         index.positionsBySessionID[id]
     }
 
-    /// Sole derived-state repair path for migrated mutations (F30).
+    /// Sole derived-state repair path for store mutations.
     ///
     /// Composition rules:
     /// - Synchronous, non-batching, reentrant-safe.
@@ -1498,8 +1493,8 @@ extension SessionStore {
     /// - Nested public mutators that each commit are allowed; do not introduce
     ///   deferred/batched commit.
     /// - `now` is shared with reducer timestamps and DEBUG risk asserts (avoid
-    ///   60s-boundary flakes, INT-420).
-    /// - Selection `.set` is an unconditional write (INT-652).
+    ///   60s-boundary flakes).
+    /// - Selection `.set` is an unconditional write.
     func commit(_ effect: WorkspaceMutationEffect, now: Date = Date()) {
         #if DEBUG
             precondition(
@@ -1552,7 +1547,7 @@ extension SessionStore {
         recordLocalAPIAttentionChanges(at: now)
 
         if case .set(let sessionID) = effect.selection {
-            // Unconditional write: same-value re-assign must still publish (INT-652).
+            // Unconditional write: same-value re-assign must still publish.
             selectedSessionID = sessionID
         }
     }
@@ -1675,7 +1670,7 @@ extension SessionStore {
 
             let current = self._groups[position.groupIndex].sessions[position.sessionIndex]
             // The dwell baselined on the active pane; if the active pane changed
-            // mid-dwell the baseline no longer applies, so bail (INT-504 R3).
+            // mid-dwell the baseline no longer applies, so bail.
             guard current.activePaneID == baseline.activePaneID else {
                 return
             }

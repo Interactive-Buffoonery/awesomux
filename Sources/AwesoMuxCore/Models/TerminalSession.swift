@@ -41,7 +41,7 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
     public var workingDirectory: String
     public var isTitleUserEdited: Bool
     public internal(set) var emoji: String?
-    /// Per-workspace notification mute (INT-598). Gates only the interruptive
+    /// Per-workspace notification mute. Gates only the interruptive
     /// channels (macOS banner + sound) — the workspace keeps its sidebar
     /// indicators, unread badges, and dock-badge contribution so state stays
     /// visible. Local-machine state: persisted in the session snapshot and
@@ -114,11 +114,9 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
             resolvedActivePaneID = resolvedLayout.firstPaneID
         }
 
-        // When a layout is supplied AND session-level agent params come with it,
-        // those params are legacy single-agent state (a migrated v1 snapshot, a
-        // restore, or a reopened workspace) — fold them onto the active pane.
-        // Modern per-pane reconstruction passes `agentKind: nil`, so the layout's
-        // own decoded pane state is preserved untouched (INT-504 R5).
+        // Legacy callers can supply session-level state alongside a layout.
+        // Fold it into the active pane without disturbing siblings. Passing
+        // nil for `agentKind` preserves the kind already stored on the pane.
         if layout != nil,
            Self.hasSessionLevelAgentParams(
                agentKind: agentKind,
@@ -146,10 +144,8 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
                 } else if let executionState = agentState?.executionState {
                     folded.agentExecutionState = executionState
                 }
-                // Fold attention only when a caller passes it explicitly. The
-                // legacy `agentState` display key must NOT resurrect `.unknown`
-                // attention: R5 drops a stale prompt across the bump, and the
-                // restore reducer is what clears attention on load (M3).
+                // Only explicit attention survives migration. Deriving it from
+                // the old display state could resurrect a stale prompt.
                 if let attentionReason {
                     folded.attentionReason = attentionReason
                 }
@@ -225,10 +221,8 @@ public extension TerminalSession {
         layout.forEachPane(body)
     }
 
-    /// The single typed projection every session-level reader consumes. Folds the
-    /// per-pane agent snapshots into one rollup that carries pane ownership, so
-    /// the sidebar glyph follows the pane that earned the loudest state instead of
-    /// the active pane (INT-504 R1).
+    /// The sidebar glyph follows the pane with the highest-priority
+    /// state, which can differ from the active pane.
     func agentRollup() -> SessionAgentRollup {
         var snapshots: [PaneAgentSnapshot] = []
         forEachPane { snapshots.append($0.agentSnapshot()) }
@@ -241,10 +235,8 @@ public extension TerminalSession {
             )
     }
 
-    /// Loudest pane's RAW agent state (execution + attention, no shell collapse).
-    /// Mirrors the pre-INT-504 session-level `agentState`: a shell pane running a
-    /// command reads `.running` here, where `effectiveChromeState` would collapse
-    /// it to idle. Folds over panes by display priority.
+    /// Highest-priority raw agent state. A shell command can report
+    /// `.running` here while `effectiveChromeState` reports idle.
     var agentState: AgentState {
         panes.map(\.agentState).min { $0.priority < $1.priority } ?? .idle
     }
@@ -314,15 +306,9 @@ public extension TerminalSession {
 }
 
 extension TerminalSession: Codable {
-    // Encoding writes no session-level agent keys (post INT-504 those live on the
-    // panes). The four agent keys below are decode-only legacy keys: a
-    // pre-relocation (v1) snapshot stored agent state on the session, and the
-    // memberwise init folds `agentKind`/`agentExecutionState`/`attentionReason`
-    // onto the active pane. `agentState` is the even older display-only legacy
-    // key. None are ever encoded. `attentionReason` is read so a live v1
-    // permission prompt survives the bump (R5); the restore reducer applies the
-    // actual preserve/clear policy. The legacy `unreadNotificationCount` is NOT
-    // decoded — unread badges are not carried across the bump.
+    // The four session-level agent keys are decode-only. Keep explicit v1
+    // attention for the restore reducer to evaluate, but discard unread
+    // badges. New snapshots store agent state on each pane.
     private enum CodingKeys: String, CodingKey {
         case id
         case title
@@ -344,14 +330,8 @@ extension TerminalSession: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         var layout = try container.decodeIfPresent(TerminalPaneLayout.self, forKey: .layout)
 
-        // A decoded layout that contains no terminal pane (e.g. a hand-edited
-        // doc-only root like `.documentGroup(...)`) is invalid — document groups
-        // are auxiliary and must always be nested inside a split alongside at
-        // least one terminal pane. Reject it here so the error propagates as a
-        // DecodingError, which `SessionPersistence.load()`'s `do/catch` can
-        // catch and quarantine. Without this guard the memberwise init below
-        // would call `resolvedLayout.firstPaneID`, hitting a
-        // `preconditionFailure` that is NOT catchable (C1).
+        // Reject document-only layouts before the initializer traps on a
+        // missing terminal. Persistence can quarantine a decoding error.
         if let layout, layout.firstPane == nil {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(
@@ -361,32 +341,17 @@ extension TerminalSession: Codable {
             )
         }
 
-        // Gate the legacy session-level agent-state fold on the snapshot schema
-        // version (INT-504 M3). v1 snapshots stored agent state on the session;
-        // those keys fold onto the active pane. v2+ snapshots store state per
-        // pane and must TRUST the decoded pane state — a stray session-level key
-        // in a hybrid/hand-edited v2 file must NOT clobber a pane's own state.
-        // The version isn't on `TerminalSession`; it rides down from
-        // `SessionSnapshot` via `decoder.userInfo`. Absent → treat as v1 so a
-        // bare `TerminalSession` decode still migrates.
-        // IMPORTANT: gate on the literal v1 threshold (< 2), NOT on
-        // `< currentSchemaVersion`. A dynamic upper-bound would re-enable the
-        // fold for every new schema bump — e.g. bumping to v3 (INT-562) would
-        // incorrectly fold v2 per-pane state back onto the session (INT-504
-        // regression). The fold is specifically a v1→v2 migration; later bumps
-        // add new leaf kinds (like `.document`) that require no agent-state fold.
+        // Keep each migration tied to its introduction version. Comparing
+        // with the current schema would replay it on every subsequent bump.
+        // From v2 on, per-pane state wins even if stale session keys remain.
+        // A bare decode has no snapshot envelope and defaults to v1.
         let schemaVersion = (decoder.userInfo[.snapshotSchemaVersion] as? Int)
             ?? SessionSnapshot.assumedLegacyVersionWhenAbsent
         let foldsLegacyAgentState = schemaVersion < 2
 
-        // v4→v5 (INT-748): legacy `.document` leaves already decoded into
-        // single-tab groups (shape layer, in `TerminalPaneLayout.init(from:)`);
-        // here the version-gated layer backfills each tab's terminal association
-        // from split adjacency and folds multiple groups into one viewer.
-        // IMPORTANT: literal `< 5`, same rationale as the `< 2` fold below — a
-        // dynamic bound would re-run the backfill on every future bump and
-        // resurrect associations that a v5+ snapshot legitimately recorded as
-        // dangling (fail-closed).
+        // Backfill missing terminal associations only before v5. In newer
+        // snapshots nil has its own live-send recovery rules, and an explicit
+        // dangling association must still fail closed.
         if schemaVersion < 5, let decoded = layout {
             layout = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: decoded)
         }
@@ -430,9 +395,7 @@ extension TerminalSession: Codable {
             syntheticTitle: syntheticTitle,
             isTitleUserEdited: isTitleUserEdited,
             emoji: (try? container.decodeIfPresent(String.self, forKey: .emoji)) ?? nil,
-            // Additive key (INT-598) — absent in older snapshots, no schema
-            // bump needed (`JSONDecoder` ignores unknown keys going forward,
-            // and encode omits the key when false for byte-stability).
+            // Older snapshots omit this key, as do current ones when false.
             notificationsMuted: try container.decodeIfPresent(
                 Bool.self,
                 forKey: .notificationsMuted
@@ -441,8 +404,6 @@ extension TerminalSession: Codable {
             // additive value must not quarantine the whole session snapshot.
             moveOrigin: (try? container.decodeIfPresent(PaneMoveOrigin.self, forKey: .moveOrigin))
                 ?? nil,
-            // Legacy (v1) → folded onto the active pane. v2 → not read at all, so
-            // panes keep their own decoded state untouched.
             agentKind: decodedAgentKind,
             agentState: legacyAgentState,
             agentExecutionState: foldsLegacyAgentState
@@ -451,10 +412,6 @@ extension TerminalSession: Codable {
                     forKey: .agentExecutionState
                 )
                 : nil,
-            // INT-504 R5: a legacy session-level attention reason folds onto the
-            // active pane so a live v1 permission prompt survives the bump. The
-            // restore reducer decides which reasons are kept (`.userInputRequired`
-            // / `.permissionPrompt`) vs cleared as stale. Unread is still dropped.
             attentionReason: foldsLegacyAgentState
                 ? try container.decodeIfPresent(
                     AttentionReason.self,

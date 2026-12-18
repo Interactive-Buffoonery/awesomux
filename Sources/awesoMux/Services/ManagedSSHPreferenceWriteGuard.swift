@@ -8,10 +8,6 @@ import AwesoMuxConfig
 /// dismisses, and the preference is gone at next launch. Settings renders a
 /// banner for that state — but a modal sheet covers it, so a sheet cannot rely
 /// on the banner and has to refuse for itself.
-///
-/// Shared rather than duplicated: the first version of this guard went into the
-/// connect sheet only, and the Settings add-destination sheet kept the identical
-/// hole for exactly as long as nobody compared them.
 @MainActor
 enum ManagedSSHPreferenceWriteGuard {
     static func blockedReason(store: AppSettingsStore) -> String? {

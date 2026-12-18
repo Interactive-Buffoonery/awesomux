@@ -23,7 +23,7 @@ struct OpenURLAction {
         value = String(data: data, encoding: .utf8) ?? ""
     }
 
-    /// INT-453: plain-click link activation. libghostty's own release-time
+    /// Plain-click link activation. libghostty's own release-time
     /// activation (`processLinks` → `linkAtPos`) requires the click's real mods
     /// to equal ⌘ exactly, so a plain click over a hovered link never fires
     /// `GHOSTTY_ACTION_OPEN_URL` — the app opens those itself from the link
@@ -80,11 +80,8 @@ struct OpenURLAction {
             return nil
         }
 
-        // Scope file:// to markdown-only at the source. Non-markdown file
-        // URLs (scripts, apps, binaries) are silently dropped here so they
-        // never reach openURL — previously they fell through to an
-        // NSWorkspace.open with no confirmation, letting an attacker-
-        // controlled OSC 8 link launch arbitrary local executables on click.
+        // Admit only Markdown files here. Passing an OSC 8 file link to
+        // NSWorkspace.open could launch a local executable without confirmation.
         if scheme == "file" {
             return MarkdownLinkIntercept.documentURL(forFileURL: candidate)
         }
@@ -282,16 +279,13 @@ extension GhosttyRuntime {
         }
         // Intercept local Markdown links before URLClassifier (which would
         // pass them straight to NSWorkspace). An injected handler routes the
-        // URL into the active session's document pane; if none is configured
-        // (tests, early startup) fall through to the OS path.
+        // URL into the active session's document pane.
         // Non-markdown file:// URLs never reach here — OpenURLAction.url
         // drops them at the source, so this check is both sufficient and
         // complete for all file URLs that openURL will ever receive.
         if let documentURL = MarkdownLinkIntercept.documentURL(forFileURL: url) {
             // Fail closed: if no handler is configured (startup window, teardown),
-            // do nothing. The NSWorkspace fallback was removed to prevent the
-            // file:// regression it re-introduced — a .md link that arrives before
-            // the store binds is silently dropped, not handed to the OS.
+            // do nothing: local Markdown must never fall through to the OS opener.
             routeDocumentURL(documentURL)
             return
         }

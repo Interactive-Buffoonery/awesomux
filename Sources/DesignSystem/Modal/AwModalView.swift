@@ -54,14 +54,9 @@ public struct AwModalView<Content: View>: View {
         .background {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(Color.aw.surface.chrome)
-                // .handle (contact shadow, r8 / y4 / 0.16), not .sheet or
-                // .overlay: the shadow color token is full-opacity black, and
-                // over the transparent borderless panel any medium-radius blur
-                // saturates the shadow-reserve inset into a dark halo band
-                // that reads as a second "outer card" (live-smoke finding,
-                // twice — .sheet and .overlay both failed this way). The
-                // dimmed scrim already separates the card; only a soft
-                // contact edge is wanted.
+                // The larger .sheet and .overlay blurs leave a dark halo
+                // on the transparent panel. The scrim already separates
+                // the card, so use a soft contact shadow.
                 .awShadow(.handle)
         }
         // The borderless panel clips to its frame, and AwModal sizes it to

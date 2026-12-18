@@ -23,15 +23,9 @@ public enum BridgeSessionEndCommand: Equatable {
 /// Mirrors `BridgeSurfaceCommandPolicy`: branching lives here so it is
 /// unit-testable instead of buried in an AppKit `NSView`.
 public enum BridgeSessionEndPolicy {
-    /// Decide what action to take when a bridge session ends.
-    ///
-    /// Decision order:
-    /// 1. If respawn attempts >= max attempts → .error
-    /// 2. If bridge is disabled → local .markExited, remote .error
-    /// 3. If reason is nil, .unknown, or .daemonDied → .respawnFresh
-    /// 4. If reason is .shellExit → local .markExited; remote .error only on ssh
-    ///    transport failure (code 255) or an unknown code, else .markExited
-    /// 5. If reason is .detached → .reconnect
+    /// Enforce the respawn budget first. With the bridge enabled and
+    /// budget left, a fresh attach is safer than leaving the pane stuck
+    /// on an error when the daemon dies or its final signal is missing.
     ///
     /// - Parameters:
     ///   - reason: The reason the session ended, or nil if unknown.
@@ -62,12 +56,10 @@ public enum BridgeSessionEndPolicy {
         }
 
         switch reason {
-        // INT-571 validated that respawning on an unknown/missing signal is
-        // safer than latching an error.
         case nil, .some(.unknown), .some(.daemonDied):
             return .respawnFresh
         // Shell exited. For local panes this is normal terminal lifecycle → close.
-        // For remote panes, split on the exit code (INT-769). ssh forwards the
+        // For remote panes, split on the exit code. ssh forwards the
         // remote shell's own status, and reserves 255 for its transport-layer
         // failures. So a *deliberate* remote exit — `exit`, `exit 1`, any code the
         // remote shell chose — means the user left; close the pane like a local

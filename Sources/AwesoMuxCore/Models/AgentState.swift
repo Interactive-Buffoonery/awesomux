@@ -18,8 +18,8 @@ public enum AgentDisplayState: String, CaseIterable, Codable, Hashable, Sendable
         // A dead pane (`.done`/`.error`) shows through as such: its recovery
         // hint is the most useful thing on screen, and a lingering low-priority
         // attentionReason (bell / desktopNotification / processError / unknown)
-        // from before the exit must not mask it behind `.needsAttention`
-        // (INT-506). Exception: a still-pending high-priority prompt
+        // from before the exit must not mask it behind `.needsAttention`.
+        // Exception: a still-pending high-priority prompt
         // (permissionPrompt / userInputRequired) outranks the recovery hint —
         // an unanswered permission request stays loud even on a dead pane.
         if let attentionReason {

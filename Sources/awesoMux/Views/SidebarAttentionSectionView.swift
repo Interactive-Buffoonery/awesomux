@@ -72,7 +72,6 @@ struct SidebarAttentionSectionView: View {
                 .accessibilityValue(countPhrase)
                 .accessibilityAddTraits(.isHeader)
         } else {
-            // Mirrors SidebarPinnedSectionView.header's typography with the attention accent.
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.bubble.fill")
                     .font(.system(size: 9, weight: .bold))
@@ -124,8 +123,6 @@ struct SidebarAttentionSectionView: View {
         .accessibilityHint("")
     }
 
-    /// The row itself. Separate from the scope above so its construction does
-    /// not nest a level deeper.
     @ViewBuilder
     private func row(
         for item: LiftedSessionEntry,

@@ -290,7 +290,7 @@ public struct VisibleTextAgentStateReducer: Sendable {
         // reports the real turn-end (`.waiting`) and SessionEnd; if a hook is
         // dropped, the passive idle-shell detector is the backstop.
         //
-        // `.needsAttention` (INT-714): providers with reliable attention hooks
+        // `.needsAttention`: providers with reliable attention hooks
         // report real permission prompts through the side channel, so a scraped
         // attention cue — e.g. a subagent's `[y/n] proceed?` transcript line
         // rendered in the shared pane — is only a false positive that arms the

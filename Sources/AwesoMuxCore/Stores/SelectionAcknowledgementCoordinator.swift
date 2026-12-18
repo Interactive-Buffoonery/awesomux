@@ -1,9 +1,7 @@
 import Foundation
 
-/// The selection-dwell baseline. Post INT-504 the dwell acks the ACTIVE pane
-/// only, so it captures the active pane's identity and its unread count: if the
-/// active pane changes mid-dwell, the baseline no longer applies and the ack is
-/// skipped (R3).
+/// Dwell acknowledges only the original active pane and must leave new
+/// unread activity alone if its count has grown.
 struct SelectionAcknowledgementBaseline: Sendable {
     var activePaneID: TerminalPane.ID
     var paneUnreadCount: Int

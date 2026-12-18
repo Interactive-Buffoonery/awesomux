@@ -71,7 +71,6 @@ final class AmxStatusFileWatcher {
     /// error — the bridge degrades to the existing exit path in that case.
     func start() {
         guard source == nil else {
-            // Already started — idempotent.
             return
         }
         armSource()
@@ -161,7 +160,6 @@ final class AmxStatusFileWatcher {
             // No newline anywhere — the entire buffer is a partial line.
             // Bound memory: if it's grown past maxTailBytes, drop it.
             if buffer.count > maxTailBytes {
-                // Garbage input (no newline in 8KB+) — don't retain.
                 return (events: [], remainingTail: Data())
             }
             return (events: [], remainingTail: buffer)
@@ -280,7 +278,6 @@ final class AmxStatusFileWatcher {
         }
 
         guard readHandle.size > offset else {
-            // Nothing new to read.
             return
         }
 
@@ -295,7 +292,6 @@ final class AmxStatusFileWatcher {
             return
         }
 
-        // Advance offset by the number of bytes we just read.
         offset += UInt64(newBytes.count)
 
         let (events, newTail) = AmxStatusFileWatcher.consume(

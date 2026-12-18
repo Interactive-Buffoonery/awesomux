@@ -190,31 +190,24 @@ private struct Context {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         let lower = trimmed.lowercased()
 
-        // Check the close tag first: `</mark>` also starts with `<` and would otherwise
-        // need the negative-prefix guard the previous version relied on.
         if lower.hasPrefix("</mark>") {
-            // Close </mark>: move collected indices to pending; disarm open collection.
-            // Guard against a stray close with no matching open — it must not clobber a
-            // legitimate pending set that is still waiting for its comment marker.
+            // A stray close must not erase a pending span that is still
+            // waiting for its comment marker.
             guard isMarkOpen else { return }
             pendingMarkRunIndices = openMarkRunIndices
             openMarkRunIndices = []
             isMarkOpen = false
         } else if lower.hasPrefix("<mark>") || lower.hasPrefix("<mark ") {
-            // Open <mark>: arm collection. Discard any unresolved pending from a prior
-            // mark whose comment never arrived, so a later comment cannot retroactively
-            // cross-wire onto those abandoned runs. Nested marks are unsupported: a new
-            // open while one is already live re-arms and drops the outer runs collected
-            // so far (documented limitation, not a silent correctness claim).
+            // A new mark abandons any span still waiting for a comment so a
+            // later marker cannot attach to it. Nested marks drop the outer runs.
             isMarkOpen = true
             openMarkRunIndices = []
             pendingMarkRunIndices = []
         } else if let marker = PlanAnnotationMarker.parse(trimmed) {
             consumeMarker(marker, forcedAnchor: nil)
         } else if let (n, note) = Self.parseCommentMarker(trimmed) {
-            // Legacy marker: surfaces as an annotation with the integer as a
-            // string id. `by=user` is an assumption the legacy format cannot
-            // record; it matches how those markers were created (contract).
+            // Legacy markers have numeric IDs and no author field. Assume
+            // user authorship when importing them.
             recordAnnotation(PlanAnnotation(
                 id: String(n),
                 author: .user,
@@ -351,7 +344,7 @@ private struct Context {
             // A diff fence becomes one run per line so the view can color each
             // line by its prefix. Each line gets its own source range when the
             // fence body can be located verbatim in the source, so the scroll
-            // anchor's intra-run walk (INT-567) still lands on the line the
+            // anchor's intra-run walk still lands on the line the
             // reader was on; `enclosing` stays the whole fence so selection
             // snapping treats it as one unit either way. An indented fence
             // strips leading whitespace from its lines and cannot be located
@@ -467,7 +460,7 @@ private struct Context {
     /// Emit a GFM table as flat cell runs plus synthetic `\t` (between cells) and
     /// `\n` (end of row) separators. Cell content is emitted through `visitInline`
     /// so bold/links/inline-code inside cells work AND each cell's text carries its
-    /// own `sourceRange` — keeping cells commentable via the PR2 selection flow.
+    /// own `sourceRange` — keeping cells commentable via source selection.
     ///
     /// swift-markdown's typed accessors (`table.head`, `table.body`,
     /// `columnAlignments`) are internal to the Markdown module, so we traverse the
@@ -581,7 +574,6 @@ private struct Context {
         // CRLF file and the whole table collapses to one "line" — every column
         // silently loses its alignment.
         let lines = tableText.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        // Line 0 is the header; line 1 is the delimiter row.
         guard lines.count >= 2 else { return [] }
         // A GFM delimiter cell contains only `-`, `:`, and spaces. Splitting the raw
         // line on `|` and keeping ONLY cells that match that shape drops any block
@@ -662,7 +654,6 @@ private struct Context {
             }
 
         case is SoftBreak:
-            // Render as a space (soft line continuation).
             runs.append(RenderedRun(
                 text: " ",
                 style: .blockSeparator,
@@ -672,7 +663,6 @@ private struct Context {
             ))
 
         case is LineBreak:
-            // Render as a hard newline.
             runs.append(RenderedRun(
                 text: "\n",
                 style: .blockSeparator,

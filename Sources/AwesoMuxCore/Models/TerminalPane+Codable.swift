@@ -112,7 +112,7 @@ extension TerminalPane {
     /// hand-edited snapshot, or one written by a newer build) falls back to
     /// `.idle` rather than throwing. Without this, a single corrupt inactive
     /// pane would fail the entire workspace snapshot decode into quarantine —
-    /// `AttentionReason` already tolerates the same way (M5 / INT-504 review).
+    /// `AttentionReason` already tolerates the same way.
     private static func decodeTolerantExecutionState(
         from container: KeyedDecodingContainer<CodingKeys>
     ) -> AgentExecutionState? {

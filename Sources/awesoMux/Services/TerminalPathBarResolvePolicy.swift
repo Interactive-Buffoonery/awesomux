@@ -1,26 +1,13 @@
 import AwesoMuxCore
 import Foundation
 
-/// Pure decision helper: should a Path Bar resolve re-fire walk the repo NOW, or
-/// be debounced because only the terminal title churned?
+/// Debounces title-only changes because `TerminalPathBarModel.make()` performs
+/// an uncached filesystem walk and git HEAD read. Agent title spinners can
+/// otherwise trigger many walks per second.
 ///
-/// `TerminalPathBarView`'s `.task(id: resolveKey)` re-fires whenever any key field
-/// changes — including `paneTitle`, which agent TUIs (Claude Code, Codex) rewrite
-/// many times per second over OSC while "thinking" (spinner / token count).
-/// `TerminalPathBarModel.make()` is an UNCACHED filesystem walk + git HEAD read, so
-/// reacting to every title tick burned CPU and stuttered scroll (INT-523). The chip
-/// resolvers are already TTL-cached; `make()` is the cost.
-///
-/// We can't simply drop `paneTitle` from the key: title reactivity is load-bearing
-/// for one case — an in-place `git checkout` leaves cwd unchanged and only rewrites
-/// the prompt-embedded title, and that title change is how the branch chip learns to
-/// refresh. So we keep title in the key but DEBOUNCE it. This classifier compares the
-/// inputs that actually change `make()`'s OUTPUT (cwd / pane / remote / focus); when
-/// those are unchanged the re-fire is title-only churn → debounce, otherwise resolve
-/// immediately. The view enacts the wait via `.task(id:)`'s cancel-on-key-change, so
-/// a fast spinner keeps cancelling the pending walk until the title settles.
-///
-/// Side-effect free; tests live in `TerminalPathBarResolvePolicyTests`.
+/// Title changes still need a delayed resolve: an in-place `git checkout` can
+/// leave cwd unchanged and update only the prompt-embedded title. Substantive
+/// cwd, pane, remote, or focus changes resolve immediately.
 enum TerminalPathBarResolvePolicy {
     /// The inputs that drive the expensive `make()` output. Deliberately excludes
     /// `paneTitle` / `fallbackProject` (display-only churn) so a title-only change

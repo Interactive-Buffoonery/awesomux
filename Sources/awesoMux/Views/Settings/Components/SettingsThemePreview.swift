@@ -38,9 +38,8 @@ struct SettingsThemePreview: View {
                 sidebarWidth: 16
             )
         case .grid:
-            // Sized to the handoff's 90pt card so three fit the
-            // label-left grid row at the 880pt settings width
-            // (settings.jsx:165). Otherwise visually matches .compact.
+            // The 90pt card lets three fit the label-left grid row at the 880pt settings
+            // width. Otherwise visually matches .compact.
             Metrics(
                 cardWidth: 90,
                 previewHeight: 44,
@@ -121,7 +120,6 @@ struct SettingsThemePreview: View {
     private func preview(for theme: AppearanceConfig.Theme) -> some View {
         let palette = ThemePreviewPalette.palette(for: theme)
         HStack(spacing: 0) {
-            // Sidebar swatch
             Rectangle()
                 .fill(palette.sidebar)
                 .frame(width: metrics.sidebarWidth)
@@ -136,7 +134,6 @@ struct SettingsThemePreview: View {
                     .padding(variant != .full ? 4 : 6)
                 }
 
-            // Content swatch
             Rectangle()
                 .fill(palette.surface)
                 .overlay(alignment: .topLeading) {

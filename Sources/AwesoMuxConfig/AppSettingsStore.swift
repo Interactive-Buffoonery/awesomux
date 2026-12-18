@@ -165,12 +165,8 @@ public final class AppSettingsStore {
             return candidate
         }
 
-        // Bump the schema marker to the current supported version on
-        // every save. A v1 TOML loaded then re-written used to keep
-        // declaring schema=1 even though we'd just added v2-only keys
-        // — future migrations would misread that as "still on v1, run
-        // migration steps again." Whatever this binary writes IS the
-        // current schema version, by definition.
+        // Saving writes current keys. Keeping an older schema marker would
+        // make future loads repeat migrations.
         var withCurrentSchema = candidate
         withCurrentSchema.advanced.configSchemaVersion = AdvancedConfig.supportedConfigSchemaVersion
 
@@ -254,11 +250,8 @@ public final class AppSettingsStore {
     func handleWatchedConfigDirectoryChange() {
         isExternalReloadPending = false
 
-        // Echo-loop suppression now lives in `apply` via per-section
-        // Equatable short-circuits. The previous file-attribute signature
-        // gate had a same-second-collision race window and was vulnerable
-        // to in-place writes with matching size. Reloading and comparing
-        // each section is cheap and removes the whole class.
+        // Compare sections in `apply` to suppress watcher echoes. Size and
+        // timestamp alone can miss an in-place edit within the same second.
         reloadFromDisk(trigger: .watcher)
     }
 
@@ -276,9 +269,6 @@ public final class AppSettingsStore {
         latestError = result.error.map(AppSettingsStoreError.load)
     }
 
-    /// Distributes a whole `AwesoMuxConfig` to the section stores,
-    /// skipping equal-valued assignments so SwiftUI only invalidates the
-    /// sections that actually changed.
     func apply(_ newConfig: AwesoMuxConfig) {
         if general.value != newConfig.general { general.value = newConfig.general }
         if appearance.value != newConfig.appearance { appearance.value = newConfig.appearance }

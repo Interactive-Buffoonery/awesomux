@@ -1,7 +1,7 @@
 import AwesoMuxBridgeProtocol
 import Foundation
 
-/// Pure decision logic for launch-time orphan daemon GC (INT-570 / ADR-0011).
+/// Pure decision logic for launch-time orphan daemon GC (ADR-0011).
 /// Lives in Core so the whole correctness matrix is unit-testable; `AmxBackend`
 /// supplies the `amx`/`ps` text this consumes.
 public enum DaemonGCPlan {
@@ -151,7 +151,7 @@ public enum DaemonGCPlan {
     /// a builtin / function / `read` loop with no child process reads as idle.
     /// Acceptable for v1 because reaping also requires `clients == 0` (detached)
     /// and the bridge ships off; upgrade path is an `amx`-sourced prompt/idle
-    /// signal (shared with the INT-217 QuitRiskPolicy work).
+    /// signal.
     public static func isIdle(daemonPID: Int32, in snapshot: [ProcEntry]) -> Bool {
         let children = snapshot.filter { $0.ppid == daemonPID }
         for child in children {
@@ -278,9 +278,7 @@ public enum DaemonGCPlan {
     ///   app instance's).
     /// - its name cannot be positively attributed to a minted session.
     ///
-    /// Sessions whose only clients are leaked orphan attach processes
-    /// (Interactive-Buffoonery/awesomux#183) are spared too — the safe
-    /// direction; their files become collectable once #183 reaps orphans.
+    /// Orphan attach clients also protect a session's files until reaped.
     public static func staleStatusFiles(
         candidates: [FileCandidate],
         attached: Set<TerminalSessionID>,
@@ -321,7 +319,7 @@ public enum DaemonGCPlan {
 
     /// Launch-GC sweep for leaked per-session log files: zmx opens the log at
     /// daemon spawn and only a dead session's file lingers, so orphans pile up
-    /// forever (37 observed, Interactive-Buffoonery/awesomux#184).
+    /// forever.
     ///
     /// Unlike status files (one per attach, so `attached` is the discriminator),
     /// there is exactly one live log — plus at most one rotated `.old` — per
@@ -371,8 +369,7 @@ public enum DaemonGCPlan {
         }
     }
 
-    /// Instrumentation for the restore-attach race
-    /// (Interactive-Buffoonery/awesomux#184): the status files that would be
+    /// Instrumentation for the restore-attach race: the status files that would be
     /// deleted RIGHT NOW if their session were not attached — attributable,
     /// past the grace window, and spared solely by the `attached` gate — plus
     /// how many distinct sessions they span. This is the direct measure of what
@@ -428,7 +425,7 @@ public enum DaemonGCPlan {
         }
     }
 
-    // MARK: - Orphan attach client GC (Interactive-Buffoonery/awesomux#183)
+    // MARK: - Orphan attach client GC
 
     /// A listed session's OWN daemon pid, or nil when it cannot be established.
     ///
@@ -520,7 +517,7 @@ public enum DaemonGCPlan {
     /// truncated, while the same field last showed the full
     /// `/usr/libexec/logd`). `etime` stays a safe fixed-width middle field.
     ///
-    /// ponytail: whitespace-splitting `args` cannot unambiguously separate
+    /// Whitespace-splitting `args` cannot unambiguously separate
     /// argv0 from the subcommand if the exec'd path itself contains a space
     /// (an install location like `/Applications/awesoMux Dev.app/...`) —
     /// `argv0` would truncate at the first space and fail the basename
@@ -625,7 +622,7 @@ public enum DaemonGCPlan {
     /// an orphaned hand-run `amx attach dev` would be signaled by this pass
     /// even though the daemon side of GC always spares it.
     ///
-    /// `localSessionSockets` is the profile fence (INT-914): the session names
+    /// `localSessionSockets` is the profile fence: the session names
     /// whose live socket sits in THIS launch's socket directory. Every fence
     /// above is process-local — a sister profile's daemon matches them all
     /// once its app relaunched and re-attached (it keeps the client's

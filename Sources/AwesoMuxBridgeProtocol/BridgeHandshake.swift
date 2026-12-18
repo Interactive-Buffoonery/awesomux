@@ -1,13 +1,9 @@
 import Foundation
 
-/// The three `awesomux-bridge-v1` handshake frames — `hello`/`hello-ack`/
-/// `hello-nack`. Per the spec's Handshake section, this is a **separate,
-/// minimal schema exempt from `BridgeEnvelope`'s required-field set**:
-/// there is no `v` field (the handshake predates version negotiation — a
-/// `hello-nack` is how an unsupported `proto` is rejected in the first
-/// place), and `hello-nack` in particular carries neither `token` nor
-/// `session`, since it exists precisely for the case where those never got
-/// validated.
+/// Handshakes use a separate schema because they negotiate the protocol
+/// before any versioned envelope can be sent. There is no `v` field, and
+/// `hello-nack` needs neither token nor session: the app rejects unsupported
+/// protocols before validating either.
 public enum BridgeHandshake: Sendable, Equatable {
     /// Helper → app, must be the first frame on any connection.
     case hello(proto: String, token: String, session: String, ts: Double, helper: String)

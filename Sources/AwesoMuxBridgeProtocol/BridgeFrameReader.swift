@@ -1,20 +1,8 @@
 import Foundation
 
-/// Turns raw bytes read off a `awesomux-bridge-v1` connection into decoded
-/// frames plus a connection-lifecycle action.
-///
-/// Pure state machine: no I/O, no wall-clock reads. `now` is injected so the
-/// partial-line deadline is testable without a real clock, mirroring
-/// `AmxStatusFileWatcher.consume`'s split between a stateless pure core and
-/// the stateful watcher that feeds it real bytes/time.
-///
-/// The parse contract requires partial-line hold, the exact 65,536-byte line
-/// cap, and a 10 s partial-frame deadline. Forwards and sockets are
-/// connection-scoped resources —
-/// this type is the connection's byte-level half; everything about *when* a
-/// connection may accept non-hello frames, token/proto/session validation for
-/// `hello` itself, and hello-nack-vs-plain-close semantics is the connection
-/// actor's job (C2), not this reader's).
+/// Decodes bridge frames without I/O and enforces the 65,536-byte line cap.
+/// The caller supplies time for the 10-second partial-line deadline and
+/// handles handshake validation and admission of subsequent frames.
 public enum BridgeFrameReader {
 
     /// Held partial-line bytes plus the moment they started waiting for a
@@ -35,13 +23,8 @@ public enum BridgeFrameReader {
         }
     }
 
-    /// One decoded line. Handshake frames (`hello`/`hello-ack`/`hello-nack`)
-    /// and regular envelope frames ride the same JSONL wire but validate
-    /// against different schemas — `BridgeHandshake` has no `v` field and no
-    /// token comparison of its own (see its doc comment). This reader decodes
-    /// both; it has no notion of "have we handshaked yet", so a caller that
-    /// wants to enforce "nothing but hello until a valid hello" (the spec's
-    /// Handshake section) applies that gating on top of the decoded stream.
+    /// Handshakes and envelopes share a JSONL stream but use different
+    /// schemas. Only the caller knows whether a handshake has succeeded.
     public enum Frame: Sendable, Equatable {
         case handshake(BridgeHandshake)
         case envelope(BridgeEnvelope)
@@ -54,22 +37,15 @@ public enum BridgeFrameReader {
     }
 
     public enum CloseReason: Sendable, Equatable {
-        /// The accumulation buffer holds > 65,535 bytes with no newline —
-        /// an endpoint streaming an unterminated frame is broken or hostile,
-        /// and holding its buffer indefinitely is a resource hostage.
-        ///
-        /// A *complete* (newline-terminated) line over the cap is a drop,
-        /// not a close: the spec scopes the close to the no-newline
-        /// accumulation case, and once the newline arrived there is no
-        /// hostage — just an oversized frame, dropped like any other
-        /// malformed line.
+        /// Close on an unterminated line that can no longer fit its newline
+        /// within the cap. An oversized complete line can simply be dropped
+        /// because it no longer ties up the accumulation buffer.
         case unterminatedLineTooLarge
         /// A partial line has been waiting longer than the 10 s deadline.
         case partialLineDeadline
     }
 
-    /// Exact line cap from the spec: a complete line, including its
-    /// terminating newline, must be ≤ this many bytes.
+    /// Includes the terminating newline.
     static let maximumLineByteCount = 65_536
 
     /// Partial-line age limit before the connection is treated as hostile/broken.
@@ -85,13 +61,11 @@ public enum BridgeFrameReader {
     ///     backwards, so the caller should derive `now` from a monotonic
     ///     source (or accept that an NTP step can stretch the 10 s bound).
     ///   - expectedToken: Per-attach forgery token; envelope frames with a
-    ///     different token are dropped (constant-time compare, per the
-    ///     spec's Security analysis).
+    ///     different token are dropped after a constant-time comparison.
     ///   - expectedSession: The `AWESOMUX_BRIDGE_SESSION` correlation id this
     ///     connection is bound to; envelope frames naming another session
-    ///     are dropped. (Handshake frames are not filtered here — `hello`
-    ///     token/session validation closes the connection instead of
-    ///     dropping, which is the connection actor's call.)
+    ///     are dropped. The app validates `hello` separately because a
+    ///     mismatch there requires closing the connection.
     public static func consume(
         _ data: Data,
         pendingTail: PendingTail,
@@ -161,17 +135,14 @@ public enum BridgeFrameReader {
         }
     }
 
-    /// Drops (never closes) a line that's oversized, empty, unparseable,
-    /// names an unknown type/`v`, or — for envelope frames only — carries
-    /// the wrong token or session. Per the spec's parse contract this is a
-    /// silent drop; the connection stays open.
+    /// Drop malformed or oversized complete lines and mismatched envelopes
+    /// without closing the connection. Handshakes have separate validation.
     private static func decodeLine(
         _ lineWithoutNewline: Data.SubSequence,
         expectedToken: String,
         expectedSession: String
     ) -> Frame? {
-        // +1 restores the newline byte `split` consumed, matching the spec's
-        // "including its terminating newline" line-cap wording.
+        // The line cap includes the newline consumed by `split`.
         guard !lineWithoutNewline.isEmpty, lineWithoutNewline.count + 1 <= maximumLineByteCount else {
             return nil
         }

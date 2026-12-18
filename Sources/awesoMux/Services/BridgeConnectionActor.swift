@@ -29,7 +29,7 @@ actor BridgeConnectionActor {
 
     /// Test-only generation minter. Production generations are stamped solely by
     /// this actor's promotion counter (`promoteToActive`/`acceptReadyConnections`),
-    /// and the `rawValue` stays `fileprivate` so a peer can never forge one. E1's
+    /// and the `rawValue` stays `fileprivate` so a peer can never forge one. The
     /// `BridgePermissionCoordinator` tests, however, must feed distinct
     /// generations — decision routing, session-grant keying, and generation-bump
     /// eviction all hinge on generation identity — without standing up a live
@@ -91,13 +91,9 @@ actor BridgeConnectionActor {
         socketName: String = "bridge.sock"
     ) throws {
         let directory = try BridgeListenerDirectory.create(socketName: socketName)
-        // Bounded (adversarial-review finding, convergent across two lanes):
-        // the default `.unbounded` policy decoupled producer speed from the
-        // MainActor consumer, so a flooding authenticated helper could grow
-        // app memory with valid frames no line-level cap ever sees.
-        // `.bufferingOldest` preserves already-queued frames in order; the
-        // `deliver` seam treats a `.dropped` yield as the flood signal and
-        // closes the connection.
+        // Bound valid-frame delivery too: line caps cannot stop an authenticated
+        // helper from flooding the MainActor consumer. Preserve queued order;
+        // `deliver` closes the connection when yielding drops a frame.
         let stream = AsyncStream.makeStream(
             of: FrameDelivery.self,
             bufferingPolicy: .bufferingOldest(BridgeTunables.frameQueueCap)
@@ -422,7 +418,7 @@ actor BridgeConnectionActor {
     }
 
     /// Yields one validated frame to the delivery stream, treating a bounded-
-    /// buffer drop as the flood signal (adversarial-review finding): a helper
+    /// buffer drop as the flood signal: a helper
     /// that outruns `BridgeTunables.frameQueueCap` queued frames is broken or
     /// hostile, and the connection is closed — the same posture as the
     /// reader's unterminated-line close. Returns false when the connection
@@ -602,11 +598,8 @@ actor BridgeConnectionActor {
         switch (lane, message) {
         case (.legacy, .agentStatus), (.legacy, .paneRename), (.legacy, .handoffNotify),
             (.legacy, .permissionRequest), (.legacy, .permissionResolved):
-            // `permission-resolved` is helper→app (spec §"permission-resolved
-            // (helper → app)" and the failure-modes table): the helper's own
-            // terminal-state notice the app consumes to tear a prompt down when
-            // it can no longer deliver a decision. Admitting it inbound is what
-            // makes E1's `BridgePermissionCoordinator.handleHelperResolved` live.
+            // The helper sends `permission-resolved` when it can no longer
+            // deliver a decision. The app must then retract the prompt.
             true
         case (.browser, .browserOpenRequest):
             true

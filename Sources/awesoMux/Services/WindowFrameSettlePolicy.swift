@@ -22,31 +22,15 @@ struct WindowFrameSettleState: Equatable {
     init() {}
 }
 
-/// Decides WHEN a cold-launch libghostty surface may be created, gated on the
-/// *window frame* having stopped moving.
+/// Waits for the cold-launch window frame to settle before creating a surface.
+/// Spawning a shell mid-layout gives one-shot TIOCGWINSZ users such as fastfetch
+/// a narrow column count that remains baked into scrollback (INT-548). A pane
+/// width can appear stable while the surrounding window is still moving.
+/// Watching the frame leaves multi-display restoration to SwiftUI and AppKit.
 ///
-/// At cold launch SwiftUI/AppKit can still step the window through intermediate
-/// frames while scene placement, screen constraints, and split layout settle.
-/// The shell — and any one-shot, `TIOCGWINSZ`-sensitive `.zshrc` tool like
-/// fastfetch — spawns when the surface is created, so spawning mid-ramp bakes a
-/// too-narrow column count into scrollback that never reflows (INT-548). The
-/// earlier pane-width settle (`ColdStartSurfaceCreationPolicy`) couldn't bridge
-/// this: a transitional width can sit above the floor and hold longer than its
-/// short stability window, reading as "settled" while the window is still moving.
-///
-/// This waits for the *window frame itself* to go quiet. The frame counts as
-/// settled once it has held unchanged for `settleInterval`; every frame change
-/// restarts the clock, so the spawn lands after the window reaches its final
-/// frame. A `safetyCapInterval` ceiling guarantees a
-/// window whose frame never quiesces (a tiling WM continuously nudging it) still
-/// spawns rather than stranding the pane without a shell.
-///
-/// Frame-owner-agnostic by design: it doesn't care whether SwiftUI, AppKit, or
-/// anything else moved the window — only that the motion stopped. That keeps the
-/// fix working regardless of who restores the frame, and avoids awesoMux having
-/// to own (and regress) multi-display frame restoration.
-///
-/// Not gated on Reduce Motion: this is layout-settle timing, not animation.
+/// Every frame change restarts `settleInterval`; `safetyCapInterval` still
+/// permits spawn when a tiling window manager never lets the frame quiesce.
+/// This tracks layout rather than animation, so Reduce Motion does not bypass it.
 enum WindowFrameSettlePolicy {
     /// How long the window frame must hold unchanged to count as settled. Long
     /// enough to bridge observed early launch frame changes, with margin; short

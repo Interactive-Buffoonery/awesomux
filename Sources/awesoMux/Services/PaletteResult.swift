@@ -66,9 +66,6 @@ enum PaletteSearch {
     static let defaultSessionLimit = 50
 
     static func mode(for raw: String) -> (mode: PaletteQueryMode, query: String) {
-        // INT-252 claims `>` as an actions-only filter. INT-101 may extend
-        // this single parser with quick-run disambiguation later; until that
-        // ships, every leading `>` stays inside the command namespace.
         if raw.hasPrefix(">") {
             return (.actionsOnly, String(raw.dropFirst()).trimmingCharacters(in: .whitespaces))
         }

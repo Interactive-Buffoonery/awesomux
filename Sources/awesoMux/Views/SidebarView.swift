@@ -142,12 +142,8 @@ struct SidebarView: View {
             sessionStore.groups.flatMap(\.sessions).filter { session in
                 session.panes.contains { $0.canMarkSeen || unansweredPaneIDs.contains($0.id) }
             }.map(\.id))
-        // Trim once at the body and thread the normalized query through every
-        // dependent computation. Two readers of `searchText` previously
-        // disagreed on whether whitespace-only input meant "filtering": the
-        // trim happened in `computedSnapshot` but not here, so a single space
-        // would force-expand collapsed groups while the snapshot rendered as
-        // unfiltered.
+        // Share the trimmed query so whitespace alone cannot expand
+        // collapsed groups while the snapshot still shows unfiltered rows.
         let normalizedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let isFiltering = !normalizedQuery.isEmpty
         let snapshot = computedSnapshot(
@@ -159,7 +155,7 @@ struct SidebarView: View {
         // Disambiguate across lifted AND in-group tiles, keyed by each lifted
         // tile's ORIGIN group identity — feeding lifted entries under a
         // synthetic group would change the "N of M" qualifiers a lifted tile
-        // shares with its still-in-group twin (INT-737 review).
+        // shares with its still-in-group twin.
         let liftedEntries = snapshot.attention + snapshot.pinned
         let disambiguationInput: [SidebarGroupEntry] =
             liftedEntries.isEmpty
@@ -510,15 +506,6 @@ struct SidebarView: View {
                                         )
                                 }
                             )
-                            // Group reorder drops are owned solely by the
-                            // stack-level SidebarGroupReorderDropDelegate
-                            // below. It is framed to the full viewport, so it
-                            // already covers every group row during a group
-                            // drag (the per-row workspace drop targets are
-                            // disabled while dragging a group). A second
-                            // per-section delegate here would be a redundant,
-                            // separately-computed move owner — exactly the
-                            // double-apply risk the review flagged.
                         }
                         }
 
@@ -592,6 +579,8 @@ struct SidebarView: View {
                         }
                     }
                     .sidebarDrop(
+                        // The stack owns group reordering across the viewport.
+                        // A second delegate on each section could apply the move twice.
                         enabled: activeDragKind == .group && !isFiltering,
                         delegate: SidebarGroupReorderDropDelegate(
                             groupIDs: visibleGroupIDs,
@@ -1058,9 +1047,6 @@ struct SidebarView: View {
             } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 13, weight: .semibold))
-                    // Matches the 40pt collapsed workspace tile
-                    // (SidebarSessionTile.swift) so the rail reads as one
-                    // consistent column width, not a narrower control.
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
@@ -1077,13 +1063,7 @@ struct SidebarView: View {
 
             NewWorkspaceMenuButton(
                 size: 40,
-                // Matches the search chip above and the workspace tiles below
-                // (both AwRadius.panel) so the collapsed rail's three chip
-                // types share one corner radius.
                 cornerRadius: AwRadius.panel,
-                // Matches the search button's resting box above it, rather
-                // than blending into the sidebar — the two rail controls
-                // should read as the same style.
                 restFill: Color.aw.surface.elevated.opacity(0.6),
                 otherGroups: sessionStore.groups.map { ($0.id, $0.name) },
                 onNewWorkspace: addWorkspaceInCurrentContext,
@@ -1158,9 +1138,6 @@ struct SidebarView: View {
 
             if isWorkspacesMode {
                 NewWorkspaceSplitButton(
-                    // Matches the search field's own fill (line 738) — a
-                    // bordered pill, not blended into the sidebar — so the two
-                    // chips on this row read as one family.
                     restFill: Color.aw.surface.elevated,
                     otherGroups: sessionStore.groups.map { ($0.id, $0.name) },
                     onNewWorkspace: addWorkspaceInCurrentContext,
@@ -1407,7 +1384,7 @@ struct SidebarView: View {
     }
 
     /// Kept as one recognizable projection call so search-haystack additions
-    /// remain localized (including the agent-state token work in PR #116).
+    /// remain localized (including agent-state tokens).
     ///
     /// `titles` is the body-level coarse-channel map: search must match the
     /// name the ROW shows, or a fuzzy match highlights — and a VoiceOver user
@@ -2444,7 +2421,7 @@ private final class SidebarDragClearScheduler {
     /// by construction — the action mutates SwiftUI `@State`, so proving it
     /// runs on the main actor (rather than relying on `DispatchQueue.main`
     /// being the same actor by convention) matters under Swift 6 strict
-    /// concurrency. `Task.isCancelled` replaces the hand-rolled UUID nonce.
+    /// concurrency.
     func schedule(after delay: TimeInterval, action: @MainActor @escaping () -> Void) {
         pendingTask?.cancel()
         pendingTask = Task { @MainActor in

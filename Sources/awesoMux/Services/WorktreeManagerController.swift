@@ -48,8 +48,7 @@ final class WorktreeManagerController {
         // A menu/palette re-invoke while already showing this SAME model is
         // just "bring back to front" — not a fresh presentation — so it
         // must not clobber a manually-repositioned panel out from under the
-        // user (INT-857 review: toggle→show fixed dismiss-on-reinvoke but
-        // regressed this).
+        // user.
         let isReshowingSameModel = isVisible && activeModel === model
         activeModel = model
         refreshTask?.cancel()

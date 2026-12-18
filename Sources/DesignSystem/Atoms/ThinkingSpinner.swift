@@ -44,7 +44,6 @@ struct ThinkingSpinner: NSViewRepresentable {
 }
 
 final class SpinnerView: NSView {
-    // Replaces the deleted 0.9s linear thinking-spin animation token.
     private static let revolutionDuration: CFTimeInterval = 0.9
     private static let animationKey = "spin"
 

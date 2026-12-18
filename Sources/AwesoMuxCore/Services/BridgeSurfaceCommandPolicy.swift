@@ -25,8 +25,7 @@ public enum BridgeSurfaceCommand: Equatable {
 /// There is deliberately NO "preflight"/"error" outcome and `established`
 /// metadata is intentionally not an input: a dead daemon is recovered by
 /// `amx attach` itself (zmx `ensureSession`), so an established pane takes the
-/// same attach path as a fresh one. The prior preflight that error-latched a
-/// missing established session before attaching was the INT-571 bug.
+/// same attach path as a fresh one.
 public enum BridgeSurfaceCommandPolicy {
     public static func command(
         bridgeEnabled: Bool,

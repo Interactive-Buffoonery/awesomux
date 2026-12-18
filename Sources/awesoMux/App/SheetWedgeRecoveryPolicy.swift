@@ -1,7 +1,7 @@
 import AwesoMuxCore
 import Foundation
 
-/// Decision logic for healing wedged sheet-request state (issue #202).
+/// Decision logic for healing wedged sheet-request state.
 ///
 /// `isAnySheetPresented` derives from request *intent* (the request sheet
 /// vars plus the scrollback-dump flag), not presentation *truth*. A request
@@ -16,13 +16,9 @@ import Foundation
 /// scrollback dumps can be hosted in floating/companion panels, so any
 /// window's sheet vetoes theirs. A run-modal window vetoes everything.
 ///
-/// SAFETY INVARIANT: consent, trust, or destructive-confirmation sheets must
-/// never be modeled as healable request vars — every key here must be safe to
-/// silently discard. (Verified at introduction: none is a trust
-/// gate; SSH host-key trust lives in the spawned ssh child.)
-///
-/// Extracted as pure functions (precedent: `WorkspaceCommandShortcutPolicy`)
-/// so heal/no-heal decisions are unit-testable without AppKit.
+/// Recovery silently discards requests. Never include a consent, trust or
+/// destructive confirmation sheet. The SSH connection request is safe to
+/// discard because the spawned ssh child handles host-key trust.
 enum SheetWedgeRecoveryPolicy {
     /// Stable name for the scrollback-dump operand, keyed by pane rather than
     /// being one of the request vars.
@@ -103,7 +99,7 @@ enum SheetWedgeRecoveryPolicy {
     /// certainty of a live keypress) and its operand class has no vetoing
     /// presentation at recheck time.
     ///
-    /// ponytail: a same-kind request replaced within the beat is healed with
+    /// A same-kind request replaced within the beat is healed with
     /// its predecessor — the replacement also failed to present within the
     /// grace window, and cancelling a delayed presentation is the accepted
     /// cost of never leaving the app permanently wedged.

@@ -3,7 +3,7 @@ import DesignSystem
 import SwiftUI
 
 /// Typed absolute/`~/` path sheet for opening a remote Markdown snapshot.
-/// V0 has no directory browse — users paste or type a path ending in
+/// There is no directory browser — users paste or type a path ending in
 /// `.md` / `.markdown`.
 struct RemoteMarkdownPathOpenSheet: View {
     let target: RemoteTarget

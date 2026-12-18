@@ -1,10 +1,6 @@
 import AwesoMuxBridgeProtocol
 import Foundation
 
-/// Entry-point logic for `awesoMuxBridgeHelper`, kept out of main.swift so
-/// argv parsing is unit-testable — mirrors `AgentHookCommand` in
-/// `AwesoMuxAgentHookSupport`.
-///
 public enum BridgeHelperCommand {
     /// Protocols this helper build understands. `--version` prints each on
     /// its own line. A list, not a single string, so a
@@ -16,10 +12,9 @@ public enum BridgeHelperCommand {
     private static let supportedBridgeProtocols = ["awesomux-bridge-v1"]
     private static let browserProtocol = "awesomux-browser-v1"
 
-    /// `--self-check` exit codes, consumed by the doctor's state-file-custody
-    /// and round-trip signals (INT-698 F1). Ordered by the stage that failed so
-    /// one probe reports both signals: `unavailable` fails custody; the later
-    /// codes mean custody passed but the round-trip did not.
+    /// `--self-check` exit codes, ordered by the stage that failed:
+    /// `unavailable` fails custody; the later codes mean custody passed
+    /// but the round-trip did not.
     public enum SelfCheckExit {
         public static let unavailable: Int32 = 1
         public static let incompatibleProtocol: Int32 = 2
@@ -47,11 +42,8 @@ public enum BridgeHelperCommand {
         }
 
         if arguments == ["--self-check"] {
-            // Distinct exit codes so a doctor consuming this over an
-            // stderr-discarding exec channel can still tell the state-file
-            // custody signal apart from the round-trip signal (INT-698 F1). The
-            // terse stderr line stays for a human running the helper by hand,
-            // but is never the machine-readable contract.
+            // Exit codes distinguish custody from round-trip failure even
+            // when the exec channel discards stderr.
             guard let context = loadContext(environment: environment, readState: readState) else {
                 errorOutput("awesoMuxBridgeHelper: bridge unavailable")
                 return SelfCheckExit.unavailable
@@ -180,9 +172,6 @@ public enum BridgeHelperCommand {
             return 0
         }
 
-        // No args (or any other unrecognized flag) is a silent no-op
-        // exit — this is a per-invocation helper stub; the connection runtime
-        // (INT-698 task B2) is what gives a bare invocation real work.
         return 0
     }
 

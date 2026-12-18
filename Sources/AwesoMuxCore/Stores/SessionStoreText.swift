@@ -31,7 +31,7 @@ enum SessionStoreText: Sendable {
     static func groupLookupKey(_ rawName: String) -> String {
         // Mixed-script confusable names divert to the canonical default the
         // same way invisible names do: routing must never mint a group whose
-        // name the create/rename sheets would refuse (INT-485).
+        // name the create/rename sheets would refuse.
         guard !UnicodeHygiene.hasSuspiciousScriptMixing(rawName) else {
             return canonicalDefaultGroupName
         }
@@ -69,7 +69,7 @@ enum SessionStoreText: Sendable {
     /// substitute a synthetic `"<agent> <index>"` fallback. A caller restoring a
     /// pane's `isTitleUserEdited` freeze must clear it in this case: the pane
     /// would otherwise come back frozen on a synthetic name the user never chose,
-    /// with the live OSC title locked out (INT-283 / QA H1).
+    /// with the live OSC title locked out.
     static func titleSanitizesToFallback(_ rawTitle: String) -> Bool {
         sanitizedTitle(rawTitle).isEmpty
     }

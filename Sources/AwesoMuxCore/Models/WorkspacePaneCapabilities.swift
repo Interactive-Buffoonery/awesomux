@@ -24,7 +24,7 @@ public struct WorkspacePaneCapabilities: Hashable, Sendable {
     /// A "duplicate pane" action can clone this leaf. Terminals duplicate;
     /// document groups are session-transient auxiliary views and do not.
     public let duplicable: Bool
-    /// A reusable layout preset (INT-757) may include this leaf. Only a local
+    /// A reusable layout preset may include this leaf. Only a local
     /// terminal qualifies: remote terminals carry host identity and document
     /// groups carry live file identity, neither of which a preset may encode.
     public let presetEligible: Bool

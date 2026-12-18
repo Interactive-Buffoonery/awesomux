@@ -1,7 +1,7 @@
 import Foundation
 
 /// The persisted, versioned wire format for a named layout preset file
-/// (`.awesomux/layouts/<name>.json`, INT-757). Wraps a `WorkspaceLayoutIntent`
+/// (`.awesomux/layouts/<name>.json`). Wraps a `WorkspaceLayoutIntent`
 /// with an explicit schema version so a file written by a newer build fails
 /// loudly here instead of half-decoding.
 ///

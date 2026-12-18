@@ -117,9 +117,7 @@ public enum AwStateGlyph: Equatable, Sendable {
             // vertical bars stay distinct from `.play`'s horizontal triangle,
             // which matters because `waiting`/`running` sit on the
             // tritanopia-adjacent blue/sapphire pair — the shape, not the
-            // hue, carries the distinction. (Replaced the old block-cursor
-            // bar, which read as a blinking cursor/eye — INT-599.) See
-            // AwColor.status.waiting.
+            // hue, carries the distinction. See AwColor.status.waiting.
             return nil
         }
     }
@@ -130,10 +128,8 @@ public enum AwStateGlyph: Equatable, Sendable {
     public var badgeForeground: Color {
         switch self {
         case .attention, .error, .checkmark, .outputDot, .pause, .play:
-            // Every solid-fill state's glyph needs the same 3:1 non-text
-            // floor `onLoud` already held for needs/error — `.play`
-            // (running) moved here from `onQuiet` in INT-361 (was 1.31:1 in
-            // mocha, functionally invisible).
+            // Solid glyphs need 3:1 contrast. `onQuiet` gives the play
+            // triangle only 1.31:1 in Mocha (INT-361).
             Color.aw.status.onLoud
         case .spinner:
             Color.aw.status.thinking

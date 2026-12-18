@@ -137,7 +137,7 @@ extension AmxStatusEvent {
                 // to 0 — 0 is the clean-exit sentinel, and the end policy treats an
                 // unknown remote exit code as abnormal (.error). Collapsing absent
                 // to 0 would make a code-less remote session-end read as a clean
-                // exit and silently close the workgroup (INT-769 safe-default).
+                // exit and silently close the workgroup.
                 kind = .sessionEnd(
                     reason: SessionEndReason(wireString: reason ?? ""),
                     code: code

@@ -4,17 +4,8 @@ import os
 
 // MARK: - AgentPluginRunner
 
-/// Orchestrates install/status/enable/disable/uninstall for the CLI-driven agent
-/// providers (Claude Code, Codex), composing the INT-519 primitives —
-/// `CommandRunner`, the Codex app-server client, and `AgentPluginTemplateRenderer`
-/// — into the operations the settings cards drive. See ADR-0012.
-///
-/// The consent boundary (decision 1) lives here: `status(provider:setup:)` runs
-/// only read-only probes (`claude plugin list --json`, Codex `hooks/list`,
-/// `codex doctor`) and compares bundled hooks in memory. Mutations
-/// (`marketplace add`, `install`, `enable`/`disable`, `uninstall`,
-/// `config/batchWrite`) happen only through the explicit action ops. Nothing in a
-/// status read writes provider state.
+/// Status probes may read provider state and compare bundled hooks in
+/// memory. Only explicit user actions may change provider state (ADR-0012).
 protocol AgentPluginRunner: Sendable {
     func status(
         provider: AgentPluginProvider,

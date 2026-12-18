@@ -7,8 +7,7 @@ extension View {
     ///
     /// `.focusable()` is the load-bearing call. `.focused(_:)` only *binds* a
     /// focus state — it does not put a plain `Button` into the focus chain — so
-    /// every one of these controls declared a ring that could never render
-    /// (#372). Same distinction `SidebarSessionTile` documents.
+    /// the ring needs both calls. Same distinction `SidebarSessionTile` documents.
     ///
     /// The ring appears only while macOS "Keyboard navigation" is on. That is
     /// the system's focus model, not a bug: do not "fix" its absence by

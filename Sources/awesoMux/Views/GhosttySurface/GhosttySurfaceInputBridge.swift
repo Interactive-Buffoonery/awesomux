@@ -17,7 +17,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             // Route focus activation through `setActivePane`, which re-arms the
             // selection dwell for the now-active pane. Acknowledging directly
             // here bypassed the dwell's 500ms read guard and unread-growth check,
-            // instantly clearing a notification the user hadn't read yet (S3).
+            // instantly clearing a notification the user hadn't read yet.
             //
             // Must run even while the native surface is still spawning
             // (cold start, respawn window): click-to-focus makes this view
@@ -353,7 +353,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
 
         sendKeyEvent(action, event: event, surface: surface)
 
-        // INT-632: covers the stationary-mouse cases that `sendMousePosition`'s
+        // Covers the stationary-mouse cases that `sendMousePosition`'s
         // continuous injection can't see (no motion event fires while the
         // pointer is still). ⌘-down arms hover for "mouse already resting on
         // a link, then presses ⌘" — mirroring libghostty's hover-refresh on
@@ -387,7 +387,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             inputState.reportedMouseSurfaceIdentity = currentMouseSurfaceIdentity
         }
 
-        // INT-453: ⌘ pressed while already resting on a link promotes the peek to
+        // ⌘ pressed while already resting on a link promotes the peek to
         // instant (no new `updateMouseOverLink` fires for an unchanged link).
         if GhosttyInputMapper.isCommandKeyCode(event.keyCode),
             event.modifierFlags.contains(.command)
@@ -606,22 +606,10 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         inputState.pendingLinkOpenWorkItem?.cancel()
         inputState.pendingLinkOpenWorkItem = nil
         // No extra `makeFirstResponder` here — `localEventLeftMouseDown`
-        // (below) already transferred focus for this click, via a global
-        // event monitor that runs BEFORE the responder chain.
-        //
-        // INT-607: that monitor's `return nil` was meant to also PREVENT this
-        // override from running at all for a focus-only click (mirrors
-        // Ghostty's `SurfaceView_AppKit.mouseDown`), so the click would never
-        // be forwarded to whatever mouse-mode TUI is running in the
-        // newly-focused pane. Live diagnostic capture proved that prevention
-        // does not hold: `localEventLeftMouseDown` logs `consumed-focus-transfer`
-        // and THIS override still fires for the same click a millisecond
-        // later — on every focus-transfer click observed, not intermittently.
-        // With the shared monitor, this override remains the authoritative
-        // decision point: the policy's focus-only latch, set by the monitor's
-        // prediction, is consumed here to decide whether THIS click's press
-        // should reach libghostty at all — not just whether to un-arm a release
-        // suppression after the fact.
+        // transfers focus via a global event monitor before the responder chain.
+        // Its `nil` return does not reliably prevent this override from running.
+        // Consume the monitor's focus-only latch here so a focus-transfer click
+        // cannot reach the newly focused pane's mouse-mode TUI.
         let wasFocusOnlyClick = inputState.mouseButtonPolicy.isFocusOnlyLeftClickArmed
         let currentSurface = surface
         let shouldCheckMouseCapture = !wasFocusOnlyClick
@@ -716,7 +704,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return
         }
 
-        // INT-453: complete plain-click link activation (armed at press,
+        // Complete plain-click link activation (armed at press,
         // cancelled by drag). Routed through the same funnel as
         // libghostty-driven opens, so document routing and the
         // resolve/classify/block-confirm gates are identical — a plain click
@@ -748,7 +736,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     // `leftMouseDown` — mirrors Ghostty's `SurfaceView_AppKit`
     // `localEventLeftMouseDown`. Predicts "this click transfers pane focus,
     // it should not act on the app inside" via the policy's focus-only latch,
-    // consumed by `mouseDown` above — see INT-607 comment there for why this
+    // consumed by `mouseDown` above — see the comment there for why this
     // monitor's OWN `nil` return can no longer be trusted to prevent dispatch
     // on its own.
     // The shared monitor has already resolved this surface by window hit-test,
@@ -806,9 +794,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             _ = inputState.mouseButtonPolicy.mouseDown(button: .right, surfaceIdentity: nil)
             // This decision is authoritative across the `super` handoff:
             // `menu(for:)` must not re-read capture state, which can flip on
-            // another thread between here and there (adversarial review,
-            // round 1). Cleared by `defer`, so the flag cannot outlive the
-            // gesture that set it.
+            // another thread between here and there. Cleared by `defer`, so the
+            // flag cannot outlive the gesture that set it.
             inputState.rightClickMenuRouteArmed = true
             defer { inputState.rightClickMenuRouteArmed = false }
             // AppKit consults `menu(for:)` from here and pops the menu.
@@ -816,9 +803,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return
         }
 
-        // Same cold-start/respawn race as the left button (INT-607 follow-up,
-        // caught by adversarial review): don't allow a release through if the
-        // press itself never reached a live surface.
+        // Same cold-start/respawn race as the left button: don't allow a
+        // release through if the press itself never reached a live surface.
         guard
             inputState.mouseButtonPolicy.mouseDown(
                 button: .right,
@@ -847,7 +833,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
 
     override func otherMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        // Same cold-start/respawn race as the left button (INT-607 follow-up).
+        // Same cold-start/respawn race as the left button.
         // One shared flag covers all non-left/right button numbers, matching
         // this file's existing choice not to track them individually elsewhere.
         guard
@@ -946,7 +932,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // Pointer left the surface — schedule the graced dismiss rather than an
         // immediate one: a `.maxY` popover flipped below a top-edge anchor covers
         // the cursor and fires a transient `mouseExited`, and an instant dismiss
-        // here would close the peek the moment it opened (review finding). A
+        // here would close the peek the moment it opened. A
         // genuine departure still dismisses after the short grace.
         scheduleLinkPeekDismiss()
 
@@ -1003,10 +989,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        // INT-607: the shipped mouseMoved/mouseEntered guard doesn't cover this
-        // handler — if AppKit is dispatching mouseDragged with no button
-        // physically held (the "AppKit's own button-tracking state confused"
-        // lead), this log line proves it directly.
+        // The hover handlers' button guard does not cover mouseDragged. Log the
+        // physical button state to diagnose AppKit dispatching drags with none held.
         logMouseDiagnostic(event: "mouse-dragged")
         // A drag is a selection gesture, not a click — never open the link the
         // press started on.
@@ -1032,14 +1016,10 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return
         }
 
-        // True Ghostty parity (`SurfaceView_AppKit.scrollWheel`): send ONLY the
-        // wheel report, no pre-scroll `ghostty_surface_mouse_pos`. The always-on
-        // `.mouseMoved` tracking area (see `updateTrackingAreas`) keeps
-        // libghostty's pointer current on hover, so the report lands at the right
-        // cell without an extra position push — and crucially we no longer inject
-        // a stray mouse-MOTION report before every wheel event, which Ghostty
-        // never does (INT-523: awesoMux was interleaving motion+wheel into the
-        // inner app's stream where Ghostty sends clean wheel reports).
+        // Match Ghostty's `SurfaceView_AppKit.scrollWheel`: send only the wheel
+        // report, without a pre-scroll `ghostty_surface_mouse_pos`. The tracking
+        // area keeps the pointer current; an extra position push injects a stray
+        // mouse-motion report into the TUI's wheel stream.
         //
         // 2x multiplier on PRECISE deltas (matches Ghostty): one physical scroll
         // maps to fewer, larger wheel reports instead of a flood of tiny ones.
@@ -1088,7 +1068,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         performBindingAction("search_selection")
     }
 
-    /// INT-197: the Edit menu's Copy/Paste/Select All items (nil-target,
+    /// The Edit menu's Copy/Paste/Select All items (nil-target,
     /// Cmd-C/V/A) validate against this view when it's the menu's resolved
     /// target. Enabling them here — instead of the old `performKeyEquivalent`
     /// keyCode dispatch — lets AppKit route the shortcuts through the menu
@@ -1621,7 +1601,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // Mark the prompt answered only once libghostty has ACCEPTED a paste
         // that had something to deliver — marking on mere action recognition
         // cleared the prompt for an empty clipboard or a rejected binding,
-        // dropping the row out of Needs Input with zero bytes sent (INT-819).
+        // dropping the row out of Needs Input with zero bytes sent.
         // Ghostty's unsafe-paste confirmation resolves asynchronously inside
         // libghostty with no callback out to us, so a paste the user cancels at
         // that sheet still marks answered; the next real prompt re-raises it.
@@ -1716,7 +1696,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return false
         }
 
-        // INT-632: only the left button ever opens a link, so only the left
+        // Only the left button ever opens a link, so only the left
         // button ever gets the bypass. Compute the decision once at press —
         // never at release, see `inputState.leftClickLinkBypassActive`'s doc comment —
         // and reuse it unchanged for the paired release. No hover gate here:
@@ -1759,23 +1739,17 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return
         }
 
-        // INT-632: continuous injection while captured + ⌘ held keeps
+        // Continuous injection while captured + ⌘ held keeps
         // libghostty's over_link hover state fresh through cursor drift —
         // see `GhosttyInputMapper.mouseModifiers` for why one-shot isn't
         // enough and why the motion-report trade-off is accepted.
         //
-        // INT-453: the capture state feeds `armLinkHover` (plain-hover link
-        // detection, which the peek dwell needs, is safe only on an uncaptured
-        // surface), so button-free motion reads it every event where the old
-        // code short-circuited behind a ⌘ test. Plain DRAGS must skip the read
-        // entirely: `mouse_captured` takes libghostty's renderer mutex, the
-        // render thread holds that mutex through selection redraws, and one
-        // extra acquire per drag-motion event beachballed live text selection
-        // (smoke round 2) — a held button already disables `armLinkHover`, so
-        // the read buys nothing there. ⌘-drags keep it for the INT-632 bypass.
-        // The read-then-push pair is not atomic against the IO thread flipping
-        // mouse mode, so one motion event can straddle the transition with a
-        // stale decision — the same window the ⌘-shift bypass has always had.
+        // Button-free hover needs the capture state to arm link peeks safely.
+        // Skip the read on plain drags. A held button disables `armLinkHover`,
+        // and taking libghostty's renderer mutex on every motion stalled text
+        // selection during redraw. ⌘-drags still need the read for the bypass.
+        // The IO thread can flip mouse mode between read and push, leaving
+        // one motion event with a stale decision.
         let pos = mousePosition(for: event)
         let buttonFree = hasNoMouseButtonHeld
         let needsCaptureState = buttonFree || event.modifierFlags.contains(.command)
@@ -1798,7 +1772,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         inputState.reportedMouseSurfaceIdentity = currentMouseSurfaceIdentity
     }
 
-    // INT-138: NO clamp. libghostty treats negative coordinates as the "cursor
+    // NO clamp. libghostty treats negative coordinates as the "cursor
     // left the viewport" sentinel (same contract upstream relies on:
     // `SurfaceView_AppKit.swift` mouseMoved/mouseEntered pass raw
     // `frame.height - pos.y`, and its drags delegate straight to mouseMoved —
@@ -1818,7 +1792,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         )
     }
 
-    /// INT-632: `flagsChanged` events aren't mouse events — `locationInWindow`
+    /// `flagsChanged` events aren't mouse events — `locationInWindow`
     /// on them isn't a documented-reliable source of the current pointer
     /// position the way it is for real mouse events. `NSEvent.mouseLocation`
     /// (screen coordinates, always current regardless of event type) is the
@@ -1841,13 +1815,9 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         return Self.viewMousePosition(viewLocalPoint: localPoint, boundsHeight: bounds.height)
     }
 
-    /// INT-607 (mouse-move selection bug, unresolved by PR #292) diagnostic —
-    /// rides the existing `AWESOMUX_TERMINAL_DIAGNOSTICS` toggle
-    /// (`script/build_and_run.sh --terminal-diagnostics`) rather than a
-    /// one-off env var, so it's on-demand and doesn't need its own cleanup
-    /// pass. `NSEvent.pressedMouseButtons` is logged on every call site so a
-    /// live capture can show whether AppKit is dispatching `mouseDragged` while
-    /// no button is actually held.
+    /// Mouse-move selection diagnostic, gated by `AWESOMUX_TERMINAL_DIAGNOSTICS`
+    /// (`script/build_and_run.sh --terminal-diagnostics`). `NSEvent.pressedMouseButtons`
+    /// shows whether AppKit is dispatching `mouseDragged` with no button held.
     func logMouseDiagnostic(event: String, extra: @autoclosure @escaping () -> String = "") {
         guard Self.terminalDiagnosticsEnabled else {
             return

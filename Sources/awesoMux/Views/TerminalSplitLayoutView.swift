@@ -290,19 +290,10 @@ private extension Double {
 }
 
 private struct SplitDivider: View {
-    // The painted divider always slightly overflows its layout footprint, so it
-    // covers the inter-pane boundary with zero gap in EVERY state, rest included.
-    // The footprint used to be 6pt with a 2pt band centered in it, leaving ~4pt
-    // of the channel showing the pane background (`surface.terminal` = the app
-    // theme base); against a mismatched terminal bg (e.g. a dark terminal in
-    // Latte app mode) that sliver read as a white "window chrome" seam. Now the
-    // footprint (1pt) is narrower than the resting band (2pt), so the band
-    // overflows ~0.5pt onto each adjacent pane edge — no pane-background sliver
-    // can show through, robust even against sub-pixel pane-edge rounding, and
-    // independent of the terminal bg (which awesoMux can't read in Ghostty-config
-    // mode — INT-285). Hover/focus bands (3pt / 4pt) overflow more, same idea.
-    // The footprint stays constant across states, so panes never reflow. The
-    // 16pt hit target is a separate, non-layout overlay.
+    // The resting band overlaps both panes by half a point to hide seams
+    // from subpixel rounding. We cannot match the terminal background in
+    // Ghostty-config mode (INT-285). Widen only the paint on hover and
+    // focus so panes never reflow. The hit target is a separate overlay.
     static let layoutThickness: CGFloat = 1
     private static let hitTargetThickness: CGFloat = 16
     private static let visualThickness: CGFloat = 2

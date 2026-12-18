@@ -2,14 +2,12 @@ import DesignSystem
 import SwiftUI
 
 /// Three- or four-option picker rendered as a horizontal capsule of segments
-/// with the selected segment filled in `accentSoft(...)`. Used for the
-/// "subtle / medium / loud" style choices the handoff calls for (notification
-/// posture, agent posture, etc).
+/// with the selected segment filled in `accentSoft(...)`.
 ///
 /// Settings rows keep the enclosing `SettingsField` label and hint exposed
 /// (`forwardsAccessibilityToControl` stays false). Each segment supplies its
-/// own name and selected trait; put extra spoken context in `Option.accessibilityHint`
-/// instead of attaching a label or hint to the outer contained group.
+/// own name and selected trait; put extra spoken context in
+/// `Option.accessibilityHint` instead of the outer contained group.
 struct SettingsSegmented<Value: Hashable>: View {
     let options: [Option]
     @Binding var selection: Value
@@ -76,7 +74,7 @@ struct SettingsSegmented<Value: Hashable>: View {
             .padding(.vertical, 4)
             // Expand BEFORE the background fill, not around the finished
             // button, so the selection highlight spans the whole segment
-            // cell instead of hugging the label (round-4 finding).
+            // cell instead of hugging the label.
             .frame(maxWidth: expandsToFill ? .infinity : nil)
             .background(
                 RoundedRectangle(cornerRadius: AwRadius.button - 1)

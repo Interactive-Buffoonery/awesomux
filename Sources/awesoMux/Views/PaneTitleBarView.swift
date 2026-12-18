@@ -9,18 +9,14 @@ import SwiftUI
 /// accent and above the terminal surface. Fixed height + single line: a long
 /// title truncates and never reflows the surface (INT-283).
 struct PaneTitleBarView: View {
-    // `session` + `sessionStore` route the inline-rename and context-menu
-    // affordances below to renamePane/resetPaneTitle keyed on session.id.
     let session: TerminalSession
     let pane: TerminalPane
     let sessionStore: SessionStore
-    /// The title bar is also the pane's drag handle (the old corner glyph is
-    /// gone), so it hosts the same AppKit `PaneDragSource` the glyph used to.
     let dragCoordinator: PaneDragCoordinator
     /// Closing a pane must discard its native surface (and its agent event-file
     /// watcher + refresh task) — the store close alone only reaps reducer
     /// bookkeeping, so the close button has to pair with `discardSurface` like
-    /// every other close path does (review finding).
+    /// every other close path does.
     let runtime: GhosttyRuntime
     /// Passed from the ungated pane-layout parent so a live accessibility
     /// environment update crosses this view's `.equatable()` optimization.
@@ -36,8 +32,6 @@ struct PaneTitleBarView: View {
     @State private var isSuppressingFieldBlurCommit = false
     @FocusState private var isFieldFocused: Bool
 
-    /// Fixed band height. The terminal surface gets the remaining space; this
-    /// constant is the ONLY vertical cost, independent of title length.
     static let height: CGFloat = 24
     static let washOpacity = 0.22
 
@@ -47,11 +41,6 @@ struct PaneTitleBarView: View {
         // struct flows down by value), so avoid the double string alloc.
         let title = displayedTitle
         return HStack(spacing: 6) {
-            // No leading agent glyph in v1: `AwAgentIcon` has no plain
-            // `systemImageName` (Codex-verified), and the agent state is already
-            // shown by the focus accent + sidebar peek. Reserve this slot for the
-            // future tab strip / icon mapping rather than forcing one now.
-            //
             // Remote badge leads and the title follows ("host: details") — the
             // host is the pane's stable identity, the title is the long variable
             // part. No greedy `frame(maxWidth:)` (the old 180pt box centered the
@@ -84,8 +73,8 @@ struct PaneTitleBarView: View {
                     .onSubmit { commit() }
                     .onExitCommand { isEditing = false }
                     // Clicking away (focus loss) commits, rather than stranding
-                    // the bar in edit mode with the drag/close overlays hidden
-                    // (Codex). `commit()` guards on isEditing so the focus loss
+                    // the bar in edit mode with the drag/close overlays hidden.
+                    // `commit()` guards on isEditing so the focus loss
                     // triggered by ⏎/esc themselves doesn't double-fire.
                     .onChange(of: isFieldFocused) { _, focused in
                         guard !focused else { return }
@@ -122,8 +111,8 @@ struct PaneTitleBarView: View {
         .background(barBackground)
         // The AppKit drag source owns the bar's mouse events and disambiguates
         // press-drag (move), double-click (rename), right-click (menu), and
-        // single-click (focus). It replaces the Task-5 SwiftUI
-        // `.onTapGesture(count:2)` + `.contextMenu`, which can't coexist with the
+        // single-click (focus). SwiftUI
+        // `.onTapGesture(count:2)` + `.contextMenu` can't coexist with the
         // AppKit drag gesture on the same surface. Hosted as an `.overlay`
         // (front), not `.background` — `.background` is not reliably in the
         // hit-test path under SwiftUI (the proven `PaneDragHandle` placement).
@@ -230,7 +219,7 @@ struct PaneTitleBarView: View {
         .accessibilityElement(children: .contain)
         // If a keyboard move/swap/close swaps a different pane into this
         // structural slot mid-edit, cancel the edit so a stale draft can't commit
-        // against the wrong pane (cross-task review).
+        // against the wrong pane.
         .onChange(of: pane.id) { _, _ in
             isEditing = false
         }
@@ -249,17 +238,12 @@ struct PaneTitleBarView: View {
         }
     }
 
-    /// NSColor swatch for a palette color, for the context-menu dot.
     private static func swatchColor(for color: WorkspaceGroupColor) -> NSColor {
         NSColor(ProjectTint.color(for: color))
     }
 
-    /// The "Color…" submenu children: "Default" + the curated palette, each wired
-    /// to `setPaneColor`, with a checkmark on the pane's current selection.
     private func colorMenuItems() -> [PaneContextMenuItem] {
-        // NSColor.tertiaryLabelColor as swatch keeps the image column aligned with
-        // the palette entries below — a missing image on "Default" creates a visible
-        // indent gap that makes the submenu look mis-aligned (Fix 4).
+        // A neutral swatch keeps Default aligned with the palette entries.
         let defaultColor = PaneContextMenuItem(
             title: PaneTitleBarStrings.defaultColor,
             isEnabled: true,
@@ -367,7 +351,6 @@ struct PaneTitleBarView: View {
         return basename.isEmpty ? workingDirectory : basename
     }
 
-    /// What the bar renders — the live title when a channel supplied one.
     nonisolated var displayedTitle: String {
         Self.displayTitle(
             title: liveTitles.paneTitle(for: pane),
@@ -392,7 +375,7 @@ struct PaneTitleBarView: View {
     /// The displayed title — the semantic element that carries the pointer-only
     /// affordances (double-click rename / context-menu reset) as accessibility
     /// actions so VoiceOver/keyboard users reach them via the rotor.
-    /// Reset is offered ONLY when the pane is actually pinned (Codex) — otherwise
+    /// Reset is offered ONLY when the pane is actually pinned — otherwise
     /// it'd be a no-op action; the palette "Reset Pane Title" command is the
     /// general keyboard path.
     ///
@@ -482,8 +465,6 @@ struct PaneTitleBarView: View {
         }
     }
 
-    /// Human-readable name for the pane's current color, used in the a11y label.
-    /// Returns nil when no color is set so the label omits the suffix entirely.
     private static func colorName(for color: PaneColor?) -> String? {
         switch color {
         case .palette(let c): c.displayName
@@ -606,8 +587,7 @@ extension PaneTitleBarView {
 /// Shared (not `private`) so the document tab strip's per-tab close X reuses
 /// the exact same first-responder-safe close affordance — a SwiftUI `Button`
 /// there stole focus on click and blanked the surviving terminal when the
-/// split collapsed (the same mechanism this button exists to avoid — INT-562
-/// PR1, INT-748 PR2).
+/// split collapsed.
 struct PaneCloseButton: NSViewRepresentable {
     let tint: Color
     /// Spoken label + tooltip — the terminal bar says "Close pane", the document
@@ -628,7 +608,7 @@ struct PaneCloseButton: NSViewRepresentable {
         // A document tab keeps its pill identity when the inline Files browser
         // replaces its file, so the label set at make time can name the OLD
         // file. Change-guarded to keep the sibling-retitle hot path free of
-        // per-update AppKit writes (INT-748 PR2).
+        // per-update AppKit writes.
         if nsView.toolTip != accessibilityLabel {
             nsView.setAccessibilityLabel(accessibilityLabel)
             nsView.toolTip = accessibilityLabel
@@ -641,7 +621,7 @@ struct PaneCloseButton: NSViewRepresentable {
 
     /// Builds the configured `NSButton`, wiring its target/action to `target`.
     /// Extracted from `makeNSView` so the first-responder-safe configuration is
-    /// exercisable in tests without forging a `Context` (INT-562 PR1).
+    /// exercisable in tests without forging a `Context`.
     static func makeButton(
         tint: Color,
         accessibilityLabel: String,

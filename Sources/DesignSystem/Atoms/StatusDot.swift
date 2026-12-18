@@ -65,12 +65,8 @@ public struct StatusDot: View {
             }
 
         case .waiting:
-            // Pause bars — quiet "waiting for your next turn" (INT-599;
-            // replaced the block-cursor bar that read as a blinking
-            // cursor/eye). Two bars stay distinct from `.running`'s play
-            // triangle even when the tritanopia-adjacent blue/sapphire hues
-            // collapse. See AwColor. Outer 10×10 frame preserves the old
-            // bar's footprint so pill/footer layouts don't shift.
+            // Pause bars and the running triangle stay distinct when blue
+            // and sapphire look alike. Keep the 10×10 footprint in pills and footers.
             Image(systemName: "pause.fill")
                 .font(.system(size: 8, weight: .bold))
                 .foregroundStyle(foregroundColor)
@@ -78,7 +74,7 @@ public struct StatusDot: View {
                 // The SF Symbol's implicit "Pause" label would leak into a
                 // combining container (e.g. AwPill) and misread the state as
                 // suspended. The shape is decorative; state comes from the
-                // labeled container (INT-599 review).
+                // labeled container.
                 .accessibilityHidden(true)
 
         default:
