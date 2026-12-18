@@ -69,9 +69,9 @@ private func sanitizeInheritedTerminalContextFromProcessEnvironment() {
 
     if let resourcePath = Bundle.main.resourcePath {
         let ownGhosttyResources = resourcePath + "/ghostty"
-        // A bare `ghostty` directory without shell integration would suppress OSC 133
-        // with no fallback. Leave the variable unset for unstaged/non-bundle launches
-        // so libghostty can use selfExePath detection.
+        // Pin our bundled resources only when shell integration is staged.
+        // A bare directory would suppress OSC 133 and prevent libghostty's
+        // fallback to selfExePath detection.
         if FileManager.default.fileExists(atPath: ownGhosttyResources + "/shell-integration") {
             setenv("GHOSTTY_RESOURCES_DIR", ownGhosttyResources, 1)
         }
@@ -199,6 +199,8 @@ package struct AwesoMuxApp: App {
     @State private var sessionSaveFailure: SessionPersistence.RecoverySnapshotReplacementError?
     @State private var floatingPanelController = TerminalPanelController(mode: .floating)
     @State private var popUpTerminalController = TerminalPanelController(mode: .companion)
+    // Detached SwiftUI roots need the settings store on appear because they
+    // cannot inherit the main window's appearance environment.
     @State private var commandPaletteController = CommandPaletteController()
     @State private var keyboardCheatsheetController = KeyboardCheatsheetController()
     @State private var aboutPanelController = AboutPanelController()
@@ -779,8 +781,6 @@ package struct AwesoMuxApp: App {
             let rootContentAfterAppear =
                 rootContent
             .onAppear {
-                    // Detached SwiftUI roots need the settings store for their appearance bridge
-                    // (accent, glow, UI font, text scale).
                 commandPaletteController.appSettingsStore = appSettingsStore
                 keyboardCheatsheetController.appSettingsStore = appSettingsStore
                 aboutPanelController.appSettingsStore = appSettingsStore
@@ -958,8 +958,6 @@ package struct AwesoMuxApp: App {
                 ghosttyRuntime.applyTerminalSettings()
             }
             .onChange(of: appSettingsStore.appearance.value.accent, initial: true) { _, newAccent in
-                    // Write the accent mailbox at the primary scene root so multiple windows
-                    // installing AppearanceBridge cannot create competing writers.
                 AwAccentRuntime.current = AwAccent(configAccent: newAccent)
                     appDelegate.menuBarAccentDidChange()
             }
@@ -968,9 +966,6 @@ package struct AwesoMuxApp: App {
                 ghosttyRuntime: ghosttyRuntime,
                 preferencesCache: terminalAppearancePreferencesCache
             )
-                // scenePhase is too coarse on macOS, and sleep/wake can fire neither
-                // activation notification (see SidebarSplitController's trigger set), so
-                // sheet-wedge recovery listens to all three. No-ops when nothing is pending.
             .onReceive(
                 NotificationCenter.default.publisher(
                     for: NSApplication.didBecomeActiveNotification
@@ -3127,10 +3122,9 @@ package struct AwesoMuxApp: App {
             return
         }
 
-        // Without a key floating surface, swallow Cmd-W while a sheet is presented
-        // rather than destroy a workspace pane behind it. Other workspace commands
-        // use `.disabled(isAnySheetPresented)`; this routed command needs its own
-        // guard before auxiliary-window routing, since the sheet is its own NSWindow.
+        // This routed ⌘W command stays enabled for floating surfaces. Stop
+        // here while a sheet is up so it cannot close the pane behind the
+        // sheet or send `performClose` to the sheet's own key window.
         guard !isAnySheetPresented else { return }
 
         // Cmd-W is a global menu command — it fires regardless of which window
@@ -3816,15 +3810,14 @@ package struct AwesoMuxApp: App {
         )
     }
 
-    /// A sheet-request var whose sheet never mounted wedges non-nil forever —
-    /// its dismiss handlers live inside content that never appeared — which
-    /// invisibly disables ⌘F, ⌘W, and the workspace command surface via
-    /// `isAnySheetPresented`. On every activation signal, compare request
-    /// intent against AppKit presentation truth across a stabilization beat
-    /// and clear what is genuinely wedged, logging the operands so the next
-    /// occurrence names its trigger. The policy's recheck is the single veto
-    /// point — no early modal bail, so a modal closing inside the beat does
-    /// not forfeit the healing opportunity.
+    /// A sheet that never mounts cannot run its dismiss handler, leaving
+    /// `isAnySheetPresented` true and workspace commands disabled. Check on
+    /// app and window activation, plus wake, which can deliver neither signal.
+    /// `scenePhase` alone misses these transitions on macOS.
+    ///
+    /// Compare pending requests with AppKit after presentation settles. Only
+    /// veto recovery at recheck so a modal that closes in the meantime does
+    /// not prevent a stale request from clearing.
     private func scheduleSheetWedgeReconciliation(trigger: String = "activation") {
         let initial = sheetWedgeSnapshot
         guard !initial.pendingRequestKeys.isEmpty || !initial.scrollbackDumpPaneIDs.isEmpty
@@ -5818,9 +5811,6 @@ package struct AwesoMuxApp: App {
         }
     }
 
-    /// File → Open Markdown / ⌘O / palette. Local sessions use `NSOpenPanel`;
-    /// SSH panes and remote snapshot tabs use a typed-path sheet, never the Mac
-    /// disk browser or View Files directory listing.
     private func setRemoteFileContext() {
         guard !isAnySheetPresented, let session = sessionStore.selectedSession,
             let pane = session.activePane
@@ -5828,6 +5818,9 @@ package struct AwesoMuxApp: App {
         RemoteFileContextEditor.shared.present(sessionID: session.id, paneID: pane.id, store: sessionStore)
     }
 
+    /// File → Open Markdown, ⌘O and the palette share this routing.
+    /// Remote paths belong to the SSH host. Use the remote prompt or
+    /// authorization flow so the local file picker never interprets them.
     private func openMarkdownFile() {
         healSheetWedgeBeforeGatedCommand()
         guard let session = sessionStore.selectedSession else {

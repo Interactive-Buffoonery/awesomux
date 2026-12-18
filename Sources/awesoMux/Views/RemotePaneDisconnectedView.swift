@@ -213,9 +213,6 @@ struct RemotePaneDisconnectedView: View {
                 }
                 .foregroundStyle(.secondary)
 
-                    // An NSButton with `refusesFirstResponder` preserves sibling terminal
-                    // focus. A SwiftUI Button can take first responder and block the surface's
-                    // reclaim-when-vacant path. See `PaneCloseButton` and `SendToAgentButton`.
                 RemoteReconnectButton(
                     title: content.buttonLabel,
                     isEnabled: content.buttonEnabled,
@@ -366,10 +363,9 @@ struct RemotePaneDisconnectedView: View {
     }
 }
 
-/// First-responder-safe reconnect button for `RemotePaneDisconnectedView`:
-/// a titled native button. Reconnect preserves sibling terminal focus; the
-/// diagnostic Copy action opts into ordinary keyboard traversal.
-/// Mirrors the document `SendToAgentButton` shape.
+/// Reconnect refuses first responder so the sibling terminal can reclaim
+/// focus. A SwiftUI button could occupy the responder slot and prevent that
+/// handoff. The diagnostic Copy action opts into keyboard traversal.
 private struct RemoteReconnectButton: NSViewRepresentable {
     let title: String
     let isEnabled: Bool

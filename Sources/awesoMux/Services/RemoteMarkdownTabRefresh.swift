@@ -257,8 +257,8 @@ enum RemoteMarkdownTabRefresh {
         return outcome
     }
 
-    /// Bound SSH fan-out across hosts. Fetches to a single target also
-    /// serialize within each cache directory.
+    /// Bound SSH fan-out across hosts. Within a cache directory,
+    /// `RemoteMarkdownFetchCoordinator` serializes fetches by SSH destination.
     private static let maxConcurrentRestoreRefreshes = 4
 
     /// Mark restored snapshots as saved copies before starting any opted-in

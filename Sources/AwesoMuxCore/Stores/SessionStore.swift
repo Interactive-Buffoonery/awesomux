@@ -11,6 +11,11 @@ public struct BranchChangesTabReplacement: Equatable, Sendable {
 @MainActor
 @Observable
 public final class SessionStore {
+    // Route derived-state repairs through `commit(_:now:)`. Structural edits
+    // and `replaceState` rebuild the index. Unread, risk and remote membership
+    // changes can commit incremental effects. Group renames, color changes,
+    // active-pane selection, pin reordering, activity timestamps and shell
+    // activity updates skip this repair.
     nonisolated public static let defaultAcknowledgementDwellNanoseconds: UInt64 = 500_000_000
     /// Shared window for the coarse `LiveTitleBox` publish and
     /// `liveTitleGeneration` bump in `tickLiveTitle` (ADR-0031).
@@ -102,8 +107,8 @@ public final class SessionStore {
             return existing
         }
         let box = LiveTitleBox()
-        // The index may still precede a structural write; the shared lookup
-        // refuses stale positions until `commit` repairs it.
+        // A structural write can leave the index stale until `commit`.
+        // Check the stored session's identity before seeding the box.
         if let session = storedSessionForLiveTitleBox(sessionID) {
             box.adopt(session)
         }

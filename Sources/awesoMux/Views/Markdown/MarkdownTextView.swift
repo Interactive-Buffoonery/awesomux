@@ -339,8 +339,9 @@ struct MarkdownTextView: NSViewRepresentable {
     /// `oldCollapsed` and `newCollapsed` are both applied to the SAME unfolded
     /// `doc`, so one call covers a fold, an unfold, and a Collapse All that does
     /// both at once. Only valid while `doc` and `index` are unchanged across the
-    /// pass; the caller checks that before asking. UTF-16 ranges avoid a
-    /// source-span round trip: diff lines are non-contiguous in source.
+    /// pass. The caller checks this first. Mapping through source spans loses
+    /// multiline selections inside diff fences because their source lines are
+    /// discontiguous. Keeping UTF-16 ranges also avoids resetting carets to zero.
     nonisolated static func preservedSelectionRange(
         _ selection: NSRange,
         in doc: RenderedDocument,
