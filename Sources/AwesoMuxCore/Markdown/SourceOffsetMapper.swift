@@ -1,3 +1,5 @@
+import Markdown
+
 /// Bridges swift-markdown's 1-based (line, byte-column) SourceLocations to absolute UTF-8 byte
 /// offsets. SourceLocation exposes no offset of its own, so this turns a node's range
 /// into a sliceable span.
@@ -9,6 +11,16 @@ public struct SourceOffsetMapper: Sendable {
         for byte in source.utf8 { offset += 1; if byte == 0x0A { starts.append(offset) } }
         self.lineStartOffsets = starts; self.byteCount = offset
     }
+
+    func byteRange(of node: any Markup) -> Range<Int>? {
+        guard let range = node.range,
+            let start = utf8Offset(forLine: range.lowerBound.line, column: range.lowerBound.column),
+            let end = utf8Offset(forLine: range.upperBound.line, column: range.upperBound.column),
+            start <= end
+        else { return nil }
+        return start..<end
+    }
+
     /// Maps a 1-based (line, byte-column) location to its absolute UTF-8 byte offset.
     ///
     /// Returns `nil` if `line` is outside the document, `column` is less than 1, or `column`

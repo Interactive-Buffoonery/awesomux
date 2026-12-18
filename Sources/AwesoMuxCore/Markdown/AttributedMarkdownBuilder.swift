@@ -94,16 +94,6 @@ private struct Context {
     var pendingMarkRunIndices: [Int] = []
     var isMarkOpen: Bool = false
 
-    // MARK: Byte-range helpers
-
-    func byteRange(of node: any Markup) -> Range<Int>? {
-        guard let r = node.range,
-              let lo = mapper.utf8Offset(forLine: r.lowerBound.line, column: r.lowerBound.column),
-              let hi = mapper.utf8Offset(forLine: r.upperBound.line, column: r.upperBound.column),
-              lo <= hi else { return nil }
-        return lo..<hi
-    }
-
     // MARK: Leaf emission
 
     mutating func emitFrontMatter(_ text: String) {
@@ -312,7 +302,7 @@ private struct Context {
     // MARK: Block visitor
 
     func blockIsFrontMatter(_ node: any Markup) -> Bool {
-        guard let frontMatterRange, let range = byteRange(of: node) else { return false }
+        guard let frontMatterRange, let range = mapper.byteRange(of: node) else { return false }
         return frontMatterRange.lowerBound <= range.lowerBound
             && range.upperBound <= frontMatterRange.upperBound
     }
@@ -321,12 +311,12 @@ private struct Context {
         switch node {
         case let h as Heading:
             for child in h.children {
-                visitInline(child, style: InlineStyle(), heading: h.level, enclosing: byteRange(of: child))
+                visitInline(child, style: InlineStyle(), heading: h.level, enclosing: mapper.byteRange(of: child))
             }
 
         case let p as Paragraph:
             for child in p.children {
-                visitInline(child, style: InlineStyle(), heading: nil, enclosing: byteRange(of: child))
+                visitInline(child, style: InlineStyle(), heading: nil, enclosing: mapper.byteRange(of: child))
             }
 
         case let code as CodeBlock:
@@ -334,7 +324,7 @@ private struct Context {
             let rawCode = code.code
             let trimmed = rawCode.hasSuffix("\n") ? String(rawCode.dropLast()) : rawCode
             // Source range spans the entire fenced block (including fences) → preciseMapping = false.
-            let sr = byteRange(of: code)
+            let sr = mapper.byteRange(of: code)
             // The whole info string, so ```` ```diff title="x" ```` still counts.
             let language = code.language?.split(whereSeparator: \.isWhitespace).first?.lowercased()
             guard language == "diff" || language == "patch" else {
@@ -542,7 +532,7 @@ private struct Context {
     mutating func emitTableCell(_ cell: any Markup, style: RunStyle) {
         let start = runs.count
         for child in cell.children {
-            visitInline(child, style: InlineStyle(), heading: nil, enclosing: byteRange(of: child))
+            visitInline(child, style: InlineStyle(), heading: nil, enclosing: mapper.byteRange(of: child))
         }
         for idx in start..<runs.count {
             // A code run must render monospaced even after re-styling to a table cell.
@@ -562,7 +552,7 @@ private struct Context {
     func parseColumnAlignments(for table: Table) -> [TableColumnAlignment] {
         // Slice the source's UTF-8 view instead of materializing every document
         // byte once per table (N tables used to mean N full-document copies).
-        guard let range = byteRange(of: table),
+        guard let range = mapper.byteRange(of: table),
             range.upperBound <= source.utf8.count
         else { return [] }
         let tableText = String(
@@ -610,13 +600,13 @@ private struct Context {
                 text: t.string,
                 style: runStyle,
                 inline: style,
-                source: byteRange(of: t),
+                source: mapper.byteRange(of: t),
                 enclosing: enclosing
             )
 
         case let c as InlineCode:
             // Use the outer node range (including backticks) so preciseMapping = false.
-            let outerRange = byteRange(of: c)
+            let outerRange = mapper.byteRange(of: c)
             emitLeaf(
                 text: c.code,
                 style: .code,
@@ -678,7 +668,7 @@ private struct Context {
             // Emit alt text as plain body run; no image loading.
             let alt = image.plainText
             if !alt.isEmpty {
-                emitLeaf(text: alt, style: .body, inline: style, source: byteRange(of: image), enclosing: enclosing)
+                emitLeaf(text: alt, style: .body, inline: style, source: mapper.byteRange(of: image), enclosing: enclosing)
             }
 
         default:

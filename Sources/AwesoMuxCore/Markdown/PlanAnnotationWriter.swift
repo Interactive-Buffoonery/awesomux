@@ -35,14 +35,6 @@ public enum PlanAnnotationWriter {
         var result: [LocatedMarker] = []
         var sourceBytes: [UInt8]?
 
-        func byteRange(of node: any Markup) -> Range<Int>? {
-            guard let r = node.range,
-                  let lo = mapper.utf8Offset(forLine: r.lowerBound.line, column: r.lowerBound.column),
-                  let hi = mapper.utf8Offset(forLine: r.upperBound.line, column: r.upperBound.column),
-                  lo <= hi else { return nil }
-            return lo..<hi
-        }
-
         func record(text: String, range: Range<Int>) {
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             if let marker = PlanAnnotationMarker.parse(trimmed) {
@@ -74,7 +66,7 @@ public enum PlanAnnotationWriter {
 
         func visit(_ node: any Markup) {
             if let inline = node as? InlineHTML {
-                if let range = byteRange(of: inline) {
+                if let range = mapper.byteRange(of: inline) {
                     record(text: inline.rawHTML, range: range)
                 }
                 return
