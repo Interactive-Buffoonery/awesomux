@@ -587,12 +587,6 @@ enum KeyboardShortcutCatalog {
         keySpokenName: "Right Bracket"
     )
 
-    static let showKeyboardCheatsheetEntry = KeyboardShortcutEntry(
-        showKeyboardCheatsheet,
-        detail: "Show all keyboard shortcuts",
-        keywords: ["cheatsheet", "help", "shortcuts"]
-    )
-
     static var settingsSections: [KeyboardShortcutSection] {
         settingsSections(keyboard: .defaultValue)
     }

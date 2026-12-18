@@ -39,12 +39,6 @@ enum SheetWedgeRecoveryPolicy {
         static let missionControl = "missionControl"
         static let quickSettings = "quickSettings"
         static let remoteMarkdownPathOpen = "remoteMarkdownPathOpen"
-
-        static let all: Set<String> = [
-            workspaceEdit, paneEdit, workspaceGroupCreate,
-            remoteWorkspaceGroupCreate, sshWorkspaceConnect,
-            workspaceGroupRename, projectTranscripts, missionControl, quickSettings, remoteMarkdownPathOpen,
-        ]
     }
 
     struct Snapshot: Equatable {
