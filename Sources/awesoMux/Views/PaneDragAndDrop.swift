@@ -5,7 +5,7 @@ import os
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Drag coordinator (INT-223)
+// MARK: - Drag coordinator
 
 /// Pane drag state shared by terminal hosts and the sidebar through the runtime.
 /// Source-session checks keep drop overlays within the originating workspace.
@@ -132,7 +132,7 @@ struct PaneDragSource: NSViewRepresentable {
             // A double-click is a rename intent, not a drag — clear the drag
             // origin so no later mouseDragged can fire, and forward to the
             // editor. Returning here also means mouseUp sees no mouseDownPoint,
-            // so the double-click's first up won't ALSO fire onActivate (F3).
+            // so the double-click's first up won't ALSO fire onActivate.
             if event.clickCount >= 2 {
                 mouseDownPoint = nil
                 onDoubleClick?()
@@ -158,7 +158,7 @@ struct PaneDragSource: NSViewRepresentable {
             // click → focus the pane. mouseDragged clears mouseDownPoint once a
             // real drag starts, so a completed drag won't fire activate. Gate on
             // clickCount == 1 so the first mouse-up of a double-click (which set
-            // mouseDownPoint to nil in mouseDown) doesn't ALSO activate (F3).
+            // mouseDownPoint to nil in mouseDown) doesn't ALSO activate.
             if mouseDownPoint != nil, event.clickCount == 1 {
                 onActivate?()
             }
@@ -169,12 +169,6 @@ struct PaneDragSource: NSViewRepresentable {
         // menu, so the drag source — which owns the bar's mouse events — must
         // build it rather than relying on a SwiftUI `.contextMenu` that would
         // never see the right-click.
-        //
-        // FALLBACK: if `menu(for:)` does NOT fire under the SwiftUI `.overlay`
-        // host (the spike in the plan's Task 7 Step 0 falsifies this), switch to
-        // an injected `onContextMenu: ((NSEvent) -> Void)?`, override
-        // `rightMouseDown(with:)` to call it, and present the menu from SwiftUI
-        // state instead. Only one of the two paths ships; this is the primary.
         override func menu(for event: NSEvent) -> NSMenu? {
             guard let items = contextMenuItems?(), !items.isEmpty else { return nil }
             let menu = NSMenu()
@@ -201,8 +195,6 @@ struct PaneDragSource: NSViewRepresentable {
                 for child in children { submenu.addItem(makeMenuItem(child)) }
                 entry.submenu = submenu
             } else {
-                // representedObject is ALWAYS a () -> Void — runMenuItem casts to
-                // that type. Don't assign other types here.
                 entry.representedObject = item.action
             }
             return entry
@@ -290,9 +282,7 @@ struct PaneDragSource: NSViewRepresentable {
             _ session: NSDraggingSession,
             willBeginAt screenPoint: NSPoint
         ) {
-            // `coordinator.begin` already ran in `beginDrag` (it mints the dragID
-            // baked into the pasteboard payload); nothing more to do here. The
-            // hook is kept for symmetry with the authoritative `endedAt` below.
+            // beginDrag already started the session to put its ID on the pasteboard.
         }
 
         // THE authoritative end signal. Drop, cancel, Escape, off-window — every
@@ -317,10 +307,8 @@ struct PaneDragSource: NSViewRepresentable {
 struct PaneContextMenuItem {
     let title: String
     let isEnabled: Bool
-    // TODO: make this @MainActor () -> Void before enabling Swift 6 language mode
-    // — the closures call @MainActor setPaneColor; runtime-safe today because AppKit
-    // menu actions are main-thread, but the type erasure should be annotated before
-    // strict concurrency.
+    // AppKit invokes menu actions on the main thread. The representedObject
+    // cast in runMenuItem must match this closure type.
     var action: () -> Void = {}
     /// Non-nil → this item is a submenu parent and `action` is ignored.
     var children: [PaneContextMenuItem]? = nil
@@ -387,8 +375,8 @@ enum PaneDropZoneResolver {
 /// The five zone-validity booleans for one (drag, target-pane) pair. Validity is
 /// constant for the lifetime of one drag — any layout change kills the drag — so
 /// the overlay computes this once and hands the delegate a closure reading it,
-/// instead of re-running a full reducer dry-run on every pointer-move event (it
-/// was running twice: once for the cursor, once for the highlight).
+/// instead of re-running a full reducer dry-run on every pointer-move event.
+/// Cursor and highlight share the cached result.
 struct PaneDropZoneValidity {
     var left: Bool
     var right: Bool

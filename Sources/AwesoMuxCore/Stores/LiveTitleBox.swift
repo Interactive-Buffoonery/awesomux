@@ -244,8 +244,8 @@ public final class LiveTitleBox {
         // wake-up, and the repo ratchets against new sleeps/polling in
         // production code (`script/check_test_waits.sh`). Keeping ONE gate in
         // the store is also what makes the row and the title-derived
-        // projections provably in phase; a second per-box window (its old
-        // home) let them phase independently (issue #327).
+        // projections provably in phase; a second per-box window would let them
+        // phase independently (issue #327).
         //
         // Ceiling, stated exactly: a title tick that lands inside the window,
         // with no later tick and no other publish, leaves the coarse mirror one
@@ -265,13 +265,6 @@ public final class LiveTitleBox {
         // pane the mirror can name the previous rebuild's outcome for as long as
         // the user leaves it alone. That is a real, ordinary case, not a
         // theoretical one; it is accepted here rather than hidden.
-        //
-        // Upgrade path if it is ever actually reported: fold a trailing flush
-        // into scheduling that already exists — the same `onDisplayOnlyTitleWrite`
-        // hook `liveTitleGeneration` names — rather than adding a timer here. Not
-        // done now because that hook is gated on the `restoreWorkspaces` setting,
-        // and render correctness must not depend on whether the user persists
-        // sessions.
         //
         // Any consumer that uses these titles as an edge-triggered SIGNAL rather
         // than as text must stay on the fine channel — a coalesced channel drops
@@ -301,15 +294,8 @@ public final class LiveTitleBox {
 }
 
 /// One pane's displayed title, as its own observable so that writing it wakes
-/// only the views rendering that pane.
-///
-/// File-private, and `LiveTitleBox.paneChannels` is private, so a reference
-/// cannot escape the box. `adopt` reuses a live pane's channel, but a channel is
-/// dropped when its pane closes and a pane that returns gets a fresh one — so a
-/// captured reference can outlive the channel the box actually writes to, and
-/// whatever registered on it would freeze. That is the one obligation this
-/// design could have left to a future caller to remember, and the visibility
-/// removes it rather than documenting it.
+/// only the views rendering that pane. Keep the channel private because a
+/// reopened pane gets a new channel and observers of the old one stop updating.
 @MainActor
 @Observable
 private final class LivePaneTitle {

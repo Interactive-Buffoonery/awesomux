@@ -227,7 +227,7 @@ struct SidebarSessionTile: View {
                 } else if session.layout.paneCount > 1 {
                     // Multi-pane card is hittable — graced hide so the pointer
                     // can cross the rail→card gap to reach a row without the
-                    // card vanishing (538 R5). The card's own hover cancels it.
+                    // card vanishing. The card's own hover cancels it.
                     peekModel.requestHide(for: session.id)
                 } else {
                     peekModel.hide(for: session.id)
@@ -244,7 +244,7 @@ struct SidebarSessionTile: View {
                 // Keep a live peek's content fresh — agent state / title / cwd can
                 // change while the pointer rests on the rail tile. Keyed on the
                 // peek's render projection, NOT `session` equality, so a shell
-                // idle↔busy flip (excluded from `==`) still refreshes the card (S4).
+                // idle↔busy flip (excluded from `==`) still refreshes the card.
                 refreshPeek()
             }
             // A display-only title write leaves `peekRefreshKey` untouched, so
@@ -320,7 +320,7 @@ struct SidebarSessionTile: View {
                     Button(String(localized: "Remove Emoji", comment: "Clears the workspace emoji badge.")) { onRemoveEmoji() }
                 }
                 // Per-pane jump targets — the keyboard/VoiceOver parity for the
-                // mouse-only hover peek card (538 R3). The card is a transient
+                // mouse-only hover peek card. The card is a transient
                 // floating overlay unreachable by assistive tech; these named
                 // actions on the focusable tile give every pane a reachable jump.
                 // Reuse the same wired closure the card's row clicks use, so select
@@ -877,7 +877,7 @@ struct SidebarSessionTile: View {
                 // Resting HC border clears 3:1 on the resting tile, but Latte
                 // drops to 2.84:1 once surface.hover composites under it.
                 // Hovered HC tiles step up to dividerHoverHC (3.59:1); active
-                // already uses that token at a thicker stroke. F44 / INT-480.
+                // already uses that token at a thicker stroke. See INT-480.
                 return isHovered ? Color.aw.dividerHoverHC : Color.aw.dividerRestHC
             }
             return Color.aw.border
@@ -894,7 +894,7 @@ struct SidebarSessionTile: View {
         // collide with a peach selection. Dashing never matches the solid
         // selection stroke, and survives the collapsed rail (INT-287) where the
         // rail/glow that otherwise disambiguates is gone. See INT-491.
-        // ponytail: dash pattern tuned on-screen, one knob here.
+        // Dash lengths were tuned on screen.
         let needsDash: [CGFloat] = [3, 2]
         let strokeStyle =
             needsAttention && !isActive
@@ -1068,98 +1068,15 @@ struct SidebarSessionTile: View {
 // MARK: - Equatable render key
 
 extension SidebarSessionTile: Equatable {
-    /// Everything the row renders, as one comparable value, so `.equatable()`
-    /// at the call sites (`SidebarGroupView`, `SidebarPinnedSectionView`) can
-    /// skip re-running `body` — including its expensive
-    /// `.accessibilityElement(children: .combine)` node with its 7-11
-    /// accessibility actions — for rows whose rendered inputs did not change.
+    /// When adding a stored property, include any value that affects rendering,
+    /// accessibility actions or captured handler inputs in this key. Pane and
+    /// session equality omit shell activity, so compare `effectiveChromeState`.
     ///
-    /// `TerminalPane`/`TerminalSession` `==` deliberately exclude runtime-only
-    /// fields (`shellActivity` et al) whose chrome renders through
-    /// projections instead — see the "revisit" note in `TerminalPane.=='s`
-    /// doc comment. This key is that revisit: every pane read goes through
-    /// `effectiveChromeState` (which folds `shellActivity`), NEVER raw
-    /// pane/session equality.
-    ///
-    /// Full non-closure stored-property enumeration of `SidebarSessionTile`
-    /// (read 2026-07-17), so a reviewer can mechanically diff key fields
-    /// against stored properties:
-    ///   session, match, tint, isActive, displayMode, isKeyboardFocused,
-    ///   showsSearchFocusCue,
-    ///   jumpIndex, hasBackgroundedFloatingWork, isPromotedInsertion,
-    ///   isPromotionPulseActive, isFiltering, duplicateDisambiguation,
-    ///   indexInGroup, sessionCountInGroup,
-    ///   previousNeighborGroup, nextNeighborGroup, otherGroups,
-    ///   verticalPadding, tintedHighContrast, alwaysShowJumpNumbers,
-    ///   canReorderWithinGroup,
-    ///   onSelect (closure), onNewSessionHere (closure),
-    ///   onAcknowledge (closure), onMoveWithinGroup (closure),
-    ///   onMoveToGroup (closure), onClose (closure), onClear (closure),
-    ///   onRename (closure), canMakeWorkspaceManaged,
-    ///   onMakeWorkspaceManaged (closure), onToggleNotificationsMute
-    ///   (closure), isPinned, onTogglePin (closure), originGroupPhrase,
-    ///   onDragStarted (closure), focusedRowTarget, isKeyboardNavigatingValue,
-    ///   isKeyboardNavigating (@Binding), isHovered (@State), promotionPulseIsBright (@State),
-    ///   promotionPulseTask (@State), isPeekVisible (@State), peekTask
-    ///   (@State), tileFrame (@State), peekModel (@Environment), contrast
-    ///   (@Environment), reduceMotion (@Environment), appSettingsStore
-    ///   (@Environment), isCommandKeyHeld (@Environment).
-    ///
-    /// Excluded, not missed:
-    /// - Every closure above — never comparable, excluded per the Task 3
-    ///   invariant. Their identity has no bearing on what the row displays.
-    /// - `focusedRowTarget` (`FocusState<SidebarVisibleRowTarget?>.Binding`)
-    ///   — a `Binding` wraps get/set closures, so it isn't comparable, and
-    ///   its only use here is wiring `.focused(_:equals:)`. Its RENDERED
-    ///   effect is already fully captured: the caller precomputes
-    ///   `isKeyboardFocused` from this same binding's current value at
-    ///   construction time (`focusedRowTarget.wrappedValue == .session(id)`),
-    ///   so `isKeyboardFocused` alone determines everything this binding's
-    ///   value would otherwise change about the row.
-    /// - `isKeyboardNavigating` (`@Binding<Bool>`) — write-only plumbing for
-    ///   the tap and hover handlers to clear keyboard-modality state on a
-    ///   pointer signal. Its RENDERED effect is fully captured by
-    ///   `isKeyboardNavigatingValue` below, an immutable snapshot taken at
-    ///   construction time; comparing the binding itself would be comparing
-    ///   get/set closures (not comparable), and reading through its live
-    ///   getter from `==` would see the CURRENT value on both the old and
-    ///   new instance being compared (they share the same binding), making
-    ///   the read permanently self-equal and inert.
-    /// - `isHovered`, `promotionPulseIsBright`, `promotionPulseTask`,
-    ///   `isPeekVisible`, `peekTask`, `tileFrame` — `@State`, not a
-    ///   constructor input. SwiftUI persists this storage across
-    ///   reconstructions of the SAME row identity and updates it through the
-    ///   ordinary `@State` path, independent of this Equatable gate.
-    /// - `peekModel`, `contrast`, `reduceMotion`, `appSettingsStore`,
-    ///   `isCommandKeyHeld` — `@Environment`, ambient/Observation-tracked
-    ///   reads, not a constructor input. In principle a change to any of
-    ///   these invalidates this row's body directly, but PR #428's live smoke
-    ///   showed env/observation invalidation across an `EquatableView` gate
-    ///   staling on macOS 15 — settings a render path depends on must ALSO be
-    ///   passed as compared constructor snapshots (see `tintedHighContrast`).
-    ///
-    /// `isKeyboardNavigatingValue` is included as a plain field for the same
-    /// reason `isKeyboardFocused` is: `interactiveTile` gates
-    /// `.awFocusRing` on keyboard focus/modality or `showsSearchFocusCue`, so
-    /// the ring's rendered state has to match what the key compares — an
-    /// equal-comparing row that skipped re-render could otherwise show a
-    /// stale ring after a keyboard→pointer modality switch. Both callers
-    /// pass their live value at construction time (mirroring how
-    /// `isKeyboardFocused` is already precomputed from `focusedRowTarget`),
-    /// so this is a snapshot, not a binding read.
-    ///
-    /// `isPinned`/`originGroupPhrase` are two more fields beyond the
-    /// original brief: `isPinned` changes `pinMenuTitle` (context-menu title
-    /// + its named accessibility action), and `originGroupPhrase` changes
-    /// `rowAccessibilityValue`'s spoken origin fragment — it carries a
-    /// composed localized phrase, not a bare group name, so the same origin
-    /// group reads differently per section. Both are call-site-varying
-    /// (`SidebarPinnedSectionView` and `SidebarAttentionSectionView` pass a
-    /// real phrase; `SidebarGroupView` passes `isPinned: false` and `nil`).
-    ///
-    /// `canReorderWithinGroup` is here for the same reason: it decides whether
-    /// the Move Workspace Up/Down accessibility actions render at all, so a
-    /// row that skipped re-render on a change would offer actions that no-op.
+    /// Exclude closures and bindings themselves. Compare snapshots of focus
+    /// and keyboard modality because the old and new copies of a row read
+    /// the same current value from a shared binding. SwiftUI tracks local
+    /// state separately. On macOS 15, environment changes can stall behind
+    /// `.equatable()`, so compare settings such as `tintedHighContrast` too (PR #428).
     private struct RenderKey: Equatable {
         let sessionID: TerminalSession.ID
         let title: String

@@ -47,7 +47,7 @@ struct SidebarGroupReorderDropDelegate: DropDelegate {
         }
 
         // Hold the drop if the frame cache isn't populated yet rather than
-        // letting the resolver bias to the end of the list (Codex #3).
+        // letting the resolver bias to the end of the list.
         guard let preRemovalIndex = insertionIndex(for: info.location.y) else {
             return false
         }
@@ -111,10 +111,8 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
     let activeDragID: UUID?
     let activeWorkspaceDragSourceID: TerminalSession.ID?
     let activeWorkspaceDragSourceGroupID: SessionGroup.ID?
-    /// True while the active workspace drag started from a pinned tile.
-    /// Pin/unpin via drag across the pinned-section boundary is out of scope
-    /// for v1, so a group target must not light up or accept during a pinned
-    /// drag — the pinned-section delegate owns those drops.
+    /// Only the pinned section accepts drags from pinned tiles. Moving a
+    /// workspace across that boundary requires the pin or unpin command.
     let activeDragSourceIsPinned: Bool
     let allowsCrossGroupMoves: Bool
     let setInsertionIndex: (Int?) -> Void
@@ -156,7 +154,7 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
         }
 
         // Hold the drop until row frames are cached rather than biasing to
-        // the end of the list (Codex #3).
+        // the end of the list.
         guard let preRemovalIndex = insertionIndex(for: info.location.y) else {
             return false
         }
@@ -251,7 +249,7 @@ struct SidebarWorkspaceHeaderDropDelegate: DropDelegate {
     let activeDragKind: SidebarDragKind?
     let activeDragID: UUID?
     /// See `SidebarWorkspaceListDropDelegate.activeDragSourceIsPinned` — a
-    /// pinned-sourced drag must not target group chrome in v1.
+    /// drag from a pinned tile must not target group chrome.
     let activeDragSourceIsPinned: Bool
     let setIsTargeted: (Bool) -> Void
     let onUncollapse: () -> Void
@@ -291,11 +289,8 @@ struct SidebarWorkspaceHeaderDropDelegate: DropDelegate {
             return false
         }
 
-        // Always insert at the top of the group so the landing position
-        // matches the header insertion indicator (which renders at the
-        // header's bottom edge = top of the group's content). Collapsed
-        // groups expand first; previously they appended to the bottom,
-        // contradicting the indicator.
+        // The indicator sits just below the header, so the drop belongs
+        // at index zero even when the group needs to expand first.
         let expectedDragID = activeDragID
         decodeWorkspaceDragItem(from: provider, expectedDragID: expectedDragID) { item in
             guard item.dragID == expectedDragID else {
@@ -324,7 +319,7 @@ struct SidebarEmptyWorkspaceDropDelegate: DropDelegate {
     let activeDragKind: SidebarDragKind?
     let activeDragID: UUID?
     /// See `SidebarWorkspaceListDropDelegate.activeDragSourceIsPinned` — a
-    /// pinned-sourced drag must not target an empty group in v1.
+    /// drag from a pinned tile must not target an empty group.
     let activeDragSourceIsPinned: Bool
     let setIsTargeted: (Bool) -> Void
     let onAcceptDrop: (TerminalSession.ID) -> Void
@@ -385,11 +380,8 @@ struct SidebarEmptyWorkspaceDropDelegate: DropDelegate {
     }
 }
 
-/// Reorders tiles inside the synthetic Pinned section. Accepts only drags
-/// that STARTED from a pinned tile — pin/unpin via drag across the section
-/// boundary is deliberately out of scope for v1 (context menu covers it),
-/// so an unpinned workspace drag must not target this section, and a pinned
-/// drag must not target groups (gated in the group delegates).
+/// Reordering must stay within the pinned section. Pinning and unpinning
+/// are explicit menu actions.
 ///
 /// Mirrors `SidebarWorkspaceListDropDelegate` exactly: same validateDrop
 /// discipline, same held-drop-until-frames-cached guard, same post-removal
@@ -521,13 +513,7 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
 }
 
 struct NewWorkspaceInGroupRow: View {
-    /// SidebarGroupView's only call site already unmounts this row entirely
-    /// while filtering (`!isFiltering` on the `if` around it), so this
-    /// property — and the `.sidebarDrop(enabled:)` term and `.onChange`
-    /// below that key off it — are currently unreachable. Kept as
-    /// belt-and-braces: this is a reusable row, and a future call site that
-    /// doesn't gate on `!isFiltering` shouldn't have to rediscover why a
-    /// filtered drag can still create a workspace.
+    /// Keep drop-to-create disabled during filtering even if the row stays mounted.
     let isFiltering: Bool
     /// Disambiguates this row from the identical one in every other expanded
     /// group. Without it the VoiceOver rotor lists N items all reading
@@ -593,11 +579,7 @@ struct NewWorkspaceInGroupRow: View {
                 alignment: .leading
             )
             .background(Color.aw.surface.elevated.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
-            // Border only while drag-targeted. The row used to also rest
-            // bordered in an empty group, as a "there's nothing here" cue, but
-            // that made the same control look like two different things
-            // depending on whether the group happened to be empty. The dashed
-            // stroke now means one thing: drop here.
+            // Reserve the dashed border for active drop targets, even in empty groups.
             .overlay {
                 if activeDragKind == .workspace, isDropTargeted {
                     RoundedRectangle(cornerRadius: 7)
