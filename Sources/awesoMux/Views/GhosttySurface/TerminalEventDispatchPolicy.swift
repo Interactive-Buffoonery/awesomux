@@ -59,7 +59,7 @@ struct PaneStoreWriteKey: Equatable {
 ///
 /// Mirrors the snapshot-then-revalidate guard
 /// `CommandBridgeEnactor.beginExitSupervision` already uses for its own
-/// async exit-probe Task (INT-587 review).
+/// async exit-probe Task.
 enum DeferredPaneEventDispatchGuard {
     static func shouldApply(
         capturedSessionID: TerminalSession.ID,

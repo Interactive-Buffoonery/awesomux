@@ -32,23 +32,14 @@ private struct SurfaceSearchBar: View {
     @Bindable var searchState: SurfaceSearchState
 
     var body: some View {
-        // Read here, not inside the binding's getter: that getter is an escaping
-        // closure run outside the `withObservationTracking` scope wrapping
-        // `body`, so it registers no dependency. The sheet presents anyway
-        // because SwiftUI re-reads the binding from its own attribute node —
-        // undocumented, and exactly the kind of thing an OS point release moves.
+        // The binding's escaping getter runs outside `body`'s observation
+        // scope. Read both values here to register the dependencies.
         let scrollbackDump = searchState.scrollbackDump
         let scrollbackDumpRevision = searchState.scrollbackDumpRevision
         return ZStack {
-            // SwiftUI will not present a sheet whose host renders nothing.
-            // This sheet's only host was the find bar, so with the bar closed —
-            // the ordinary state — Show Scrollback (⇧⌘F) silently did nothing,
-            // and started working only once ⌘F had mounted the bar. A clear
-            // base outside the conditional keeps the host mounted; hit testing
-            // stays off so it cannot swallow clicks on the terminal surface
-            // this overlay sits on top of, and it stays out of the
-            // accessibility tree by declaration rather than by `Color` happening
-            // to expose no element.
+            // Show Scrollback (⇧⌘F) needs a mounted sheet host even when
+            // Find is closed. Keep that host out of hit testing and the
+            // accessibility tree so the terminal underneath stays usable.
             Color.clear
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -73,9 +64,8 @@ private struct SurfaceSearchBar: View {
                 }
             ),
             onDismiss: {
-                // Replays a queued managed-SSH offer at the app root; fires
-                // only for a sheet that genuinely presented, unlike the old
-                // aggregate isAnySheetPresented onChange (issue #202).
+                // Replays a queued managed-SSH offer at the app root only after a sheet
+                // that genuinely presented closes.
                 NotificationCenter.default.post(
                     name: .awesoMuxManagedSSHOfferReplayRequested,
                     object: nil

@@ -172,38 +172,19 @@ final class DocumentTextScrollView: NSScrollView {
 
 // MARK: - MarkdownTextView
 
-/// NSViewRepresentable wrapper over a selectable, non-editable `NSTextView`
-/// backed by `MarkdownAttributedStringBuilder`. Selection→source mapping lives
-/// in `SelectionSourceMapping`; this view exposes the seam via
-/// `selectedSourceSpan`.
-///
-/// ## INVARIANT
-/// The `NSTextView`'s text storage string equals
-/// `doc.runs.map(\.text).joined()` — no badge or markup characters inserted.
-/// Highlights are `.backgroundColor` attributes only; badges are drawn by
-/// `CommentBadgeOverlay`, a sibling overlay view.
-///
-/// ## Inputs and callbacks
-/// - `selectedSourceSpan`: coordinator sets this from
-///   `textViewDidChangeSelection`. Nil when the current selection has no safe
-///   source span.
-/// - `highlightColor`: highlight tint for `<mark>` runs.
-/// - `onPillClicked` (Bigfoot): callback when a comment `•••` pill is clicked.
-/// - `onAddPillClicked` (Bigfoot): callback when the add `•••` pill is clicked.
-/// - `annotationsInteractive`: disables annotation actions while their source snapshot reloads.
-/// - `selectionTouchesMark` (Bigfoot): suppresses the add pill when true.
-/// - `onTextViewAvailable` (Bigfoot): surfaces NSTextView reference for popover anchoring.
-/// - `scrollAnchorOffset`: source offset to scroll-to on appear.
+/// Keep the text storage string equal to `doc.runs.map(\.text).joined()`
+/// so `SelectionSourceMapping` can map selections to source offsets.
+/// Highlights change only the background color. `CommentBadgeOverlay`
+/// draws badges separately so they never add characters to the text.
 @MainActor
 struct MarkdownTextView: NSViewRepresentable {
     let doc: RenderedDocument
 
-    /// Selected source span in UTF-8 byte offsets.
+    /// UTF-8 byte offsets, or nil when the selection has no safe source span.
     @Binding var selectedSourceSpan: Range<Int>?
 
-    // Rendering and scrolling inputs.
     var highlightColor: NSColor = .systemYellow.withAlphaComponent(0.3)
-    /// Adaptive text color derived from the terminal background (INT-562 dark-on-dark fix).
+    /// Adaptive text color derived from the terminal background.
     var textColor: NSColor? = nil
     /// The terminal background itself, for hues that must be tuned against the
     /// surface rather than the app appearance (diff line colors).
@@ -216,14 +197,14 @@ struct MarkdownTextView: NSViewRepresentable {
     /// Remote snapshots keep document links actionable for Md→Md navigation;
     /// generated read-only documents still render them as plain text.
     var allowsDocumentLinks = true
-    /// Whether snapshot-backed annotation actions can run. Pills remain visible
-    /// while false so existing comments still provide location context.
+    /// Disable actions during a snapshot reload. Keep pills visible so
+    /// readers can still locate existing comments.
     var annotationsInteractive = true
     /// When true, copy writes only `.string` so invisible annotation/link
     /// attributes cannot escape through rich pasteboard representations.
     var copiesPlainTextOnly = false
 
-    // Bigfoot seams
+    // Annotation callbacks
     /// Called when a comment pill is clicked. Args: markID, pill rect in overlay coords, overlay view.
     var onPillClicked: ((String, NSRect, NSView) -> Void)? = nil
     /// Called when the add pill is clicked. Args: pill rect in overlay coords, overlay view.
@@ -238,8 +219,8 @@ struct MarkdownTextView: NSViewRepresentable {
         localized: "Document content",
         comment: "Accessibility label for a document text view with content")
 
-    /// Fix 3 (INT-562): called when the user FINALISES a text selection (mouseUp with a
-    /// non-empty range that does not touch an existing mark). Args: source span, trailing
+    /// Called when the user finalizes a non-empty text selection that does
+    /// not touch an existing mark. Args: source span, trailing
     /// glyph rect in text-view coords, the text view itself (for NSPopover anchoring).
     /// The parent uses this to auto-present the compose popover without a pill-click step.
     var onSelectionFinalized: ((Range<Int>, NSRect, NSTextView) -> Void)? = nil
@@ -262,13 +243,13 @@ struct MarkdownTextView: NSViewRepresentable {
     /// the coordinator's source-anchored scroll position.
     var onRegisterScrollAnchorCapture: ((@escaping @MainActor () -> Int?, @escaping @MainActor (Int) -> Bool) -> Void)? = nil
 
-    /// INT-748 PR2: routes a clicked local-markdown link so the opened tab
+    /// Routes a clicked local-markdown link so the opened tab
     /// inherits this document's terminal association. External links are
     /// unaffected; when nil, document links fall back to `GhosttyRuntime.openURL`.
     var onOpenDocumentLink: ((URL) -> Void)? = nil
 
     /// Annotation ids whose highlight and pill are suppressed (the pane's
-    /// hide-resolved filter, INT-580).
+    /// hide-resolved filter).
     var hiddenAnnotationIDs: Set<String> = []
 
     /// Branch-changes file sections. Nil on every other document kind, which
@@ -358,12 +339,8 @@ struct MarkdownTextView: NSViewRepresentable {
     /// `oldCollapsed` and `newCollapsed` are both applied to the SAME unfolded
     /// `doc`, so one call covers a fold, an unfold, and a Collapse All that does
     /// both at once. Only valid while `doc` and `index` are unchanged across the
-    /// pass; the caller checks that before asking.
-    ///
-    /// Replaces a source-span round trip that lost EVERY multi-line selection
-    /// inside a diff fence — diff lines are non-contiguous in source, so the
-    /// span snapped out to the whole fence and the text comparison then failed —
-    /// and reset every caret to offset 0 (review).
+    /// pass; the caller checks that before asking. UTF-16 ranges avoid a
+    /// source-span round trip: diff lines are non-contiguous in source.
     nonisolated static func preservedSelectionRange(
         _ selection: NSRange,
         in doc: RenderedDocument,
@@ -464,7 +441,7 @@ struct MarkdownTextView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = DocumentTextScrollView()
         scrollView.hasVerticalScroller = true
-        // INT-687: wide tables overflow horizontally instead of wrapping at the
+        // Wide tables overflow horizontally instead of wrapping at the
         // pane edge. autohidesScrollers keeps the horizontal bar invisible for
         // documents whose content fits the pane (prose always does — it wraps).
         scrollView.hasHorizontalScroller = true
@@ -476,19 +453,14 @@ struct MarkdownTextView: NSViewRepresentable {
         // the first layout pass, which can produce a single unwrapped line until
         // the first resize. Match the scroll view's content size.
         //
-        // Fix 3/mouseDown (INT-562): use SelectionAwareTextView (NSTextView subclass)
-        // so we can override mouseDown(with:) to detect finalized selections.
-        // NSTextView runs its entire drag-tracking loop inside mouseDown — super.mouseDown
-        // blocks until the mouse is released. mouseUp(with:) is therefore often NEVER
-        // called for drag-selections because the tracking loop consumes the event.
-        // Reading selectedRange() after super.mouseDown returns gives the committed
-        // post-drag selection synchronously, with no stale-range race.
+        // SelectionAwareTextView reports the committed range after NSTextView's
+        // blocking `mouseDown` tracking loop returns; that loop can consume mouseUp.
         let textView = SelectionAwareTextView(frame: NSRect(origin: .zero, size: scrollView.contentSize))
         textView.isEditable = false
         textView.isSelectable = true
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 20, height: 20)
-        // INT-687: the container is effectively infinite in BOTH axes. Prose
+        // The container is effectively infinite in BOTH axes. Prose
         // still wraps to the pane, but via per-paragraph tailIndent (see
         // MarkdownTextViewCoordinator.updateDocumentGeometry) instead of the
         // container width — that decoupling is what lets a wide table row run
@@ -530,9 +502,8 @@ struct MarkdownTextView: NSViewRepresentable {
         // The overlay is a subview OF THE TEXT VIEW (not the clip view): it then
         // rides the documentView as it scrolls, and shares the text view's flipped
         // coordinate space 1:1 so pill rects need no extra conversion. Adding it as
-        // a clip-view sibling (the previous layout) left it non-scrolling AND in a
-        // non-flipped space, which inverted Y and dropped top-of-document pills at
-        // the pane bottom (INT-562 Bigfoot).
+        // a clip-view sibling would leave it non-scrolling and in non-flipped
+        // space, inverting Y and dropping top-of-document pills at the pane bottom.
         let overlay = CommentBadgeOverlay(frame: textView.bounds)
         overlay.autoresizingMask = [.width, .height]
         overlay.annotationsInteractive = annotationsInteractive
@@ -615,7 +586,7 @@ struct MarkdownTextView: NSViewRepresentable {
         // against the TERMINAL the document is drawn on, exactly like the table
         // grid above. `Color.aw.border2` is an app-appearance token: on a light
         // terminal under a dark app it resolved to a light hairline on a light
-        // surface and vanished (review). Solid under Increase Contrast.
+        // surface and vanished. Solid under Increase Contrast.
         let hairlineColor = increaseContrast ? base : base.withAlphaComponent(0.14)
 
         // Only re-build the attributed string when baked-in attributes change.
@@ -637,7 +608,7 @@ struct MarkdownTextView: NSViewRepresentable {
         // but must NOT re-fire the scroll anchor, or a theme switch would jump the
         // user back to a stale pendingScrollAnchor left over from the last reload.
         // String equality hides normalization-only rewrites that change source offsets.
-        // ponytail: O(source bytes) per update; use a byte-aware revision if UI profiling warrants it.
+        // Source comparison is O(source bytes) per update.
         let docSourceChanged = !(context.coordinator.lastSource?.utf8.elementsEqual(doc.source.utf8) ?? false)
         // The index term is not redundant with the source: a refresh can
         // reproduce an identical source under a changed index, and skipping the
@@ -646,8 +617,7 @@ struct MarkdownTextView: NSViewRepresentable {
         // per-selection-event one, and the index carries a section per changed
         // file. It stays near-free only because the same `@State` instance is
         // handed down each pass, so Array's buffer-identity fast path settles it
-        // without touching an element. Upgrade path if the index is ever rebuilt
-        // per render: give it a generation stamp and compare that instead.
+        // without touching an element.
         let foldChanged =
             context.coordinator.lastCollapsedSections != collapsedSections
             || context.coordinator.lastSectionIndex != sectionIndex
@@ -760,7 +730,7 @@ struct MarkdownTextView: NSViewRepresentable {
                         in: textView,
                         preserving: preservedRange
                     )
-                    // INT-687: a fresh storage carries no tailIndent — rewrap + resize now.
+                    // A fresh storage carries no tailIndent — rewrap + resize now.
                     context.coordinator.noteStorageReplaced()
                 }
                 didReplaceTextStorage = true
@@ -808,7 +778,7 @@ struct MarkdownTextView: NSViewRepresentable {
                 // A pass that reloads AND folds has two claims on the viewport.
                 // The clicked heading wins: this anchor lands a runloop later and
                 // would otherwise override the re-anchor performed synchronously
-                // below (review).
+                // below.
                 let foldOwnsViewport =
                     foldChanged && context.coordinator.pendingSectionReanchor != nil
                 if docSourceChanged, !foldOwnsViewport, let anchor = scrollAnchorOffset {
@@ -881,7 +851,6 @@ struct MarkdownTextView: NSViewRepresentable {
             context.coordinator.lastHighlightColor = highlightColor
             context.coordinator.lastHiddenAnnotationIDs = hiddenAnnotationIDs
         }
-        // Fix 3: push finalization callback + mark-touch guard to coordinator every update.
         context.coordinator.onSelectionFinalized = onSelectionFinalized
         context.coordinator.onSelectionChanged = onSelectionChanged
         context.coordinator.onSourceUpdateDeferred = onSourceUpdateDeferred
@@ -958,7 +927,7 @@ struct MarkdownTextView: NSViewRepresentable {
             // A selection-only update doesn't move any glyphs, so skipping the full
             // ensureLayout pass here avoids forcing a whole-document layout per selection
             // event; the add-pill below still follows the selection on every update.
-            // Fix (INT-562 Bug 2): after setAttributedString, TextKit 2 has scheduled but
+            // After setAttributedString, TextKit 2 has scheduled but
             // not yet completed layout. glyphTrailingRectInTextView uses firstRect(for:),
             // which depends on finalized layout — if called too early it returns .zero and
             // the pill is skipped. Force a layout pass first so the pill positions are
@@ -975,7 +944,7 @@ struct MarkdownTextView: NSViewRepresentable {
                 // Badge ordinals for VoiceOver ("Comment 2") come from the doc's
                 // span-annotation order, matching the popover's display number.
                 // One O(n) pass — displayNumber(for:) rescans per call, and a
-                // loop of it went quadratic (review).
+                // loop of it went quadratic.
                 overlay.updateBadges(
                     attr: attr,
                     textView: textView,
@@ -1000,7 +969,7 @@ struct MarkdownTextView: NSViewRepresentable {
                 // task's ~1-frame lifetime). Read attr and doc from the coordinator AT
                 // FIRE TIME, not from schedule-time captures: a reload can swap the
                 // text storage in between, and unioning mark ranges from a stale attr
-                // against the new layout places pills on text that moved (review).
+                // against the new layout places pills on text that moved.
                 let coordinator = context.coordinator
                 Task { @MainActor in
                     guard let currentAttr = coordinator.currentAttr else { return }
@@ -1097,14 +1066,13 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     weak var textView: NSTextView? = nil
     weak var badgeOverlay: CommentBadgeOverlay? = nil
 
-    // Fix 3 (INT-562): auto-present compose popover on finalized selection.
     var onSelectionFinalized: ((Range<Int>, NSRect, NSTextView) -> Void)? = nil
     var onSelectionChanged: ((Bool) -> Void)? = nil
     var onSourceUpdateDeferred: (() -> Void)? = nil
     var selectionTouchesMark: Bool = false
     var annotationsInteractive = true
 
-    // INT-748 PR2: document links inherit the host tab's terminal association.
+    // Document links inherit the host tab's terminal association.
     var onOpenDocumentLink: ((URL) -> Void)? = nil
 
     // Branch-changes folding.
@@ -1135,7 +1103,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         // A sibling of the clip view rather than a document subview, so it does
         // not scroll with the text.
         //
-        // Step 0 finding: NSScrollView.isFlipped is unconditionally TRUE on
+        // NSScrollView.isFlipped is unconditionally TRUE on
         // macOS 15 (it does not track the document view — an unflipped or absent
         // document view reports the same), so the scroll view's own space has y
         // growing DOWNWARD and the top edge at `clip.frame.minY`. The clip view
@@ -1313,7 +1281,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         self._selectedSourceSpan = selectedSourceSpan
     }
 
-    // MARK: - Wide-table overflow (INT-687)
+    // MARK: - Wide-table overflow
 
     /// Wrap width last applied to prose paragraphs. Nil forces a full pass —
     /// set whenever the text storage is replaced, because a fresh storage's
@@ -1584,7 +1552,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         }
     }
 
-    /// INT-687 wide-table overflow. The text container is infinite in both
+    /// Wide-table overflow. The text container is infinite in both
     /// axes; prose wraps to the pane via per-paragraph `tailIndent` while
     /// table rows run to their natural tab-stop width. The text view's frame
     /// is then computed from actual layout usage — `max(clip width, widest
@@ -1725,22 +1693,13 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         storage.endEditing()
     }
 
-    /// Called by `SelectionAwareTextView.mouseDown(with:)` after `super.mouseDown`'s
-    /// internal tracking loop has finished (and the drag-selection is fully committed).
-    /// Reads the now-stable `selectedRange()`, maps it to a source span, and fires
-    /// `onSelectionFinalized` if the span doesn't touch an existing mark.
+    /// Called after `super.mouseDown`'s internal tracking loop has committed
+    /// the drag selection. Map the stable range to a source span and fire
+    /// `onSelectionFinalized` only when it does not touch an existing mark.
     ///
-    /// Fix 1 (INT-562): we now reach here via `mouseDown` rather than `mouseUp`.
-    /// NSTextView runs its drag-tracking loop entirely inside `mouseDown`, so
-    /// `super.mouseDown` blocks until mouse-up. By the time it returns the selection
-    /// is committed. The old `mouseUp` override was frequently never called for
-    /// drag-selections because AppKit's internal tracking loop consumed the event.
-    ///
-    /// Fix 2 (INT-562): removed the early `guard !selectionTouchesMark` check. The
-    /// `selectionTouchesMark` binding is pushed from SwiftUI and can lag behind by one
-    /// update cycle — a fresh drag that doesn't touch any mark could still read a
-    /// stale `true`. Instead we read the range, compute the span, and gate on the
-    /// accurate, span-based `spanTouchesExistingMark` check only.
+    /// The SwiftUI `selectionTouchesMark` binding can lag by one update cycle.
+    /// Use the current range's span-based check rather than rejecting a fresh
+    /// selection on a stale binding.
     @MainActor
     func handleSelectionFinished(in textView: NSTextView) {
         // Unlike selectionTouchesMark, this state is authoritative for whether
@@ -1752,7 +1711,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         guard let span = SelectionSourceMapping.sourceSpan(forSelectedUTF16: utf16Range, in: doc) else { return }
         // Use the accurate span-based mark check — don't rely on the potentially-lagging binding.
         if SelectionSourceMapping.spanTouchesExistingMark(span, in: doc) { return }
-        // Fix 3 (INT-562): ensure layout before computing the trailing rect so
+        // Ensure layout before computing the trailing rect so
         // glyphTrailingRectInTextView doesn't return nil on a freshly-laid-out doc.
         if let layoutManager = textView.textLayoutManager {
             layoutManager.ensureLayout(for: layoutManager.documentRange)
@@ -1810,7 +1769,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     /// Routes a clicked link through `MarkdownLinkRouting`.
     ///
     /// `.document(url)` — opens via `onOpenDocumentLink` so the new tab inherits
-    /// this document's terminal association (INT-748 PR2); falls back to the
+    /// this document's terminal association; falls back to the
     /// static `GhosttyRuntime.openDocumentHandler` path when unset.
     ///
     /// `.external(url)` — routes through `GhosttyRuntime.openURL`, which runs the
@@ -1886,9 +1845,8 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         guard let utf16Idx = foundUTF16, utf16Idx < attr.length,
             let doc = lastDoc
         else { return nil }
-        // INT-567: intra-run precise mapping instead of the old run-start-only
-        // .sourceOffset attribute — a glyph halfway through a long paragraph
-        // anchors to its own byte offset, not the paragraph start.
+        // Map the glyph to its intra-run byte offset so a scroll anchor inside
+        // a long paragraph does not snap to its start.
         return SelectionSourceMapping.sourceOffset(forRenderedUTF16: utf16Idx, in: doc)
     }
 
@@ -1927,7 +1885,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
             )
         else { return false }
 
-        // INT-567: a TextKit 2 layout fragment spans a whole paragraph, so
+        // A TextKit 2 layout fragment spans a whole paragraph, so
         // fragment.minY alone would restore to the paragraph start no matter how
         // precise the byte offset is. Descend to the text LINE fragment that
         // contains the mapped index — the mirror of the capture-side line walk
@@ -1957,7 +1915,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         let inset = textView.textContainerInset
         let scrollY = max(0, y + inset.height - 4)
         // Preserve the horizontal position: the source anchor is a vertical
-        // concept, and since INT-687 wide tables give the document a real
+        // concept, and wide tables give the document a real
         // horizontal range — snapping x to 0 on every reload would yank a
         // user off the column they were inspecting. The clip view clamps the
         // carried-over x if the new content is narrower.

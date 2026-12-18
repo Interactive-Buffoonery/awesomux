@@ -57,9 +57,7 @@ struct SettingsSection<Content: View>: View {
     }
 
     private var kickerText: String {
-        // Clamp to 0...99 so `%02d` always renders as a two-character
-        // kicker. The handoff uses sequential 01..08 numbering today, but
-        // the clamp makes the component safe to reuse without surprise.
+        // Clamp to 0...99 so `%02d` always renders as a two-character kicker.
         let clamped = min(max(index, 0), 99)
         return String(format: "%02d", clamped)
     }

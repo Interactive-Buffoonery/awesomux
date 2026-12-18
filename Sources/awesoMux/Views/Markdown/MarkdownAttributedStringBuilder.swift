@@ -55,8 +55,7 @@ struct TableCellGrid: Hashable {
 ///
 /// Source mapping (selection spans, scroll anchors) works directly off
 /// `RenderedDocument.runs` via `SelectionSourceMapping` — no per-character
-/// source attribute is stored here (INT-567 removed the old `.sourceOffset`
-/// key, which stamped only run-start offsets and nothing read anymore).
+/// source attribute is stored here.
 enum MarkdownAttributedStringBuilder {
     /// Leading space reserved on section headings for the fold chevron.
     static let sectionHeadingGutter: CGFloat = 18
@@ -109,7 +108,7 @@ enum MarkdownAttributedStringBuilder {
         var occurrences: [String: Int] = [:]
         // Membership only, resolved once: `index.section(key:)` per heading was
         // a linear scan, so a diff with thousands of files paid O(n²) on the
-        // main thread per rebuild (review).
+        // main thread per rebuild.
         let known = Set(index.keys)
         for heading in BranchDiffSectionIndex.headingSpans(in: doc.runs) {
             let text = BranchDiffSectionIndex.keyText(headingRuns: doc.runs[heading])
@@ -553,7 +552,7 @@ enum MarkdownAttributedStringBuilder {
     ///
     /// Resolved against the terminal background when the caller knows it: the
     /// document sits on the terminal surface, whose color is independent of
-    /// app appearance (INT-285), so a dynamic token keyed off light/dark mode
+    /// app appearance, so a dynamic token keyed off light/dark mode
     /// can land Mocha green on a Latte-bright terminal at 1.5:1 and take the
     /// gutter sign — the one non-color cue — with it. Without a background the
     /// dynamic token is the best available guess.

@@ -27,7 +27,7 @@ final class CommentBadgeOverlay: NSView {
     /// Match the host `NSTextView`, which is flipped. Pill rects are computed in
     /// text-view (flipped) space; sharing the flip means no Y inversion when the
     /// overlay draws them — the bug that placed top-of-document pills at the pane
-    /// bottom (INT-562 Bigfoot).
+    /// bottom.
     override var isFlipped: Bool { true }
 
     // MARK: - Model
@@ -92,7 +92,7 @@ final class CommentBadgeOverlay: NSView {
     /// Full-alpha terminal text color for the fold chevron. The chevron is an
     /// affordance, not a hairline, so it does not share the border's dimming —
     /// and the sticky header draws its own chevron at full alpha, so a dimmed
-    /// one here made the same glyph change weight as it pinned (review).
+    /// one here made the same glyph change weight as it pinned.
     var chevronColor: NSColor? = nil {
         didSet { if oldValue != chevronColor { needsDisplay = true } }
     }
@@ -126,7 +126,7 @@ final class CommentBadgeOverlay: NSView {
     /// too, mirroring the border cache above. Without this, a resize that
     /// rewraps marked text left pills — and their mouse/accessibility hit
     /// targets — at pre-reflow coordinates until the next source/highlight/
-    /// filter change (adversarial review). Cleared for annotation-free
+    /// filter change. Cleared for annotation-free
     /// documents so they keep the nil fast-path in `layout()`.
     private weak var badgeTextView: NSTextView?
     private var badgeAttr: NSAttributedString?
@@ -294,7 +294,7 @@ final class CommentBadgeOverlay: NSView {
         return pillAccessibilityChildren() + sectionAccessibilityChildren() + materializedTableElements()
     }
 
-    // MARK: - AXTable tree (INT-687)
+    // MARK: - AXTable tree
 
     /// Identity of one node in a table's accessibility tree, used to look up its
     /// CURRENT rect in `tableAXFrames` at query time. Elements are cached across
@@ -351,8 +351,6 @@ final class CommentBadgeOverlay: NSView {
     /// overlay layout — a crafted document could otherwise claim enormous
     /// indices from tiny input and hang the main thread during resize. Past
     /// the cap a table keeps its drawn borders but exposes no AXTable.
-    // ponytail: 5000 cells is far beyond usable VoiceOver navigation; raise if
-    // a real document ever hits it.
     static let axTableCellCap = 5_000
 
     /// Test hook: the AXTable tree, materializing it the way an accessibility
@@ -643,8 +641,8 @@ final class CommentBadgeOverlay: NSView {
     /// them. Same contract as the AXTable tree above: VoiceOver holds these
     /// while the user navigates, so a fold — which changes only value and
     /// geometry — must hand back the SAME identities with fresh state, or the
-    /// cursor drops and the announced value is whatever was true at build time
-    /// (review). Elements are addressed by POSITION in `sectionChrome`; the
+    /// cursor drops and the announced value is whatever was true at build time.
+    /// Elements are addressed by POSITION in `sectionChrome`; the
     /// signature below rebuilds them whenever that ordering can have moved.
     private var builtSectionElements: [PillAccessibilityElement]?
     /// Per-section fingerprint of everything baked into an element at build
@@ -716,7 +714,7 @@ final class CommentBadgeOverlay: NSView {
     /// Recompute pill positions from the text layout manager.
     ///
     /// Each pill is anchored at the **trailing edge of the mark's last glyph**, not
-    /// the line fragment's trailing edge — Fix 2 (INT-562). For a mark in the middle
+    /// the line fragment's trailing edge. For a mark in the middle
     /// of a paragraph the pill sits immediately after the highlighted text regardless
     /// of line length; for a mark that wraps, the pill appears after the last glyph
     /// on the mark's final wrapped line.
@@ -830,7 +828,7 @@ final class CommentBadgeOverlay: NSView {
 
     /// Test seam: how many times the whole-document `.diffSectionKey` walk has
     /// actually run. The cache above is the difference between a fold costing
-    /// one document walk and costing three (the sync pass, the INT-562 async
+    /// one document walk and costing three (the sync pass, the async
     /// pass, and the layout that follows), which no wall-clock assertion can
     /// state deterministically.
     private(set) var sectionKeyEnumerationCountForTesting = 0
@@ -921,7 +919,7 @@ final class CommentBadgeOverlay: NSView {
         guard out != previous else { return }
         window?.invalidateCursorRects(for: self)
         // A fold changes each button's value; the held elements resolve that
-        // live, but an assistive client only re-reads when told to (review).
+        // live, but an assistive client only re-reads when told to.
         // Deliberately NOT posted for a pure geometry move: `out != previous`
         // also fires on every layout frame of a pane drag, and announcing each
         // one turns a drag into a notification stream with VoiceOver on. That
@@ -958,13 +956,13 @@ final class CommentBadgeOverlay: NSView {
     /// text-view/overlay space), padded to sit just outside the text. A cell that
     /// laid out across more than one line fragment means its row wrapped — the
     /// tab-stop column model no longer matches the glyphs, so that table's grid is
-    /// suppressed instead of stroking rules through wrapped text. Since INT-687
-    /// the container is infinite (wide tables overflow into a horizontal scroll,
+    /// suppressed instead of stroking rules through wrapped text. The container is
+    /// infinite (wide tables overflow into a horizontal scroll,
     /// they don't wrap), so this suppression is a safety net, not the norm.
     /// The `.tableCellGrid` cell ranges of `attr`, scanned once per attributed-
     /// string instance — the same deal `sectionKeyRanges` gets, and for the same
     /// reason: the scan walks EVERY attribute run of the document, and a fold
-    /// runs `updateBadges` twice (the sync pass and the INT-562 async one) on
+    /// runs `updateBadges` twice (the sync pass and the async layout pass) on
     /// top of every layout tick a pane drag fires. Only the per-cell rect
     /// resolution below is cheap enough to repeat.
     ///
@@ -1020,14 +1018,13 @@ final class CommentBadgeOverlay: NSView {
             borderAttr = attr
             borderTextView = textView
         }
-        // segments > 1 suppression: since INT-687 the container is infinite and
+        // segments > 1 suppression: the container is infinite and
         // table rows cannot wrap, so this is a retained safety net (e.g. a
-        // TextKit fallback path), not the wide-table handler it was under the
-        // width-tracking container.
+        // TextKit fallback path).
         tableBorderRects = Self.gridLines(for: cells.filter { !wrappedTables.contains($0.grid.table) })
         tableCellInfos = infos
 
-        // INT-687 AXTable upkeep: frames refresh on every pass (built elements
+        // AXTable upkeep: frames refresh on every pass (built elements
         // look their rects up live), but the element tree is only INVALIDATED
         // when the table STRUCTURE changes — VoiceOver holds element references
         // while navigating, and churning identities per reflow would drop its
@@ -1361,9 +1358,6 @@ final class CommentBadgeOverlay: NSView {
 
     private func drawChevron(for chrome: SectionChrome, inset: NSSize) {
         let tint = chevronColor ?? .labelColor
-        // ponytail: the symbol is rebuilt per visible heading rather than cached.
-        // System symbol lookup is cheap and only rows in the dirty rect draw;
-        // cache per (appearance, tint) if a scroll profile ever shows it.
         let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [tint]))
         guard
@@ -1385,7 +1379,7 @@ final class CommentBadgeOverlay: NSView {
     private static let countsBadgePadding: CGFloat = 4
 
     /// The scrolled visible region in overlay (== document) space. The badge is
-    /// pinned to the CLIP's trailing edge, not this view's: since INT-687 the
+    /// pinned to the CLIP's trailing edge, not this view's: the
     /// text view is max(clip width, widest line), so a wide unwrapped line would
     /// otherwise push the badge outside the visible pane — and the clip's
     /// `origin.x` moves with a horizontal scroll, which the width alone misses.
@@ -1402,7 +1396,7 @@ final class CommentBadgeOverlay: NSView {
         let size = text.size(withAttributes: [.font: countsBadgeFont])
         // Padding on BOTH sides of the text, inside the trailing inset: the
         // origin backs off two paddings so the plate's right edge lands on the
-        // inset instead of one padding past it (review).
+        // inset instead of one padding past it.
         return NSRect(
             x: clipRect.maxX - inset.width - size.width - countsBadgePadding * 2,
             y: headingMinY + (sectionHeadingLineHeight - size.height) / 2 - 1,
@@ -1444,10 +1438,10 @@ final class CommentBadgeOverlay: NSView {
         let pillLabel = "•••"
         let font = pillFont()
 
-        // Fix 1 + Fix 4 (INT-562): opaque Catppuccin Mauve pill background so the pill
+        // Opaque Catppuccin Mauve pill background so the pill
         // occludes text behind it and reads as a solid affordance. The add-pill uses
         // the same hue at 0.55 alpha so it reads as a lighter "pending" state while
-        // still covering text beneath it (much less transparent than the old 0.12).
+        // still covering text beneath it.
         // Use the public Color.aw design-system API; NSColor(Color) resolves the dynamic
         // SwiftUI color to the current appearance.
         let mauveColor = NSColor(Color.aw.mauve)

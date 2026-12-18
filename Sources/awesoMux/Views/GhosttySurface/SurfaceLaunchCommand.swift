@@ -8,7 +8,7 @@ enum SurfaceLaunchCommand: Equatable {
     /// Plain local login shell; `createSurface(command: nil)`.
     case localShell
     /// `amx attach <id>` against the local daemon, optionally wrapped by the
-    /// D1/D4 bridge preflight.
+    /// bridge preflight.
     case bridgeAttach(String)
     /// Direct `ssh … zmx attach <name>` fallback without a local carrier.
     /// Its exit status uses a separate file instead of the amx status feed.

@@ -66,7 +66,7 @@ extension GhosttySurfaceNSView {
             else {
                 // No current daemon incarnation means there is no trusted pid
                 // to walk. Still quit-safe (daemon-backed), but close-risk stays unproven —
-                // `.bridged` here would read as "verified idle" (issue #190).
+                // `.bridged` here would read as "verified idle".
                 return (.bridgedIndeterminate, nil)
             }
             return (
@@ -103,7 +103,7 @@ extension GhosttySurfaceNSView {
         return sample.comm
     }
 
-    /// Foreground evidence for the document-nudge prompt gate (INT-569).
+    /// Foreground evidence for the document-nudge prompt gate.
     /// Bridged panes read the daemon's foreground process group via the
     /// command bridge; non-bridged local panes reuse the quit-gate sampler —
     /// libghostty tracks the surface's foreground pid directly, so the same
@@ -124,7 +124,7 @@ extension GhosttySurfaceNSView {
         return comm
     }
 
-    /// INT-569 field diagnostics for the document-nudge evidence chain.
+    /// Field diagnostics for the document-nudge evidence chain.
     private nonisolated static let nudgeGateLogger = Logger(
         subsystem: "com.interactivebuffoonery.awesomux",
         category: "DocumentNudgeGate"
@@ -185,7 +185,7 @@ extension GhosttySurfaceNSView {
     }
 
     /// Foreground-process incarnation for the document-nudge prompt gate's
-    /// generation check (INT-569 follow-up). Mirrors
+    /// generation check. Mirrors
     /// `documentNudgeForegroundComm()`'s bridged/non-bridged branching so the
     /// same probe backs both the comm-name evidence and the pid/start-time
     /// evidence. Nil = no usable evidence; the gate fails closed on nil.
@@ -220,7 +220,7 @@ extension GhosttySurfaceNSView {
         return AgentForegroundIncarnation(pid: Int(pid), startedAt: startedAt)
     }
 
-    /// Passive "agent exited, shell survived" detector (INT-552): when an
+    /// Passive "agent exited, shell survived" detector: when an
     /// agent-tagged pane's sampled foreground is an idle shell, the agent
     /// process is gone, so synthesize the same `.sessionEnd` reset a
     /// trustworthy quit hook would have delivered.
@@ -511,14 +511,12 @@ extension GhosttySurfaceNSView {
         return isAwayFromPrompt
     }
 
-    // No `draw(_:)` override: libghostty owns presentation on its own renderer
+    // No `draw(_:)` override: libghostty owns presentation on its renderer
     // thread (vsync-paced CVDisplayLink, `vendor/ghostty/src/renderer/generic.zig`),
-    // exactly as Ghostty.app's `SurfaceView_AppKit` does. We used to ALSO call
-    // `ghostty_surface_draw` synchronously from `draw(_:)`, which under a chatty
-    // PTY fired at up to 120Hz/pane and forced a redundant main-thread present on
-    // top of the renderer thread — starving the main thread and stalling scroll
-    // (blank-until-catch-up, SGR-report leak). The passive shell/agent samplers
-    // that used to piggyback on `draw()` now run from one runtime-owned task.
+    // matching Ghostty.app's `SurfaceView_AppKit`. A synchronous
+    // `ghostty_surface_draw` here would add a redundant main-thread present
+    // at PTY rate and stall scrolling. Passive shell/agent samplers run from
+    // one runtime-owned task.
 
     func updateTerminalTitle(_ title: String) {
         let now = CACurrentMediaTime()
@@ -537,21 +535,13 @@ extension GhosttySurfaceNSView {
         }
     }
 
-    /// Cancels the pending write whatever pane armed it, because both call sites
-    /// overwrite the single tracking slot regardless of who owns it. Scoping the
-    /// cancel to the current pane left a foreign item queued but untracked, and a
-    /// later `A → B → A` repoint let that orphan pass the guard a second time and
-    /// commit its stale title over a newer one — while its own pane-keyed cleanup
-    /// cleared the newer entry on the way out, so the quit flush then found
-    /// nothing to land.
+    /// Both callers replace the single tracking slot. Cancel its owner even
+    /// if the view has changed panes. Otherwise an A → B → A switch can let
+    /// A's untracked write pass the pane guard, overwrite a newer title and
+    /// clear the newer entry before the quit flush.
     ///
-    /// Deliberately lossy in one interleaving: if the view leaves a pane mid-window
-    /// and returns without that pane emitting another title, its last title is
-    /// dropped rather than delivered late. Losing the newest title is preferable to
-    /// committing a stale one over it, and a live pane re-emits within the window.
-    /// `pendingTitleIsDroppedRatherThanLandingStale` pins the trade. Upgrade path if
-    /// that ever bites: pane-keyed pending state with bounded eviction, not a
-    /// narrower cancel.
+    /// A pane that emits no new title after a switch can lose its pending
+    /// title. That is safer than committing a stale one over a newer value.
     private func cancelPendingTerminalTitleWrite() {
         terminalEventState.terminalTitleThrottleWorkItem?.item.cancel()
         terminalEventState.terminalTitleThrottleWorkItem = nil
@@ -1061,7 +1051,7 @@ extension GhosttySurfaceNSView {
     /// The live display state visible-text suppression compares against: THIS
     /// pane's own state, never the session's loudest-pane fold. A sibling pane
     /// already needing attention must not mask this pane detecting its own
-    /// `.needsAttention` (M4 / INT-504 review).
+    /// `.needsAttention`.
     static func visibleTextSuppressionLiveState(
         in session: TerminalSession?,
         paneID: TerminalPane.ID
@@ -1301,16 +1291,15 @@ extension GhosttySurfaceNSView {
         // `.rename` events flow through the same `sessionStore.applyAgentRuntimeEvent`
         // path as state events now — the reducer resolves them to a pane-title
         // action AFTER the (eventID, timestamp) dedupe + staleness guards, so a
-        // replayed/out-of-order rename can't overwrite a newer title. (It used to
-        // bypass the reducer here.) The title-only contract + nil-title-drop now
-        // live in the reducer.
+        // replayed/out-of-order rename can't overwrite a newer title. The title-only
+        // contract and nil-title-drop live in the reducer.
 
         // Capture the pre-apply state so we can fire VoiceOver announcements
         // that match the detector-driven path. Read THIS pane's state, not the
         // session-level loudest-pane fold: the event mutates one pane, so a
         // sibling pane holding a louder state would otherwise mask this pane's
         // error transition and the announcement (and `clearStaleErrorState`)
-        // would never fire (INT-504 — matches the per-pane detector path).
+        // would never fire.
         let priorPane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)
         let priorState = priorPane?.agentState
         let applied = sessionStore.applyAgentRuntimeEvent(
@@ -1329,8 +1318,7 @@ extension GhosttySurfaceNSView {
         // context latch too: with it armed, an ordinary shell command's
         // nonzero exit would flow through stateForCommandFinished(agentWasActive:
         // true) and paint agent done/error chrome on a pane that no longer
-        // hosts an agent — chrome a never-agent shell pane never gets
-        // (cross-model review, INT-552). Leftover on-screen agent markers can
+        // hosts an agent. Leftover on-screen agent markers can
         // legitimately re-arm the latch via observesAgentContext; that is the
         // visible-text heuristic's own scope, not suppressed here.
         if event.phase == .sessionEnd {
@@ -1368,8 +1356,8 @@ extension GhosttySurfaceNSView {
         // of which channel produced the state change. The needsAttention
         // path owns its own announcement (see applyDetectedAgentState).
         let newState = updatedPane?.agentState
-        // Trusted-generation stamp for the document-nudge prompt gate
-        // (INT-569 follow-up): this is the ONLY path that may set
+        // Trusted-generation stamp for the document-nudge prompt gate: this is the
+        // ONLY path that may set
         // `terminalEventState.verifiedWaitingForegroundIncarnation`, and only for an event that
         // ITSELF asserts `.waiting` (`assertsWaitingExecutionState`) — not
         // merely because the pane's resulting display state happens to
@@ -1378,7 +1366,7 @@ extension GhosttySurfaceNSView {
         // tool-lifecycle event, a same-state repeat) would re-sample and
         // re-stamp trust for whatever process is CURRENTLY foreground — even
         // though that event proved nothing about it, reopening exactly the
-        // relaunch spoof window this gate exists to close (review finding).
+        // relaunch spoof window this gate exists to close.
         //
         // A hook moving the pane away from `.waiting` clears the stamp, so a
         // later detector-only re-affirmation of `.waiting` can't inherit

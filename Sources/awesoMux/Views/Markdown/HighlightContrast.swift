@@ -3,8 +3,8 @@ import AppKit
 // MARK: - HighlightContrast
 
 /// Picks a warm-yellow highlight color whose alpha/luminance keeps marked text
-/// legible against the terminal surface background (INT-285 lesson: contrast must
-/// be measured against the terminal, not the app chrome).
+/// legible against the terminal surface background. Contrast is measured against the
+/// terminal, not the app chrome.
 ///
 /// Strategy — mirrors the focus-stripe logic in `AwColor.focusAccent`:
 ///   • compute the relative luminance of the terminal background (WCAG 2.1 §1.4.3)
@@ -47,9 +47,7 @@ enum HighlightContrast {
             // Light terminal: a deeper golden-orange at 0.45 alpha. The hue
             // (255, 153, 0) sits lower in luminance than the near-white surface, so
             // compositing at 0.45 alpha produces a WCAG contrast ratio ≥ 1.3:1 over
-            // typical light bgs (#efeff4, pure white, etc.). The previous amber
-            // (255, 191, 0) at 0.28 alpha composited to only ~1.12:1 — effectively
-            // invisible on light surfaces (INT-562).
+            // typical light backgrounds (#efeff4, pure white, etc.).
             return NSColor(srgbRed: 1.0, green: 0.60, blue: 0.00, alpha: 0.45)
         }
     }
