@@ -23,13 +23,13 @@ enum GitWorktreeBranchesOutcome: Equatable, Sendable {
     case failure(GitWorktreeListFailure)
 }
 
-enum GitRepositoryIdentityValidation: Equatable, Sendable {
+private enum GitRepositoryIdentityValidation: Equatable, Sendable {
     case valid
     case changed
     case failed(GitRepositoryLocationFailure)
 }
 
-enum GitWorktreeBranchNameValidation: Equatable, Sendable {
+private enum GitWorktreeBranchNameValidation: Equatable, Sendable {
     case valid
     case blank
     case invalidSyntax
@@ -38,18 +38,7 @@ enum GitWorktreeBranchNameValidation: Equatable, Sendable {
     case checkFailed
 }
 
-protocol GitWorktreeListing: Sendable {
-    func list(in repositoryContext: GitRepositoryContext) async -> GitWorktreeListOutcome
-}
-
-protocol GitWorktreeManaging: GitWorktreeListing {
-    func validateRepositoryIdentity(_ repositoryContext: GitRepositoryContext) async -> GitRepositoryIdentityValidation
-    func branches(in repositoryContext: GitRepositoryContext) async -> GitWorktreeBranchesOutcome
-    func validateNewBranchName(_ name: String, in repositoryContext: GitRepositoryContext) async -> GitWorktreeBranchNameValidation
-    func create(_ request: GitWorktreeCreateRequest) async -> GitWorktreeCreateOutcome
-}
-
-struct GitWorktreeService: GitWorktreeManaging, Sendable {
+struct GitWorktreeService: Sendable {
     private let locator: LocalGitRepositoryLocator
     private let runner: any LocalGitCommandRunning
     private let parser: GitWorktreePorcelainParser
@@ -99,10 +88,6 @@ struct GitWorktreeService: GitWorktreeManaging, Sendable {
         }
     }
 
-    func validateRepositoryIdentity(_ repositoryContext: GitRepositoryContext) async -> GitRepositoryIdentityValidation {
-        await validateIdentity(repositoryContext)
-    }
-
     func branches(in repositoryContext: GitRepositoryContext) async -> GitWorktreeBranchesOutcome {
         switch await validateIdentity(repositoryContext) {
         case .valid: break
@@ -131,7 +116,7 @@ struct GitWorktreeService: GitWorktreeManaging, Sendable {
         }
     }
 
-    func validateNewBranchName(
+    private func validateNewBranchName(
         _ name: String,
         in repositoryContext: GitRepositoryContext
     ) async -> GitWorktreeBranchNameValidation {
