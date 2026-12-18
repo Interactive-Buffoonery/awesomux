@@ -110,18 +110,8 @@ read_required_zig_version() {
   echo "$version"
 }
 
-# Compatible == same major.minor and patch >= required.
-zig_is_compatible() {
-  local candidate="$1" required="$2" version
-  [[ -x "$candidate" ]] || return 1
-  version="$("$candidate" version 2>/dev/null | head -n 1)" || return 1
-  local r_major r_minor r_patch c_major c_minor c_patch
-  IFS='.' read -r r_major r_minor r_patch <<<"$required"; r_patch="${r_patch%%[^0-9]*}"
-  IFS='.' read -r c_major c_minor c_patch <<<"$version"; c_patch="${c_patch%%[^0-9]*}"
-  [[ "$r_major" =~ ^[0-9]+$ && "$r_minor" =~ ^[0-9]+$ && "$r_patch" =~ ^[0-9]+$ ]] || return 1
-  [[ "$c_major" =~ ^[0-9]+$ && "$c_minor" =~ ^[0-9]+$ && "$c_patch" =~ ^[0-9]+$ ]] || return 1
-  [[ "$c_major" -eq "$r_major" && "$c_minor" -eq "$r_minor" && "$c_patch" -ge "$r_patch" ]]
-}
+# shellcheck source=script/zig_toolchain.sh
+source "$ROOT_DIR/script/zig_toolchain.sh"
 
 select_zig() {
   local required="$1" major minor formula candidate
@@ -129,8 +119,7 @@ select_zig() {
   formula="zig@$major.$minor"
 
   if [[ -n "${AWESOMUX_ZMX_ZIG:-}" ]]; then
-    candidate="${AWESOMUX_ZMX_ZIG}"
-    [[ "$candidate" == */* ]] || candidate="$(command -v "$candidate" 2>/dev/null || echo "$candidate")"
+    candidate="$(resolve_zig_candidate "$AWESOMUX_ZMX_ZIG")"
     if zig_is_compatible "$candidate" "$required"; then echo "$candidate"; return 0; fi
     echo "AWESOMUX_ZMX_ZIG ('$AWESOMUX_ZMX_ZIG') is not compatible with zmx (needs $major.$minor.x >= $required)." >&2
     exit 1
@@ -140,23 +129,11 @@ select_zig() {
   # Zig override. A mismatch is not fatal: Ghostty and zmx may require
   # different minors, so continue on to zmx's own candidates.
   if [[ -n "${AWESOMUX_ZIG:-}" ]]; then
-    candidate="${AWESOMUX_ZIG}"
-    [[ "$candidate" == */* ]] || candidate="$(command -v "$candidate" 2>/dev/null || echo "$candidate")"
+    candidate="$(resolve_zig_candidate "$AWESOMUX_ZIG")"
     if zig_is_compatible "$candidate" "$required"; then echo "$candidate"; return 0; fi
   fi
 
-  local candidates=()
-  command -v zig >/dev/null 2>&1 && candidates+=("$(command -v zig)")
-  if command -v brew >/dev/null 2>&1; then
-    local brew_prefix; brew_prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
-    [[ -n "$brew_prefix" ]] && candidates+=("$brew_prefix/bin/zig")
-  fi
-  candidates+=("/opt/homebrew/opt/$formula/bin/zig" "/usr/local/opt/$formula/bin/zig")
-
-  for candidate in "${candidates[@]}"; do
-    [[ -n "$candidate" ]] || continue
-    if zig_is_compatible "$candidate" "$required"; then echo "$candidate"; return 0; fi
-  done
+  find_compatible_zig "$required" "$formula" && return 0
 
   cat >&2 <<EOF
 zmx requires Zig $major.$minor.x (>= $required), but no compatible Zig was found.
