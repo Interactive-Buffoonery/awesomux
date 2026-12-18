@@ -197,9 +197,8 @@ public enum BranchChangesRenderer {
                     rest -= cost
                     lineCount += 1
                 }
-                // The fence is sized for what was kept; the reserve covers it
-                // because the sanitizer capped every run below `maximumBacktickRun`.
-                let fence = String(repeating: "`", count: fenceLength(for: Array(lines.utf8)))
+                // Size the fence after truncation. The sanitizer caps runs at `maximumBacktickRun`.
+                let fence = MarkdownBackticks.fence(for: lines)
                 rendered += "\(fence)diff\n\(lines)\(fence)\n\n"
             }
             let cut = lineCount < section.lines.count
@@ -613,46 +612,11 @@ public enum BranchChangesRenderer {
 
     // MARK: Inline safety
 
-    /// The fence length CommonMark requires to contain `body`: one backtick more
-    /// than its longest run, never fewer than three.
-    ///
-    /// A closing fence is a line of at least as many backticks as the opener, so
-    /// exceeding the longest run anywhere in the content makes a content-borne
-    /// close impossible — including the mid-line runs that could not have closed
-    /// a fence anyway, counted here because the cheap answer is the safe one.
-    static func fenceLength(for body: [UInt8]) -> Int {
-        max(3, longestBacktickRun(in: body) + 1)
-    }
-
-    static func longestBacktickRun(in bytes: [UInt8]) -> Int {
-        var longest = 0
-        var current = 0
-        for byte in bytes {
-            if byte == UInt8(ascii: "`") {
-                current += 1
-                longest = max(longest, current)
-            } else {
-                current = 0
-            }
-        }
-        return longest
-    }
-
-    /// A CommonMark code span that contains `value` verbatim.
-    ///
-    /// Run-aware rather than backtick-stripping: git permits a backtick in a
-    /// branch name, and a branch called ``fix-`quoting` `` should read as
-    /// itself rather than as `fix-quoting`. The delimiter is one backtick longer
-    /// than the longest run inside, and the content is space-padded when it
-    /// starts or ends with a backtick, which is exactly the pair of rules
-    /// CommonMark states for a code span that can hold arbitrary backticks.
+    /// Git permits backticks in names. Pad edge backticks so they stay separate from the delimiters.
     static func inlineCode(_ value: String) -> String {
         let content = inlineSafe(value, allowingBackticks: true)
         guard !content.isEmpty else { return "" }
-        let delimiter = String(
-            repeating: "`",
-            count: longestBacktickRun(in: Array(content.utf8)) + 1
-        )
+        let delimiter = MarkdownBackticks.inlineDelimiter(for: content)
         let padding = content.hasPrefix("`") || content.hasSuffix("`") ? " " : ""
         return "\(delimiter)\(padding)\(content)\(padding)\(delimiter)"
     }
