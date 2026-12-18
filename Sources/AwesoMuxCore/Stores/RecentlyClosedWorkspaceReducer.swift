@@ -509,25 +509,18 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                 terminalBackendMetadata = .empty
                 preservedDaemonIdentity = false
             }
-            // Preserve each pane's own kind so reopening a split workspace
-            // doesn't downgrade a sibling agent pane to a bare shell.
-            // Execution state follows launch restore's policy
-            // (`restoredAgentExecutionState`: `.waiting` round-trips, everything
-            // else clamps to `.idle`) — but only when the daemon identity was
-            // kept, because `.waiting` only survives when the reopened pane can
-            // reattach to the still-blocked agent. A fresh daemon has
-            // no waiting agent, so it comes back `.idle`. Attention/unread are
-            // still dropped, like restore.
+            // Keep each split's agent kind and identifying color. As on launch,
+            // unpin synthetic fallback titles so live updates can replace them.
+            // Only the original daemon can still have a waiting agent. New
+            // daemons start idle, and attention and unread counts never carry over.
             return .pane(TerminalPane(
                 id: newID,
                 terminalSessionID: terminalSessionID,
                 terminalBackendMetadata: terminalBackendMetadata,
                 title: sanitisedTitle,
-                    // A synthetic fallback must remain renameable, as on restore.
                 isTitleUserEdited: pane.isTitleUserEdited
                     && !SessionStoreText.titleSanitizesToFallback(pane.title),
                 workingDirectory: pane.workingDirectory,
-                    // Pane color can identify a production shell. Preserve it as on restore.
                 color: pane.color,
                 agentKind: pane.agentKind,
                     // Provenance survives reopen only when this pane can
