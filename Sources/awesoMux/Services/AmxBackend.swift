@@ -655,19 +655,12 @@ enum AmxBackend {
         guard let remoteScript = bridgeStateFileWriteRemoteScript(channel: channel) else {
             return nil
         }
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                // `--` ends option parsing so a destination that begins with `-`
-                // (a hostile saved target like `-oProxyCommand=…`) can never be
-                // read as an ssh option — the ADR-0021 submitted-target lesson.
-                "--",
-                shellQuote(remote.sshDestination),
-                shellQuote(remoteScript),
-            ]
-        return BridgeStateFileWrite(command: tokens.joined(separator: " "), stdinData: stdinData)
+        let command = bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(remoteScript)]
+        )
+        return BridgeStateFileWrite(command: command, stdinData: stdinData)
     }
 
     static func bridgeStateFileWriteRemoteScript(channel: BridgeChannel) -> String? {
@@ -778,12 +771,27 @@ enum AmxBackend {
     /// the exec channel must be able to establish a new shared master.
     /// Without `ControlMaster=auto`, home resolution can succeed over a
     /// direct connection and leave `-O forward` with no master to use.
-    private static let bridgeExecMasterOptionTokens = [
-        "-o", "ControlMaster=auto",
-        "-o", "ControlPersist=60",
-        "-o", "ConnectTimeout=10",
-        "-o", "ServerAliveInterval=15",
-    ]
+    private static func bridgeExecCommand(
+        controlPath: String,
+        remote: RemoteTarget,
+        quotedRemoteWords: [String]
+    ) -> String {
+        let tokens =
+            [
+                "ssh",
+                "-S", shellQuote(controlPath),
+                "-o", "ControlMaster=auto",
+                "-o", "ControlPersist=60",
+                "-o", "ConnectTimeout=10",
+                "-o", "ServerAliveInterval=15",
+                // `--` ends option parsing so a destination that begins with `-`
+                // (a hostile saved target like `-oProxyCommand=…`) can never be
+                // read as an ssh option — the ADR-0021 submitted-target lesson.
+                "--",
+                shellQuote(remote.sshDestination),
+            ] + quotedRemoteWords
+        return tokens.joined(separator: " ")
+    }
 
     /// Helpers never expand `~`, so capture the absolute home for
     /// `AWESOMUX_BRIDGE_STATE` and reuse successful results per destination.
@@ -791,18 +799,11 @@ enum AmxBackend {
     /// directory on a host without a compatible helper.
     static func bridgeHomeResolutionCommand(controlPath: String, remote: RemoteTarget) -> String {
         let remoteScript = #"printf '%s' "$HOME""#
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                // See bridgeStateFileWriteCommand: `--` stops a `-`-prefixed
-                // destination from being parsed as an ssh option.
-                "--",
-                shellQuote(remote.sshDestination),
-                shellQuote(remoteScript),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(remoteScript)]
+        )
     }
 
     /// The bridge environment carries only the state path, session and
@@ -1182,7 +1183,7 @@ enum AmxBackend {
             "-S", shellQuote(controlPath),
             "-O", operation,
             "-R", spec,
-            // See bridgeStateFileWriteCommand: `--` stops a `-`-prefixed
+            // See bridgeExecCommand: `--` stops a `-`-prefixed
             // destination from being read as an ssh option (ADR-0021).
             "--",
             shellQuote(remote.sshDestination),
@@ -1197,16 +1198,11 @@ enum AmxBackend {
         remote: RemoteTarget,
         remoteSocketPath: String
     ) -> String {
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                "--",
-                shellQuote(remote.sshDestination),
-                "rm", "-f", shellQuote(remoteSocketPath),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: ["rm", "-f", shellQuote(remoteSocketPath)]
+        )
     }
 
     /// Removes one remote bridge state file by its exact path, never a glob.
@@ -1232,16 +1228,11 @@ enum AmxBackend {
             stateFilePath: stateFilePath,
             remoteSocketPath: remoteSocketPath
         )
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                "--",
-                shellQuote(remote.sshDestination),
-                shellQuote(script),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(script)]
+        )
     }
 
     static func bridgeStateFileRemoveRemoteScript(
@@ -1270,16 +1261,11 @@ enum AmxBackend {
         let script =
             "if [ -S \(quoted) ] && [ -O \(quoted) ]; then "
             + "stat -c %a \(quoted) 2>/dev/null || stat -f %Lp \(quoted) 2>/dev/null; fi"
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                "--",
-                shellQuote(remote.sshDestination),
-                shellQuote(script),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(script)]
+        )
     }
 
     /// Parses `bridgeRemoteSocketAdmissionCommand`'s stdout: admission passes
@@ -1312,18 +1298,11 @@ enum AmxBackend {
         helperPath: String
     ) -> String {
         let remoteScript = shellQuote(helperPath) + " --version"
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                // See bridgeStateFileWriteCommand: `--` stops a `-`-prefixed
-                // destination from being parsed as an ssh option (ADR-0021).
-                "--",
-                shellQuote(remote.sshDestination),
-                shellQuote(remoteScript),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(remoteScript)]
+        )
     }
 
     static func browserHelperCheckCommand(
@@ -1333,16 +1312,11 @@ enum AmxBackend {
     ) -> String {
         let wrapperPath = RemoteHelperInstaller.browserWrapperPath(helperPath: helperPath)
         let remoteScript = "test -x " + shellQuote(wrapperPath)
-        let tokens =
-            [
-                "ssh",
-                "-S", shellQuote(controlPath),
-            ] + bridgeExecMasterOptionTokens + [
-                "--",
-                shellQuote(remote.sshDestination),
-                shellQuote(remoteScript),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(remoteScript)]
+        )
     }
 
     /// Samples remote foreground-process liveness over the pane's existing SSH
@@ -1357,11 +1331,11 @@ enum AmxBackend {
         let remoteScript =
             shellQuote(helperPath) + " foreground-liveness --session "
             + shellQuote(session.rawValue)
-        let tokens =
-            ["ssh", "-S", shellQuote(controlPath)] + bridgeExecMasterOptionTokens + [
-                "--", shellQuote(remote.sshDestination), shellQuote(remoteScript),
-            ]
-        return tokens.joined(separator: " ")
+        return bridgeExecCommand(
+            controlPath: controlPath,
+            remote: remote,
+            quotedRemoteWords: [shellQuote(remoteScript)]
+        )
     }
 
     /// OSC 7 belongs to the remote shell. The local foreground job's cwd
