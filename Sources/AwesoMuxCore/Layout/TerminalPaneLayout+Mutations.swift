@@ -186,20 +186,16 @@ public extension TerminalPaneLayout {
             return nil  // terminal leaves never match a group id
 
         case let .split(split):
-            // Direct match on first child
             if case let .documentGroup(group) = split.first, group.id == id {
                 return split.second
             }
-            // Recurse into first subtree
             if let first = split.first.removingDocumentGroup(id: id) {
                 return .split(split.rebuilding(first: first))
             }
 
-            // Direct match on second child
             if case let .documentGroup(group) = split.second, group.id == id {
                 return split.first
             }
-            // Recurse into second subtree
             if let second = split.second.removingDocumentGroup(id: id) {
                 return .split(split.rebuilding(second: second))
             }
@@ -220,7 +216,7 @@ public extension TerminalPaneLayout {
         // recursion below deliberately lets a document-only survivor bubble up
         // so an ancestor split can keep it seated beside the remaining
         // terminals: the document group's tabs each carry their own terminal
-        // association (INT-748), so removing the terminal that happens to be
+        // association, so removing the terminal that happens to be
         // the group's structural split sibling must not silently destroy every
         // open document. Only when the WHOLE layout would end up terminal-free
         // (the last terminal closed) does this return nil so the caller closes

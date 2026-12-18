@@ -29,11 +29,7 @@ public struct TerminalSplit: Identifiable, Codable, Hashable, Sendable {
 }
 public extension TerminalSplit {
     /// Rebuild this split preserving `id`/`orientation`/`firstFraction`, swapping
-    /// one or both children (or the fraction). Every structural mutation used to
-    /// re-spell the full `TerminalSplit(id:orientation:first:second:firstFraction:)`
-    /// initializer by hand (13+ sites); centralizing it here means the preserved
-    /// fields can never silently drift between call sites, and a new leaf kind
-    /// reuses this rebuild instead of adding another copy.
+    /// one or both children (or the fraction).
     func rebuilding(
         first: TerminalPaneLayout? = nil,
         second: TerminalPaneLayout? = nil,

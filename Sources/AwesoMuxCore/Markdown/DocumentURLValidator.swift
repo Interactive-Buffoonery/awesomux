@@ -32,7 +32,7 @@ public enum DocumentURLValidator {
     /// workloads — the largest plan or spec document in this repository's own
     /// history is well under 100 KB.
     ///
-    /// ponytail: raise this only alongside a rendering strategy that does not
+    /// Raise this only alongside a rendering strategy that does not
     /// hold whole-document layout — tearing down and rebuilding the layout
     /// manager on scroll, or a separate large-document mode that does not use
     /// TextKit 2. Raising it alone re-buys the memory problem at 138 MB per MiB.

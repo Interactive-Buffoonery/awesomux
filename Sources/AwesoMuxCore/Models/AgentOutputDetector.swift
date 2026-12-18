@@ -75,7 +75,7 @@ public struct AgentOutputDetector: Sendable {
                 isHeading(trimmed[last])
                 ? last
                 : (trimmed[paragraphStart..<last].lastIndex(where: { $0.hasPrefix("command:") }) ?? last)
-            // shortcut: Without choices, the first body paragraph bounds the request; prefer provider IDs when available.
+            // Without choices, the first body paragraph bounds the request; prefer provider IDs when available.
             if trimmed[start].hasPrefix("command:"), trimmed[start] != "command:" {
                 end = (trimmed[(start + 1)...].firstIndex(where: \.isEmpty) ?? trimmed.endIndex) - 1
             } else if let body = trimmed[(start + 1)...].firstIndex(where: { !$0.isEmpty }) {

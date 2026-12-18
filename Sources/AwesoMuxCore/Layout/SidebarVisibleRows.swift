@@ -103,7 +103,7 @@ public enum SidebarVisibleRows {
     /// collapse for the visible-row walk.)
     /// - Parameter titles: resolved workspace titles — see `rows`. The rotor
     ///   must name a workspace exactly as the row you land on does (WCAG
-    ///   4.1.2, issue #327), so the body's coarse-channel map wins over the
+    ///   4.1.2), so the body's coarse-channel map wins over the
     ///   potentially fresher struct title.
     public static func rotorEntries(
         attention: [LiftedSessionEntry] = [],
@@ -172,7 +172,7 @@ public enum SidebarVisibleRows {
         locale: Locale = .current
     ) -> String {
         // The agent name follows the rollup's winning pane so it matches the
-        // state being announced — not the active pane's kind (INT-504 R1).
+        // state being announced — not the active pane's kind.
         let rollup = session.agentRollup()
         let label = workspaceAccessibilityLabel(
             title: [session.emoji, title ?? session.displayTitle(bundle: bundle, locale: locale)]

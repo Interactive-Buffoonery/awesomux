@@ -33,11 +33,7 @@ extension AgentKind {
                 comment: "Generic display name for an unsupported AI coding agent"
             )
         case .shell:
-            // Unlike the brand-name cases above, "Shell" is a generic noun that
-            // sits next to SessionStoreText's localized "shell" fallback prefix
-            // in the same spoken VoiceOver utterance (e.g. rotor/row labels) —
-            // leaving it hardcoded would create a mixed-language announcement
-            // once a catalog exists (INT-95 review finding).
+            // VoiceOver reads this generic noun alongside localized labels.
             String(
                 localized: "Shell",
                 bundle: bundle,
@@ -74,9 +70,7 @@ extension AgentKind {
     /// announcements): `rawValue`'s full brand name ("Claude Code") for agent kinds,
     /// but `shortName`'s localized text for `.generic` and `.shell` — their raw
     /// values are Codable/persistence representations and must stay fixed literals,
-    /// so callers that speak this value out loud need this instead (INT-95 PR-review finding:
-    /// `WorkspaceAttentionAnnouncementTracker` was reading raw `rawValue` and could
-    /// speak an unlocalized "Shell" beside an already-localized workspace title).
+    /// so callers that speak this value out loud need this instead.
     public var spokenName: String {
         localizedSpokenName()
     }

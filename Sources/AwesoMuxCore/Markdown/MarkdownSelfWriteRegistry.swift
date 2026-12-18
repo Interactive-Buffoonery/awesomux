@@ -30,7 +30,7 @@ public struct MarkdownSelfWriteRegistry: Sendable {
         // expires the path it is asked about, so a file whose tab closes is
         // never asked about again and would keep a full document source alive.
         //
-        // ponytail: write-triggered only, so this bounds *growth* — not
+        // Write-triggered only, so this bounds *growth* — not
         // lifetime. The most recent write's entry (plus anything recorded
         // within one validity interval of it) stays resident until the next
         // write or process exit. Draining that residual needs a tab-close hook,

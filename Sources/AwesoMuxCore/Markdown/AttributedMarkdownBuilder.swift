@@ -351,7 +351,7 @@ private struct Context {
             // A diff fence becomes one run per line so the view can color each
             // line by its prefix. Each line gets its own source range when the
             // fence body can be located verbatim in the source, so the scroll
-            // anchor's intra-run walk (INT-567) still lands on the line the
+            // anchor's intra-run walk still lands on the line the
             // reader was on; `enclosing` stays the whole fence so selection
             // snapping treats it as one unit either way. An indented fence
             // strips leading whitespace from its lines and cannot be located
@@ -467,7 +467,7 @@ private struct Context {
     /// Emit a GFM table as flat cell runs plus synthetic `\t` (between cells) and
     /// `\n` (end of row) separators. Cell content is emitted through `visitInline`
     /// so bold/links/inline-code inside cells work AND each cell's text carries its
-    /// own `sourceRange` — keeping cells commentable via the PR2 selection flow.
+    /// own `sourceRange` — keeping cells commentable via source selection.
     ///
     /// swift-markdown's typed accessors (`table.head`, `table.body`,
     /// `columnAlignments`) are internal to the Markdown module, so we traverse the
@@ -581,7 +581,6 @@ private struct Context {
         // CRLF file and the whole table collapses to one "line" — every column
         // silently loses its alignment.
         let lines = tableText.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        // Line 0 is the header; line 1 is the delimiter row.
         guard lines.count >= 2 else { return [] }
         // A GFM delimiter cell contains only `-`, `:`, and spaces. Splitting the raw
         // line on `|` and keeping ONLY cells that match that shape drops any block
@@ -662,7 +661,6 @@ private struct Context {
             }
 
         case is SoftBreak:
-            // Render as a space (soft line continuation).
             runs.append(RenderedRun(
                 text: " ",
                 style: .blockSeparator,
@@ -672,7 +670,6 @@ private struct Context {
             ))
 
         case is LineBreak:
-            // Render as a hard newline.
             runs.append(RenderedRun(
                 text: "\n",
                 style: .blockSeparator,

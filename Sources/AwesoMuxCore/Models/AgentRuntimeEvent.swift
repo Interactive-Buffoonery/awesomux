@@ -27,7 +27,7 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
     public var documentPath: String?
     /// An absolute local Markdown file the agent just wrote/edited, forwarded so
     /// it can be surfaced (recorded into the pane's recent links) even when its
-    /// console output was hard-wrapped and un-clickable (issue #175). Only
+    /// console output was hard-wrapped and un-clickable. Only
     /// meaningful on a Claude Code `.toolEnd` event; `parse` nils it out on any
     /// other source/phase so the declared scope is enforced at the trust
     /// boundary, not just by the helper that happens to emit it.
@@ -47,7 +47,7 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
     /// Distinguishes "this event told us waiting" from "the pane merely
     /// already reads waiting from an earlier event" (a title-only `.rename`,
     /// a tool-lifecycle event, a same-state repeat with neither field set).
-    /// Load-bearing for `AgentPromptGate` trust-stamping (INT-569 follow-up):
+    /// Load-bearing for `AgentPromptGate` trust-stamping:
     /// only an event that ASSERTS waiting may mint new prompt-verified trust
     /// — an accepted event that merely left a stale `.waiting` untouched must
     /// never re-stamp trust for whatever process happens to be foreground now.
@@ -115,7 +115,7 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
             }
 
             // Scope enforcement at the trust boundary: `touchedPath` only means
-            // "a Claude Code tool just wrote this Markdown file" (issue #175).
+            // "a Claude Code tool just wrote this Markdown file".
             // The bundled helper only sets it on a claude-code PostToolUse
             // (`.toolEnd`) event, but the event file is same-UID-writable, so a
             // forged event on another source/phase must not smuggle a path into
@@ -177,12 +177,8 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
         return path
     }
 
-    /// A touched path must clear the same absolute-Markdown gate as an
-    /// open-document path AND be free of bidi/RTL-override scalars. The extra
-    /// scalar check (which `validatedDocumentPath` leaves to open time) matters
-    /// here because a recorded-but-unopenable link is exactly the "click looks
-    /// dead" symptom issue #175 is about — so a path that the open path would
-    /// later reject never gets recorded in the first place.
+    /// Apply the same checks as document opening, including unsafe-scalar
+    /// rejection, before recording a recent link the user might not be able to open.
     public static func validatedTouchedPath(_ path: String) -> String? {
         guard let validated = validatedDocumentPath(path),
             !UnicodeHygiene.containsUnsafePathScalars(validated),

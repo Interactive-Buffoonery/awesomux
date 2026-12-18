@@ -12,7 +12,7 @@ extension TerminalPaneLayout: Codable {
         case split
         case documentGroup
         /// Legacy v3/v4 leaf (`.document(DocumentPane)`). Decode-only: it maps
-        /// to a single-tab `DocumentGroup` so pre-INT-748 snapshots keep their
+        /// to a single-tab `DocumentGroup` so v3/v4 snapshots keep their
         /// tree shape. New encoders never write this key, so accepting it
         /// unconditionally (no version gate) can't misfire on future data.
         case document

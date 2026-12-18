@@ -1,5 +1,5 @@
 /// Detects the "all comments resolved" moment for a watched document: the point
-/// where the comment count drops from one or more to zero (INT-683).
+/// where the comment count drops from one or more to zero.
 ///
 /// The document pane rebuilds its `RenderedDocument` on every reload (initial
 /// open, filesystem watch, self-write). Feeding each reload's comment count

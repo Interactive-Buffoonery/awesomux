@@ -222,7 +222,7 @@ public struct RenderedDocument: Sendable {
         return RenderedDocument(source: source, runs: kept, annotations: annotations, taskProgress: taskProgress)
     }
 
-    /// Feed for the inline resolution tracker (INT-683). The single
+    /// Feed for the inline resolution tracker. The single
     /// whole-document note has its own status affordance and does not count as
     /// an inline review item.
     public var openAnnotationCount: Int {

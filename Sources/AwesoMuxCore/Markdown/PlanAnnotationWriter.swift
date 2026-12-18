@@ -8,9 +8,7 @@
 // Markers are located by walking the swift-markdown AST, NOT by regexing the
 // raw source: code fences and inline code are opaque nodes, so
 // annotation-shaped example text inside them is never a write target, and the
-// writer sees exactly the markers the parser renders (adversarial review: a
-// raw-text scan deleted fenced example lines and could edit a smuggled
-// duplicate-id marker instead of the real one).
+// writer sees exactly the markers the parser renders.
 
 import Foundation
 import Markdown
@@ -232,7 +230,7 @@ public enum PlanAnnotationWriter {
         // keeps its original bytes (preserving unknown-key order) — unless it
         // was resolved: a reply is review activity, so the parent reopens in
         // the same write and the thread can't land invisible behind the
-        // resolved filter (review decision).
+        // resolved filter.
         switch target.kind {
         case .legacy:
             guard let parentText = PlanAnnotationMarker.annotation(target.annotation).serialized() else { return nil }

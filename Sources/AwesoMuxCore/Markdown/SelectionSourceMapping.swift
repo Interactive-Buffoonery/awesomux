@@ -91,7 +91,7 @@ public enum SelectionSourceMapping {
         return text.utf8.distance(from: text.utf8.startIndex, to: utf8Index)
     }
 
-    // MARK: - Scroll-anchor mapping (INT-567)
+    // MARK: - Scroll-anchor mapping
 
     /// Maps a rendered UTF-16 offset (into the joined run text) to a UTF-8 byte
     /// offset in `doc.source`. ANCHOR-ONLY: for imprecise runs the result is
@@ -107,7 +107,7 @@ public enum SelectionSourceMapping {
     /// round-trip on an unchanged document is exact, and the post-edit drift
     /// stays bounded by that delta. Snapping imprecise runs to their start
     /// would rethrow a long paragraph containing one entity — or a long fenced
-    /// code block — back to its top, which is the INT-567 bug itself.
+    /// code block — back to its top.
     ///
     /// A synthetic run (bullet, separator) anchors to the NEXT source-bearing
     /// run — the content the reader is actually looking at (a bullet's item
@@ -140,8 +140,6 @@ public enum SelectionSourceMapping {
     /// toward what they were reading, not whatever follows. When that end sits on
     /// a block separator's newline, TextKit assigns it to the preceding
     /// paragraph's last line — still the intended bias.
-    // ponytail: preceding-run bias only, no edit-distance smarts — revisit if
-    // live-reload restore lands visibly wrong on heavily edited documents.
     public static func renderedUTF16Offset(forSourceOffset target: Int, in doc: RenderedDocument) -> Int? {
         guard target >= 0 else { return nil }
         var cursor = 0
