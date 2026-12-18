@@ -37,7 +37,7 @@ import UnicodeHygiene
 ///   recognizes Latin/Cyrillic/Greek, so non-Latin scripts outside that
 ///   triad never register as "mixed" in the first place. Revisit if a
 ///   real confusable combination outside the triad shows up.
-/// - **Whole-script confusables outside the curated Cyrillic table**
+/// - **Whole-script confusables outside the curated Cyrillic table**.
 ///   `hostHasWholeScriptConfusableLabel` flags a pure-non-Latin
 ///   label only when every letter is in a small hand-audited Cyrillic→Latin
 ///   lookalike set, chosen to keep false positives near zero on legitimate

@@ -227,7 +227,7 @@ public final class LiveTitleBox {
                 channel.title = title
             }
         } else {
-            // A box cached while the session index is being rebuilt can
+            // A box cached before the session index is repaired can
             // start without channels. Seed the missing one on the first
             // silent report or its pane title freezes until the next publish.
             paneChannels[paneID] = LivePaneTitle(title: title)

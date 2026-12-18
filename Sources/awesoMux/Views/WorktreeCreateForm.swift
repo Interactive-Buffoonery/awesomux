@@ -136,13 +136,8 @@ struct WorktreeCreateForm: View {
         .onChange(of: newBranchName) { _, _ in
             suggestPath(); validationMessage = nil
         }
-        // A failed submit's error must clear after the
-        // user fixes the field it complained about — e.g. Create pressed on
-        // an empty Target path shows "must be absolute", then as the user
-        // types a real absolute path the stale message just sits there,
-        // reading as if the freshly-typed value were still rejected. The
-        // message belongs to a submit attempt, not the field's live value —
-        // clear it the moment any field the next submit reads changes.
+        // A submission error describes the previous values. Clear it on any
+        // edit so the corrected path doesn't appear to have been rejected.
         .onChange(of: targetPath) { _, _ in validationMessage = nil }
     }
 

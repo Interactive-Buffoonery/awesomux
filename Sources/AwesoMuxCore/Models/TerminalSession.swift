@@ -115,7 +115,8 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
         }
 
         // Legacy callers can supply session-level state alongside a layout.
-        // Fold it into the active pane without disturbing sibling panes.
+        // Fold it into the active pane without disturbing siblings. Passing
+        // nil for `agentKind` preserves the kind already stored on the pane.
         if layout != nil,
            Self.hasSessionLevelAgentParams(
                agentKind: agentKind,
@@ -348,8 +349,9 @@ extension TerminalSession: Codable {
             ?? SessionSnapshot.assumedLegacyVersionWhenAbsent
         let foldsLegacyAgentState = schemaVersion < 2
 
-        // Only pre-v5 tabs inherit split-adjacent terminals. Inferring an
-        // association for a newer snapshot could send to the wrong pane.
+        // Backfill missing terminal associations only before v5. In newer
+        // snapshots nil has its own live-send recovery rules, and an explicit
+        // dangling association must still fail closed.
         if schemaVersion < 5, let decoded = layout {
             layout = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: decoded)
         }

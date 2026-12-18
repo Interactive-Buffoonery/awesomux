@@ -42,19 +42,10 @@ final class BridgePermissionCoordinator {
     /// rather than a `Bool` so repeated requests each re-fire even if the banner
     /// never cleared the prior one.
     private(set) var focusRequestToken: Int = 0
-    /// True only while the user has deliberately focused the presented prompt
-    /// via `requestFocus()` (the `focusPermissionPrompt` palette command) AND
-    /// that same prompt is still the one presented. Gates the keyboard-Allow
-    /// mappings in `BridgePermissionPromptKey` (USER RULING, INT-698
-    /// addendum) — independently of SwiftUI's own `@FocusState`, which this
-    /// coordinator has no guarantee resets cleanly across the banner's
-    /// disappear/reappear cycle between prompts (repo memory: stale
-    /// transient state kept alive by a widened gate). Narrowest-correct
-    /// clearing, in two places: `publish()` clears it the instant the
-    /// presented id changes for ANY reason (resolve, advance, teardown,
-    /// connection loss, generation change all funnel through it), and
-    /// `clearPromptFocus()` clears it when the SAME prompt is still presented
-    /// but SwiftUI focus itself moved back to the terminal.
+    /// Keyboard Allow requires an explicit `requestFocus()` for this prompt.
+    /// SwiftUI's `@FocusState` can survive banner replacement. `publish()`
+    /// clears the grant when the presented ID changes, and `clearPromptFocus()`
+    /// clears it when focus leaves the same prompt.
     private(set) var promptFocused: Bool = false
 
     // MARK: - Injected collaborators / bookkeeping (not observed)
@@ -477,7 +468,7 @@ final class BridgePermissionCoordinator {
 
     // MARK: - Expiry (queued clocks keep running)
 
-    /// Queued requests expire at their deadline even before presentation.
+    /// Expiry includes the deadline itself, even for prompts still in the queue.
     func processExpirations() {
         let previousHead = order.first
         let expired = pending.sweepExpired(now: now())

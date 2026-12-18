@@ -10,7 +10,7 @@ public enum UnicodeHygiene {
     ///
     /// 1. **Bound the work.** A chatty or hostile OSC title can carry megabytes,
     ///    but we only ever keep `maxLength`. Capping raw scalars first keeps the
-    ///    hot path `O(rawScalarCap)` instead of `O(input)` (INT-471).
+    ///    hot path `O(rawScalarCap)` instead of `O(input)`.
     /// 2. **NFKC-fold** compatibility look-alikes so fullwidth `Ａ` and
     ///    math-bold `𝐚` collapse to canonical ASCII and can't masquerade as a
     ///    trusted name. NFKC does not fold cross-script homoglyphs like

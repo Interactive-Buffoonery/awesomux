@@ -506,14 +506,9 @@ struct SidebarView: View {
                                         )
                                 }
                             )
-                            // Group reorder drops are owned solely by the
-                            // stack-level SidebarGroupReorderDropDelegate
-                            // below. It is framed to the full viewport, so it
-                            // already covers every group row during a group
-                            // drag (the per-row workspace drop targets are
-                            // disabled while dragging a group). A second
-                            // per-section delegate here would be a redundant,
-                                // separately-computed move owner that risks double-applying.
+                                // The stack-level delegate covers the viewport
+                                // while row targets are disabled for a group drag.
+                                // A section delegate could apply the move twice.
                         }
                         }
 
