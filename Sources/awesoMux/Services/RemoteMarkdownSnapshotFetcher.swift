@@ -816,12 +816,8 @@ struct RemoteMarkdownSnapshotFetcher: @unchecked Sendable {
             return write(output, at: cacheFileURL(for: reference), for: reference)
                 .map(RemoteMarkdownFetchOutcome.fresh)
         }
-        // Retained content still wins over an explanation — the reader keeps
-        // the copy they had rather than losing it to a failure page. What
-        // changed is that the reason now travels with it, so the pane can raise
-        // a banner over the retained content instead of the user seeing a stale
-        // copy with no word of why it stopped refreshing. Still deliberately
-        // not fixed by reordering these two branches.
+        // Prefer retained content over a failure page, carrying the failure
+        // reason so the pane can explain why the copy is stale.
         let reason = Self.failureReason(for: result)
         if let cached = cachedSnapshot(for: reference) {
             return .cached(cached, staleReason: reason)

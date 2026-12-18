@@ -134,7 +134,7 @@ enum SessionPersistence {
     /// is an `indirect enum` whose `Codable` decode recurses per nested `split`;
     /// a deeply nested chain (well under `maxSnapshotBytes`) overflows the stack
     /// DURING decode — a SIGSEGV below `load()`'s `do/catch` that bypasses
-    /// quarantine and crash-loops on every launch (M6). Set far above any legit
+    /// quarantine and crash-loops on every launch. Set far above any legit
     /// snapshot — the restore reducer already collapses layouts past depth 64,
     /// and each split level is ~3 braces in the encoded format — yet far below
     /// the recursion depth that overflows the stack, so we reject before decode
@@ -419,7 +419,7 @@ enum SessionPersistence {
         // Reject pathologically nested JSON BEFORE decoding it. The recursive
         // `TerminalPaneLayout` decode would otherwise overflow the stack on a
         // deeply nested `split` chain — a SIGSEGV that bypasses the do/catch
-        // below and crash-loops every launch (M6). This linear byte scan is the
+        // below and crash-loops every launch. This linear byte scan is the
         // only check that can run safely ahead of the recursion.
         guard maxJSONNestingDepth(in: data) <= maxSnapshotNestingDepth else {
             logger.error("session snapshot nesting depth exceeds safe limit")
@@ -664,7 +664,7 @@ enum SessionPersistence {
     /// The maximum `{`/`[` nesting depth in `data`. A single allocation-free
     /// byte pass that skips string contents (so braces inside titles or working
     /// directories don't inflate the count) and ignores escaped quotes. Used to
-    /// reject pathologically nested snapshots before the recursive decode (M6).
+    /// reject pathologically nested snapshots before the recursive decode.
     nonisolated static func maxJSONNestingDepth(in data: Data) -> Int {
         var depth = 0
         var maxDepth = 0
@@ -692,7 +692,7 @@ enum SessionPersistence {
             case 0x7D, 0x5D:  // } or ]
                 // Clamp at 0: a malformed file with leading unbalanced closers
                 // must not drive `depth` negative and undercount a later genuine
-                // nesting run (review finding). Valid JSON is balanced, so this is a no-op
+                // nesting run. Valid JSON is balanced, so this is a no-op
                 // for it; malformed JSON fails the decode below regardless.
                 if depth > 0 {
                     depth -= 1
@@ -1666,9 +1666,8 @@ enum SessionPersistence {
         lastWrittenDigestLock.unlock()
         blockedRecoveryWarningID = nil
         // A support-directory swap makes a different file authoritative, so
-        // every piece of per-file state has to go with it. These three were
-        // left behind; the validation latch in particular would tell the next
-        // suite a file it has never read is already checked.
+        // every piece of per-file state has to go with it. Otherwise the validation
+        // latch would tell the next suite a file it has never read is checked.
         activeRecoveryReplacementWarningID = nil
         hasValidatedSnapshotOnDisk = false
         lastRaisedRecoveryWarning = nil

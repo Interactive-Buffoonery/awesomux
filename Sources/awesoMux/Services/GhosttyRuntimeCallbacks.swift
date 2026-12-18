@@ -193,9 +193,7 @@ extension GhosttyRuntime {
                 return true
             }
 
-            // Phase 1 — unchanged fast path: schemed URLs and absolute
-            // schemeless paths resolve synchronously, and rejected payloads
-            // (disallowed schemes, non-markdown files) stay as cheap as ever.
+            // Schemed URLs and absolute schemeless paths resolve synchronously.
             if let url = urlAction.url {
                 Task { @MainActor in
                     openURL(url)
@@ -203,7 +201,7 @@ extension GhosttyRuntime {
                 return true
             }
 
-            // Phase 2 — relative markdown candidates (INT-740): bridge panes
+            // Relative markdown candidates: bridge panes
             // never emit OSC 7, so libghostty's own pwd resolution
             // (`Surface.resolvePathForOpening`) can't run and it hands us the
             // raw relative string. Resolve against the pane's cwd — queried
@@ -252,31 +250,11 @@ extension GhosttyRuntime {
             // caller until it does — either way nothing else can run on the
             // main actor in between to reassign `view.paneID`.
             //
-            // This is provably safe from both deadlock and the "read
-            // MainActor state from a nonisolated context" compile error that
-            // sank the prior attempt at this — SCOPED to progress-report
-            // specifically, not every `GHOSTTY_ACTION_*` tag: `action_cb`
-            // also fires synchronously from `ghostty_app_update_config` /
-            // `ghostty_app_set_color_scheme` / `ghostty_surface_binding_action`,
-            // none of which funnel through `ghostty_app_tick`. But OSC 9;4
-            // progress reports are parsed from PTY output and only ever reach
-            // `action_cb` via the surface-message mailbox that `ghostty_app_tick`
-            // drains — and this codebase calls `ghostty_app_tick` ONLY from
-            // inside `Task { @MainActor in }` in `wakeup(_:)` (see
-            // `GhosttyWakeupCoalescer`'s doc comment above `tick()`). So
-            // *this* case is always already running on the main thread —
-            // `onMainThreadSynchronously`'s `Thread.isMainThread` fast path handles it
-            // inline via `MainActor.assumeIsolated`, and the
-            // `DispatchQueue.main.sync` fallback (the one flagged as
-            // deadlock-prone in `GhosttyRuntime.deinit`'s comment, for an
-            // unrelated off-main retain path) should never actually execute
-            // in this codebase's current call graph. If it ever does — a
-            // future libghostty change routes progress reports through one
-            // of the other, non-tick `action_cb` entry points above — the
-            // assertion below fails loudly in DEBUG rather than letting a
-            // wrong-thread assumption degrade silently into an occasional
-            // `.sync` hop (or, worse, a deadlock if that path ever holds a
-            // lock this hop would contend with).
+            // OSC 9;4 progress reports reach action_cb through the surface-message
+            // mailbox drained by ghostty_app_tick, which this app calls on the
+            // main actor. Other action callbacks can arrive outside tick().
+            // Assert this contract before the synchronous MainActor hop: an
+            // off-main caller could hold a lock needed by the main queue.
             assert(
                 Thread.isMainThread,
                 "GHOSTTY_ACTION_PROGRESS_REPORT fired off-main — the " + "ghostty_app_tick-only assumption above no longer holds"
@@ -929,11 +907,6 @@ func awesoMuxGhosttyCloseSurface(
     GhosttyRuntime.closeSurface(userdata, processAlive: processAlive)
 }
 
-// No existing EventModifiers → NSEvent.ModifierFlags helper was found
-// (checked via `grep -rn "EventModifiers" Sources/awesoMux/`); the closest
-// precedent is a test-only `private extension` in
-// KeyboardShortcutCatalogTests.swift, not reusable from production code.
-// Only the four modifiers KeyBinding actually uses need mapping.
 extension SwiftUI.EventModifiers {
     func toNSEventModifierFlags() -> NSEvent.ModifierFlags {
         var flags: NSEvent.ModifierFlags = []

@@ -60,8 +60,7 @@ struct TerminalAppearanceSync: ViewModifier {
             // VoiceOver drops `.low` announcements while mid-utterance, and
             // on a slider release it's likely still speaking the slider's own
             // value readback — dropping the cross-pane status message is the
-            // exact WCAG 4.1.3 failure this announcement exists to prevent
-            // (flagged independently by both review passes).
+            // exact WCAG 4.1.3 failure this announcement exists to prevent.
             TerminalAccessibilityAnnouncer.announce(message, priority: .medium)
         }
         lastAppliedPreferences = preferences
@@ -140,7 +139,7 @@ struct TerminalAppearanceSync: ViewModifier {
     /// spoken name, not the full picker-menu label (no "(Bundled)"/
     /// "(missing)" suffixes) — good enough for a transient commit
     /// confirmation.
-    /// ponytail: revisit with the picker's full display-name resolution
+    /// Revisit with the picker's full display-name resolution
     /// (`SettingsFontPickerMenu.currentLabel`) if VoiceOver users report
     /// the bare family name as ambiguous.
     private static func fontDisplayName(_ preferences: TerminalAppearancePreferences) -> String {
@@ -161,8 +160,7 @@ struct TerminalAppearanceSync: ViewModifier {
         // `.catppuccinTheme` mode — which actually changes the visible bg
         // from Mocha to Latte — still announces, while OS flips in
         // `.ghostty` or `.custom` mode (which don't change the visible
-        // bg) stay silent. Without this, Codex flagged that VoiceOver
-        // users miss real appearance changes in Catppuccin mode.
+        // bg) stay silent.
         //
         // Fonts compare *applied* state (`ghosttyFontFamily` /
         // `ghosttyFontSize`) for the same reason: a hand-edit the config

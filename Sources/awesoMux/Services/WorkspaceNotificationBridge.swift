@@ -37,8 +37,7 @@ final class WorkspaceNotificationBridge {
     private var pendingAuthorizationEvents: [WorkspaceNotificationEvent] = []
 
     /// A burst is only worth replaying so far; beyond this the oldest are the
-    /// least useful. ponytail: fixed cap, revisit only if a real batch ever
-    /// exceeds it.
+    /// least useful.
     private static let pendingAuthorizationEventLimit = 8
 
     /// True while the setup wizard is open: it asks from its own Agents step,
@@ -256,7 +255,7 @@ final class WorkspaceNotificationBridge {
         )
     }
 
-    /// Foreground presentation contract (INT-598 gap 3, deliberate product
+    /// Foreground presentation contract (deliberate product
     /// decision — keep code and tests in sync):
     ///
     /// While awesoMux is the active app, a needs-attention notification —

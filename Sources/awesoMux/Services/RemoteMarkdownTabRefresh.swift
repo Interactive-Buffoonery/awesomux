@@ -264,10 +264,6 @@ enum RemoteMarkdownTabRefresh {
     /// once, and fetches for one SSH target still serialize inside
     /// `RemoteMarkdownFetchCoordinator` — so N remote tabs cost ~8s×N/hosts
     /// wall-clock in the worst case rather than an SSH storm.
-    ///
-    /// Maximum simultaneous restore re-fetches. The fetch coordinator already
-    /// serializes per SSH target, so this bounds host-parallelism: enough to
-    /// keep several hosts busy, small enough to avoid an SSH storm at launch.
     private static let maxConcurrentRestoreRefreshes = 4
 
     @MainActor

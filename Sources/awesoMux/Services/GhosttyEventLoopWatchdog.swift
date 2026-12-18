@@ -83,7 +83,7 @@ final class GhosttyEventLoopWatchdog {
     func start() {
         guard timer == nil else { return }
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        // ponytail: 4s poll against a 5s staleWakeupThreshold / 30s
+        // 4s poll against a 5s staleWakeupThreshold / 30s
         // faultWindow — sub-5s granularity buys negligible detection
         // latency, and beginCheck no-ops without a pending wakeup, so
         // idle polls cost two lock acquisitions and no OSLog traffic.

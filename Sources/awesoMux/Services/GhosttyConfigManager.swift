@@ -6,25 +6,14 @@ import GhosttyKit
 import os
 import SwiftUI
 
-/// Owns libghostty config generation: layering awesoMux's generated overlays
-/// (defaults, terminal, appearance) onto a fresh `ghostty_config_t`, finalizing
-/// it, and reading back the resolved background color. Extracted from
-/// `GhosttyRuntime` (INT-559) so the coordinator stays thin and the
-/// most self-contained, best-covered concern lives behind one seam.
-///
-/// The manager performs no side effects on the runtime: `build` returns a
-/// `Result` the coordinator applies (free the config it owns, mark failed,
-/// adopt the background color). Ownership of the returned `ghostty_config_t`
-/// transfers to the caller.
+/// Builds a fresh libghostty config from awesoMux's generated overlays.
+/// The caller owns the finalized config and applies the resolved background.
 ///
 /// Requires `ghostty_init` to have already run in the process — `ghostty_config_new`
 /// segfaults otherwise. `GhosttyRuntime` guarantees this before constructing a
-/// manager, matching the prior in-class behavior.
+/// manager.
 @MainActor
 struct GhosttyConfigManager {
-    /// Mirrors the prior in-runtime failure policy: a best-effort overlay
-    /// tolerates rejection, a required overlay abandons (silently on re-apply,
-    /// or with a runtime-failing message on init).
     enum ConfigLoadFailureMode {
         case failRuntime
         case logWarning
@@ -44,11 +33,7 @@ struct GhosttyConfigManager {
         case abandonAndFail
     }
 
-    /// Outcome of a `build`. Preserves the three prior return states exactly:
-    /// a finalized config (with the background color read back, `nil` when the
-    /// key was absent so the caller keeps its prior value); a hard failure
-    /// carrying the verbatim message the runtime should surface; or a silent
-    /// abandonment (a required overlay failed on a non-init re-apply).
+    /// A missing background key leaves the caller's previous color intact.
     enum BuildResult {
         case built(config: ghostty_config_t, backgroundColor: NSColor?)
         case failed(message: String)

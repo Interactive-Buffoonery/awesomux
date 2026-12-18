@@ -790,9 +790,7 @@ struct ClaudePluginListEntry: Decodable, Equatable, Sendable {
             // Require exactly two non-empty parts — omittingEmptySubsequences:
             // false so a boundary "@" (leading/trailing/doubled) produces an
             // empty part that fails the count/isEmpty checks instead of
-            // silently misassigning name/marketplace (cross-model review
-            // finding: the default split() drops empty parts, so "@market"
-            // was silently parsed as name="market", marketplace=nil).
+            // silently misassigning name/marketplace.
             let parts = id.split(separator: "@", omittingEmptySubsequences: false)
             if parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty {
                 name = String(parts[0])

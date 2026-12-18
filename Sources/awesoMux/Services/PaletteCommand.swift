@@ -535,7 +535,7 @@ enum PaletteCommandRegistry {
                 // actions.closePane routes single-pane sessions through
                 // closeWorkspace(_:) (mirrors closeActivePane()'s App-menu
                 // conditional), so the palette title has to match.
-                // ponytail: like every row here, the title snapshots at
+                // Like every row here, the title snapshots at
                 // palette-open (see the daemon-row snapshot comment in
                 // AwesoMuxApp); a layout change while the palette floats can
                 // stale it until the next summon. Live retitling needs

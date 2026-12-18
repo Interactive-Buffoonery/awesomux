@@ -4,7 +4,7 @@ import Foundation
 
 /// Persists each terminal panel mode's user-chosen expanded size, keyed by a
 /// per-display bucket so a resize nudge on a laptop screen does not overwrite
-/// the size remembered for a large external display (follow-up 4c). Stored as
+/// the size remembered for a large external display. Stored as
 /// `[bucket: [width, height]]` under one top-level key per mode.
 struct TerminalPanelSizeStore {
     private let defaults: UserDefaults

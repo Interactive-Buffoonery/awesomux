@@ -56,17 +56,9 @@ enum WindowFrameClampPolicy {
         return result
     }
 
-    /// True when every component of `frame` is finite. A window frame replayed
-    /// from a corrupted/hand-edited autosave can contain `NaN`/`±inf`, and
-    /// `clamp` does NOT sanitize `NaN`: Swift's `max(x, y)` is `y >= x ? y : x`,
-    /// so a `NaN` *first* argument (which is exactly how every frame component
-    /// enters — `max(result.width, minSize.width)`, `max(origin, lower)`) makes
-    /// the comparison false and returns the `NaN`. A fully-`NaN` frame therefore
-    /// clamps to all-`NaN` (verified empirically), and `NaN != NaN` would then
-    /// defeat the caller's "already fine" guard and forward a non-finite frame
-    /// into `setFrame` — a launch crash that re-arms every relaunch. Callers
-    /// reject non-finite frames with this before clamping. Matches the repo's
-    /// `isFinite` boundary guard (e.g. `SidebarWidthPreferenceStore`).
+    /// Reject non-finite autosaved frames before clamping: `max` preserves a
+    /// NaN first argument, so `clamp` cannot sanitize it. NaN also defeats
+    /// equality checks, letting a corrupt frame reach AppKit and crash each launch.
     static func isFinite(_ frame: CGRect) -> Bool {
         frame.origin.x.isFinite && frame.origin.y.isFinite
             && frame.size.width.isFinite && frame.size.height.isFinite

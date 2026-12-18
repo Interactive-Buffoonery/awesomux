@@ -270,10 +270,7 @@ final class WorktreeManagerModel {
         case .branchCreatedWithoutWorktree(let branchName, _):
             result = .branchCreatedWithoutWorktree(branchName)
         case .failure(let diagnostic):
-            // `.invalidRequest([.invalidBranchName])` is the one failure the
-            // typed-outcome refactor exists to distinguish from a generic
-            // Git failure — collapsing it back to the catch-all message
-            // below would silently undo that (INT-857 review).
+            // Invalid branch names need actionable guidance rather than a generic Git error.
             if case .invalidRequest(let issues) = diagnostic, issues.contains(.invalidBranchName) {
                 result = .failed(
                     String(

@@ -7,10 +7,8 @@ enum FloatingToggleAction: Equatable {
 
 /// The per-workspace slot bookkeeping for floating-mode terminal panels:
 /// one `SessionStore` slot per parent workspace, the open/active sets, and the
-/// backgrounded-running-work indicator that drives the sidebar dot. Extracted
-/// from the former floating panel controller so the decisions are unit-tested
-/// independently of AppKit window lifecycle. The unified controller owns one of
-/// these only in floating mode.
+/// backgrounded-running-work indicator that drives the sidebar dot. The unified
+/// controller owns one of these only in floating mode.
 ///
 /// Runtime side effects (refreshing quit-risk state via `GhosttyRuntime`,
 /// tearing down libghostty surfaces) stay with the caller — this type only
