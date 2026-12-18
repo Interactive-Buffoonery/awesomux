@@ -115,6 +115,8 @@ struct AwesoMuxSettingsView: View {
             NotificationSettingsPane()
         case .workspaces:
             WorkspaceSettingsPane()
+        case .sourceControl:
+            SourceControlSettingsPane()
         case .keys:
             KeysSettingsPane()
         case .advanced:
@@ -132,6 +134,7 @@ enum SettingsSectionID: String, CaseIterable, Identifiable, Hashable {
     case agents
     case notifications
     case workspaces
+    case sourceControl
     case keys
     case advanced
     case diagnostics
@@ -146,6 +149,7 @@ enum SettingsSectionID: String, CaseIterable, Identifiable, Hashable {
         case .agents: "Agents"
         case .notifications: "Notifications"
         case .workspaces: "Workspaces"
+        case .sourceControl: String(localized: "Source Control")
         case .keys: "Keys"
         case .advanced: "Advanced"
         case .diagnostics: "Diagnostics"
@@ -160,6 +164,7 @@ enum SettingsSectionID: String, CaseIterable, Identifiable, Hashable {
         case .agents: "person.2"
         case .notifications: "bell"
         case .workspaces: "sidebar.left"
+        case .sourceControl: "arrow.triangle.branch"
         case .keys: "keyboard"
         case .advanced: "wrench.and.screwdriver"
         case .diagnostics: "waveform.path.ecg"

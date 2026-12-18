@@ -134,14 +134,15 @@ enum PathBarExecutionAnnouncement {
     }
 }
 
-/// One completed Path Bar lookup, tagged so the task group can paint the local
-/// git status and the network (gh-backed) PR / CI chips independently as each
-/// resolves. ("Network" here, not an SSH *remote pane* — those suppress all chips
-/// entirely; see `model.remoteHost`.)
-enum PathBarChipLookup: Sendable {
-    case gitStatus(GitStatusInfo?)
-    case pullRequest(PullRequestInfo?)
-    case ci(CIStatusInfo?)
+struct PathBarForgeBadgeKey: Equatable {
+    let root: String
+    let branch: String
+    let generation: UUID
+}
+
+struct PathBarForgeBadgeTaskKey: Equatable {
+    let source: PathBarForgeBadgeKey?
+    let refreshRevision: UInt64
 }
 
 struct TerminalPathButtonStyle: ButtonStyle {
