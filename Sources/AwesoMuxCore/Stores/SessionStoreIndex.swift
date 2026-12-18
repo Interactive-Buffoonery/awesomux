@@ -13,15 +13,15 @@ struct SessionStoreIndex: Sendable {
     var unreadNotificationTotal: Int
     var livePaneIDs: Set<TerminalPane.ID>
     var remotePaneIDs: Set<TerminalPane.ID>
-    /// Sessions with >=1 pane whose quit-risk does not depend on `now` (INT-420).
+    /// Sessions with >=1 pane whose quit-risk does not depend on `now`.
     /// Disjoint from `freshnessCandidateSessionIDs` by construction.
     var durableAtRiskSessionIDs: Set<TerminalSession.ID>
     /// Sessions with >=1 pane eligible for a live freshness check (non-shell agent
     /// mid-execution, no durable-risk signal) — membership does NOT mean currently
-    /// at risk, only that a `now`-dependent check is needed at read time (INT-420).
+    /// at risk, only that a `now`-dependent check is needed at read time.
     var freshnessCandidateSessionIDs: Set<TerminalSession.ID>
 
-    /// Session-level quit-risk classification (INT-420). Mirrors `QuitRiskPolicy`'s
+    /// Session-level quit-risk classification. Mirrors `QuitRiskPolicy`'s
     /// branching but folds across a session's panes into one of three buckets so
     /// the derived counts can be cached instead of rescanned on every read.
     enum SessionRiskClass {

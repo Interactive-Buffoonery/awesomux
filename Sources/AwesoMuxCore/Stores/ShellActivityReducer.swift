@@ -7,7 +7,7 @@ struct ShellActivityReducer: Sendable {
         var pendingSince: Date?
     }
 
-    // Per-pane debounce state (INT-504 R4): a split with two shells debounces
+    // Per-pane debounce state: a split with two shells debounces
     // each independently, so one busy shell never forces its idle sibling busy.
     var debounceStateByPaneID: [TerminalPane.ID: DebounceState] = [:]
     var promptSeenPaneIDs: Set<TerminalPane.ID> = []
@@ -16,9 +16,8 @@ struct ShellActivityReducer: Sendable {
     /// rewritten. Callers MUST gate the observed-store write on it: passing the
     /// store's `@Observable` array as `inout` fires observation on every call
     /// (inout copies back on return regardless of mutation), so an unconditional
-    /// `reducer.update(&store)` re-renders the whole sidebar on every idle sample
-    /// (INT-523 scroll stutter). Run the reducer on a local copy and only publish
-    /// when `didChange`.
+    /// `reducer.update(&store)` re-renders the whole sidebar on every idle sample.
+    /// Run the reducer on a local copy and only publish when `didChange`.
     mutating func update(
         snapshots: [ShellActivitySnapshot],
         groups: inout [SessionGroup],
@@ -48,7 +47,7 @@ struct ShellActivityReducer: Sendable {
     ) -> (hasPendingDebounce: Bool, didChange: Bool) {
         var hasPendingDebounce = false
         var didChange = false
-        // Phase 1: compute each pane's target activity (mutates debounce state),
+        // Compute each pane's target activity (mutates debounce state),
         // separate from the layout mutation so the two don't overlap-access.
         var targetActivityByPaneID: [TerminalPane.ID: ShellActivity] = [:]
         for group in groups {
@@ -76,7 +75,7 @@ struct ShellActivityReducer: Sendable {
         }
 
         // Check activity directly before rebuilding or publishing a layout.
-        // TerminalPane equality excludes shellActivity (INT-523).
+        // TerminalPane equality excludes shellActivity.
         for groupIndex in groups.indices {
             for sessionIndex in groups[groupIndex].sessions.indices {
                 let layout = groups[groupIndex].sessions[sessionIndex].layout

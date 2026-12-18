@@ -83,7 +83,7 @@ struct AgentRuntimeEventReducer: Sendable {
         var lastEndedAgentKind: AgentKind?
         /// A recent user-input attempt that may have answered a permission
         /// prompt before its hook arrived. Runtime-only; used to suppress a
-        /// stale `PermissionRequest` raise (issue #404).
+        /// stale `PermissionRequest` raise.
         var lastPermissionAnswerAttemptAt: Date?
         // Tool ids whose starts have applied in the current turn. Permission
         // hooks and tool ends use this to prove that an end belongs to the
@@ -102,7 +102,7 @@ struct AgentRuntimeEventReducer: Sendable {
     /// alongside the `update`. Routing rename through the reducer (rather than
     /// the surface bypassing it) means it inherits the same `(eventID, timestamp)`
     /// dedupe + staleness guards as state events, so a replayed or out-of-order
-    /// rename can't overwrite a newer title (cross-model review).
+    /// rename can't overwrite a newer title.
     enum PaneTitleAction: Sendable, Equatable {
         case rename(String)
         case reset
@@ -216,60 +216,16 @@ struct AgentRuntimeEventReducer: Sendable {
             return nil
         }
 
-        // A subprocess CLI invocation (e.g. `codex exec` run as a Bash tool call
-        // inside a Claude Code pane) inherits the pane's AWESOMUX_AGENT_EVENT_FILE
-        // and, if it has its own awesomux status hooks installed, writes its own
-        // lifecycle events into this pane's stream (confirmed live — see Task 2
-        // background). A bare SessionStart is not enough to prove a genuine
-        // foreground handoff: a nested child process fires its own SessionStart
-        // too, while the pane's real established agent is still `.active`
-        // mid-turn. Only trust a different-kind SessionStart once the established
-        // agent's own tracked lifecycle shows it has stopped or fully ended — i.e.
-        // it's between turns or gone, not mid-turn. Everything else from a
-        // different provider is rejected outright, before it can touch dedupe,
-        // staleness, or lifecycle state for the pane's real agent.
+        // Nested CLIs inherit AWESOMUX_AGENT_EVENT_FILE. Their SessionStart
+        // can arrive while the foreground provider is still working. Only
+        // accept a different provider over an established one on SessionStart
+        // after a stop or end. A replacement may bring a new session ID.
         //
-        // That rejection applies ONLY when the incumbent kind was proven by
-        // this pane's own runtime stream. A kind guessed from scraped viewport
-        // text (e.g. a "claude code" string sitting in scrollback of a fresh
-        // OpenCode pane) carries no such proof — rejecting the real agent's
-        // events forever made one stray substring permanently mislabel the
-        // pane, surviving relaunch through persistence. A text-guessed kind
-        // therefore yields to a genuine identity boundary (session start or
-        // user prompt) from another provider; foreign tool-lifecycle chatter
-        // still cannot steal the pane.
-        // A text-guessed kind may yield to a foreign identity boundary only
-        // while the guessed provider's own stream shows no live turn. A nested
-        // child of a DIFFERENT provider can fire `.promptSubmit` into this
-        // pane's event file while the real (text-guessed) agent works; taking
-        // it mid-turn would steal the pane, mark the child's kind
-        // runtime-proven, and leave the parent's genuine events failing the
-        // cross-provider guard forever. An unproven guess
-        // (`hasAppliedEvent == false`) stays reclaimable — the stray-
-        // scrollback case above — and a stopped or ended lifecycle clears the
-        // live-turn test the same way it clears the runtime-proven exception.
-        //
-        // The yield is also refused when the boundary PROVES itself foreign.
-        // The session-id latch survives a mid-turn text retag (only sessionEnd
-        // clears it), so when both sides carry ids and they disagree, this is
-        // the same proof the sessionEnd path below already acts on: the event
-        // belongs to some other session than the one running in this pane, and
-        // no quiet turn boundary makes it the real agent. A nested child firing
-        // its own boundary while the real agent idles between applied turns is
-        // refused here rather than stealing the kind and its proof. An id-less
-        // boundary stays unproven and remains governed by the live-turn test
-        // alone, exactly as unproven ends remain governed by the lifecycle
-        // shape. The ended/stopped restart bypasses all of this by design —
-        // between turns, a different id IS how a user-launched replacement
-        // announces itself.
-        //
-        // Only the `.promptSubmit` half of the boundary test carries behavioral
-        // weight. A `.sessionStart` bypassing the restart clause above implies
-        // the lifecycle is neither ended nor stopped, and a non-nil session-id
-        // latch implies an applied event, so `incumbentShowsLiveTurn` already
-        // refuses it; the `.sessionStart` arm stays as defense in depth should
-        // the latch-without-applied-event state ever become reachable (e.g. a
-        // future persistence change).
+        // A kind inferred from scrollback can be wrong. Let a real session
+        // start or prompt submission displace that guess unless an applied
+        // event shows a live turn or mismatched IDs prove a foreign session.
+        // Missing IDs prove nothing. A nested prompt must never steal the
+        // pane and lock the real provider out of its own event stream.
         let incumbentShowsLiveTurn =
             state.hasAppliedEvent
             && !state.lifecycle.currentIsStopped
@@ -306,23 +262,14 @@ struct AgentRuntimeEventReducer: Sendable {
             // - Two ids that DISAGREE prove the end came from some other
             //   session — a buffered end from the pane's previous agent, or a
             //   nested same-kind child (`claude -p` inside a Bash tool call)
-            //   exiting mid-turn. Drop it whatever the lifecycle says. Gating
-            //   the whole check on superseded-but-not-stopped left
-            //   `.supersededStopped` open: once the superseding session emitted
-            //   its own turn-end Stop the check switched itself off, and the
-            //   next stale end reset a live agent to `.shell` — mid-turn, if
-            //   that session had since submitted another prompt (cross-model
-            //   review).
+            //   exiting mid-turn. Drop it whatever the lifecycle says, including
+            //   `.supersededStopped`: a stale end must not reset the live agent.
             // - An UNPROVEN end (either side missing an id) stays gated on
             //   superseded-but-not-stopped, i.e. a new session is latched AND
             //   working. Widening it to `.supersededStopped` too would break
             //   every provider that reports no id at all: for them the ordinary
             //   "second session in this pane quits" is unproven by
             //   construction, and refusing it strands the agent glyph forever.
-            //   The `.supersededStopped` hole is closed by the rule above
-            //   instead, which needs no lifecycle shape — and once both sides
-            //   carry ids, which is the whole point of latching them, that is
-            //   the rule that fires.
             let latchedSessionID = normalizedProviderSessionID(state.providerSessionID)
             let eventSessionID = normalizedProviderSessionID(event.providerSessionID)
             let isProvablyThisSession =
@@ -463,36 +410,17 @@ struct AgentRuntimeEventReducer: Sendable {
                 state.activeToolEventIDs.removeAll()
                 state.pendingPermissionToolEventID = nil
             }
-            // Drop the old id BEFORE latching: a proven new lifecycle whose
-            // SessionStart carries no id must report "unknown session", never
-            // the previous session's id.
+            // Clear the previous ID before accepting a new one, even when
+            // the replacement has no ID. This ID selects a transcript file
+            // and a resume command.
             //
-            // A same-kind SessionStart carrying a DIFFERENT id while the
-            // lifecycle still reads active is modelled here rather than left to
-            // fall through the latch guard below, because the two things it can
-            // be pull in opposite directions:
+            // A same-kind start can come from a nested CLI mid-turn. Keep
+            // the parent's ID then, but let a user restart (such as /clear)
+            // replace it at a returned prompt even without a recorded exit.
             //
-            // - a nested `claude -p` inside a Bash tool call, which must NOT
-            //   move the latch (see the top of this function);
-            // - a genuine handoff — a `/clear`-style restart, or a fresh agent
-            //   launched after the previous one died without writing Stop or
-            //   SessionEnd (kill -9, crash, sleep) — which must.
-            //
-            // `isBetweenTurns` separates them: a nested child can only be
-            // spawned FROM a tool call, so its SessionStart always lands
-            // mid-turn, while a user typing at a returned prompt never does.
-            // It is a superset of "not in a tool call", so it errs toward
-            // keeping the parent's id, the safe direction. Getting this wrong
-            // is no longer just a stale equality check: the latched id is now a
-            // filesystem lookup and a staged resume command.
-            //
-            // Note: `AgentLivenessPolicy` covers the common unclean death
-            // by synthesizing an id-less `sessionEnd`, which clears the latch
-            // outright. The residual gap is a pane that has already superseded
-            // once and is killed MID-turn: that synthetic end is dropped as
-            // unproven, and neither signal here fires, so the dead id survives
-            // until the next clean lifecycle. Revisit if the app ever hands the
-            // reducer a liveness signal it can trust on its own.
+            // A superseded session killed mid-turn can still retain a stale
+            // ID until the next clean lifecycle. The synthetic sessionEnd
+            // from `AgentLivenessPolicy` has no ID to prove which agent died.
             if wasSessionEnded || wasLifecycleStopped || state.isBetweenTurns {
                 state.providerSessionID = nil
                 state.lastEndedTranscriptIdentity = nil
@@ -546,27 +474,12 @@ struct AgentRuntimeEventReducer: Sendable {
             break
         }
 
-        // A tool-lifecycle END that lands after the turn already ended belongs
-        // to work that STARTED before the Stop — a background Bash task, or a
-        // subagent (`SubagentStop` maps to `.toolEnd`) finishing on its own
-        // schedule seconds to minutes later. It reports that a tool finished,
-        // never that the agent went back to work; only `toolStart` and
-        // `promptSubmit` do that. Letting it assert `.thinking` downgraded a
-        // genuinely receptive pane out of `.waiting`, killing the sidebar's
-        // needs-input row and the document pane's send button until the next
-        // turn or Claude Code's ~60s idle Notification re-confirmed waiting.
-        // Observed live in a single-provider trace (stop at t, toolEnd at t+2.2s
-        // and again at t+3min).
+        // Background tools can finish after Stop. A late toolEnd must not
+        // hide a receptive pane's needs-input row and document send button.
         //
-        // ponytail: this closes the trailing-END half only. A background
-        // producer's `.toolStart` after a Stop still clears the flag and asserts
-        // `.thinking` — measured at 11 of 32 turn-ends in a 4588-event trace,
-        // because subagent tool calls inherit the pane's event file. Discriminating
-        // a background producer needs a payload signal the wire protocol does not
-        // carry yet; revisit when it does (tracked separately). Widening this to
-        // `.toolStart` without that signal would let a hook-forced continuation
-        // read `.waiting` while the agent is genuinely mid-render — the direction
-        // this gate must never fail in.
+        // A background toolStart still asserts thinking (11 of 32 turn-ends
+        // in a 4,588-event trace). The wire can't distinguish it from a real
+        // continuation, where reporting waiting could allow input mid-render.
         let ignoresTrailingToolEnd = state.isBetweenTurns && event.phase == .toolEnd
 
         let eventExecutionState =
@@ -579,7 +492,7 @@ struct AgentRuntimeEventReducer: Sendable {
         // `.processError` is reserved for the internal sibling-pane-exit path
         // (WorkspaceAttentionReducer.recordPaneExitError), which co-fires a
         // specific VoiceOver announcement that the workspace attention tracker
-        // then dedups against (INT-642). An event-file writer claiming it would
+        // then dedups against. An event-file writer claiming it would
         // get its only announcement silently suppressed, so normalize it to
         // `.unknown` — behaviorally identical everywhere else (badge, restore).
         // An explicit attention reason survives the trailing-`.toolEnd`
@@ -625,7 +538,7 @@ struct AgentRuntimeEventReducer: Sendable {
         // A fresh attention episode is either entering attention from none, or
         // a priority UPGRADE of a pending reason (.bell → .permissionPrompt):
         // the more urgent block deserves its own unread bump + banner even
-        // though the pane was already loud (INT-506). Same/lower-priority
+        // though the pane was already loud. Same/lower-priority
         // repeats stay silent.
         let enteringNeedsAttention: Bool
         if let effectiveAttentionReason {
@@ -637,7 +550,7 @@ struct AgentRuntimeEventReducer: Sendable {
         } else {
             enteringNeedsAttention = false
         }
-        // A normal turn-end Stop is not an attention overlay anymore (INT-650):
+        // A normal turn-end Stop is not an attention overlay:
         // it rests directly on .waiting so the sidebar shows the blue pause.
         // It is still an unread-worthy event when it happens outside the focused
         // terminal, so background completions keep producing badges/banners
@@ -655,13 +568,10 @@ struct AgentRuntimeEventReducer: Sendable {
         // was away: the unread badge and any pending attention reason,
         // including one that `awaitsExplicitAnswer` (redirecting the agent
         // moots the raised question). OpenCode/Codex/Pi turn-ends rest on
-        // quiet `.waiting` with no attention reason, so the badge such a
-        // turn-end raises previously had no clear path short of SessionEnd:
-        // answering the agent left the badge stuck and every later background
-        // turn-end ratcheted it higher. This is the event-path equivalent of
-        // `markNeedsAttentionPromptAnswered`'s authoritative clear, which
-        // keystroke routing only reaches for panes already projecting
-        // `.needsAttention`.
+        // quiet `.waiting` with no attention reason, so keystroke routing
+        // cannot clear their badges through `.needsAttention`. This is the
+        // event-path equivalent of
+        // `markNeedsAttentionPromptAnswered`'s authoritative clear.
         let answersPendingNotifications =
             event.phase == .promptSubmit
             && (normalizedProviderSessionID(event.providerSessionID).map {
@@ -727,8 +637,7 @@ struct AgentRuntimeEventReducer: Sendable {
         // whole working turn, the one direction this must never fail in.
         //
         // This holds for EVERY suppressed `.toolEnd`, including one that still
-        // delivered an attention reason or a touched path. Two reviews pulled in
-        // opposite directions here and the tie breaks on which way each fails:
+        // delivered an attention reason or a touched path. The tradeoff is:
         //
         // - Holding it always (this) lets a suppressed event replay once the
         //   capacity-64 dedupe ring evicts its key, re-raising a prompt the user
@@ -753,7 +662,7 @@ struct AgentRuntimeEventReducer: Sendable {
         if !contributedNothing { state.statusObservedAt = now }
         stateByPaneID[paneID] = state
 
-        // A Claude Code tool just wrote/edited a Markdown file (issue #175).
+        // A Claude Code tool just wrote/edited a Markdown file.
         // Surfacing it here — on the post-guard main return, so it inherits the
         // dedupe/staleness/lifecycle drops above — records the untruncated path
         // into the pane's recent links even though the agent's own console
@@ -832,10 +741,8 @@ struct AgentRuntimeEventReducer: Sendable {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// True when both sides carry ids and they disagree — proof, per the
-    /// sessionEnd rule below, that the event belongs to some other session
-    /// than the one latched for this pane. A missing id on either side stays
-    /// unproven and leaves the decision to the caller's other gates.
+    /// Only two nonempty, different IDs prove a foreign session. Missing
+    /// IDs leave the decision to the lifecycle checks.
     private func idsProveAnotherSession(
         _ eventSessionID: String?,
         latched latchedSessionID: String?

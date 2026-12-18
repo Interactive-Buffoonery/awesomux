@@ -101,8 +101,7 @@ extension NSAlert {
         // the async sheet's lifetime rather than relying on AppKit privately
         // retaining it. Cycle-free — the alert does not retain the monitor;
         // the completion handler removes it, releasing the alert. Strong self
-        // also makes `self.window` non-optional, closing the nil === nil
-        // window-match sliver a weak capture had.
+        // also makes `self.window` non-optional, avoiding a nil === nil window match.
         return NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [self, weak acceptButton] event in
             guard let acceptButton,
                 event.window === self.window,

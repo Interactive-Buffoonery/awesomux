@@ -55,7 +55,7 @@ struct SessionRestoreReducer: Sendable {
             // A confusable (mixed-script) persisted name is a *policy*
             // rejection, not an unusable value: quarantine the group under the
             // canonical default name so its sessions survive, and count it as
-            // an adjustment — never a drop (INT-485).
+            // an adjustment — never a drop.
             let restoredName = UnicodeHygiene.hasSuspiciousScriptMixing(group.name)
                 ? SessionStoreText.canonicalDefaultGroupName
                 : SessionStoreText.sanitizedGroupName(group.name)
@@ -70,8 +70,7 @@ struct SessionRestoreReducer: Sendable {
 
             // Copy-mutate instead of re-init so fields this pass doesn't touch
             // (`remote`, and anything added to SessionGroup later) survive the
-            // rebuild — a re-init with defaulted params silently dropped
-            // `remote` on every relaunch (INT-767).
+            // rebuild; defaulted params could silently drop them.
             var restoredGroup = group
             restoredGroup.name = restoredName
             restoredGroup.sessions = group.sessions.enumerated().map { offset, session in
@@ -366,7 +365,7 @@ struct SessionRestoreReducer: Sendable {
                 title: paneTitle,
                 // Drop the freeze if the pinned title sanitized away to a
                 // synthetic fallback — a name the user never chose must not stay
-                // pinned against the live OSC title (INT-283 / QA H1).
+                // pinned against the live OSC title.
                 isTitleUserEdited: pane.isTitleUserEdited
                     && !SessionStoreText.titleSanitizesToFallback(pane.title),
                 workingDirectory: paneWorkingDirectory,
@@ -403,7 +402,7 @@ struct SessionRestoreReducer: Sendable {
         // A layout with no terminal pane (doc-only root) is invalid. Drop it
         // rather than trapping — `firstPane == nil` means there is nothing to
         // restore, and a preconditionFailure here would be uncatchable and
-        // crash-loop the app (C1). Return a fresh default session instead so
+        // crash-loop the app. Return a fresh default session instead so
         // the slot is usable rather than lost entirely.
         let resolvedActivePane: TerminalPane
         if let restoredActivePaneID = paneIDRemap[session.activePaneID],
@@ -450,7 +449,7 @@ struct SessionRestoreReducer: Sendable {
 
         // The rebuilt panes already carry their preserved kind + restored
         // execution state, so pass no session-level agent params — that would
-        // fold over (and clobber) the active pane's restored state (INT-504 R5).
+        // fold over (and clobber) the active pane's restored state.
         return TerminalSession(
             id: restoredSessionID,
             title: restoredTitle,
@@ -510,7 +509,7 @@ struct SessionRestoreReducer: Sendable {
         return .shell
     }
 
-    /// R5 relaunch policy: a live permission prompt / user-input-required
+    /// Relaunch policy: a live permission prompt / user-input-required
     /// survives quit and restores badged, because the agent is genuinely still
     /// blocked waiting on the user. Every other reason — a bell, a desktop
     /// notification, a process error, or an `.unknown` — is treated as stale

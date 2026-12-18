@@ -3,7 +3,7 @@ import Foundation
 /// Lets the document view layer tell the store when a comment popover is open
 /// over the selected document tab, so an agent-driven open can append its tab
 /// WITHOUT selecting it — a selection swap remounts the document view and
-/// destroys the popover's typed draft (INT-748).
+/// destroys the popover's typed draft.
 ///
 /// A registered closure rather than a stored flag because the popover is
 /// `.transient`: it closes on any outside click without notifying our code, so
