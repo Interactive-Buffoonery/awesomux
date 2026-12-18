@@ -273,6 +273,19 @@ struct PathBarCIChip: View {
         ciStatus.workflowName.map { " (\($0))" } ?? ""
     }
 
+    // Kept out of `body`: inline, these concatenations push the result-builder
+    // expression past Swift 6.4.4's type-checker limit.
+    private var helpText: String {
+        "CI \(stateDescription)\(workflowSuffix) — click to open"
+            + ", ⌘-click to copy URL"
+            + (canRunInPane ? ", ⌥-click to \(paneActionHelp)" : "")
+    }
+
+    private var accessibilityText: String {
+        "Continuous integration \(stateDescription)"
+            + (ciStatus.workflowName.map { ", \($0)" } ?? "")
+    }
+
     var body: some View {
         Button {
             // SwiftUI's Button action carries no modifier state, so read the live
@@ -306,12 +319,9 @@ struct PathBarCIChip: View {
                 .contentShape(RoundedRectangle(cornerRadius: AwRadius.pill))
         }
         .buttonStyle(.plain)
-        .help("CI \(stateDescription)\(workflowSuffix) — click to open"
-            + ", ⌘-click to copy URL"
-            + (canRunInPane ? ", ⌥-click to \(paneActionHelp)" : ""))
+        .help(helpText)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Continuous integration \(stateDescription)"
-            + (ciStatus.workflowName.map { ", \($0)" } ?? ""))
+        .accessibilityLabel(accessibilityText)
         .accessibilityHint("Opens the run in your browser.")
         // Both secondary actions live in one builder so neither shadows the other
         // in the VoiceOver rotor; the plain activation (open) is the default tap.
