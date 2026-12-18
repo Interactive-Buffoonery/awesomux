@@ -3,7 +3,7 @@ import Foundation
 /// Per-pane libghostty quit-confirmation reading. Produced from
 /// `ghostty_surface_needs_confirm_quit`, whose default behavior is
 /// `!cursorIsAtPrompt()`, and applied per pane in
-/// `SessionStore.updateTerminalQuitConfirmationRisks`. See INT-216 / INT-504 R4.
+/// `SessionStore.updateTerminalQuitConfirmationRisks`.
 public struct TerminalQuitConfirmationSnapshot: Sendable, Hashable {
     public let sessionID: TerminalSession.ID
     public let paneID: TerminalPane.ID

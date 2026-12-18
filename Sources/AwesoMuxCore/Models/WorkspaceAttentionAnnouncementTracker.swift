@@ -5,7 +5,7 @@ import Foundation
 /// announcements when a workspace crosses INTO an attention-worthy state
 /// (`.needsAttention` / `.done` / `.error`) while it is NOT focused — the
 /// WCAG 4.1.3 "status message" signal a sighted user gets from the sidebar
-/// badge but a VoiceOver user otherwise misses (INT-504 review, major a11y finding).
+/// badge but a VoiceOver user otherwise misses.
 ///
 /// Pure and deterministic so the transition logic can be unit-tested; the app
 /// layer owns the actual `NSAccessibility.post` and the debounce that keeps N
@@ -59,15 +59,14 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
     /// `recordSiblingPaneExitError` fires (`TerminalAccessibilityAnnouncer
     /// .announceSiblingPaneExitError`, GhosttySurfaceProcessExitHandler). That
     /// collapses to the same generic `.needsAttention` rollup state this
-    /// tracker also speaks for, so without this check both fire for one event
-    /// (INT-642). The specific message wins — skip the generic one here.
+    /// tracker also speaks for, so without this check both fire for one event.
+    /// The specific message wins — skip the generic one here.
     ///
     /// Per-pane, not winner-only: suppress ONLY when every attention-needing
     /// pane is `.processError`. Every reason collapses to the same
     /// `.needsAttention` priority tier, so the winner on ties is traversal
     /// order — a `.processError` winner can sit next to a `.permissionPrompt`
-    /// sibling nobody else announces, and that sibling must still be spoken
-    /// (INT-504 session-vs-pane scoping).
+    /// sibling nobody else announces, and that sibling must still be spoken.
     public static func isDuplicateOfSpecificAnnouncement(_ rollup: SessionAgentRollup) -> Bool {
         guard rollup.state == .needsAttention else { return false }
         let reasons = rollup.attentionReasons
@@ -123,7 +122,7 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
 
     /// Collapses a debounced batch before it is spoken and REBUILDS each survivor
     /// from the live rollup. Dedupes per workspace (a workspace that transitioned
-    /// twice in one window must not be counted twice — R2) and, for each distinct
+    /// twice in one window must not be counted twice) and, for each distinct
     /// workspace, asks `liveAnnouncement` for the workspace's CURRENT announcement.
     ///
     /// Returning the live announcement (vs the enqueued one) closes two gaps:
@@ -131,7 +130,7 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
     /// the window returns nil and is dropped (no stale "needs input"); and a
     /// workspace whose title / winning pane / winning kind changed while staying
     /// announce-worthy is spoken with its LIVE identity, not the stale snapshot
-    /// captured at crossing time (INT-504 R2). First-seen order is preserved so
+    /// captured at crossing time. First-seen order is preserved so
     /// the spoken single-workspace case names a stable winner.
     public static func reconcile(
         _ batch: [Announcement],
@@ -149,8 +148,7 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
     /// names the workspace and its loudest agent; a same-window burst across
     /// DISTINCT workspaces collapses to a count so VoiceOver isn't machine-gunned.
     /// Returns nil for an empty batch. Pass a `reconcile`d batch so the count
-    /// reflects distinct workspaces. Phrasing mirrors the sidebar/dock wording
-    /// (INT-505 / INT-469).
+    /// reflects distinct workspaces. Phrasing mirrors the sidebar/dock wording.
     public static func spokenAnnouncement(
         for batch: [Announcement],
         bundle: Bundle = .main,

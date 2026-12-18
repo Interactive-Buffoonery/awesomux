@@ -1,7 +1,7 @@
 import Foundation
 
-/// Runtime-only reconnect affordance for a remote pane whose bridge died
-/// (INT-697). `agentExecutionState == .error` can't gate the reconnect
+/// Runtime-only reconnect affordance for a remote pane whose bridge died.
+/// `agentExecutionState == .error` can't gate the reconnect
 /// overlay by itself — `VisibleTextAgentStateReducer` also sets `.error` from
 /// ordinary agent output on a live pane — so this is a dedicated field.
 public enum RemoteReconnectState: Equatable, Hashable, Sendable {
@@ -19,18 +19,18 @@ public enum RemoteReconnectState: Equatable, Hashable, Sendable {
         /// Host for overlay display + a11y. Captured at latch (disconnect);
         /// `SessionStore.markPaneRemoteReconnecting` refreshes it to the live
         /// group target at dial time so the recovery announcement names the
-        /// host actually dialed (INT-697 fix #9).
+        /// host actually dialed.
         public var target: RemoteTarget
         /// Best-effort bounded viewport tail, retained only in runtime state.
         public var diagnosticText: String?
         /// True when the error latch pushed a NON-error pane into `.error`.
         /// Only then does `confirmPaneRemoteReconnected`/heal reset `.error` on
         /// recovery — an `.error` set from agent OUTPUT before the bridge died
-        /// must survive the reconnect (INT-697 fix #2).
+        /// must survive the reconnect.
         public var displacedNonErrorState: Bool
         /// True only when the in-flight reconnect dialed a LOCAL restart (the
         /// session moved to a local group, so there is no host), so the
-        /// recovery announcement is host-agnostic (INT-697 fix #9).
+        /// recovery announcement is host-agnostic.
         public var dialedLocalRestart: Bool
 
         public init(

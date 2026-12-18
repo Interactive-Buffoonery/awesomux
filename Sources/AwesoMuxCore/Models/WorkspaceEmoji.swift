@@ -46,7 +46,7 @@ public enum WorkspaceEmoji {
             // Only the three RGI subdivision flags may carry invisible tag characters.
             guard ["gbeng", "gbsct", "gbwls"].contains(code) else { return nil }
         }
-        // shortcut: Unicode structure is checked without an RGI catalog; add one if unsupported pasted sequences become a problem.
+        // Unicode structure is checked without an RGI catalog; add one if unsupported pasted sequences become a problem.
         return value
     }
 }

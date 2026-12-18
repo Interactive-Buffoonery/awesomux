@@ -16,10 +16,10 @@ public struct RecentlyClosedWorkspace: Codable, Hashable, Sendable {
     public let groupName: String
     /// The owning group's declared SSH target at close time, so reopening the
     /// last workspace of a since-deleted remote group recreates it REMOTE
-    /// instead of silently local (INT-773) — the target is otherwise
-    /// unrecoverable (INT-767). Deliberately NOT defaulted in the init:
+    /// instead of silently local — the target is otherwise
+    /// unrecoverable. Deliberately NOT defaulted in the init:
     /// a defaulted param at a rebuild site is how the tag got dropped in the
-    /// first place (INT-775 trap family).
+    /// first place.
     public let groupRemote: RemoteTarget?
     public let indexInGroup: Int
     public let closedAt: Date

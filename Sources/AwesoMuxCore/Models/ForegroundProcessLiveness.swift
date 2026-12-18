@@ -1,5 +1,5 @@
 /// A pane's sampled foreground-process state, the primary quit-risk liveness
-/// signal (INT-217). Runtime-only; produced by the app layer from libghostty's
+/// signal. Runtime-only; produced by the app layer from libghostty's
 /// `foreground_pid` + a libproc child check, classified here so the truth table
 /// is pure and unit-tested.
 public enum ForegroundProcessLiveness: Sendable, Hashable {
@@ -16,7 +16,7 @@ public enum ForegroundProcessLiveness: Sendable, Hashable {
     /// Daemon-backed, but the daemon pid is unknown (no attach recorded yet),
     /// so the process tree could not be walked. Quit-safe like `.bridged`;
     /// close-risky until either the tree walk or an OSC-133 prompt marker
-    /// provides idle evidence (issue #190).
+    /// provides idle evidence.
     case bridgedIndeterminate
     /// libghostty reports the surface's child has exited.
     case exited

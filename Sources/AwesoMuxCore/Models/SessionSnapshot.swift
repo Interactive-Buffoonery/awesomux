@@ -8,7 +8,7 @@ public extension CodingUserInfoKey {
     /// decoder but can't otherwise see the version, which lives on
     /// `SessionSnapshot`). Absent → treat as legacy v1 (fold enabled), so a bare
     /// `TerminalSession` decode keeps migrating session-level keys onto the
-    /// active pane (INT-504 M3).
+    /// active pane.
     static let snapshotSchemaVersion = CodingUserInfoKey(rawValue: "awesomux.snapshotSchemaVersion")!
     static let snapshotDecodeRecoveryRecorder = CodingUserInfoKey(
         rawValue: "awesomux.snapshotDecodeRecoveryRecorder"
@@ -33,28 +33,28 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
         category: "SessionSnapshot"
     )
 
-    // v2 (INT-504): agent state relocated from the session to its panes. The
+    // v2: agent state relocated from the session to its panes. The
     // decode-time fold in `TerminalSession.init(from:)` is key-presence driven —
     // a v1 snapshot still carries session-level agent keys and folds them onto
     // the active pane — so the bump is primarily a forward-rejection marker
     // (older builds refuse a v2 snapshot rather than silently dropping pane state).
-    // v3 (INT-562): `TerminalPaneLayout.document(DocumentPane)` case introduced.
+    // v3: `TerminalPaneLayout.document(DocumentPane)` case introduced.
     // Forward-rejection only — no data migration needed; v1/v2 snapshots never
     // contain a `.document` leaf, so they decode cleanly without any fold.
-    // v4 (INT-561): `TerminalPane` gained a backend-neutral
+    // v4: `TerminalPane` gained a backend-neutral
     // `terminalSessionID` plus an opaque backend metadata blob for the
     // persistent-session command bridge. Missing/invalid IDs mint new durable
     // backend names during decode; the v1 agent fold remains pinned to `< 2`.
-    // `pinnedSessionIDs` (INT-737): additive/tolerant like `recentlyClosed`
+    // `pinnedSessionIDs`: additive/tolerant like `recentlyClosed`
     // below — no schema bump needed.
-    // v5 (INT-748): `.document` leaves became `.documentGroup` tab containers;
+    // v5: `.document` leaves became `.documentGroup` tab containers;
     // tabs carry `associatedTerminalPaneID`. Decode maps the legacy `document`
     // key to a single-tab group (shape layer, unconditional), and
     // `TerminalSession.init(from:)` backfills associations from split adjacency
     // and folds multiple groups into one (gated on the literal `< 5`).
-    // v6 (INT-612): generated workspace titles carry agent-kind + index metadata
+    // v6: generated workspace titles carry agent-kind + index metadata
     // so locale changes do not make collision detection depend on persisted copy.
-    // v7 (INT-821): remote Markdown document tabs persist `ResourceIdentity`
+    // v7: remote Markdown document tabs persist `ResourceIdentity`
     // instead of a display-origin string. Older origins migrate during decode.
     public static let currentSchemaVersion = 7
 
@@ -66,21 +66,21 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     /// rather than be silently dropped. Both the persistence-layer version peek
     /// and `TerminalSession.init(from:)`'s `userInfo` fallback read THIS constant
     /// so the two ends of the version pipeline can never disagree on what
-    /// "absent" means (INT-504 review).
+    /// "absent" means.
     public static let assumedLegacyVersionWhenAbsent = 1
 
     public var schemaVersion: Int
     public var groups: [SessionGroup]
     public var selectedSessionID: TerminalSession.ID?
     /// Persisted LIFO cache backing ⌘+⇧+T "Reopen Closed Workspace". Tolerant
-    /// to absence (pre-INT-415 snapshots) and to malformed individual entries
+    /// to absence in older snapshots and to malformed individual entries
     /// — bad cache rows are dropped rather than archiving the whole snapshot.
     /// The field was added without its own schema bump (it is purely additive
     /// and `JSONDecoder` ignores unknown keys), so it round-trips across schema
     /// versions; the field rides along unchanged across later schema bumps.
     public var recentlyClosed: [RecentlyClosedWorkspace]
-    /// Ordered pin list for the sidebar's synthetic Pinned section (INT-737).
-    /// Tolerant to absence (pre-INT-737 snapshots) and to a malformed payload
+    /// Ordered pin list for the sidebar's synthetic Pinned section.
+    /// Tolerant to absence in older snapshots and to a malformed payload
     /// — decode failure drops to an empty pin list rather than archiving the
     /// whole snapshot, since a pin is disposable UI state, never data loss.
     public var pinnedSessionIDs: [TerminalSession.ID]

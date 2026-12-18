@@ -1,8 +1,8 @@
 import AwesoMuxBridgeProtocol
 import Foundation
 
-/// A single pane's agent signal, the input to a session-level rollup. Post
-/// INT-504 each `TerminalPane` projects one of these; the rollup folds them
+/// A single pane's agent signal, the input to a session-level rollup.
+/// Each `TerminalPane` projects one of these; the rollup folds them
 /// into the session's displayed state without losing which pane owns it.
 public struct PaneAgentSnapshot: Equatable, Sendable {
     public let paneID: UUID
@@ -13,14 +13,14 @@ public struct PaneAgentSnapshot: Equatable, Sendable {
     /// Raw `attentionReason != nil` for the pane — the acknowledgement signal.
     /// Carried separately from `state` to match `TerminalSession.needsAcknowledgement` instead
     /// of inferring it from the chrome-collapsed `state == .needsAttention`,
-    /// which only agrees by accident (C1 / INT-504 review).
+    /// which only agrees by accident.
     public let needsAcknowledgement: Bool
     /// The pane's raw attention reason, carried alongside `needsAcknowledgement`
     /// so a session-level consumer (the workspace VoiceOver tracker) can tell
     /// a `.processError` crossing apart from other `needsAttention` causes —
     /// `.processError` already gets a specific "pane exited with error"
     /// announcement from the view layer at the moment it's recorded, so the
-    /// generic rollup-level announcement must not repeat it (INT-642).
+    /// generic rollup-level announcement must not repeat it.
     public let attentionReason: AttentionReason?
 
     public init(
@@ -45,7 +45,7 @@ public struct PaneAgentSnapshot: Equatable, Sendable {
 /// The session-level projection of its panes' agent state. Carries pane
 /// *ownership* (not just a bare display state) so the sidebar glyph, peek card,
 /// notification text, and VoiceOver label can all point at the pane that earned
-/// the state — the review's load-bearing correction (INT-504 R1).
+/// the state.
 public struct SessionAgentRollup: Equatable, Sendable {
     /// The loudest pane's display state — what the sidebar tile shows.
     public let state: AgentDisplayState
@@ -63,8 +63,8 @@ public struct SessionAgentRollup: Equatable, Sendable {
     /// filters are deferred to the rare caller that actually needs them.
     private let snapshots: [PaneAgentSnapshot]
 
-    /// Attention reasons of every acknowledgement-needing pane (INT-642 dedup
-    /// input). Per-pane, not just the winner's: every reason collapses to the
+    /// Attention reasons of every acknowledgement-needing pane for announcement
+    /// deduplication. Per-pane, not just the winner's: every reason collapses to the
     /// same `.needsAttention` priority tier, so ties resolve by traversal
     /// order — a `.processError` winner can sit next to a `.permissionPrompt`
     /// sibling whose attention was never announced anywhere else.
