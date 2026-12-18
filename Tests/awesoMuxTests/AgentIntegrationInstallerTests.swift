@@ -11,7 +11,7 @@ struct AgentIntegrationInstallerTests {
     func rerenderLeavesInstalledRecordUnchanged() throws {
         try Self.withTemporaryDirectory { supportDirectory in
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: supportDirectory
             )
             let configHome = supportDirectory.appending(path: "opencode", directoryHint: .isDirectory)
@@ -40,12 +40,12 @@ struct AgentIntegrationInstallerTests {
         try Self.withTemporaryDirectory { directory in
             let installState = directory.appending(path: "global", directoryHint: .isDirectory)
             let production = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "production", directoryHint: .isDirectory),
                 installStateDirectoryURL: installState
             )
             let development = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "development", directoryHint: .isDirectory),
                 installStateDirectoryURL: installState
             )
@@ -89,7 +89,7 @@ struct AgentIntegrationInstallerTests {
             let canonical = directory.appending(path: "canonical", directoryHint: .isDirectory)
             let legacy = directory.appending(path: "legacy", directoryHint: .isDirectory)
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "rendered", directoryHint: .isDirectory),
                 installStateDirectoryURL: canonical,
                 legacyInstallStateDirectoryURL: legacy
@@ -120,7 +120,7 @@ struct AgentIntegrationInstallerTests {
             let canonical = directory.appending(path: "canonical", directoryHint: .isDirectory)
             let legacy = directory.appending(path: "legacy", directoryHint: .isDirectory)
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "rendered", directoryHint: .isDirectory),
                 installStateDirectoryURL: canonical,
                 legacyInstallStateDirectoryURL: legacy
@@ -147,7 +147,7 @@ struct AgentIntegrationInstallerTests {
         try await Self.withTemporaryDirectory { directory in
             let installState = directory.appending(path: "global", directoryHint: .isDirectory)
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "rendered", directoryHint: .isDirectory),
                 installStateDirectoryURL: installState
             )
@@ -179,7 +179,7 @@ struct AgentIntegrationInstallerTests {
     func uninstallRemovesUnchangedManifestOwnedFile() throws {
         try Self.withTemporaryDirectory { directory in
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
             )
             let home = directory.appending(path: "home", directoryHint: .isDirectory)
@@ -210,7 +210,7 @@ struct AgentIntegrationInstallerTests {
         case .uninstallRefusesModifiedInstalledFile:
             try Self.withTemporaryDirectory { directory in
                 let installer = AgentIntegrationInstaller(
-                    resourcesDirectoryURL: Self.packageResourcesURL,
+                    resourcesDirectoryURL: packageResourcesURL,
                     supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
                 )
                 let home = directory.appending(path: "home", directoryHint: .isDirectory)
@@ -230,7 +230,7 @@ struct AgentIntegrationInstallerTests {
         case .failedReinstallKeepsModifiedPriorFileTracked:
             try Self.withTemporaryDirectory { directory in
                 let installer = AgentIntegrationInstaller(
-                    resourcesDirectoryURL: Self.packageResourcesURL,
+                    resourcesDirectoryURL: packageResourcesURL,
                     supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
                 )
                 let home = directory.appending(path: "home", directoryHint: .isDirectory)
@@ -292,7 +292,7 @@ struct AgentIntegrationInstallerTests {
                 at: templateURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            let bundledTemplate = Self.packageResourcesURL.appending(path: templateRelativePath)
+            let bundledTemplate = packageResourcesURL.appending(path: templateRelativePath)
             try FileManager.default.copyItem(at: bundledTemplate, to: templateURL)
             for partTemplateName in ["awesomux-opencode-tui.js.template", "awesomux-opencode-legacy.js.template"] {
                 try FileManager.default.copyItem(
@@ -356,7 +356,7 @@ struct AgentIntegrationInstallerTests {
     func installPreservesExistingProviderDirectoryPermissions() throws {
         try Self.withTemporaryDirectory { directory in
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
             )
             let home = directory.appending(path: "home", directoryHint: .isDirectory)
@@ -397,7 +397,7 @@ struct AgentIntegrationInstallerTests {
             )
             let installState = directory.appending(path: "install-state", directoryHint: .isDirectory)
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support,
                 installStateDirectoryURL: installState,
                 legacyInstallStateDirectoryURL: installState,
@@ -436,7 +436,7 @@ struct AgentIntegrationInstallerTests {
                 configHome: directory.appending(path: "second", directoryHint: .isDirectory).path
             )
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support
             )
             let first = try installer.install(
@@ -446,7 +446,7 @@ struct AgentIntegrationInstallerTests {
             )
             let originalData = try Data(contentsOf: first.installedURL)
             let failingInstaller = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support,
                 manifestWriter: { _ in throw CocoaError(.fileWriteUnknown) }
             )
@@ -475,7 +475,7 @@ struct AgentIntegrationInstallerTests {
         try Self.withTemporaryDirectory { directory in
             let support = directory.appending(path: "support", directoryHint: .isDirectory)
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support
             )
             let installed = try installer.install(
@@ -485,7 +485,7 @@ struct AgentIntegrationInstallerTests {
             )
             let originalData = try Data(contentsOf: installed.installedURL)
             let failingInstaller = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support,
                 manifestWriter: { _ in throw CocoaError(.fileWriteUnknown) }
             )
@@ -504,7 +504,7 @@ struct AgentIntegrationInstallerTests {
         try Self.withTemporaryDirectory { directory in
             let support = directory.appending(path: "support", directoryHint: .isDirectory)
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support
             )
             let installed = try installer.install(
@@ -520,7 +520,7 @@ struct AgentIntegrationInstallerTests {
                 )
             }
             let failingInstaller = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: support,
                 manifestWriter: { _ in
                     try FileManager.default.setAttributes(
@@ -562,7 +562,7 @@ struct AgentIntegrationInstallerTests {
         case .futureManifestVersionsAreRejected:
             try Self.withTemporaryDirectory { supportDirectory in
                 let installer = AgentIntegrationInstaller(
-                    resourcesDirectoryURL: Self.packageResourcesURL,
+                    resourcesDirectoryURL: packageResourcesURL,
                     supportDirectoryURL: supportDirectory
                 )
                 try FileManager.default.createDirectory(
@@ -580,7 +580,7 @@ struct AgentIntegrationInstallerTests {
         case .futureManifestWithUnknownStateDoesNotRecover:
             try Self.withTemporaryDirectory { directory in
                 let installer = AgentIntegrationInstaller(
-                    resourcesDirectoryURL: Self.packageResourcesURL,
+                    resourcesDirectoryURL: packageResourcesURL,
                     supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
                 )
                 try FileManager.default.createDirectory(
@@ -602,7 +602,7 @@ struct AgentIntegrationInstallerTests {
         case .installRejectsNonemptyFutureManifestBeforeWriting:
             try Self.withTemporaryDirectory { directory in
                 let installer = AgentIntegrationInstaller(
-                    resourcesDirectoryURL: Self.packageResourcesURL,
+                    resourcesDirectoryURL: packageResourcesURL,
                     supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
                 )
                 try FileManager.default.createDirectory(
@@ -634,7 +634,7 @@ struct AgentIntegrationInstallerTests {
                 for invalidState in ["corrupt", "unreadable"] {
                     let support = directory.appending(path: invalidState, directoryHint: .isDirectory)
                     let installer = AgentIntegrationInstaller(
-                        resourcesDirectoryURL: Self.packageResourcesURL,
+                        resourcesDirectoryURL: packageResourcesURL,
                         supportDirectoryURL: support
                     )
                     try FileManager.default.createDirectory(
@@ -673,7 +673,7 @@ struct AgentIntegrationInstallerTests {
     func installRecoversEmptyFutureManifest() throws {
         try Self.withTemporaryDirectory { directory in
             let installer = AgentIntegrationInstaller(
-                resourcesDirectoryURL: Self.packageResourcesURL,
+                resourcesDirectoryURL: packageResourcesURL,
                 supportDirectoryURL: directory.appending(path: "support", directoryHint: .isDirectory)
             )
             try FileManager.default.createDirectory(
@@ -805,14 +805,6 @@ struct AgentIntegrationInstallerTests {
     private static func writeManifest(_ manifest: AgentIntegrationInstallManifest, to url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(manifest).write(to: url, options: .atomic)
-    }
-
-    private static var packageResourcesURL: URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "Resources", directoryHint: .isDirectory)
     }
 }
 

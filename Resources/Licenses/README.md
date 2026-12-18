@@ -46,8 +46,10 @@ When a dependency pin changes, refresh its corresponding files from that exact
 revision in the same change. The font rows record the release version or the
 version reported by the bundled TTF name tables.
 
-The two submodule rows are checked against the committed gitlinks by
-`AboutWindowInfoTests`, which also verifies each bundled license text is byte-identical to the file at that revision. Both had drifted: neither row had been updated since the initial open-source seed, seven Ghostty bumps earlier. Note that the Ghostty SHA recorded before that fix was never a committed gitlink of this repository at all — it named an upstream source revision, so this column now means the submodule pin specifically.
+The Ghostty and zmx rows record this repository's submodule pins. When a
+pin changes, compare the bundled license with the file at that revision.
+`script/check_ghostty_license_pins.sh` checks the Ghostty pin here and in
+the audit manifest against the committed gitlink.
 
 The GhosttyKit rows are different from ordinary source dependencies: each is
 present in the statically linked ReleaseFast archive at the recorded Ghostty

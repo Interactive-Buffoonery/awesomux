@@ -113,7 +113,7 @@ struct BridgePreflightLifecycleTests {
         await fixture.preflight.resumeRequest(0, returning: .degraded(.forwardFailed))
         await fixture.preflight.waitForCompletionCount(1)
         await fixture.surfaceCommands.waitForCount(1)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
 
         #expect(fixture.surfaceCommands.values == ["base-\(fixture.pane.terminalSessionID.rawValue)"])
         #expect(await fixture.preflight.requestCount == 1)
@@ -148,7 +148,7 @@ struct BridgePreflightLifecycleTests {
         await fixture.preflight.resumeRequest(1, returning: .degraded(.forwardFailed))
         await fixture.preflight.waitForCompletionCount(2)
         await fixture.surfaceCommands.waitForCount(1)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
 
         #expect(fixture.surfaceCommands.values == ["base-\(repointedPane.terminalSessionID.rawValue)"])
         #expect(await fixture.preflight.requestCount == 2)
@@ -163,7 +163,7 @@ struct BridgePreflightLifecycleTests {
         fixture.runtime.discardSurface(for: fixture.pane.id)
         await fixture.preflight.resumeRequest(0, returning: .degraded(.forwardFailed))
         await fixture.preflight.waitForCompletionCount(1)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
 
         #expect(fixture.runtime.cachedSurfaceView(for: fixture.pane.id) == nil)
         #expect(fixture.surfaceCommands.values.isEmpty)
@@ -199,7 +199,7 @@ struct BridgePreflightLifecycleTests {
                     ? .ready(channel: channel, command: "ready-command") : .degraded(.admissionRejected))
         }
         await fixture.surfaceCommands.waitForCount(1)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(
             fixture.surfaceCommands.values == [outcome == "ready" ? "ready-command" : "base-\(fixture.pane.terminalSessionID.rawValue)"])
     }
@@ -369,7 +369,7 @@ struct BridgePreflightLifecycleTests {
 
         await acknowledgment.resume(returning: ())
         await acknowledgment.waitUntilCompleted()
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(fixture.surfaceCommands.values == ["old-target-command"])
     }
 
@@ -405,7 +405,7 @@ struct BridgePreflightLifecycleTests {
             )
             await home.resume(returning: "/Users/alice")
             await home.waitUntilCompleted()
-            await drainMainQueue()
+            await drainMainQueue(rounds: 1)
 
             #expect(fixture.surfaceCommands.values.isEmpty)
             #expect(fixture.view.lifecycleState.bridgePreflightTask == nil)
@@ -433,7 +433,7 @@ struct BridgePreflightLifecycleTests {
             )
             await helper.resume(returning: true)
             await helper.waitUntilCompleted()
-            await drainMainQueue()
+            await drainMainQueue(rounds: 1)
 
             #expect(fixture.surfaceCommands.values.isEmpty)
             #expect(fixture.view.lifecycleState.bridgePreflightTask == nil)
@@ -467,12 +467,6 @@ struct BridgePreflightLifecycleTests {
 
         #expect(setupOffers == 1)
         #expect(fixture.surfaceCommands.values == ["base-\(fixture.pane.terminalSessionID.rawValue)"])
-    }
-
-    private func drainMainQueue() async {
-        await awaitSignal { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
     }
 
     private func hostInSettledWindow(_ view: GhosttySurfaceNSView) -> NSWindow {

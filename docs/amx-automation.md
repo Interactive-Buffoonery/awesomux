@@ -40,12 +40,10 @@ legitimately lack a daemon and must still pass.
 
 ## Addressing: which session is my pane?
 
-The amx session name is awesoMux's per-**pane** `TerminalSessionID` — an
-independently generated lowercase UUID. Use `$ZMX_SESSION`: the zmx daemon
-`putenv`s it into every daemon-backed shell before exec
-(`vendor/zmx/src/main.zig:727-733`), so it is always present in bridged panes
-and — unlike the `AWESOMUX_*` snapshot — immune to reattach staleness (the
-session name never changes for the life of the daemon).
+Use `$ZMX_SESSION` to address a bridged pane. It holds the pane's
+`TerminalSessionID`, a lowercase UUID that stays the same across reattaches.
+The daemon sets it before starting the shell (`exec` in
+`vendor/zmx/src/daemonize.zig`).
 
 Do **not** use `AWESOMUX_SESSION_ID` (per-tab UI UUID) or `AWESOMUX_PANE_ID`
 (pane UI UUID) as amx names. They are different identifiers entirely, not a
@@ -69,11 +67,9 @@ directory and the local session ID to identify the carrier. Direct-SSH fallback
 has no local socket. See [Remote session persistence](remote-session-persistence.md)
 for remote backend installation and recovery commands.
 
-**`ZMX_SESSION_PREFIX` warning:** zmx prepends `$ZMX_SESSION_PREFIX` to
-**every** session argument — including an explicit `"$ZMX_SESSION"`
-(`vendor/zmx/src/socket.zig:12-17`). A stray `export ZMX_SESSION_PREFIX=…` in
-a user rc re-addresses these commands. Use `env -u ZMX_SESSION_PREFIX` when
-passing an explicit session name.
+Pass explicit session names with `env -u ZMX_SESSION_PREFIX`. Otherwise zmx
+prepends any configured prefix even to `"$ZMX_SESSION"` (`getSeshName` in
+`vendor/zmx/src/socket.zig`).
 
 If `$ZMX_SESSION` is unset, you are not in a daemon-backed pane (see
 [Session variants](#session-variants)).
@@ -141,7 +137,7 @@ never seven, so a test namespace cannot collide with a linked worktree's.
 ```sh
 export ZMX_DIR="${TMPDIR:?}amx"  # or ${TMPDIR:?}amx-dev for a dev build
 export ZMX_DIR_MODE=700          # every amx run mkdirs $ZMX_DIR, default 0750
-                                 # (vendor/zmx/src/main.zig:495-553); the app's
+                                 # (Cfg.init in vendor/zmx/src/cfg.zig). The app's
                                  # own 700 pin hits PathAlreadyExists and can't
                                  # tighten a dir your invocation created first
 AMX=/Applications/awesoMux.app/Contents/MacOS/amx   # wherever the .app lives
@@ -209,10 +205,11 @@ can still access same-user files and use native attach, just as a person can.
   valid because they describe the daemon, not the attach client.
 - **Session-name length** — awesoMux pins its own ids at 46 UTF-8 bytes
   (`TerminalSessionID.maxAmxSessionNameUTF8Bytes`,
-  `Sources/AwesoMuxCore/Models/TerminalSessionID.swift:11` — sized for the
+  `Sources/AwesoMuxBridgeProtocol/TerminalSessionID.swift` — sized for the
   dev-dir worst case). zmx's actual limit is the **total socket path**:
   `$ZMX_DIR` + `/` + name must fit `sockaddr_un` (~103 usable bytes;
-  `vendor/zmx/src/socket.zig:77-94,115-120`), so the name budget shrinks as
+  `sessionConnect` and `createSocket` in
+  `vendor/zmx/src/socket.zig`), so the name budget shrinks as
   `ZMX_DIR` grows. Bare UUIDs (36 bytes) always fit awesoMux's dirs — keep
   custom socket dirs short.
 - **Remote-owned pane** (`PersistenceOwner.remoteZmx`) — a local amx carrier

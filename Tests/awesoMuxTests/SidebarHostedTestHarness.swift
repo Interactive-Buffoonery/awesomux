@@ -116,11 +116,7 @@ enum SidebarHostedTestHarness {
     }
 
     static func drainMainQueue() async {
-        await awaitSignal { continuation in
-            DispatchQueue.main.async {
-                continuation.resume()
-            }
-        }
+        await AwesoMuxTestSupport.drainMainQueue(rounds: 1)
         settleMainRunLoop()
     }
 

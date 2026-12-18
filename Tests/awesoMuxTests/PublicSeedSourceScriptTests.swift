@@ -149,7 +149,7 @@ struct PublicSeedSourceScriptTests {
 
         let scriptDirectory = root.appending(path: "script", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: scriptDirectory, withIntermediateDirectories: true)
-        let sourceScript = try Self.packageRootURL()
+        let sourceScript = try packageRootURL()
             .appending(path: "script/check_public_seed_source.sh")
         let copiedScript = scriptDirectory.appending(path: "check_public_seed_source.sh")
         try Data(contentsOf: sourceScript).write(to: copiedScript)
@@ -232,15 +232,6 @@ struct PublicSeedSourceScriptTests {
         try process.run()
         try process.waitUntilExitEventually()
         try #require(process.terminationStatus == 0)
-    }
-
-    private static func packageRootURL() throws -> URL {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        try #require(FileManager.default.fileExists(atPath: root.appending(path: "Package.swift").path))
-        return root
     }
 
     private struct ShellResult {

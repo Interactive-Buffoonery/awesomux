@@ -63,8 +63,6 @@ struct AgentTranscriptOpenerTests {
 
     private static let turnA =
         #"{"type":"user","cwd":"/tmp/repo","message":{"content":"opening turn"}}"#
-    private static let turnB =
-        #"{"type":"assistant","cwd":"/tmp/repo","message":{"content":"later turn"}}"#
 
     private func resolvedTranscript(configHome: URL) throws -> AgentTranscript {
         try AgentTranscriptImporter.open(

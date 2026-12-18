@@ -54,14 +54,14 @@ struct WorkspaceEmojiFieldTests {
             window.close()
         }
         field.requestPicker(0)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(presentations == 0)
         window.testIsKey = true
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(presentations == 1)
         field.requestPicker(0)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(presentations == 1)
         let button = NSButton()
         window.contentView?.addSubview(button)
@@ -69,11 +69,11 @@ struct WorkspaceEmojiFieldTests {
         field.string = "🍕"
         field.requestPicker(1)
         window.testIsKey = false
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(presentations == 1)
         window.testIsKey = true
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(presentations == 2)
         window.contentView = nil
         field.openCharacterPalette = { editor in
@@ -86,16 +86,10 @@ struct WorkspaceEmojiFieldTests {
             reattached.testIsKey = true
             reattached.contentView = field
             field.requestPicker(0)
-            await drainMainQueue()
+            await drainMainQueue(rounds: 1)
             #expect(presentations == expected)
             reattached.contentView = nil
             reattached.close()
-        }
-    }
-
-    private func drainMainQueue() async {
-        await awaitSignal { continuation in
-            DispatchQueue.main.async { continuation.resume() }
         }
     }
 

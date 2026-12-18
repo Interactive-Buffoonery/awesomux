@@ -143,7 +143,7 @@ struct RuntimeProfileScriptTests {
     }
 
     private func run(_ command: String, arguments: [String] = []) throws -> ShellResult {
-        let scriptURL = try Self.packageRootURL()
+        let scriptURL = try packageRootURL()
             .appending(path: "script/runtime-profile.sh")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -163,7 +163,7 @@ struct RuntimeProfileScriptTests {
         inheritedProfile: String? = nil,
         insidePane: Bool = false
     ) throws -> ShellResult {
-        let root = try Self.packageRootURL()
+        let root = try packageRootURL()
         let temporaryDirectory = FileManager.default.temporaryDirectory
             .appending(path: "awesomux-reaper-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
@@ -196,15 +196,6 @@ struct RuntimeProfileScriptTests {
             output: captured.stdout,
             error: captured.stderr
         )
-    }
-
-    private static func packageRootURL() throws -> URL {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        try #require(FileManager.default.fileExists(atPath: root.appending(path: "Package.swift").path))
-        return root
     }
 
     private struct ShellResult {

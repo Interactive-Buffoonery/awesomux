@@ -364,7 +364,7 @@ struct SidebarSplitControllerTests {
 
         window.layoutIfNeeded()
         detail.view.layoutSubtreeIfNeeded()
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         let unsettledTarget = try #require(
             EmptyWorkspaceAccessibilityFocusHandoff.target(in: detail.view))
         #expect(!window.isVisible)
@@ -372,7 +372,7 @@ struct SidebarSplitControllerTests {
         #expect(!initialFocusRequest.isConsumed)
 
         window.orderFrontRegardless()
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(window.isVisible)
         #expect(!unsettledTarget.isAccessibilityFocused())
         #expect(!initialFocusRequest.isConsumed)
@@ -381,7 +381,7 @@ struct SidebarSplitControllerTests {
         NotificationCenter.default.post(
             name: NSWindow.didBecomeKeyNotification,
             object: window)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(!unsettledTarget.isAccessibilityFocused())
         #expect(!initialFocusRequest.isConsumed)
 
@@ -389,7 +389,7 @@ struct SidebarSplitControllerTests {
         NotificationCenter.default.post(
             name: NSApplication.didBecomeActiveNotification,
             object: NSApp)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(!unsettledTarget.isAccessibilityFocused())
         #expect(!initialFocusRequest.isConsumed)
 
@@ -398,7 +398,7 @@ struct SidebarSplitControllerTests {
         NotificationCenter.default.post(
             name: NSWindow.didChangeOcclusionStateNotification,
             object: window)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(!unsettledTarget.isAccessibilityFocused())
         #expect(!initialFocusRequest.isConsumed)
 
@@ -408,7 +408,7 @@ struct SidebarSplitControllerTests {
             object: window)
         window.layoutIfNeeded()
         detail.view.layoutSubtreeIfNeeded()
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         let wideTarget = try #require(
             EmptyWorkspaceAccessibilityFocusHandoff.target(in: detail.view))
         #expect(wideTarget.isAccessibilityFocused())
@@ -419,7 +419,7 @@ struct SidebarSplitControllerTests {
         window.setContentSize(CGSize(width: 300, height: 480))
         window.layoutIfNeeded()
         detail.view.layoutSubtreeIfNeeded()
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         let narrowTarget = try #require(
             EmptyWorkspaceAccessibilityFocusHandoff.target(in: detail.view))
         let replacedWideTarget = (narrowTarget as AnyObject) !== (wideTarget as AnyObject)
@@ -432,11 +432,11 @@ struct SidebarSplitControllerTests {
         window.setContentSize(CGSize(width: 720, height: 480))
         window.layoutIfNeeded()
         detail.view.layoutSubtreeIfNeeded()
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         let restoredTarget = try #require(EmptyWorkspaceAccessibilityFocusHandoff.target(in: detail.view))
         let replacedNarrowTarget = (restoredTarget as AnyObject) !== (narrowTarget as AnyObject)
         #expect(replacedNarrowTarget)
-        await drainMainQueue()
+        await drainMainQueue(rounds: 1)
         #expect(
             EmptyWorkspaceAccessibilityFocusHandoff.target(in: detail.view)?
                 .isAccessibilityFocused() == false)
@@ -487,14 +487,6 @@ struct SidebarSplitControllerTests {
         target.setAccessibilityFocused(true)
 
         #expect(!target.isAccessibilityFocused())
-    }
-
-    private func drainMainQueue() async {
-        await awaitSignal { continuation in
-            DispatchQueue.main.async {
-                continuation.resume()
-            }
-        }
     }
 
     @Test(arguments: ["failed", "unverified", "partial", "text view"])

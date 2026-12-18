@@ -6,7 +6,7 @@ import Testing
 struct BuildAndRunScriptTests {
     @Test("AMX staging rejects stale artifacts after failed builds")
     func amxStagingRequiresSuccessfulBuild() throws {
-        let script = try Self.contents(of: "script/build_and_run.sh")
+        let script = try Self.buildAndRunScript()
         let buildStart = try #require(script.range(of: "# Let Zig track SDK"))
         let buildEnd = try #require(
             script.range(of: "\nif [[ ! -f \"$GHOSTTY_SHARE/terminfo", range: buildStart.upperBound..<script.endIndex))
@@ -235,28 +235,9 @@ struct BuildAndRunScriptTests {
         }
     }
 
-    /// Scoped to `install_app()`'s own body (up to the `case "$MODE" in`
-    /// dispatch that follows it) — a search bounded only by `script.endIndex`
-    /// would still match `--perf-install`'s later call to the same helper and
-    /// couldn't tell a regression in `install_app()` itself from one there.
-
-    private static func contents(of relativePath: String) throws -> String {
-        let root = try packageRootURL()
-        let url = root.appendingPathComponent(relativePath)
+    private static func buildAndRunScript() throws -> String {
+        let url = try packageRootURL().appendingPathComponent("script/build_and_run.sh")
         return try String(contentsOf: url, encoding: .utf8)
-    }
-
-    private static func packageRootURL() throws -> URL {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let manifest = root.appendingPathComponent("Package.swift")
-        try #require(
-            FileManager.default.fileExists(atPath: manifest.path),
-            "Package.swift not found at \(manifest.path); the test file likely moved depth"
-        )
-        return root
     }
 
     private static func installReplacementFunctions(from script: String) throws -> String {
@@ -268,7 +249,7 @@ struct BuildAndRunScriptTests {
     }
 
     private static func runInstallReplacementSnippet() throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let functions = try installReplacementFunctions(from: script)
         let temporaryDirectory = try TemporaryDirectory(prefix: "awesomux-install-replacement")
         defer { withExtendedLifetime(temporaryDirectory) {} }
@@ -313,7 +294,7 @@ struct BuildAndRunScriptTests {
     }
 
     private static func runRetiredBundleCleanupSnippet() throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let functions = try installReplacementFunctions(from: script)
         let temporaryDirectory = try TemporaryDirectory(prefix: "awesomux-retired-cleanup")
         defer { withExtendedLifetime(temporaryDirectory) {} }
@@ -365,7 +346,7 @@ struct BuildAndRunScriptTests {
     }
 
     private static func runPartialLSOFResultSnippet() throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let functions = try installReplacementFunctions(from: script)
         let temporaryDirectory = try TemporaryDirectory(prefix: "awesomux-partial-lsof")
         defer { withExtendedLifetime(temporaryDirectory) {} }
@@ -407,22 +388,6 @@ struct BuildAndRunScriptTests {
         )
     }
 
-    private static func processStateFunctions(from script: String) throws -> String {
-        let start = try #require(script.range(of: "app_bundle_in_state() {")?.lowerBound)
-        let end = try #require(script.range(of: "\nwait_for_app_bundle() {", range: start..<script.endIndex)?.lowerBound)
-        return String(script[start..<end])
-    }
-
-    private static func pidResolutionFunctions(from script: String) throws -> String {
-        let start = try #require(script.range(of: "single_app_bundle_pid() {")?.lowerBound)
-        let end = try #require(
-            script.range(
-                of: "\nvalidate_perf_sample_interval() {",
-                range: start..<script.endIndex
-            )?.lowerBound)
-        return String(script[start..<end])
-    }
-
     private static func candidatePIDsFunction(from script: String) throws -> String {
         let start = try #require(script.range(of: "awesomux_candidate_pids() {")?.lowerBound)
         let end = try #require(script.range(of: "\n\n# PIDs whose actual executable", range: start..<script.endIndex)?.lowerBound)
@@ -436,7 +401,7 @@ struct BuildAndRunScriptTests {
     /// it. That makes the helper a real process-tree ancestor of the
     /// enumeration call, the exact shape pgrep -x silently excludes.
     private static func runCandidatePIDAncestorSnippet() throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let function = try candidatePIDsFunction(from: script)
 
         let tempDir = try TemporaryDirectory()
@@ -501,7 +466,7 @@ struct BuildAndRunScriptTests {
     }
 
     private static func runCandidatePIDsPSFailureSnippet() throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let function = try candidatePIDsFunction(from: script)
 
         let bash = """
@@ -539,7 +504,7 @@ struct BuildAndRunScriptTests {
     /// stubbed rather than actually invoked — this test only needs to know
     /// whether it was reached, not to signal anything.
     private static func runSelfTerminationGuardSnippet(targetIsAncestor: Bool) throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let functions = try selfTerminationGuardFunctions(from: script)
         let targetPID = targetIsAncestor ? "$PPID" : "999999"
 
@@ -574,7 +539,7 @@ struct BuildAndRunScriptTests {
     /// the point is that the walk can never determine there ISN'T a match
     /// further up, so it must refuse rather than fall through to "safe."
     private static func runSelfTerminationGuardAncestryFailureSnippet() throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let functions = try selfTerminationGuardFunctions(from: script)
 
         let bash = """
@@ -615,7 +580,7 @@ struct BuildAndRunScriptTests {
     }
 
     private static func runTerminationSnippet(appRunningStatuses: [Int32], command: String) throws -> ShellResult {
-        let script = try contents(of: "script/build_and_run.sh")
+        let script = try buildAndRunScript()
         let functions = try terminationHelperFunctions(from: script)
         let statuses = appRunningStatuses.map(String.init).joined(separator: " ")
         let bash = """
@@ -661,6 +626,8 @@ struct BuildAndRunScriptTests {
         let output: String
         let error: String
     }
+
+    // Stop before the later --perf-install call, which could mask a missing call in install_app.
     private static func installAppBody(from script: String) throws -> Substring {
         let installFunction = try #require(script.range(of: "install_app() {"))
         let dispatch = try #require(script.range(of: "\ncase \"$MODE\" in", range: installFunction.upperBound..<script.endIndex))

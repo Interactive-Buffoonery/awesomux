@@ -10,7 +10,7 @@ struct AgentIntegrationTemplateTests {
         let template = try Self.contents(
             of: "Resources/AgentIntegrations/open_code/awesomux-opencode-status.js.template"
         )
-        let fixtureURL = try Self.packageRootURL()
+        let fixtureURL = try packageRootURL()
             .appendingPathComponent("Tests/Fixtures/opencode-session-routing-events.json")
         let fixtureData = try Data(contentsOf: fixtureURL)
         let fixtures = try JSONDecoder().decode([OpenCodeRoutingFixture].self, from: fixtureData)
@@ -77,7 +77,7 @@ struct AgentIntegrationTemplateTests {
 
     @Test
     func piTemplateBoundsHungHelpersAndPreservesNormalEvents() throws {
-        let root = try Self.packageRootURL()
+        let root = try packageRootURL()
         let temporaryDirectory = try TemporaryDirectory(prefix: "awesomux-pi-timeout")
         defer { withExtendedLifetime(temporaryDirectory) {} }
         let templateURL = temporaryDirectory.url.appendingPathComponent("extension.ts")
@@ -112,19 +112,6 @@ struct AgentIntegrationTemplateTests {
         let root = try packageRootURL()
         let url = root.appendingPathComponent(relativePath)
         return try String(contentsOf: url, encoding: .utf8)
-    }
-
-    private static func packageRootURL() throws -> URL {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let manifest = root.appendingPathComponent("Package.swift")
-        try #require(
-            FileManager.default.fileExists(atPath: manifest.path),
-            "Package.swift not found at \(manifest.path); the test file likely moved depth"
-        )
-        return root
     }
 
     private static func executableOnPath(_ name: String) -> URL? {
