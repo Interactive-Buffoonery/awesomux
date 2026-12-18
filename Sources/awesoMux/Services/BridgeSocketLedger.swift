@@ -2,49 +2,31 @@ import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import Foundation
 
-/// The app's local record of the remote socket path and generation it minted
-/// for each attach key, including stale remote socket cleanup:
+/// Tracks each session's last published generation and exact socket path.
+/// Never sweep the shared `/tmp/awesomux-bridge-*` prefix by age or glob:
+/// a sibling pane may still be using a matching socket. Rollback owns its
+/// unpublished paths separately. A crash loses the ledger, so orphaned
+/// files must not be cleaned up automatically.
 ///
-/// - It is the **sole deletion authority**. Every `rm -f` the attach/teardown
-///   paths run sources its path from here, by exact value. Nothing globs the
-///   shared `/tmp/awesomux-bridge-*` prefix — an age- or wildcard-based sweep
-///   would unlink a healthy sibling pane's live reverse-forward socket.
-/// - It is where `previousGeneration` for the next `BridgeChannel.mint` comes
-///   from, so `gen` increments monotonically within one app run.
-///
-/// The ledger survives only within a run: app-crash orphans (ledger lost) are
-/// the spec's one accepted leak — inert files a doctor repair action may offer
-/// to clean interactively, never automatically.
-///
-/// `actor`-isolated because attach preflights for *different* panes run
-/// concurrently off-main and all key into this one shared record; per-pane
-/// serialization guards a single session's entries, not cross-session access.
+/// Per-pane serialization doesn't protect this record across panes.
 actor BridgeSocketLedger {
     struct Entry: Sendable, Equatable {
         let generation: Int
         let remoteSocketPath: String
-        /// When this generation was published. The doctor's orphan-cleanup
-        /// story needs an age; the value is injected (not read from a live
-        /// clock here) so callers stay deterministic under test.
+        /// When this generation was published.
         let mintedAt: Date
     }
 
     private var entries: [TerminalSessionID: Entry] = [:]
 
-    /// The generation to hand `BridgeChannel.mint` as `previousGeneration`.
-    /// Zero when this session has no live generation — the fresh-epoch case
-    /// (first attach, or the first attach after an app restart lost the
-    /// counter), which mints `gen: 1` exactly as the spec's epoch rules expect.
+    /// An empty ledger starts a fresh epoch at generation 1, including
+    /// on the first attach after an app restart.
     func previousGeneration(for session: TerminalSessionID) -> Int {
         entries[session]?.generation ?? 0
     }
 
-    /// Records the newly-published generation and returns the entry it
-    /// replaced, so the caller can break exactly that prior generation's
-    /// remote socket by its exact path. Called at the readiness commit (attach
-    /// step 4), never before — an unpublished mint must not roll the ledger
-    /// forward, or a failed publish would orphan the true live generation's
-    /// deletion authority.
+    /// Commit only after publication and return the old path for teardown.
+    /// Advancing earlier would lose the live path on a failed publish.
     @discardableResult
     func commit(
         session: TerminalSessionID,

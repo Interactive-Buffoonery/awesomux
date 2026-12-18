@@ -64,10 +64,8 @@ final class BridgeGenerationRegistry {
         }
     }
 
-    /// Runs one already-assembled teardown command over the shared
-    /// ControlMaster. Best-effort: teardown swallows every throw (master death,
-    /// app restart, a cancel the master rejects — the spec's step-5 no-op
-    /// shapes), so this seam only has to *attempt* the command.
+    /// Teardown is best effort. The ControlMaster may have exited or
+    /// rejected the cancellation.
     typealias ExecChannel = @Sendable (_ command: String) async throws -> Data
     /// The synchronous twin used only by the app-quit sweep, where no `await`
     /// is available. Blocks until its command finishes; the registry bounds the
@@ -94,19 +92,15 @@ final class BridgeGenerationRegistry {
         self.syncExec = syncExec
     }
 
-    /// Genuine pane/session close tears the generation down; a heal/respawn
-    /// preserves it for transfer to the successor's re-mint (the spec's
-    /// recovery-record survival contract — D2 step 5 breaks the old generation
-    /// only after the new one publishes). Mirrors `discardSurface`'s
-    /// `!preservesRecoveryRecord` gate as a pure function so the runtime's
-    /// routing decision is unit-testable without a live surface.
+    /// A heal or respawn preserves the generation with its recovery record.
+    /// The successor retires the old transport only after publishing its own.
     nonisolated static func shouldTearDown(preservesRecoveryRecord: Bool) -> Bool {
         !preservesRecoveryRecord
     }
 
     /// Records a freshly-published generation for `session`, replacing any prior
     /// entry. Replacing does **not** tear the prior generation down: on a
-    /// reattach the make-before-break attach sequence (D2 step 5) already broke
+    /// reattach the make-before-break attach sequence already broke
     /// the old transport before this re-registration, and a heal transfers the
     /// same generation forward. The successor owns the break; the registry only
     /// tracks the current handle.
@@ -136,25 +130,9 @@ final class BridgeGenerationRegistry {
         stagedGenerations.removeValue(forKey: token)
     }
 
-    /// Tears down `session`'s live generation: cancel the reverse forward, `rm`
-    /// the remote socket by its exact ledger path, shut the local
-    /// listener/actor/supervisor, and forget the ledger entry. This is both the
-    /// genuine-close path (discard hook) and the explicit teardown API the D4
-    /// enactor paths (session re-point / local-shell fallback / error latch)
-    /// call.
-    ///
-    /// Idempotent: the entry is removed synchronously before the first `await`,
-    /// so a second call — or an unknown session — is a silent no-op, and two
-    /// racing teardowns can never double-run the commands. Every command is
-    /// best-effort (`try?`); a failed cancel/rm degrades, never errors, and
-    /// never logs secrets.
-    /// The channel token of the generation currently registered for `session`,
-    /// or nil. Lets a caller capture generation identity *synchronously* at
-    /// teardown-decision time and tear down only THAT generation via
-    /// `teardown(for:ifToken:)`, so a successor re-mint registered between the
-    /// capture and the (async, fire-and-forget) teardown is never wrongly
-    /// removed. The same successor-protection shape as
-    /// `BridgeSocketLedger.forget(_:ifMatches:)`.
+    /// Capture the token synchronously before scheduling teardown. Passing
+    /// it to `teardown(for:ifToken:)` protects any successor registered
+    /// before the async cleanup runs.
     func currentToken(for session: TerminalSessionID) -> String? {
         generations[session]?.channel.token
     }
@@ -289,7 +267,7 @@ final class BridgeGenerationRegistry {
                 remote: generation.remote,
                 remoteSocketPath: remoteSocketPath
             ),
-            // Finding #7: the state file is per-session (`<session>.json`), so a
+            // The state file is per-session (`<session>.json`), so a
             // make-before-break re-mint overwrites it in place — only a GENUINE
             // close leaves it orphaned. Same captured-exact-path discipline as the
             // socket rm above, plus the generation-identity guard: the awaits
@@ -330,10 +308,8 @@ final class BridgeGenerationRegistry {
     /// launchd after quit is bounded, not indefinite, and its work is beneficial
     /// (it still cleans the remote socket if the link recovers). We deliberately
     /// do NOT kill it on timeout: terminating mid-`rm` would only abort useful
-    /// cleanup, landing in the same spec-accepted degraded state as never running
-    /// it — the orphaned forward points at a listener that vanished with the app,
-    /// the helper's next connect fails silent, and the inert socket file is
-    /// removed by the next attach's exact-path `rm` or surfaced by the doctor.
+    /// cleanup. If it fails, the orphaned forward points at a vanished
+    /// listener and the helper's next connection fails silently.
     /// Listeners are not shut down and the ledger is not forgotten here: both die
     /// with the process, and the ledger does not survive a run.
     ///

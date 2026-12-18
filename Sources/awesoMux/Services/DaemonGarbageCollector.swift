@@ -401,7 +401,7 @@ enum DaemonGarbageCollector {
     /// both abort, deleting nothing. Internal (not private) with an
     /// injectable directory so the abort-on-nil and deletion behavior are
     /// testable against a temp directory.
-    // ponytail: blocking FileManager IO on the cooperative pool — launch-once,
+    // Blocking FileManager IO on the cooperative pool — launch-once,
     // .utility, O(directory entries); hop to a DispatchQueue if the launch
     // scan ever stalls.
     nonisolated static func sweepStaleStatusFiles(
@@ -504,7 +504,7 @@ enum DaemonGarbageCollector {
     /// enumerated (absent or IO error) — distinct from an empty result — so the
     /// caller can tell "scan failed" from "scanned, found nothing" (the
     /// restore-race metric must not report a false zero on a failed scan).
-    // ponytail: blocking FileManager IO on the cooperative pool — launch-once,
+    // Blocking FileManager IO on the cooperative pool — launch-once,
     // .utility, O(directory entries); hop to a DispatchQueue if the launch
     // scan ever stalls.
     nonisolated private static func candidateFiles(

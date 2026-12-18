@@ -230,23 +230,14 @@ enum AmxBackend {
     /// overload the scrub is followed by fresh assignments — `env` applies
     /// `-u` flags before `NAME=VALUE` arguments, so the assignment wins.)
     ///
-    /// The `AWESOMUX_*` pane-scoped keys are scrubbed only when the attach
-    /// crosses ssh (spec "Security analysis": "the ssh command scrubs
-    /// AWESOMUX_AGENT_EVENT_FILE, AWESOMUX_AGENT_*, and AMX_STATUS_*" —
-    /// stripping the local ssh client's environment is what stops a
-    /// promiscuous `SendEnv` from ever transmitting the local event channel).
-    /// They must NOT be scrubbed for a local attach: the pane shell the
-    /// daemon spawns inherits its environment through this very command, and
-    /// the local agent hook reads `AWESOMUX_AGENT_EVENT_FILE` (and the
-    /// health check requires the full pane-scoped set) from that inherited
-    /// environment — an unconditional scrub would sever the local agent
-    /// side channel. `env -u` takes exact names only — no globs — so the
-    /// spec's `AWESOMUX_AGENT_*` is enumerated via
-    /// `AgentRuntimeEnvironmentKey.paneScopedKeys`, the app's own definition
-    /// of every pane-scoped key it injects (a future key added there is
-    /// scrubbed here automatically). The Claude child-session unset is
-    /// defense in depth for daemon boundaries; app startup sanitation is the
-    /// primary fresh-pane boundary.
+    /// Scrub pane-scoped keys on SSH attaches so a permissive `SendEnv`
+    /// can't transmit the local event channel. Local attaches must inherit
+    /// these keys for agent hooks and health checks. `env -u` takes exact
+    /// names, so enumerate the same `AgentRuntimeEnvironmentKey.paneScopedKeys`
+    /// used for injection.
+    ///
+    /// Unsetting the Claude child session here supplements startup sanitation
+    /// at the daemon boundary.
     private static func environmentScrubTokens(remote: RemoteTarget?) -> [String] {
         var tokens = [
             "-u CLAUDE_CODE_CHILD_SESSION",
@@ -639,17 +630,10 @@ enum AmxBackend {
     /// that type documents: the wire is the contract, not shared Swift code.
     static let bridgeProtocolVersion = "awesomux-bridge-v1"
 
-    /// Pure assembly of the exec-channel command that atomically replaces
-    /// the remote bridge state file (spec: "The bridge state file"). Secrets
-    /// (`token`, the current `socket`) travel on **stdin**, never argv or a
-    /// remote command line; the temp name is a fresh 8-byte-random suffix
-    /// per call — never a shared fixed `.tmp` name — so two overlapping
-    /// writers for different attaches can never corrupt each other's temp
-    /// file. Publication shares a bounded per-state-file lock with guarded
-    /// deletion so a stale cleanup cannot unlink a successor between identity
-    /// check and removal. Returns nil only if `channel.stateFilePath` isn't absolute,
-    /// which `BridgeChannel.mint` already guarantees for any channel this
-    /// app minted itself.
+    /// The token and socket travel on stdin, never in the command line.
+    /// Each writer gets its own temporary file. Publication and guarded
+    /// deletion share a bounded lock per state file so stale cleanup can't
+    /// unlink a successor between the identity check and removal.
     static func bridgeStateFileWriteCommand(
         controlPath: String,
         remote: RemoteTarget,
@@ -664,10 +648,6 @@ enum AmxBackend {
             socket: channel.remoteSocketPath,
             token: channel.token
         )
-        // `BridgeStateFile` is a flat String/Int struct — encode failure has
-        // no realistic path; `try?` just folds the impossible case into the
-        // same nil as the path-shape guard above rather than pretending it
-        // deserves its own error channel.
         guard let stdinData = try? JSONEncoder().encode(stateFile) else {
             return nil
         }
@@ -692,9 +672,7 @@ enum AmxBackend {
 
     static func bridgeStateFileWriteRemoteScript(channel: BridgeChannel) -> String? {
         guard channel.stateFilePath.hasPrefix("/") else { return nil }
-        // mkdir targets the state file's own parent, not a `~` respelling:
-        // the spec's `~` is display shorthand for the captured absolute home,
-        // and re-expanding `~` remotely could diverge from the captured value.
+        // Re-expanding `~` could diverge from the captured absolute home.
         let bridgeDirectory = (channel.stateFilePath as NSString).deletingLastPathComponent
         let quotedDirectory = shellQuote(bridgeDirectory)
         let criticalSection =
@@ -796,16 +774,10 @@ enum AmxBackend {
             + "; mkdir -- \"$bridge_state_lock_lease\"; }"
     }
 
-    /// ssh options for bridge EXEC-channel commands (home resolution,
-    /// state-file write, admission, socket remove, helper version/self-check).
-    /// Unlike the bare `-S` control operations (`-O forward`/`-O cancel`, which
-    /// REQUIRE a live master), exec commands must be able to ESTABLISH the
-    /// shared master when none exists: without `ControlMaster=auto`, an attach
-    /// that begins with no live master (reconnect after master death — the
-    /// live-smoke gate-9 failure) rides a direct fallback connection for the
-    /// `$HOME` resolution, and the subsequent `-O forward` finds no master and
-    /// the preflight permanently degrades. Flags mirror `sshTailTokens` (the
-    /// attach path's exact persistence posture), minus the destination.
+    /// Mirror the attach options in `sshTailTokens`. After a disconnect
+    /// the exec channel must be able to establish a new shared master.
+    /// Without `ControlMaster=auto`, home resolution can succeed over a
+    /// direct connection and leave `-O forward` with no master to use.
     private static let bridgeExecMasterOptionTokens = [
         "-o", "ControlMaster=auto",
         "-o", "ControlPersist=60",
@@ -813,17 +785,10 @@ enum AmxBackend {
         "-o", "ServerAliveInterval=15",
     ]
 
-    /// Pure assembly of the one-time exec-channel command that resolves the
-    /// remote `$HOME` (spec: "the one-time $HOME capture"), so the caller
-    /// can inject `AWESOMUX_BRIDGE_STATE` as a fully resolved absolute path —
-    /// helpers never expand `~` themselves. This probe is deliberately read-only:
-    /// an unmanaged target without the installed helper must not be mutated just
-    /// because the user opened a remote pane. The later state-file publish creates
-    /// the bridge directory only after helper compatibility is confirmed. Callers
-    /// resolve this exactly once (per host, or per process) and reuse the value for
-    /// every subsequent
-    /// `BridgeChannel.mint`; re-running it on every attach would still be
-    /// correct (idempotent) but is wasted round trips.
+    /// Helpers never expand `~`, so capture the absolute home for
+    /// `AWESOMUX_BRIDGE_STATE` and reuse successful results per destination.
+    /// Keep this probe read-only. Opening a pane must not create a bridge
+    /// directory on a host without a compatible helper.
     static func bridgeHomeResolutionCommand(controlPath: String, remote: RemoteTarget) -> String {
         let remoteScript = #"printf '%s' "$HOME""#
         let tokens =
@@ -840,14 +805,9 @@ enum AmxBackend {
         return tokens.joined(separator: " ")
     }
 
-    /// Pure assembly of the non-secret `env` prefix the spec's "Environment
-    /// injected at session creation" table names — EXACTLY
-    /// `AWESOMUX_BRIDGE_STATE`/`_SESSION`/`_HELPER` — prepended to whatever
-    /// remote command actually runs on the far host (`$SHELL -l` or
-    /// `zmx attach <remote-id>`, ADR-0023 §2). The per-attach secrets
-    /// (token, socket) deliberately never appear here; they reach the remote
-    /// only through the state file (`bridgeStateFileWriteCommand`), on
-    /// stdin — this prefix carries only creation-stable, non-secret values.
+    /// The bridge environment carries only the state path, session and
+    /// helper path. The token and socket change per attach and reach the
+    /// host via stdin in `bridgeStateFileWriteCommand`.
     ///
     /// `remoteCommand` is deliberately NOT shell-quoted: it is an
     /// already-composed multi-token command line (`zmx attach <id>`, not one
@@ -1172,10 +1132,8 @@ enum AmxBackend {
         return "exec \"$SHELL\" -lc " + shellQuote(clauses.joined(separator: "; "))
     }
 
-    /// Establishes the per-attach reverse forward against the shared
-    /// ControlMaster (spec "Socket lifecycle": `-O forward` is unambiguous
-    /// about master ownership, unlike a slave-side `-R`). Pairs with
-    /// `bridgeReverseForwardCancelCommand` on teardown.
+    /// `-O forward` gives the shared ControlMaster unambiguous ownership
+    /// of the reverse forward. Cancel it on teardown with the same pair.
     static func bridgeReverseForwardCommand(
         controlPath: String,
         remote: RemoteTarget,
@@ -1190,10 +1148,8 @@ enum AmxBackend {
         )
     }
 
-    /// Cancels a previously-established reverse forward by its exact
-    /// `remote:local` socket pair (spec "Socket lifecycle"). Callers treat a
-    /// nonzero exit as a no-op, not an error (master already gone, or an
-    /// OpenSSH that rejects the cancel — "Cancellation failure is modeled").
+    /// Cancel the exact `remote:local` socket pair. A missing master or a
+    /// rejected cancellation is harmless during teardown.
     static func bridgeReverseForwardCancelCommand(
         controlPath: String,
         remote: RemoteTarget,
@@ -1233,9 +1189,8 @@ enum AmxBackend {
         return tokens.joined(separator: " ")
     }
 
-    /// Removes exactly one remote socket file by its exact path — never a glob
-    /// (spec "Socket lifecycle": the socket ledger is the only deletion
-    /// authority; no `find … -delete` over the shared `/tmp` prefix, ever).
+    /// Remove only the exact minted path. A glob over the shared `/tmp`
+    /// prefix could unlink a sibling pane's live socket.
     static func bridgeRemoteSocketRemoveCommand(
         controlPath: String,
         remote: RemoteTarget,
@@ -1302,13 +1257,9 @@ enum AmxBackend {
             )
     }
 
-    /// Owner-only admission probe (spec attach sequence, step 3): stats the
-    /// just-bound remote socket over the exec channel. `[ -O ]` is true only
-    /// when the socket's owner is this ssh session's own user — the spec's
-    /// "owner = session user" without the app needing to know the remote uid.
-    /// The two `stat` spellings cover GNU (`-c %a`) and BSD (`-f %Lp`); the
-    /// first that succeeds prints the octal mode, which `bridgeAdmissionPassed`
-    /// then checks for owner-only bits.
+    /// `[ -O ]` checks ownership without the app knowing the remote UID.
+    /// Try GNU and BSD `stat` in turn for the octal mode that
+    /// `bridgeAdmissionPassed` checks for owner-only permissions.
     static func bridgeRemoteSocketAdmissionCommand(
         controlPath: String,
         remote: RemoteTarget,

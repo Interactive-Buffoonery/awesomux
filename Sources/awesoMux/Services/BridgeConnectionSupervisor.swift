@@ -2,33 +2,16 @@ import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import Foundation
 
-/// The handshake brain + connection-ownership relay for one attach
-/// generation. Drains `BridgeConnectionActor.frames`, validates `hello` in
-/// the spec-fixed order (see the spec's "Handshake and version negotiation"),
-/// drives `promoteToActive`, and relays two seams downstream so later work
-/// doesn't have to reach into `BridgeConnectionActor` directly or into each
-/// other:
+/// Validates handshakes for one attach generation and routes frames and
+/// connection loss separately for the legacy and browser lanes. Replacing a
+/// legacy connection must also default-deny its pending permissions.
 ///
-///  - `frameSink` — every validated post-handshake envelope, generation-tagged.
-///  - `connectionLostSink` — the identity of a connection a replacement just
-///    closed, so its pending permission state can be default-denied.
-///
-/// `actor`-isolated: the only state this type owns is the frame-consuming
-/// `Task` handle, but every real side effect (send/promote/close) already
-/// hops into `BridgeConnectionActor`'s own isolation regardless, so there is
-/// no correctness upside to anything more elaborate — a plain class would
-/// still need a lock around `consumeTask` to be race-free, and an actor gets
-/// that for free while matching the sibling type's shape.
+/// Actor isolation protects the frame consumer's task handle. The connection
+/// actor still owns promotion, writes and close.
 actor BridgeConnectionSupervisor {
-    /// Both sinks run inline on the single sequential loop that also
-    /// processes every `hello` for this attach (see `start()`) — a
-    /// concurrent replacement connection's 5 s hello deadline
-    /// (`BridgeTunables.helloDeadline`) keeps ticking independently while a
-    /// sink call is in flight, so an implementation that blocks on a
-    /// user-facing decision (rather than kicking that decision off
-    /// asynchronously and returning) can starve the exact "restarted helper
-    /// replaces a wedged predecessor" grace period the spec's connection-
-    /// ownership rule exists to serve. Implementations must return promptly.
+    /// The sequential frame loop also processes replacement handshakes.
+    /// Return promptly instead of awaiting a user's decision here: the new
+    /// helper's 5 s `BridgeTunables.helloDeadline` keeps ticking.
     typealias FrameSink = @Sendable (BridgeEnvelope, BridgeConnectionActor.Generation) async -> Void
     /// See `FrameSink`'s doc comment — the same promptness contract applies.
     typealias ConnectionLostSink = @Sendable (BridgeConnectionActor.ConnectionID) async -> Void
@@ -239,12 +222,9 @@ actor BridgeConnectionSupervisor {
         await connectionLostSink(connection)
     }
 
-    /// Validation order is spec-fixed ("Handshake and version negotiation"):
-    /// proto, then token (constant-time), then session — any failure closes
-    /// the connection without running the later checks. An unsupported proto
-    /// is the one case that gets a reply (`hello-nack`); every other failure
-    /// closes silently, per the spec's "Token mismatch"/"Unknown protocol
-    /// version" failure-mode table.
+    /// Check protocol, token, then session, stopping at the first failure.
+    /// Only an unsupported protocol gets a `hello-nack`. Authentication and
+    /// session mismatches close the connection silently.
     private func handleHello(
         proto: String,
         token: String,
@@ -257,10 +237,8 @@ actor BridgeConnectionSupervisor {
             await connectionActor.close(connection)
             return
         }
-        // Constant-time per the spec's Security analysis — reuses
-        // `BridgeFrameReader`'s own compare (hoisted to `package` access)
-        // rather than a second hand-rolled implementation that could
-        // subtly diverge (e.g. short-circuiting on the first differing byte).
+        // Use the frame reader's comparison so token checks cannot
+        // short-circuit on the first differing byte.
         guard BridgeFrameReader.constantTimeEquals(token, expectedToken) else {
             await connectionActor.close(connection)
             return
