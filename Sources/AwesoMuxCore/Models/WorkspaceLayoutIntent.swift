@@ -1,42 +1,18 @@
 import AwesoMuxBridgeProtocol
 import Foundation
 
-/// A reusable, serializable description of a workspace's layout STRUCTURE with
-/// zero live-only state.
+/// Shareable layout structure. Project only preset-eligible local terminals
+/// via `TerminalPaneLayout.layoutIntent`. The encoded-key allowlist test
+/// guards against leaking live pane, file, host or agent identity. Applying
+/// a preset mints fresh IDs.
 ///
-/// It cannot encode live-only state because it has no field for it: no pane id,
-/// `TerminalSessionID`, `PaneExecutionPlan`, working directory, `fileURL`,
-/// `ResourceIdentity`, agent state, or remote-cache origin appears anywhere in
-/// the type. A `WorkspaceLayoutIntent` is produced only by the prune-and-
-/// normalize projection `TerminalPaneLayout.layoutIntent`, never by embedding a
-/// `TerminalPane`/`DocumentPane`. The allowlist is locked by a golden encoded
-/// key-set test, so adding a field to this type (and thus to the preset schema)
-/// fails that test loudly.
+/// Pruning a remote terminal or document group collapses its parent split.
+/// The surviving sibling inherits the parent's slot, so only surviving
+/// boundaries keep their fractions. With no eligible leaf the result is nil.
 ///
-/// Projection semantics (see `TerminalPaneLayout.layoutIntent`):
-/// - Retain only preset-eligible leaves (`WorkspacePaneCapabilities.presetEligible`
-///   — local terminals). Document groups and remote terminals are pruned so no
-///   file or host identity can reach a shareable preset.
-/// - Collapse a split with one pruned child to the surviving child; the pruned
-///   split's fraction is dropped with it. Consequence: the intent preserves
-///   SURVIVING SPLIT BOUNDARIES, not pruned-sibling pane geometry — if a nested
-///   sibling is pruned, the surviving child inherits its parent's slot, not its
-///   own former fraction. A preset therefore reproduces the surviving split
-///   structure.
-/// - A layout with no surviving preset-eligible leaf projects to `nil` (a preset
-///   needs at least one terminal).
-///
-/// Split IDs are intentionally omitted: a preset mints fresh identity on apply.
-///
-/// Wire-format VERSIONING and decode-rejection of unsupported preset files are
-/// `WorkspaceLayoutPreset`'s responsibility; this type is the in-memory intent
-/// value plus a stable Codable shape, not the persisted preset format. `Node`
-/// is a recursive `indirect enum` decoded from untrusted preset files, so
-/// `SplitIntent.init(from:)` bounds nesting depth (mirroring `TerminalSplit`'s
-/// `maxDecodedSplitDepth` guard) — a deeply nested preset would otherwise
-/// stack-overflow the recursive decoder. Like that guard, it bounds only the
-/// Codable recursion; callers decoding untrusted BYTES must also run the
-/// byte-level nesting pre-scan before `JSONDecoder` (see `LayoutPresetStore`).
+/// `WorkspaceLayoutPreset` owns wire versioning. `SplitIntent.init(from:)`
+/// bounds recursive Codable depth like `TerminalSplit`. Untrusted bytes also
+/// need the nesting pre-scan before JSON decoding (see `LayoutPresetStore`).
 public struct WorkspaceLayoutIntent: Hashable, Sendable, Codable {
     public let root: Node
 

@@ -1360,45 +1360,20 @@ struct TerminalPathBarView: View {
 // MARK: - Render gate
 
 extension TerminalPathBarView: Equatable {
-    /// Everything `body` renders or keys a `.task` on that is NOT `@State`.
+    /// Compare every external input that changes the bar, its actions, or a
+    /// task ID. SwiftUI checks equality before `body` computes the resolve,
+    /// menu, HEAD-watch and bridge-poll keys. A missing input can silently
+    /// freeze the bar or leave a task running for the wrong pane.
     ///
-    /// `@State` needs no field: a state write invalidates this view directly, so
-    /// `model`'s resolve results still paint through the gate. `sessionStore` is
-    /// a stable reference held for the bar's whole lifetime. The closures capture
-    /// only stable references plus `session.activePaneID`, which IS keyed — so a
-    /// pane switch rebuilds them rather than leaving a stale capture.
+    /// In particular, `bridgePollKey` must see the transition from empty
+    /// to established metadata after first render, and a replacement AMX
+    /// session on the same pane. The displayed cwd also belongs here even
+    /// though restarting the poll on its own cwd write would loop.
     ///
-    /// **Missing inputs freeze the bar silently.** Title reactivity needs both rules:
-    ///
-    /// - `activePaneTitle` keeps the title-driven fallback reactive alongside
-    ///   live HEAD watching (INT-523) and refreshes displayed title inputs.
-    /// - It is deliberately the ACTIVE pane's title alone. Folding every pane
-    ///   would put this bar's ~30-node accessibility-heavy tree back on a
-    ///   BACKGROUND pane's spinner, which is the cost this gate removes
-    ///   (issue #311).
-    ///
-    /// Both `bridgePollKey` fields that are not already shared with `resolveKey`
-    /// are keyed here too, and they have to be: this gate runs FIRST. `body` is
-    /// what evaluates `.task(id: bridgePollKey)`, so a `bridgePollKey` field the
-    /// render key omits is a field `.task(id:)` never re-reads — the poll key
-    /// would be correct and unreachable. That is what made a bridge pane's poll
-    /// never start: `empty → established` moved nothing either key compared.
-    ///
-    /// Coverage of the three derived keys `body` builds, so the audit is
-    /// mechanical rather than remembered:
-    ///   - `resolveKey`: activePaneID, activePaneWorkingDirectory /
-    ///     sessionWorkingDirectory, activePaneTitle, workspaceTitle,
-    ///     isWindowActive, executionPlan, remoteHost, remoteWorkingDirectory,
-    ///     remoteConnectionHealth.
-    ///   - `menuDismissKey`: a subset of the above.
-    ///   - `bridgePollKey`: activePaneID, activePaneTerminalSessionID,
-    ///     isActivePaneBridgeEstablished, isCommandBridgeEnabled, isWindowActive.
-    ///     Its deliberate omission (`workingDirectory`) is keyed here, which is
-    ///     correct: the bar DISPLAYS the path even though the poll must not
-    ///     restart on it.
-    /// Everything else the body reads off `session` is `activeAgentKind` (chip
-    /// command-injection gate) and `PathBarExecutionAnnouncementState`, which is
-    /// derived from remoteHost + remoteConnectionHealth. Both keyed.
+    /// Keep the active pane's title for title-driven resolution. Reading
+    /// every pane's title puts the whole bar back on background spinner
+    /// updates (issue #311). Compare the active pane ID for closures that
+    /// capture it. Local `@State` changes already invalidate the view.
     nonisolated private var renderKey: RenderKey {
         let pane = session.activePane
         return RenderKey(

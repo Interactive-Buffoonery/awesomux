@@ -243,9 +243,7 @@ struct PaneTitleBarView: View {
     }
 
     private func colorMenuItems() -> [PaneContextMenuItem] {
-        // NSColor.tertiaryLabelColor as swatch keeps the image column aligned with
-        // the palette entries below — a missing image on "Default" creates a visible
-        // indent gap that makes the submenu look mis-aligned (Fix 4).
+        // A neutral swatch keeps Default aligned with the palette entries.
         let defaultColor = PaneContextMenuItem(
             title: PaneTitleBarStrings.defaultColor,
             isEnabled: true,

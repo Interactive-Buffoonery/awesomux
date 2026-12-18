@@ -1694,33 +1694,12 @@ struct DocumentPaneView: View {
                 pendingScrollAnchor = nil
                 onDocumentUnavailable?()
             }
-            // Report only when the content actually changed. The compare is
-            // byte-exact (see `sourceChanged`) because `DocumentLoader` decides
-            // whether to rebuild on UTF-8 bytes too — a canonical-equivalence
-            // compare here would disagree with it and strand the cache on a
-            // normalization-only rewrite. An unchanged
-            // reload re-storing an identical entry would invalidate the whole
-            // group view for nothing on every watcher wobble; the cache
-            // already holds this content (it seeded us or stored the first
-            // load). Errors (doc == nil) report too — the cache should stop
-            // seeding content the disk can no longer back.
+            // Avoid invalidating the group on unchanged watcher reloads.
+            // `sourceChanged` also reports errors to clear stale cache entries.
             //
-            // Except an over-cap rejection, which is never cached at all. The
-            // disk still backs that content perfectly well; only this viewer
-            // declines to render it, and the file can drop back under the cap.
-            // Caching it makes the failure *sticky* — every later remount is
-            // seeded straight into the error with no reload attempt — and an
-            // agent appending to an open plan file crosses the line routinely.
-            //
-            // Deliberately not conditioned on having a prior render: a tab
-            // whose file is already over cap when it first mounts has no prior
-            // render to protect, and caching the rejection there strands it
-            // just the same. Re-reading costs nothing either way, because the
-            // size check runs in the validator before any I/O.
-            //
-            // Skipping the callback also skips `noteRenderCompleted`, which is
-            // already a no-op here: it guards on a non-nil source, and a
-            // rejection carries none.
+            // Never cache size rejections, even on first load. Seeding a
+            // remount with that error would prevent a retry after the file
+            // shrinks. A rejection has no source for `noteRenderCompleted`.
             if !result.isRejectedForSize,
                 Self.sourceChanged(doc, priorDoc)
             {
