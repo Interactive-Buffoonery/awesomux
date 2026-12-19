@@ -1759,6 +1759,20 @@
     "Chosen remote base directory" : {
       "comment" : "Accessibility label for the explicitly chosen remote base directory"
     },
+    "CI, latest branch workflow, %arg" : {
+      "comment" : "VoiceOver workflow status"
+    },
+    "CI, latest branch workflow, %arg, %arg" : {
+      "comment" : "VoiceOver workflow status and name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "CI, latest branch workflow, %1$arg, %2$arg"
+          }
+        }
+      }
+    },
     "Claude loads this plugin from another folder. Update it there or remove it in Claude before installing the awesoMux copy." : {
       "comment" : "Keep a third-party Claude plugin installation intact"
     },
@@ -2814,6 +2828,9 @@
     "Downloading, verifying, and installing the version matched to this copy of awesoMux." : {
       "comment" : "Remote helper installation progress explanation"
     },
+    "draft" : {
+      "comment" : "Draft pull request status"
+    },
     "Draft" : {
       "comment" : "GitHub pull request draft state in a read-only snapshot"
     },
@@ -2979,7 +2996,7 @@
     "Enter a name." : {
       "comment" : "Validation message when the custom command name is empty"
     },
-    "Enter a pull request URL for this repository or its upstream. A number alone works when there is one target repository." : {
+    "Enter a pull request URL for the push, tracking or upstream repository. A number alone works when there is one target repository." : {
 
     },
     "Enter a remote base directory." : {
@@ -3122,6 +3139,9 @@
     "Failed" : {
       "comment" : "Agent attention reason"
     },
+    "failing" : {
+      "comment" : "Failing branch workflow status"
+    },
     "Falling" : {
       "comment" : "Diagnostics resource trend"
     },
@@ -3259,6 +3279,9 @@
     },
     "Fonts" : {
       "comment" : "Appearance settings section title"
+    },
+    "For manual updates, right-click the branch and choose Refresh Pull Request and Workflow." : {
+      "comment" : "How to refresh repository badges manually"
     },
     "For more details, try ssh %arg in a local workspace." : {
       "comment" : "Safe ordinary SSH diagnostic shown after a managed SSH connection fails"
@@ -3506,6 +3529,9 @@
     "In %arg: This saved pane started a fresh shell instead of reconnecting to its previous session." : {
       "comment" : "Restart notice announcement naming the workspace"
     },
+    "in review" : {
+      "comment" : "Pull request awaiting review"
+    },
     "In System Settings → Notifications, select awesoMux and turn Allow Notifications back on." : {
       "comment" : "Notification settings hint."
     },
@@ -3655,6 +3681,20 @@
     },
     "Last Visible Terminal Output" : {
       "comment" : "Caption for best-effort screen output captured before a failed remote pane was disposed"
+    },
+    "Latest branch workflow (%arg): %arg — click to open, ⌘-click or ⌥-click to copy URL" : {
+      "comment" : "Workflow name, status and path bar actions",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Latest branch workflow (%1$arg): %2$arg — click to open, ⌘-click or ⌥-click to copy URL"
+          }
+        }
+      }
+    },
+    "Latest branch workflow: %arg — click to open, ⌘-click or ⌥-click to copy URL" : {
+      "comment" : "Workflow status and path bar actions"
     },
     "Latest description on GitHub" : {
 
@@ -3900,9 +3940,6 @@
       "comment" : "Diagnostics event summary"
     },
     "Manual only" : {
-
-    },
-    "Manual only refreshes when you open or refresh a pull request." : {
 
     },
     "Mark %arg as seen" : {
@@ -4560,7 +4597,7 @@
       "comment" : "Explanation that a saved browser permission covers only the exact website origin and where to revoke it"
     },
     "open" : {
-      "comment" : "Accessibility state for a worktree with a live workspace."
+      "comment" : "Accessibility state for a worktree with a live workspace.\nOpen pull request status"
     },
     "Open" : {
       "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the project folder in the selected editor.\nOpen the selected project transcript"
@@ -5198,6 +5235,17 @@
     },
     "Pull Request" : {
       "comment" : "Fallback tab title for a read-only pull request snapshot"
+    },
+    "Pull request #%arg (%arg) — click to open, ⌘-click or ⌥-click to copy URL" : {
+      "comment" : "Path bar pull request actions",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pull request #%1$arg (%2$arg) — click to open, ⌘-click or ⌥-click to copy URL"
+          }
+        }
+      }
     },
     "Pull request %arg, %arg" : {
       "localizations" : {
@@ -6065,6 +6113,9 @@
     },
     "Run this file in awesoMux?" : {
 
+    },
+    "running" : {
+      "comment" : "Running branch workflow status"
     },
     "Running" : {
       "comment" : "Agent state label",

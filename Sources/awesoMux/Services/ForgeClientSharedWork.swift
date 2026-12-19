@@ -4,13 +4,30 @@ import Foundation
 actor ForgeSharedWork<Key: Hashable & Sendable, Value: Sendable> {
     private struct Entry {
         let generation: UUID
+        let intent: ForgeIntent
         let task: Task<Void, Never>
         var subscribers: [UUID: CheckedContinuation<Value, any Error>]
     }
 
     private var entries: [Key: Entry] = [:]
 
-    func perform(_ key: Key, operation: @escaping @Sendable () async throws -> Value) async throws -> Value {
+    func perform(
+        _ key: Key, intent: ForgeIntent, operation: @escaping @Sendable () async throws -> Value
+    ) async throws -> Value {
+        while true {
+            let joinedAutomatic = intent == .explicit && entries[key]?.intent == .automatic
+            do {
+                return try await subscribe(key, intent: intent, operation: operation)
+            } catch ForgeError.paused(let reason, _) where joinedAutomatic && reason != .providerThrottle {
+                // Re-enter the budget with this subscriber's intent, keeping all explicit gates in force.
+                continue
+            }
+        }
+    }
+
+    private func subscribe(
+        _ key: Key, intent: ForgeIntent, operation: @escaping @Sendable () async throws -> Value
+    ) async throws -> Value {
         let subscriber = UUID()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -32,7 +49,7 @@ actor ForgeSharedWork<Key: Hashable & Sendable, Value: Sendable> {
                     }
                     finish(key, generation: generation, result: result)
                 }
-                entries[key] = Entry(generation: generation, task: task, subscribers: [subscriber: continuation])
+                entries[key] = Entry(generation: generation, intent: intent, task: task, subscribers: [subscriber: continuation])
             }
         } onCancel: {
             Task { await self.unsubscribe(key, subscriber: subscriber) }

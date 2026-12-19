@@ -73,6 +73,8 @@ struct ForgeRequest: Sendable {
             else { throw ForgeError.invalidRequest }
             components.path += path
             components.queryItems = query.isEmpty ? nil : query
+            // Form-style query decoders otherwise read a literal plus in a branch as a space.
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             guard let destination = components.url, destination.absoluteString.utf8.count <= 8192 else {
                 throw ForgeError.invalidRequest
             }
