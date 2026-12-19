@@ -46,6 +46,8 @@ actor ForgeBudget {
 
     private struct Request {
         let lane: Lane
+        let admissionLane: Lane
+        let quotaResource: ForgeQuotaResource?
         let resource: String
         let automatic: Bool
         let optional: Bool
@@ -79,6 +81,7 @@ actor ForgeBudget {
     private let persistenceKey = "forgeProviderPauses.v1"
     private var providerPauses: [String: [ForgeBudgetPauseReason: Deadline]] = [:]
     private var quotaObservations: [Lane: QuotaStatus.Observation] = [:]
+    private var connectivityGenerations: [String: UUID] = [:]
     private var failures: [Lane: Failure] = [:]
     private var secondaryFailures: [Lane: Int] = [:]
     private var automaticLedger: [Lane: [ContinuousClock.Instant]] = [:]
@@ -110,10 +113,16 @@ actor ForgeBudget {
         optional: Bool = false,
         action: UUID? = nil,
         countsHTTP: Bool = true,
+        quotaResource: ForgeQuotaResource? = nil,
+        bootstrapAccount: String? = nil,
         operation: @Sendable () async throws -> ForgeBudgetResult<Value>
     ) async throws -> Value {
+        // A cold identity probe still needs an idle host, but only its bound account pays for admission.
+        let lane = Lane(host: Self.digest(host.lowercased()), account: account.map(Self.digest))
         let request = Request(
-            lane: Lane(host: Self.digest(host.lowercased()), account: account.map(Self.digest)),
+            lane: lane,
+            admissionLane: account == nil ? Lane(host: lane.host, account: bootstrapAccount.map(Self.digest)) : lane,
+            quotaResource: quotaResource,
             resource: resource,
             automatic: automatic,
             optional: optional,
@@ -136,10 +145,15 @@ actor ForgeBudget {
 
         defer {
             running[id] = nil
+            if !running.values.contains(where: { $0.lane.host == lane.host }) {
+                connectivityGenerations[lane.host] = nil
+            }
             drain()
         }
         try Task.checkCancellation()
         recordLaunch(request)
+        let generation = connectivityGenerations[lane.host] ?? id
+        connectivityGenerations[lane.host] = generation
         let result: ForgeBudgetResult<Value>
         do {
             result = try await operation()
@@ -148,29 +162,33 @@ actor ForgeBudget {
             throw error
         }
         if case .failure = result.result { counters.failedAttempts += 1 }
-        let pause = result.feedback.flatMap { record($0, for: request) }
+        let pause = result.feedback.flatMap { record($0, for: request, generation: generation) }
         try Task.checkCancellation()
-        if let pause { throw pause }
+        // Record the cooldown without losing a more specific failure from the request.
+        if let pause, case .success = result.result { throw pause }
         return try result.result.get()
     }
 
     func connectivityRestored() {
+        connectivityGenerations.removeAll()
         guard !failures.isEmpty else { return }
         failures.removeAll()
         drain()
         NotificationCenter.default.post(name: Self.quotaDidChange, object: nil)
     }
 
-    func automaticIntervalMultiplier(host: String, account: String?) -> Int {
+    func automaticIntervalMultiplier(host: String, account: String?, quotaResource: ForgeQuotaResource = .graphql) -> Int {
         let lane = Lane(host: Self.digest(host.lowercased()), account: account.map(Self.digest))
-        return activePauses(for: lane, wall: Date()).contains { $0.reason == .lowQuota } ? 2 : 1
+        return activePauses(for: lane, resource: quotaResource, wall: Date()).contains { $0.reason == .lowQuota } ? 2 : 1
     }
 
     func quotaStatus(host: String, account: String?) -> QuotaStatus {
         let lane = Lane(host: Self.digest(host.lowercased()), account: account.map(Self.digest))
         let wall = Date()
         let now = clock.now
-        let request = Request(lane: lane, resource: "", automatic: true, optional: true, action: nil, countsHTTP: true)
+        let request = Request(
+            lane: lane, admissionLane: lane, quotaResource: nil, resource: "", automatic: true, optional: true, action: nil,
+            countsHTTP: true)
         let gate: QuotaStatus.Gate?
         if case let .paused(reason, until)? = rejection(for: request, now: now, wall: wall) {
             gate = .init(reason: reason, until: until)
@@ -195,7 +213,7 @@ actor ForgeBudget {
             let recent = attempts.filter { $0.duration(to: now) < .seconds(3_600) }
             return recent.isEmpty ? nil : recent
         }
-        automaticReady = automaticReady.filter { $0.value > now }
+        automaticReady = automaticReady.filter { $0.value.advanced(by: .seconds(10)) > now }
         resourceLaunches = resourceLaunches.compactMapValues { launches in
             let recent = launches.filter { $0.value.at.duration(to: now) < .seconds(20) }
             return recent.isEmpty ? nil : recent
@@ -220,7 +238,7 @@ actor ForgeBudget {
                     break
                 }
                 if request.automatic {
-                    if request.countsHTTP, let ready = readiness(for: request.lane), ready > now {
+                    if request.countsHTTP, let ready = readiness(for: request, wall: wall), ready > now {
                         earliest = min(earliest ?? ready, ready)
                         continue
                     }
@@ -262,8 +280,8 @@ actor ForgeBudget {
     private func rejection(
         for request: Request, now: ContinuousClock.Instant, wall: Date
     ) -> ForgeBudgetError? {
-        let lane = request.lane
-        let pauses = activePauses(for: lane, wall: wall)
+        let lane = request.admissionLane
+        let pauses = activePauses(for: lane, resource: request.quotaResource, wall: wall, includePrimary: request.countsHTTP)
         if let throttle = pauses.filter({ $0.reason == .providerThrottle }).map(\.until).max() {
             return .paused(reason: .providerThrottle, until: throttle)
         }
@@ -285,7 +303,7 @@ actor ForgeBudget {
         if let offline = activeFailures.first(where: \.offline),
             request.automatic || offline.until.map({ $0 > now }) == true
         {
-            return .paused(reason: .offline, until: offline.until.map { Self.wallDate($0, now: now, wall: wall) })
+            return .paused(reason: .offline, until: request.automatic ? nil : offline.until.map { Self.wallDate($0, now: now, wall: wall) })
         }
         if request.automatic, activeFailures.contains(where: { $0.count >= 6 }) {
             return .paused(reason: .transientFailure, until: nil)
@@ -317,13 +335,16 @@ actor ForgeBudget {
         return nil
     }
 
-    private func readiness(for lane: Lane) -> ContinuousClock.Instant? {
-        automaticReady.filter { lane.overlaps($0.key) }.values.max()
+    private func readiness(for request: Request, wall: Date) -> ContinuousClock.Instant? {
+        let lane = request.admissionLane
+        guard let ready = automaticReady.filter({ lane.overlaps($0.key) }).values.max() else { return nil }
+        let pauses = activePauses(for: lane, resource: request.quotaResource, wall: wall)
+        return pauses.contains { $0.reason == .lowQuota } ? ready.advanced(by: .seconds(10)) : ready
     }
 
     private func recordLaunch(_ request: Request) {
         let now = clock.now
-        let lane = request.lane
+        let lane = request.admissionLane
         resourceLaunches[lane, default: [:]][request.resource] = Launch(at: now, action: request.action)
         if request.countsHTTP {
             counters.httpAttempts += 1
@@ -333,23 +354,26 @@ actor ForgeBudget {
         if request.automatic, request.countsHTTP {
             counters.automaticAttempts += 1
             automaticLedger[lane, default: []].append(now)
-            let lowQuota = activePauses(for: lane, wall: Date()).contains { $0.reason == .lowQuota }
-            let interval = (lowQuota ? 20 : 10) + Int.random(in: 1...3)
+            let interval = 10 + Int.random(in: 1...3)
             automaticReady[lane] = now.advanced(by: .seconds(interval))
         }
     }
 
-    private func record(_ feedback: ForgeBudgetFeedback, for request: Request) -> ForgeBudgetError? {
+    private func record(_ feedback: ForgeBudgetFeedback, for request: Request, generation: UUID) -> ForgeBudgetError? {
         let lane = request.lane
         let wall = Date()
         defer { NotificationCenter.default.post(name: Self.quotaDidChange, object: nil) }
         switch feedback {
         case .transportFailure(let offline):
+            guard !offline || generation == connectivityGenerations[lane.host] else { return nil }
             recordFailure(lane, offline: offline)
         case let .response(status, headers, secondaryThrottle, graphQLCost, verifiedAccountID):
             // An explicit retry can prove recovery after a missed network-change notification.
             let host = Lane(host: lane.host, account: nil)
-            if failures[host]?.offline == true { failures[host] = nil }
+            if failures[host]?.offline == true, generation == connectivityGenerations[lane.host] {
+                failures[host] = nil
+                connectivityGenerations[lane.host] = nil
+            }
             let quota = ForgeBudgetQuota(headers: headers, now: wall)
             if status == 304 {
                 counters.conditionalHits += 1
@@ -357,19 +381,18 @@ actor ForgeBudget {
                 counters.reportedGraphQLCost += graphQLCost
             }
             if status >= 400 || secondaryThrottle { counters.failedAttempts += 1 }
-            if let remaining = quota.remaining, remaining >= 0, let limit = quota.limit, limit > 0 {
-                let verifiedLane =
-                    verifiedAccountID.map {
-                        Lane(host: lane.host, account: Self.digest(String($0)))
-                    } ?? lane
-                if verifiedLane.account != nil {
-                    quotaObservations[verifiedLane] = .init(
-                        remaining: remaining, limit: limit, used: quota.used,
-                        reset: quota.reportedReset, resource: quota.resource
-                    )
-                }
+            let verifiedLane =
+                verifiedAccountID.map {
+                    Lane(host: lane.host, account: Self.digest(String($0)))
+                } ?? lane
+            let quotaResource = quota.resource ?? request.quotaResource
+            if verifiedLane.account != nil, let remaining = quota.remaining, remaining >= 0, let limit = quota.limit, limit > 0 {
+                quotaObservations[verifiedLane] = .init(
+                    remaining: remaining, limit: limit, used: quota.used,
+                    reset: quota.reportedReset, resource: quota.resource
+                )
             }
-            if status == 429 || secondaryThrottle || (status >= 400 && quota.retry != nil) {
+            if secondaryThrottle || (status == 429 && quota.remaining != 0) || (status >= 400 && quota.retry != nil) {
                 let count = min(secondaryFailures[lane, default: 0] + 1, 5)
                 secondaryFailures[lane] = count
                 let fallback = TimeInterval((60 << (count - 1)) + Int.random(in: 1...10))
@@ -382,8 +405,8 @@ actor ForgeBudget {
             }
             if quota.remaining == 0 {
                 let until = quota.reset ?? wall.addingTimeInterval(60)
-                persist(.providerThrottle, until: until, lane: lane, wall: wall)
-                return status == 403 ? .paused(reason: .providerThrottle, until: until) : nil
+                persist(.providerThrottle, until: until, lane: verifiedLane, resource: quotaResource, wall: wall)
+                return status == 403 || status == 429 ? .paused(reason: .providerThrottle, until: until) : nil
             }
             if (500...599).contains(status) {
                 recordFailure(lane, offline: false)
@@ -393,7 +416,8 @@ actor ForgeBudget {
             secondaryFailures[lane] = nil
             if let remaining = quota.fractionRemaining, remaining <= 0.20 {
                 let until = quota.reset ?? wall.addingTimeInterval(60)
-                persist(remaining <= 0.10 ? .quotaReserve : .lowQuota, until: until, lane: lane, wall: wall)
+                persist(
+                    remaining <= 0.10 ? .quotaReserve : .lowQuota, until: until, lane: verifiedLane, resource: quotaResource, wall: wall)
             }
         }
         return nil
@@ -411,14 +435,27 @@ actor ForgeBudget {
         failures[lane] = failure
     }
 
-    private func activePauses(for lane: Lane, wall: Date) -> [Deadline] {
-        providerPauses.filter { key, _ in
-            key == lane.persistedKey || key == lane.host + "/" || (lane.account == nil && key.hasPrefix(lane.host + "/"))
+    private func activePauses(
+        for lane: Lane, resource: ForgeQuotaResource?, wall: Date, includePrimary: Bool = true
+    ) -> [Deadline] {
+        let host = lane.host + "/"
+        let account = lane.persistedKey
+        return providerPauses.filter { key, _ in
+            // Secondary throttles and legacy deadlines have no resource suffix.
+            if key == host || key == account { return true }
+            guard includePrimary else { return false }
+            if let resource {
+                return key == host + "/" + resource.rawValue || key == account + "/" + resource.rawValue
+            }
+            // Settings shows the active gate across APIs.
+            return key.hasPrefix(host + "/") || key.hasPrefix(account + "/")
         }.values.flatMap { $0.values }.filter { $0.until > wall }
     }
 
-    private func persist(_ reason: ForgeBudgetPauseReason, until: Date, lane: Lane, wall: Date) {
-        let key = lane.persistedKey
+    private func persist(
+        _ reason: ForgeBudgetPauseReason, until: Date, lane: Lane, resource: ForgeQuotaResource? = nil, wall: Date
+    ) {
+        let key = lane.persistedKey + (resource.map { "/" + $0.rawValue } ?? "")
         let deadline = max(providerPauses[key]?[reason]?.until ?? wall, until)
         providerPauses[key, default: [:]][reason] = Deadline(reason: reason, until: deadline)
         providerPauses = providerPauses.compactMapValues { reasons in

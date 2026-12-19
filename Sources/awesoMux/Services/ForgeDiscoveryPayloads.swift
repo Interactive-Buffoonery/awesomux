@@ -3,10 +3,13 @@ import Foundation
 extension ForgeDiscovery {
     static let pullRequestQuery = """
         query($owner: String!, $repo: String!, $upstreamOwner: String!, $upstreamRepo: String!,
-              $branch: String!, $includeUpstream: Boolean!) {
+              $trackingOwner: String!, $trackingRepo: String!, $branch: String!,
+              $includeUpstream: Boolean!, $includeTracking: Boolean!) {
           head: repository(owner: $owner, name: $repo) { ...BranchPullRequests }
           upstream: repository(owner: $upstreamOwner, name: $upstreamRepo)
               @include(if: $includeUpstream) { ...BranchPullRequests }
+          tracking: repository(owner: $trackingOwner, name: $trackingRepo)
+              @include(if: $includeTracking) { ...BranchPullRequests }
           rateLimit { cost }
         }
         fragment BranchPullRequests on Repository {
@@ -26,7 +29,10 @@ extension ForgeDiscovery {
         let repo: String
         let upstreamOwner: String
         let upstreamRepo: String
+        let trackingOwner: String
+        let trackingRepo: String
         let includeUpstream: Bool
+        let includeTracking: Bool
         let branch: String
     }
 
@@ -34,6 +40,7 @@ extension ForgeDiscovery {
         struct Repositories: Decodable {
             let head: Repository?
             let upstream: Repository?
+            let tracking: Repository?
         }
 
         struct Repository: Decodable {

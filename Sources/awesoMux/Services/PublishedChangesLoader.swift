@@ -211,16 +211,16 @@ enum PublishedChangesLoader {
         let model = await Task.detached(priority: .utility) { TerminalPathBarModel.make(session: workspace) }.value
         guard !Task.isCancelled, let root = model.validatedRepoRootPath, let branch = model.gitBranch,
             let source = try? await ForgeDiscovery.source(repoRoot: root, branch: branch),
-            source.head == repository || source.upstream == repository
+            source.targets.contains(repository)
         else { return nil }
         return source
     }
 
     private static func isCurrent(_ source: ForgeDiscovery.Source, repository: ForgeRepository) async -> Bool {
         guard let current = try? await ForgeDiscovery.source(repoRoot: source.root, branch: source.branch),
-            current.head == source.head, current.upstream == source.upstream
+            current.targets == source.targets
         else { return false }
-        return current.head == repository || current.upstream == repository
+        return current.targets.contains(repository)
     }
 
     private static func localPatch(_ range: Range, root: String) async throws -> (patch: UnifiedPatch, from: String)? {
