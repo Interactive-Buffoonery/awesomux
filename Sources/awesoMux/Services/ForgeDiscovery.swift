@@ -19,11 +19,16 @@ enum ForgeDiscoveryError: Error {
 
 @MainActor
 enum ForgeDiscovery {
-    struct Source: Sendable {
+    struct Source: Equatable, Sendable {
         let root: String
         let branch: String
         let head: ForgeRepository
         let upstream: ForgeRepository?
+        fileprivate let tracking: ForgeRepository?
+        var targets: [ForgeRepository] { [head, upstream, tracking].compactMap { $0 } }
+
+        // Git distinguishes canonically equivalent ref names. Swift String dictionary keys don't.
+        fileprivate var branchKey: String { Data(branch.utf8).base64EncodedString() }
         fileprivate let remotes: Remotes
         fileprivate let generation: UUID
     }
@@ -42,12 +47,16 @@ enum ForgeDiscovery {
         let profiles = SourceControlProfiles.shared
         let head = try profiles.resolve(remote: remotes.head)
         // A mirror without a matching connection cannot contribute a target.
-        let eligibleUpstream = [remotes.fetch, remotes.upstream]
-            .compactMap { $0 }
-            .compactMap { try? profiles.resolve(remote: $0) }
-            .first { $0.profile == head.profile && $0.slug != head.slug }
+        func alternate(_ remote: String?) -> ForgeRepository? {
+            guard let remote, let target = try? profiles.resolve(remote: remote),
+                target.profile == head.profile, target != head
+            else { return nil }
+            return target
+        }
+        let fetch = alternate(remotes.fetch)
+        let upstream = alternate(remotes.upstream) ?? fetch
         return Source(
-            root: repoRoot, branch: branch, head: head, upstream: eligibleUpstream,
+            root: repoRoot, branch: branch, head: head, upstream: upstream, tracking: fetch == upstream ? nil : fetch,
             remotes: remotes, generation: profiles.generation
         )
     }
@@ -60,22 +69,24 @@ enum ForgeDiscovery {
     }
 
     static func pullRequest(source: Source, intent: ForgeIntent) async throws -> ForgePullRequestMatch? {
-        let targets = [source.head] + [source.upstream].compactMap { $0 }
+        let targets = source.targets
         let head = source.head.slug.split(separator: "/")
         guard head.count == 2 else { throw ForgeDiscoveryError.invalidResponse }
         let upstream = (source.upstream ?? source.head).slug.split(separator: "/")
-        guard upstream.count == 2 else { throw ForgeDiscoveryError.invalidResponse }
+        let tracking = (source.tracking ?? source.head).slug.split(separator: "/")
+        guard upstream.count == 2, tracking.count == 2 else { throw ForgeDiscoveryError.invalidResponse }
         let variables = try JSONEncoder().encode(
             DiscoveryVariables(
                 owner: String(head[0]), repo: String(head[1]),
                 upstreamOwner: String(upstream[0]), upstreamRepo: String(upstream[1]),
-                includeUpstream: source.upstream != nil, branch: source.branch
+                trackingOwner: String(tracking[0]), trackingRepo: String(tracking[1]),
+                includeUpstream: source.upstream != nil, includeTracking: source.tracking != nil, branch: source.branch
             ))
         let response = try await ForgeClient.shared.requestWithIdentity(
             source.head.profile,
             request: .graphQL(
                 document: pullRequestQuery, variables: variables,
-                resourceKey: "pull-discovery:\(source.head.slug):\(source.upstream?.slug ?? ""):\(source.branch)",
+                resourceKey: "pull-discovery:\(targets.map(\.slug).joined(separator: ":")):\(source.branchKey)",
                 minimumAge: intent == .automatic ? 300 : 10
             ),
             intent: intent
@@ -85,7 +96,7 @@ enum ForgeDiscovery {
         guard discovery.errors?.isEmpty != false, let repositories = discovery.data else {
             throw ForgeDiscoveryError.invalidResponse
         }
-        let results = targets.count == 2 ? [repositories.head, repositories.upstream] : [repositories.head]
+        let results = [repositories.head, repositories.upstream, repositories.tracking]
         var matches: [ForgePullRequestMatch] = []
         for (target, repository) in zip(targets, results) {
             guard let repository,
@@ -121,7 +132,9 @@ enum ForgeDiscovery {
         return matches.first
     }
 
-    static func latestWorkflow(source: Source, intent: ForgeIntent) async throws -> CIStatusInfo? {
+    static func latestWorkflow(
+        source: Source, intent: ForgeIntent
+    ) async throws -> (status: CIStatusInfo?, credentialGeneration: UUID) {
         let target = source.head
         let response = try await ForgeClient.shared.requestWithIdentity(
             target.profile,
@@ -131,22 +144,23 @@ enum ForgeDiscovery {
                     URLQueryItem(name: "branch", value: source.branch),
                     URLQueryItem(name: "per_page", value: "1"),
                 ],
-                resourceKey: "branch-workflow:\(target.slug):\(source.branch)",
+                resourceKey: "branch-workflow:\(target.slug):\(source.branchKey)",
                 minimumAge: intent == .automatic ? 300 : 10, optionalDetail: true
             ),
             intent: intent
         )
         try await validate(source, credentialGeneration: response.credentialGeneration)
         let workflows = try JSONDecoder().decode(WorkflowResponse.self, from: response.data)
-        guard let run = workflows.workflowRuns.first else { return nil }
-        guard run.id > 0, run.headBranch?.utf8.elementsEqual(source.branch.utf8) == true,
+        guard let run = workflows.workflowRuns.first, run.id > 0,
+            run.headBranch?.utf8.elementsEqual(source.branch.utf8) == true,
             run.headRepository?.fullName.caseInsensitiveCompare(target.slug) == .orderedSame,
             let url = validatedURL(run.htmlURL, repository: target, suffix: "/actions/runs/\(run.id)")
-        else { return nil }
-        return CIStatusInfo(
-            status: run.status, conclusion: run.conclusion, url: url,
+        else { return (nil, response.credentialGeneration) }
+        let status = CIStatusInfo(
+            status: run.status.lowercased(), conclusion: run.conclusion?.lowercased(), url: url,
             runDatabaseID: run.id, workflowName: run.name
         )
+        return (status, response.credentialGeneration)
     }
 
     private static func validate(_ source: Source, credentialGeneration: UUID) async throws {
@@ -178,9 +192,8 @@ enum ForgeDiscovery {
             head.utf8.elementsEqual("refs/heads/\(branch)".utf8)
         else { throw ForgeDiscoveryError.sourceChanged }
 
-        let push = try await gitValue(["config", "--get", "branch.\(branch).pushRemote"], root: root)
+        let (push, tracking) = try await branchRemotes(root: root, branch: branch)
         let defaultPush = try await gitValue(["config", "--get", "remote.pushDefault"], root: root)
-        let tracking = try await gitValue(["config", "--get", "branch.\(branch).remote"], root: root)
         let selected = push ?? defaultPush ?? tracking ?? "origin"
         guard selected != ".",
             let remote = try await gitValue(
@@ -192,28 +205,60 @@ enum ForgeDiscovery {
         // when both use origin. A separate tracking remote wins over origin.
         let fetchName = tracking.flatMap { $0 != "." ? $0 : nil } ?? selected
         let fetch = try await gitValue(
-            ["remote", "get-url", "--all", "--", fetchName], root: root, missingExit: 2
+            ["remote", "get-url", "--", fetchName], root: root, missingExit: 2
         )
         let upstream =
             if fetchName != "upstream" {
-                try await gitValue(["remote", "get-url", "--all", "--", "upstream"], root: root, missingExit: 2)
+                try await gitValue(["remote", "get-url", "--", "upstream"], root: root, missingExit: 2)
             } else {
                 nil as String?
             }
         return Remotes(head: remote, fetch: fetch, upstream: upstream)
     }
 
+    private static func branchRemotes(root: String, branch: String) async throws -> (push: String?, tracking: String?) {
+        if branch.utf8.allSatisfy({ $0 < 128 }) {
+            let push = try await gitValue(["config", "--get", "branch.\(branch).pushRemote"], root: root)
+            let tracking = try await gitValue(["config", "--get", "branch.\(branch).remote"], root: root)
+            return (push, tracking)
+        }
+        // Process decomposes Unicode arguments on macOS. Compare the original config key bytes instead.
+        let result = await git.run(
+            arguments: ["config", "--null", "--get-regexp", #"^branch\..*\.(pushremote|remote)$"#],
+            inDirectory: URL(fileURLWithPath: root))
+        try Task.checkCancellation()
+        if result == .nonZeroExit(1) { return (nil, nil) }
+        guard let data = result.completeData, data.last == 0 else { throw ForgeDiscoveryError.noRemote }
+        var push: String?
+        var tracking: String?
+        for record in data.dropLast().split(separator: 0, omittingEmptySubsequences: false) {
+            guard let separator = record.firstIndex(of: 0x0A) else { throw ForgeDiscoveryError.noRemote }
+            let key = record[..<separator]
+            let isPush = key.elementsEqual("branch.\(branch).pushremote".utf8)
+            guard isPush || key.elementsEqual("branch.\(branch).remote".utf8) else { continue }
+            guard let value = String(data: record[(separator + 1)...], encoding: .utf8),
+                !value.isEmpty, !value.utf8.contains(0x0A)
+            else { throw ForgeDiscoveryError.noRemote }
+            if isPush { push = value } else { tracking = value }
+        }
+        return (push, tracking)
+    }
+
     private static func gitValue(
         _ arguments: [String], root: String, missingExit: Int32 = 1
     ) async throws -> String? {
+        // A decomposed remote name could select a different repository.
+        if let name = arguments.last,
+            !name.utf8.elementsEqual(String(cString: FileManager.default.fileSystemRepresentation(withPath: name)).utf8)
+        {
+            throw ForgeDiscoveryError.noRemote
+        }
         let result = await git.run(arguments: arguments, inDirectory: URL(fileURLWithPath: root))
         try Task.checkCancellation()
         if result == .nonZeroExit(missingExit) { return nil }
-        guard let data = result.completeData,
-            let value = String(data: data, encoding: .utf8)
-        else { throw ForgeDiscoveryError.noRemote }
-        let line = value.trimmingCharacters(in: .newlines)
-        guard !line.isEmpty, !line.contains(where: \.isNewline), !line.contains("\0")
+        guard let data = result.completeData, data.last == 0x0A,
+            let line = String(data: data.dropLast(), encoding: .utf8),
+            !line.isEmpty, !line.utf8.contains(0x0A), !line.utf8.contains(0)
         else { throw ForgeDiscoveryError.noRemote }
         return line
     }
