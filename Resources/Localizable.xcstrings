@@ -201,6 +201,16 @@
         }
       }
     },
+    "%arg · @%arg · %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · @%2$arg · %3$arg"
+          }
+        }
+      }
+    },
     "%arg · %arg" : {
       "localizations" : {
         "en" : {
@@ -221,6 +231,16 @@
         }
       }
     },
+    "%arg · %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · %2$arg %3$arg"
+          }
+        }
+      }
+    },
     "%arg (Bundled)" : {
       "comment" : "Font picker label suffix for the font family shipped inside the app bundle"
     },
@@ -229,6 +249,16 @@
     },
     "%arg (missing)" : {
       "comment" : "Font picker label suffix when the saved font family is not installed"
+    },
+    "%arg #%arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg #%2$arg"
+          }
+        }
+      }
     },
     "%arg %arg" : {
       "comment" : "Session Manager action followed by the session name",
@@ -649,6 +679,9 @@
     "A command or agent is still running. Closing ends this Terminal Companion session." : {
       "comment" : "Explanation in the confirmation shown before closing a Terminal Companion with running work."
     },
+    "A comment no longer matches the published diff. Remove it and select a line in the current revision." : {
+
+    },
     "A comment on GitHub may match this draft. Check it before trying again." : {
 
     },
@@ -669,6 +702,9 @@
     },
     "A previous scrollback read is still finishing. Choose Done, wait a moment, then try again." : {
       "comment" : "Explanation when Show Scrollback is retried before its previous native read finishes"
+    },
+    "A previous submission needs to finish or be checked before you can send another review." : {
+
     },
     "A program on %arg wants to open this page in your default browser." : {
       "comment" : "Remote browser confirmation explanation; argument is the configured SSH destination"
@@ -1142,6 +1178,9 @@
     "Apply Layout Preset…" : {
 
     },
+    "Approve" : {
+
+    },
     "Apps" : {
       "comment" : "Outside app access app list label."
     },
@@ -1409,6 +1448,9 @@
     "Banner notifications for agent attention and workspace events." : {
       "comment" : "Notification settings subtitle."
     },
+    "Base %arg" : {
+
+    },
     "Binary file changed" : {
 
     },
@@ -1600,6 +1642,12 @@
     "Check status" : {
 
     },
+    "Check Status" : {
+
+    },
+    "Check status · %arg" : {
+
+    },
     "Check status again before updating this plugin." : {
       "comment" : "A status plugin changed before an in-place update could start"
     },
@@ -1631,6 +1679,9 @@
       "comment" : "Agent integration status guidance"
     },
     "Check the previous action on GitHub before submitting again." : {
+
+    },
+    "Check the pull request on GitHub to verify whether the review was submitted." : {
 
     },
     "Check the remote and account in Settings → Source Control." : {
@@ -1881,6 +1932,9 @@
     "Close pane in %arg?" : {
       "comment" : "Title of the close-pane confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
     },
+    "Close Review" : {
+
+    },
     "Close Terminal" : {
       "comment" : "Destructive confirmation button that closes the Terminal Companion."
     },
@@ -2017,6 +2071,9 @@
     },
     "Comment annotation intent" : {
       "comment" : "Accessibility label for the comment annotation intent option"
+    },
+    "Commit %arg" : {
+
     },
     "Compact mode" : {
       "comment" : "Settings field label for the sidebar compact mode toggle"
@@ -2731,6 +2788,9 @@
     "Discard Drafts and Close" : {
 
     },
+    "Discard the pending review draft?" : {
+
+    },
     "Discard this draft?" : {
 
     },
@@ -2834,6 +2894,9 @@
     "Draft" : {
       "comment" : "GitHub pull request draft state in a read-only snapshot"
     },
+    "Draft · %arg" : {
+
+    },
     "Draft copied" : {
       "comment" : "Draft copy success announcement"
     },
@@ -2872,6 +2935,12 @@
     },
     "Each permission applies to one SSH host and one website address. Remove it to ask again." : {
       "comment" : "Explains the scope and revocation of saved remote browser permissions"
+    },
+    "Earlier Draft" : {
+
+    },
+    "Earlier Drafts" : {
+
     },
     "Earlier revision" : {
 
@@ -3223,6 +3292,9 @@
     "Finish or cancel the annotation before switching or closing document tabs." : {
       "comment" : "Feedback when a document tab shortcut is blocked by an open annotation draft"
     },
+    "Finish or discard your pending review on GitHub before submitting another." : {
+
+    },
     "Finished" : {
       "comment" : "Agent execution completed; not a review verdict\nCompleted agent executions"
     },
@@ -3374,6 +3446,9 @@
     "GitHub Enterprise" : {
 
     },
+    "GitHub may have received this review. Check its status before submitting again." : {
+
+    },
     "GitHub refused this action. Your draft is still available." : {
 
     },
@@ -3439,6 +3514,9 @@
 
     },
     "Grow Active Pane" : {
+
+    },
+    "Head %arg" : {
 
     },
     "Help & Feedback" : {
@@ -3745,6 +3823,9 @@
     "License" : {
       "comment" : "About window link to the project's own MIT license\nAdvanced settings label.\nButton opening a bundled third-party license file"
     },
+    "Line review comment" : {
+
+    },
     "Link opened, permission not saved" : {
       "comment" : "Warning title after opening a website when saving its browser permission fails"
     },
@@ -3773,6 +3854,9 @@
 
     },
     "Load Pull Request" : {
+
+    },
+    "Load the latest published changes before reviewing" : {
 
     },
     "Loaded transcript only" : {
@@ -4704,6 +4788,9 @@
     "Open this link on your Mac?" : {
       "comment" : "Remote browser request confirmation title"
     },
+    "Open this pull request with the source control profile used for the earlier review to check its status." : {
+
+    },
     "Open Thread" : {
 
     },
@@ -5302,6 +5389,9 @@
     "Quit will be canceled unless you confirm." : {
 
     },
+    "Quitting discards unsent drafts and clears the app’s pending review status. Check the previous review on GitHub before submitting again." : {
+
+    },
     "Quitting will discard unsent pull request drafts." : {
 
     },
@@ -5502,6 +5592,9 @@
     },
     "Refresh remote Markdown on launch" : {
       "comment" : "General settings label."
+    },
+    "Refresh this pull request to verify the connection before checking review status." : {
+
     },
     "Refreshing" : {
       "comment" : "Diagnostics refresh button busy state"
@@ -5710,6 +5803,9 @@
     "Remove helper choice for %arg" : {
       "comment" : "Revoke a saved SSH helper choice; argument is the SSH destination"
     },
+    "Remove Line Draft" : {
+
+    },
     "Remove Mapping" : {
 
     },
@@ -5873,6 +5969,9 @@
     },
     "Reported folder when opened" : {
       "comment" : "Composer label for the terminal folder captured when the composer opened"
+    },
+    "Request changes" : {
+
     },
     "Reset" : {
       "comment" : "Appearance settings section title"
@@ -6053,6 +6152,9 @@
     "Reveal opens Finder. Open uses your default editor. Reload re-reads the file from disk." : {
       "comment" : "Advanced settings hint."
     },
+    "Review" : {
+
+    },
     "Review %arg %arg" : {
       "localizations" : {
         "en" : {
@@ -6075,6 +6177,12 @@
     "Review Recovery Options" : {
 
     },
+    "Review Submission" : {
+
+    },
+    "Review summary" : {
+
+    },
     "Review the group's current local and remote panes, then close it again." : {
       "comment" : "Body of the notice shown when a group changes while its close confirmation is open."
     },
@@ -6083,6 +6191,9 @@
     },
     "Review this older installation before updating the status plugin." : {
       "comment" : "An old plugin install record has no source fingerprint"
+    },
+    "Review this published revision" : {
+
     },
     "Review Threads" : {
 
@@ -6735,6 +6846,9 @@
     "Subject: ⁨%arg⁩" : {
       "comment" : "Line of the OSC 8 confirmation dialog body showing the bidi-isolated mailto subject prefill."
     },
+    "Submit Review" : {
+
+    },
     "Suggest a feature…" : {
 
     },
@@ -7164,6 +7278,9 @@
     "The previous line changed. Showing the file header." : {
 
     },
+    "The previous review needs verification on GitHub." : {
+
+    },
     "The provider could not open a pull request for this branch." : {
 
     },
@@ -7373,6 +7490,12 @@
     "this document's terminal isn't running" : {
       "comment" : "Fallback reason phrase for the send button when no typed failure reason is available"
     },
+    "This draft belongs to an earlier source control connection." : {
+
+    },
+    "This draft is attached to its original published revision." : {
+
+    },
     "This Files view no longer has a local directory." : {
       "comment" : "Empty-state detail shown when a browser-only file view cannot inspect its source terminal"
     },
@@ -7439,6 +7562,9 @@
     },
     "This request mixes character scripts and may be disguised." : {
       "comment" : "Tooltip on the remote permission banner warning that the request text mixes writing systems (a homograph-spoof signal)"
+    },
+    "This review confirmation has already been submitted." : {
+
     },
     "This saved copy may be out of date. Use Refresh below to fetch the latest remote file." : {
       "comment" : "Document banner for a remote snapshot restored without an automatic fetch"
@@ -7809,6 +7935,9 @@
       "comment" : "Setup wizard note shown while a custom terminal background color is set"
     },
     "v%arg" : {
+
+    },
+    "Verdict" : {
 
     },
     "Verified %arg on %arg" : {
