@@ -35,7 +35,7 @@ enum PullRequestDocumentFailure: LocalizedError {
         case .invalidSelection:
             String(
                 localized:
-                    "Enter a pull request URL for this repository or its upstream. A number alone works when there is one target repository."
+                    "Enter a pull request URL for the push, tracking or upstream repository. A number alone works when there is one target repository."
             )
         case .sourceChanged:
             String(localized: "The repository, connection, or terminal changed before the pull request opened.")
@@ -76,7 +76,7 @@ struct PullRequestDocumentOpener {
             let bound = try profiles.bindInitialAccount(account, to: initial.head.profile)
             source = try await ForgeDiscovery.source(repoRoot: root, branch: branch)
             guard source.head.profile == bound, source.head.slug == initial.head.slug,
-                source.upstream?.slug == initial.upstream?.slug
+                source.targets.map(\.slug) == initial.targets.map(\.slug)
             else { throw PullRequestDocumentFailure.sourceChanged }
         }
 
@@ -93,7 +93,7 @@ struct PullRequestDocumentOpener {
             guard pinned.sessionID == session.id, pinned.paneID == pane.id,
                 pinned.repoRoot == root, match.head == source.head,
                 match.headBranch.utf8.elementsEqual(branch.utf8),
-                match.target == source.head || match.target == source.upstream
+                source.targets.contains(match.target)
             else { throw PullRequestDocumentFailure.sourceChanged }
             target = match.target
             number = match.number
@@ -148,10 +148,10 @@ struct PullRequestDocumentOpener {
     private static func selectedTarget(_ selection: String, source: ForgeDiscovery.Source) throws -> (ForgeRepository, Int) {
         let value = selection.trimmingCharacters(in: .whitespacesAndNewlines)
         let numeric = value.hasPrefix("#") ? value.dropFirst() : value[...]
-        if numeric.utf8.allSatisfy({ (48...57).contains($0) }), let number = Int(numeric), number > 0, source.upstream == nil {
+        if numeric.utf8.allSatisfy({ (48...57).contains($0) }), let number = Int(numeric), number > 0, source.targets.count == 1 {
             return (source.head, number)
         }
-        let targets = [source.head] + [source.upstream].compactMap { $0 }
+        let targets = source.targets
         guard let url = URLComponents(string: value), url.scheme?.lowercased() == "https",
             url.user == nil, url.password == nil, url.query == nil, url.fragment == nil
         else { throw PullRequestDocumentFailure.invalidSelection }

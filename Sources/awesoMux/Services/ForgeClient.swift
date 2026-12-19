@@ -54,21 +54,16 @@ actor ForgeClient {
     private var blocked: [UUID: SourceControlProfile] = [:]
     private var authFailed: Set<SourceControlProfile> = []
     private var cache: [ReadKey: CachedRead] = [:]
+    private var activeReadProfiles: [UUID: UUID] = [:]
     private var cachedBytes = 0
 
     func test(_ profile: SourceControlProfile) async throws -> ForgeAccount {
         let action = UUID()
         try await requireCurrent(profile)
         let credential = try await credential(for: profile, intent: .explicit, action: action)
-        let account = try await validate(
-            profile, credential: credential, intent: .explicit, action: action, force: true, resource: "identity:test")
-        if let expected = profile.expectedAccount, !Self.matches(account, expected) {
-            await revoke(profile, mismatched: true)
-        } else {
-            blocked.removeValue(forKey: profile.id)
-        }
-        authFailed.remove(profile)
-        return account
+        return try await validate(
+            profile, credential: credential, intent: .explicit, action: action, force: true, resource: "identity:test",
+            canRecover: true)
     }
 
     func request(_ profile: SourceControlProfile, request: ForgeRequest, intent: ForgeIntent) async throws -> Data {
@@ -84,19 +79,17 @@ actor ForgeClient {
         guard intent != .automatic || (profile.automatic && !request.isMutation) else {
             throw ForgeError.automaticDisabled
         }
-        guard blocked[profile.id] != profile else { throw ForgeError.accountMismatch }
+        let canRecover = intent == .explicit && !request.isMutation
+        guard canRecover || blocked[profile.id] != profile else { throw ForgeError.accountMismatch }
         guard intent != .automatic || !authFailed.contains(profile) else { throw ForgeError.authenticationRequired }
         guard let expected = profile.expectedAccount else { throw ForgeError.authenticationRequired }
         let credential = try await credential(for: profile, intent: intent, action: action)
         let resource = request.resourceKey ?? Self.representationResource(prepared)
         let account = try await validate(
             profile, credential: credential, intent: intent, action: action, force: request.isMutation,
-            resource: request.isMutation ? "identity:" + resource : "identity"
+            resource: request.isMutation ? "identity:" + resource : "identity", canRecover: canRecover
         )
-        guard Self.matches(account, expected) else {
-            await revoke(profile, mismatched: true)
-            throw ForgeError.accountMismatch
-        }
+        guard Self.matches(account, expected) else { throw ForgeError.accountMismatch }
         let generation = try await requireIdentity(profile, credential: credential)
         let key = ReadKey(
             profile: profile, digest: credential.digest, generation: generation,
@@ -118,10 +111,10 @@ actor ForgeClient {
         if let saved = cache[key], saved.readAt.duration(to: .now) < .seconds(maximumAge) {
             return (saved.body, generation)
         }
-        let data = try await reads.perform(key) {
+        let data = try await reads.perform(key, intent: intent) {
             try await self.read(
                 key, credential: credential, account: account, intent: intent, optionalDetail: request.optionalDetail,
-                resource: resource, action: action)
+                resource: resource, action: action, maximumAge: maximumAge)
         }
         try await requireIdentity(profile, credential: credential, generation: generation)
         return (data, generation)
@@ -165,13 +158,14 @@ actor ForgeClient {
                 remove(key)
             }
         }
-        // An older in-flight response must never repopulate a cache invalidated by a write.
+        // Fence cache publication before yielding to the shared-work actor for cancellation.
+        activeReadProfiles = activeReadProfiles.filter { $0.value != profileID }
         await reads.cancel { $0.profile.id == profileID }
     }
 
     private func credential(for profile: SourceControlProfile, intent: ForgeIntent, action: UUID) async throws -> Credentials {
         do {
-            let credential = try await credentialReads.perform(profile) {
+            let credential = try await credentialReads.perform(profile, intent: intent) {
                 try await self.budgeted(
                     profile, account: profile.expectedAccount.map { String($0.id) }, resource: "credential", intent: intent, action: action,
                     countsHTTP: false
@@ -223,15 +217,17 @@ actor ForgeClient {
 
     private func validate(
         _ profile: SourceControlProfile, credential: Credentials, intent: ForgeIntent, action: UUID,
-        force: Bool, resource: String = "identity"
+        force: Bool, resource: String = "identity", canRecover: Bool = false
     ) async throws -> ForgeAccount {
-        if !force, let existing = identities[profile], existing.digest == credential.digest {
+        let recovering = blocked[profile.id] == profile
+        guard !recovering || canRecover else { throw ForgeError.accountMismatch }
+        if !force, !recovering, let existing = identities[profile], existing.digest == credential.digest {
             return existing.account
         }
         let request = try ForgeRequest.rest(path: "/user").prepare(for: profile)
         let key = ReadKey(profile: profile, digest: credential.digest, generation: nil, representation: request, body: nil)
         let knownAccount = identities[profile].flatMap { $0.digest == credential.digest ? $0.account : nil }
-        let data = try await reads.perform(key) {
+        let data = try await reads.perform(key, intent: intent) {
             let response = try await self.send(
                 request, profile: profile, credential: credential, account: knownAccount, intent: intent,
                 resource: resource, action: action, identity: true
@@ -240,36 +236,46 @@ actor ForgeClient {
         }
         guard let account = try? JSONDecoder().decode(ForgeAccount.self, from: data), account.id > 0, !account.login.isEmpty
         else { throw ForgeError.transportFailure }
-        try await requireCurrent(profile)
-        guard observedCredentials[profile] == credential.digest else { throw ForgeError.profileChanged }
+        try await requireObserved(profile, credential: credential)
+        if let expected = profile.expectedAccount, !Self.matches(account, expected) {
+            await revoke(profile, mismatched: true)
+            try await requireObserved(profile, credential: credential)
+            return account
+        }
         let prior = identities[profile]
         let generation: UUID
         if let prior, Self.matches(prior.account, account) {
             generation = prior.generation
         } else {
             if prior != nil {
-                await revoke(profile, mismatched: true)
+                await revoke(profile)
                 try await requireObserved(profile, credential: credential)
             }
             generation = identities[profile]?.generation ?? UUID()
         }
         identities[profile] = Identity(digest: credential.digest, account: account, generation: generation)
+        if recovering, profile.expectedAccount != nil { blocked[profile.id] = nil }
         authFailed.remove(profile)
         return account
     }
 
     private func read(
         _ key: ReadKey, credential: Credentials, account: ForgeAccount, intent: ForgeIntent, optionalDetail: Bool,
-        resource: String, action: UUID
+        resource: String, action: UUID, maximumAge: TimeInterval
     ) async throws -> Data {
         var request = key.representation
         let prior = cache[key]
+        // Another owner may have finished between the initial miss and registration.
+        if let prior, prior.readAt.duration(to: .now) < .seconds(maximumAge) { return prior.body }
         request.setValue(prior?.etag, forHTTPHeaderField: "If-None-Match")
+        activeReadProfiles[action] = key.profile.id
+        defer { activeReadProfiles[action] = nil }
         let response = try await send(
             request, profile: key.profile, credential: credential, account: account, intent: intent,
             resource: resource, action: action, generation: key.generation, optionalDetail: optionalDetail
         )
         try Task.checkCancellation()
+        guard activeReadProfiles[action] != nil else { throw CancellationError() }
         let body: Data
         if response.status == 304, let prior {
             body = prior.body
@@ -287,7 +293,8 @@ actor ForgeClient {
     ) async throws -> ForgeHTTPResponse {
         let response = try await self.budgeted(
             profile, account: account.map { String($0.id) }, resource: resource, intent: intent, action: action,
-            optionalDetail: optionalDetail
+            optionalDetail: optionalDetail, quotaResource: prepared.url == profile.graphQLURL ? .graphql : .core,
+            bootstrapAccount: identity && account == nil ? profile.expectedAccount.map { String($0.id) } : nil
         ) {
             try Task.checkCancellation()
             if identity {
@@ -305,6 +312,8 @@ actor ForgeClient {
                 )
             } catch ForgeError.offline {
                 return ForgeBudgetResult(result: .failure(ForgeError.offline), feedback: .transportFailure(offline: true))
+            } catch let error as ForgeHTTPTransport.OversizedResponse {
+                return ForgeBudgetResult(result: .failure(ForgeError.responseTooLarge), feedback: error.feedback)
             } catch ForgeError.transportFailure {
                 return ForgeBudgetResult(result: .failure(ForgeError.transportFailure), feedback: .transportFailure(offline: false))
             }
@@ -327,12 +336,14 @@ actor ForgeClient {
     private func budgeted<Value: Sendable>(
         _ profile: SourceControlProfile, account: String?, resource: String, intent: ForgeIntent,
         action: UUID, countsHTTP: Bool = true, optionalDetail: Bool = false,
+        quotaResource: ForgeQuotaResource? = nil, bootstrapAccount: String? = nil,
         operation: @escaping @Sendable () async throws -> ForgeBudgetResult<Value>
     ) async throws -> Value {
         do {
             return try await budget.perform(
                 host: profile.host, account: account, resource: resource, automatic: intent == .automatic,
-                optional: optionalDetail, action: action, countsHTTP: countsHTTP, operation: operation
+                optional: optionalDetail, action: action, countsHTTP: countsHTTP,
+                quotaResource: quotaResource, bootstrapAccount: bootstrapAccount, operation: operation
             )
         } catch ForgeBudgetError.paused(let reason, let until) {
             throw ForgeError.paused(reason, until: until)
