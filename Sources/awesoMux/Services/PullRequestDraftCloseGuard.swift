@@ -7,10 +7,17 @@ enum PullRequestDraftCloseGuard {
         PullRequestConversationDrafts.shared.hasDirtyDrafts() || !PullRequestAgentDrafts.shared.text.isEmpty
             || PullRequestReviewDraftStore.shared.hasDirtyDrafts()
             || PullRequestReviewDraftStore.shared.hasUncertainWrites()
+            || PullRequestMergePresentations.shared.needsCloseWarning()
+            || PullRequestMergePresentations.shared.hasDraft()
     }
 
     static var quitDetail: String {
-        if PullRequestReviewDraftStore.shared.hasUncertainWrites() {
+        if PullRequestMergePresentations.shared.needsCloseWarning() {
+            String(
+                localized:
+                    "GitHub may still be processing a merge or queue entry. Check the pull request on GitHub before trying again. Quitting discards unsent drafts."
+            )
+        } else if PullRequestReviewDraftStore.shared.hasUncertainWrites() {
             String(
                 localized:
                     "Quitting discards unsent drafts and clears the app’s pending review status. Check the previous review on GitHub before submitting again."
@@ -52,21 +59,36 @@ enum PullRequestDraftCloseGuard {
             showInFlightNotice()
             return false
         }
-        guard
-            identities.contains(where: {
-                PullRequestConversationDrafts.shared.hasDirtyDrafts(for: $0) || PullRequestAgentDrafts.shared.hasDrafts(for: $0)
-                    || PullRequestReviewDraftStore.shared.hasDirtyDrafts(for: $0)
-            })
-        else { return true }
+        let pendingMerge = identities.contains { PullRequestMergePresentations.shared.needsCloseWarning(for: $0) }
+        let hasDrafts = identities.contains {
+            PullRequestConversationDrafts.shared.hasDirtyDrafts(for: $0) || PullRequestAgentDrafts.shared.hasDrafts(for: $0)
+                || PullRequestReviewDraftStore.shared.hasDirtyDrafts(for: $0)
+                || PullRequestMergePresentations.shared.hasDraft(for: $0)
+        }
+        guard pendingMerge || hasDrafts else { return true }
         guard !confirming else { return false }
         confirming = true
         defer { confirming = false }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(localized: "Discard unsent pull request drafts?")
-        alert.informativeText = String(localized: "Closing will discard your unsent drafts for these pull requests.")
+        alert.messageText =
+            pendingMerge
+            ? String(localized: "Close while GitHub is processing a merge?")
+            : String(localized: "Discard unsent pull request drafts?")
+        alert.informativeText =
+            pendingMerge
+            ? String(localized: "Closing leaves any merge or queue entry with GitHub. Check the pull request on GitHub for its status.")
+            : String(localized: "Closing will discard your unsent drafts for these pull requests.")
+        if pendingMerge && hasDrafts {
+            alert.informativeText += " " + String(localized: "Closing also discards unsent drafts.")
+        }
         alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.addButton(withTitle: String(localized: "Discard Drafts and Close")).hasDestructiveAction = true
+        alert.addButton(
+            withTitle: hasDrafts
+                ? String(localized: "Discard Drafts and Close")
+                : String(localized: "Close")
+        )
+        .hasDestructiveAction = hasDrafts
         return alert.runModal() == .alertSecondButtonReturn
             && !identities.contains(where: { hasInFlightWrites(for: $0) })
     }
@@ -77,6 +99,7 @@ enum PullRequestDraftCloseGuard {
             openDocumentIDs.contains($0.key)
         }
         for identity in identities.subtracting(openIdentities(in: store)) {
+            PullRequestMergePresentations.shared.discardDrafts(for: identity)
             guard PullRequestConversationDrafts.shared.discardDrafts(for: identity) else { continue }
             PullRequestAgentDrafts.shared.discard(for: identity)
             PullRequestReviewDraftStore.shared.discardDrafts(for: identity)
@@ -86,6 +109,7 @@ enum PullRequestDraftCloseGuard {
     private static func hasInFlightWrites(for identity: PullRequestIdentity? = nil) -> Bool {
         PullRequestConversationDrafts.shared.hasInFlightWrites(for: identity)
             || PullRequestReviewDraftStore.shared.hasInFlightWrites(for: identity)
+            || PullRequestMergePresentations.shared.blocksClose(for: identity)
     }
 
     private static var confirming = false
