@@ -535,7 +535,8 @@ enum PaletteCommandRegistry {
                 subtitle: selected?.activePane?.title,
                 keywords: ["github", "pr", "review", "checks", "discussion"],
                 shortcut: nil,
-                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                isEnabled: selected?.activePane?.executionPlan == .local
+                    && selected?.activePane?.remotePresentationHost == nil && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.openPullRequest
             ),

@@ -13,7 +13,7 @@ enum DocumentPaneContentIdentity {
         if document.remoteResourceIdentity != nil {
             return "remote-tab:\(document.id.uuidString)"
         }
-        return document.fileURL.standardizedFileURL.path
+        return document.pullRequestIdentity?.webURL.absoluteString ?? document.fileURL.standardizedFileURL.path
     }
 }
 

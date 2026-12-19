@@ -231,9 +231,11 @@ Use **Match a remote** to check which connection a Git URL selects. If two profi
 
 ### Open a pull request
 
-**Open Pull Request** uses the authenticated GitHub CLI (`gh`) on your Mac to show the pull request associated with the local branch. With linked worktrees, select the branch and path the agent used. Your shell stays in its current directory.
+Click the PR number in the path bar or choose **Pane → Open Pull Request** in a local terminal. The description opens beside your terminal and you can keep typing in the shell. With linked worktrees, start in the checkout the agent used. If the branch has no clear match, enter the PR URL for that repository or its upstream. A number also works when there's only one possible repository.
 
-The document captures check results at the time you open it. Reopen it for the latest CI status.
+Expand **Checks** or **Discussion** to see details. Use **Refresh** for an update. With **Automatic** enabled in Source Control settings, updates pause while the pane is hidden or the app is inactive or idle. **Changes** shows the base and head you're reviewing. After a push, choose **Load latest revision** when you're ready to switch.
+
+The tab stays with that PR when you switch branches. Opening the same PR again selects its existing tab. awesoMux saves the PR reference and your place in the tab without saving a copy of the description or discussion. After a restart, use **Load Pull Request** to reload a tab in manual mode.
 
 ### Read or resume a conversation
 

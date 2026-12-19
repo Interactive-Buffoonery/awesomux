@@ -356,6 +356,63 @@ struct PaneLayoutReducer: Sendable {
         return (session, tab.id)
     }
 
+    static func openPullRequestTab(
+        _ identity: PullRequestIdentity,
+        associatedWith paneID: TerminalPane.ID,
+        in session: TerminalSession,
+        selectingNewTab: Bool
+    ) -> (session: TerminalSession, tabID: DocumentPane.ID)? {
+        guard session.layout.pane(id: paneID) != nil else { return nil }
+        var session = session
+        var tab = DocumentPane(identity: identity, associatedTerminalPaneID: paneID)
+        if var group = session.layout.firstDocumentGroup {
+            if let index = group.tabs.firstIndex(where: { $0.pullRequestIdentity == identity }) {
+                tab = group.tabs[index]
+                tab.associatedTerminalPaneID = paneID
+                tab.pullRequestOpenRequestID = UUID()
+                group.tabs[index] = tab
+            } else {
+                tab.pullRequestOpenRequestID = UUID()
+                group.tabs.append(tab)
+            }
+            group.browserSourcePaneID = nil
+            if selectingNewTab || group.selectedTabID == nil { group.selectedTabID = tab.id }
+            guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
+            session.layout = layout
+        } else {
+            tab.pullRequestOpenRequestID = UUID()
+            session.layout = .split(
+                TerminalSplit(
+                    orientation: .vertical, first: session.layout,
+                    second: .documentGroup(DocumentGroup(tabs: [tab], selectedTabID: tab.id)),
+                    firstFraction: 0.6
+                ))
+        }
+        return (session, tab.id)
+    }
+
+    static func updatePullRequestTab(
+        tabID: DocumentPane.ID,
+        viewState: PullRequestViewState? = nil,
+        consumedOpenRequestID: UUID? = nil,
+        in session: TerminalSession
+    ) -> TerminalSession? {
+        guard var group = session.layout.firstDocumentGroup,
+            let index = group.tabs.firstIndex(where: { $0.id == tabID && $0.pullRequestIdentity != nil })
+        else { return nil }
+        let previous = group.tabs[index]
+        if let viewState { group.tabs[index].pullRequestViewState = viewState }
+        if let consumedOpenRequestID, previous.pullRequestOpenRequestID == consumedOpenRequestID {
+            group.tabs[index].pullRequestOpenRequestID = nil
+        }
+        guard group.tabs[index] != previous,
+            let layout = session.layout.replacingDocumentGroup(id: group.id, with: group)
+        else { return nil }
+        var session = session
+        session.layout = layout
+        return session
+    }
+
     static func documentTabTitle(
         fileURL: URL,
         remoteResourceIdentity: ResourceIdentity?,
