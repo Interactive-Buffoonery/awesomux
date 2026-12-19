@@ -219,6 +219,16 @@ The branch name in the path bar follows changes in that checkout. In a narrow wi
 
 The comparison uses `origin/HEAD` when available, then tries `origin/main`, `origin/master`, `main` and `master` in order. Run **Show Branch Changes** again after further edits to refresh the snapshot.
 
+### Connect GitHub accounts
+
+In **Settings → Source Control**, select the GitHub.com profile or choose **Add Profile** for another account or GitHub Enterprise host. Sign in with GitHub CLI first. Choose **Test Connection**, check the host and login, then choose **Use** for that account.
+
+If you use separate GitHub CLI configurations, set the executable, configuration folder and proxy under **Advanced**. Use an absolute path to the executable. For a shell alias, enter the underlying executable and the settings the alias applies. Credentials stay in GitHub CLI's store.
+
+Use **Match a remote** to check which connection a Git URL selects. If two profiles share a host, add a repository mapping to the intended profile. You can also map an SSH nickname to the repository's actual host and owner. An ambiguous match stops the lookup.
+
+**Manual only** is the default. Right-click the branch and choose **Refresh Pull Request and Workflow** to check the pull request and the latest workflow run for that branch. **Automatic** permits lookups when you work in a visible repository. Views share requests. Each app launch starts a fresh rolling limit of 90 automatic HTTP attempts per hour for each host and account. Provider pauses survive a restart. You can still review local changes offline.
+
 ### Open a pull request
 
 **Open Pull Request** uses the authenticated GitHub CLI (`gh`) on your Mac to show the pull request associated with the local branch. With linked worktrees, select the branch and path the agent used. Your shell stays in its current directory.

@@ -32,7 +32,9 @@ struct SettingsSidebarItem<Section: Hashable>: View {
                 Text(title)
                     .awFont(AwFont.UI.label)
                     .foregroundStyle(isActive ? Color.aw.text : Color.aw.railText)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)
             }

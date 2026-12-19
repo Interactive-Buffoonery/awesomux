@@ -103,10 +103,8 @@ struct PathBarDirtyChip: View {
 
 struct PathBarPRChip: View {
     let pullRequest: PullRequestInfo
-    let canCheckout: Bool
     let onOpen: () -> Void
     let onCopyURL: () -> Void
-    let onCheckout: () -> Void
 
     private var tone: Color {
         switch pullRequest.state {
@@ -126,23 +124,17 @@ struct PathBarPRChip: View {
 
     private var stateDescription: String {
         switch pullRequest.state {
-        case .open: "open"
-        case .draft: "draft"
-        case .inReview: "in review"
+        case .open: String(localized: "open", comment: "Open pull request status")
+        case .draft: String(localized: "draft", comment: "Draft pull request status")
+        case .inReview: String(localized: "in review", comment: "Pull request awaiting review")
         }
     }
 
     var body: some View {
         Button {
-            // SwiftUI's Button action carries no modifier state, so read the live
-            // flags. ⌘ copies the URL; ⌥ checks the PR out into the active shell
-            // pane (falling back to copy when that pane isn't a shell); a plain
-            // click opens the PR in the browser.
             let flags = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if flags.contains(.command) {
+            if flags.contains(.command) || flags.contains(.option) {
                 onCopyURL()
-            } else if flags.contains(.option) {
-                canCheckout ? onCheckout() : onCopyURL()
             } else {
                 onOpen()
             }
@@ -171,21 +163,16 @@ struct PathBarPRChip: View {
             .contentShape(RoundedRectangle(cornerRadius: AwRadius.pill))
         }
         .buttonStyle(.plain)
-        .help("Pull request #\(pullRequest.number) (\(stateDescription)) — click to open"
-            + ", ⌘-click to copy URL"
-            + (canCheckout ? ", ⌥-click to insert the checkout command" : ""))
+        .help(
+            String(
+                localized: "Pull request #\(pullRequest.number) (\(stateDescription)) — click to open, ⌘-click or ⌥-click to copy URL",
+                comment: "Path bar pull request actions")
+        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Pull request \(pullRequest.number), \(stateDescription)")
         .accessibilityHint("Opens the pull request in your browser.")
-        // Both secondary actions live in one builder so neither shadows the other
-        // in the VoiceOver rotor; the plain activation (open) is the default tap.
         .accessibilityActions {
             Button("Copy Pull Request URL") { onCopyURL() }
-            if canCheckout {
-                // "Insert", not "Check Out": this stages the command at the prompt
-                // without a trailing newline; the user presses Return to run it.
-                Button("Insert Checkout Command") { onCheckout() }
-            }
         }
         .contextMenu {
             Button {
@@ -199,24 +186,14 @@ struct PathBarPRChip: View {
             } label: {
                 Label("Copy URL", systemImage: "doc.on.doc")
             }
-
-            if canCheckout {
-                Button {
-                    onCheckout()
-                } label: {
-                    Label("Insert Checkout Command", systemImage: "arrow.down.circle")
-                }
-            }
         }
     }
 }
 
 struct PathBarCIChip: View {
     let ciStatus: CIStatusInfo
-    let canRunInPane: Bool
     let onOpen: () -> Void
     let onCopyURL: () -> Void
-    let onRunInPane: () -> Void
 
     private var tone: Color {
         switch ciStatus.state {
@@ -236,67 +213,35 @@ struct PathBarCIChip: View {
 
     private var stateDescription: String {
         switch ciStatus.state {
-        case .failing: "failing"
-        case .running: "running"
+        case .failing: String(localized: "failing", comment: "Failing branch workflow status")
+        case .running: String(localized: "running", comment: "Running branch workflow status")
         }
     }
 
-    /// The ⌥-action's name. "Insert", not "Watch"/"View": like the PR chip's
-    /// "Insert Checkout Command", this stages the command at the prompt without a
-    /// trailing newline — the user presses Return to run it. The verb still differs
-    /// by state: a running run is worth watching live; a failed one, its logs.
-    private var paneActionName: String {
-        switch ciStatus.state {
-        case .failing: "Insert Failure-Log Command"
-        case .running: "Insert Watch Command"
-        }
-    }
-
-    private var paneActionHelp: String {
-        switch ciStatus.state {
-        case .failing: "insert the failure-log command"
-        case .running: "insert the watch command"
-        }
-    }
-
-    private var paneActionIcon: String {
-        switch ciStatus.state {
-        case .failing: "doc.text.magnifyingglass"
-        case .running: "eye"
-        }
-    }
-
-    /// ` (Swift CI)` when gh named the workflow, else empty — disambiguates the
-    /// opaque `CI ✕` glyph in a repo with several workflows, and clarifies that the
-    /// chip is *this workflow's* latest run, not aggregate PR-CI.
-    private var workflowSuffix: String {
-        ciStatus.workflowName.map { " (\($0))" } ?? ""
-    }
-
-    // Kept out of `body`: inline, these concatenations push the result-builder
-    // expression past Swift 6.4.4's type-checker limit.
     private var helpText: String {
-        "CI \(stateDescription)\(workflowSuffix) — click to open"
-            + ", ⌘-click to copy URL"
-            + (canRunInPane ? ", ⌥-click to \(paneActionHelp)" : "")
+        if let name = ciStatus.workflowName {
+            return String(
+                localized: "Latest branch workflow (\(name)): \(stateDescription) — click to open, ⌘-click or ⌥-click to copy URL",
+                comment: "Workflow name, status and path bar actions")
+        }
+        return String(
+            localized: "Latest branch workflow: \(stateDescription) — click to open, ⌘-click or ⌥-click to copy URL",
+            comment: "Workflow status and path bar actions")
     }
 
     private var accessibilityText: String {
-        "Continuous integration \(stateDescription)"
-            + (ciStatus.workflowName.map { ", \($0)" } ?? "")
+        if let name = ciStatus.workflowName {
+            return String(
+                localized: "CI, latest branch workflow, \(stateDescription), \(name)", comment: "VoiceOver workflow status and name")
+        }
+        return String(localized: "CI, latest branch workflow, \(stateDescription)", comment: "VoiceOver workflow status")
     }
 
     var body: some View {
         Button {
-            // SwiftUI's Button action carries no modifier state, so read the live
-            // flags. ⌘ copies the run URL; ⌥ runs the state-appropriate command in
-            // the active shell pane (falling back to copy when it isn't a shell); a
-            // plain click opens the run in the browser.
             let flags = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if flags.contains(.command) {
+            if flags.contains(.command) || flags.contains(.option) {
                 onCopyURL()
-            } else if flags.contains(.option) {
-                canRunInPane ? onRunInPane() : onCopyURL()
             } else {
                 onOpen()
             }
@@ -323,13 +268,8 @@ struct PathBarCIChip: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
         .accessibilityHint("Opens the run in your browser.")
-        // Both secondary actions live in one builder so neither shadows the other
-        // in the VoiceOver rotor; the plain activation (open) is the default tap.
         .accessibilityActions {
             Button("Copy Run URL") { onCopyURL() }
-            if canRunInPane {
-                Button(paneActionName) { onRunInPane() }
-            }
         }
         .contextMenu {
             Button {
@@ -342,14 +282,6 @@ struct PathBarCIChip: View {
                 onCopyURL()
             } label: {
                 Label("Copy URL", systemImage: "doc.on.doc")
-            }
-
-            if canRunInPane {
-                Button {
-                    onRunInPane()
-                } label: {
-                    Label(paneActionName, systemImage: paneActionIcon)
-                }
             }
         }
     }
