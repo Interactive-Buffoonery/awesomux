@@ -649,6 +649,9 @@
     "A command or agent is still running. Closing ends this Terminal Companion session." : {
       "comment" : "Explanation in the confirmation shown before closing a Terminal Companion with running work."
     },
+    "A comment on GitHub may match this draft. Check it before trying again." : {
+
+    },
     "A file transfer is already in progress" : {
       "comment" : "Remote handoff busy accessibility status"
     },
@@ -728,6 +731,16 @@
     },
     "Accurate remote close warnings" : {
       "comment" : "Benefit listed in the additional SSH features prompt"
+    },
+    "Act as @%arg on %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Act as @%1$arg on %2$arg"
+          }
+        }
+      }
     },
     "Action required" : {
 
@@ -854,6 +867,9 @@
     "agent activity" : {
       "comment" : "Activity noun in the quit dialog body when only agents are at risk."
     },
+    "Agent draft" : {
+
+    },
     "Agent integrations" : {
       "comment" : "Agents settings title."
     },
@@ -936,6 +952,9 @@
     },
     "Allow (Command-Return when focused)" : {
       "comment" : "Tooltip for the allow button on the remote permission banner"
+    },
+    "Allow Another Submission" : {
+
     },
     "Allow awesoMux notifications?" : {
 
@@ -1026,6 +1045,9 @@
       "comment" : "Settings field label for the sidebar jump numbers toggle"
     },
     "amx:" : {
+
+    },
+    "An action is already being submitted for this pull request." : {
 
     },
     "An app with this name already has access." : {
@@ -1608,6 +1630,9 @@
     "Check the install location and repair the plugin to use the current setup." : {
       "comment" : "Agent integration status guidance"
     },
+    "Check the previous action on GitHub before submitting again." : {
+
+    },
     "Check the remote and account in Settings → Source Control." : {
 
     },
@@ -1897,6 +1922,9 @@
     "Closing this group removes its SSH creation default %arg. Its panes are local." : {
       "comment" : "SSH-default loss line for closing a populated group whose panes are all local."
     },
+    "Closing will discard your unsent drafts for these pull requests." : {
+
+    },
     "Code scanning" : {
 
     },
@@ -2026,6 +2054,16 @@
     "Configure auto-cleanup in Settings" : {
       "comment" : "Session Manager button that opens the auto-cleanup controls in Terminal settings"
     },
+    "Confirm @%arg on %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Confirm @%1$arg on %2$arg"
+          }
+        }
+      }
+    },
     "Confirm before closing panes with activity" : {
       "comment" : "Workspace settings label."
     },
@@ -2033,6 +2071,9 @@
       "comment" : "Workspace settings label."
     },
     "Confirm ending %arg" : {
+
+    },
+    "Confirm Posting Identity" : {
 
     },
     "Connect" : {
@@ -2075,10 +2116,16 @@
     "Continue" : {
       "comment" : "Setup wizard button advancing to the next step"
     },
+    "Continue with My Draft" : {
+
+    },
     "Continue Without Helper" : {
       "comment" : "Decline remote helper setup while continuing the SSH connection"
     },
     "Control" : {
+
+    },
+    "Conversation comment Markdown" : {
 
     },
     "Copied for Codex — paste when ready" : {
@@ -2086,6 +2133,9 @@
     },
     "Copies text you select to the clipboard. Because it's your own selection it copies regardless of the program-writes setting above, and may sync to your other devices via Universal Clipboard. \"System default\" defers to Ghostty (on, for macOS)." : {
       "comment" : "Terminal settings hint."
+    },
+    "Copies the draft to the clipboard." : {
+
     },
     "Copy" : {
       "comment" : "Button that copies the text shown in the scrollback sheet\nButton to copy the composed Codex prompt\nTerminal context menu item that copies the selection"
@@ -2097,6 +2147,9 @@
 
     },
     "Copy Diff Text" : {
+
+    },
+    "Copy draft" : {
 
     },
     "Copy Draft" : {
@@ -2175,6 +2228,9 @@
     },
     "Could not copy the alias." : {
       "comment" : "Codex alias copy failure announcement."
+    },
+    "Could not copy the draft." : {
+
     },
     "Could not copy the remote path." : {
       "comment" : "Accessibility announcement when Copy Path cannot write the remote directory to the clipboard"
@@ -2595,6 +2651,9 @@
     "Dependency snapshots" : {
 
     },
+    "Description" : {
+
+    },
     "Destination" : {
       "comment" : "Label for the exact SSH destination in the file-read preview\nRemote helper detail label"
     },
@@ -2665,6 +2724,18 @@
     },
     "Disabling stops awesoMux from probing this provider" : {
       "comment" : "Accessibility hint for an enabled agent integration toggle."
+    },
+    "Discard Draft" : {
+
+    },
+    "Discard Drafts and Close" : {
+
+    },
+    "Discard this draft?" : {
+
+    },
+    "Discard unsent pull request drafts?" : {
+
     },
     "Disconnected from %arg in %arg. Background sessions are off. Enable them to reconnect." : {
       "comment" : "VoiceOver announcement when a managed SSH pane in a split is blocked because background terminal sessions are disabled",
@@ -2766,8 +2837,17 @@
     "Draft copied" : {
       "comment" : "Draft copy success announcement"
     },
+    "Draft copied to clipboard" : {
+
+    },
     "Draft could not be copied" : {
       "comment" : "Draft copy failure announcement"
+    },
+    "Draft for agent" : {
+
+    },
+    "Draft for Agent" : {
+
     },
     "Drag to move window · double-click to rename" : {
       "comment" : "Tooltip on the titlebar workspace name explaining its pointer affordances."
@@ -2816,6 +2896,12 @@
     },
     "Edit Custom Command" : {
       "comment" : "Title of the sheet that edits an existing custom command"
+    },
+    "Edit Description" : {
+
+    },
+    "Edit Markdown" : {
+
     },
     "Edit Remote File Context" : {
       "comment" : "Accessibility label for editing remote file context"
@@ -2969,6 +3055,9 @@
     },
     "Enter one emoji, or clear the field to remove the current emoji." : {
       "comment" : "Explains how to save or remove the workspace emoji using the keyboard."
+    },
+    "Enter text within the provider’s supported size." : {
+
     },
     "Entire PR" : {
 
@@ -3267,13 +3356,25 @@
     "GitHub" : {
       "comment" : "About window link to the project repository"
     },
+    "GitHub Applied It" : {
+
+    },
     "GitHub asked us to wait" : {
 
     },
     "GitHub CLI default" : {
 
     },
+    "GitHub could not complete the action." : {
+
+    },
+    "GitHub did not confirm this action. Check the conversation before trying again." : {
+
+    },
     "GitHub Enterprise" : {
+
+    },
+    "GitHub refused this action. Your draft is still available." : {
 
     },
     "Give it a name and a single-line shell command." : {
@@ -3387,6 +3488,9 @@
     },
     "Host: ⁨%arg⁩" : {
       "comment" : "Line of the OSC 8 confirmation dialog body showing the bidi-isolated host of a URL flagged for path-content issues."
+    },
+    "I Checked GitHub…" : {
+
     },
     "Idle" : {
       "comment" : "Agent state label",
@@ -3527,7 +3631,7 @@
     "It's your turn — %arg is waiting for your next message." : {
       "comment" : "Notification body for turn-done banners. Argument is the agent product name."
     },
-    "Jump to changed line" : {
+    "Jump to Changed Line" : {
 
     },
     "Jump to Workspace" : {
@@ -3546,6 +3650,9 @@
 
     },
     "Keep awesoMux quiet" : {
+
+    },
+    "Keep Editing" : {
 
     },
     "Keep my Ghostty background" : {
@@ -3588,6 +3695,9 @@
     },
     "Latest branch workflow: %arg — click to open, ⌘-click or ⌥-click to copy URL" : {
       "comment" : "Workflow status and path bar actions"
+    },
+    "Latest description on GitHub" : {
+
     },
     "Latest error" : {
       "comment" : "Advanced settings label."
@@ -3656,6 +3766,9 @@
     "Load Latest" : {
 
     },
+    "Load More Discussion" : {
+
+    },
     "Load more replies" : {
 
     },
@@ -3700,6 +3813,9 @@
     },
     "Loading remote Markdown." : {
       "comment" : "Progress status and VoiceOver announcement while fetching a remote Markdown snapshot"
+    },
+    "Loading review threads…" : {
+
     },
     "Loading untracked files" : {
 
@@ -4219,6 +4335,9 @@
     "Next Workspace" : {
 
     },
+    "No agent selected." : {
+
+    },
     "No Agent Transcript" : {
       "comment" : "Alert title shown when awesoMux cannot open a pane's agent transcript."
     },
@@ -4313,6 +4432,9 @@
       "comment" : "VoiceOver announcement when Cmd-Shift-T is invoked but the recently-closed cache is empty or fully expired."
     },
     "No review checkpoint yet. Showing the entire PR." : {
+
+    },
+    "No review threads on these lines" : {
 
     },
     "No scrollback to show." : {
@@ -4462,6 +4584,9 @@
     "Only add apps you trust. Anything running under your Mac account can use an app's key once it knows it. Remove apps you stop using." : {
       "comment" : "Outside app access same-user boundary disclosure."
     },
+    "Only allow another submission if GitHub did not apply the first action." : {
+
+    },
     "Only applies when macOS Increase Contrast is on: the active workspace border keeps its accent color instead of the neutral high-contrast gray. Off by default." : {
       "comment" : "Settings field hint for the tinted high-contrast workspace colors toggle"
     },
@@ -4485,6 +4610,9 @@
     },
     "Open at Login" : {
       "comment" : "Settings field and VoiceOver label for controlling whether awesoMux opens when the user logs in."
+    },
+    "Open Conversation on GitHub" : {
+
     },
     "Open executable files and .command scripts in awesoMux." : {
 
@@ -4521,6 +4649,9 @@
     },
     "Open on" : {
       "comment" : "Setup wizard label for the sidebar shown at launch"
+    },
+    "Open Possible Match" : {
+
     },
     "Open prefilled email?" : {
       "comment" : "OSC 8 confirmation dialog title segment when a mailto URL has prefill parameters."
@@ -4576,7 +4707,7 @@
     "Open Thread" : {
 
     },
-    "Open thread in browser" : {
+    "Open Thread in Browser" : {
 
     },
     "Open URL anyway" : {
@@ -4930,7 +5061,26 @@
     "Possibly stale remote session on %arg" : {
       "comment" : "VoiceOver label for a possibly stale remote path-bar button; the argument is the SSH host"
     },
+    "Post Comment" : {
+
+    },
+    "Post Reply" : {
+
+    },
+    "Posting as @%arg on %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Posting as @%1$arg on %2$arg"
+          }
+        }
+      }
+    },
     "PR #%arg" : {
+
+    },
+    "PR description Markdown" : {
 
     },
     "Preparing remote file transfer" : {
@@ -5001,6 +5151,9 @@
     },
     "Press Command-W or use Minimize to minimize. Use Close to end the terminal." : {
       "comment" : "Accessibility hint on the expanded Terminal Companion window."
+    },
+    "Preview" : {
+
     },
     "Preview of terminal background" : {
 
@@ -5116,6 +5269,9 @@
     "Pull request unavailable" : {
 
     },
+    "Pull request update in progress" : {
+
+    },
     "Pull requests require a local terminal pane." : {
 
     },
@@ -5142,6 +5298,18 @@
     },
     "Quit awesoMux?" : {
       "comment" : "Title of the quit confirmation dialog shown when sessions have running activity.\nTitle of the system quit warning dialog shown when sessions have running activity."
+    },
+    "Quit will be canceled unless you confirm." : {
+
+    },
+    "Quitting will discard unsent pull request drafts." : {
+
+    },
+    "Quote Reply" : {
+
+    },
+    "Quoted reply Markdown" : {
+
     },
     "Rate limit" : {
 
@@ -5209,11 +5377,17 @@
     "Recently Closed" : {
 
     },
+    "Recheck the posting account in Source Control settings." : {
+
+    },
     "Reconnect as Managed" : {
       "comment" : "Button that reconnects an ordinary SSH pane as managed"
     },
     "Reconnect to %arg" : {
       "comment" : "Button label to reconnect a disconnected remote pane, naming the CURRENT live target host"
+    },
+    "Reconnect to GitHub and try again." : {
+
     },
     "Reconnect to refresh this pull request." : {
 
@@ -5631,6 +5805,9 @@
     "Reopen the sidebar groups and sessions from the previous launch. Restoring happens at the next launch; turning this on checks the saved file right away." : {
       "comment" : "General settings hint."
     },
+    "Reopen Thread" : {
+
+    },
     "Reopened workspace %arg" : {
       "comment" : "VoiceOver announcement after Cmd-Shift-T reopens a closed workspace; argument is the workspace title.\nVoiceOver announcement after a recently-closed workspace is reopened from the picker; argument is the workspace title."
     },
@@ -5673,6 +5850,9 @@
     "Replacing Saved Workspace Data…" : {
 
     },
+    "Reply" : {
+
+    },
     "Reply added" : {
       "comment" : "VoiceOver announcement after replying to an annotation"
     },
@@ -5711,6 +5891,9 @@
     },
     "Resets theme, accent, fonts, text size, glow, CRT scanlines, terminal background, activity indicators, and all sidebar options to their shipped defaults. Doesn't touch settings on other panes." : {
       "comment" : "Settings field hint for the reset-to-defaults button"
+    },
+    "Resolve Thread" : {
+
     },
     "Resolved" : {
 
@@ -5822,6 +6005,9 @@
     "Retry discussion" : {
 
     },
+    "Retry Discussion" : {
+
+    },
     "Retry Save" : {
       "comment" : "Retry assistant access metadata save."
     },
@@ -5892,8 +6078,14 @@
     "Review the group's current local and remote panes, then close it again." : {
       "comment" : "Body of the notice shown when a group changes while its close confirmation is open."
     },
+    "Review the untrusted draft text before pasting it." : {
+
+    },
     "Review this older installation before updating the status plugin." : {
       "comment" : "An old plugin install record has no source fingerprint"
+    },
+    "Review Threads" : {
+
     },
     "Reviewed file" : {
       "comment" : "Composer label for the captured absolute document path"
@@ -5959,6 +6151,9 @@
     },
     "Save" : {
       "comment" : "Button to save a new annotation\nSaves or removes the workspace emoji badge."
+    },
+    "Save Changes" : {
+
     },
     "Save Layout as Preset" : {
       "comment" : "Alert title for naming a new layout preset."
@@ -6074,6 +6269,9 @@
     "Select Refresh all to begin; samples continue while this pane is visible." : {
 
     },
+    "Selected agent: %arg" : {
+
+    },
     "Selenized" : {
       "comment" : "Name of the Selenized terminal color theme"
     },
@@ -6094,6 +6292,9 @@
     },
     "Sending is available when a supported agent is waiting in this document's terminal" : {
       "comment" : "Unavailable reason when the document's terminal is not running a verified supported agent"
+    },
+    "Sending to GitHub…" : {
+
     },
     "sends your review comments to this document's terminal" : {
       "comment" : "Accessibility/tooltip phrase describing what the document send button does"
@@ -6782,6 +6983,9 @@
     "The config file on disk is invalid. Changes made here won't be saved until it's fixed." : {
       "comment" : "Settings warning when the config file cannot be loaded."
     },
+    "The connection changed. Verify the account before submitting." : {
+
+    },
     "The connection is paused until %arg." : {
 
     },
@@ -6802,6 +7006,9 @@
     },
     "The declared destination does not have a compatible awesoMux helper." : {
       "comment" : "Remote handoff unsupported error body"
+    },
+    "The description changed on GitHub." : {
+
     },
     "The destination changed or closed" : {
       "comment" : "Remote handoff destination error title"
@@ -6921,6 +7128,9 @@
     "The pane closed while awesoMux was preparing the changes." : {
       "comment" : "Branch diff failure when the originating pane went away mid-render"
     },
+    "The posting account lacks permission for this action." : {
+
+    },
     "The preset file could not be read as a layout preset." : {
       "comment" : "Failure reason for a malformed layout preset file."
     },
@@ -6957,6 +7167,9 @@
     "The provider could not open a pull request for this branch." : {
 
     },
+    "The provider could not verify this action. Refresh the pull request and try again." : {
+
+    },
     "The provider denied access. Check this connection’s GitHub CLI account." : {
 
     },
@@ -6970,6 +7183,12 @@
 
     },
     "The provider returned an invalid pull request reference." : {
+
+    },
+    "The provider target changed. Open the pull request again before submitting." : {
+
+    },
+    "The pull request changed. Refresh it before submitting." : {
 
     },
     "The remote file has grown past the %arg MB limit, so it stopped refreshing. Showing the last version that fit." : {
@@ -6996,6 +7215,9 @@
     "The required awesoMux configuration could not be rebuilt. Your running configuration was kept." : {
 
     },
+    "The selected agent changed. Reopen the draft to choose a destination." : {
+
+    },
     "The selection changed. Copy the draft and select the text again." : {
       "comment" : "Save recovery announcement for a stale text selection"
     },
@@ -7018,6 +7240,9 @@
       "comment" : "Welcome tour heading for the sidebar beat"
     },
     "The signed-in account lacks permission for this request." : {
+
+    },
+    "The Source Control connection changed." : {
 
     },
     "The Source Control connections could not be loaded." : {
@@ -7079,6 +7304,9 @@
         }
       }
     },
+    "This account does not have permission for that action." : {
+
+    },
     "This agent doesn't support review annotations" : {
       "comment" : "Disabled annotation handoff reason when the document's agent has no annotation protocol mapping"
     },
@@ -7107,6 +7335,9 @@
 
     },
     "This connection changed. Select it again in Settings." : {
+
+    },
+    "This connection does not support the requested action. Open it on GitHub." : {
 
     },
     "This connection is denied for this run, but revocation could not be saved. Retry before restarting awesoMux." : {
@@ -7236,6 +7467,9 @@
     "This session's log is no longer available, so it can't be resumed" : {
       "comment" : "Unavailable reason for resuming a session whose provider log has been deleted"
     },
+    "This submission expired. Review it again before submitting." : {
+
+    },
     "This tab's terminal was closed" : {
       "comment" : "Caption under a disabled Refresh button on a branch changes tab whose terminal no longer exists"
     },
@@ -7284,6 +7518,9 @@
     },
     "This workspace now targets %arg." : {
       "comment" : "Second description line on the remote-disconnected overlay when the workspace moved to a different remote host than the one that dropped"
+    },
+    "Thread reply Markdown" : {
+
     },
     "Tighter row spacing for users with many sessions in a single workspace." : {
       "comment" : "Settings field hint for the sidebar compact mode toggle"
@@ -7341,6 +7578,9 @@
       "comment" : "VoiceOver label for approving remote clipboard handoff"
     },
     "Try Again" : {
+
+    },
+    "Try again after %arg." : {
 
     },
     "Try another filter or refresh the pane." : {
@@ -7597,6 +7837,9 @@
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
 
     },
+    "Verifying connection" : {
+
+    },
     "Version" : {
       "comment" : "About window field label for the app version\nAdvanced settings label."
     },
@@ -7636,6 +7879,9 @@
       "comment" : "Settings field hint for the CRT scanlines toggle"
     },
     "vs %arg" : {
+
+    },
+    "Wait for the update to finish before closing." : {
 
     },
     "Waiting" : {
@@ -7707,6 +7953,9 @@
     },
     "What awesoMux uses when you create a workspace without picking a group." : {
       "comment" : "Workspace settings subtitle."
+    },
+    "What happened on GitHub?" : {
+
     },
     "What terminal programs may read or write, and whether selecting text copies it. These controls are independent." : {
       "comment" : "Terminal settings subtitle."
