@@ -232,13 +232,16 @@ struct PullRequestMergeConfirmationView: View {
             }
         } else {
             Text("Merge \(repository) #\(number) at \(head) into \(base) on \(host) as \(login) (\(profile)).")
-            Picker(String(localized: "Merge method"), selection: $selectedMethod) {
-                Text("Choose a method").tag(nil as PullRequestMergeMethod?)
-                ForEach(confirmation.options) { option in
-                    Text(option.method.title).tag(Optional(option.method))
+            ViewThatFits(in: .horizontal) {
+                methodPicker(confirmation)
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Merge method")
+                        .accessibilityHidden(true)
+                    methodPicker(confirmation)
+                        .labelsHidden()
                 }
             }
-            .disabled(!matchesRevision || busy)
             if let option = selectedOption, option.acceptsCommitMessage {
                 Toggle(
                     String(localized: "Customize commit message"),
@@ -281,6 +284,16 @@ struct PullRequestMergeConfirmationView: View {
         }
     }
 
+    private func methodPicker(_ confirmation: PullRequestMergeConfirmation) -> some View {
+        Picker(String(localized: "Merge method"), selection: $selectedMethod) {
+            Text("Choose a method").tag(nil as PullRequestMergeMethod?)
+            ForEach(confirmation.options) { option in
+                Text(option.method.title).tag(Optional(option.method))
+            }
+        }
+        .disabled(!matchesRevision || busy)
+    }
+
     @ViewBuilder private var actions: some View {
         if pending && hasCurrentConnection && !unavailableConnection {
             Button(String(localized: "Check status")) { checkStatus() }.awButtonStyle(.ghost)
@@ -288,12 +301,12 @@ struct PullRequestMergeConfirmationView: View {
         } else if hasCurrentConnection && currentTarget?.state == .open && (!matchesRevision || !inspectedRevision)
             && !unavailableConnection
         {
-            Button(String(localized: "Review Published Changes"), action: onReviewChanges).awButtonStyle(.ghost)
+            Button(String(localized: "Review Published Changes"), action: onReviewChanges).awButtonStyle(.ghost, wraps: true)
         } else if let confirmation, outcome == nil, hasCurrentConnection, closedStatus == nil {
             Button(confirmation.kind == .queue ? String(localized: "Join queue") : confirmButtonTitle) {
                 submit(confirmation)
             }
-            .awButtonStyle(.primary)
+            .awButtonStyle(.primary, wraps: true)
             .disabled(
                 busy || !matchesRevision || !writable || !isValidMessage
                     || (confirmation.kind == .merge && selectedOption == nil))
@@ -302,7 +315,7 @@ struct PullRequestMergeConfirmationView: View {
                 presentations.clearRetryableOutcome(for: target.identity)
                 performPreparation()
             }
-            .awButtonStyle(.ghost)
+            .awButtonStyle(.ghost, wraps: true)
             .disabled(busy || !matchesRevision)
         }
         Button(String(localized: "Open on GitHub")) { openURL(target.identity.webURL) }

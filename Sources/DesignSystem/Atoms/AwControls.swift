@@ -11,23 +11,24 @@ public struct AwButtonStyle: ButtonStyle {
         case ghost
         /// Bare accent text.
         case link
-        /// Bare accent text that wraps to fit the available width.
-        case wrappingLink
     }
 
     let kind: Kind
+    let wraps: Bool
 
-    public init(_ kind: Kind) {
+    public init(_ kind: Kind, wraps: Bool = false) {
         self.kind = kind
+        self.wraps = wraps
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        AwButtonBody(kind: kind, configuration: configuration)
+        AwButtonBody(kind: kind, wraps: wraps, configuration: configuration)
     }
 }
 
 private struct AwButtonBody: View {
     let kind: AwButtonStyle.Kind
+    let wraps: Bool
     let configuration: ButtonStyleConfiguration
 
     @Environment(\.isEnabled) private var isEnabled
@@ -42,8 +43,8 @@ private struct AwButtonBody: View {
     var body: some View {
         styledLabel
             .awFont(AwFont.Mono.meta)
-            .lineLimit(kind == .wrappingLink ? nil : 1)
-            .fixedSize(horizontal: kind != .wrappingLink, vertical: true)
+            .lineLimit(wraps ? nil : 1)
+            .fixedSize(horizontal: !wraps, vertical: true)
             .frame(minHeight: 28)
             .contentShape(shape)
             // Ghost stays legible disabled: Back on the first step keeps its place.
@@ -82,9 +83,10 @@ private struct AwButtonBody: View {
                 .frame(minHeight: 28)
                 .background(isActive ? Color.aw.surface.hover : Color.clear, in: shape)
                 .overlay { shape.stroke(Color.aw.border2, lineWidth: 0.5) }
-        case .link, .wrappingLink:
+        case .link:
             configuration.label
                 .fontWeight(.medium)
+                .multilineTextAlignment(.leading)
                 .foregroundStyle(Color.aw.accentOnChrome(accent))
                 .underline(isActive)
                 .padding(.horizontal, 4)
@@ -174,7 +176,7 @@ private struct AwSwitchTrack: View {
 }
 
 public extension View {
-    func awButtonStyle(_ kind: AwButtonStyle.Kind) -> some View {
-        buttonStyle(AwButtonStyle(kind)).focusEffectDisabled()
+    func awButtonStyle(_ kind: AwButtonStyle.Kind, wraps: Bool = false) -> some View {
+        buttonStyle(AwButtonStyle(kind, wraps: wraps)).focusEffectDisabled()
     }
 }

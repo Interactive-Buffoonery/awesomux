@@ -17,13 +17,16 @@ struct PullRequestConversationComposer: View {
     var body: some View {
         if let draft = context.drafts[key] {
             VStack(alignment: .leading, spacing: 9) {
-                HStack {
-                    Text(title).awFont(AwFont.UI.label).accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 4)
-                    Button(preview ? String(localized: "Edit Markdown") : String(localized: "Preview")) {
-                        preview.toggle()
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        headingTitle
+                        Spacer(minLength: 4)
+                        previewButton
                     }
-                    .awButtonStyle(.link)
+                    VStack(alignment: .leading, spacing: 4) {
+                        headingTitle
+                        previewButton
+                    }
                 }
                 if preview {
                     PullRequestMarkdown(source: draft.text, trustedHost: context.pullRequest.host)
@@ -73,6 +76,20 @@ struct PullRequestConversationComposer: View {
         }
     }
 
+    private var headingTitle: some View {
+        Text(title)
+            .awFont(AwFont.UI.label)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var previewButton: some View {
+        Button(preview ? String(localized: "Edit Markdown") : String(localized: "Preview")) {
+            preview.toggle()
+        }
+        .awButtonStyle(.link, wraps: true)
+    }
+
     private func conflict(_ latest: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Label(String(localized: "The description changed on GitHub."), systemImage: "exclamationmark.circle")
@@ -90,7 +107,7 @@ struct PullRequestConversationComposer: View {
                 }
             }
             Button(String(localized: "Continue with My Draft")) { context.drafts.acceptLatest(latest, for: key) }
-                .awButtonStyle(.link)
+                .awButtonStyle(.link, wraps: true)
         }
     }
 
@@ -104,7 +121,7 @@ struct PullRequestConversationComposer: View {
                 Button(String(localized: "Confirm Posting Identity")) {
                     context.drafts.confirmCredential(generation, for: key)
                 }
-                .awButtonStyle(.link)
+                .awButtonStyle(.link, wraps: true)
                 .disabled(!context.drafts.canSend(draft.phase))
             }
         }
@@ -119,11 +136,11 @@ struct PullRequestConversationComposer: View {
                 confirmDiscard = true
             }
         }
-        .awButtonStyle(.link)
+        .awButtonStyle(.link, wraps: true)
         .disabled(isSending(draft))
 
         Button(submitLabel) { context.submit(key, action: action) }
-            .awButtonStyle(.primary)
+            .awButtonStyle(.primary, wraps: true)
             .disabled(!canSubmit(draft))
     }
 
@@ -173,12 +190,12 @@ struct PullRequestConversationFeedback: View {
                 Button(possibleMatch == nil ? String(localized: "Open Conversation on GitHub") : String(localized: "Open Possible Match")) {
                     openURL(possibleMatch ?? context.pullRequest.webURL)
                 }
-                .awButtonStyle(.link)
+                .awButtonStyle(.link, wraps: true)
                 if let message = context.drafts.acknowledgementErrors[key] {
                     Text(message).awFont(AwFont.UI.meta).foregroundStyle(Color.aw.status.needs)
                 }
                 Button(String(localized: "I Checked GitHub…")) { acknowledge = true }
-                    .awButtonStyle(.link)
+                    .awButtonStyle(.link, wraps: true)
                     .disabled(context.credentialGeneration == nil)
             }
             .confirmationDialog(String(localized: "What happened on GitHub?"), isPresented: $acknowledge) {

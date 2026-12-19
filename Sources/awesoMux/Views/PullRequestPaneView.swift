@@ -21,6 +21,10 @@ enum PullRequestPaneReviewedRevisions {
 }
 
 struct PullRequestPaneView: View {
+    private enum ReaderDetailProgress {
+        case waiting, loading, ready
+    }
+
     let document: DocumentPane
     let isVisible: Bool
     let refreshRequest: UUID?
@@ -49,6 +53,9 @@ struct PullRequestPaneView: View {
     @State private var changesActivation: PublishedChangesView.Activation?
     @State private var scope: PullRequestViewState.View = .pullRequest
     @State private var anchor: String?
+    @State private var pendingReaderRestore: String?
+    @State private var tracksReaderSection = false
+    @State private var firstVisibleReaderSection: String?
     @State private var checksExpanded = false
     @State private var discussionExpanded = false
     @State private var restoredNavigation = false
@@ -294,6 +301,7 @@ struct PullRequestPaneView: View {
         .onAppear(perform: updateConnection)
         .onChange(of: profile) { updateConnection() }
         .onChange(of: isVisible) {
+            if !isVisible { pendingReaderRestore = nil }
             updateConnection()
             initializeReviewedRevision()
         }
@@ -432,43 +440,110 @@ struct PullRequestPaneView: View {
     }
 
     private func reader(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let problem = feed.problem {
-                    statusBanner(problem, lastUpdated: feed.lastUpdated)
-                }
-                if let acceptedPublishedRevision,
-                    acceptedPublishedRevision.head != summary.headOID.lowercased()
-                        || acceptedPublishedRevision.base != summary.baseOID.lowercased()
-                {
-                    HStack {
-                        Label("New push", systemImage: "arrow.up.circle")
-                        Spacer()
-                        Button("View Changes") { show(.changes) }.awButtonStyle(.link)
-                    }
-                    .awFont(AwFont.UI.label)
-                    .padding(.vertical, 6)
-                }
-                description(summary)
-                    .id("description")
-                rule
-                checksSection(feed, summary)
-                    .id("checks")
-                rule
-                discussionSection(feed)
-                    .id("conversation")
+        ScrollViewReader { proxy in
+            ScrollView {
+                readerSections(feed, summary)
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, AwSpacing.panelPadding)
-            .padding(.bottom, 14)
+            .onAppear {
+                if let section = savedReaderSection {
+                    if readerDetailProgress(section, feed: feed) != .ready {
+                        pendingReaderRestore = section
+                    }
+                    proxy.scrollTo(section, anchor: .top)
+                } else {
+                    tracksReaderSection = true
+                }
+            }
+            .onDisappear {
+                pendingReaderRestore = nil
+                tracksReaderSection = false
+                firstVisibleReaderSection = nil
+            }
+            .onChange(of: pendingReaderRestore.map { readerDetailProgress($0, feed: feed) }) { previous, progress in
+                guard let section = pendingReaderRestore, isVisible, scope == .pullRequest,
+                    section == "checks" ? checksExpanded : discussionExpanded,
+                    progress == .ready || previous == .loading
+                else { return }
+                pendingReaderRestore = nil
+                proxy.scrollTo(section, anchor: .top)
+            }
+            .onChange(of: checksExpanded) { _, expanded in
+                if !expanded, savedReaderSection == "checks" { resumeReaderSectionTracking() }
+            }
+            .onChange(of: discussionExpanded) { _, expanded in
+                if !expanded, savedReaderSection == "conversation" { resumeReaderSectionTracking() }
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting || phase == .decelerating { resumeReaderSectionTracking() }
+            }
+            // A clamped restore can show the previous section until the details arrive.
+            .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.001) { sections in
+                firstVisibleReaderSection = ["description", "checks", "conversation"].first(where: sections.contains)
+                if tracksReaderSection, let firstVisibleReaderSection { anchor = firstVisibleReaderSection }
+            }
+            .onChange(of: anchor) { publishNavigation() }
+            .onScrollGeometryChange(for: Int.self) { geometry in
+                Int(geometry.contentOffset.y / 24)
+            } action: { _, _ in
+                feed.noteActivity()
+            }
         }
-        .scrollPosition(id: $anchor, anchor: .top)
-        .onChange(of: anchor) { publishNavigation() }
-        .onScrollGeometryChange(for: Int.self) { geometry in
-            Int(geometry.contentOffset.y / 24)
-        } action: { _, _ in
-            feed.noteActivity()
+    }
+
+    private var savedReaderSection: String? {
+        if anchor == "checks" { return "checks" }
+        if anchor == "conversation" || anchor?.hasPrefix("discussion-") == true { return "conversation" }
+        return nil
+    }
+
+    private func readerDetailProgress(_ section: String, feed: PullRequestFeed) -> ReaderDetailProgress {
+        switch section {
+        case "checks" where checksExpanded && feed.checks.isEmpty && feed.hasMoreChecks && feed.checksProblem == nil:
+            return feed.isLoadingChecks ? .loading : .waiting
+        case "conversation"
+        where discussionExpanded && feed.discussion == PullRequestDiscussion() && feed.hasMoreDiscussion && feed.discussionProblem == nil:
+            return feed.isLoadingDiscussion ? .loading : .waiting
+        default:
+            return .ready
         }
+    }
+
+    private func resumeReaderSectionTracking() {
+        guard !tracksReaderSection else { return }
+        pendingReaderRestore = nil
+        tracksReaderSection = true
+        if let firstVisibleReaderSection { anchor = firstVisibleReaderSection }
+    }
+
+    private func readerSections(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let problem = feed.problem {
+                statusBanner(problem, lastUpdated: feed.lastUpdated)
+            }
+            if let acceptedPublishedRevision,
+                acceptedPublishedRevision.head != summary.headOID.lowercased()
+                    || acceptedPublishedRevision.base != summary.baseOID.lowercased()
+            {
+                HStack {
+                    Label("New push", systemImage: "arrow.up.circle")
+                    Spacer()
+                    Button("View Changes") { show(.changes) }.awButtonStyle(.link)
+                }
+                .awFont(AwFont.UI.label)
+                .padding(.vertical, 6)
+            }
+            description(summary)
+                .id("description")
+            rule
+            checksSection(feed, summary)
+                .id("checks")
+            rule
+            discussionSection(feed)
+                .id("conversation")
+        }
+        .scrollTargetLayout()
+        .padding(.horizontal, AwSpacing.panelPadding)
+        .padding(.bottom, 14)
     }
 
     private func descriptionIdentity(_ summary: PullRequestSummary) -> some View {
@@ -570,7 +645,7 @@ struct PullRequestPaneView: View {
                 let body = summary.body ?? ""
                 conversation.open(key, original: body, text: body)
             }
-            .awButtonStyle(.link)
+            .awButtonStyle(.link, wraps: true)
         }
     }
 
@@ -656,7 +731,7 @@ struct PullRequestPaneView: View {
                 }
             }
             .multilineTextAlignment(.leading)
-            .awButtonStyle(.wrappingLink)
+            .awButtonStyle(.link, wraps: true)
             .disabled(activeReview != nil)
         } else if identity != nil {
             Text(mergeStatus)
@@ -993,11 +1068,11 @@ private extension PullRequestPaneView {
                 if feed.isLoadingDiscussion {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading discussion")
                 } else if feed.discussionProblem != nil {
-                    Button("Retry discussion") { feed.reloadDiscussion() }.awButtonStyle(.link)
+                    Button("Retry discussion") { feed.reloadDiscussion() }.awButtonStyle(.link, wraps: true)
                 } else if feed.hasMoreDiscussion {
                     let loaded = !comments.isEmpty || !feed.discussion.threads.isEmpty
                     Button(loaded ? "Load more discussion" : "Load discussion") { feed.loadMoreDiscussion() }
-                        .awButtonStyle(.link)
+                        .awButtonStyle(.link, wraps: true)
                 } else if comments.isEmpty, feed.discussion.threads.isEmpty {
                     Text("No comments").awFont(AwFont.UI.body).foregroundStyle(Color.aw.railText)
                 }
@@ -1059,7 +1134,7 @@ private extension PullRequestPaneView {
                             .map { "> " + $0 }.joined(separator: "\n") + "\n\n"
                         conversation.open(key, text: quote)
                     }
-                    .awButtonStyle(.link)
+                    .awButtonStyle(.link, wraps: true)
                 }
             }
         }
@@ -1085,7 +1160,7 @@ private extension PullRequestPaneView {
             ) { .comment(body: $0.text) }
         } else if conversation.credentialGeneration != nil {
             Button(String(localized: "Add Comment")) { conversation.open(key) }
-                .awButtonStyle(.link)
+                .awButtonStyle(.link, wraps: true)
         }
     }
 
