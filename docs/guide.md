@@ -229,7 +229,7 @@ If you use separate GitHub CLI configurations, set the executable, configuration
 
 Use **Match a remote** to check which connection a Git URL selects. If two profiles share a host, add a repository mapping to the intended profile. You can also map an SSH nickname to the repository's actual host and owner. An ambiguous match stops the lookup.
 
-**Manual only** is the default. Right-click the branch and choose **Refresh Pull Request and Workflow** to check the pull request and the latest workflow run for that branch. **Automatic** permits lookups when you work in a visible repository. Views share requests and respect the host's rate limits. You can still review local changes offline.
+**Manual only** is the default. Right-click the branch and choose **Refresh Pull Request and Workflow** to check the pull request and the latest workflow run for that branch. **Automatic** permits lookups when you work in a visible repository. Views share requests. Each app launch starts a fresh rolling limit of 90 automatic HTTP attempts per hour for each host and account. Provider pauses survive a restart. You can still review local changes offline.
 
 ### Open a pull request
 

@@ -125,9 +125,9 @@ struct PathBarPRChip: View {
 
     private var stateDescription: String {
         switch pullRequest.state {
-        case .open: "open"
-        case .draft: "draft"
-        case .inReview: "in review"
+        case .open: String(localized: "open", comment: "Open pull request status")
+        case .draft: String(localized: "draft", comment: "Draft pull request status")
+        case .inReview: String(localized: "in review", comment: "Pull request awaiting review")
         }
     }
 
@@ -164,8 +164,10 @@ struct PathBarPRChip: View {
             .contentShape(RoundedRectangle(cornerRadius: AwRadius.pill))
         }
         .buttonStyle(.plain)
-        .help("Pull request #\(pullRequest.number) (\(stateDescription)) — click to open"
-                + ", ⌘-click or ⌥-click to copy URL"
+        .help(
+            String(
+                localized: "Pull request #\(pullRequest.number) (\(stateDescription)) — click to open, ⌘-click or ⌥-click to copy URL",
+                comment: "Path bar pull request actions")
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Pull request \(pullRequest.number), \(stateDescription)")
@@ -219,25 +221,28 @@ struct PathBarCIChip: View {
 
     private var stateDescription: String {
         switch ciStatus.state {
-        case .failing: "failing"
-        case .running: "running"
+        case .failing: String(localized: "failing", comment: "Failing branch workflow status")
+        case .running: String(localized: "running", comment: "Running branch workflow status")
         }
     }
 
-    private var workflowSuffix: String {
-        ciStatus.workflowName.map { " (\($0))" } ?? ""
-    }
-
-    // Kept out of `body`: inline, these concatenations push the result-builder
-    // expression past Swift 6.4.4's type-checker limit.
     private var helpText: String {
-        "Latest branch workflow\(workflowSuffix): \(stateDescription) — click to open"
-            + ", ⌘-click or ⌥-click to copy URL"
+        if let name = ciStatus.workflowName {
+            return String(
+                localized: "Latest branch workflow (\(name)): \(stateDescription) — click to open, ⌘-click or ⌥-click to copy URL",
+                comment: "Workflow name, status and path bar actions")
+        }
+        return String(
+            localized: "Latest branch workflow: \(stateDescription) — click to open, ⌘-click or ⌥-click to copy URL",
+            comment: "Workflow status and path bar actions")
     }
 
     private var accessibilityText: String {
-        "Latest branch workflow, \(stateDescription)"
-            + (ciStatus.workflowName.map { ", \($0)" } ?? "")
+        if let name = ciStatus.workflowName {
+            return String(
+                localized: "CI, latest branch workflow, \(stateDescription), \(name)", comment: "VoiceOver workflow status and name")
+        }
+        return String(localized: "CI, latest branch workflow, \(stateDescription)", comment: "VoiceOver workflow status")
     }
 
     var body: some View {
