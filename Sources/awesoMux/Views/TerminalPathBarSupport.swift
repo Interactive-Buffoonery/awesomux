@@ -138,6 +138,17 @@ struct PathBarForgeBadgeKey: Equatable {
     let root: String
     let branch: String
     let generation: UUID
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.generation == rhs.generation && lhs.root.utf8.elementsEqual(rhs.root.utf8)
+            && sameRef(lhs.branch, rhs.branch)
+    }
+
+    // Git can store distinct refs whose names compare equal as Swift strings.
+    static func sameRef(_ lhs: String?, _ rhs: String?) -> Bool {
+        guard let lhs, let rhs else { return lhs == nil && rhs == nil }
+        return lhs.utf8.elementsEqual(rhs.utf8)
+    }
 }
 
 struct PathBarForgeBadgeTaskKey: Equatable {

@@ -101,7 +101,7 @@ struct SourceControlSettingsPane: View {
         .task(id: selected) {
             await updateQuota()
         }
-        .onReceive(NotificationCenter.default.publisher(for: ForgeBudget.quotaDidChange)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: ForgeBudget.quotaDidChange).receive(on: DispatchQueue.main)) { _ in
             Task { @MainActor in await updateQuota() }
         }
         .task(id: pendingTest) {
@@ -190,7 +190,9 @@ struct SourceControlSettingsPane: View {
         )
         SettingsField(
             label: String(localized: "Refresh"),
-            hint: String(localized: "Manual only refreshes when you open or refresh a pull request.")
+            hint: String(
+                localized: "For manual updates, right-click the branch and choose Refresh Pull Request and Workflow.",
+                comment: "How to refresh repository badges manually")
         ) {
             SettingsSegmented(
                 options: [
