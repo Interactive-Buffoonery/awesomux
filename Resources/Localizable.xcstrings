@@ -1430,9 +1430,6 @@
     "Back to document" : {
       "comment" : "Accessible label for returning from the Markdown file browser to its document"
     },
-    "Back to PR" : {
-
-    },
     "Background sessions" : {
       "comment" : "Terminal settings title."
     },
@@ -3087,6 +3084,9 @@
     "Enter a command." : {
       "comment" : "Validation message when the custom command text is empty"
     },
+    "Enter a commit title." : {
+
+    },
     "Enter a connection name." : {
 
     },
@@ -3116,9 +3116,6 @@
     },
     "Enter a remote Markdown path to enable Open" : {
       "comment" : "Accessibility hint for the disabled Open button when the remote Markdown path field is empty"
-    },
-    "Enter a single-line commit title and a message within GitHub’s size limits." : {
-
     },
     "Enter a unique remote and its owner/repository." : {
 
@@ -5916,10 +5913,16 @@
     "Remove helper choice for %arg" : {
       "comment" : "Revoke a saved SSH helper choice; argument is the SSH destination"
     },
+    "Remove line breaks and null characters from the commit title." : {
+
+    },
     "Remove Line Draft" : {
 
     },
     "Remove Mapping" : {
+
+    },
+    "Remove null characters from the commit message." : {
 
     },
     "Remove the Antigravity status plugin" : {
@@ -6655,6 +6658,12 @@
       "comment" : "Fallback title for a recently closed shell workspace whose final terminal title was exit or logout."
     },
     "Shortcut groups" : {
+
+    },
+    "Shorten the commit message to 50,000 bytes or less." : {
+
+    },
+    "Shorten the commit title to 512 bytes or less." : {
 
     },
     "Show agent preview" : {

@@ -9,6 +9,7 @@ final class PullRequestMergePresentations {
     struct CommitMessage {
         var title: String
         var body: String
+        var enabled = true
     }
 
     private var commitDrafts: [PullRequestReviewDraftStore.Key: [PullRequestMergeMethod: CommitMessage]] = [:]
@@ -127,15 +128,24 @@ struct PullRequestMergeConfirmationView: View {
     }
 
     private var customMessage: PullRequestMergePresentations.CommitMessage? {
-        guard let selectedMethod else { return nil }
-        return presentations.commitDraft(for: target, method: selectedMethod)
+        guard let selectedMethod, let draft = presentations.commitDraft(for: target, method: selectedMethod), draft.enabled else {
+            return nil
+        }
+        return draft
     }
 
-    private var isValidMessage: Bool {
-        guard selectedOption?.acceptsCommitMessage == true, let message = customMessage else { return true }
-        return !message.title.trimmingCharacters(in: .whitespaces).isEmpty && message.title.utf8.count <= 512
-            && !message.title.contains(where: \.isNewline)
-            && !message.title.utf8.contains(0) && message.body.utf8.count <= 50_000 && !message.body.utf8.contains(0)
+    private var messageError: String? {
+        guard selectedOption?.acceptsCommitMessage == true, let message = customMessage else { return nil }
+        if message.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return String(localized: "Enter a commit title.")
+        }
+        if message.title.contains(where: \.isNewline) || message.title.utf8.contains(0) {
+            return String(localized: "Remove line breaks and null characters from the commit title.")
+        }
+        if message.title.utf8.count > 512 { return String(localized: "Shorten the commit title to 512 bytes or less.") }
+        if message.body.utf8.contains(0) { return String(localized: "Remove null characters from the commit message.") }
+        if message.body.utf8.count > 50_000 { return String(localized: "Shorten the commit message to 50,000 bytes or less.") }
+        return nil
     }
 
     private var closedStatus: String? {
@@ -156,7 +166,7 @@ struct PullRequestMergeConfirmationView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Button(action: dismiss) {
-                    Label(String(localized: "Back to PR"), systemImage: "chevron.left")
+                    Label(String(localized: "Back"), systemImage: "chevron.left")
                 }
                 .awButtonStyle(.link)
                 .focused($backFocused)
@@ -248,10 +258,13 @@ struct PullRequestMergeConfirmationView: View {
                     isOn: Binding(
                         get: { customMessage != nil },
                         set: { enabled in
-                            let draft = PullRequestMergePresentations.CommitMessage(
+                            let defaults = PullRequestMergePresentations.CommitMessage(
                                 title: option.commitTitle ?? "", body: option.commitMessage ?? ""
                             )
-                            presentations.setCommitDraft(enabled ? draft : nil, for: target, method: option.method)
+                            var draft = presentations.commitDraft(for: target, method: option.method) ?? defaults
+                            draft.enabled = enabled
+                            let edited = draft.title != defaults.title || draft.body != defaults.body
+                            presentations.setCommitDraft(enabled || edited ? draft : nil, for: target, method: option.method)
                         }
                     )
                 )
@@ -264,8 +277,8 @@ struct PullRequestMergeConfirmationView: View {
                         .frame(minHeight: 70)
                         .accessibilityLabel("Commit message")
                         .disabled(busy)
-                    if !isValidMessage {
-                        Text("Enter a single-line commit title and a message within GitHub’s size limits.")
+                    if let messageError {
+                        Text(messageError)
                             .awFont(AwFont.UI.meta)
                             .foregroundStyle(Color.aw.status.needs)
                     }
@@ -308,7 +321,7 @@ struct PullRequestMergeConfirmationView: View {
             }
             .awButtonStyle(.primary, wraps: true)
             .disabled(
-                busy || !matchesRevision || !writable || !isValidMessage
+                busy || !matchesRevision || !writable || messageError != nil
                     || (confirmation.kind == .merge && selectedOption == nil))
         } else if closedStatus == nil && canRequestNewConfirmation {
             Button(String(localized: "Review merge status again")) {
@@ -376,7 +389,7 @@ struct PullRequestMergeConfirmationView: View {
         guard let currentTarget, hasCurrentConnection else { return }
         run {
             let result = try await PullRequestMergeWriter.shared.reconcile(currentTarget)
-            // Back to PR dismisses this view. Only closing the last PR tab
+            // Back dismisses this view. Only closing the last PR tab
             // discards the shared status that the read was checking.
             guard presentations.hasPending(for: target.identity) else { return }
             presentations.record(result, for: target.identity)
@@ -385,7 +398,7 @@ struct PullRequestMergeConfirmationView: View {
     }
 
     private func submit(_ confirmation: PullRequestMergeConfirmation) {
-        guard matchesRevision, inspectedRevision, writable, isValidMessage, !busy else { return }
+        guard matchesRevision, inspectedRevision, writable, messageError == nil, !busy else { return }
         let action: PullRequestMergeAction
         switch confirmation.kind {
         case .queue:

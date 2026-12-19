@@ -13,6 +13,7 @@ struct PullRequestConversationComposer: View {
 
     @State private var preview = false
     @State private var confirmDiscard = false
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         if let draft = context.drafts[key] {
@@ -31,6 +32,9 @@ struct PullRequestConversationComposer: View {
                 if preview {
                     PullRequestMarkdown(source: draft.text, trustedHost: context.pullRequest.host)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                } else if !isEnabled {
+                    // Keep the editor's space without exposing its AppKit text view behind Changes.
+                    Color.clear.frame(minHeight: 110).padding(6)
                 } else {
                     TextEditor(
                         text: Binding(

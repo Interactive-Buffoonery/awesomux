@@ -263,6 +263,8 @@ Choose **Comment**, **Approve** or **Request changes** as your permissions allow
 
 Choose **Merge…** in the PR tab to see GitHub's current checks and merge options. Check the account, target branch and commit. Select an available method and confirm, or choose **Join queue** if the repository requires it. A queued PR still has to finish on GitHub.
 
+Turn off **Customize commit message** to use GitHub’s default. Turn it back on to recover your edits for the same method and revision while the PR stays open in awesoMux and the connection stays unchanged.
+
 If the branch changes, review the new revision before confirming again. If GitHub doesn't confirm the outcome, select the merge status in the footer and choose **Check status**. While the result is unknown and the commit is unchanged, awesoMux blocks another request for this PR for the rest of the session. Check the PR on GitHub before trying again.
 
 ### Read or resume a conversation

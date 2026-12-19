@@ -21,10 +21,6 @@ enum PullRequestPaneReviewedRevisions {
 }
 
 struct PullRequestPaneView: View {
-    private enum ReaderDetailProgress {
-        case waiting, loading, ready
-    }
-
     let document: DocumentPane
     let isVisible: Bool
     let refreshRequest: UUID?
@@ -52,8 +48,12 @@ struct PullRequestPaneView: View {
     @State private var reviewJump: PublishedChangesView.ReviewJump?
     @State private var changesActivation: PublishedChangesView.Activation?
     @State private var scope: PullRequestViewState.View = .pullRequest
+    @FocusState private var changesFocused: Bool
     @State private var anchor: String?
     @State private var pendingReaderRestore: String?
+    @State private var descriptionRendered = false
+    @State private var checksAtTop = false
+    @State private var discussionAtTop = false
     @State private var tracksReaderSection = false
     @State private var firstVisibleReaderSection: String?
     @State private var checksExpanded = false
@@ -390,6 +390,7 @@ struct PullRequestPaneView: View {
 
         Button("Changes") { show(.changes) }
             .awButtonStyle(scope == .changes ? .primary : .link)
+            .focused($changesFocused)
             .accessibilityAddTraits(scope == .changes ? .isSelected : [])
     }
 
@@ -397,9 +398,12 @@ struct PullRequestPaneView: View {
     private var content: some View {
         if let feed = currentFeed, let identity, let summary = feed.summary, !requiresSettings(feed.problem) {
             ZStack {
-                if scope == .pullRequest {
-                    reader(feed, summary)
-                }
+                // Keep the rendered description, scroll offset and open composers across tab switches.
+                reader(feed, summary)
+                    .opacity(scope == .pullRequest ? 1 : 0)
+                    .disabled(scope != .pullRequest)
+                    .allowsHitTesting(scope == .pullRequest)
+                    .accessibilityHidden(scope != .pullRequest)
                 PublishedChangesView(
                     identity: identity, feed: feed, localWorkspace: localWorkspace,
                     isVisible: isVisible && scope == .changes, reviewJump: reviewJump,
@@ -446,46 +450,54 @@ struct PullRequestPaneView: View {
             }
             .onAppear {
                 if let section = savedReaderSection {
-                    if readerDetailProgress(section, feed: feed) != .ready {
-                        pendingReaderRestore = section
-                    }
+                    pendingReaderRestore = section
                     proxy.scrollTo(section, anchor: .top)
                 } else {
                     tracksReaderSection = true
                 }
             }
             .onDisappear {
+                descriptionRendered = false
                 pendingReaderRestore = nil
                 tracksReaderSection = false
                 firstVisibleReaderSection = nil
             }
-            .onChange(of: pendingReaderRestore.map { readerDetailProgress($0, feed: feed) }) { previous, progress in
-                guard let section = pendingReaderRestore, isVisible, scope == .pullRequest,
-                    section == "checks" ? checksExpanded : discussionExpanded,
-                    progress == .ready || previous == .loading
-                else { return }
+            .onChange(of: pendingReaderRestore.map { readerDetailReady($0, feed: feed) }) { _, ready in
+                guard let section = pendingReaderRestore, ready == true else { return }
                 pendingReaderRestore = nil
                 proxy.scrollTo(section, anchor: .top)
             }
             .onChange(of: checksExpanded) { _, expanded in
-                if !expanded, savedReaderSection == "checks" { resumeReaderSectionTracking() }
+                if !expanded, (pendingReaderRestore ?? savedReaderSection) == "checks" { resumeReaderSectionTracking() }
             }
             .onChange(of: discussionExpanded) { _, expanded in
-                if !expanded, savedReaderSection == "conversation" { resumeReaderSectionTracking() }
+                if !expanded, (pendingReaderRestore ?? savedReaderSection) == "conversation" { resumeReaderSectionTracking() }
             }
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting || phase == .decelerating { resumeReaderSectionTracking() }
+                if phase == .tracking || phase == .interacting || phase == .decelerating { resumeReaderSectionTracking() }
+            }
+            .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .home, .end, .space]) { _ in
+                resumeReaderSectionTracking()
+                return .ignored
             }
             // A clamped restore can show the previous section until the details arrive.
             .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.001) { sections in
                 firstVisibleReaderSection = ["description", "checks", "conversation"].first(where: sections.contains)
-                if tracksReaderSection, let firstVisibleReaderSection { anchor = firstVisibleReaderSection }
+                if scope == .pullRequest, tracksReaderSection, let firstVisibleReaderSection { anchor = firstVisibleReaderSection }
             }
             .onChange(of: anchor) { publishNavigation() }
-            .onScrollGeometryChange(for: Int.self) { geometry in
-                Int(geometry.contentOffset.y / 24)
-            } action: { _, _ in
-                feed.noteActivity()
+            .onScrollGeometryChange(for: ScrollGeometry.self) {
+                $0
+            } action: { old, new in
+                guard scope == .pullRequest, old.contentOffset.y != new.contentOffset.y else { return }
+                // Scrollbar and AppKit key events can move a settled viewport without a gesture phase.
+                if pendingReaderRestore != nil, old.contentOffset.y > 0,
+                    new.visibleRect.maxY < new.contentSize.height - 1,
+                    old.contentSize == new.contentSize, old.containerSize == new.containerSize
+                {
+                    resumeReaderSectionTracking()
+                }
+                if Int(old.contentOffset.y / 24) != Int(new.contentOffset.y / 24) { feed.noteActivity() }
             }
         }
     }
@@ -496,20 +508,22 @@ struct PullRequestPaneView: View {
         return nil
     }
 
-    private func readerDetailProgress(_ section: String, feed: PullRequestFeed) -> ReaderDetailProgress {
+    private func readerDetailReady(_ section: String, feed: PullRequestFeed) -> Bool {
+        guard isVisible, scope == .pullRequest, descriptionRendered || isEditingDescription else { return false }
+        if section == "conversation", checksExpanded, feed.isLoadingChecks { return false }
         switch section {
         case "checks" where checksExpanded && feed.checks.isEmpty && feed.hasMoreChecks && feed.checksProblem == nil:
-            return feed.isLoadingChecks ? .loading : .waiting
+            return false
         case "conversation"
         where discussionExpanded && feed.discussion == PullRequestDiscussion() && feed.hasMoreDiscussion && feed.discussionProblem == nil:
-            return feed.isLoadingDiscussion ? .loading : .waiting
+            return false
         default:
-            return .ready
+            return true
         }
     }
 
     private func resumeReaderSectionTracking() {
-        guard !tracksReaderSection else { return }
+        guard scope == .pullRequest, !tracksReaderSection else { return }
         pendingReaderRestore = nil
         tracksReaderSection = true
         if let firstVisibleReaderSection { anchor = firstVisibleReaderSection }
@@ -536,9 +550,19 @@ struct PullRequestPaneView: View {
                 .id("description")
             rule
             checksSection(feed, summary)
+                .onGeometryChange(for: Bool.self) {
+                    abs($0.frame(in: .scrollView).minY) < 1
+                } action: {
+                    checksAtTop = $0
+                }
                 .id("checks")
             rule
             discussionSection(feed)
+                .onGeometryChange(for: Bool.self) {
+                    abs($0.frame(in: .scrollView).minY) < 1
+                } action: {
+                    discussionAtTop = $0
+                }
                 .id("conversation")
         }
         .scrollTargetLayout()
@@ -612,7 +636,8 @@ struct PullRequestPaneView: View {
                     : String(localized: "No description")
                 PullRequestDescriptionText(
                     source: body, trustedHost: identity?.host, search: documentSearch,
-                    onTextViewAvailable: onTextViewAvailable
+                    onTextViewAvailable: onTextViewAvailable,
+                    isRendered: $descriptionRendered
                 )
                 .padding(.top, 6)
             }
@@ -834,6 +859,12 @@ struct PullRequestPaneView: View {
         reviewJump = jump
         changesActivation = nil
         if view == .changes {
+            // A banner can disappear behind Changes. Preserve an aligned heading, never snap back from a reply.
+            if scope == .pullRequest, !tracksReaderSection, pendingReaderRestore == nil {
+                if checksAtTop { pendingReaderRestore = "checks" }
+                if discussionAtTop { pendingReaderRestore = "conversation" }
+            }
+            changesFocused = true
             dismissFind()
             if let feed = currentFeed, let summary = feed.summary, let credential = feed.verifiedCredentialGeneration {
                 changesActivation = .init(providerID: summary.id, credential: credential)

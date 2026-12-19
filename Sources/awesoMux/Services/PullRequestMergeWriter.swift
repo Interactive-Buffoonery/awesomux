@@ -49,6 +49,7 @@ actor PullRequestMergeWriter {
         let now = ContinuousClock.now
         confirmations = confirmations.filter { $0.value.expiresAt > now }
         if let progress = outstanding[key] {
+            guard progress.matchesRecoveryTarget(target) else { throw PullRequestWriteError.unresolvedPreviousWrite }
             guard progress.matches(target) else { return .existing(.uncertain) }
             switch progress.state {
             case .accepted: return .existing(.pending)
@@ -346,7 +347,7 @@ actor PullRequestMergeWriter {
         let position: PullRequestQueuePosition? = snapshot.mergeQueueEntry.flatMap { entry in
             (entry.headCommit.map({ $0.oid == head }) ?? true) ? entry.knownPosition : nil
         }
-        if position != nil || progress == nil {
+        if snapshot.mergeQueueEntry == nil || position != nil || progress == nil {
             outstanding[key] = Outstanding(
                 target: progress?.target ?? target, baseRef: snapshot.baseRefName, state: .queued(position)
             )
