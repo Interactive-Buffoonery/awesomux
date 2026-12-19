@@ -7,7 +7,7 @@ import AwesoMuxCore
 final class DocumentFocusHandoff {
     private var requestedTabID: DocumentPane.ID?
     private var registeredTabID: DocumentPane.ID?
-    private weak var textView: NSTextView?
+    private weak var textView: NSView?
     private weak var requestWindow: NSWindow?
     private weak var requestResponder: NSResponder?
     private var inputMonitor: Any?
@@ -44,11 +44,13 @@ final class DocumentFocusHandoff {
         scheduleHandoff()
     }
 
-    func register(_ textView: NSTextView, for tabID: DocumentPane.ID) {
+    func register(_ textView: NSView, for tabID: DocumentPane.ID) {
         registeredTabID = tabID
         self.textView = textView
         if let textView = textView as? SelectionAwareTextView {
             textView.onWindowAttachment = { [weak self] in self?.scheduleHandoff() }
+        } else if let reader = textView as? UnifiedPatchFindResponder {
+            reader.onWindowAttachment = { [weak self] in self?.scheduleHandoff() }
         }
         scheduleHandoff()
     }
@@ -79,6 +81,7 @@ final class DocumentFocusHandoff {
         responder is SelectionAwareTextView
             || responder is BranchDiffStickyHeaderView
             || responder is DocumentTextScrollView
+            || responder is UnifiedPatchFindResponder
     }
 
     isolated deinit { cancel() }

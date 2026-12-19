@@ -75,13 +75,21 @@ struct BoundedLocalGitCommandRunner: LocalGitCommandRunning {
     init(
         executableCandidates: [String] = ["/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git"],
         timeout: Duration = .seconds(5),
-        maxOutputBytes: Int = 512 * 1024
+        maxOutputBytes: Int = 512 * 1024,
+        localObjectsOnly: Bool = false
     ) {
+        var environment = Self.scrubbedEnvironment
+        if localObjectsOnly {
+            environment["GIT_NO_LAZY_FETCH"] = "1"
+            // An empty allowlist also bars lazy fetch on Git versions that
+            // do not recognize GIT_NO_LAZY_FETCH.
+            environment["GIT_ALLOW_PROTOCOL"] = ""
+        }
         runner = BoundedCommandRunner(
             executableCandidates: executableCandidates,
             timeout: timeout,
             maxOutputBytes: maxOutputBytes,
-            environment: Self.scrubbedEnvironment
+            environment: environment
         )
     }
 

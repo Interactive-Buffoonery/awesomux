@@ -1,5 +1,6 @@
 import AwesoMuxCore
 import Foundation
+import SecureFileIO
 
 // MARK: - Result types
 
@@ -15,7 +16,7 @@ struct OpenedBranchChanges: Equatable, Sendable {
     /// Present only when this invocation wrote the shared cache slot. A second
     /// pane can legitimately reuse bytes written by a newer invocation; it must
     /// open the file without registering its own stale render as the file source.
-    let markdown: String?
+    let source: String?
 }
 
 /// Everything that can stop a branch diff reaching the screen.
@@ -35,6 +36,7 @@ enum BranchChangesFailure: Error, Equatable, Sendable {
     case diffTimedOut
     case diffTooLarge
     case repositoryChanged
+    case automaticComparisonChanged
     case cacheWriteFailed
     /// A newer invocation already claimed this render's cache slot, so it wrote
     /// nothing. Never surfaced: the newer run is the one the user is waiting on,
@@ -108,7 +110,8 @@ struct BranchChangesOpener: Sendable {
     init(
         runner: any LocalGitCommandRunning = BoundedLocalGitCommandRunner(
             timeout: BranchChangesOpener.diffTimeout,
-            maxOutputBytes: BranchChangesOpener.diffMaximumOutputBytes
+            maxOutputBytes: BranchChangesOpener.diffMaximumOutputBytes,
+            localObjectsOnly: true
         ),
         cache: GeneratedDocumentCache = GeneratedDocumentCache(
             cacheDirectoryURL: GeneratedDocumentCache.supportDirectoryURL(
@@ -149,7 +152,8 @@ struct BranchChangesOpener: Sendable {
     func open(
         session: TerminalSession,
         pane: TerminalPane,
-        chrome: BranchChangesRenderer.Chrome,
+        comparison: BranchChangesComparison = .branchAndEdits,
+        expectedAutomaticCacheURL: URL? = nil,
         claimingSlot: @Sendable (String) -> Bool
     ) async -> Result<OpenedBranchChanges, BranchChangesFailure> {
         // The remote gate is re-asserted here even though the command checks it
@@ -172,9 +176,13 @@ struct BranchChangesOpener: Sendable {
         }
 
         let baseRef: String
-        switch await resolveBaseRef(inDirectory: rootURL) {
-        case .success(let resolved): baseRef = resolved
-        case .failure(let failure): return .failure(failure)
+        if comparison == .workingTree {
+            baseRef = "HEAD"
+        } else {
+            switch await resolveBaseRef(inDirectory: rootURL) {
+            case .success(let resolved): baseRef = resolved
+            case .failure(let failure): return .failure(failure)
+            }
         }
 
         let expectedHeadRef = model.gitBranch.map { "refs/heads/\($0)" } ?? "HEAD"
@@ -202,10 +210,21 @@ struct BranchChangesOpener: Sendable {
             return .failure(.noRepository)
         }
 
+        let slotKey = Self.cacheIdentityKey(
+            validatedRepoRootPath: validatedRoot,
+            gitBranch: model.gitBranch,
+            baseRef: baseRef
+        )
+        if let expectedAutomaticCacheURL,
+            cache.fileURL(cacheIdentityKey: slotKey).standardizedFileURL != expectedAutomaticCacheURL.standardizedFileURL
+        {
+            return .failure(.automaticComparisonChanged)
+        }
+
         let diff: Data
         var isTruncated = false
         switch await runner.run(
-            arguments: Self.diffArguments(baseRef: baseRef),
+            arguments: Self.diffArguments(baseRef: baseRef, comparison: comparison),
             inDirectory: rootURL
         ) {
         case .success(let data):
@@ -242,19 +261,15 @@ struct BranchChangesOpener: Sendable {
             return .failure(.repositoryChanged)
         }
 
-        let markdown = BranchChangesRenderer.render(
-            diff: diff,
-            identity: identity,
-            isTruncated: isTruncated,
-            chrome: chrome
-        )
-        let slotKey = Self.cacheIdentityKey(
-            validatedRepoRootPath: validatedRoot,
-            gitBranch: model.gitBranch,
-            baseRef: baseRef
-        )
+        guard !Task.isCancelled else { return .failure(.superseded) }
+        let source = LocalBranchChangesSnapshot.encode(diff: diff, isTruncated: isTruncated)
         var wasSuperseded = false
-        let written = cache.write(markdown, cacheIdentityKey: slotKey) {
+        let written = cache.write(
+            source,
+            cacheIdentityKey: slotKey,
+            skippingUnchanged: true,
+            maximumExistingBytes: DocumentURLValidator.maxFileSizeBytes
+        ) {
             let claimed = claimingSlot(slotKey)
             wasSuperseded = !claimed
             return claimed
@@ -265,15 +280,88 @@ struct BranchChangesOpener: Sendable {
                     OpenedBranchChanges(
                         fileURL: sharedFileURL,
                         identity: identity,
-                        markdown: nil
+                        source: nil
                     )
                 )
             }
             return .failure(wasSuperseded ? .superseded : .cacheWriteFailed)
         }
         return .success(
-            OpenedBranchChanges(fileURL: fileURL, identity: identity, markdown: markdown)
+            OpenedBranchChanges(fileURL: fileURL, identity: identity, source: source)
         )
+    }
+
+    struct UntrackedFiles: Sendable {
+        let paths: [String]
+        let isTruncated: Bool
+    }
+
+    func untrackedFiles(session: TerminalSession, pane: TerminalPane, cacheURL: URL) async -> UntrackedFiles? {
+        guard let root = await boundUntrackedRoot(session: session, pane: pane, cacheURL: cacheURL) else { return nil }
+        let result = await runner.run(arguments: Self.untrackedArguments, inDirectory: root)
+        let data: Data
+        var truncated = false
+        switch result {
+        case let .success(complete):
+            data = complete
+        case let .outputTruncated(partial):
+            data = partial
+            truncated = true
+        default:
+            return nil
+        }
+        let paths = data.split(separator: 0, omittingEmptySubsequences: false).dropLast()
+        let limit = 100
+        let displayed = paths.prefix(limit).compactMap { String(bytes: $0, encoding: .utf8) }
+        return UntrackedFiles(
+            paths: displayed,
+            isTruncated: truncated || paths.count > displayed.count
+        )
+    }
+
+    func untrackedPreview(
+        path: String, session: TerminalSession, pane: TerminalPane, cacheURL: URL
+    ) async -> String? {
+        guard let root = await boundUntrackedRoot(session: session, pane: pane, cacheURL: cacheURL),
+            !path.hasPrefix("/"), !path.contains("\0"),
+            path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({
+                !$0.isEmpty && $0 != "." && $0 != ".."
+            }),
+            case let .success(matches) = await runner.run(
+                arguments: Self.untrackedArguments + [path],
+                inDirectory: root
+            ),
+            matches == Data((path + "\0").utf8),
+            !Task.isCancelled
+        else { return nil }
+        let file = root.appending(path: path)
+        guard let handle = try? SecureFileReader.open(at: file, symlinkPolicy: .rejectFinalComponent),
+            handle.resolvedURL.standardizedFileURL.path == file.standardizedFileURL.path,
+            let bytes = try? handle.read(maximumBytes: 32 * 1024),
+            let text = String(data: bytes, encoding: .utf8),
+            !text.contains("\0")
+        else { return nil }
+        return UnifiedPatch.displayText(text, preservingTabs: true, preservingLineBreaks: true)
+    }
+
+    private static let untrackedArguments = [
+        "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false",
+        "ls-files", "--others", "--exclude-standard", "-z", "--",
+    ]
+
+    private func boundUntrackedRoot(session: TerminalSession, pane: TerminalPane, cacheURL: URL) async -> URL? {
+        guard case .local = pane.executionPlan else { return nil }
+        let model = TerminalPathBarModel.make(pane: pane, session: session)
+        guard let path = model.validatedRepoRootPath else { return nil }
+        let root = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+        guard !Task.isCancelled, await redirectedGitDirectoryIsBoundToRoot(root) else { return nil }
+        let workingKey = Self.cacheIdentityKey(validatedRepoRootPath: path, gitBranch: model.gitBranch, baseRef: "HEAD")
+        if cache.fileURL(cacheIdentityKey: workingKey).standardizedFileURL != cacheURL.standardizedFileURL {
+            guard case let .success(base) = await resolveBaseRef(inDirectory: root) else { return nil }
+            let key = Self.cacheIdentityKey(validatedRepoRootPath: path, gitBranch: model.gitBranch, baseRef: base)
+            guard cache.fileURL(cacheIdentityKey: key).standardizedFileURL == cacheURL.standardizedFileURL else { return nil }
+        }
+        return root
     }
 
     private struct RepositorySnapshot: Equatable {
@@ -483,19 +571,28 @@ struct BranchChangesOpener: Sendable {
     /// configured helpers from being spawned once per changed file inside a
     /// ten-second budget. `core.fsmonitor=false` keeps a configured watchman
     /// from being started by this read.
-    static func diffArguments(baseRef: String) -> [String] {
-        [
+    static func diffArguments(
+        baseRef: String,
+        comparison: BranchChangesComparison = .branchAndEdits
+    ) -> [String] {
+        let arguments = [
             "--no-optional-locks",
             "-c", "core.fsmonitor=false",
             "-c", "diff.external=",
+            "-c", "diff.suppressBlankEmpty=false",
             "diff",
             "--no-ext-diff",
             "--no-textconv",
+            "--submodule=short",
             "--no-color",
-            "--merge-base",
-            baseRef,
-            "--",
+            "--patch",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--output-indicator-new=+",
+            "--output-indicator-old=-",
+            "--output-indicator-context= ",
         ]
+        return arguments + (comparison == .branchAndEdits ? ["--merge-base", baseRef, "--"] : ["HEAD", "--"])
     }
 
     // MARK: Cache slot
@@ -518,66 +615,8 @@ struct BranchChangesOpener: Sendable {
         )
     }
 
-    // MARK: Localized document chrome
+    // MARK: Localized errors
 
-    /// The app layer owns localization (ADR-0014), so the words awesoMux writes
-    /// into the document are composed here and passed down. Same split as
-    /// `AgentTranscriptOpener.localizedChrome`, for the same reasons.
-    static func localizedChrome(snapshotTakenAt: Date = Date()) -> BranchChangesRenderer.Chrome {
-        let time = snapshotTakenAt.formatted(date: .omitted, time: .shortened)
-        return BranchChangesRenderer.Chrome(
-            comparisonNotice: { base, repository in
-                String(
-                    localized: "Compared with \(base) in \(repository).",
-                    comment:
-                        "Line under the heading of a rendered branch diff naming the base ref and repository it is compared against; both arguments are Markdown code spans"
-                )
-            },
-            snapshotNotice: String(
-                localized:
-                    "Snapshot taken at \(time). Run Show Branch Changes again to refresh it.",
-                comment:
-                    "Notice in a rendered branch diff naming when it was taken and how to refresh it"
-            ),
-            untrackedNotice: String(
-                localized:
-                    "Committed and uncommitted work on this branch is included. Untracked files are not.",
-                comment:
-                    "Notice in a rendered branch diff explaining which changes the comparison covers"
-            ),
-            truncationNotice: String(
-                localized: "This diff is incomplete.",
-                comment: "Notice shown above and below a branch diff that was cut short"
-            ),
-            emptyNotice: { base in
-                String(
-                    localized: "This branch matches \(base). There is nothing to show.",
-                    comment:
-                        "Notice in a rendered branch diff when the branch and its base are identical"
-                )
-            },
-            newFileLabel: String(
-                localized: "new file",
-                comment: "Status after a file path heading in a rendered branch diff, for a file the branch created"
-            ),
-            deletedFileLabel: String(
-                localized: "deleted",
-                comment: "Status after a file path heading in a rendered branch diff, for a file the branch deleted"
-            ),
-            renamedFromLabel: { previousPath in
-                String(
-                    localized: "renamed from \(previousPath)",
-                    comment: "Status after a file path heading in a rendered branch diff, naming the path the file had before"
-                )
-            }
-        )
-    }
-
-    // MARK: Failure copy
-
-    /// A distinct sentence per failure. One sentence covering all of them is a
-    /// support ticket: several are things the user can fix right now, and each
-    /// names a different fix.
     static func failureDescription(for failure: BranchChangesFailure) -> String {
         switch failure {
         case .remotePane:
@@ -646,6 +685,11 @@ struct BranchChangesOpener: Sendable {
                 localized:
                     "The repository changed while awesoMux was reading it, so the diff wouldn't have matched the branch it names. Try again.",
                 comment: "Branch diff failure when HEAD moved between the start and end of the read"
+            )
+        case .automaticComparisonChanged:
+            return String(
+                localized: "The terminal’s comparison changed. Use Refresh to open its current branch or comparison.",
+                comment: "Local Changes status when the current terminal no longer matches this cached comparison"
             )
         case .cacheWriteFailed:
             return String(

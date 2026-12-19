@@ -34,7 +34,9 @@ enum BranchChangesCompletion {
         alert: (BranchChangesFailure) -> Void,
         comparisonDidChange: ((BranchChangesIdentity) -> Void)? = nil,
         refreshWasSuperseded: ((BranchChangesIdentity) -> Void)? = nil,
-        requestFocus: ((DocumentPane.ID, TerminalSession.ID) -> Void)? = nil
+        requestFocus: ((DocumentPane.ID, TerminalSession.ID) -> Void)? = nil,
+        didApply: (() -> Void)? = nil,
+        announce: Bool = true
     ) {
         finalizeWrite(
             result,
@@ -103,7 +105,9 @@ enum BranchChangesCompletion {
                 )
                 return
             }
+            didApply?()
             requestFocus?(tabID, documentOwnerID)
+            guard announce else { return }
             let supersededTab = coordinator.supersededRefreshTab(for: paneID)
             if let supersededTab, supersededTab != tabID, store.containsDocumentTab(supersededTab) {
                 refreshWasSuperseded?(opened.identity)
@@ -165,11 +169,11 @@ enum BranchChangesCompletion {
         // cannot re-register the path with older bytes than disk holds — the
         // mirror image of the unregistered-write bug the unconditional record
         // would reintroduce.
-        if case .success(let opened) = result, let markdown = opened.markdown {
+        if case .success(let opened) = result, let source = opened.source {
             if coordinator.shouldRegister(ticket, for: opened.fileURL) {
                 DocumentPaneView.selfWriteRegistry.record(
                     fileURL: opened.fileURL,
-                    source: markdown
+                    source: source
                 )
             }
             completeWrite(opened.fileURL)
