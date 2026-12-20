@@ -313,7 +313,7 @@ extension GhosttySurfaceNSView {
         let recognitionComm =
             sessionStore.session(id: sessionID)?
             .layout.pane(id: paneID)?.freshRemoteForegroundComm()
-            ?? foregroundProcess.sample?.comm
+            ?? foregroundCommand
         if let foregroundAgentKind = AgentProcessRecognition.agentKind(forCommand: recognitionComm) {
             applyDetectedAgentOutput(
                 AgentOutputDetection(
@@ -1217,6 +1217,7 @@ extension GhosttySurfaceNSView {
             paneID: paneID,
             detectedState: applyState,
             agentKind: decision.agentKind,
+            agentKindIsAuthoritative: detection.agentKindIsAuthoritative,
             isLiveCodexQuestion: applyState == .needsAttention && detection.isLiveCodexQuestion,
             clearsAttention: applyState != nil ? decision.clearsAttention : false,
             clearsUnreadNotifications: applyState != nil ? decision.clearsUnreadNotifications : false,
