@@ -42,10 +42,7 @@ final class PullRequestFeed {
     private(set) var isLoadingDiscussion = false
     private(set) var explicitRefreshCompletion = UUID()
     private(set) var verifiedCredentialGeneration: UUID?
-    private(set) var reviewedHead: String?
-    private(set) var reviewedBase: String?
 
-    var hasUnseenHead: Bool { summary.map { $0.headOID != reviewedHead || $0.baseOID != reviewedBase } ?? false }
     var hasMoreChecks: Bool { !checksLoaded || checksCursor != nil }
     var hasMoreDiscussion: Bool { !discussionLoaded || discussionCursors?.hasMore == true }
 
@@ -151,11 +148,6 @@ final class PullRequestFeed {
         guard permitsAutomatic, Self.coordinator.foreground else { return }
         pendingPush = true
         Self.coordinator.arm()
-    }
-
-    func acceptLatestHead() {
-        reviewedHead = summary?.headOID
-        reviewedBase = summary?.baseOID
     }
 
     func loadMoreChecks() {
@@ -327,7 +319,6 @@ final class PullRequestFeed {
                 }
                 if fresh != summary { lastChange = .now }
                 summary = fresh
-                if reviewedHead == nil { acceptLatestHead() }
                 lastUpdated = .now
                 problem = nil
                 if intent == .explicit {
@@ -576,8 +567,6 @@ final class PullRequestFeed {
         discussionProblem = nil
         discussionCursors = nil
         discussionLoaded = false
-        reviewedHead = nil
-        reviewedBase = nil
     }
 
     private func revoke(_ failure: ForgeError) {
