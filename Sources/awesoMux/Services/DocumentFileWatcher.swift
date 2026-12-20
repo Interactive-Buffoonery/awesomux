@@ -61,9 +61,11 @@ final class DocumentFileWatcher {
 
     private let url: URL
     private let coalescing: Coalescing
+    private let requiresRegularFileWithoutSymlinks: Bool
     private let onChange: @MainActor () -> Void
 
     private var source: DispatchSourceFileSystemObject?
+    private var secureOpenTask: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
     private var pendingTrailingEvent = false
     private var stopped = false
@@ -76,10 +78,12 @@ final class DocumentFileWatcher {
     init(
         url: URL,
         coalescing: Coalescing = .debounced,
+        requiresRegularFileWithoutSymlinks: Bool = false,
         onChange: @escaping @MainActor () -> Void
     ) {
         self.url = url
         self.coalescing = coalescing
+        self.requiresRegularFileWithoutSymlinks = requiresRegularFileWithoutSymlinks
         self.onChange = onChange
     }
 
@@ -90,18 +94,21 @@ final class DocumentFileWatcher {
         //
         // The source targets DispatchQueue.main, matching this MainActor type.
         source?.cancel()
+        secureOpenTask?.cancel()
         debounceTask?.cancel()
     }
 
     /// Start watching. Idempotent if already watching.
     func start() {
-        guard !stopped else { return }
+        guard !stopped, source == nil, secureOpenTask == nil else { return }
         arm()
     }
 
     /// Stop watching and release all resources. Idempotent.
     func stop() {
         stopped = true
+        secureOpenTask?.cancel()
+        secureOpenTask = nil
         debounceTask?.cancel()
         debounceTask = nil
         pendingTrailingEvent = false
@@ -124,8 +131,38 @@ final class DocumentFileWatcher {
         source = nil
 
         let path = url.path
-        let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC)
+        if requiresRegularFileWithoutSymlinks {
+            secureOpenTask = Task { [weak self] in
+                let opener = Task.detached(priority: .utility) {
+                    for attempt in 0...retryBudget {
+                        guard !Task.isCancelled else { break }
+                        let (fd, missing) = Self.openRegularFile(path)
+                        guard missing, attempt < retryBudget else { return fd }
+                        try? await Task.sleep(for: .milliseconds(10))
+                    }
+                    return Int32(-1)
+                }
+                let fd = await withTaskCancellationHandler {
+                    await opener.value
+                } onCancel: {
+                    opener.cancel()
+                }
+                guard let self, !self.stopped, !Task.isCancelled else {
+                    if fd != -1 { Darwin.close(fd) }
+                    return
+                }
+                self.secureOpenTask = nil
+                if fd != -1 {
+                    self.installSource(fd, notifyOnCompletion: notifyOnCompletion)
+                } else if notifyOnCompletion {
+                    // A removal or unsafe replacement still invalidates the old contents.
+                    self.scheduleOnChange()
+                }
+            }
+            return
+        }
 
+        let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC)
         guard fd != -1 else {
             guard retryBudget > 0 else {
                 if notifyOnCompletion {
@@ -145,6 +182,21 @@ final class DocumentFileWatcher {
             return
         }
 
+        installSource(fd, notifyOnCompletion: notifyOnCompletion)
+    }
+
+    private nonisolated static func openRegularFile(_ path: String) -> (fd: Int32, missing: Bool) {
+        let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW_ANY | O_NONBLOCK)
+        guard fd != -1 else { return (-1, errno == ENOENT) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1 else {
+            Darwin.close(fd)
+            return (-1, false)
+        }
+        return (fd, false)
+    }
+
+    private func installSource(_ fd: Int32, notifyOnCompletion: Bool) {
         // Use DispatchQueue.main as the target queue so the event handler runs on
         // the main actor without any isolation crossing. This matches the pattern
         // used by AgentRuntimeEventBridge and avoids the vnode-source-on-background-

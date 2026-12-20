@@ -215,9 +215,11 @@ The branch name in the path bar follows changes in that checkout. In a narrow wi
 
 ### Check a branch
 
-**Show Branch Changes** compares the working tree with the merge base of `HEAD` and the ref shown at the top of the document. The diff includes commits on the branch and staged and unstaged edits to tracked files. Use `git status` to check for untracked files.
+**Show Branch Changes** opens a **Local** diff. Choose **Branch + edits** to see commits on this branch plus staged and unstaged edits to tracked files. The comparison starts at the merge base of `HEAD` and the displayed ref. awesoMux looks for `origin/HEAD`, then tries `origin/main`, `origin/master`, `main` and `master` in order.
 
-The comparison uses `origin/HEAD` when available, then tries `origin/main`, `origin/master`, `main` and `master` in order. Run **Show Branch Changes** again after further edits to refresh the snapshot.
+Choose **Working tree** to compare staged and unstaged edits with `HEAD`. Open **Untracked Files** to preview an individual text file. Local comparisons work offline and leave the index alone.
+
+Use **Show file browser** to jump between files or **Find** to search the patch. Click a file header to fold it. While this pane is active, awesoMux watches HEAD, the index and up to 12 files in the diff. If you switch branches, the old comparison stays visible until you choose **Refresh** to follow the terminal. Use **Refresh** for newly changed files or a larger patch, too.
 
 ### Connect GitHub accounts
 
@@ -233,9 +235,15 @@ Use **Match a remote** to check which connection a Git URL selects. If two profi
 
 Click the PR number in the path bar or choose **Pane → Open Pull Request** in a local terminal. The description opens beside your terminal and you can keep typing in the shell. With linked worktrees, start in the checkout the agent used. If the branch has no clear match, enter the PR URL for that repository or its upstream. A number also works when there's only one possible repository.
 
-Expand **Checks** or **Discussion** to see details. Use **Refresh** for an update. With **Automatic** enabled in Source Control settings, updates pause while the pane is hidden or the app is inactive or idle. **Changes** shows the base and head you're reviewing. After a push, choose **Load latest revision** when you're ready to switch.
+Expand **Checks** or **Discussion** to see details. Use **Refresh** for an update. With **Automatic** enabled in Source Control settings, updates pause while the pane is hidden or the app is inactive or idle.
 
 The tab stays with that PR when you switch branches. Opening the same PR again selects its existing tab. awesoMux saves the PR reference and your place in the tab without saving a copy of the description or discussion. After a restart, use **Load Pull Request** to reload a tab in manual mode.
+
+### Review published changes
+
+Select **Changes** on the PR tab. **Published** shows the commits under review, even while you edit the same files locally. When both commits are available, awesoMux can compare them locally. Otherwise it asks the provider for the patch. A restored Changes tab waits for you to choose **Load Changes**. After a push, use **Load Latest** to switch to the new commits.
+
+**Mark Reviewed Locally** saves a checkpoint on this Mac. It leaves the PR and its approval state unchanged. Open **Since last look** and choose **Since review** for the changes since that checkpoint, **First seen** to revisit the original comparison, or **Compare pushes** to compare the first head you saw with the current head. If the base or history changed, check the notice above the patch.
 
 ### Read or resume a conversation
 

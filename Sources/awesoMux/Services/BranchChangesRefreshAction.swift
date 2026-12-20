@@ -14,12 +14,23 @@ struct BranchChangesRefreshAction {
     ///   open one. A footer Refresh passes its tab so a run whose tab was closed
     ///   mid-flight finishes its cache write without reopening the tab the user
     ///   just dismissed.
-    let run:
+    let runComparison:
         @MainActor (
             _ paneID: TerminalPane.ID,
             _ originatingDocumentID: DocumentPane.ID?,
-            _ completion: @escaping @MainActor () -> Void
+            _ comparison: BranchChangesComparison,
+            _ expectedAutomaticCacheURL: URL?,
+            _ reportFailure: @escaping @MainActor (BranchChangesFailure) -> Void,
+            _ completion: @escaping @MainActor (_ didApply: Bool) -> Void
         ) -> Void
+    @MainActor func run(
+        _ paneID: TerminalPane.ID,
+        _ originatingDocumentID: DocumentPane.ID?,
+        _ completion: @escaping @MainActor () -> Void
+    ) {
+        runComparison(paneID, originatingDocumentID, .branchAndEdits, nil, { _ in }) { _ in completion() }
+    }
+
 }
 
 extension EnvironmentValues {

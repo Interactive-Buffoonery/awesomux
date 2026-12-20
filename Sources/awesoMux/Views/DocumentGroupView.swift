@@ -270,11 +270,12 @@ struct DocumentGroupView: View {
                     },
                     onTextViewAvailable: { documentFocus.register($0, for: document.id) },
                     onDocumentUnavailable: { documentFocus.cancel() },
-                    terminalSessionID: session.id
+                    terminalSessionID: session.id,
+                    localWorkspace: session
                 )
                 .id(document.id)
             case (false, .document):
-                DocumentPaneView(
+                let markdown = DocumentPaneView(
                     pane: document,
                     onTextViewAvailable: { documentFocus.register($0, for: document.id) },
                     onDocumentUnavailable: { documentFocus.cancel() },
@@ -404,7 +405,7 @@ struct DocumentGroupView: View {
                         identity: document.remoteResourceIdentity
                     )
                 }
-                DocumentPaneSendBar(
+                let sendBar = DocumentPaneSendBar(
                     pane: document,
                     session: session,
                     runtime: runtime,
@@ -429,6 +430,22 @@ struct DocumentGroupView: View {
                         target: session.layout.documentSendTarget(for: document.id)
                     )
                 )
+
+                if document.generatedDocumentKind == .branchChanges {
+                    LocalBranchChangesView(
+                        pane: document,
+                        session: session,
+                        onFocusableView: { documentFocus.register($0, for: document.id) },
+                        isVisible: controlActiveState != .inactive && sessionStore.selectedSessionID == session.id
+                    ) {
+                        markdown
+                        sendBar
+                    }
+                    .id(document.id)
+                } else {
+                    markdown
+                    sendBar
+                }
             case (false, .files):
                 DocumentFileBrowserView(
                     rootURL: DocumentFileBrowserView.rootURL(
