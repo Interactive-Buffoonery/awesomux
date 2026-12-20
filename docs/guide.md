@@ -239,7 +239,7 @@ Open a pull request link in terminal output to choose **Open in awesoMux** or **
 
 In an ordinary SSH session, choose **Pane → Open Pull Request** to paste a full HTTPS pull request URL. The Mac uses its verified Source Control account. You don't need a local checkout or managed SSH. Links to specific comments or files still open in your browser.
 
-In **Agents**, choose **Link PR** to keep a detected link on the card. Seeing a URL in output alone doesn't fetch the PR. Click the linked number to show or close its tab. Right-click the card for other linked PRs, browser access, copying and unlinking. Unlinking leaves an open tab alone.
+In **Agents**, choose **Link PR** to keep a detected link on the card. Seeing a URL in output alone doesn't fetch the PR. Click the linked number to show or close its tab. Right-click the card or press Control-Return with the card focused for other linked PRs, browser access, copying and unlinking. Unlinking leaves an open tab alone.
 
 Click the PR number in the path bar or choose **Pane → Open Pull Request** in a local terminal. The description opens beside your terminal and you can keep typing in the shell. With linked worktrees, start in the checkout the agent used. If the branch has no clear match, enter the PR URL for that repository or its upstream. A number also works when there's only one possible repository.
 

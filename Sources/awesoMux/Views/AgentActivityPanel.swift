@@ -56,7 +56,7 @@ struct AgentActivityPanel: View {
     }
 
     private var interacting: Bool {
-        pointerInside || keyboardTarget != nil || accessibilityPaneID != nil || seenAccessibilityID != nil
+        pointerInside || menuPaneID != nil || keyboardTarget != nil || accessibilityPaneID != nil || seenAccessibilityID != nil
             || updatesAccessibilityFocused || accessibilitySection != nil
     }
 
@@ -463,7 +463,13 @@ struct AgentActivityPanel: View {
             .focused($keyboardTarget, equals: .pane(item.id))
             .accessibilityFocused($accessibilityPaneID, equals: item.id)
             .onKeyPress(keys: [.space, .return], phases: .down) { press in
-                guard available, press.modifiers.subtracting(.capsLock).isEmpty else { return .ignored }
+                guard available else { return .ignored }
+                let modifiers = press.modifiers.subtracting(.capsLock)
+                if hasActions && press.key == .return && modifiers == .control {
+                    menuPaneID = item.id
+                    return .handled
+                }
+                guard modifiers.isEmpty else { return .ignored }
                 navigate(to: item.row)
                 return .handled
             }

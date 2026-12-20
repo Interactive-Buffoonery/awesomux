@@ -151,6 +151,7 @@ struct AgentCardMenu: View {
             }
             .modifier(AppMenuChrome(accent: Color.aw.accentOnChrome(accentResolver.accent)))
         }
+        .onDisappear { isPresented = false }
     }
 }
 
