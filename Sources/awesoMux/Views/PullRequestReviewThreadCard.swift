@@ -21,6 +21,7 @@ struct PullRequestReviewThreadCard: View {
                     .awFont(AwFont.Mono.meta)
                     .foregroundStyle(Color.aw.railText)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
                 if thread.isOutdated {
                     Text(String(localized: "Earlier revision"))
                         .awFont(AwFont.UI.meta)
@@ -33,17 +34,17 @@ struct PullRequestReviewThreadCard: View {
                 }
                 if let onJumpToChange {
                     Button(String(localized: "Jump to Changed Line"), action: onJumpToChange)
-                        .awButtonStyle(.link)
+                        .awButtonStyle(.link, wraps: true)
                 } else if let url = thread.comments.first?.url {
                     Button(String(localized: "Open Thread in Browser")) { openURL(url) }
-                        .awButtonStyle(.link)
+                        .awButtonStyle(.link, wraps: true)
                 }
                 ForEach(thread.comments) { comment in
                     PullRequestConversationCommentBody(comment: comment, host: context.pullRequest.host)
                 }
                 if thread.hasMoreComments {
                     Button(String(localized: "Load more replies")) { context.feed.loadMoreComments(in: thread.id) }
-                        .awButtonStyle(.link)
+                        .awButtonStyle(.link, wraps: true)
                         .disabled(context.feed.isLoadingDiscussion)
                 }
                 if context.credentialGeneration != nil {
@@ -65,7 +66,7 @@ struct PullRequestReviewThreadCard: View {
                     )
                     if source.prompt != nil {
                         Button(String(localized: "Draft for Agent")) { handoff.present(source) }
-                            .awButtonStyle(.link)
+                            .awButtonStyle(.link, wraps: true)
                     }
                 }
                 PullRequestConversationFeedback(context: context, key: resolution, includesUncertain: false)
@@ -75,7 +76,7 @@ struct PullRequestReviewThreadCard: View {
                     Button(String(localized: "Confirm @\(context.pullRequest.accountLogin) on \(context.pullRequest.host)")) {
                         context.drafts.confirmCredential(generation, for: resolution)
                     }
-                    .awButtonStyle(.link)
+                    .awButtonStyle(.link, wraps: true)
                     .disabled(!context.drafts.canSend(attempt.phase))
                 }
                 if context.drafts[reply] != nil {
@@ -107,7 +108,7 @@ struct PullRequestReviewThreadCard: View {
     ) -> some View {
         if thread.viewerCanReply, context.drafts[reply] == nil {
             Button(String(localized: "Reply")) { context.open(reply) }
-                .awButtonStyle(.link)
+                .awButtonStyle(.link, wraps: true)
         }
 
         if thread.isResolved ? thread.viewerCanUnresolve : thread.viewerCanResolve {
@@ -115,7 +116,7 @@ struct PullRequestReviewThreadCard: View {
                 context.open(resolution)
                 context.submit(resolution) { _ in .setThreadResolved(thread: thread, resolved: !thread.isResolved) }
             }
-            .awButtonStyle(.link)
+            .awButtonStyle(.link, wraps: true)
             .disabled(!canResolve(resolution))
             .help("Act as @\(context.pullRequest.accountLogin) on \(context.pullRequest.host)")
         }
@@ -139,6 +140,7 @@ struct PullRequestConversationCommentBody: View {
             Text(comment.author ?? String(localized: "Unknown author"))
                 .awFont(AwFont.UI.label)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
             PullRequestMarkdown(source: comment.body, trustedHost: host)
         }
     }

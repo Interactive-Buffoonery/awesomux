@@ -8,6 +8,7 @@ struct PullRequestDescriptionText: View {
     let trustedHost: String?
     let search: DocumentSearch
     let onTextViewAvailable: ((NSTextView) -> Void)?
+    @Binding var isRendered: Bool
 
     @Environment(\.awTextScale) private var scale
     @Environment(\.awUIFont) private var uiFont
@@ -31,6 +32,9 @@ struct PullRequestDescriptionText: View {
             onTextViewAvailable: onTextViewAvailable,
             handleLink: handleLink
         )
+        .onChange(of: currentSource == source, initial: true) { _, rendered in
+            isRendered = rendered
+        }
         .task(id: source) {
             let markdown = source
             let worker = Task.detached(priority: .userInitiated) {
@@ -155,6 +159,7 @@ private struct PullRequestDescriptionTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: SelectionAwareTextView, context: Context) {
+        view.isHidden = !context.environment.isEnabled
         context.coordinator.handleLink = handleLink
         guard let storage = view.textContentStorage?.textStorage, !storage.isEqual(to: content) else { return }
         let old = storage.string as NSString
