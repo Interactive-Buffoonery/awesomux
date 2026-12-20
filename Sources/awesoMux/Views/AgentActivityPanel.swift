@@ -407,7 +407,7 @@ struct AgentActivityPanel: View {
         let hasReminder =
             item.row.attentionReason?.awaitsExplicitAnswer != true && (item.row.attentionReason != nil || item.row.hasUnansweredTurn)
         let controls = pullRequestControls?(item.row)
-        let hasActions = hasReminder || controls != nil
+        let canShowActions = available && (hasReminder || controls != nil)
         let markSeenLabel = String(localized: "Mark \(item.title) as seen", comment: "Pane-specific mark-seen accessibility action")
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
@@ -465,7 +465,7 @@ struct AgentActivityPanel: View {
             .onKeyPress(keys: [.space, .return], phases: .down) { press in
                 guard available else { return .ignored }
                 let modifiers = press.modifiers.subtracting(.capsLock)
-                if hasActions && press.key == .return && modifiers == .control {
+                if canShowActions && press.key == .return && modifiers == .control {
                     menuPaneID = item.id
                     return .handled
                 }
@@ -523,16 +523,16 @@ struct AgentActivityPanel: View {
         .disabled(!available)
         .padding(8)
         .overlay {
-            AgentCardSecondaryClick { if hasActions { menuPaneID = item.id } }
-                .allowsHitTesting(available && hasActions)
+            AgentCardSecondaryClick { if canShowActions { menuPaneID = item.id } }
+                .allowsHitTesting(canShowActions)
         }
         .accessibilityActions {
-            if hasActions {
+            if canShowActions {
                 Button(String(localized: "Agent actions")) { menuPaneID = item.id }
             }
         }
         .background {
-            if available && hasActions {
+            if canShowActions {
                 AgentCardMenu(
                     isPresented: Binding(
                         get: { menuPaneID == item.id },
