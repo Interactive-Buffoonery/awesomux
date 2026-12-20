@@ -134,15 +134,10 @@ final class DocumentFileWatcher {
         if requiresRegularFileWithoutSymlinks {
             secureOpenTask = Task { [weak self] in
                 let opener = Task.detached(priority: .utility) {
-                    for attempt in 0...retryBudget {
-                        guard !Task.isCancelled else { break }
-                        let (fd, missing) = Self.openRegularFile(path)
-                        guard missing, attempt < retryBudget else { return fd }
-                        try? await Task.sleep(for: .milliseconds(10))
-                    }
-                    return Int32(-1)
+                    guard !Task.isCancelled else { return (Int32(-1), false) }
+                    return Self.openRegularFile(path)
                 }
-                let fd = await withTaskCancellationHandler {
+                let (fd, missing) = await withTaskCancellationHandler {
                     await opener.value
                 } onCancel: {
                     opener.cancel()
@@ -152,17 +147,16 @@ final class DocumentFileWatcher {
                     return
                 }
                 self.secureOpenTask = nil
-                if fd != -1 {
-                    self.installSource(fd, notifyOnCompletion: notifyOnCompletion)
-                } else if notifyOnCompletion {
-                    // A removal or unsafe replacement still invalidates the old contents.
-                    self.scheduleOnChange()
-                }
+                self.installOrRetry(fd, retryBudget: missing ? retryBudget : 0, notifyOnCompletion: notifyOnCompletion)
             }
             return
         }
 
         let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC)
+        installOrRetry(fd, retryBudget: retryBudget, notifyOnCompletion: notifyOnCompletion)
+    }
+
+    private func installOrRetry(_ fd: Int32, retryBudget: Int, notifyOnCompletion: Bool) {
         guard fd != -1 else {
             guard retryBudget > 0 else {
                 if notifyOnCompletion {
