@@ -76,9 +76,12 @@ enum ForgeHTTPTransport {
         config.urlCredentialStorage = nil
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.connectionProxyDictionary = [:]
         if let proxy {
-            guard let host = proxy.host, let scheme = proxy.scheme?.lowercased(), ["http", "https", "socks5"].contains(scheme),
+            // URLSession can connect directly to local addresses even with failover disabled.
+            var address = in_addr()
+            guard let destination = request.url?.host?.lowercased(), !destination.isEmpty,
+                destination != "localhost", !destination.contains(":"), inet_aton(destination, &address) == 0,
+                let host = proxy.host, let scheme = proxy.scheme?.lowercased(), ["http", "https", "socks5"].contains(scheme),
                 proxy.user == nil, proxy.password == nil,
                 let number = UInt16(exactly: proxy.port ?? (scheme == "socks5" ? 1080 : (scheme == "https" ? 443 : 80))),
                 let port = NWEndpoint.Port(rawValue: number), number > 0
@@ -92,6 +95,9 @@ enum ForgeHTTPTransport {
             )
             configuration.allowFailover = false
             config.proxyConfigurations = [configuration]
+        } else {
+            // An empty legacy dictionary overrides even explicit proxyConfigurations.
+            config.connectionProxyDictionary = [:]
         }
         let session = URLSession(configuration: config, delegate: Delegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
