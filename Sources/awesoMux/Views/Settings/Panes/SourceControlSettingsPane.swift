@@ -123,18 +123,25 @@ struct SourceControlSettingsPane: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
                     profileMenu(selected)
-                    addProfileButton
+                    profileActions(selected)
                 }
                 .fixedSize(horizontal: true, vertical: false)
 
                 VStack(alignment: .leading, spacing: 8) {
                     profileMenu(selected)
-                    addProfileButton
+                    profileActions(selected)
                 }
             }
         } else {
             addProfileButton
         }
+    }
+
+    @ViewBuilder
+    private func profileActions(_ selected: SourceControlProfile) -> some View {
+        Button(String(localized: "Edit")) { editor = .init(original: selected) }
+            .awButtonStyle(.ghost)
+        addProfileButton
     }
 
     private var addProfileButton: some View {
@@ -304,8 +311,6 @@ struct SourceControlSettingsPane: View {
         }
         .disabled(pendingTest != nil)
         .awButtonStyle(.primary, wraps: true)
-        Button(String(localized: "Edit")) { editor = .init(original: profile) }
-            .awButtonStyle(.ghost)
         Button(String(localized: "Remove"), role: .destructive) { pendingRemoval = profile }
             .awButtonStyle(.link)
     }

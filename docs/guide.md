@@ -223,7 +223,7 @@ Use **Show file browser** to jump between files or **Find** to search the patch.
 
 ### Connect GitHub accounts
 
-In **Settings → Source Control**, select the GitHub.com profile or choose **Add Profile** for another account or GitHub Enterprise host. Sign in with GitHub CLI first. Choose **Test Connection**, check the host and login, then choose **Use** for that account.
+In **Settings → Source Control**, select the GitHub.com profile or choose **Add Profile** for another account or GitHub Enterprise host. To change an existing profile, select it and choose **Edit**. Sign in with GitHub CLI first. Choose **Test Connection**, check the host and login, then choose **Use** for that account.
 
 If you use separate GitHub CLI configurations, set the executable, configuration folder and proxy under **Advanced**. Choose the native GitHub CLI executable on this Mac. For a shell alias, enter the underlying executable and its settings separately. HTTP, HTTPS and SOCKS5 proxies are supported. To get help with an unverified connection, choose **Copy Setup Prompt** and paste it into an agent on this Mac, outside SSH. Credentials stay in GitHub CLI's store.
 
