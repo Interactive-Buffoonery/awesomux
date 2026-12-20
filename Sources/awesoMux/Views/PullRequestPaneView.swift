@@ -3,6 +3,23 @@ import AwesoMuxCore
 import DesignSystem
 import SwiftUI
 
+@MainActor
+enum PullRequestPaneReviewedRevisions {
+    struct Entry {
+        let identity: PullRequestIdentity
+        let repositoryID: String
+        let pullRequestID: String
+        let revision: PublishedChangesRevision
+
+        func matches(_ target: PullRequestWriteTarget) -> Bool {
+            identity == target.identity && repositoryID == target.repositoryID && pullRequestID == target.pullRequestID
+        }
+    }
+
+    // A tab may be unmounted during a workspace or document switch.
+    static var byDocument: [DocumentPane.ID: Entry] = [:]
+}
+
 struct PullRequestPaneView: View {
     let document: DocumentPane
     let isVisible: Bool
@@ -17,11 +34,16 @@ struct PullRequestPaneView: View {
 
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var pullRequestFocused: Bool
+    @AccessibilityFocusState private var reviewFocused: Bool
     @State private var feed: PullRequestFeed?
     @State private var documentSearch = DocumentSearch()
     @State private var viewer = UUID()
     @State private var startedRefreshRequest: UUID?
     @State private var refreshBaseline: UUID?
+    @State private var reviewedRevision: PullRequestPaneReviewedRevisions.Entry?
+    @State private var activeReview: PullRequestWriteTarget?
+    @State private var publishedReviewSnapshot: PublishedChangesSnapshot?
+    @State private var reviewDrafts = PullRequestReviewDraftStore.shared
     @State private var reviewJump: PublishedChangesView.ReviewJump?
     @State private var changesActivation: PublishedChangesView.Activation?
     @State private var scope: PullRequestViewState.View = .pullRequest
@@ -53,6 +75,130 @@ struct PullRequestPaneView: View {
         return PullRequestConversationContext(pullRequest: identity, feed: feed)
     }
 
+    private var verifiedReviewTarget: PullRequestWriteTarget? {
+        guard let identity, let feed = currentFeed, let generation = feed.verifiedCredentialGeneration,
+            let summary = feed.summary
+        else { return nil }
+        return try? PullRequestWriteTarget(identity: identity, summary: summary, credentialGeneration: generation)
+    }
+
+    private var reviewTarget: PullRequestWriteTarget? {
+        guard let target = verifiedReviewTarget, target.state == .open else { return nil }
+        return target
+    }
+
+    private var acceptedPublishedRevision: PublishedChangesRevision? {
+        guard let target = verifiedReviewTarget else { return nil }
+        return (reviewedRevision ?? PullRequestPaneReviewedRevisions.byDocument[document.id])
+            .flatMap { $0.matches(target) ? $0.revision : nil }
+    }
+
+    private var hasReviewedLatest: Bool {
+        guard currentFeed?.problem == nil, let target = verifiedReviewTarget, let acceptedPublishedRevision,
+            let revision = PublishedChangesRevision(base: target.baseOID, head: target.headOID)
+        else { return false }
+        return acceptedPublishedRevision.matches(revision)
+    }
+
+    private func initializeReviewedRevision() {
+        guard isVisible, currentFeed?.problem == nil, let target = verifiedReviewTarget else { return }
+        if let entry = PullRequestPaneReviewedRevisions.byDocument[document.id], entry.matches(target) {
+            if reviewedRevision?.matches(target) != true { reviewedRevision = entry }
+        } else if let revision = PublishedChangesRevision(base: target.baseOID, head: target.headOID) {
+            saveReviewedRevision(revision, for: target)
+        }
+    }
+
+    private func saveReviewedRevision(_ revision: PublishedChangesRevision, for target: PullRequestWriteTarget) {
+        let entry = PullRequestPaneReviewedRevisions.Entry(
+            identity: target.identity, repositoryID: target.repositoryID, pullRequestID: target.pullRequestID,
+            revision: revision
+        )
+        PullRequestPaneReviewedRevisions.byDocument[document.id] = entry
+        reviewedRevision = entry
+    }
+
+    private func acceptPublishedRevision(_ snapshot: PublishedChangesSnapshot) {
+        guard isVisible, scope == .changes, currentFeed?.problem == nil,
+            let target = verifiedReviewTarget, snapshot.comparison == .entire, snapshot.fallback == nil,
+            snapshot.revision.head == target.headOID.lowercased(), snapshot.revision.base == target.baseOID.lowercased(),
+            snapshot.credentialGeneration == target.credentialGeneration
+        else { return }
+        saveReviewedRevision(snapshot.revision, for: target)
+    }
+
+    private func isCurrentReview(_ target: PullRequestWriteTarget) -> Bool {
+        guard let current = reviewTarget, currentFeed?.problem == nil, hasReviewedLatest else { return false }
+        return PullRequestReviewDraftStore.Key(current) == PullRequestReviewDraftStore.Key(target)
+    }
+
+    private var isPullRequestAuthor: Bool {
+        guard let author = currentFeed?.summary?.author, let identity else { return true }
+        return author.caseInsensitiveCompare(identity.accountLogin) == .orderedSame
+    }
+
+    @ViewBuilder
+    private var activeReviewComposer: some View {
+        if let activeReview, let current = verifiedReviewTarget,
+            PullRequestReviewDraftStore.Key(activeReview).matchesVerifiedIdentity(.init(current))
+        {
+            PullRequestReviewComposer(
+                target: activeReview, snapshot: publishedReviewSnapshot,
+                isCurrent: isCurrentReview(activeReview), isAuthor: isPullRequestAuthor,
+                onSuccess: {
+                    if let latest = verifiedReviewTarget,
+                        PullRequestReviewDraftStore.Key(latest).matchesVerifiedIdentity(.init(current))
+                    {
+                        currentFeed?.refresh()
+                    }
+                },
+                onClose: {
+                    if self.activeReview.map(PullRequestReviewDraftStore.Key.init)
+                        == PullRequestReviewDraftStore.Key(activeReview)
+                    {
+                        self.activeReview = nil
+                        reviewFocused = true
+                    }
+                },
+                reconciliationTarget: currentFeed?.problem == nil ? current : nil
+            )
+            .id(PullRequestReviewDraftStore.Key(activeReview))
+        }
+    }
+
+    private func openReview(_ target: PullRequestWriteTarget) {
+        reviewDrafts.register(target)
+        if !isCurrentReview(target) { reviewDrafts.markStale(.init(target)) }
+        activeReview = target
+    }
+
+    private func beginLineReview(head: String, location: UnifiedPatch.Location) {
+        guard let target = reviewTarget, isCurrentReview(target), let snapshot = publishedReviewSnapshot,
+            snapshot.revision.head == head, snapshot.revision.base == target.baseOID.lowercased(),
+            snapshot.revision.head == target.headOID.lowercased(), snapshot.comparison == .entire,
+            snapshot.fallback == nil, !snapshot.patch.isTruncated,
+            snapshot.credentialGeneration == target.credentialGeneration,
+            snapshot.patch.files.contains(where: { $0.row(at: location) != nil })
+        else { return }
+        let key = PullRequestReviewDraftStore.Key(target)
+        guard !reviewDrafts.blocksSubmission(for: key) else { return }
+        if !reviewDrafts[key].lines.contains(where: { $0.location == location }), reviewDrafts[key].lines.count < 20 {
+            reviewDrafts[key].confirmation = nil
+            reviewDrafts[key].lines.append(.init(location: location))
+        }
+        openReview(target)
+    }
+
+    private func selectPublishedReviewSnapshot(_ snapshot: PublishedChangesSnapshot) {
+        guard let target = reviewTarget, snapshot.comparison == .entire, snapshot.fallback == nil,
+            !snapshot.patch.isTruncated,
+            snapshot.revision.head == target.headOID.lowercased(),
+            snapshot.revision.base == target.baseOID.lowercased(),
+            snapshot.credentialGeneration == target.credentialGeneration
+        else { return }
+        publishedReviewSnapshot = snapshot
+    }
+
     private var isEditingDescription: Bool {
         guard let conversation, let key = descriptionDraftKey else { return false }
         return conversation.drafts[key] != nil
@@ -76,13 +222,21 @@ struct PullRequestPaneView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             rule
+            activeReviewComposer
             footer
         }
         .foregroundStyle(Color.aw.text)
         .background(Color.aw.surface.window)
         .onAppear(perform: updateConnection)
         .onChange(of: profile) { updateConnection() }
-        .onChange(of: isVisible) { updateConnection() }
+        .onChange(of: isVisible) {
+            updateConnection()
+            initializeReviewedRevision()
+        }
+        .onChange(of: verifiedReviewTarget.map(PullRequestReviewDraftStore.Key.init), initial: true) {
+            initializeReviewedRevision()
+        }
+        .onChange(of: currentFeed?.problem == nil) { initializeReviewedRevision() }
         .onChange(of: refreshRequest) { updateConnection() }
         .onChange(of: currentFeed?.explicitRefreshCompletion) {
             guard let current = currentFeed?.explicitRefreshCompletion, let request = startedRefreshRequest,
@@ -104,6 +258,7 @@ struct PullRequestPaneView: View {
             }
         }
         .onDisappear {
+            if let activeReview { reviewDrafts.markStale(.init(activeReview)) }
             feed?.setVisible(false, for: viewer)
             setTerminalActivityFeed(nil)
         }
@@ -149,10 +304,14 @@ struct PullRequestPaneView: View {
                 PublishedChangesView(
                     identity: identity, feed: feed, localWorkspace: localWorkspace,
                     isVisible: isVisible && scope == .changes, reviewJump: reviewJump,
+                    onReviewLine: beginLineReview,
+                    onReviewSnapshot: selectPublishedReviewSnapshot,
                     activation: changesActivation,
                     onActivationConsumed: { activation in
                         if changesActivation == activation { changesActivation = nil }
-                    }
+                    },
+                    reviewedRevision: acceptedPublishedRevision,
+                    onLoadLatestRevision: acceptPublishedRevision
                 )
                 .opacity(scope == .changes ? 1 : 0)
                 .allowsHitTesting(scope == .changes)
@@ -187,7 +346,10 @@ struct PullRequestPaneView: View {
                 if let problem = feed.problem {
                     statusBanner(problem, lastUpdated: feed.lastUpdated)
                 }
-                if feed.hasUnseenHead {
+                if let acceptedPublishedRevision,
+                    acceptedPublishedRevision.head != summary.headOID.lowercased()
+                        || acceptedPublishedRevision.base != summary.baseOID.lowercased()
+                {
                     HStack {
                         Label("New push", systemImage: "arrow.up.circle")
                         Spacer()
@@ -346,6 +508,41 @@ struct PullRequestPaneView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
+            if let target = verifiedReviewTarget {
+                let draft = reviewDrafts[.init(target)]
+                if target.state == .open || draft.hasContent || draft.isUncertain {
+                    Button("Review") { openReview(target) }
+                        .accessibilityFocused($reviewFocused)
+                        .awButtonStyle(.link)
+                        .disabled(!isCurrentReview(target) && !draft.hasContent && !draft.isUncertain)
+                        .help(
+                            hasReviewedLatest
+                                ? String(localized: "Review this published revision")
+                                : String(localized: "Load the latest published changes before reviewing")
+                        )
+                }
+                let earlier = reviewDrafts.earlierDrafts(than: target)
+                if earlier.count == 1, let draft = earlier.first {
+                    Button("Earlier Draft") { openReview(draft) }
+                        .awButtonStyle(.link)
+                } else if !earlier.isEmpty {
+                    Menu("Earlier Drafts") {
+                        ForEach(Array(earlier.enumerated()), id: \.offset) { _, draft in
+                            let state = reviewDrafts[.init(draft)]
+                            Button {
+                                openReview(draft)
+                            } label: {
+                                if state.isUncertain {
+                                    Text("Check status · \(String(draft.headOID.prefix(7)))")
+                                } else {
+                                    Text("Draft · \(String(draft.headOID.prefix(7)))")
+                                }
+                            }
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                }
+            }
             if let feed = currentFeed, !requiresSettings(feed.problem) {
                 Button {
                     feed.refresh()
