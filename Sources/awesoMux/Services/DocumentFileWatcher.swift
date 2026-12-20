@@ -134,8 +134,13 @@ final class DocumentFileWatcher {
         if requiresRegularFileWithoutSymlinks {
             secureOpenTask = Task { [weak self] in
                 let opener = Task.detached(priority: .utility) {
-                    guard !Task.isCancelled else { return Int32(-1) }
-                    return Self.openRegularFile(path)
+                    for attempt in 0...retryBudget {
+                        guard !Task.isCancelled else { break }
+                        let (fd, missing) = Self.openRegularFile(path)
+                        guard missing, attempt < retryBudget else { return fd }
+                        try? await Task.sleep(for: .milliseconds(10))
+                    }
+                    return Int32(-1)
                 }
                 let fd = await withTaskCancellationHandler {
                     await opener.value
@@ -180,15 +185,15 @@ final class DocumentFileWatcher {
         installSource(fd, notifyOnCompletion: notifyOnCompletion)
     }
 
-    private nonisolated static func openRegularFile(_ path: String) -> Int32 {
+    private nonisolated static func openRegularFile(_ path: String) -> (fd: Int32, missing: Bool) {
         let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW_ANY | O_NONBLOCK)
-        guard fd != -1 else { return -1 }
+        guard fd != -1 else { return (-1, errno == ENOENT) }
         var info = stat()
         guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1 else {
             Darwin.close(fd)
-            return -1
+            return (-1, false)
         }
-        return fd
+        return (fd, false)
     }
 
     private func installSource(_ fd: Int32, notifyOnCompletion: Bool) {
