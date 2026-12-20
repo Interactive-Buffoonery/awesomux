@@ -27,6 +27,8 @@ struct PublishedChangesView: View {
     var onFocusableView: ((UnifiedPatchFindResponder) -> Void)? = nil
     var activation: Activation? = nil
     var onActivationConsumed: (Activation) -> Void = { _ in }
+    var reviewedRevision: PublishedChangesRevision? = nil
+    var onLoadLatestRevision: ((PublishedChangesSnapshot) -> Void)? = nil
 
     private struct Request: Equatable {
         let id = UUID()
@@ -36,6 +38,7 @@ struct PublishedChangesView: View {
     }
 
     @State private var request: Request?
+    @State private var explicitlyRequestedRevision: PublishedChangesRevision?
     @State private var pinned: PublishedChangesRevision?
     @State private var snapshot: PublishedChangesSnapshot?
     @State private var attemptedRequest: Request?
@@ -123,19 +126,17 @@ struct PublishedChangesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onChange(of: reviewJump?.request.id) { threadJump = nil }
         .onDisappear { feed.setVisible(false, for: threadViewer) }
         .onChange(of: summaryKey, initial: true) { old, new in
             guard old != new || pinned == nil else { return }
             clear()
             guard let new, let revision else { return }
             history = PublishedChangesHistory.observe(identity: identity, providerID: new.providerID, revision: revision)
-            let initial =
-                PublishedChangesRevision(
-                    base: feed.reviewedBase ?? revision.base, head: feed.reviewedHead ?? revision.head
-                ) ?? revision
-            pinned = initial
+            pinned = reviewedRevision ?? revision
             consumeActivation()
+        }
+        .onChange(of: reviewJump) {
+            threadJump = nil
         }
         .onChange(of: activation) { consumeActivation() }
         .task(id: TaskKey(request: request, isVisible: isVisible)) {
@@ -251,7 +252,7 @@ struct PublishedChangesView: View {
         } else if snapshot.comparison != .entire {
             statusRow(title(for: snapshot.comparison), systemImage: "clock")
         }
-        if let reviewJump, jump(for: snapshot) == nil {
+        if let reviewJump = threadJump ?? reviewJump, jump(for: snapshot) == nil {
             HStack {
                 statusRow(
                     String(localized: "That review line is unavailable in this comparison."),
@@ -310,6 +311,7 @@ struct PublishedChangesView: View {
     private struct ThreadLocation: Identifiable {
         let id: String
         let location: UnifiedPatch.Location
+        let providerURL: URL?
     }
 
     private func reviewThreads(_ snapshot: PublishedChangesSnapshot) -> some View {
@@ -323,8 +325,8 @@ struct PublishedChangesView: View {
             default: return nil
             }
             let location = UnifiedPatch.Location(path: thread.path, side: side, line: line)
-            guard snapshot.patch.files.contains(where: { $0.row(at: location) != nil }) else { return nil }
-            return ThreadLocation(id: thread.id, location: location)
+            guard patchLocation(for: location, in: snapshot.patch) != nil else { return nil }
+            return ThreadLocation(id: thread.id, location: location, providerURL: thread.comments.first?.url)
         }
         return DisclosureGroup(isExpanded: $reviewThreadsExpanded) {
             ScrollView {
@@ -333,7 +335,7 @@ struct PublishedChangesView: View {
                         PullRequestReviewThreadCard(context: context, threadID: thread.id) {
                             threadJump = ReviewJump(
                                 base: snapshot.revision.base, head: snapshot.to,
-                                request: UnifiedPatchView.JumpRequest(location: thread.location), providerURL: nil
+                                request: UnifiedPatchView.JumpRequest(location: thread.location), providerURL: thread.providerURL
                             )
                         }
                     }
@@ -423,9 +425,9 @@ struct PublishedChangesView: View {
 
     private func loadLatest() {
         guard let revision else { return }
+        explicitlyRequestedRevision = revision
         pinned = revision
-        let comparison = request?.comparison ?? .entire
-        select(comparison == .firstSeen ? .entire : comparison, showsHistory: sinceLastLook)
+        select(.entire, showsHistory: false)
     }
 
     private func select(_ comparison: PublishedChangesComparison, showsHistory: Bool) {
@@ -465,8 +467,12 @@ struct PublishedChangesView: View {
             guard self.request == request, summaryKey == key, !Task.isCancelled else { return }
             loadedKey = key
             snapshot = result
-            if let revision, result.revision.matches(revision), result.to == revision.head {
-                feed.acceptLatestHead()
+            if let explicitlyRequestedRevision, result.comparison == .entire, result.fallback == nil,
+                result.revision.matches(explicitlyRequestedRevision),
+                revision.map({ result.revision.matches($0) }) == true
+            {
+                onLoadLatestRevision?(result)
+                self.explicitlyRequestedRevision = nil
             }
             if canReviewRevision(result) { onReviewSnapshot?(result) }
         } catch {
@@ -477,6 +483,7 @@ struct PublishedChangesView: View {
 
     private func clear() {
         request = nil
+        explicitlyRequestedRevision = nil
         snapshot = nil
         attemptedRequest = nil
         loadedKey = nil
@@ -484,14 +491,28 @@ struct PublishedChangesView: View {
         history = nil
         loadError = nil
         isLoading = false
+        threadJump = nil
     }
 
     private func jump(for snapshot: PublishedChangesSnapshot) -> UnifiedPatchView.JumpRequest? {
         guard snapshot.comparison == .entire, let reviewJump = threadJump ?? reviewJump,
             reviewJump.head == snapshot.to, reviewJump.base == snapshot.revision.base,
-            snapshot.patch.files.contains(where: { $0.row(at: reviewJump.request.location) != nil })
+            let location = patchLocation(for: reviewJump.request.location, in: snapshot.patch)
         else { return nil }
-        return reviewJump.request
+        return UnifiedPatchView.JumpRequest(location: location, id: reviewJump.request.id)
+    }
+
+    private func patchLocation(for provider: UnifiedPatch.Location, in patch: UnifiedPatch) -> UnifiedPatch.Location? {
+        let matches = patch.files.compactMap { file -> UnifiedPatch.Location? in
+            // GitHub stores the changed file path on both sides of a review.
+            // A removed line in a rename belongs to that file's old path.
+            guard file.path?.utf8.elementsEqual(provider.path.utf8) == true,
+                let rawPath = provider.side == .old ? file.oldPath : file.newPath
+            else { return nil }
+            let location = UnifiedPatch.Location(path: rawPath, side: provider.side, line: provider.line)
+            return file.row(at: location) != nil ? location : nil
+        }
+        return matches.count == 1 ? matches.first : nil
     }
 
     private func canReview(_ snapshot: PublishedChangesSnapshot) -> Bool {

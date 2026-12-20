@@ -465,7 +465,9 @@ struct UnifiedPatchView: View {
                     .accessibilityHidden(true)
             }
         return Group {
-            if complete, let head = publishedHead, let onReviewLine, let location = file.location(for: row, on: side) {
+            if complete, side != .old || row.kind == .deletion,
+                let head = publishedHead, let onReviewLine, let location = file.location(for: row, on: side)
+            {
                 Button {
                     onReviewLine(head, location)
                 } label: {
