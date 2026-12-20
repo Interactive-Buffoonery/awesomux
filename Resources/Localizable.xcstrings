@@ -4831,6 +4831,9 @@
         }
       }
     },
+    "Older versions of awesoMux can’t load any connections while a SOCKS5 profile is saved. Remove SOCKS5 profiles here before downgrading." : {
+
+    },
     "omitted" : {
       "comment" : "Heading marking one agent transcript record that was too large to display"
     },

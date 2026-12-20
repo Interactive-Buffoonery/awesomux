@@ -537,6 +537,18 @@ struct SourceControlProfileEditor: View {
             }
             .frame(maxHeight: 330)
 
+            if URL(string: proxy.trimmingCharacters(in: .whitespacesAndNewlines))?.scheme?.lowercased() == "socks5" {
+                Label(
+                    String(
+                        localized:
+                            "Older versions of awesoMux can’t load any connections while a SOCKS5 profile is saved. Remove SOCKS5 profiles here before downgrading."
+                    ),
+                    systemImage: "exclamationmark.triangle"
+                )
+                .awFont(AwFont.UI.label)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .awFont(AwFont.UI.label)
