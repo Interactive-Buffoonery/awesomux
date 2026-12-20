@@ -245,6 +245,14 @@ Select **Changes** on the PR tab. **Published** shows the commits under review, 
 
 **Mark Reviewed Locally** saves a checkpoint on this Mac. It leaves the PR and its approval state unchanged. Open **Since last look** and choose **Since review** for the changes since that checkpoint, **First seen** to revisit the original comparison, or **Compare pushes** to compare the first head you saw with the current head. If the base or history changed, check the notice above the patch.
 
+### Edit a PR and answer comments
+
+Use **Edit Description** to change the Markdown. Choose **Preview** to check it, then **Save Changes** to send it to GitHub. If the description changed while you were writing, compare the versions before saving again.
+
+Expand **Discussion** to quote a comment or **Reply** in a code thread. Use **Resolve Thread** or **Reopen Thread** to change its status. You can also open a thread from the corresponding line in **Changes**. **Draft for Agent** prepares a quote you can edit and copy. Paste it into the agent yourself when you're ready.
+
+Check the account and repository before posting. Drafts stay in memory, so copy unfinished work before quitting. If a submission has an unknown result, check GitHub before allowing another attempt.
+
 ### Read or resume a conversation
 
 `⌥⌘T` opens a read-only transcript for the active Claude Code, Codex, OpenCode or Pi session when awesoMux can identify it.

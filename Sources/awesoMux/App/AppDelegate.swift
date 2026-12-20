@@ -744,6 +744,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let triggerDescription = currentEventDescription
         lastTerminateTrigger = triggerDescription
         let isSystemInitiated = isSystemInitiatedQuit
+        guard PullRequestDraftCloseGuard.permitsQuit() else { return .terminateCancel }
+        let hasUnsentDrafts = PullRequestDraftCloseGuard.hasUnsentDrafts
 
         // The synchronous risk walk (surface enumeration + libproc sampling)
         // also runs on system quit so risky sessions can be warned about. It
@@ -767,7 +769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         switch QuitTerminationPolicy.decision(
             isSystemInitiatedQuit: isSystemInitiated,
-            hasRiskySessions: !riskySessions.isEmpty
+            hasRiskySessions: !riskySessions.isEmpty || hasUnsentDrafts
         ) {
         case .terminateNow:
             return deferTerminationForBridgeDrain() ? .terminateLater : .terminateNow
@@ -785,7 +787,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isSystemQuitWarningPresented = true
             presentSystemQuitRiskWarning(
                 riskySessions: riskySessions,
-                triggerDescription: triggerDescription
+                triggerDescription: triggerDescription,
+                hasUnsentDrafts: hasUnsentDrafts
             )
             return .terminateLater
         case .presentUserQuitRiskAlert:
@@ -797,7 +800,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             isQuitRiskAlertPresented = true
-            presentQuitRiskAlert(riskySessions: riskySessions)
+            presentQuitRiskAlert(riskySessions: riskySessions, hasUnsentDrafts: hasUnsentDrafts)
             return .terminateLater
         }
     }
@@ -1091,7 +1094,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func presentSystemQuitRiskWarning(
         riskySessions: [TerminalSession],
-        triggerDescription: String
+        triggerDescription: String,
+        hasUnsentDrafts: Bool
     ) {
         pendingSystemQuitWarningTimeout?.cancel()
         pendingSystemQuitWarningTimeout = nil
@@ -1102,13 +1106,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             localized: "Quit awesoMux?",
             comment: "Title of the system quit warning dialog shown when sessions have running activity."
         )
-        alert.informativeText = [
-            quitRiskInformativeText(for: riskySessions),
-            String(
+        alert.informativeText =
+            quitRiskDetails(riskySessions, hasUnsentDrafts: hasUnsentDrafts) + "\n\n"
+            + (hasUnsentDrafts
+                ? String(
+                    localized: "Quit will be canceled unless you confirm.",
+                    comment: "Quit warning with unsent pull request drafts and no timeout")
+                : String(
                 localized: "macOS will quit awesoMux automatically in a few seconds unless you cancel.",
                 comment: "System quit warning body explaining the alert times out and defaults to quitting."
-            )
-        ].joined(separator: "\n\n")
+                ))
 
         // Cancel added first → NSAlert auto-makes it the Return-key default,
         // matching every other destructive alert in this file (accidental
@@ -1154,7 +1161,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     alert.window.orderOut(nil)
                 }
             }
-            if outcome == .userCancelled {
+            if outcome == .userCancelled
+                || (outcome == .timedOut && PullRequestDraftCloseGuard.hasUnsentDrafts)
+                || (!hasUnsentDrafts && PullRequestDraftCloseGuard.hasUnsentDrafts)
+                || !PullRequestDraftCloseGuard.permitsQuit()
+            {
                 recordQuitCancellation(dismissing: alert)
                 NSApp.reply(toApplicationShouldTerminate: false)
             } else {
@@ -1191,14 +1202,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func presentQuitRiskAlert(riskySessions: [TerminalSession]) {
+    private func presentQuitRiskAlert(riskySessions: [TerminalSession], hasUnsentDrafts: Bool) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(
             localized: "Quit awesoMux?",
             comment: "Title of the quit confirmation dialog shown when sessions have running activity."
         )
-        alert.informativeText = quitRiskInformativeText(for: riskySessions)
+        alert.informativeText = quitRiskDetails(riskySessions, hasUnsentDrafts: hasUnsentDrafts)
 
         // Cancel is intentionally first so it's the default (Return-key)
         // button — accidental Return on this dialog must NOT destroy work.
@@ -1221,7 +1232,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let reply: (NSApplication.ModalResponse) -> Void = { [weak self, weak alert] response in
             self?.isQuitRiskAlertPresented = false
             // Cancel = first button, Quit Anyway = second button.
-            guard response == .alertSecondButtonReturn else {
+            guard response == .alertSecondButtonReturn,
+                hasUnsentDrafts || !PullRequestDraftCloseGuard.hasUnsentDrafts,
+                PullRequestDraftCloseGuard.permitsQuit()
+            else {
                 self?.recordQuitCancellation(dismissing: alert)
                 NSApp.reply(toApplicationShouldTerminate: false)
                 return
@@ -1242,6 +1256,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // directly — no Task hop, no reply race.
             reply(alert.runModal(keyboardAccept: quitButton))
         }
+    }
+
+    private func quitRiskDetails(_ riskySessions: [TerminalSession], hasUnsentDrafts: Bool) -> String {
+        var details: [String] = []
+        if !riskySessions.isEmpty { details.append(quitRiskInformativeText(for: riskySessions)) }
+        if hasUnsentDrafts { details.append(PullRequestDraftCloseGuard.quitDetail) }
+        return details.joined(separator: "\n\n")
     }
 
     private enum QuitAlertPresentationTarget {

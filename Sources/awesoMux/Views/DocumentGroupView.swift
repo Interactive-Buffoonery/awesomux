@@ -128,6 +128,7 @@ struct DocumentGroupView: View {
     // .equatable() gate can't be trusted to pass env invalidation through.
     @Environment(\.awAccent) private var accentResolver
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @State private var reviewAgentDraft: ReviewAgentDraftPresentation?
     @Environment(\.controlActiveState) private var controlActiveState
     @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions
     @Environment(AppSettingsStore.self) private var appSettingsStore
@@ -205,10 +206,8 @@ struct DocumentGroupView: View {
                 onCloseTab: { tab in
                     let closeTab = {
                         let closedTitle = tab.title
-                        sessionStore.closeDocumentPane(
-                            documentID: tab.id,
-                            in: session.id
-                        )
+                        guard PullRequestDraftCloseGuard.closeTab(tab, in: session.id, store: sessionStore)
+                        else { return }
                         SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore)
                         // Mirror the terminal close X's "Pane closed" announcement:
                         // the close either swaps a neighbor tab in (its own
@@ -272,6 +271,13 @@ struct DocumentGroupView: View {
                     onDocumentUnavailable: { documentFocus.cancel() },
                     terminalSessionID: session.id,
                     localWorkspace: session
+                )
+                .environment(
+                    \.pullRequestAgentHandoff,
+                    PullRequestAgentHandoff { source in
+                        guard source.identity == document.pullRequestIdentity, source.hasCurrentProfile else { return }
+                        reviewAgentDraft = ReviewAgentDraftPresentation(source: source, destination: currentReviewAgent())
+                    }
                 )
                 .id(document.id)
             case (false, .document):
@@ -469,6 +475,13 @@ struct DocumentGroupView: View {
                     focusRequestID: fileBrowserFocusRequestID
                 )
             }
+        }
+        .sheet(item: $reviewAgentDraft) { presentation in
+            PullRequestAgentDraftSheet(
+                source: presentation.source,
+                destination: presentation.destination?.label,
+                destinationIsCurrent: { currentReviewAgent() == presentation.destination }
+            )
         }
         .sheet(item: $composerContext, onDismiss: restoreFocusAfterComposer) { context in
             RichInputComposerSheet(
@@ -990,6 +1003,19 @@ struct DocumentGroupView: View {
     /// uses, so nil associations recover to a direct sibling and stale explicit
     /// ones fail closed. Keyed by document id (not the current selection) so a
     /// pinned composer resolves against session.layout regardless of the tab shown.
+    private func currentReviewAgent() -> ReviewAgentDestination? {
+        guard sessionStore.selectedSessionID == session.id,
+            let pane = sessionStore.session(id: session.id)?.activePane,
+            pane.agentKindIsRuntimeEstablished,
+            ExecutionContext(plan: pane.executionPlan).capability(.stageLocalDocumentPath).isAllowed,
+            let foreground = runtime.foregroundComm(in: pane.id),
+            AgentPromptGate.foregroundCommandMatches(pane.agentKind, observedCommand: foreground),
+            let generation = runtime.foregroundGeneration(in: pane.id)
+        else { return nil }
+        let title = RichInputStaging.stagedPayload(pane.title)
+        return ReviewAgentDestination(paneID: pane.id, generation: generation, label: "\(pane.agentKind.displayName) · \(title)")
+    }
+
     private func resolveSendTarget(for documentID: DocumentPane.ID) -> DocumentNudgeTargetResolution {
         let integrations = appSettingsStore.agentIntegrations.value
         return DocumentPaneSendBar.resolveHandoffTarget(
@@ -1141,6 +1167,18 @@ struct DocumentGroupView: View {
         TerminalAccessibilityAnnouncer.announce(reason)
         return .failed(reason)
     }
+}
+
+private struct ReviewAgentDraftPresentation: Identifiable {
+    let id = UUID()
+    let source: PullRequestAgentDraftSource
+    let destination: ReviewAgentDestination?
+}
+
+private struct ReviewAgentDestination: Equatable {
+    let paneID: TerminalPane.ID
+    let generation: AgentForegroundIncarnation
+    let label: String
 }
 
 /// Pins the document + resolved target a composer targets, captured when it
