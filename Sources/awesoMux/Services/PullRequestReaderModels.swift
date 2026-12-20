@@ -60,10 +60,10 @@ struct PullRequestReviewThread: Identifiable, Equatable, Sendable {
     let originalCommitOID: String?
     let commitOID: String?
     let isOutdated: Bool
-    let isResolved: Bool
+    var isResolved: Bool
     let viewerCanReply: Bool
-    let viewerCanResolve: Bool
-    let viewerCanUnresolve: Bool
+    var viewerCanResolve: Bool
+    var viewerCanUnresolve: Bool
     var comments: [PullRequestComment]
     var commentCursor: String?
     var hasMoreComments: Bool { commentCursor != nil }

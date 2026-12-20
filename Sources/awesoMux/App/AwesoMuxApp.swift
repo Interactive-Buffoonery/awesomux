@@ -1848,9 +1848,14 @@ package struct AwesoMuxApp: App {
         case .proceed:
             break
         }
+        let drafts = PullRequestDraftCloseGuard.affectedIdentities(in: [confirmed], store: sessionStore)
+        guard PullRequestDraftCloseGuard.allowsDiscard(drafts),
+            sessionStore.session(id: confirmed.id) == confirmed
+        else { return }
         floatingPanelController.evictFloatingSlot(for: confirmed.id)
         ghosttyRuntime.discardSurfaces(for: confirmed)
         sessionStore.closeSession(id: confirmed.id)
+        PullRequestDraftCloseGuard.discardClosed(drafts, in: sessionStore)
         announceClosed(title: voTitle)
     }
 
@@ -1899,12 +1904,17 @@ package struct AwesoMuxApp: App {
             announceCleared(title: voTitle)
             return
         }
+        let drafts = PullRequestDraftCloseGuard.affectedIdentities(in: [confirmed], store: sessionStore)
+        guard PullRequestDraftCloseGuard.allowsDiscard(drafts),
+            sessionStore.session(id: confirmed.id) == confirmed
+        else { return }
         var daemonIDs: [TerminalSessionID] = []
         confirmed.layout.forEachPane { daemonIDs.append($0.terminalSessionID) }
         daemonIDs.append(contentsOf: floatingPanelController.floatingDaemonIDs(for: confirmed.id))
         floatingPanelController.evictFloatingSlot(for: confirmed.id)
         ghosttyRuntime.discardSurfaces(for: confirmed)
         sessionStore.closeSession(id: confirmed.id, captureRecentlyClosed: false)
+        PullRequestDraftCloseGuard.discardClosed(drafts, in: sessionStore)
         announceCleared(title: voTitle)
         killClearedDaemons(daemonIDs, title: voTitle)
     }
@@ -2096,6 +2106,11 @@ package struct AwesoMuxApp: App {
             return
         }
         let sessionsToClose = liveGroup.sessions.filter { confirmedSet.contains($0.id) }
+        let drafts = PullRequestDraftCloseGuard.affectedIdentities(in: sessionsToClose, store: sessionStore)
+        guard PullRequestDraftCloseGuard.allowsDiscard(drafts),
+            sessionStore.groups.first(where: { $0.id == liveGroup.id }) == liveGroup
+        else { return }
+        defer { PullRequestDraftCloseGuard.discardClosed(drafts, in: sessionStore) }
         for session in sessionsToClose {
             floatingPanelController.evictFloatingSlot(for: session.id)
             ghosttyRuntime.discardSurfaces(for: session)
@@ -2751,7 +2766,8 @@ package struct AwesoMuxApp: App {
             else {
                 return
             }
-            sessionStore.closeDocumentPane(documentID: selectedTab.id, in: session.id)
+            guard PullRequestDraftCloseGuard.closeTab(selectedTab, in: session.id, store: sessionStore)
+            else { return }
             SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore)
             // Same announcement as the pill's close X (TerminalPaneView) so the
             // outcome is spoken regardless of which affordance closed the tab.

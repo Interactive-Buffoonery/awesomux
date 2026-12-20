@@ -1,4 +1,5 @@
 import AppKit
+import AwesoMuxCore
 import Foundation
 import Observation
 
@@ -67,6 +68,7 @@ final class PullRequestFeed {
     @ObservationIgnored private var automaticDiscussion = false
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var bodyMarker: String?
+    @ObservationIgnored private var bodyWrite = UUID()
     @ObservationIgnored private var checksMarker: String?
     @ObservationIgnored private var discussionMarker: String?
     @ObservationIgnored private var lastChecksRead: Date?
@@ -209,6 +211,43 @@ final class PullRequestFeed {
         Self.coordinator.arm()
     }
 
+    func applyConversationUpdate(
+        _ update: PullRequestConversationUpdate, identity: PullRequestIdentity,
+        credentialGeneration: UUID, pullRequestID: String, repositoryID: String
+    ) {
+        let profile = repository.profile
+        guard profile.id == identity.profileID, profile.host == identity.host,
+            profile.expectedAccount?.id == identity.accountID,
+            profile.expectedAccount?.login.caseInsensitiveCompare(identity.accountLogin) == .orderedSame,
+            repository.slug.lowercased() == identity.repository, number == identity.number,
+            verifiedCredentialGeneration == credentialGeneration, summary?.id == pullRequestID,
+            summary?.repositoryID == repositoryID
+        else { return }
+
+        switch update {
+        case .description(let body):
+            bodyWrite = UUID()
+            summary?.body = body
+            bodyMarker = nil
+        case .comment(let comment):
+            discussionTask?.cancel()
+            discussion.comments = replacePage(discussion.comments, with: [comment])
+            discussionProblem = nil
+        case .reply(let threadID, let comment):
+            guard let index = discussion.threads.firstIndex(where: { $0.id == threadID }) else { return }
+            discussionTask?.cancel()
+            discussion.threads[index].comments = replacePage(discussion.threads[index].comments, with: [comment])
+            discussionProblem = nil
+        case .thread(let threadID, let resolved, let viewerCanResolve, let viewerCanUnresolve):
+            guard let index = discussion.threads.firstIndex(where: { $0.id == threadID }) else { return }
+            discussionTask?.cancel()
+            discussion.threads[index].isResolved = resolved
+            discussion.threads[index].viewerCanResolve = viewerCanResolve
+            discussion.threads[index].viewerCanUnresolve = viewerCanUnresolve
+            discussionProblem = nil
+        }
+    }
+
     private var canReadDetails: Bool {
         !viewers.isEmpty && Self.coordinator.foreground && verifiedCredentialGeneration != nil
     }
@@ -249,6 +288,7 @@ final class PullRequestFeed {
         lastProbe = .now
         isRefreshing = true
         let generation = generation
+        let bodyWrite = bodyWrite
         task = Task {
             defer {
                 if self.generation == generation {
@@ -269,7 +309,9 @@ final class PullRequestFeed {
                     verifiedCredentialGeneration = result.credentialGeneration
                 }
                 var fresh = result.value
-                if fresh.body != nil {
+                if self.bodyWrite != bodyWrite {
+                    fresh.body = summary?.body
+                } else if fresh.body != nil {
                     bodyMarker = fresh.activityMarker
                 } else {
                     fresh.body = summary?.body

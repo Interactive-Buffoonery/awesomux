@@ -48,12 +48,30 @@ struct PullRequestPaneView: View {
         return feed
     }
 
+    private var conversation: PullRequestConversationContext? {
+        guard let identity, let feed = currentFeed else { return nil }
+        return PullRequestConversationContext(pullRequest: identity, feed: feed)
+    }
+
+    private var isEditingDescription: Bool {
+        guard let conversation, let key = descriptionDraftKey else { return false }
+        return conversation.drafts[key] != nil
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             titleBar
             rule
-            if scope == .pullRequest {
+            if scope == .pullRequest && !isEditingDescription {
                 DocumentFindBar(search: documentSearch, isTranscript: false)
+            }
+            if let conversation, let key = conversation.uncertainKey,
+                !requiresSettings(currentFeed?.problem)
+            {
+                PullRequestConversationFeedback(context: conversation, key: key)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(AwSpacing.panelPadding)
+                rule
             }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -75,6 +93,12 @@ struct PullRequestPaneView: View {
             else { return }
             onRefreshRequestConsumed(request)
             refreshBaseline = current
+        }
+        .onChange(of: isEditingDescription) { _, editing in
+            if editing {
+                dismissFind()
+                onDocumentUnavailable?()
+            }
         }
         .onChange(of: requiresSettings(currentFeed?.problem)) { _, unavailable in
             if unavailable {
@@ -229,18 +253,57 @@ struct PullRequestPaneView: View {
                     .textSelection(.enabled)
             }
             branchPair(summary)
-            let body =
-                summary.body?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-                ? summary.body ?? ""
-                : String(localized: "No description")
-            PullRequestDescriptionText(
-                source: body, trustedHost: identity?.host, search: documentSearch,
-                onTextViewAvailable: onTextViewAvailable
-            )
-            .padding(.top, 6)
+            descriptionHeading(summary)
+            if let conversation, let key = descriptionDraftKey, conversation.drafts[key] != nil {
+                PullRequestConversationComposer(
+                    context: conversation, key: key,
+                    title: String(localized: "PR description Markdown"),
+                    submitLabel: String(localized: "Save Changes"),
+                    allowEmpty: true,
+                    canPost: summary.viewerCanUpdate == true
+                ) { .editDescription(original: $0.original, replacement: $0.text) }
+            } else {
+                let body =
+                    summary.body?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                    ? summary.body ?? ""
+                    : String(localized: "No description")
+                PullRequestDescriptionText(
+                    source: body, trustedHost: identity?.host, search: documentSearch,
+                    onTextViewAvailable: onTextViewAvailable
+                )
+                .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 16)
+    }
+
+    private var descriptionDraftKey: PullRequestConversationDrafts.Key? {
+        conversation?.key(.description)
+    }
+
+    private func descriptionHeading(_ summary: PullRequestSummary) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { descriptionHeadingControls(summary) }
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 6) { descriptionHeadingControls(summary) }
+        }
+    }
+
+    @ViewBuilder
+    private func descriptionHeadingControls(_ summary: PullRequestSummary) -> some View {
+        Text(String(localized: "Description"))
+            .awFont(AwFont.UI.label)
+            .accessibilityAddTraits(.isHeader)
+        if summary.viewerCanUpdate == true, let conversation, conversation.credentialGeneration != nil,
+            let key = descriptionDraftKey, conversation.drafts[key] == nil
+        {
+            Button(String(localized: "Edit Description")) {
+                let body = summary.body ?? ""
+                conversation.open(key, original: body, text: body)
+            }
+            .awButtonStyle(.link)
+        }
     }
 
     private func branchPair(_ summary: PullRequestSummary) -> some View {
@@ -542,10 +605,21 @@ private extension PullRequestPaneView {
                 }
                 let comments = feed.discussion.comments + feed.discussion.reviews.map(\.comment)
                 ForEach(comments.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }) { entry in
-                    commentCard(entry)
+                    commentCard(entry, canQuote: feed.discussion.comments.contains { $0.id == entry.id })
                 }
-                ForEach(feed.discussion.threads) { thread in
-                    threadCard(thread, feed: feed)
+                if let conversation {
+                    ForEach(feed.discussion.threads) { thread in
+                        let jump = feed.summary.flatMap { exactReviewJump(thread, summary: $0) }
+                        PullRequestReviewThreadCard(
+                            context: conversation, threadID: thread.id,
+                            onJumpToChange: jump.map { jump in
+                                {
+                                    show(.changes, jump: jump)
+                                }
+                            }
+                        )
+                    }
+                    newComment(conversation)
                 }
                 if feed.isLoadingDiscussion {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading discussion")
@@ -582,22 +656,6 @@ private extension PullRequestPaneView {
         }
     }
 
-    func commentCard(_ comment: PullRequestComment) -> some View {
-        commentContent(comment)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
-            .overlay { RoundedRectangle(cornerRadius: AwRadius.button).strokeBorder(Color.aw.border2) }
-    }
-
-    func commentContent(_ comment: PullRequestComment) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(comment.author ?? String(localized: "Unknown author"))
-                .awFont(AwFont.UI.label)
-            PullRequestMarkdown(source: comment.body, trustedHost: identity?.host)
-        }
-    }
-
     private func exactReviewJump(
         _ thread: PullRequestReviewThread, summary: PullRequestSummary
     ) -> PublishedChangesView.ReviewJump? {
@@ -613,39 +671,53 @@ private extension PullRequestPaneView {
         )
     }
 
-    func threadCard(_ thread: PullRequestReviewThread, feed: PullRequestFeed) -> some View {
+    func commentCard(_ comment: PullRequestComment, canQuote: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            let location = thread.line ?? thread.originalLine
-            Text(location.map { "\(thread.path):\($0)" } ?? thread.path)
-                .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
-                .textSelection(.enabled)
-            if thread.isOutdated {
-                Text("Earlier revision").awFont(AwFont.UI.meta).foregroundStyle(Color.aw.railText)
-            }
-            if thread.isResolved {
-                Text("Resolved").awFont(AwFont.UI.meta).foregroundStyle(Color.aw.status.output)
-            }
-            if let summary = feed.summary, let jump = exactReviewJump(thread, summary: summary) {
-                Button("Jump to changed line") {
-                    show(.changes, jump: jump)
+            PullRequestConversationCommentBody(comment: comment, host: identity?.host)
+            if canQuote, let conversation {
+                let key = conversation.key(.comment(quotedCommentID: comment.id))
+                if conversation.drafts[key] != nil {
+                    PullRequestConversationComposer(
+                        context: conversation, key: key,
+                        title: String(localized: "Quoted reply Markdown"),
+                        submitLabel: String(localized: "Post Comment"),
+                        allowEmpty: false
+                    ) { .comment(body: $0.text) }
+                } else if conversation.credentialGeneration != nil {
+                    Button(String(localized: "Quote Reply")) {
+                        let quote =
+                            comment.body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                            .map { "> " + $0 }.joined(separator: "\n") + "\n\n"
+                        conversation.open(key, text: quote)
+                    }
+                    .awButtonStyle(.link)
                 }
-                .awButtonStyle(.link)
-            } else if let url = thread.comments.first?.url {
-                Button("Open thread in browser") { openURL(url) }
-                    .awButtonStyle(.link)
-            }
-            ForEach(thread.comments) { commentContent($0) }
-            if thread.hasMoreComments {
-                Button("Load more replies") { feed.loadMoreComments(in: thread.id) }
-                    .awButtonStyle(.link)
-                    .disabled(feed.isLoadingDiscussion)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
-        .overlay { RoundedRectangle(cornerRadius: AwRadius.button).strokeBorder(Color.aw.border2) }
+        .overlay {
+            RoundedRectangle(cornerRadius: AwRadius.button)
+                .strokeBorder(Color.aw.border2)
+                .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder
+    func newComment(_ conversation: PullRequestConversationContext) -> some View {
+        let key = conversation.key(.comment(quotedCommentID: nil))
+        if conversation.drafts[key] != nil {
+            PullRequestConversationComposer(
+                context: conversation, key: key,
+                title: String(localized: "Conversation comment Markdown"),
+                submitLabel: String(localized: "Post Comment"),
+                allowEmpty: false
+            ) { .comment(body: $0.text) }
+        } else if conversation.credentialGeneration != nil {
+            Button(String(localized: "Add Comment")) { conversation.open(key) }
+                .awButtonStyle(.link)
+        }
     }
 
     func statusBanner(_ problem: ForgeError, lastUpdated: Date?) -> some View {
