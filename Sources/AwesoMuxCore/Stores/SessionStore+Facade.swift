@@ -271,7 +271,7 @@ extension SessionStore {
         )
     }
 
-    /// Applies visible-text detector state to a pane. Public unread deltas only
+    /// Applies foreground process or visible-text detection to a pane. Public unread deltas only
     /// add badges. `paneID` defaults to the session's active pane.
     @discardableResult
     public func applyDetectedAgentState(
@@ -279,15 +279,19 @@ extension SessionStore {
         paneID: TerminalPane.ID? = nil,
         detectedState: AgentState?,
         agentKind: AgentKind? = nil,
+        agentKindIsAuthoritative: Bool = false,
         isLiveCodexQuestion: Bool = false,
         clearsAttention: Bool,
         clearsUnreadNotifications: Bool = false,
         unreadNotificationDelta: Int = 0
     ) -> Bool {
-        guard let targetPaneID = resolvedPaneID(sessionID: id, paneID: paneID),
-            !runtimeEventReducer.suppressesHeuristicState(for: targetPaneID)
-        else {
-            return false
+        guard let targetPaneID = resolvedPaneID(sessionID: id, paneID: paneID) else { return false }
+        if runtimeEventReducer.suppressesHeuristicState(for: targetPaneID) {
+            // The exiting process can still be foreground when its SessionEnd arrives.
+            guard agentKindIsAuthoritative, let agentKind, agentKind != .shell,
+                agentKind != runtimeEventReducer.lastEndedAgentKind(for: targetPaneID)
+            else { return false }
+            runtimeEventReducer.stateByPaneID[targetPaneID]?.suppressesHeuristicState = false
         }
         // Codex reports PreToolUse before PermissionRequest and has no matching
         // permission-resolved hook. Once its permission screen has disappeared,
