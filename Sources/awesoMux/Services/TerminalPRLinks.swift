@@ -97,12 +97,16 @@ final class TerminalPRLinks {
         return url
     }
 
-    func detect(_ url: URL, session: TerminalSession, pane: TerminalPane) {
-        guard let link = TerminalPRLink(url) else { return }
+    func detect(_ candidates: [URL], pane: TerminalPane) {
+        guard !candidates.isEmpty else { return }
         var entry = state(pane)
-        guard entry.detected != link.url, !entry.dismissed.contains(link.url), !entry.linked.contains(link.url) else { return }
-        entry.detected = link.url
-        states[pane.id] = entry
+        for url in candidates.reversed() {
+            guard let link = TerminalPRLink(url), !entry.dismissed.contains(link.url), !entry.linked.contains(link.url) else { continue }
+            guard entry.detected != link.url else { return }
+            entry.detected = link.url
+            states[pane.id] = entry
+            return
+        }
     }
 
     func link(_ url: URL, session: TerminalSession, pane: TerminalPane) {

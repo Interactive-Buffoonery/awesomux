@@ -14,14 +14,14 @@ extension GhosttySurfaceNSView {
         // Reuse the bounded viewport sample. Only URL candidates leave this method.
         let text = String(visibleText.prefix(65_536))
         let range = NSRange(text.startIndex..., in: text)
-        var count = 0
+        var candidates: [URL] = []
         expression.enumerateMatches(in: text, range: range) { match, _, stop in
             guard let match, let range = Range(match.range, in: text) else { return }
             let value = String(text[range]).trimmingCharacters(in: CharacterSet(charactersIn: ").,;]}"))
             guard let url = URL(string: value) else { return }
-            TerminalPRLinks.shared.detect(url, session: session, pane: pane)
-            count += 1
-            if count >= 8 { stop.pointee = true }
+            candidates.append(url)
+            if candidates.count >= 8 { stop.pointee = true }
         }
+        TerminalPRLinks.shared.detect(candidates, pane: pane)
     }
 }
