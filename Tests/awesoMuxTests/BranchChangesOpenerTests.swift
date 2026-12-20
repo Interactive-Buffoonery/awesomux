@@ -102,8 +102,7 @@ struct BranchChangesOpenerTests {
                 session: session(
                     workingDirectory: repository.root.path,
                     executionPlan: .ssh(SSHExecution(target: target))
-                ),
-                chrome: Self.chrome
+                )
             )
             #expect(result == .failure(.remotePane))
             #expect(runner.invocations.isEmpty)
@@ -112,8 +111,7 @@ struct BranchChangesOpenerTests {
             defer { withExtendedLifetime(temporary) {} }
             let runner = SpyGitRunner(responses: [:])
             let result = await opener(runner, cacheDirectory: temporary.url).open(
-                session: session(workingDirectory: temporary.url.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: temporary.url.path)
             )
             #expect(result == .failure(.noRepository))
             #expect(runner.invocations.isEmpty)
@@ -130,8 +128,7 @@ struct BranchChangesOpenerTests {
             )
             let runner = SpyGitRunner(responses: [:])
             let result = await opener(runner, cacheDirectory: temporary.url).open(
-                session: session(workingDirectory: root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: root.path)
             )
             #expect(result == .failure(.unvalidatedRepository))
             #expect(runner.invocations.isEmpty)
@@ -155,8 +152,7 @@ struct BranchChangesOpenerTests {
                 .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))],
             ])
             _ = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: nested.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: nested.path)
             )
 
             let expected = repository.root.resolvingSymlinksInPath().standardizedFileURL.path
@@ -193,7 +189,6 @@ struct BranchChangesOpenerTests {
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
                 session: session,
                 pane: explicit,
-                chrome: Self.chrome,
                 claimingSlot: { _ in true }
             )
             #expect(result.success != nil)
@@ -285,8 +280,7 @@ struct BranchChangesOpenerTests {
             // past the cap. Reporting "no default branch" would assert their absence.
             let runner = SpyGitRunner(responses: [.refs: [.outputTruncated(Data("refs/heads/aardvark\t\nrefs/heads/badge".utf8))]])
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.baseResolutionFailed))
         case .noDefaultBranch:
@@ -294,8 +288,7 @@ struct BranchChangesOpenerTests {
             defer { repository.remove() }
             let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/heads/trunk", "")])]])
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.noDefaultBranch))
 
@@ -304,8 +297,7 @@ struct BranchChangesOpenerTests {
             defer { repository.remove() }
             let runner = SpyGitRunner(responses: [.refs: [.timedOut(outputTruncated: false)]])
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.baseResolutionFailed))
         case .missingGitIsNamed:
@@ -313,8 +305,7 @@ struct BranchChangesOpenerTests {
             defer { repository.remove() }
             let runner = SpyGitRunner(responses: [.refs: [.executableNotFound]])
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.gitUnavailable))
         case .oversizeDiffIsRefused:
@@ -325,8 +316,7 @@ struct BranchChangesOpenerTests {
                 .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.timedOut(outputTruncated: true)],
             ])
             let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.diffTooLarge))
             #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
@@ -338,8 +328,7 @@ struct BranchChangesOpenerTests {
                 .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.timedOut(outputTruncated: false)],
             ])
             let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.diffTimedOut))
             #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
@@ -350,8 +339,7 @@ struct BranchChangesOpenerTests {
                 let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [outcome]])
 
                 let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                    session: session(workingDirectory: repository.root.path),
-                    chrome: Self.chrome
+                    session: session(workingDirectory: repository.root.path)
                 )
 
                 #expect(result == .failure(.diffInvocationFailed))
@@ -361,8 +349,7 @@ struct BranchChangesOpenerTests {
             defer { repository.remove() }
             let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.nonZeroExit(129)]])
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.diffFailed(exitCode: 129)))
         case .headMovementDiscardsTheDiff:
@@ -380,8 +367,7 @@ struct BranchChangesOpenerTests {
                         )),
                 ])
             let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.repositoryChanged))
             #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
@@ -400,8 +386,7 @@ struct BranchChangesOpenerTests {
                 ])
 
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
 
             #expect(result == .failure(.repositoryChanged))
@@ -413,8 +398,7 @@ struct BranchChangesOpenerTests {
                 responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
                 snapshot: [.currentRepository, .snapshot(.spawnFailure)])
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             #expect(result == .failure(.repositoryChanged))
         }
@@ -431,14 +415,16 @@ struct BranchChangesOpenerTests {
         ])
         let cacheDirectory = repository.cacheDirectory
         let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-            session: session(workingDirectory: repository.root.path),
-            chrome: Self.chrome
+            session: session(workingDirectory: repository.root.path)
         )
         let opened = try #require(result.success)
-        let markdown = try #require(opened.markdown)
-        #expect(markdown.contains("**This diff is incomplete.**"))
-        #expect(markdown.hasSuffix("**This diff is incomplete.**\n\n"))
-        #expect(try String(contentsOf: opened.fileURL, encoding: .utf8) == markdown)
+        let source = try #require(opened.source)
+        #expect(try String(contentsOf: opened.fileURL, encoding: .utf8) == source)
+        guard case let .native(snapshot) = LocalBranchChangesSnapshot.read(source) else {
+            Issue.record("Expected a native branch comparison")
+            return
+        }
+        #expect(snapshot.patch.isTruncated)
     }
 
     // MARK: - TOCTOU bookend
@@ -454,8 +440,7 @@ struct BranchChangesOpenerTests {
             .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))],
         ])
         let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-            session: session(workingDirectory: repository.root.path),
-            chrome: Self.chrome
+            session: session(workingDirectory: repository.root.path)
         )
         let opened = try #require(result.success)
         #expect(opened.identity.gitBranch == nil)
@@ -474,15 +459,16 @@ struct BranchChangesOpenerTests {
                 .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data(diff.utf8))],
             ])
             let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome
+                session: session(workingDirectory: repository.root.path)
             )
             return try #require(result.success)
         }
         let first = try await run("+first\n")
         let second = try await run("+second\n")
         #expect(first.fileURL == second.fileURL)
-        #expect(try String(contentsOf: second.fileURL, encoding: .utf8).contains("+second"))
+        let source = try String(contentsOf: second.fileURL, encoding: .utf8)
+        #expect(source == second.source)
+        #expect(source != first.source)
         #expect(
             try FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path).count == 1)
     }
@@ -507,7 +493,6 @@ struct BranchChangesOpenerTests {
             ])
             return await opener(runner, cacheDirectory: cacheDirectory).open(
                 session: session(workingDirectory: repository.root.path),
-                chrome: Self.chrome,
                 claimingSlot: { coordinator.claimSlot($0, ticket: ticket) }
             )
         }
@@ -520,12 +505,10 @@ struct BranchChangesOpenerTests {
 
         let shared = try #require(loser.success)
         #expect(shared.fileURL == winner.fileURL)
-        #expect(shared.markdown == nil)
+        #expect(shared.source == nil)
         let onDisk = try String(contentsOf: winner.fileURL, encoding: .utf8)
-        #expect(onDisk.contains("+current"))
-        #expect(!onDisk.contains("+stale"))
-        let winnerMarkdown = try #require(winner.markdown)
-        #expect(onDisk == winnerMarkdown)
+        let winnerSource = try #require(winner.source)
+        #expect(onDisk == winnerSource)
         #expect(try FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path).count == 1)
     }
 
@@ -654,7 +637,6 @@ struct BranchChangesOpenerTests {
 
         let result = await opener.open(
             session: session(workingDirectory: attacker.path),
-            chrome: Self.chrome,
             claimingSlot: { _ in true }
         )
 
@@ -687,7 +669,6 @@ struct BranchChangesOpenerTests {
 
         let result = await opener.open(
             session: session(workingDirectory: fixture.repository.path),
-            chrome: Self.chrome,
             claimingSlot: { _ in true }
         )
 
@@ -709,7 +690,10 @@ struct BranchChangesOpenerTests {
             let fixture = try GitFixture()
             defer { fixture.remove() }
             try fixture.git(["checkout", "-q", "-b", "feature/x"])
-            try fixture.commit(file: "a.txt", contents: "changed\n", message: "work")
+            let path = "café note.txt"
+            try fixture.commit(file: path, contents: "changed\n", message: "work")
+            try fixture.git(["config", "diff.noprefix", "true"])
+            try fixture.git(["config", "diff.outputIndicatorNew", ">"])
 
             let runner = BoundedLocalGitCommandRunner(timeout: .seconds(30))
             let diff = await runner.run(
@@ -717,9 +701,16 @@ struct BranchChangesOpenerTests {
                 inDirectory: fixture.repository
             )
             let data = try #require(diff.completeData)
-            let text = String(decoding: data, as: UTF8.self)
-            #expect(text.contains("a.txt"))
-            #expect(text.contains("+changed"))
+            let file = try #require(UnifiedPatch(data: data).files.first)
+            #expect(file.path == path)
+            #expect(file.row(at: .init(path: path, side: .new, line: 1))?.text == "changed")
+
+            let workingTree = await runner.run(
+                arguments: BranchChangesOpener.diffArguments(baseRef: "refs/heads/main", comparison: .workingTree),
+                inDirectory: fixture.repository
+            )
+            let workingTreeData = try #require(workingTree.completeData)
+            #expect(UnifiedPatch(data: workingTreeData).files.isEmpty)
         case .realOriginHeadResolvesToDevelop:
             let fixture = try GitFixture()
             defer { fixture.remove() }
@@ -744,18 +735,6 @@ struct BranchChangesOpenerTests {
         }
     }
 
-    // MARK: - Shared chrome
-
-    private static let chrome = BranchChangesRenderer.Chrome(
-        comparisonNotice: { "Compared with \($0) in \($1)." },
-        snapshotNotice: "Snapshot taken just now.",
-        untrackedNotice: "Untracked files are not included.",
-        truncationNotice: "This diff is incomplete.",
-        emptyNotice: { "This branch matches \($0)." },
-        newFileLabel: "new file",
-        deletedFileLabel: "deleted",
-        renamedFromLabel: { "renamed from \($0)" }
-    )
 }
 
 // MARK: - Test doubles
@@ -772,7 +751,6 @@ private extension BranchChangesOpener {
     /// about pane selection means "the session's active pane".
     func open(
         session: TerminalSession,
-        chrome: BranchChangesRenderer.Chrome,
         claimingSlot: @Sendable (String) -> Bool
     ) async -> Result<OpenedBranchChanges, BranchChangesFailure> {
         await open(
@@ -783,7 +761,6 @@ private extension BranchChangesOpener {
                     workingDirectory: session.workingDirectory,
                     executionPlan: .local
                 ),
-            chrome: chrome,
             claimingSlot: claimingSlot
         )
     }
@@ -792,10 +769,9 @@ private extension BranchChangesOpener {
     /// gate. Test-only: `open` takes the claim with no default precisely so the
     /// app cannot silently skip it.
     func open(
-        session: TerminalSession,
-        chrome: BranchChangesRenderer.Chrome
+        session: TerminalSession
     ) async -> Result<OpenedBranchChanges, BranchChangesFailure> {
-        await open(session: session, chrome: chrome, claimingSlot: { _ in true })
+        await open(session: session, claimingSlot: { _ in true })
     }
 }
 

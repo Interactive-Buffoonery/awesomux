@@ -1067,10 +1067,14 @@ package struct AwesoMuxApp: App {
                 .environment(RemoteMarkdownFetchProgressCoordinator.shared)
                 .environment(
                     \.branchChangesRefresh,
-                    BranchChangesRefreshAction { paneID, originatingDocumentID, completion in
+                    BranchChangesRefreshAction {
+                        paneID, originatingDocumentID, comparison, expectedAutomaticCacheURL, reportFailure, completion in
                         showBranchChanges(
                             forPane: paneID,
                             originatingDocumentID: originatingDocumentID,
+                            comparison: comparison,
+                            expectedAutomaticCacheURL: expectedAutomaticCacheURL,
+                            reportFailure: reportFailure,
                             completion: completion)
                     }
                 )
@@ -4091,6 +4095,10 @@ package struct AwesoMuxApp: App {
         else {
             return
         }
+        if let find = UnifiedPatchFindResponder.focused(in: NSApp.keyWindow)?.present {
+            find()
+            return
+        }
         if let search = DocumentSearch.focused(in: NSApp.keyWindow) {
             search.state.present()
             return
@@ -4367,28 +4375,38 @@ package struct AwesoMuxApp: App {
 
     /// - Parameter completion: Called exactly once on every exit — the early
     ///   refusals here and, for a spawned run, the task's `defer`, which covers
-    ///   cancellation, supersession, failure, and success alike.
+    ///   cancellation, supersession, failure, and success alike. The value is
+    ///   true only when the result opened or refreshed a document.
     private func showBranchChanges(
         forPane paneID: TerminalPane.ID,
         originatingDocumentID: DocumentPane.ID? = nil,
-        completion: @escaping @MainActor () -> Void = {}
+        comparison: BranchChangesComparison = .branchAndEdits,
+        expectedAutomaticCacheURL: URL? = nil,
+        reportFailure: @escaping @MainActor (BranchChangesFailure) -> Void = { _ in },
+        completion: @escaping @MainActor (Bool) -> Void = { _ in }
     ) {
+        let automatically = expectedAutomaticCacheURL != nil
         guard let sessionID = sessionStore.sessionIDContainingPane(paneID),
             let session = sessionStore.session(id: sessionID),
             let pane = session.layout.pane(id: paneID)
         else {
-            completion()
+            completion(false)
             return
         }
         // The remote gate runs HERE, on the main actor, before any work is
         // spawned. The opener re-asserts it, but a remote pane must not cost a
         // detached task and a path-bar filesystem walk to be told no.
         guard case .local = pane.executionPlan else {
-            showBranchChangesFailureAlert(.remotePane)
-            completion()
+            reportFailure(.remotePane)
+            if !automatically { showBranchChangesFailureAlert(.remotePane) }
+            completion(false)
             return
         }
-        var focusIntent = documentTabActions.beginFocusIntent()
+        if automatically, branchChangesCoordinator.refreshingPaneIDs.contains(paneID) {
+            completion(false)
+            return
+        }
+        var focusIntent = automatically ? nil : documentTabActions.beginFocusIntent()
         // Latest-wins, on one ticket that orders both the pane's reaction below
         // and the write to the shared cache slot. Invocations resolve in
         // whatever order git finishes; without this the slower one's result
@@ -4396,24 +4414,27 @@ package struct AwesoMuxApp: App {
         let coordinator = branchChangesCoordinator
         let ticket = coordinator.begin(paneID: paneID, originatingDocumentID: originatingDocumentID)
         let opener = BranchChangesOpener()
-        let chrome = BranchChangesOpener.localizedChrome()
 
         let task = Task { @MainActor in
+            var didApply = false
             defer {
                 focusIntent?.cancel()
                 coordinator.finish(ticket, paneID: paneID)
-                completion()
+                completion(didApply)
             }
-            TerminalAccessibilityAnnouncer.announce(
-                String(
-                    localized: "Reading branch changes.",
-                    comment: "VoiceOver announcement when rendering a pane's branch diff starts"
+            if !automatically {
+                TerminalAccessibilityAnnouncer.announce(
+                    String(
+                        localized: "Reading branch changes.",
+                        comment: "VoiceOver announcement when rendering a pane's branch diff starts"
+                    )
                 )
-            )
+            }
             let result = await opener.open(
                 session: session,
                 pane: pane,
-                chrome: chrome,
+                comparison: comparison,
+                expectedAutomaticCacheURL: expectedAutomaticCacheURL,
                 claimingSlot: { coordinator.claimSlot($0, ticket: ticket) }
             )
             guard !Task.isCancelled else {
@@ -4435,7 +4456,10 @@ package struct AwesoMuxApp: App {
                 store: sessionStore,
                 coordinator: coordinator,
                 completeWrite: { opener.completeWrite(at: $0) },
-                alert: showBranchChangesFailureAlert,
+                alert: { failure in
+                    reportFailure(failure)
+                    if !automatically { showBranchChangesFailureAlert(failure) }
+                },
                 comparisonDidChange: showBranchChangesComparisonChangedNotice,
                 refreshWasSuperseded: showBranchChangesRefreshSupersededNotice,
                 requestFocus: { tabID, sessionID in
@@ -4447,7 +4471,9 @@ package struct AwesoMuxApp: App {
                     ) {
                         focusIntent = nil
                     }
-                }
+                },
+                didApply: { didApply = true },
+                announce: !automatically
             )
             SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore)
         }

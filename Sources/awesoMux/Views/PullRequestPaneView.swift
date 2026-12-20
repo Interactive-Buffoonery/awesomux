@@ -13,6 +13,7 @@ struct PullRequestPaneView: View {
     var onTextViewAvailable: ((NSTextView) -> Void)?
     var onDocumentUnavailable: (() -> Void)?
     var terminalSessionID: TerminalSession.ID?
+    var localWorkspace: TerminalSession?
 
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var pullRequestFocused: Bool
@@ -21,6 +22,8 @@ struct PullRequestPaneView: View {
     @State private var viewer = UUID()
     @State private var startedRefreshRequest: UUID?
     @State private var refreshBaseline: UUID?
+    @State private var reviewJump: PublishedChangesView.ReviewJump?
+    @State private var changesActivation: PublishedChangesView.Activation?
     @State private var scope: PullRequestViewState.View = .pullRequest
     @State private var anchor: String?
     @State private var checksExpanded = false
@@ -49,7 +52,9 @@ struct PullRequestPaneView: View {
         VStack(spacing: 0) {
             titleBar
             rule
-            DocumentFindBar(search: documentSearch, isTranscript: false)
+            if scope == .pullRequest {
+                DocumentFindBar(search: documentSearch, isTranscript: false)
+            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             rule
@@ -112,11 +117,22 @@ struct PullRequestPaneView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let feed = currentFeed, let summary = feed.summary, !requiresSettings(feed.problem) {
-            if scope == .changes {
-                changes(feed, summary)
-            } else {
-                reader(feed, summary)
+        if let feed = currentFeed, let identity, let summary = feed.summary, !requiresSettings(feed.problem) {
+            ZStack {
+                if scope == .pullRequest {
+                    reader(feed, summary)
+                }
+                PublishedChangesView(
+                    identity: identity, feed: feed, localWorkspace: localWorkspace,
+                    isVisible: isVisible && scope == .changes, reviewJump: reviewJump,
+                    activation: changesActivation,
+                    onActivationConsumed: { activation in
+                        if changesActivation == activation { changesActivation = nil }
+                    }
+                )
+                .opacity(scope == .changes ? 1 : 0)
+                .allowsHitTesting(scope == .changes)
+                .accessibilityHidden(scope != .changes)
             }
         } else if currentFeed == nil || requiresSettings(currentFeed?.problem) {
             connectionProblem(currentFeed?.problem)
@@ -146,6 +162,15 @@ struct PullRequestPaneView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let problem = feed.problem {
                     statusBanner(problem, lastUpdated: feed.lastUpdated)
+                }
+                if feed.hasUnseenHead {
+                    HStack {
+                        Label("New push", systemImage: "arrow.up.circle")
+                        Spacer()
+                        Button("View Changes") { show(.changes) }.awButtonStyle(.link)
+                    }
+                    .awFont(AwFont.UI.label)
+                    .padding(.vertical, 6)
                 }
                 description(summary)
                     .id("description")
@@ -215,35 +240,6 @@ struct PullRequestPaneView: View {
         .padding(.vertical, 16)
     }
 
-    private func changes(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 13) {
-                if let problem = feed.problem {
-                    statusBanner(problem, lastUpdated: feed.lastUpdated)
-                }
-                Text("Published changes")
-                    .awFont(AwFont.UI.sectionHead)
-                    .accessibilityAddTraits(.isHeader)
-                Text(summary.title).awFont(AwFont.UI.body).textSelection(.enabled)
-                branchPair(summary)
-                if let count = summary.changedFiles {
-                    Text("Changed files (\(count))").awFont(AwFont.UI.label)
-                }
-                rule
-                revisionRow(String(localized: "Base"), sha: feed.reviewedBase ?? summary.baseOID)
-                revisionRow(String(localized: "Head"), sha: feed.reviewedHead ?? summary.headOID)
-                if feed.hasUnseenHead {
-                    revisionRow(String(localized: "Latest push"), sha: summary.headOID)
-                    Button("Load latest revision") { feed.acceptLatestHead() }.awButtonStyle(.primary)
-                }
-                Button("Open published files in browser", action: openFiles)
-                    .awButtonStyle(.link)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(AwSpacing.panelPadding)
-        }
-    }
-
     private func branchPair(_ summary: PullRequestSummary) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
@@ -276,17 +272,6 @@ struct PullRequestPaneView: View {
             .padding(.vertical, 2)
             .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.chip))
             .help(branch)
-    }
-
-    private func revisionRow(_ title: String, sha: String) -> some View {
-        HStack {
-            Text(title).awFont(AwFont.UI.label)
-            Spacer()
-            Text(String(sha.prefix(8)))
-                .awFont(AwFont.Mono.meta)
-                .textSelection(.enabled)
-                .help(sha)
-        }
     }
 
     private var footer: some View {
@@ -335,8 +320,15 @@ struct PullRequestPaneView: View {
 
     private var rule: some View { Rectangle().fill(Color.aw.border2).frame(height: 1).accessibilityHidden(true) }
 
-    private func show(_ view: PullRequestViewState.View) {
-        if view == .changes { dismissFind() }
+    private func show(_ view: PullRequestViewState.View, jump: PublishedChangesView.ReviewJump? = nil) {
+        reviewJump = jump
+        changesActivation = nil
+        if view == .changes {
+            dismissFind()
+            if let feed = currentFeed, let summary = feed.summary, let credential = feed.verifiedCredentialGeneration {
+                changesActivation = .init(providerID: summary.id, credential: credential)
+            }
+        }
         scope = view
         currentFeed?.noteActivity()
         updateDetailDemand()
@@ -604,6 +596,21 @@ private extension PullRequestPaneView {
         }
     }
 
+    private func exactReviewJump(
+        _ thread: PullRequestReviewThread, summary: PullRequestSummary
+    ) -> PublishedChangesView.ReviewJump? {
+        guard !thread.isOutdated, thread.commitOID == summary.headOID,
+            let line = thread.line, line > 0,
+            ["LEFT", "RIGHT"].contains(thread.diffSide), !thread.path.isEmpty
+        else { return nil }
+        let side: UnifiedPatch.Side = thread.diffSide == "LEFT" ? .old : .new
+        let request = UnifiedPatchView.JumpRequest(location: .init(path: thread.path, side: side, line: line))
+        return PublishedChangesView.ReviewJump(
+            base: summary.baseOID.lowercased(), head: summary.headOID.lowercased(),
+            request: request, providerURL: thread.comments.first?.url
+        )
+    }
+
     func threadCard(_ thread: PullRequestReviewThread, feed: PullRequestFeed) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             let location = thread.line ?? thread.originalLine
@@ -616,6 +623,15 @@ private extension PullRequestPaneView {
             }
             if thread.isResolved {
                 Text("Resolved").awFont(AwFont.UI.meta).foregroundStyle(Color.aw.status.output)
+            }
+            if let summary = feed.summary, let jump = exactReviewJump(thread, summary: summary) {
+                Button("Jump to changed line") {
+                    show(.changes, jump: jump)
+                }
+                .awButtonStyle(.link)
+            } else if let url = thread.comments.first?.url {
+                Button("Open thread in browser") { openURL(url) }
+                    .awButtonStyle(.link)
             }
             ForEach(thread.comments) { commentContent($0) }
             if thread.hasMoreComments {
