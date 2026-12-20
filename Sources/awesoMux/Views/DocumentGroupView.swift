@@ -158,7 +158,7 @@ struct DocumentGroupView: View {
 
         init(_ document: DocumentPane) {
             tabID = document.id
-            path = document.fileURL.standardizedFileURL.path
+            path = document.pullRequestIdentity?.webURL.absoluteString ?? document.fileURL.standardizedFileURL.path
             remoteIdentity = document.remoteResourceIdentity
         }
     }
@@ -253,8 +253,27 @@ struct DocumentGroupView: View {
                 }
             )
             .equatable()
-            switch mode {
-            case .document:
+            switch (document.pullRequestIdentity != nil, mode) {
+            case (true, _):
+                PullRequestPaneView(
+                    document: document,
+                    isVisible: controlActiveState != .inactive && sessionStore.selectedSessionID == session.id,
+                    refreshRequest: document.pullRequestOpenRequestID,
+                    onViewStateChange: { state in
+                        sessionStore.updatePullRequestPane(document.id, in: session.id, viewState: state)
+                    },
+                    openSourceControlSettings: {
+                        NotificationCenter.default.post(name: .openSourceControlSettings, object: nil)
+                    },
+                    onRefreshRequestConsumed: { request in
+                        sessionStore.updatePullRequestPane(document.id, in: session.id, consumedOpenRequestID: request)
+                    },
+                    onTextViewAvailable: { documentFocus.register($0, for: document.id) },
+                    onDocumentUnavailable: { documentFocus.cancel() },
+                    terminalSessionID: session.id
+                )
+                .id(document.id)
+            case (false, .document):
                 DocumentPaneView(
                     pane: document,
                     onTextViewAvailable: { documentFocus.register($0, for: document.id) },
@@ -410,7 +429,7 @@ struct DocumentGroupView: View {
                         target: session.layout.documentSendTarget(for: document.id)
                     )
                 )
-            case .files:
+            case (false, .files):
                 DocumentFileBrowserView(
                     rootURL: DocumentFileBrowserView.rootURL(
                         in: session,

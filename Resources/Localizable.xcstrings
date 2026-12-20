@@ -37,6 +37,9 @@
     "/remote/directory or ~/directory" : {
       "comment" : "Placeholder for an absolute or home-relative remote base directory"
     },
+    "#%arg" : {
+
+    },
     "%@ is running in this pane. Closing the pane will stop it." : {
       "comment" : "Confirmation body when closing a pane with a verified running agent.",
       "extractionState" : "stale",
@@ -338,6 +341,16 @@
     },
     "%arg old" : {
       "comment" : "Minimum age for session cleanup, such as 7d old."
+    },
+    "%arg on %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg on %2$arg"
+          }
+        }
+      }
     },
     "%arg output exceeded the %arg-byte safety limit; reduce the CLI output before retrying" : {
       "comment" : "Command output safety limit exceeded",
@@ -675,14 +688,23 @@
     "Access changes are active and saved, but awesoMux could not confirm directory durability. Retry Save before restarting." : {
 
     },
+    "Access denied" : {
+
+    },
     "Access is disabled for this run, but the change could not be saved. Retry before restarting awesoMux." : {
       "comment" : "Warning when the app disables agent access but cannot save that change to disk."
     },
     "accessibility.workspaceAttention.workspacesNeedAttention" : {
       "comment" : "VoiceOver announcement for a batch of workspaces that need attention. Argument is the workspace count."
     },
+    "Account mismatch" : {
+
+    },
     "Accurate remote close warnings" : {
       "comment" : "Benefit listed in the additional SSH features prompt"
+    },
+    "Action required" : {
+
     },
     "actions" : {
 
@@ -1319,6 +1341,9 @@
     "Banner notifications for agent attention and workspace events." : {
       "comment" : "Notification settings subtitle."
     },
+    "Base" : {
+
+    },
     "Block (libghostty default)" : {
 
     },
@@ -1421,8 +1446,8 @@
     "Can't open %arg: the path is not a local file URL." : {
       "comment" : "Document pane error; the placeholder is the quoted file name"
     },
-    "Can't Open Pull Request" : {
-      "comment" : "Alert title when the connected pull request snapshot could not open"
+    "Can’t Open Pull Request" : {
+
     },
     "Can't read install state. Check permissions and available disk space." : {
       "comment" : "Unavailable agent integration install state status"
@@ -1451,6 +1476,9 @@
     "Cancel check" : {
 
     },
+    "Cancelled" : {
+
+    },
     "Cannot Open Remote Markdown" : {
       "comment" : "Title for a remote Markdown path that cannot be resolved safely"
     },
@@ -1468,6 +1496,12 @@
     },
     "Change to a directory you own before opening a Terminal Browser split" : {
       "comment" : "Terminal Browser error when the caller's working directory cannot be used to start the new pane."
+    },
+    "Changed files (%arg)" : {
+
+    },
+    "Changes" : {
+
     },
     "Changes for %arg opened in another tab." : {
       "comment" : "Notice text when Show Branch Changes cancels a tab's in-flight Refresh and opens its newer comparison in a different tab"
@@ -1581,9 +1615,6 @@
     },
     "Checks" : {
       "comment" : "Section heading in a read-only pull request snapshot"
-    },
-    "Checks reflect GitHub's reported rollup at the time this snapshot was opened." : {
-      "comment" : "Explains freshness of GitHub checks in a manually opened snapshot"
     },
     "Choose" : {
       "comment" : "Confirm button for the worktree target path picker."
@@ -1798,6 +1829,9 @@
           }
         }
       }
+    },
+    "Closed" : {
+
     },
     "Closed %arg" : {
       "comment" : "VoiceOver announcement after closing a document tab"
@@ -2134,9 +2168,6 @@
     "Could not reach %arg, or the session ended." : {
       "comment" : "Description under the remote-owned session overlay title, naming the remote host"
     },
-    "Could not read the pull request. Check GitHub CLI installation and version, authentication, and network access." : {
-      "comment" : "Reason a connected pull request document could not open"
-    },
     "Could not read this pane's scrollback." : {
       "comment" : "VoiceOver announcement when Show Scrollback cannot read the terminal history"
     },
@@ -2151,9 +2182,6 @@
     },
     "Could Not Save Preset" : {
       "comment" : "Alert title when saving a layout preset fails."
-    },
-    "Could not save the pull request document." : {
-      "comment" : "Reason a connected pull request document could not open"
     },
     "Could not start %arg: %arg" : {
       "comment" : "Command launch failure",
@@ -2516,9 +2544,6 @@
     "Dependency snapshots" : {
 
     },
-    "Description" : {
-      "comment" : "Section heading in a read-only pull request snapshot"
-    },
     "Destination" : {
       "comment" : "Label for the exact SSH destination in the file-read preview\nRemote helper detail label"
     },
@@ -2714,6 +2739,9 @@
     "Each permission applies to one SSH host and one website address. Remove it to ask again." : {
       "comment" : "Explains the scope and revocation of saved remote browser permissions"
     },
+    "Earlier revision" : {
+
+    },
     "Earlier turns are omitted. This document holds the most recent history that fits." : {
       "comment" : "Notice in a rendered agent transcript when older turns exceeded the size budget"
     },
@@ -2827,6 +2855,9 @@
     },
     "Enter a name." : {
       "comment" : "Validation message when the custom command name is empty"
+    },
+    "Enter a pull request URL for the push, tracking or upstream repository. A number alone works when there is one target repository." : {
+
     },
     "Enter a remote base directory." : {
       "comment" : "Required-field guidance for the fixed remote file directory"
@@ -3112,6 +3143,16 @@
     "from %arg" : {
       "comment" : "Appended to a lifted sidebar workspace's VoiceOver rotor label when the state it just spoke already named why the row was lifted, so only the group it returns to is left to say. The argument is a user-chosen group name."
     },
+    "From %arg into %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$arg into %2$arg"
+          }
+        }
+      }
+    },
     "From terminal output, awesoMux opens safe web and email links plus existing Markdown files. Other local files and unsafe links stay blocked." : {
       "comment" : "Explanation of the terminal link-opening security boundary"
     },
@@ -3160,11 +3201,11 @@
     "GitHub" : {
       "comment" : "About window link to the project repository"
     },
-    "GitHub CLI default" : {
+    "GitHub asked us to wait" : {
 
     },
-    "GitHub CLI returned an unsupported response. Update GitHub CLI and try again." : {
-      "comment" : "Reason a connected pull request document could not open"
+    "GitHub CLI default" : {
+
     },
     "GitHub Enterprise" : {
 
@@ -3231,6 +3272,9 @@
 
     },
     "Grow Active Pane" : {
+
+    },
+    "Head" : {
 
     },
     "Help & Feedback" : {
@@ -3332,9 +3376,6 @@
     },
     "Info" : {
       "comment" : "Diagnostics event severity"
-    },
-    "Inline Review Comments" : {
-      "comment" : "Section heading in a read-only pull request snapshot"
     },
     "Install" : {
       "comment" : "Setup wizard button installing an agent integration"
@@ -3453,6 +3494,9 @@
     "Last reset %arg" : {
 
     },
+    "Last updated %arg" : {
+
+    },
     "Last Visible Terminal Output" : {
       "comment" : "Caption for best-effort screen output captured before a failed remote pane was disposed"
     },
@@ -3472,6 +3516,9 @@
     },
     "Latest error" : {
       "comment" : "Advanced settings label."
+    },
+    "Latest push" : {
+
     },
     "Launch %@, setup %@" : {
       "comment" : "Launch setup name and list position",
@@ -3528,16 +3575,37 @@
     "Live processes" : {
       "comment" : "Diagnostics settings section title"
     },
+    "live pull request, read-only" : {
+      "comment" : "Spoken qualifier on a live pull request tab"
+    },
+    "Load latest revision" : {
+
+    },
+    "Load more replies" : {
+
+    },
+    "Load Pull Request" : {
+
+    },
     "Loaded transcript only" : {
       "comment" : "Find excludes earlier turns omitted from this transcript."
     },
     "Loading branches…" : {
       "comment" : "Branch chip status while the branch list is being read"
     },
+    "Loading checks" : {
+
+    },
+    "Loading discussion" : {
+
+    },
     "Loading document" : {
       "comment" : "Progress status while a Markdown document is loading"
     },
     "Loading Markdown files" : {
+
+    },
+    "Loading pull request" : {
 
     },
     "Loading remote Markdown." : {
@@ -3708,6 +3776,9 @@
     "Menu bar" : {
       "comment" : "General settings section title"
     },
+    "Merged" : {
+
+    },
     "minimize" : {
       "comment" : "Footer pill label for the Terminal Companion minimize shortcut hint."
     },
@@ -3747,8 +3818,8 @@
     "More settings…" : {
 
     },
-    "More than one open pull request matches this branch. Open the intended pull request on GitHub." : {
-      "comment" : "Reason a connected pull request document could not open"
+    "More than one pull request may match the current branch." : {
+
     },
     "Move %@ down" : {
       "comment" : "Move named setup down"
@@ -3889,6 +3960,9 @@
     },
     "Network changed; the SSH session on %arg may be disconnected until SSH recovers or reports failure." : {
       "comment" : "Warning for a possibly stale remote path-bar button; the argument is the SSH host"
+    },
+    "Neutral" : {
+
     },
     "Never" : {
       "comment" : "Menu bar visibility choice"
@@ -4034,6 +4108,9 @@
     "Next permission request." : {
       "comment" : "VoiceOver announcement when a queued remote permission prompt becomes active"
     },
+    "Next retry available at %arg." : {
+
+    },
     "Next Workspace" : {
 
     },
@@ -4055,8 +4132,17 @@
     "No background sessions. Nothing to clean up." : {
 
     },
+    "No checks reported" : {
+
+    },
+    "No comments" : {
+
+    },
     "No conversation turns could be rendered from the most recent history." : {
       "comment" : "Notice in a rendered agent transcript when the recent history held nothing renderable"
+    },
+    "No description" : {
+
     },
     "No editors added yet" : {
 
@@ -4064,10 +4150,16 @@
     "No executable was found at %arg" : {
       "comment" : "Missing command executable"
     },
+    "No Git remote is available for this branch." : {
+
+    },
     "No Layout to Save" : {
       "comment" : "Alert title when the workspace has no preset-eligible panes."
     },
     "No limit reported yet" : {
+
+    },
+    "No local Git repository is available in this pane." : {
 
     },
     "no matches" : {
@@ -4088,16 +4180,8 @@
     "No notification banners or sounds, and the Dock icon won’t bounce." : {
 
     },
-    "No open pull request for branch %arg in %arg." : {
-      "comment" : "Includes the exact pull request lookup context",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No open pull request for branch %1$arg in %2$arg."
-          }
-        }
-      }
+    "No open pull request matches the current branch." : {
+
     },
     "no owner" : {
 
@@ -4131,9 +4215,6 @@
     },
     "No Supported IDEs Found" : {
       "comment" : "Alert title shown when Open in IDE cannot find an installed supported IDE."
-    },
-    "No validated local repository is available in this pane." : {
-      "comment" : "Reason a connected pull request document could not open"
     },
     "no workspace" : {
 
@@ -4266,6 +4347,9 @@
     "Open" : {
       "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the project folder in the selected editor.\nOpen the selected project transcript"
     },
+    "Open %arg in browser" : {
+
+    },
     "Open Agent Transcript" : {
       "comment" : "Workspace menu item that opens the active pane's agent session as a document"
     },
@@ -4311,10 +4395,16 @@
     "Open prefilled email?" : {
       "comment" : "OSC 8 confirmation dialog title segment when a mailto URL has prefill parameters."
     },
+    "Open published files in browser" : {
+
+    },
     "Open Pull Request" : {
-      "comment" : "Command to open the connected pull request for the current branch\nMenu command to open a read-only snapshot of the local branch's connected GitHub pull request"
+      "comment" : "Command to open the connected pull request for the current branch\nMenu command to open the local branch’s live pull request"
     },
     "Open Pull Request from Worktree" : {
+
+    },
+    "Open pull request in browser" : {
 
     },
     "Open Recent Link" : {
@@ -4329,6 +4419,9 @@
     "Open session" : {
       "comment" : "Session Manager action to select an open session"
     },
+    "Open Settings" : {
+
+    },
     "Open source" : {
       "comment" : "About window section heading for bundled third-party licenses"
     },
@@ -4337,6 +4430,12 @@
     },
     "Open the handoff composer for this annotation" : {
       "comment" : "Help text for the annotation send-to-agent button"
+    },
+    "Open the pull request in your browser to read the complete response." : {
+
+    },
+    "Open the pull request in your browser to see review threads." : {
+
     },
     "Open the searchable keyboard shortcuts overlay." : {
       "comment" : "Keys settings hint."
@@ -4407,7 +4506,7 @@
     "Opens the macOS Notifications settings pane for awesoMux." : {
 
     },
-    "Opens the pull request in your browser." : {
+    "Opens the pull request beside the terminal." : {
 
     },
     "Opens the run in your browser." : {
@@ -4512,6 +4611,9 @@
     "Parent folder" : {
       "comment" : "Navigate to the parent folder in the Markdown browser"
     },
+    "Passed" : {
+
+    },
     "Paste" : {
       "comment" : "Terminal context menu item that pastes the clipboard into the terminal"
     },
@@ -4558,6 +4660,9 @@
           }
         }
       }
+    },
+    "Pending" : {
+
     },
     "Per-workspace mute" : {
       "comment" : "Notification settings title."
@@ -4685,6 +4790,9 @@
     },
     "Possibly stale remote session on %arg" : {
       "comment" : "VoiceOver label for a possibly stale remote path-bar button; the argument is the SSH host"
+    },
+    "PR #%arg" : {
+      "comment" : "Tab title with the pull request number"
     },
     "Preparing remote file transfer" : {
       "comment" : "Remote handoff initial progress status"
@@ -4821,11 +4929,11 @@
     "Proxy URL" : {
 
     },
+    "Published changes" : {
+
+    },
     "Pull Request" : {
       "comment" : "Fallback tab title for a read-only pull request snapshot"
-    },
-    "Pull Request #%arg" : {
-      "comment" : "Document tab and heading title; argument is the unformatted GitHub pull request number"
     },
     "Pull request #%arg (%arg) — click to open, ⌘-click or ⌥-click to copy URL" : {
       "comment" : "Path bar pull request actions",
@@ -4848,17 +4956,20 @@
         }
       }
     },
-    "Pull request documents require a GitHub.com origin remote. Check the origin remote and GitHub CLI authentication." : {
-      "comment" : "Reason a connected pull request document could not open"
+    "Pull request description" : {
+
     },
-    "Pull request documents require a local pane." : {
-      "comment" : "Reason a connected pull request document could not open"
+    "Pull request number or URL" : {
+
     },
     "Pull request opened." : {
       "comment" : "VoiceOver confirmation after opening a read-only pull request snapshot"
     },
-    "pull request snapshot, read-only" : {
-      "comment" : "Spoken qualifier on a generated pull request document tab"
+    "Pull request unavailable" : {
+
+    },
+    "Pull requests require a local terminal pane." : {
+
     },
     "Question mark opens shortcuts when text is not focused. Command slash opens shortcuts anywhere. Up and down arrows select a shortcut. Return runs the selected shortcut. Command C copies the selected shortcut. Escape closes." : {
 
@@ -4956,6 +5067,9 @@
     "Reconnect to %arg" : {
       "comment" : "Button label to reconnect a disconnected remote pane, naming the CURRENT live target host"
     },
+    "Reconnect to refresh this pull request." : {
+
+    },
     "Reconnected in %arg." : {
       "comment" : "VoiceOver announcement when a moved-to-local pane in a split reconnects, with no host to name"
     },
@@ -5043,11 +5157,17 @@
     "Refresh failed. The last successful process snapshot is still shown." : {
       "comment" : "Diagnostics failed refresh status"
     },
+    "Refresh manually to check for updates." : {
+
+    },
     "Refresh Markdown files" : {
 
     },
     "Refresh needs a local terminal" : {
       "comment" : "Caption under a disabled Refresh button on a branch changes tab whose terminal is remote"
+    },
+    "Refresh pull request" : {
+
     },
     "Refresh Pull Request and Workflow" : {
 
@@ -5441,6 +5561,9 @@
     "Resets theme, accent, fonts, text size, glow, CRT scanlines, terminal background, activity indicators, and all sidebar options to their shipped defaults. Doesn't touch settings on other panes." : {
       "comment" : "Settings field hint for the reset-to-defaults button"
     },
+    "Resolved" : {
+
+    },
     "RESOLVED" : {
 
     },
@@ -5542,6 +5665,12 @@
     "Retry available %arg" : {
 
     },
+    "Retry checks" : {
+
+    },
+    "Retry discussion" : {
+
+    },
     "Retry Save" : {
       "comment" : "Retry assistant access metadata save."
     },
@@ -5607,9 +5736,6 @@
     },
     "Reviewed file" : {
       "comment" : "Composer label for the captured absolute document path"
-    },
-    "Reviews" : {
-      "comment" : "Section heading in a read-only pull request snapshot"
     },
     "Right" : {
       "comment" : "Sidebar position option"
@@ -6032,6 +6158,9 @@
     "Sidebar search" : {
 
     },
+    "Sign in required" : {
+
+    },
     "Sign in with the GitHub CLI for this connection, then test again." : {
 
     },
@@ -6051,6 +6180,9 @@
     },
     "Skip for Now" : {
       "comment" : "Menu action to dismiss the available app update for now"
+    },
+    "Skipped" : {
+
     },
     "Sky" : {
       "comment" : "Workspace group tint color",
@@ -6088,6 +6220,15 @@
       "comment" : "Notification settings label."
     },
     "Source Control" : {
+
+    },
+    "Source Control connection changed" : {
+
+    },
+    "Source Control connection unavailable" : {
+
+    },
+    "Source Control Settings" : {
 
     },
     "Source: %arg" : {
@@ -6610,17 +6751,20 @@
     "The preset's layout has more terminals than awesoMux supports." : {
       "comment" : "Failure reason when a layout preset exceeds the terminal count cap."
     },
+    "The provider could not open a pull request for this branch." : {
+
+    },
     "The provider denied access. Check this connection’s GitHub CLI account." : {
 
     },
     "The provider is unreachable. Check the network and proxy, then test again." : {
 
     },
-    "The pull request document exceeds the supported size limit." : {
-      "comment" : "Reason a connected pull request document could not open"
+    "The provider is unreachable. Check the network and try again." : {
+
     },
-    "The pull request lookup reached its result limit. Open the intended pull request on GitHub." : {
-      "comment" : "Reason a connected pull request document could not open"
+    "The provider returned an invalid pull request reference." : {
+
     },
     "The remote file has grown past the %arg MB limit, so it stopped refreshing. Showing the last version that fit." : {
       "comment" : "Document banner when a remote snapshot stops refreshing because the remote file is over the cap; the placeholder is the cap in whole megabytes"
@@ -6637,11 +6781,11 @@
     "The remote helper supports Apple Silicon Macs running macOS 15 or later, and Linux on aarch64 or x86_64." : {
       "comment" : "Unsupported remote helper platform explanation"
     },
-    "The repository changed before the pull request could open." : {
-      "comment" : "Reason a connected pull request document could not open"
-    },
     "The repository changed while awesoMux was reading it, so the diff wouldn't have matched the branch it names. Try again." : {
       "comment" : "Branch diff failure when HEAD moved between the start and end of the read"
+    },
+    "The repository, connection, or terminal changed before the pull request opened." : {
+
     },
     "The required awesoMux configuration could not be rebuilt. Your running configuration was kept." : {
 
@@ -6666,6 +6810,9 @@
     },
     "the sidebar" : {
       "comment" : "Welcome tour heading for the sidebar beat"
+    },
+    "The signed-in account lacks permission for this request." : {
+
     },
     "The Source Control connections could not be loaded." : {
 
@@ -6737,6 +6884,9 @@
     },
     "This can't be undone." : {
       "comment" : "Message of the confirmation dialog before deleting a custom command"
+    },
+    "This connection cannot access the pull request." : {
+
     },
     "This connection changed. Select it again in Settings." : {
 
@@ -6923,6 +7073,9 @@
     "Tighter row spacing for users with many sessions in a single workspace." : {
       "comment" : "Settings field hint for the sidebar compact mode toggle"
     },
+    "Timed out" : {
+
+    },
     "Tinted workspace colors" : {
       "comment" : "Settings field label for the tinted high-contrast workspace colors toggle"
     },
@@ -6972,7 +7125,13 @@
     "Transfer file to declared SSH destination" : {
       "comment" : "VoiceOver label for approving remote clipboard handoff"
     },
+    "Try Again" : {
+
+    },
     "Try another filter or refresh the pane." : {
+
+    },
+    "Try refreshing the pull request." : {
 
     },
     "Try Replace Again" : {
@@ -7011,6 +7170,9 @@
     "Type to search. Use Up and Down Arrow to choose a result, Return to open it, or Escape to dismiss." : {
 
     },
+    "Unable to refresh pull request" : {
+
+    },
     "Unavailable" : {
       "comment" : "Diagnostics history metric with no samples yet"
     },
@@ -7024,7 +7186,10 @@
       "comment" : "About credit for uucode and its Unicode data"
     },
     "Unknown" : {
-      "comment" : "Composer placeholder when the terminal has not reported a folder\nFallback status when GitHub reports no check status"
+      "comment" : "Composer placeholder when the terminal has not reported a folder"
+    },
+    "Unknown author" : {
+
     },
     "Unmute" : {
 
@@ -7122,6 +7287,9 @@
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
     },
+    "Updates paused" : {
+
+    },
     "Updates verified Claude Code, OpenCode and Pi plugins with one config folder. Review other updates in the sidebar." : {
       "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
     },
@@ -7186,6 +7354,19 @@
         }
       }
     },
+    "Verify the connection for @%arg on %arg to see this pull request." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Verify the connection for @%1$arg on %2$arg to see this pull request."
+          }
+        }
+      }
+    },
+    "Verify the GitHub CLI account for this connection in Source Control settings." : {
+
+    },
     "Version" : {
       "comment" : "About window field label for the app version\nAdvanced settings label."
     },
@@ -7199,6 +7380,9 @@
           }
         }
       }
+    },
+    "View all files" : {
+
     },
     "View Files" : {
       "comment" : "Command palette action that opens the Markdown file browser"

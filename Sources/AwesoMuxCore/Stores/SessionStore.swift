@@ -1799,6 +1799,41 @@ public final class SessionStore {
         return result.newTabID
     }
 
+    /// Opens or selects an exact live review without changing the active terminal.
+    @discardableResult
+    public func openPullRequestPane(
+        _ identity: PullRequestIdentity,
+        in sessionID: TerminalSession.ID,
+        associatedWith paneID: TerminalPane.ID
+    ) -> DocumentPane.ID? {
+        guard let position = position(for: sessionID),
+            let result = PaneLayoutReducer.openPullRequestTab(
+                identity, associatedWith: paneID,
+                in: _groups[position.groupIndex].sessions[position.sessionIndex],
+                selectingNewTab: !DocumentComposeGuard.isComposing()
+            )
+        else { return nil }
+        _groups[position.groupIndex].sessions[position.sessionIndex] = result.session
+        commit(WorkspaceMutationEffect(needsFullRebuild: true))
+        return result.tabID
+    }
+
+    public func updatePullRequestPane(
+        _ tabID: DocumentPane.ID,
+        in sessionID: TerminalSession.ID,
+        viewState: PullRequestViewState? = nil,
+        consumedOpenRequestID: UUID? = nil
+    ) {
+        guard let position = position(for: sessionID),
+            let session = PaneLayoutReducer.updatePullRequestTab(
+                tabID: tabID, viewState: viewState, consumedOpenRequestID: consumedOpenRequestID,
+                in: _groups[position.groupIndex].sessions[position.sessionIndex]
+            )
+        else { return }
+        _groups[position.groupIndex].sessions[position.sessionIndex] = session
+        commit(WorkspaceMutationEffect(needsFullRebuild: true))
+    }
+
     /// Selects a tab in the given session's (or the selected session's) document
     /// viewer. Never changes `activePaneID` — switching documents must not move
     /// terminal focus.

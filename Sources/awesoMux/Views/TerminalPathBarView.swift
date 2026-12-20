@@ -51,6 +51,7 @@ struct TerminalPathBarView: View {
     @State private var forgeTargets: [ForgeRepository] = []
     @State private var forgeRefreshProblem: String?
     @State private var lastAutomaticForgeAttempt: (key: PathBarForgeBadgeKey, time: ContinuousClock.Instant)?
+    @State private var displayedPullRequestMatch: ForgePullRequestMatch?
     @State private var displayedForgeBadgeKey: PathBarForgeBadgeKey?
     @State private var headRevision: UInt64 = 0
     @State private var headReadRevision: UInt64 = 0
@@ -191,6 +192,7 @@ struct TerminalPathBarView: View {
                 guard notification.object as? UUID == forgeTargets.first?.profile.id else { return }
                 forgeIdentityRevision &+= 1
                 displayedForgeBadgeKey = nil
+                displayedPullRequestMatch = nil
                 model.pullRequest = nil
                 model.ciStatus = nil
             }
@@ -342,6 +344,7 @@ struct TerminalPathBarView: View {
                 // Gate git/gh on the VALIDATED repo root — never run a subprocess
                 // against a `.git` that failed the model's admin-dir validation.
                 guard let repoRoot = resolved.validatedRepoRootPath else {
+                    displayedPullRequestMatch = nil
                     model.pullRequest = nil
                     model.gitStatus = nil
                     model.ciStatus = nil
@@ -405,6 +408,7 @@ struct TerminalPathBarView: View {
             guard !Task.isCancelled, forgeBadgeKey == key, NSApp.isActive else { return }
             if displayedForgeBadgeKey != key || forgeTargets != source.targets {
                 displayedForgeBadgeKey = nil
+                displayedPullRequestMatch = nil
                 model.pullRequest = nil
                 model.ciStatus = nil
             }
@@ -429,6 +433,7 @@ struct TerminalPathBarView: View {
                 guard current?.targets == source.targets else {
                     forgeTargets = []
                     displayedForgeBadgeKey = nil
+                    displayedPullRequestMatch = nil
                     model.pullRequest = nil
                     model.ciStatus = nil
                     if intent == .explicit { forgeRefreshProblem = refreshMessage(ForgeDiscoveryError.sourceChanged) }
@@ -456,12 +461,16 @@ struct TerminalPathBarView: View {
                         guard await canPublish(match.credentialGeneration) else { return nil }
                     }
                     guard isCurrent() else { return nil }
+                    displayedPullRequestMatch = match
                     model.pullRequest = match?.info
                     displayedForgeBadgeKey = key
                     return nil
                 } catch {
                     guard await checkSourceAfterFailure() else { return nil }
-                    if !canKeepBadges(after: error) { model.pullRequest = nil }
+                    if !canKeepBadges(after: error) {
+                        displayedPullRequestMatch = nil
+                        model.pullRequest = nil
+                    }
                     return error
                 }
             }
@@ -473,6 +482,7 @@ struct TerminalPathBarView: View {
             }
         } catch {
             guard !Task.isCancelled, forgeBadgeKey == key else { return }
+            displayedPullRequestMatch = nil
             model.pullRequest = nil
             model.ciStatus = nil
             if intent == .explicit { forgeRefreshProblem = refreshMessage(error) }
@@ -480,7 +490,8 @@ struct TerminalPathBarView: View {
     }
 
     private func canKeepBadges(after error: Error) -> Bool {
-        switch error as? ForgeError {
+        if error is CancellationError { return true }
+        return switch error as? ForgeError {
         case .paused, .offline, .transportFailure, .providerStatus(500...599), .providerStatus(429): true
         default: false
         }
@@ -591,6 +602,7 @@ struct TerminalPathBarView: View {
                     headRevision &+= 1
                     model.branch = resolved.branch
                     model.gitBranch = resolved.gitBranch
+                    displayedPullRequestMatch = nil
                     model.pullRequest = nil
                     model.gitStatus = nil
                     model.ciStatus = nil
@@ -1136,13 +1148,25 @@ struct TerminalPathBarView: View {
 
     @ViewBuilder
     private var pullRequestChip: some View {
-        if hasCurrentForgeBadges, let pullRequest = model.pullRequest {
+        if hasCurrentForgeBadges, let match = displayedPullRequestMatch, model.pullRequest == match.info {
             PathBarPRChip(
-                pullRequest: pullRequest,
-                onOpen: { openInBrowser(pullRequest.url) },
-                onCopyURL: { copyURL(pullRequest.url) }
+                pullRequest: match.info,
+                onOpen: { openPinnedPullRequest(match) },
+                onOpenInBrowser: { openInBrowser(match.info.url) },
+                onCopyURL: { copyURL(match.info.url) }
             )
         }
+    }
+
+    private func openPinnedPullRequest(_ match: ForgePullRequestMatch) {
+        guard hasCurrentForgeBadges, let key = displayedForgeBadgeKey,
+            let pane = session.activePane, displayedPullRequestMatch?.number == match.number,
+            displayedPullRequestMatch?.credentialGeneration == match.credentialGeneration
+        else { return }
+        NotificationCenter.default.post(
+            name: .openLivePullRequest,
+            object: PullRequestBadgeOpenRequest(sessionID: session.id, paneID: pane.id, repoRoot: key.root, match: match)
+        )
     }
 
     @ViewBuilder

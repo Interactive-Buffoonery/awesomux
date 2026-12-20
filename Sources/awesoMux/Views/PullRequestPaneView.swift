@@ -1,0 +1,722 @@
+import AppKit
+import AwesoMuxCore
+import DesignSystem
+import SwiftUI
+
+struct PullRequestPaneView: View {
+    let document: DocumentPane
+    let isVisible: Bool
+    let refreshRequest: UUID?
+    let onViewStateChange: (PullRequestViewState) -> Void
+    let openSourceControlSettings: () -> Void
+    var onRefreshRequestConsumed: (UUID) -> Void = { _ in }
+    var onTextViewAvailable: ((NSTextView) -> Void)?
+    var onDocumentUnavailable: (() -> Void)?
+    var terminalSessionID: TerminalSession.ID?
+
+    @Environment(\.openURL) private var openURL
+    @AccessibilityFocusState private var pullRequestFocused: Bool
+    @State private var feed: PullRequestFeed?
+    @State private var documentSearch = DocumentSearch()
+    @State private var viewer = UUID()
+    @State private var startedRefreshRequest: UUID?
+    @State private var refreshBaseline: UUID?
+    @State private var scope: PullRequestViewState.View = .pullRequest
+    @State private var anchor: String?
+    @State private var checksExpanded = false
+    @State private var discussionExpanded = false
+    @State private var restoredNavigation = false
+
+    private var identity: PullRequestIdentity? { document.pullRequestIdentity }
+
+    private var profile: SourceControlProfile? {
+        guard let identity else { return nil }
+        return SourceControlProfiles.shared.profiles.first {
+            $0.id == identity.profileID && $0.host == identity.host
+                && $0.expectedAccount?.id == identity.accountID
+                && $0.expectedAccount?.login.caseInsensitiveCompare(identity.accountLogin) == .orderedSame
+        }
+    }
+
+    private var currentFeed: PullRequestFeed? {
+        guard let feed, feed.repository.profile == profile, feed.number == identity?.number,
+            feed.repository.slug == identity?.repository
+        else { return nil }
+        return feed
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            titleBar
+            rule
+            DocumentFindBar(search: documentSearch, isTranscript: false)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            rule
+            footer
+        }
+        .foregroundStyle(Color.aw.text)
+        .background(Color.aw.surface.window)
+        .onAppear(perform: updateConnection)
+        .onChange(of: profile) { updateConnection() }
+        .onChange(of: isVisible) { updateConnection() }
+        .onChange(of: refreshRequest) { updateConnection() }
+        .onChange(of: currentFeed?.explicitRefreshCompletion) {
+            guard let current = currentFeed?.explicitRefreshCompletion, let request = startedRefreshRequest,
+                current != refreshBaseline
+            else { return }
+            onRefreshRequestConsumed(request)
+            refreshBaseline = current
+        }
+        .onChange(of: requiresSettings(currentFeed?.problem)) { _, unavailable in
+            if unavailable {
+                dismissFind()
+                onDocumentUnavailable?()
+            }
+        }
+        .onDisappear {
+            feed?.setVisible(false, for: viewer)
+            setTerminalActivityFeed(nil)
+        }
+    }
+
+    private var titleBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                show(.pullRequest)
+            } label: {
+                Label("PR #\(identity?.number ?? 0)", systemImage: "arrow.triangle.branch")
+            }
+            .awButtonStyle(scope == .pullRequest ? .primary : .link)
+            .accessibilityFocused($pullRequestFocused)
+            .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])
+
+            Button("Changes") { show(.changes) }
+                .awButtonStyle(scope == .changes ? .primary : .link)
+                .accessibilityAddTraits(scope == .changes ? .isSelected : [])
+
+            Spacer(minLength: 0)
+            if let branch = currentFeed?.summary?.headRef {
+                Text(branch)
+                    .awFont(AwFont.Mono.meta)
+                    .foregroundStyle(Color.aw.railText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(branch)
+            }
+        }
+        .padding(.horizontal, 9)
+        .frame(height: AwSpacing.titlebar)
+        .background(Color.aw.surface.chrome)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let feed = currentFeed, let summary = feed.summary, !requiresSettings(feed.problem) {
+            if scope == .changes {
+                changes(feed, summary)
+            } else {
+                reader(feed, summary)
+            }
+        } else if currentFeed == nil || requiresSettings(currentFeed?.problem) {
+            connectionProblem(currentFeed?.problem)
+        } else if let problem = currentFeed?.problem {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(problemTitle(problem)).awFont(AwFont.UI.sectionHead)
+                    Text(problemDetail(problem)).awFont(AwFont.UI.body)
+                    Button("Refresh") { currentFeed?.refresh() }.awButtonStyle(.primary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(AwSpacing.panelPadding)
+            }
+        } else if currentFeed?.isRefreshing == true || (currentFeed?.lastUpdated == nil && refreshRequest != nil) {
+            ProgressView("Loading pull request")
+                .awFont(AwFont.UI.body)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            Button("Load Pull Request") { currentFeed?.refresh() }
+                .awButtonStyle(.primary)
+                .padding(AwSpacing.panelPadding)
+        }
+    }
+
+    private func reader(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let problem = feed.problem {
+                    statusBanner(problem, lastUpdated: feed.lastUpdated)
+                }
+                description(summary)
+                    .id("description")
+                rule
+                checksSection(feed, summary)
+                    .id("checks")
+                rule
+                discussionSection(feed)
+                    .id("conversation")
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, AwSpacing.panelPadding)
+            .padding(.bottom, 14)
+        }
+        .scrollPosition(id: $anchor, anchor: .top)
+        .onChange(of: anchor) { publishNavigation() }
+        .onScrollGeometryChange(for: Int.self) { geometry in
+            Int(geometry.contentOffset.y / 24)
+        } action: { _, _ in
+            feed.noteActivity()
+        }
+    }
+
+    private func description(_ summary: PullRequestSummary) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Label {
+                    Text(stateLabel(summary))
+                } icon: {
+                    Image(systemName: "arrow.triangle.branch")
+                }
+                .foregroundStyle(stateColor(summary))
+                Text(identity?.repository ?? "")
+                    .foregroundStyle(Color.aw.railText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("#\(summary.number)")
+                    .foregroundStyle(Color.aw.railText)
+                    .fixedSize()
+            }
+            .awFont(AwFont.UI.label)
+
+            Text(summary.title)
+                .awFont(AwFont.UI.sectionHead)
+                .accessibilityAddTraits(.isHeader)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let author = summary.author {
+                Text(author)
+                    .awFont(AwFont.UI.meta)
+                    .foregroundStyle(Color.aw.railText)
+                    .textSelection(.enabled)
+            }
+            branchPair(summary)
+            let body =
+                summary.body?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                ? summary.body ?? ""
+                : String(localized: "No description")
+            PullRequestDescriptionText(
+                source: body, trustedHost: identity?.host, search: documentSearch,
+                onTextViewAvailable: onTextViewAvailable
+            )
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 16)
+    }
+
+    private func changes(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 13) {
+                if let problem = feed.problem {
+                    statusBanner(problem, lastUpdated: feed.lastUpdated)
+                }
+                Text("Published changes")
+                    .awFont(AwFont.UI.sectionHead)
+                    .accessibilityAddTraits(.isHeader)
+                Text(summary.title).awFont(AwFont.UI.body).textSelection(.enabled)
+                branchPair(summary)
+                if let count = summary.changedFiles {
+                    Text("Changed files (\(count))").awFont(AwFont.UI.label)
+                }
+                rule
+                revisionRow(String(localized: "Base"), sha: feed.reviewedBase ?? summary.baseOID)
+                revisionRow(String(localized: "Head"), sha: feed.reviewedHead ?? summary.headOID)
+                if feed.hasUnseenHead {
+                    revisionRow(String(localized: "Latest push"), sha: summary.headOID)
+                    Button("Load latest revision") { feed.acceptLatestHead() }.awButtonStyle(.primary)
+                }
+                Button("Open published files in browser", action: openFiles)
+                    .awButtonStyle(.link)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(AwSpacing.panelPadding)
+        }
+    }
+
+    private func branchPair(_ summary: PullRequestSummary) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                branchChip(summary.headRef)
+                Image(systemName: "arrow.right")
+                    .foregroundStyle(Color.aw.railText)
+                    .accessibilityHidden(true)
+                branchChip(summary.baseRef)
+            }
+            .fixedSize()
+            VStack(alignment: .leading, spacing: 5) {
+                branchChip(summary.headRef)
+                Label {
+                    branchChip(summary.baseRef)
+                } icon: {
+                    Image(systemName: "arrow.turn.down.right")
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("From \(summary.headRef) into \(summary.baseRef)"))
+    }
+
+    private func branchChip(_ branch: String) -> some View {
+        Text(branch)
+            .awFont(AwFont.Mono.meta)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.chip))
+            .help(branch)
+    }
+
+    private func revisionRow(_ title: String, sha: String) -> some View {
+        HStack {
+            Text(title).awFont(AwFont.UI.label)
+            Spacer()
+            Text(String(sha.prefix(8)))
+                .awFont(AwFont.Mono.meta)
+                .textSelection(.enabled)
+                .help(sha)
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 9) {
+            if let identity {
+                Text("PR #\(identity.number)")
+                    .awFont(AwFont.Mono.meta)
+                    .foregroundStyle(Color.aw.railText)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if let feed = currentFeed, !requiresSettings(feed.problem) {
+                Button {
+                    feed.refresh()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .awButtonStyle(.link)
+                .accessibilityLabel("Refresh pull request")
+                .help("Refresh pull request")
+                .disabled(feed.isRefreshing)
+            }
+            if let identity {
+                Button {
+                    openURL(identity.webURL)
+                } label: {
+                    Image(systemName: "arrow.up.right.square")
+                }
+                .awButtonStyle(.link)
+                .accessibilityLabel("Open pull request in browser")
+                .help("Open in Browser")
+            }
+            if currentFeed?.summary != nil, scope == .pullRequest, !requiresSettings(currentFeed?.problem) {
+                Button {
+                    show(.changes)
+                } label: {
+                    Text("View all files")
+                }
+                .awButtonStyle(.link)
+            }
+        }
+        .padding(.horizontal, 9)
+        .frame(minHeight: AwSpacing.footerChrome)
+        .background(Color.aw.surface.chrome)
+    }
+
+    private var rule: some View { Rectangle().fill(Color.aw.border2).frame(height: 1).accessibilityHidden(true) }
+
+    private func show(_ view: PullRequestViewState.View) {
+        if view == .changes { dismissFind() }
+        scope = view
+        currentFeed?.noteActivity()
+        updateDetailDemand()
+        publishNavigation()
+    }
+
+    private func publishNavigation() {
+        guard restoredNavigation else { return }
+        let section: PullRequestViewState.Section
+        if anchor == "checks" {
+            section = .checks
+        } else if anchor == "conversation" || anchor?.hasPrefix("discussion-") == true {
+            section = .conversation
+        } else {
+            section = .description
+        }
+        onViewStateChange(PullRequestViewState(view: scope, section: section, anchor: anchor))
+    }
+
+    private func updateConnection() {
+        if !restoredNavigation {
+            let saved = document.pullRequestViewState
+            scope = saved?.view ?? .pullRequest
+            checksExpanded = saved?.section == .checks
+            discussionExpanded = saved?.section == .conversation
+            switch saved?.section {
+            case .checks: anchor = saved?.anchor ?? "checks"
+            case .conversation: anchor = saved?.anchor ?? "conversation"
+            default: anchor = saved?.anchor ?? "description"
+            }
+            restoredNavigation = true
+        }
+        guard let profile, let identity else {
+            feed?.setVisible(false, for: viewer)
+            feed = nil
+            setTerminalActivityFeed(nil)
+            onDocumentUnavailable?()
+            if isVisible, let refreshRequest {
+                onRefreshRequestConsumed(refreshRequest)
+            }
+            return
+        }
+        if currentFeed == nil {
+            feed?.setVisible(false, for: viewer)
+            feed = PullRequestFeed.acquire(ForgeRepository(profile: profile, slug: identity.repository), number: identity.number)
+            startedRefreshRequest = nil
+        }
+        feed?.setVisible(isVisible, for: viewer)
+        setTerminalActivityFeed(isVisible ? feed : nil)
+        updateDetailDemand()
+        if isVisible, let refreshRequest, refreshRequest != startedRefreshRequest {
+            pullRequestFocused = true
+            startedRefreshRequest = refreshRequest
+            refreshBaseline = feed?.explicitRefreshCompletion
+            feed?.opened()
+        } else if !isVisible {
+            startedRefreshRequest = nil
+            refreshBaseline = nil
+        }
+    }
+
+    private func dismissFind() {
+        documentSearch.fieldFocusChanged(false)
+        documentSearch.state.hide()
+    }
+
+    private func setTerminalActivityFeed(_ feed: PullRequestFeed?) {
+        guard let terminalSessionID else { return }
+        PullRequestTerminalActivity.setFeed(feed, for: terminalSessionID, viewer: viewer)
+    }
+
+    private func openFiles() {
+        if let identity { openURL(identity.webURL.appendingPathComponent("files")) }
+    }
+
+    private func stateLabel(_ summary: PullRequestSummary) -> String {
+        switch summary.state {
+        case .open: summary.isDraft ? String(localized: "Draft") : String(localized: "Open")
+        case .closed: String(localized: "Closed")
+        case .merged: String(localized: "Merged")
+        }
+    }
+
+    private func stateColor(_ summary: PullRequestSummary) -> Color {
+        switch summary.state {
+        case .open: summary.isDraft ? Color.aw.railText : Color.aw.status.output
+        case .closed: Color.aw.status.needs
+        case .merged: Color.aw.mauve
+        }
+    }
+}
+
+private extension PullRequestPaneView {
+    func updateDetailDemand() {
+        guard isVisible, let feed = currentFeed else { return }
+        if scope != .pullRequest {
+            feed.setDetailDemand(.none, for: viewer)
+        } else if discussionExpanded {
+            feed.setDetailDemand(checksExpanded ? [.discussion, .checks] : .discussion, for: viewer)
+        } else if checksExpanded {
+            feed.setDetailDemand(.checks, for: viewer)
+        } else {
+            feed.setDetailDemand(.none, for: viewer)
+        }
+    }
+
+    func checksSection(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
+        DisclosureGroup(isExpanded: $checksExpanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let problem = feed.checksProblem {
+                    Text(problemDetail(problem))
+                        .awFont(AwFont.UI.meta)
+                        .foregroundStyle(Color.aw.railText)
+                }
+                ForEach(feed.checks) { check in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(check.name).fixedSize(horizontal: false, vertical: true)
+                            Text(checkLabel(check.conclusion ?? check.status))
+                                .awFont(AwFont.UI.meta)
+                                .foregroundStyle(Color.aw.railText)
+                        }
+                        Spacer(minLength: 0)
+                        if let url = check.url {
+                            Button {
+                                openURL(url)
+                            } label: {
+                                Image(systemName: "arrow.up.right.square")
+                            }
+                            .awButtonStyle(.link)
+                            .accessibilityLabel(Text("Open \(check.name) in browser"))
+                        }
+                    }
+                }
+                if feed.isLoadingChecks {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading checks")
+                } else if feed.checksProblem != nil {
+                    Button("Retry checks") { feed.reloadChecks() }.awButtonStyle(.link)
+                } else if feed.hasMoreChecks {
+                    Button(feed.checks.isEmpty ? "Load checks" : "Load more checks") { feed.loadMoreChecks() }
+                        .awButtonStyle(.link)
+                } else if feed.checks.isEmpty {
+                    Text("No checks reported").foregroundStyle(Color.aw.railText)
+                }
+            }
+            .awFont(AwFont.UI.body)
+            .padding(.top, 10)
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text("Checks").awFont(AwFont.UI.label)
+                    Spacer(minLength: 8)
+                    checkSummary(summary)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Checks").awFont(AwFont.UI.label)
+                    checkSummary(summary)
+                }
+            }
+        }
+        .padding(.vertical, 11)
+        .onChange(of: checksExpanded) { _, expanded in
+            updateDetailDemand()
+            if expanded, feed.checks.isEmpty, feed.hasMoreChecks { feed.loadMoreChecks() }
+        }
+    }
+
+    @ViewBuilder
+    func checkSummary(_ summary: PullRequestSummary) -> some View {
+        let oid = summary.headOID
+        if let status = summary.checkStatus {
+            Text("\(checkLabel(status)) on \(String(oid.prefix(8)))")
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.railText)
+                .fixedSize()
+        } else {
+            Text(String(oid.prefix(8)))
+                .awFont(AwFont.Mono.meta)
+                .foregroundStyle(Color.aw.railText)
+        }
+    }
+
+    func checkLabel(_ status: String) -> String {
+        switch status.uppercased() {
+        case "SUCCESS": String(localized: "Passed")
+        case "FAILURE", "ERROR": String(localized: "Failed")
+        case "PENDING", "EXPECTED", "QUEUED", "IN_PROGRESS", "REQUESTED", "WAITING": String(localized: "Pending")
+        case "SKIPPED": String(localized: "Skipped")
+        case "CANCELLED": String(localized: "Cancelled")
+        case "NEUTRAL": String(localized: "Neutral")
+        case "TIMED_OUT": String(localized: "Timed out")
+        case "ACTION_REQUIRED": String(localized: "Action required")
+        default: status.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+
+    func discussionSection(_ feed: PullRequestFeed) -> some View {
+        DisclosureGroup(isExpanded: $discussionExpanded) {
+            VStack(alignment: .leading, spacing: 9) {
+                if let problem = feed.discussionProblem {
+                    Text(problemDetail(problem))
+                        .awFont(AwFont.UI.meta)
+                        .foregroundStyle(Color.aw.railText)
+                }
+                if !feed.discussion.reviewThreadsAvailable {
+                    Text("Open the pull request in your browser to see review threads.")
+                        .awFont(AwFont.UI.meta)
+                        .foregroundStyle(Color.aw.railText)
+                }
+                let comments = feed.discussion.comments + feed.discussion.reviews.map(\.comment)
+                ForEach(comments.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }) { entry in
+                    commentCard(entry)
+                }
+                ForEach(feed.discussion.threads) { thread in
+                    threadCard(thread, feed: feed)
+                }
+                if feed.isLoadingDiscussion {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading discussion")
+                } else if feed.discussionProblem != nil {
+                    Button("Retry discussion") { feed.reloadDiscussion() }.awButtonStyle(.link)
+                } else if feed.hasMoreDiscussion {
+                    let loaded = !comments.isEmpty || !feed.discussion.threads.isEmpty
+                    Button(loaded ? "Load more discussion" : "Load discussion") { feed.loadMoreDiscussion() }
+                        .awButtonStyle(.link)
+                } else if comments.isEmpty, feed.discussion.threads.isEmpty {
+                    Text("No comments").awFont(AwFont.UI.body).foregroundStyle(Color.aw.railText)
+                }
+            }
+            .padding(.top, 10)
+        } label: {
+            HStack {
+                Text("Discussion").awFont(AwFont.UI.label)
+                Spacer(minLength: 0)
+                let count = feed.discussion.threads.count + feed.discussion.comments.count + feed.discussion.reviews.count
+                if count > 0 {
+                    Text(count, format: .number)
+                        .awFont(AwFont.UI.meta)
+                        .foregroundStyle(Color.aw.railText)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .padding(.vertical, 11)
+        .onChange(of: discussionExpanded) { _, expanded in
+            updateDetailDemand()
+            if expanded, feed.hasMoreDiscussion, feed.discussion == PullRequestDiscussion() {
+                feed.loadMoreDiscussion()
+            }
+        }
+    }
+
+    func commentCard(_ comment: PullRequestComment) -> some View {
+        commentContent(comment)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .overlay { RoundedRectangle(cornerRadius: AwRadius.button).strokeBorder(Color.aw.border2) }
+    }
+
+    func commentContent(_ comment: PullRequestComment) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(comment.author ?? String(localized: "Unknown author"))
+                .awFont(AwFont.UI.label)
+            PullRequestMarkdown(source: comment.body, trustedHost: identity?.host)
+        }
+    }
+
+    func threadCard(_ thread: PullRequestReviewThread, feed: PullRequestFeed) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let location = thread.line ?? thread.originalLine
+            Text(location.map { "\(thread.path):\($0)" } ?? thread.path)
+                .awFont(AwFont.Mono.meta)
+                .foregroundStyle(Color.aw.railText)
+                .textSelection(.enabled)
+            if thread.isOutdated {
+                Text("Earlier revision").awFont(AwFont.UI.meta).foregroundStyle(Color.aw.railText)
+            }
+            if thread.isResolved {
+                Text("Resolved").awFont(AwFont.UI.meta).foregroundStyle(Color.aw.status.output)
+            }
+            ForEach(thread.comments) { commentContent($0) }
+            if thread.hasMoreComments {
+                Button("Load more replies") { feed.loadMoreComments(in: thread.id) }
+                    .awButtonStyle(.link)
+                    .disabled(feed.isLoadingDiscussion)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .overlay { RoundedRectangle(cornerRadius: AwRadius.button).strokeBorder(Color.aw.border2) }
+    }
+
+    func statusBanner(_ problem: ForgeError, lastUpdated: Date?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(problemTitle(problem))
+                .awFont(AwFont.UI.label)
+                .foregroundStyle(Color.aw.status.needs)
+                .accessibilityAddTraits(.isHeader)
+            if let lastUpdated {
+                let age = lastUpdated.formatted(.relative(presentation: .named))
+                Text("Last updated \(age)")
+                    .awFont(AwFont.UI.meta)
+                    .foregroundStyle(Color.aw.railText)
+            }
+            Text(problemDetail(problem))
+                .awFont(AwFont.UI.body)
+                .foregroundStyle(Color.aw.railText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .padding(.top, 10)
+    }
+
+    func connectionProblem(_ problem: ForgeError?) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(problem.map(problemTitle) ?? String(localized: "Source Control connection unavailable"))
+                    .awFont(AwFont.UI.sectionHead)
+                    .accessibilityAddTraits(.isHeader)
+                if let identity {
+                    Text("Verify the connection for @\(identity.accountLogin) on \(identity.host) to see this pull request.")
+                        .awFont(AwFont.UI.body)
+                        .foregroundStyle(Color.aw.railText)
+                }
+                HStack {
+                    Button("Open Settings", action: openSourceControlSettings)
+                        .awButtonStyle(.primary)
+                    if let currentFeed {
+                        Button("Try Again") { currentFeed.refresh() }
+                            .awButtonStyle(.link)
+                            .disabled(currentFeed.isRefreshing)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(AwSpacing.panelPadding)
+        }
+    }
+
+    func requiresSettings(_ problem: ForgeError?) -> Bool {
+        switch problem {
+        case .authenticationRequired, .accountMismatch, .profileChanged: true
+        default: false
+        }
+    }
+
+    func problemTitle(_ problem: ForgeError) -> String {
+        switch problem {
+        case .accountMismatch: String(localized: "Account mismatch")
+        case .authenticationRequired: String(localized: "Sign in required")
+        case .profileChanged: String(localized: "Source Control connection changed")
+        case .paused(.providerThrottle, _), .providerStatus(429): String(localized: "GitHub asked us to wait")
+        case .paused(.offline, _), .offline: String(localized: "Offline")
+        case .paused: String(localized: "Updates paused")
+        case .notFound: String(localized: "Pull request unavailable")
+        case .forbidden: String(localized: "Access denied")
+        default: String(localized: "Unable to refresh pull request")
+        }
+    }
+
+    func problemDetail(_ problem: ForgeError) -> String {
+        if case .paused(_, let until?) = problem {
+            let retry = until.formatted(.dateTime.hour().minute())
+            return String(localized: "Next retry available at \(retry).")
+        }
+        switch problem {
+        case .offline, .paused(.offline, _):
+            return String(localized: "Reconnect to refresh this pull request.")
+        case .notFound:
+            return String(localized: "This connection cannot access the pull request.")
+        case .forbidden:
+            return String(localized: "The signed-in account lacks permission for this request.")
+        case .responseTooLarge:
+            return String(localized: "Open the pull request in your browser to read the complete response.")
+        case .automaticDisabled:
+            return String(localized: "Refresh manually to check for updates.")
+        default:
+            return String(localized: "Try refreshing the pull request.")
+        }
+    }
+}
