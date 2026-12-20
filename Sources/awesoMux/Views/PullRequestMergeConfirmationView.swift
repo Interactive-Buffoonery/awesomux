@@ -103,6 +103,7 @@ struct PullRequestMergeConfirmationView: View {
     @State private var loadID = UUID()
     @State private var presentations = PullRequestMergePresentations.shared
     @FocusState private var backFocused: Bool
+    @AccessibilityFocusState private var statusFocused: Bool
 
     private var outcome: PullRequestMergeOutcome? { presentations.outcomes[target.identity] }
     private var pending: Bool { presentations.hasPending(for: target.identity) }
@@ -173,6 +174,7 @@ struct PullRequestMergeConfirmationView: View {
                 .disabled(presentations.blocksClose(for: target.identity))
 
                 Text(heading).awFont(AwFont.UI.title).accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($statusFocused)
                 if !hasCurrentConnection {
                     Text("The connection changed. Verify the account before continuing.")
                 } else if unavailableConnection {
@@ -412,6 +414,7 @@ struct PullRequestMergeConfirmationView: View {
         }
         run {
             self.confirmation = nil
+            defer { statusFocused = true }
             _ = try await presentations.submit(confirmation, action: action)
             onProviderUpdate()
         }
