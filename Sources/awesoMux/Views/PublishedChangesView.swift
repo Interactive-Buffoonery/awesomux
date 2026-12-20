@@ -44,6 +44,9 @@ struct PublishedChangesView: View {
     @State private var loadError: String?
     @State private var isLoading = false
     @State private var sinceLastLook = false
+    @State private var reviewThreadsExpanded = false
+    @State private var threadViewer = UUID()
+    @State private var threadJump: ReviewJump?
 
     private var revision: PublishedChangesRevision? {
         guard let summary = feed.summary else { return nil }
@@ -120,6 +123,8 @@ struct PublishedChangesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: reviewJump?.request.id) { threadJump = nil }
+        .onDisappear { feed.setVisible(false, for: threadViewer) }
         .onChange(of: summaryKey, initial: true) { old, new in
             guard old != new || pinned == nil else { return }
             clear()
@@ -280,6 +285,9 @@ struct PublishedChangesView: View {
                 onFocusableView: onFocusableView
             )
         }
+        if snapshot.comparison == .entire, snapshot.to == feed.summary?.headOID {
+            reviewThreads(snapshot)
+        }
         if sinceLastLook {
             Button {
                 markReviewed(snapshot)
@@ -296,6 +304,76 @@ struct PublishedChangesView: View {
             .awFont(AwFont.UI.label)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: .trailing)
+        }
+    }
+
+    private struct ThreadLocation: Identifiable {
+        let id: String
+        let location: UnifiedPatch.Location
+    }
+
+    private func reviewThreads(_ snapshot: PublishedChangesSnapshot) -> some View {
+        let context = PullRequestConversationContext(pullRequest: identity, feed: feed)
+        let matching = feed.discussion.threads.compactMap { thread -> ThreadLocation? in
+            guard thread.commitOID == snapshot.to, !thread.isOutdated, let line = thread.line else { return nil }
+            let side: UnifiedPatch.Side
+            switch thread.diffSide {
+            case "LEFT": side = .old
+            case "RIGHT": side = .new
+            default: return nil
+            }
+            let location = UnifiedPatch.Location(path: thread.path, side: side, line: line)
+            guard snapshot.patch.files.contains(where: { $0.row(at: location) != nil }) else { return nil }
+            return ThreadLocation(id: thread.id, location: location)
+        }
+        return DisclosureGroup(isExpanded: $reviewThreadsExpanded) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(matching) { thread in
+                        PullRequestReviewThreadCard(context: context, threadID: thread.id) {
+                            threadJump = ReviewJump(
+                                base: snapshot.revision.base, head: snapshot.to,
+                                request: UnifiedPatchView.JumpRequest(location: thread.location), providerURL: nil
+                            )
+                        }
+                    }
+                    if feed.isLoadingDiscussion {
+                        ProgressView(String(localized: "Loading review threads…")).controlSize(.small)
+                    } else if feed.discussionProblem != nil {
+                        Button(String(localized: "Retry Discussion")) { feed.reloadDiscussion() }
+                            .awButtonStyle(.link)
+                    } else if feed.hasMoreDiscussion {
+                        Button(String(localized: "Load More Discussion")) { feed.loadMoreDiscussion() }
+                            .awButtonStyle(.link)
+                    } else if matching.isEmpty {
+                        Text(String(localized: "No review threads on these lines"))
+                            .awFont(AwFont.UI.meta)
+                            .foregroundStyle(Color.aw.railText)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+            }
+            .frame(maxHeight: 215)
+        } label: {
+            Text(String(localized: "Review Threads"))
+                .awFont(AwFont.UI.label)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .onChange(of: reviewThreadsExpanded, initial: true) { synchronizeThreadDemand() }
+        .onChange(of: isVisible) { synchronizeThreadDemand() }
+        .onDisappear { feed.setVisible(false, for: threadViewer) }
+    }
+
+    private func synchronizeThreadDemand() {
+        let demand = isVisible && reviewThreadsExpanded
+        feed.setVisible(demand, for: threadViewer)
+        if demand {
+            feed.setDetailDemand(.discussion, for: threadViewer)
+            if feed.discussion == PullRequestDiscussion(), feed.hasMoreDiscussion {
+                feed.loadMoreDiscussion()
+            }
         }
     }
 
@@ -409,7 +487,7 @@ struct PublishedChangesView: View {
     }
 
     private func jump(for snapshot: PublishedChangesSnapshot) -> UnifiedPatchView.JumpRequest? {
-        guard snapshot.comparison == .entire, let reviewJump,
+        guard snapshot.comparison == .entire, let reviewJump = threadJump ?? reviewJump,
             reviewJump.head == snapshot.to, reviewJump.base == snapshot.revision.base,
             snapshot.patch.files.contains(where: { $0.row(at: reviewJump.request.location) != nil })
         else { return nil }
