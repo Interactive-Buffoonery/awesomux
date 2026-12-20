@@ -515,6 +515,7 @@ struct AgentActivityPanel: View {
 
         }
         .disabled(!available)
+        .padding(8)
         .overlay {
             AgentCardSecondaryClick { if hasActions { menuPaneID = item.id } }
                 .allowsHitTesting(available && hasActions)
@@ -524,24 +525,16 @@ struct AgentActivityPanel: View {
                 Button(String(localized: "Agent actions")) { menuPaneID = item.id }
             }
         }
-        .popover(isPresented: Binding(get: { menuPaneID == item.id }, set: { if !$0 { menuPaneID = nil } })) {
-            VStack(alignment: .leading, spacing: 4) {
-                controls?.menuContent
-                if item.row.attentionReason?.awaitsExplicitAnswer != true && (item.row.attentionReason != nil || item.row.hasUnansweredTurn)
-                {
-                    Button(String(localized: "Dismiss attention reminder")) {
-                        menuPaneID = nil
-                        onDismissReminder(item.row)
-                    }
-                    .awFont(AwFont.UI.label)
-                    .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.text3, filled: false))
-                    .help(String(localized: "Dismisses the reminder without approving or denying a permission request"))
-                }
+        .background {
+            if available && hasActions {
+                AgentCardMenu(
+                    isPresented: Binding(
+                        get: { menuPaneID == item.id },
+                        set: { if !$0 && menuPaneID == item.id { menuPaneID = nil } }),
+                    controls: controls,
+                    dismissReminder: hasReminder ? { onDismissReminder(item.row) } : nil)
             }
-            .padding(10)
-            .modifier(AppMenuChrome(accent: Color.aw.accentOnChrome(accentResolver.accent)))
         }
-        .padding(8)
         .background(
             selected ? Color.aw.text.opacity(0.04) : Color.clear, in: RoundedRectangle(cornerRadius: AwRadius.panel)
         )

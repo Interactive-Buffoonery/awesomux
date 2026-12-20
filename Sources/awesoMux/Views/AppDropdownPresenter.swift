@@ -7,6 +7,7 @@ struct AppDropdownPresenter<Content: View>: NSViewRepresentable {
     @Binding var isPresented: Bool
     let title: String
     let contentSize: CGSize
+    var anchorGap: CGFloat = -4
     let content: (@escaping () -> Void) -> Content
 
     func makeNSView(context: Context) -> NSView { NSView() }
@@ -14,6 +15,7 @@ struct AppDropdownPresenter<Content: View>: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         let coordinator = context.coordinator
+        coordinator.anchorGap = anchorGap
         coordinator.onDismiss = { isPresented = false }
         guard isPresented else {
             coordinator.close()
@@ -45,6 +47,7 @@ struct AppDropdownPresenter<Content: View>: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, NSWindowDelegate {
+        var anchorGap: CGFloat = 0
         var onDismiss: (() -> Void)?
         private var panel: DropdownPanel?
         private var clickMonitor: Any?
@@ -121,8 +124,8 @@ struct AppDropdownPresenter<Content: View>: NSViewRepresentable {
             let size = panel.frame.size
             let rect = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
             let screen = parent.screen?.visibleFrame ?? rect
-            var origin = NSPoint(x: rect.minX - 16, y: rect.minY - size.height + 20)
-            if origin.y < screen.minY { origin.y = rect.maxY - 4 - 28 }
+            var origin = NSPoint(x: rect.minX - 16, y: rect.minY - size.height + 16 - anchorGap)
+            if origin.y < screen.minY { origin.y = rect.maxY + anchorGap - 28 }
             origin.x = min(max(screen.minX, origin.x), max(screen.minX, screen.maxX - size.width))
             origin.y = min(max(screen.minY, origin.y), max(screen.minY, screen.maxY - size.height))
             panel.setFrameOrigin(origin)
