@@ -7,8 +7,8 @@ import SwiftUI
 struct TerminalPathBarView: View {
     let session: TerminalSession
     /// Types text into the session's active pane (no trailing newline). Supplied
-    /// by `SessionDetailView`, which holds the `GhosttyRuntime`. Used by the PR
-    /// chip's ⌥-click checkout; the chip decides whether sending is safe first.
+    /// by `SessionDetailView`, which holds the `GhosttyRuntime`. Used for local
+    /// branch checkout from the branch list.
     var sendTextToActivePane: (String) -> Void = { _ in }
     /// Supplied by `SessionDetailView` so the bridge-cwd poll can write back
     /// fresh paths. Defaults to nil so existing callers (tests, previews) compile
@@ -44,6 +44,14 @@ struct TerminalPathBarView: View {
     @State private var revealURLForOpenMenu: URL?
     @State private var copyPathForOpenMenu: String?
     @State private var hasResolved = false
+    @State private var isForgeAppActive = NSApp.isActive
+    @State private var forgeRefreshRevision: UInt64 = 0
+    @State private var requestedForgeKey: PathBarForgeBadgeKey?
+    @State private var forgeIdentityRevision: UInt64 = 0
+    @State private var forgeTargets: [ForgeRepository] = []
+    @State private var forgeRefreshProblem: String?
+    @State private var lastAutomaticForgeAttempt: (key: PathBarForgeBadgeKey, time: ContinuousClock.Instant)?
+    @State private var displayedForgeBadgeKey: PathBarForgeBadgeKey?
     @State private var headRevision: UInt64 = 0
     @State private var headReadRevision: UInt64 = 0
     /// The active pane the current `model` was built for. Used to re-seed the cheap
@@ -154,6 +162,37 @@ struct TerminalPathBarView: View {
             }
             .task(id: headStatusKey) {
                 await refreshHeadGitStatus(key: headStatusKey)
+            }
+            .alert(
+                "Couldn’t Refresh Repository",
+                isPresented: Binding(
+                    get: { forgeRefreshProblem != nil },
+                    set: { if !$0 { forgeRefreshProblem = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(forgeRefreshProblem ?? "")
+            }
+            .task(id: forgeBadgeTaskKey) {
+                let key = forgeBadgeTaskKey
+                guard let source = key.source else { return }
+                let explicit = requestedForgeKey == source
+                requestedForgeKey = nil
+                await refreshForgeBadges(key: source, intent: explicit ? .explicit : .automatic)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                isForgeAppActive = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                isForgeAppActive = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ForgeClient.identityDidChange)) { notification in
+                guard notification.object as? UUID == forgeTargets.first?.profile.id else { return }
+                forgeIdentityRevision &+= 1
+                displayedForgeBadgeKey = nil
+                model.pullRequest = nil
+                model.ciStatus = nil
             }
             .task(id: resolveKey) {
                 let activePane = session.activePane
@@ -281,14 +320,14 @@ struct TerminalPathBarView: View {
                 let previousRepoRoot = model.repoRootPath
                 let previousBranch = model.gitBranch
                 if model.repoRootPath != resolved.repoRootPath
-                    || model.gitBranch != resolved.gitBranch || model.branch != resolved.branch
+                    || !PathBarForgeBadgeKey.sameRef(model.gitBranch, resolved.gitBranch) || model.branch != resolved.branch
                 {
                     headRevision &+= 1
                 }
                 model = resolved
                 let revision = headRevision
                 if resolved.repoRootPath == previousRepoRoot,
-                    resolved.gitBranch == previousBranch
+                    PathBarForgeBadgeKey.sameRef(resolved.gitBranch, previousBranch)
                 {
                     model.pullRequest = previousPullRequest
                     model.gitStatus = previousGitStatus
@@ -309,65 +348,156 @@ struct TerminalPathBarView: View {
                     return
                 }
 
-                // The PR and CI lookups need a real local branch: a `--branch ""`
-                // would drop gh's filter and report some OTHER branch's state. A
-                // detached HEAD has none, so those chips clear up front. The local
-                // git status still resolves below (dirt is working-tree-wide, keyed
-                // on "" when detached).
-                if resolved.gitBranch == nil {
+                let gitStatus = await GitStatusResolver.shared.status(
+                    repoRoot: repoRoot, branch: resolved.gitBranch ?? ""
+                )
+                guard !Task.isCancelled, revision == headRevision,
+                    model.repoRootPath == repoRoot, PathBarForgeBadgeKey.sameRef(model.gitBranch, resolved.gitBranch)
+                else { return }
+                model.gitStatus = gitStatus
+            }
+    }
+
+    private var forgeBadgeKey: PathBarForgeBadgeKey? {
+        guard let pane = session.activePane, pane.executionPlan == .local,
+            pane.remotePresentationHost == nil,
+            let resolvedInputs = lastResolveInputs, resolvedInputs.activePaneID == pane.id,
+            resolvedInputs.workingDirectory == pane.workingDirectory,
+            let root = model.validatedRepoRootPath, let branch = model.gitBranch
+        else { return nil }
+        return PathBarForgeBadgeKey(root: root, branch: branch, generation: SourceControlProfiles.shared.generation)
+    }
+
+    private func requestForgeRefresh() {
+        requestedForgeKey = forgeBadgeKey
+        forgeRefreshRevision &+= 1
+    }
+
+    private var forgeBadgeTaskKey: PathBarForgeBadgeTaskKey {
+        PathBarForgeBadgeTaskKey(
+            source: isWindowActive && isForgeAppActive ? forgeBadgeKey : nil,
+            refreshRevision: forgeRefreshRevision
+        )
+    }
+
+    private var hasCurrentForgeBadges: Bool {
+        displayedForgeBadgeKey != nil && displayedForgeBadgeKey == forgeBadgeKey
+    }
+
+    @MainActor
+    private func refreshForgeBadges(key: PathBarForgeBadgeKey, intent: ForgeIntent) async {
+        guard isWindowActive, NSApp.isActive else { return }
+        let profiles = SourceControlProfiles.shared
+        if intent == .automatic {
+            guard profiles.profiles.contains(where: \.automatic) else { return }
+            let clock = ContinuousClock()
+            if let last = lastAutomaticForgeAttempt, last.key == key,
+                last.time.duration(to: clock.now) < .seconds(10)
+            {
+                try? await clock.sleep(until: last.time.advanced(by: .seconds(10)))
+                guard !Task.isCancelled, forgeBadgeKey == key, NSApp.isActive else { return }
+            }
+            lastAutomaticForgeAttempt = (key, clock.now)
+        }
+
+        do {
+            let source = try await ForgeDiscovery.source(repoRoot: key.root, branch: key.branch)
+            guard !Task.isCancelled, forgeBadgeKey == key, NSApp.isActive else { return }
+            if displayedForgeBadgeKey != key || forgeTargets != source.targets {
+                displayedForgeBadgeKey = nil
+                model.pullRequest = nil
+                model.ciStatus = nil
+            }
+            forgeTargets = source.targets
+            guard intent != .automatic || source.head.profile.automatic else { return }
+
+            @MainActor func isCurrent() -> Bool {
+                !Task.isCancelled && forgeBadgeKey == key && forgeTargets == source.targets
+                    && profiles.isCurrent(source.head.profile)
+            }
+            @MainActor func canPublish(_ generation: UUID) async -> Bool {
+                // Rotation can revoke the old token during this very lookup.
+                let revision = forgeIdentityRevision
+                let current = await ForgeClient.shared.currentCredentialGeneration(for: source.head.profile)
+                return generation == current && revision == forgeIdentityRevision && isCurrent()
+            }
+            @MainActor func checkSourceAfterFailure() async -> Bool {
+                guard isCurrent() else { return false }
+                // A failed request can bypass discovery's final remote check after its sibling published.
+                let current = try? await ForgeDiscovery.source(repoRoot: key.root, branch: key.branch)
+                guard isCurrent() else { return false }
+                guard current?.targets == source.targets else {
+                    forgeTargets = []
+                    displayedForgeBadgeKey = nil
                     model.pullRequest = nil
                     model.ciStatus = nil
+                    if intent == .explicit { forgeRefreshProblem = refreshMessage(ForgeDiscoveryError.sourceChanged) }
+                    return false
                 }
-
-                // Resolve the local git status AND the remote PR/CI lookups all
-                // concurrently, painting each chip AS ITS OWN lookup completes, so
-                // none holds the others hostage — a slow `gh` call can't delay the
-                // fast local dirty/ahead-behind chips, and PR and CI don't block one
-                // another. The git status key carries the branch (or "" when
-                // detached) so an in-place switch refreshes ahead/behind. All three
-                // resolvers are TTL-cached, so the frequent title-driven re-fires hit
-                // cache instead of spawning. The group is torn down with this `.task`
-                // when `resolveKey` changes.
-                let statusBranch = resolved.gitBranch ?? ""
-                await withTaskGroup(of: PathBarChipLookup.self) { group in
-                    group.addTask {
-                        .gitStatus(
-                            await GitStatusResolver.shared.status(
-                                repoRoot: repoRoot,
-                                branch: statusBranch
-                            ))
-                    }
-                    if let branch = resolved.gitBranch {
-                        group.addTask {
-                            .pullRequest(
-                                await PullRequestResolver.shared.pullRequest(
-                                    repoRoot: repoRoot,
-                                    branch: branch
-                                ))
-                        }
-                        group.addTask {
-                            .ci(
-                                await CIStatusResolver.shared.status(
-                                    repoRoot: repoRoot,
-                                    branch: branch
-                                ))
-                        }
-                    }
-                    for await lookup in group {
-                        guard !Task.isCancelled, revision == headRevision,
-                            model.repoRootPath == repoRoot, model.gitBranch == resolved.gitBranch
-                        else { break }
-                        switch lookup {
-                        case .gitStatus(let gitStatus):
-                            model.gitStatus = gitStatus
-                        case .pullRequest(let pullRequest):
-                            model.pullRequest = pullRequest
-                        case .ci(let ciStatus):
-                            model.ciStatus = ciStatus
-                        }
-                    }
+                return true
+            }
+            @MainActor func refreshWorkflow() async -> Error? {
+                do {
+                    let result = try await ForgeDiscovery.latestWorkflow(source: source, intent: intent)
+                    guard await canPublish(result.credentialGeneration) else { return nil }
+                    model.ciStatus = result.status
+                    displayedForgeBadgeKey = key
+                    return nil
+                } catch {
+                    guard await checkSourceAfterFailure() else { return nil }
+                    if !canKeepBadges(after: error) { model.ciStatus = nil }
+                    return error
                 }
             }
+            @MainActor func refreshPullRequest() async -> Error? {
+                do {
+                    let match = try await ForgeDiscovery.pullRequest(source: source, intent: intent)
+                    if let match {
+                        guard await canPublish(match.credentialGeneration) else { return nil }
+                    }
+                    guard isCurrent() else { return nil }
+                    model.pullRequest = match?.info
+                    displayedForgeBadgeKey = key
+                    return nil
+                } catch {
+                    guard await checkSourceAfterFailure() else { return nil }
+                    if !canKeepBadges(after: error) { model.pullRequest = nil }
+                    return error
+                }
+            }
+            async let workflowFailure = refreshWorkflow()
+            let failure = await refreshPullRequest()
+            let workflowError = await workflowFailure
+            if isCurrent(), intent == .explicit, let problem = failure ?? workflowError {
+                forgeRefreshProblem = refreshMessage(problem)
+            }
+        } catch {
+            guard !Task.isCancelled, forgeBadgeKey == key else { return }
+            model.pullRequest = nil
+            model.ciStatus = nil
+            if intent == .explicit { forgeRefreshProblem = refreshMessage(error) }
+        }
+    }
+
+    private func canKeepBadges(after error: Error) -> Bool {
+        switch error as? ForgeError {
+        case .paused, .offline, .transportFailure, .providerStatus(500...599), .providerStatus(429): true
+        default: false
+        }
+    }
+
+    private func refreshMessage(_ error: Error) -> String {
+        switch error as? ForgeError {
+        case .paused(_, let until):
+            if let until { return String(localized: "The connection is paused until \(until.formatted()).") }
+            return String(localized: "The connection is temporarily paused.")
+        case .offline, .transportFailure:
+            return String(localized: "Check your network and GitHub CLI connection, then try again.")
+        case .authenticationRequired, .accountMismatch, .profileChanged:
+            return String(localized: "Use Test Connection in Settings → Source Control to verify this account.")
+        default:
+            return String(localized: "Check the remote and account in Settings → Source Control.")
+        }
     }
 
     /// The DISPLAYED workspace title — the live one where a channel supplied it.
@@ -423,7 +553,7 @@ struct TerminalPathBarView: View {
         // Keep local status off the watch loop and leave network lookups on their existing triggers.
         let status = await GitStatusResolver.shared.status(repoRoot: repoRoot, branch: branch ?? "")
         guard !Task.isCancelled, key == headStatusKey,
-            model.validatedRepoRootPath == repoRoot, model.gitBranch == branch
+            model.validatedRepoRootPath == repoRoot, PathBarForgeBadgeKey.sameRef(model.gitBranch, branch)
         else { return }
         model.gitStatus = status
     }
@@ -456,7 +586,7 @@ struct TerminalPathBarView: View {
                 else { continue }
                 // Even an unchanged branch supersedes older filesystem observations.
                 headReadRevision &+= 1
-                if model.gitBranch != resolved.gitBranch || model.branch != resolved.branch {
+                if !PathBarForgeBadgeKey.sameRef(model.gitBranch, resolved.gitBranch) || model.branch != resolved.branch {
                     // Only a branch change invalidates ordinary model/chip work.
                     headRevision &+= 1
                     model.branch = resolved.branch
@@ -835,10 +965,10 @@ struct TerminalPathBarView: View {
     private var localContent: some View {
         ViewThatFits(in: .horizontal) {
             statusRow(showBranch: true, showPR: true, showCI: true)
-            if model.ciStatus != nil {
+            if hasCurrentForgeBadges, model.ciStatus != nil {
                 statusRow(showBranch: true, showPR: true, showCI: false)
             }
-            if model.pullRequest != nil {
+            if hasCurrentForgeBadges, model.pullRequest != nil {
                 statusRow(showBranch: true, showPR: false, showCI: false)
             }
             statusRow(showBranch: false, showPR: false, showCI: false)
@@ -848,7 +978,7 @@ struct TerminalPathBarView: View {
     private func statusRow(showBranch: Bool, showPR: Bool, showCI: Bool) -> some View {
         let hasBranchStatus = model.branch != nil || (model.gitStatus?.dirtyCount ?? 0) > 0
         let hasOverflow =
-            (!showCI && model.ciStatus != nil) || (!showPR && model.pullRequest != nil)
+            hasCurrentForgeBadges && ((!showCI && model.ciStatus != nil) || (!showPR && model.pullRequest != nil))
             || (!showBranch && hasBranchStatus)
         return HStack(spacing: 8) {
             // Reserve room for the project when measuring the chips. A long working
@@ -945,14 +1075,24 @@ struct TerminalPathBarView: View {
                     ? "Opens the branch list."
                     : ""
             )
-            .accessibilityAction(named: "Copy Branch") {
-                copyBranch(branch)
+            .accessibilityActions {
+                Button("Copy Branch") { copyBranch(branch) }
+                if forgeBadgeKey != nil {
+                    Button("Refresh Pull Request and Workflow") { requestForgeRefresh() }
+                }
             }
             .contextMenu {
                 Button {
                     copyBranch(branch)
                 } label: {
                     Label("Copy Branch", systemImage: "doc.on.doc")
+                }
+                if forgeBadgeKey != nil {
+                    Button {
+                        requestForgeRefresh()
+                    } label: {
+                        Label("Refresh Pull Request and Workflow", systemImage: "arrow.clockwise")
+                    }
                 }
             }
         }
@@ -996,53 +1136,22 @@ struct TerminalPathBarView: View {
 
     @ViewBuilder
     private var pullRequestChip: some View {
-        if let pullRequest = model.pullRequest {
+        if hasCurrentForgeBadges, let pullRequest = model.pullRequest {
             PathBarPRChip(
                 pullRequest: pullRequest,
-                // Gate on a shell session so checkout is never injected into a
-                // Claude/Codex agent pane (which would corrupt the agent's
-                // input). agentKind is session-scoped, so this proves "not an
-                // agent session" — not "the active pane is at a prompt"; a
-                // shell session's pane could still be in a TUI. The no-newline
-                // payload (below) is the backstop there: the user sees the
-                // typed command and chooses whether to run it.
-                canCheckout: session.activeAgentKind == .shell,
                 onOpen: { openInBrowser(pullRequest.url) },
-                onCopyURL: { copyURL(pullRequest.url) },
-                onCheckout: { sendTextToActivePane("gh pr checkout \(pullRequest.number)") }
+                onCopyURL: { copyURL(pullRequest.url) }
             )
         }
     }
 
     @ViewBuilder
     private var ciChip: some View {
-        if let ciStatus = model.ciStatus {
+        if hasCurrentForgeBadges, let ciStatus = model.ciStatus {
             PathBarCIChip(
                 ciStatus: ciStatus,
-                // Two gates: a shell session (never type into an agent pane), AND
-                // a validated repo slug (the inserted `gh run` command pins
-                // `--repo <slug>`; without it there's no safe command to insert,
-                // so the action must not be advertised). The no-newline payload
-                // is the backstop — the user sees the command before running it.
-                canRunInPane: session.activeAgentKind == .shell && ciStatus.repoSlug != nil,
                 onOpen: { openInBrowser(ciStatus.url) },
-                onCopyURL: { copyURL(ciStatus.url) },
-                onRunInPane: {
-                    // Pin the command to the run's own repo with `--repo`: a run
-                    // id is only meaningful within its repo, and the pane's shell
-                    // may be cd'd elsewhere. Without a validated slug, degrade to
-                    // copy rather than insert a repo-ambiguous command.
-                    guard let slug = ciStatus.repoSlug else {
-                        copyURL(ciStatus.url)
-                        return
-                    }
-                    switch ciStatus.state {
-                    case .running:
-                        sendTextToActivePane("gh run watch \(ciStatus.runDatabaseID) --repo \(slug)")
-                    case .failing:
-                        sendTextToActivePane("gh run view \(ciStatus.runDatabaseID) --repo \(slug) --log-failed")
-                    }
-                }
+                onCopyURL: { copyURL(ciStatus.url) }
             )
         }
     }

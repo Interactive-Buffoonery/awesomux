@@ -1023,7 +1023,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notificationTracker.reset(groups: sessionStore.groups)
             dockBounceTracker.reset(groups: sessionStore.groups)
             workspaceAnnouncementTracker.reset(groups: sessionStore.groups)
-            remoteConnectivityObserver = RemoteConnectivityObserver {
+            remoteConnectivityObserver = RemoteConnectivityObserver(networkPathChanged: {
+                Task { await ForgeBudget.shared.connectivityRestored() }
+            }) {
                 sessionStore.invalidateRemoteConnectivityEvidence()
             }
             remoteConnectivityObserver?.start()

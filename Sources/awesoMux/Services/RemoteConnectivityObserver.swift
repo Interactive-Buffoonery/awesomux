@@ -23,6 +23,7 @@ final class RemoteConnectivityObserver {
     private let invalidateRemoteConnectivityEvidence: @MainActor () -> Void
     private let pathMonitorFactory: () -> any ConnectivityPathMonitoring
     private let pathsAreEqual: (NWPath, NWPath) -> Bool
+    private let networkPathChanged: @MainActor () -> Void
     private let pathMonitorQueue = DispatchQueue(
         label: "com.interactivebuffoonery.awesomux.remote-connectivity"
     )
@@ -35,11 +36,13 @@ final class RemoteConnectivityObserver {
         notificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
         pathMonitorFactory: @escaping () -> any ConnectivityPathMonitoring = { NWPathMonitor() },
         pathsAreEqual: @escaping (NWPath, NWPath) -> Bool = (==),
+        networkPathChanged: @escaping @MainActor () -> Void = {},
         invalidateRemoteConnectivityEvidence: @escaping @MainActor () -> Void
     ) {
         self.notificationCenter = notificationCenter
         self.pathMonitorFactory = pathMonitorFactory
         self.pathsAreEqual = pathsAreEqual
+        self.networkPathChanged = networkPathChanged
         self.invalidateRemoteConnectivityEvidence = invalidateRemoteConnectivityEvidence
     }
 
@@ -93,6 +96,7 @@ final class RemoteConnectivityObserver {
 
         self.lastPath = path
         recordConnectivitySignal()
+        if path.status == .satisfied { networkPathChanged() }
     }
 
     func recordConnectivitySignal() {
