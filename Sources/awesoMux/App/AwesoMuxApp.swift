@@ -1571,10 +1571,7 @@ package struct AwesoMuxApp: App {
                 ) {
                     openPullRequestForActivePane()
                 }
-                .disabled(
-                    sessionStore.selectedSession?.activePane?.executionPlan != .local
-                        || sessionStore.selectedSession?.activePane?.remotePresentationHost != nil || isAnySheetPresented
-                )
+                .disabled(sessionStore.selectedSession?.activePane == nil || isAnySheetPresented)
 
                 Button("Grow Active Pane") {
                     sessionStore.resizeActiveSplit(by: 0.05)
@@ -4412,7 +4409,7 @@ package struct AwesoMuxApp: App {
         // The remote gate runs HERE, on the main actor, before any work is
         // spawned. The opener re-asserts it, but a remote pane must not cost a
         // detached task and a path-bar filesystem walk to be told no.
-        guard case .local = pane.executionPlan else {
+        guard case .local = pane.executionPlan, pane.remotePresentationHost == nil else {
             reportFailure(.remotePane)
             if !automatically { showBranchChangesFailureAlert(.remotePane) }
             completion(false)
@@ -4573,6 +4570,24 @@ package struct AwesoMuxApp: App {
                     livePane.terminalSessionID == pane.terminalSessionID
                 else { return false }
                 return true
+            }
+            if pane.executionPlan != .local || pane.remotePresentationHost != nil {
+                var value = TerminalPRLinks.shared.candidate(session: session, pane: pane)?.absoluteString
+                var detail = String(localized: "Paste a pull request URL. This Mac uses your Source Control connection to open it.")
+                while stillCurrent() {
+                    guard
+                        case .selection(let input) = await PullRequestSelectionPrompt.choose(
+                            detail: detail, initialValue: value, urlOnly: true),
+                        stillCurrent()
+                    else { return }
+                    value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let url = URL(string: value ?? ""), TerminalPRLink(url) != nil {
+                        TerminalPRLinks.shared.open(url, session: session, pane: pane, store: sessionStore)
+                        return
+                    }
+                    detail = String(localized: "Enter a full HTTPS pull request URL for a host in Source Control settings.")
+                }
+                return
             }
             if pinned == nil, selection == nil, lookupDirectory == nil,
                 pane.executionPlan == .local, pane.remotePresentationHost == nil,

@@ -174,6 +174,7 @@ struct PullRequestDocumentOpener {
 
 private struct PullRequestSelectorSheet: View {
     let detail: String
+    let urlOnly: Bool
     let complete: (PullRequestSelectionPrompt.Choice?) -> Void
     @State var input: String
     @FocusState private var isInputFocused: Bool
@@ -186,12 +187,14 @@ private struct PullRequestSelectorSheet: View {
             Text(detail)
                 .awFont(AwFont.UI.label)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(String(localized: "Pull request number or URL"), text: $input)
+            TextField(urlOnly ? String(localized: "Pull request URL") : String(localized: "Pull request number or URL"), text: $input)
                 .textFieldStyle(.roundedBorder)
                 .focused($isInputFocused)
             HStack {
-                Button(String(localized: "Choose Worktree…")) { complete(.worktree) }
-                    .awButtonStyle(.ghost)
+                if !urlOnly {
+                    Button(String(localized: "Choose Worktree…")) { complete(.worktree) }
+                        .awButtonStyle(.ghost)
+                }
                 Spacer()
                 Button(String(localized: "Cancel")) { complete(nil) }
                     .keyboardShortcut(.cancelAction)
@@ -214,12 +217,12 @@ enum PullRequestSelectionPrompt {
         case worktree
     }
 
-    static func choose(detail: String, initialValue: String?) async -> Choice? {
+    static func choose(detail: String, initialValue: String?, urlOnly: Bool = false) async -> Choice? {
         guard let window = AppDialog.sheetOwner, await AppDialog.waitForSheetSlot(on: window) else { return nil }
         var result: Choice?
         let panel = AwModal(title: String(localized: "Open Pull Request")) { finish in
             PullRequestSelectorSheet(
-                detail: detail,
+                detail: detail, urlOnly: urlOnly,
                 complete: { choice in
                     result = choice
                     finish(choice == nil ? .cancel : .OK)

@@ -219,7 +219,7 @@ extension GhosttyRuntime {
         }
 
         if let url = OpenURLAction.resolve(value) {
-            openURL(url)
+            await TerminalPRLinks.shared.route(url, sessionID: sessionID, paneID: paneID, store: sessionStore)
             return
         }
 
@@ -403,7 +403,7 @@ extension GhosttyRuntime {
         }
 
         if let url = action.url {
-            openURL(url)
+            await TerminalPRLinks.shared.route(url, sessionID: workspaceID, paneID: paneID, store: view.sessionStore)
             return
         }
 

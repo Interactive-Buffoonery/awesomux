@@ -924,6 +924,7 @@ extension GhosttySurfaceNSView {
         // Accessibility follows the viewport the user is reading, independently of active Codex controls.
         if visibleTextChanged, let visibleText {
             accessibilityViewportChanged(to: visibleText)
+            detectPullRequestLinks(in: visibleText)
         }
         guard let agentText else { return }
         if let question = terminalEventState.codexQuestion,

@@ -78,12 +78,15 @@ enum ForgeHTTPTransport {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.connectionProxyDictionary = [:]
         if let proxy {
-            guard let host = proxy.host, let scheme = proxy.scheme, ["http", "https"].contains(scheme),
+            guard let host = proxy.host, let scheme = proxy.scheme?.lowercased(), ["http", "https", "socks5"].contains(scheme),
                 proxy.user == nil, proxy.password == nil,
-                let number = UInt16(exactly: proxy.port ?? (scheme == "https" ? 443 : 80)),
+                let number = UInt16(exactly: proxy.port ?? (scheme == "socks5" ? 1080 : (scheme == "https" ? 443 : 80))),
                 let port = NWEndpoint.Port(rawValue: number), number > 0
             else { throw ForgeError.invalidRequest }
-            var configuration = ProxyConfiguration(
+            var configuration =
+                scheme == "socks5"
+                ? ProxyConfiguration(socksv5Proxy: .hostPort(host: NWEndpoint.Host(host), port: port))
+                : ProxyConfiguration(
                 httpCONNECTProxy: .hostPort(host: NWEndpoint.Host(host), port: port),
                 tlsOptions: scheme == "https" ? NWProtocolTLS.Options() : nil
             )

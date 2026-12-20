@@ -903,6 +903,9 @@
     "Agent" : {
       "comment" : "Diagnostics process type\nGeneric display name for an unsupported AI coding agent\nGeneric name for a non-integrated coding agent in an accessibility label."
     },
+    "Agent actions" : {
+
+    },
     "agent activity" : {
       "comment" : "Activity noun in the quit dialog body when only agents are at risk."
     },
@@ -1192,6 +1195,9 @@
     },
     "Argument %@" : {
       "comment" : "Argument position"
+    },
+    "Ask" : {
+
     },
     "Ask before ⌘⇧W, the sidebar close button, or ⌘W on a workspace's last pane closes a workspace with active agent or terminal activity. Skipped when nothing's at risk. App quit (⌘Q) has its own prompt; ⌘W on any other pane uses the toggle below." : {
       "comment" : "Workspace settings hint."
@@ -1501,6 +1507,9 @@
     "Branch changes are rendered from the repository and cannot be edited." : {
       "comment" : "Alert body explaining why a generated branch diff rejects an edit"
     },
+    "Branch changes need a local checkout. To review a published pull request over SSH, choose Pane → Open Pull Request and paste its URL." : {
+      "comment" : "Branch diff failure when the pane runs over SSH"
+    },
     "Branch changes opened." : {
       "comment" : "VoiceOver announcement after a rendered branch diff opens in a document tab"
     },
@@ -1523,6 +1532,9 @@
       "comment" : "Heading of the current-project agent transcript browser"
     },
     "Browse workspaces and focus a pane" : {
+
+    },
+    "Browser" : {
 
     },
     "BSD Notice" : {
@@ -1780,6 +1792,9 @@
     "Choose a method" : {
 
     },
+    "Choose a native gh or gha executable on this Mac. Shell aliases and scripts cannot be used." : {
+
+    },
     "Choose a regular executable file or an executable .command script with no control characters in its path." : {
 
     },
@@ -1789,10 +1804,10 @@
     "Choose a workspace" : {
 
     },
-    "Choose an absolute path to a gh or gha executable." : {
+    "Choose an agent provider and an absolute executable path." : {
 
     },
-    "Choose an agent provider and an absolute executable path." : {
+    "Choose and verify a matching account in Source Control settings." : {
 
     },
     "Choose Emoji…" : {
@@ -2239,6 +2254,9 @@
     "Conversation comment Markdown" : {
 
     },
+    "Copied" : {
+
+    },
     "Copied for Codex — paste when ready" : {
       "comment" : "Visible and spoken confirmation after copying a document prompt"
     },
@@ -2294,6 +2312,9 @@
 
     },
     "Copy Setup Command" : {
+
+    },
+    "Copy Setup Prompt" : {
 
     },
     "Copy Shortcut Diagnostics Path" : {
@@ -3113,6 +3134,9 @@
     "Enter a destination to enable Connect" : {
       "comment" : "Accessibility hint for the disabled Connect button in the Connect via SSH sheet"
     },
+    "Enter a full HTTPS pull request URL for a host in Source Control settings." : {
+
+    },
     "Enter a host to enable Create" : {
       "comment" : "Accessibility hint for the disabled Create button in the New Remote Workspace Group sheet"
     },
@@ -3170,7 +3194,7 @@
     "Enter an absolute path or a path starting with ~/ that ends in .md or .markdown." : {
       "comment" : "Accessibility hint for the remote Markdown typed-path field"
     },
-    "Enter an HTTP or HTTPS proxy URL without credentials." : {
+    "Enter an HTTP, HTTPS or SOCKS5 proxy URL without credentials." : {
 
     },
     "Enter an OpenSSH alias or destination." : {
@@ -3627,6 +3651,9 @@
     "Help and feedback" : {
 
     },
+    "Help me connect awesoMux to %arg. Confirm you are running on the Mac that runs awesoMux. If you are in an SSH sandbox, stop and tell me where to run this. Find the native GitHub CLI executable, config folder and proxy used for this account. Check whether gha is a shell alias or wrapper. awesoMux requires a native gh or gha binary and does not evaluate aliases or scripts. Keep other accounts unchanged and never print credentials. Ask before installing software or changing settings. Let me handle sign-in. Verify access with a read-only account check using the same config folder and proxy. Give me the exact Host, Executable, Config folder and Proxy values for Source Control settings. Use absolute paths. awesoMux supports HTTP, HTTPS and SOCKS5 proxies. Do not bypass a required proxy. Walk me through Test Connection and Use." : {
+
+    },
     "Hide" : {
       "comment" : "Hide the sidebar preview"
     },
@@ -3634,6 +3661,9 @@
       "comment" : "Footer preview control"
     },
     "Hide file browser" : {
+
+    },
+    "Hide Pull Request" : {
 
     },
     "Hide resolved annotations" : {
@@ -3942,6 +3972,9 @@
     },
     "Link opened, permission not saved" : {
       "comment" : "Warning title after opening a website when saving its browser permission fails"
+    },
+    "Link PR #%arg" : {
+
     },
     "Link preview: %arg" : {
       "comment" : "VoiceOver announcement when a hovered hyperlink preview popover appears\nVoiceOver label for the hovered hyperlink preview popover"
@@ -4798,6 +4831,9 @@
         }
       }
     },
+    "Older versions of awesoMux can’t load any connections while a SOCKS5 profile is saved. Remove SOCKS5 profiles here before downgrading." : {
+
+    },
     "omitted" : {
       "comment" : "Heading marking one agent transcript record that was too large to display"
     },
@@ -4851,6 +4887,9 @@
     },
     "Open in" : {
       "comment" : "Label for choosing where to open a worktree\nWorktree opening destination picker."
+    },
+    "Open in awesoMux" : {
+
     },
     "Open in Browser" : {
 
@@ -5118,6 +5157,9 @@
     },
     "Paste" : {
       "comment" : "Terminal context menu item that pastes the clipboard into the terminal"
+    },
+    "Paste a pull request URL. This Mac uses your Source Control connection to open it." : {
+
     },
     "Paste allowed." : {
       "comment" : "VoiceOver announcement after the user allows an unsafe paste."
@@ -5393,6 +5435,9 @@
     "Preview of terminal background" : {
 
     },
+    "Preview setup prompt" : {
+
+    },
     "Preview unavailable. This file may be binary, too large, or no longer untracked." : {
 
     },
@@ -5498,6 +5543,9 @@
     "Pull request description" : {
 
     },
+    "Pull request links" : {
+
+    },
     "Pull request number or URL" : {
 
     },
@@ -5508,6 +5556,9 @@
 
     },
     "Pull request update in progress" : {
+
+    },
+    "Pull request URL" : {
 
     },
     "Pull requests require a local terminal pane." : {
@@ -5780,6 +5831,9 @@
     },
     "Remember choice for" : {
       "comment" : "Label for choosing whether a remembered SSH helper decision applies to one host or all hosts"
+    },
+    "Remember for pull requests on %arg" : {
+
     },
     "Remember this choice" : {
 
@@ -6401,6 +6455,9 @@
     "Run an agent you've already installed, such as Claude Code or Codex. Set up its integration below for more reliable activity updates. Allow notifications for alerts while you're in another app; delivery follows your notification settings." : {
       "comment" : "Setup wizard agents step, introducing agent awareness and notifications."
     },
+    "Run setup on this Mac, outside your SSH session." : {
+
+    },
     "Run Shortcut" : {
 
     },
@@ -6671,6 +6728,9 @@
     "Set Remote File Context…" : {
       "comment" : "Command to configure the active pane remote file context\nTitle for configuring runtime-only remote Markdown file links"
     },
+    "Set Up Connection…" : {
+
+    },
     "Set Up Ghostty Terminal on Remote Host…" : {
       "comment" : "Command that offers to install the xterm-ghostty terminal definition on the active pane's SSH host"
     },
@@ -6767,6 +6827,9 @@
     },
     "Show Open in IDE" : {
       "comment" : "Workspace settings label."
+    },
+    "Show Pull Request" : {
+
     },
     "Show revision details" : {
       "comment" : "Accessibility hint for a compact document revision indicator"
@@ -7757,9 +7820,6 @@
     "This pane reported a session id awesoMux won't use to look up a file. Start a new agent session and try again." : {
       "comment" : "Transcript failure when the reported provider session id failed validation"
     },
-    "This pane runs over SSH, and its repository is on the remote host. Show the changes from a local pane." : {
-      "comment" : "Branch diff failure when the pane runs over SSH"
-    },
     "This pane runs over SSH, and its session log stays on the remote host. Open the transcript from a local pane." : {
       "comment" : "Transcript failure when the pane runs over SSH"
     },
@@ -7993,6 +8053,9 @@
     "Unknown author" : {
 
     },
+    "Unlink Pull Request" : {
+
+    },
     "Unmute" : {
 
     },
@@ -8188,6 +8251,9 @@
 
     },
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
+
+    },
+    "Verify your account on this Mac to open this pull request in awesoMux." : {
 
     },
     "Verifying connection" : {

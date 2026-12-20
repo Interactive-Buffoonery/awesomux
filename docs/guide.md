@@ -225,13 +225,21 @@ Use **Show file browser** to jump between files or **Find** to search the patch.
 
 In **Settings → Source Control**, select the GitHub.com profile or choose **Add Profile** for another account or GitHub Enterprise host. Sign in with GitHub CLI first. Choose **Test Connection**, check the host and login, then choose **Use** for that account.
 
-If you use separate GitHub CLI configurations, set the executable, configuration folder and proxy under **Advanced**. Use an absolute path to the executable. For a shell alias, enter the underlying executable and the settings the alias applies. Credentials stay in GitHub CLI's store.
+If you use separate GitHub CLI configurations, set the executable, configuration folder and proxy under **Advanced**. Choose the native GitHub CLI executable on this Mac. For a shell alias, enter the underlying executable and its settings separately. HTTP, HTTPS and SOCKS5 proxies are supported. To get help with an unverified connection, choose **Copy Setup Prompt** and paste it into an agent on this Mac, outside SSH. Credentials stay in GitHub CLI's store.
+
+**Downgrading with SOCKS5** — awesoMux 0.32.0 cannot load any connections if one uses SOCKS5. Before downgrading, open **Settings → Source Control** in the newer version. Select each SOCKS5 profile and choose **Remove**. Leave the other profiles in place. If you already downgraded, quit the older version and reopen the newer version to do this. Reopen the older version and check **Match a remote** before using a repository that required the proxy. Keep using the newer version for repositories that still need SOCKS5.
 
 Use **Match a remote** to check which connection a Git URL selects. If two profiles share a host, add a repository mapping to the intended profile. You can also map an SSH nickname to the repository's actual host and owner. An ambiguous match stops the lookup.
 
 **Manual only** is the default. Right-click the branch and choose **Refresh Pull Request and Workflow** to check the pull request and the latest workflow run for that branch. **Automatic** permits lookups when you work in a visible repository. Views share requests. Each app launch starts a fresh rolling limit of 90 automatic HTTP attempts per hour for each host and account. Provider pauses survive a restart. You can still review local changes offline.
 
 ### Open a pull request
+
+Open a pull request link in terminal output to choose **Open in awesoMux** or **Open in Browser**. You can remember the choice for that host and change it in **Settings → Source Control → Pull request links**. A right-click on a recognized link offers both destinations when the terminal app lets awesoMux handle the click.
+
+In an ordinary SSH session, choose **Pane → Open Pull Request** to paste a full HTTPS pull request URL. The Mac uses its verified Source Control account. You don't need a local checkout or managed SSH. Links to specific comments or files still open in your browser.
+
+In **Agents**, choose **Link PR** to keep a detected link on the card. Seeing a URL in output alone doesn't fetch the PR. Click the linked number to show or close its tab. Right-click the card or press Control-Return with the card focused for other linked PRs, browser access, copying and unlinking. Unlinking leaves an open tab alone.
 
 Click the PR number in the path bar or choose **Pane → Open Pull Request** in a local terminal. The description opens beside your terminal and you can keep typing in the shell. With linked worktrees, start in the checkout the agent used. If the branch has no clear match, enter the PR URL for that repository or its upstream. A number also works when there's only one possible repository.
 
