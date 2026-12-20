@@ -2018,6 +2018,7 @@ struct SidebarActivityInvalidationKey: Equatable {
         switch (lhs, rhs) {
         case let (.pane(lhsPane), .pane(rhsPane)):
             lhsPane.id == rhsPane.id
+                && lhsPane.terminalSessionID == rhsPane.terminalSessionID
                 && (!comparePaneTitles || lhsPane.title == rhsPane.title)
                 && lhsPane.agentKind == rhsPane.agentKind
                 && lhsPane.effectiveChromeState == rhsPane.effectiveChromeState
@@ -2038,8 +2039,12 @@ struct SidebarActivityInvalidationKey: Equatable {
                     rhsSplit.second,
                     comparePaneTitles: comparePaneTitles
                 )
-        case (.documentGroup, .documentGroup):
-            true
+        case let (.documentGroup(left), .documentGroup(right)):
+            left.selectedTabID == right.selectedTabID
+                && left.tabs.elementsEqual(right.tabs) { first, second in
+                    first.id == second.id && first.pullRequestIdentity == second.pullRequestIdentity
+                        && first.associatedTerminalPaneID == second.associatedTerminalPaneID
+                }
         default:
             false
         }
@@ -2348,6 +2353,14 @@ private struct SidebarActivityPanelTitleScope: View {
             onSelect: onSelect,
             onMarkSeen: { sessionStore.markPaneSeen(sessionID: $0.sessionID, paneID: $0.paneID) },
             onDismissReminder: { sessionStore.dismissAgentAttentionReminder(paneID: $0.paneID) },
+            pullRequestControls: { row in
+                guard let session = sessionsByID[row.sessionID], let pane = session.layout.pane(id: row.paneID) else { return nil }
+                let links = TerminalPRLinks.shared
+                guard !links.links(session: session, pane: pane).isEmpty || links.candidate(session: session, pane: pane) != nil else {
+                    return nil
+                }
+                return AgentPullRequestControls(session: session, pane: pane, store: sessionStore)
+            },
             compact: compact
         )
     }

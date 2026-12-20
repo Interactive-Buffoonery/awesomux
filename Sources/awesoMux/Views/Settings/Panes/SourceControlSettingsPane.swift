@@ -10,6 +10,7 @@ struct SourceControlSettingsPane: View {
     @State private var pendingTest: SourceControlProfile?
     @State private var testedAccount: ForgeAccount?
     @State private var testedProfile: SourceControlProfile?
+    @State private var copiedPromptFor: UUID?
     @State private var remote = ""
     @State private var route: RoutePreview?
     @State private var error: String?
@@ -58,6 +59,7 @@ struct SourceControlSettingsPane: View {
                             .textFieldStyle(.roundedBorder)
                             .onSubmit(previewRoute)
                         Button(String(localized: "Match"), action: previewRoute)
+                            .awButtonStyle(.ghost)
                             .disabled(remote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
@@ -139,6 +141,7 @@ struct SourceControlSettingsPane: View {
         Button(String(localized: "Add Profile")) {
             editor = .init(original: nil)
         }
+        .awButtonStyle(.primary)
     }
 
     private func profileMenu(_ selected: SourceControlProfile) -> some View {
@@ -215,6 +218,11 @@ struct SourceControlSettingsPane: View {
             )
         }
 
+        SettingsField(label: String(localized: "Pull request links")) {
+            SourceControlPRDestinationPicker(host: profile.host)
+                .id(profile.host)
+        }
+
         rateLimitField(profile)
 
         SettingsField(label: String(localized: "Advanced")) {
@@ -233,20 +241,32 @@ struct SourceControlSettingsPane: View {
 
         SettingsField(label: String(localized: "Connection")) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Button(String(localized: "Test Connection")) {
-                        clearTest()
-                        pendingTest = profile
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { connectionActions(profile) }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) { connectionActions(profile) }
+                }
+                if profile.expectedAccount == nil || error != nil {
+                    Text(String(localized: "Run setup on this Mac, outside your SSH session."))
+                        .awFont(AwFont.UI.label)
+                        .foregroundStyle(Color.aw.text2)
+                    Button(copiedPromptFor == profile.id ? String(localized: "Copied") : String(localized: "Copy Setup Prompt")) {
+                        NSPasteboard.general.clearContents()
+                        if NSPasteboard.general.setString(setupPrompt(profile), forType: .string) {
+                            copiedPromptFor = profile.id
+                        }
                     }
-                    .disabled(pendingTest != nil)
-
-                    Button(String(localized: "Edit")) {
-                        editor = .init(original: profile)
+                    .awButtonStyle(.primary, wraps: true)
+                    DisclosureGroup(String(localized: "Preview setup prompt")) {
+                        Text(setupPrompt(profile))
+                            .textSelection(.enabled)
+                            .awFont(AwFont.UI.label)
+                            .foregroundStyle(Color.aw.text2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.panel))
                     }
-
-                    Button(String(localized: "Remove"), role: .destructive) {
-                        pendingRemoval = profile
-                    }
+                    .awFont(AwFont.UI.label)
                 }
                 if pendingTest == profile {
                     ProgressView(String(localized: "Testing connection…"))
@@ -269,10 +289,32 @@ struct SourceControlSettingsPane: View {
                                 self.error = error.localizedDescription
                             }
                         }
+                        .awButtonStyle(.primary, wraps: true)
                     }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func connectionActions(_ profile: SourceControlProfile) -> some View {
+        Button(String(localized: "Test Connection")) {
+            clearTest()
+            pendingTest = profile
+        }
+        .disabled(pendingTest != nil)
+        .awButtonStyle(.primary, wraps: true)
+        Button(String(localized: "Edit")) { editor = .init(original: profile) }
+            .awButtonStyle(.ghost)
+        Button(String(localized: "Remove"), role: .destructive) { pendingRemoval = profile }
+            .awButtonStyle(.link)
+    }
+
+    private func setupPrompt(_ profile: SourceControlProfile) -> String {
+        String(
+            localized:
+                "Help me connect awesoMux to \(profile.host). Confirm you are running on the Mac that runs awesoMux. If you are in an SSH sandbox, stop and tell me where to run this. Find the native GitHub CLI executable, config folder and proxy used for this account. Check whether gha is a shell alias or wrapper. awesoMux requires a native gh or gha binary and does not evaluate aliases or scripts. Keep other accounts unchanged and never print credentials. Ask before installing software or changing settings. Let me handle sign-in. Verify access with a read-only account check using the same config folder and proxy. Give me the exact Host, Executable, Config folder and Proxy values for Source Control settings. Use absolute paths. awesoMux supports HTTP, HTTPS and SOCKS5 proxies. Do not bypass a required proxy. Walk me through Test Connection and Use."
+        )
     }
 
     private func rateLimitField(_ profile: SourceControlProfile) -> some View {
@@ -479,11 +521,13 @@ struct SourceControlProfileEditor: View {
                                         let id = mapping.id
                                         draft.mappings.removeAll { $0.id == id }
                                     }
+                                    .awButtonStyle(.link, wraps: true)
                                 }
                             }
                             Button(String(localized: "Add Repository Mapping")) {
                                 draft.mappings.append(.init())
                             }
+                            .awButtonStyle(.ghost, wraps: true)
                         }
                         .padding(.top, 8)
                     }
@@ -539,5 +583,27 @@ struct SourceControlProfileEditor: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+private struct SourceControlPRDestinationPicker: View {
+    @AppStorage private var destination: String
+
+    init(host: String) {
+        _destination = AppStorage(wrappedValue: TerminalPRDestination.ask.rawValue, TerminalPRDestination.key(for: host))
+    }
+
+    var body: some View {
+        SettingsSegmented(
+            options: [
+                .init(value: TerminalPRDestination.ask, label: String(localized: "Ask")),
+                .init(value: TerminalPRDestination.app, label: String(localized: "awesoMux")),
+                .init(value: TerminalPRDestination.browser, label: String(localized: "Browser")),
+            ],
+            selection: Binding(
+                get: { TerminalPRDestination(rawValue: destination) ?? .ask },
+                set: { destination = $0.rawValue }
+            )
+        )
     }
 }

@@ -34,11 +34,13 @@ struct AgentActivityPanel: View {
     let onSelect: (AgentActivityRoster.Row) -> Void
     let onMarkSeen: (AgentActivityRoster.Row) -> Void
     let onDismissReminder: (AgentActivityRoster.Row) -> Void
+    var pullRequestControls: ((AgentActivityRoster.Row) -> AgentPullRequestControls?)?
     var compact = false
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.awAccent) private var accentResolver
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @State private var menuPaneID: UUID?
     @State private var heldIDs: [UUID] = []
     @State private var heldItems: [AgentActivityPanelItem] = []
     @State private var heldSections: [UUID: AgentActivityRoster.Section] = [:]
@@ -253,6 +255,9 @@ struct AgentActivityPanel: View {
                     .padding(.bottom, 12)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .onChange(of: livePaneIDs, initial: true) { _, ids in
+                    TerminalPRLinks.shared.retainPanes(ids)
+                }
                 .onAppear {
                     reconcilePlacement()
                     scroll(to: scrollTarget, proxy: proxy)
@@ -399,45 +404,48 @@ struct AgentActivityPanel: View {
         }.joined(separator: ", ")
         let canMarkSeen =
             active && item.row.canMarkSeen
+        let hasReminder =
+            item.row.attentionReason?.awaitsExplicitAnswer != true && (item.row.attentionReason != nil || item.row.hasUnansweredTurn)
+        let controls = pullRequestControls?(item.row)
+        let hasActions = hasReminder || controls != nil
         let markSeenLabel = String(localized: "Mark \(item.title) as seen", comment: "Pane-specific mark-seen accessibility action")
         return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Button {
+                    navigate(to: item.row)
+                } label: {
+                    HStack(spacing: 6) {
+                        AgentTile(agent: item.row.agentKind.awAgentIcon, state: .idle, size: 20, badgeStyle: .collapsed)
+                            .accessibilityHidden(true)
+                        if compact {
+                            Text(verbatim: item.title).awFont(AwFont.UI.label).fontWeight(.semibold).lineLimit(2)
+                        } else if !item.groupText.isEmpty {
+                            groupLabel.awFont(AwFont.Mono.meta).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityHidden(true)
+                controls
+            }
             Button {
                 navigate(to: item.row)
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     if compact {
-                        HStack(alignment: .top, spacing: 6) {
-                            AgentTile(agent: item.row.agentKind.awAgentIcon, state: .idle, size: 20, badgeStyle: .collapsed)
-                                .accessibilityHidden(true)
-                            Text(verbatim: item.title)
-                                .awFont(AwFont.UI.label)
-                                .fontWeight(.semibold)
-                                .lineLimit(2)
-                        }
                         compactLocationLabel(groupColor: groupColor, item: item)
-                            .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.railText)
-                            .lineLimit(1)
+                            .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.railText).lineLimit(1)
                     } else {
-                        HStack(spacing: 6) {
-                            // Identity only; the status line below owns execution state.
-                            AgentTile(agent: item.row.agentKind.awAgentIcon, state: .idle, size: 20, badgeStyle: .collapsed)
-                                .accessibilityHidden(true)
-                            if !item.groupText.isEmpty {
-                                groupLabel
-                                    .awFont(AwFont.Mono.meta)
-                                    .lineLimit(1)
-                            }
+                        Text(verbatim: item.title).awFont(AwFont.UI.label).lineLimit(2)
                     }
-                    Text(verbatim: item.title)
-                        .awFont(AwFont.UI.label)
-                        .lineLimit(2)
-                    if !item.workspaceText.isEmpty {
+                    if !compact && !item.workspaceText.isEmpty {
                         Text(verbatim: item.workspaceText)
                                 .awFont(AwFont.Mono.meta)
                             .foregroundStyle(Color.aw.railText)
                             .lineLimit(2)
-                    }
                     }
                     if let host = item.remoteHost {
                         Text(verbatim: host)
@@ -507,19 +515,31 @@ struct AgentActivityPanel: View {
 
         }
         .disabled(!available)
-        .contextMenu {
-            if item.row.attentionReason?.awaitsExplicitAnswer != true && (item.row.attentionReason != nil || item.row.hasUnansweredTurn) {
-                Button(
-                    String(
-                        localized: "Dismiss attention reminder", comment: "Explicit dismissal of a stale reminder, not permission approval")
-                ) {
-                    onDismissReminder(item.row)
-                }
-                .help(
-                    String(
-                        localized: "Dismisses the reminder without approving or denying a permission request",
-                        comment: "Attention reminder dismissal boundary"))
+        .overlay {
+            AgentCardSecondaryClick { if hasActions { menuPaneID = item.id } }
+                .allowsHitTesting(available && hasActions)
+        }
+        .accessibilityActions {
+            if hasActions {
+                Button(String(localized: "Agent actions")) { menuPaneID = item.id }
             }
+        }
+        .popover(isPresented: Binding(get: { menuPaneID == item.id }, set: { if !$0 { menuPaneID = nil } })) {
+            VStack(alignment: .leading, spacing: 4) {
+                controls?.menuContent
+                if item.row.attentionReason?.awaitsExplicitAnswer != true && (item.row.attentionReason != nil || item.row.hasUnansweredTurn)
+                {
+                    Button(String(localized: "Dismiss attention reminder")) {
+                        menuPaneID = nil
+                        onDismissReminder(item.row)
+                    }
+                    .awFont(AwFont.UI.label)
+                    .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.text3, filled: false))
+                    .help(String(localized: "Dismisses the reminder without approving or denying a permission request"))
+                }
+            }
+            .padding(10)
+            .modifier(AppMenuChrome(accent: Color.aw.accentOnChrome(accentResolver.accent)))
         }
         .padding(8)
         .background(

@@ -41,7 +41,7 @@ extension GhosttySurfaceNSView {
         // also makes the capture read below unnecessary on this path, so the
         // armed check comes first. Do not arm again.
         if event.type == .rightMouseDown, inputState.rightClickMenuRouteArmed {
-            return Self.makeContextMenu()
+            return makeLinkContextMenu(for: event)
         }
 
         let currentSurface = surface
@@ -72,7 +72,7 @@ extension GhosttySurfaceNSView {
                 // delivered after menu tracking cannot reach libghostty for a
                 // press it never saw.
                 _ = inputState.mouseButtonPolicy.mouseDown(button: .left, surfaceIdentity: nil)
-                return Self.makeContextMenu()
+                return makeLinkContextMenu(for: event)
             }
 
         case .rightMouseDown:
@@ -85,7 +85,7 @@ extension GhosttySurfaceNSView {
                 mouseCaptured: mouseCaptured
             ) {
             case .presentMenu:
-                return Self.makeContextMenu()
+                return makeLinkContextMenu(for: event)
             case .forwardToTerminal:
                 return nil
             case .ignore:
@@ -95,6 +95,55 @@ extension GhosttySurfaceNSView {
         default:
             return super.menu(for: event)
         }
+    }
+
+    private func makeLinkContextMenu(for event: NSEvent) -> NSMenu {
+        let menu = Self.makeContextMenu()
+        guard bounds.contains(convert(event.locationInWindow, from: nil)),
+            let identity = currentMouseSurfaceIdentity,
+            GhosttyMarkdownClickProbe.isCurrent(
+                press: mousePosition(for: event), reported: inputState.reportedMousePosition,
+                surface: identity, reportedSurface: inputState.reportedMouseSurfaceIdentity)
+        else { return menu }
+        let link = nativeMouseLink.withLock { $0 }
+        guard !link.isUpdatingPosition, let value = link.value,
+            let url = OpenURLAction.resolve(value), TerminalPRLink(url) != nil,
+            let session = sessionStore.session(id: sessionID),
+            let pane = session.layout.pane(id: paneID)
+        else { return menu }
+        let actions: [(String, @MainActor () -> Void)] = [
+            (
+                String(localized: "Open in awesoMux"),
+                { [weak self] in
+                    guard let self else { return }
+                    TerminalPRLinks.shared.open(url, session: session, pane: pane, store: self.sessionStore)
+                }
+            ),
+            (String(localized: "Open in Browser"), { GhosttyRuntime.openURL(url) }),
+            (
+                String(localized: "Copy URL"),
+                {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                }
+            ),
+        ]
+        for (index, action) in actions.enumerated() {
+            let target = TerminalLinkMenuAction { [weak self] in
+                guard let self, self.currentMouseSurfaceIdentity == identity,
+                    self.sessionID == session.id, self.paneID == pane.id,
+                    let livePane = self.sessionStore.session(id: session.id)?.layout.pane(id: pane.id),
+                    livePane.terminalSessionID == pane.terminalSessionID
+                else { return }
+                action.1()
+            }
+            let item = NSMenuItem(title: action.0, action: #selector(TerminalLinkMenuAction.perform(_:)), keyEquivalent: "")
+            item.target = target
+            item.representedObject = target
+            menu.insertItem(item, at: index)
+        }
+        menu.insertItem(.separator(), at: actions.count)
+        return menu
     }
 
     /// Presents the same menu for the context-menu keyboard shortcut and the
@@ -212,5 +261,18 @@ enum GhosttySurfaceContextMenuPolicy {
             return .deferToSuper
         }
         return mouseCaptured ? .suppressMenu : .showMenu
+    }
+}
+
+@MainActor
+private final class TerminalLinkMenuAction: NSObject {
+    let action: @MainActor () -> Void
+
+    init(action: @escaping @MainActor () -> Void) {
+        self.action = action
+    }
+
+    @objc func perform(_ sender: Any?) {
+        action()
     }
 }

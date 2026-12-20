@@ -154,7 +154,7 @@ final class SourceControlProfiles {
         }
         if let proxy = profile.proxy {
             guard let parts = URLComponents(url: proxy, resolvingAgainstBaseURL: false),
-                let scheme = parts.scheme?.lowercased(), ["http", "https"].contains(scheme),
+                let scheme = parts.scheme?.lowercased(), ["http", "https", "socks5"].contains(scheme),
                 let host = parts.host, !host.isEmpty,
                 parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
                 parts.path.isEmpty || parts.path == "/",
@@ -189,9 +189,10 @@ enum SourceControlProfileError: LocalizedError {
         case .changed: String(localized: "This connection changed. Select it again in Settings.")
         case .invalidName: String(localized: "Enter a connection name.")
         case .invalidHost: String(localized: "Enter a host with an optional port.")
-        case .invalidExecutable: String(localized: "Choose an absolute path to a gh or gha executable.")
+        case .invalidExecutable:
+            String(localized: "Choose a native gh or gha executable on this Mac. Shell aliases and scripts cannot be used.")
         case .invalidConfigDirectory: String(localized: "Enter an absolute configuration folder path.")
-        case .invalidProxy: String(localized: "Enter an HTTP or HTTPS proxy URL without credentials.")
+        case .invalidProxy: String(localized: "Enter an HTTP, HTTPS or SOCKS5 proxy URL without credentials.")
         case .invalidMapping: String(localized: "Enter a unique remote and its owner/repository.")
         case .invalidRemote: String(localized: "This Git remote cannot be matched to a Source Control connection.")
         case .unmatchedRemote: String(localized: "No Source Control connection matches this Git remote.")

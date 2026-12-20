@@ -161,7 +161,7 @@ struct BranchChangesOpener: Sendable {
         // that decides whether a local subprocess is meaningful at all, and a
         // gate that lives only at one call site is a gate the next call site
         // forgets.
-        guard case .local = pane.executionPlan else {
+        guard case .local = pane.executionPlan, pane.remotePresentationHost == nil else {
             return .failure(.remotePane)
         }
 
@@ -350,7 +350,7 @@ struct BranchChangesOpener: Sendable {
     ]
 
     private func boundUntrackedRoot(session: TerminalSession, pane: TerminalPane, cacheURL: URL) async -> URL? {
-        guard case .local = pane.executionPlan else { return nil }
+        guard case .local = pane.executionPlan, pane.remotePresentationHost == nil else { return nil }
         let model = TerminalPathBarModel.make(pane: pane, session: session)
         guard let path = model.validatedRepoRootPath else { return nil }
         let root = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
@@ -622,7 +622,7 @@ struct BranchChangesOpener: Sendable {
         case .remotePane:
             return String(
                 localized:
-                    "This pane runs over SSH, and its repository is on the remote host. Show the changes from a local pane.",
+                    "Branch changes need a local checkout. To review a published pull request over SSH, choose Pane → Open Pull Request and paste its URL.",
                 comment: "Branch diff failure when the pane runs over SSH"
             )
         case .noRepository:
