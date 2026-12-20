@@ -34,6 +34,7 @@ struct PullRequestPaneView: View {
 
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var pullRequestFocused: Bool
+    @AccessibilityFocusState private var reviewFocused: Bool
     @State private var feed: PullRequestFeed?
     @State private var documentSearch = DocumentSearch()
     @State private var viewer = UUID()
@@ -156,6 +157,7 @@ struct PullRequestPaneView: View {
                         == PullRequestReviewDraftStore.Key(activeReview)
                     {
                         self.activeReview = nil
+                        reviewFocused = true
                     }
                 },
                 reconciliationTarget: currentFeed?.problem == nil ? current : nil
@@ -513,6 +515,7 @@ struct PullRequestPaneView: View {
                 let draft = reviewDrafts[.init(target)]
                 if target.state == .open || draft.hasContent || draft.isUncertain {
                     Button("Review") { openReview(target) }
+                        .accessibilityFocused($reviewFocused)
                         .awButtonStyle(.link)
                         .disabled(!isCurrentReview(target) && !draft.hasContent && !draft.isUncertain)
                         .help(
