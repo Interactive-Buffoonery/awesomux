@@ -139,7 +139,6 @@ struct UnifiedPatchView: View {
                     toolbarLeading
                     HStack(spacing: 6) { patchActions }
                 }
-                .padding(.vertical, 5)
             } else {
                 HStack(spacing: 6) {
                     toolbarLeading
@@ -149,6 +148,7 @@ struct UnifiedPatchView: View {
             }
         }
         .padding(.horizontal, 8)
+        .padding(.vertical, 5)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
         .background(Color.aw.surface.chrome)
     }
