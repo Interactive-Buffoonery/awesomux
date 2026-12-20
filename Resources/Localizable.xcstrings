@@ -1838,6 +1838,9 @@
     "Close Files" : {
       "comment" : "Accessible label for closing a browser with no open document"
     },
+    "Close find" : {
+
+    },
     "Close Group" : {
       "comment" : "Destructive button on the close-group confirmation dialog.\nLabel and help text for controls that close a workspace group.\nUndo action for closing a workspace group."
     },
@@ -4204,6 +4207,9 @@
     "Next file" : {
 
     },
+    "Next match" : {
+
+    },
     "Next Pane" : {
 
     },
@@ -5012,6 +5018,9 @@
       "comment" : "Preview line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized single-line preview.\nPreview line in the unsafe-paste confirmation dialog. Argument is a sanitized single-line preview of the pending paste content."
     },
     "Previous Document Tab" : {
+
+    },
+    "Previous match" : {
 
     },
     "Previous Pane" : {

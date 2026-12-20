@@ -196,17 +196,17 @@ struct PaneSearchBar: View {
     private var navigationButtons: some View {
         navButton(
             systemName: "chevron.up",
-            help: "Previous match",
+            help: String(localized: "Previous match"),
             action: { navigate(.previous) }
         )
         navButton(
             systemName: "chevron.down",
-            help: "Next match",
+            help: String(localized: "Next match"),
             action: { navigate(.next) }
         )
         navButton(
             systemName: "xmark",
-            help: "Close find",
+            help: String(localized: "Close find"),
             action: { close() }
         )
     }

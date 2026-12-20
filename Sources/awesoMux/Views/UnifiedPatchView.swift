@@ -32,6 +32,7 @@ struct UnifiedPatchView: View {
     @State private var folded = Set<FileKey>()
     @State private var viewed = Set<FileKey>()
     @State private var top: Target?
+    @AccessibilityFocusState private var focusedLine: Target?
     @State private var navigation: Target?
     @State private var notice: String?
     @State private var search = SurfaceSearchState()
@@ -437,6 +438,7 @@ struct UnifiedPatchView: View {
                 .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                 .padding(.trailing, 6)
                 .accessibilityLabel(rowLabel(row, text: text))
+                .accessibilityFocused($focusedLine, equals: target)
         }
         .background(ink.opacity(0.14))
         .overlay(alignment: .leading) {
@@ -649,7 +651,9 @@ private extension UnifiedPatchView {
         }
         notice = nil
         show(file: file)
-        navigation = Target(file: FileKey(file), kind: .line(row.id))
+        let target = Target(file: FileKey(file), kind: .line(row.id))
+        navigation = target
+        focusedLine = target
     }
 
     func restore(from previous: UnifiedPatch) {
