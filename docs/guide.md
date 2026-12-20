@@ -253,6 +253,12 @@ Expand **Discussion** to quote a comment or **Reply** in a code thread. Use **Re
 
 Check the account and repository before posting. Drafts stay in memory, so copy unfinished work before quitting. If a submission has an unknown result, check GitHub before allowing another attempt.
 
+### Submit a review
+
+Choose **Review** in the PR tab. To include a line comment, select the old line number for a deletion or the new line number for an addition or unchanged line in a complete published diff. Each draft stays with the commit it describes. After a push, **Earlier Draft** lets you return to unfinished feedback.
+
+Choose **Comment**, **Approve** or **Request changes** as your permissions allow. Select **Review Submission**, check the account, PR number, commit and comments, then choose **Submit Review**. If the result is uncertain, use **Check Status** before trying again.
+
 ### Read or resume a conversation
 
 `⌥⌘T` opens a read-only transcript for the active Claude Code, Codex, OpenCode or Pi session when awesoMux can identify it.
