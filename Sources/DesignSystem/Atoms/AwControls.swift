@@ -14,18 +14,21 @@ public struct AwButtonStyle: ButtonStyle {
     }
 
     let kind: Kind
+    let wraps: Bool
 
-    public init(_ kind: Kind) {
+    public init(_ kind: Kind, wraps: Bool = false) {
         self.kind = kind
+        self.wraps = wraps
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        AwButtonBody(kind: kind, configuration: configuration)
+        AwButtonBody(kind: kind, wraps: wraps, configuration: configuration)
     }
 }
 
 private struct AwButtonBody: View {
     let kind: AwButtonStyle.Kind
+    let wraps: Bool
     let configuration: ButtonStyleConfiguration
 
     @Environment(\.isEnabled) private var isEnabled
@@ -40,9 +43,8 @@ private struct AwButtonBody: View {
     var body: some View {
         styledLabel
             .awFont(AwFont.Mono.meta)
-            .lineLimit(1)
-            // Rows and footers give way around buttons; labels never truncate.
-            .fixedSize()
+            .lineLimit(wraps ? nil : 1)
+            .fixedSize(horizontal: !wraps, vertical: true)
             .frame(minHeight: 28)
             .contentShape(shape)
             // Ghost stays legible disabled: Back on the first step keeps its place.
@@ -84,6 +86,7 @@ private struct AwButtonBody: View {
         case .link:
             configuration.label
                 .fontWeight(.medium)
+                .multilineTextAlignment(.leading)
                 .foregroundStyle(Color.aw.accentOnChrome(accent))
                 .underline(isActive)
                 .padding(.horizontal, 4)
@@ -173,7 +176,7 @@ private struct AwSwitchTrack: View {
 }
 
 public extension View {
-    func awButtonStyle(_ kind: AwButtonStyle.Kind) -> some View {
-        buttonStyle(AwButtonStyle(kind)).focusEffectDisabled()
+    func awButtonStyle(_ kind: AwButtonStyle.Kind, wraps: Bool = false) -> some View {
+        buttonStyle(AwButtonStyle(kind, wraps: wraps)).focusEffectDisabled()
     }
 }

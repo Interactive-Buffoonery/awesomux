@@ -747,6 +747,9 @@
     "Accent color" : {
       "comment" : "Settings field label for the accent color swatches"
     },
+    "Accepted by GitHub. Merge confirmation is pending." : {
+
+    },
     "Access change failed" : {
       "comment" : "Assistant access error label."
     },
@@ -1181,6 +1184,9 @@
     "Approve" : {
 
     },
+    "Approved" : {
+
+    },
     "Apps" : {
       "comment" : "Outside app access app list label."
     },
@@ -1451,6 +1457,9 @@
     "Base %arg" : {
 
     },
+    "Base commit %arg" : {
+
+    },
     "Binary file changed" : {
 
     },
@@ -1616,6 +1625,9 @@
     "Changes for %arg opened in another tab." : {
       "comment" : "Notice text when Show Branch Changes cancels a tab's in-flight Refresh and opens its newer comparison in a different tab"
     },
+    "Changes requested" : {
+
+    },
     "Changes: %arg vs %arg — %arg" : {
       "comment" : "Document tab title for a rendered branch diff, e.g. 'Changes: feature/x vs origin/main — awesomux'",
       "localizations" : {
@@ -1732,11 +1744,23 @@
     "Checking whether macOS is set to open awesoMux at login." : {
       "comment" : "Settings hint while the Open at Login status is being fetched."
     },
+    "Checking with GitHub" : {
+
+    },
     "Checking…" : {
       "comment" : "Agent integration card status before the first check lands\nAgent integration status badge while a check is in flight\nSettings label while the Open at Login status is being fetched.\nSettings label while the macOS notification permission state is being fetched.\nSetup wizard notification permission status while it loads"
     },
     "Checks" : {
       "comment" : "Section heading in a read-only pull request snapshot"
+    },
+    "Checks need attention" : {
+
+    },
+    "Checks passed" : {
+
+    },
+    "Checks pending" : {
+
     },
     "Choose" : {
       "comment" : "Confirm button for the worktree target path picker."
@@ -1752,6 +1776,9 @@
     },
     "Choose a local terminal with a reported working directory, then try again." : {
       "comment" : "Explanation when project transcript browsing has no local directory"
+    },
+    "Choose a method" : {
+
     },
     "Choose a regular executable file or an executable .command script with no control characters in its path." : {
 
@@ -1947,6 +1974,9 @@
     "Close Terminal Companion?" : {
       "comment" : "Title of the confirmation shown before closing a Terminal Companion with running work."
     },
+    "Close while GitHub is processing a merge?" : {
+
+    },
     "Close Workspace" : {
       "comment" : "Destructive button on the close-workspace confirmation dialog.",
       "localizations" : {
@@ -1972,6 +2002,12 @@
     },
     "Closed workspace group %arg" : {
       "comment" : "VoiceOver announcement after a workspace group is closed; argument is the group name."
+    },
+    "Closing also discards unsent drafts." : {
+
+    },
+    "Closing leaves any merge or queue entry with GitHub. Check the pull request on GitHub for its status." : {
+
     },
     "Closing this group closes remote panes on %arg; awesoMux can't reattach them." : {
       "comment" : "Remote-impact line in the close-group confirmation for panes a local daemon keeps alive. The argument is a list of SSH destinations."
@@ -2078,6 +2114,12 @@
     "Commit %arg" : {
 
     },
+    "Commit message" : {
+
+    },
+    "Commit title" : {
+
+    },
     "Compact mode" : {
       "comment" : "Settings field label for the sidebar compact mode toggle"
     },
@@ -2133,7 +2175,16 @@
     "Confirm ending %arg" : {
 
     },
+    "Confirm merge" : {
+
+    },
     "Confirm Posting Identity" : {
+
+    },
+    "Confirm rebase" : {
+
+    },
+    "Confirm squash" : {
 
     },
     "Connect" : {
@@ -2538,6 +2589,9 @@
     "Create" : {
       "comment" : "Button that creates a remote workspace group\nCreate worktree accessibility label.\nCreate worktree submit button label."
     },
+    "Create a merge commit" : {
+
+    },
     "Create a new workspace" : {
       "comment" : "Empty workspace primary action help and tooltip.",
       "localizations" : {
@@ -2629,6 +2683,9 @@
     },
     "Custom shortcuts" : {
       "comment" : "Keys settings label."
+    },
+    "Customize commit message" : {
+
     },
     "Daemon" : {
       "comment" : "Diagnostics process type"
@@ -3047,6 +3104,9 @@
     "Enter a command." : {
       "comment" : "Validation message when the custom command text is empty"
     },
+    "Enter a commit title." : {
+
+    },
     "Enter a connection name." : {
 
     },
@@ -3298,6 +3358,9 @@
     "Finish or discard your pending review on GitHub before submitting another." : {
 
     },
+    "Finish the pending review or update before merging." : {
+
+    },
     "Finished" : {
       "comment" : "Agent execution completed; not a review verdict\nCompleted agent executions"
     },
@@ -3431,6 +3494,21 @@
     "GitHub" : {
       "comment" : "About window link to the project repository"
     },
+    "GitHub · Blocked" : {
+
+    },
+    "GitHub · Branch behind" : {
+
+    },
+    "GitHub · Conflicts" : {
+
+    },
+    "GitHub · Mergeable" : {
+
+    },
+    "GitHub · Rules apply" : {
+
+    },
     "GitHub Applied It" : {
 
     },
@@ -3446,13 +3524,34 @@
     "GitHub did not confirm this action. Check the conversation before trying again." : {
 
     },
+    "GitHub did not report merge eligibility. Check repository rules on GitHub." : {
+
+    },
     "GitHub Enterprise" : {
+
+    },
+    "GitHub has not confirmed the result. Check status or open the PR on GitHub. Another request for this commit is blocked in this session." : {
+
+    },
+    "GitHub is blocking this merge. Additional repository rules may apply." : {
 
     },
     "GitHub may have received this review. Check its status before submitting again." : {
 
     },
+    "GitHub may still be processing a merge or queue entry. Check the pull request on GitHub before trying again. Quitting discards unsent drafts." : {
+
+    },
     "GitHub refused this action. Your draft is still available." : {
+
+    },
+    "GitHub reports this pull request as merged." : {
+
+    },
+    "GitHub requests are paused until %arg." : {
+
+    },
+    "GitHub will use the repository’s default commit message." : {
 
     },
     "Give it a name and a single-line shell command." : {
@@ -3610,6 +3709,12 @@
     "In %arg: This saved pane started a fresh shell instead of reconnecting to its previous session." : {
       "comment" : "Restart notice announcement naming the workspace"
     },
+    "In merge queue" : {
+
+    },
+    "In merge queue · Position %arg" : {
+
+    },
     "in review" : {
       "comment" : "Pull request awaiting review"
     },
@@ -3711,6 +3816,12 @@
     },
     "It's your turn — %arg is waiting for your next message." : {
       "comment" : "Notification body for turn-done banners. Argument is the agent product name."
+    },
+    "Join merge queue" : {
+
+    },
+    "Join queue" : {
+
     },
     "Jump to Changed Line" : {
 
@@ -4041,6 +4152,9 @@
     "Mark Reviewed Locally" : {
 
     },
+    "Mark the draft ready for review on GitHub before merging." : {
+
+    },
     "Mark Workspace as Seen" : {
       "comment" : "Clear workspace notifications without approving requests"
     },
@@ -4077,6 +4191,31 @@
     },
     "Menu bar" : {
       "comment" : "General settings section title"
+    },
+    "Merge %arg #%arg at %arg into %arg on %arg as %arg (%arg)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merge %1$arg #%2$arg at %3$arg into %4$arg on %5$arg as %6$arg (%7$arg)."
+          }
+        }
+      }
+    },
+    "Merge method" : {
+
+    },
+    "Merge pull request" : {
+
+    },
+    "Merge status" : {
+
+    },
+    "Merge status unavailable" : {
+
+    },
+    "Merge…" : {
+
     },
     "Merged" : {
 
@@ -4740,6 +4879,9 @@
     "Open on" : {
       "comment" : "Setup wizard label for the sidebar shown at launch"
     },
+    "Open on GitHub" : {
+
+    },
     "Open Possible Match" : {
 
     },
@@ -5374,6 +5516,16 @@
     "Question mark opens shortcuts when text is not focused. Command slash opens shortcuts anywhere. Up and down arrows select a shortcut. Return runs the selected shortcut. Command C copies the selected shortcut. Escape closes." : {
 
     },
+    "Queue %arg #%arg at %arg into %arg on %arg as %arg (%arg)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Queue %1$arg #%2$arg at %3$arg into %4$arg on %5$arg as %6$arg (%7$arg)."
+          }
+        }
+      }
+    },
     "Quick run mode" : {
 
     },
@@ -5461,6 +5613,9 @@
     "Reading branch changes." : {
       "comment" : "VoiceOver announcement when rendering a pane's branch diff starts"
     },
+    "Rebase and merge" : {
+
+    },
     "Receiving terminal" : {
       "comment" : "Composer label for the pinned receiving terminal"
     },
@@ -5486,6 +5641,9 @@
       "comment" : "Button label to reconnect a disconnected remote pane, naming the CURRENT live target host"
     },
     "Reconnect to GitHub and try again." : {
+
+    },
+    "Reconnect to GitHub before checking merge status." : {
 
     },
     "Reconnect to refresh this pull request." : {
@@ -5812,10 +5970,16 @@
     "Remove helper choice for %arg" : {
       "comment" : "Revoke a saved SSH helper choice; argument is the SSH destination"
     },
+    "Remove line breaks and null characters from the commit title." : {
+
+    },
     "Remove Line Draft" : {
 
     },
     "Remove Mapping" : {
+
+    },
+    "Remove null characters from the commit message." : {
 
     },
     "Remove the Antigravity status plugin" : {
@@ -6180,10 +6344,19 @@
     "Review in Advanced" : {
 
     },
+    "Review merge status again" : {
+
+    },
     "Review mode enabled. Selecting text can create comments." : {
       "comment" : "VoiceOver announcement when a Markdown document leaves copy mode"
     },
+    "Review Published Changes" : {
+
+    },
     "Review Recovery Options" : {
+
+    },
+    "Review required" : {
 
     },
     "Review Submission" : {
@@ -6547,6 +6720,12 @@
     "Shortcut groups" : {
 
     },
+    "Shorten the commit message to 50,000 bytes or less." : {
+
+    },
+    "Shorten the commit title to 512 bytes or less." : {
+
+    },
     "Show agent preview" : {
       "comment" : "Footer preview control"
     },
@@ -6757,6 +6936,9 @@
     },
     "Split Up" : {
       "comment" : "Command palette action to split above the selected pane."
+    },
+    "Squash and merge" : {
+
     },
     "SSH · %arg" : {
       "comment" : "Location summary for panes that all run on one declared SSH destination."
@@ -7040,6 +7222,9 @@
     "The .awesomux/layouts folder is missing or is not a plain folder. Symbolic links are not followed." : {
       "comment" : "Failure reason when the layout preset folder is unusable."
     },
+    "The action could not be verified. Check the connection or open the pull request on GitHub." : {
+
+    },
     "The agy CLI was not found at %arg" : {
       "comment" : "Antigravity integration status or repair guidance"
     },
@@ -7076,6 +7261,9 @@
     "The base commit changed. Showing the entire PR." : {
 
     },
+    "The branch changed. Review the new push before continuing." : {
+
+    },
     "The branch history changed. Showing the entire PR." : {
 
     },
@@ -7105,6 +7293,9 @@
     },
     "The config file on disk is invalid. Changes made here won't be saved until it's fixed." : {
       "comment" : "Settings warning when the config file cannot be loaded."
+    },
+    "The connection changed. Verify the account before continuing." : {
+
     },
     "The connection changed. Verify the account before submitting." : {
 
@@ -7317,6 +7508,12 @@
     "The pull request changed. Refresh it before submitting." : {
 
     },
+    "The pull request is closed." : {
+
+    },
+    "The pull request left the merge queue before merging." : {
+
+    },
     "The remote file has grown past the %arg MB limit, so it stopped refreshing. Showing the last version that fit." : {
       "comment" : "Document banner when a remote snapshot stops refreshing because the remote file is over the cap; the placeholder is the cap in whole megabytes"
     },
@@ -7433,6 +7630,12 @@
     "This account does not have permission for that action." : {
 
     },
+    "This account does not have permission to check merge status." : {
+
+    },
+    "This account does not have permission to merge this pull request." : {
+
+    },
     "This agent doesn't support review annotations" : {
       "comment" : "Disabled annotation handoff reason when the document's agent has no annotation protocol mapping"
     },
@@ -7461,6 +7664,9 @@
 
     },
     "This connection changed. Select it again in Settings." : {
+
+    },
+    "This connection does not support merging in awesoMux. Open the pull request on GitHub." : {
 
     },
     "This connection does not support the requested action. Open it on GitHub." : {
@@ -7522,6 +7728,9 @@
     },
     "This link prefills the recipient, body, or subject. Verify before opening." : {
       "comment" : "Body summary of the OSC 8 confirmation dialog for a mailto with attacker-controlled prefill parameters."
+    },
+    "This merge request is no longer valid. Check the pull request for details." : {
+
     },
     "This pane has running activity. Closing the pane will stop it." : {
       "comment" : "Body of the close-pane confirmation dialog when generic activity is running.",
@@ -7886,6 +8095,9 @@
     "Updated. Run /reload-plugins in open Claude sessions or restart them." : {
       "comment" : "Claude status plugin updated in place"
     },
+    "Updates are paused. Check the connection or open the pull request on GitHub." : {
+
+    },
     "Updates open terminal panes without restarting their shell." : {
       "comment" : "Settings field hint for the terminal font size slider"
     },
@@ -7958,6 +8170,9 @@
           }
         }
       }
+    },
+    "Verify the account in Source Control settings before continuing." : {
+
     },
     "Verify the connection for @%arg on %arg to see this pull request." : {
       "localizations" : {
