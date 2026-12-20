@@ -13,7 +13,7 @@ public struct PullRequestIdentity: Codable, Hashable, Sendable {
         URL(string: "https://\(host)/\(repository)/pull/\(number)")!
     }
 
-    public var tabTitle: String { String(localized: "PR #\(number)", comment: "Tab title with the pull request number") }
+    public var tabTitle: String { String(localized: "PR #\(String(number))", comment: "Tab title with the pull request number") }
 
     public init?(profileID: UUID, host: String, accountID: Int, accountLogin: String, repository: String, number: Int) {
         let host = host.lowercased()

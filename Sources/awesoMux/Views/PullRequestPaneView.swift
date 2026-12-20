@@ -60,10 +60,7 @@ struct PullRequestPaneView: View {
         .onAppear(perform: updateConnection)
         .onChange(of: profile) { updateConnection() }
         .onChange(of: isVisible) { updateConnection() }
-        .onChange(of: refreshRequest, initial: true) {
-            if isVisible, refreshRequest != nil { pullRequestFocused = true }
-            updateConnection()
-        }
+        .onChange(of: refreshRequest) { updateConnection() }
         .onChange(of: currentFeed?.explicitRefreshCompletion) {
             guard let current = currentFeed?.explicitRefreshCompletion, let request = startedRefreshRequest,
                 current != refreshBaseline
@@ -391,6 +388,7 @@ struct PullRequestPaneView: View {
         setTerminalActivityFeed(isVisible ? feed : nil)
         updateDetailDemand()
         if isVisible, let refreshRequest, refreshRequest != startedRefreshRequest {
+            pullRequestFocused = true
             startedRefreshRequest = refreshRequest
             refreshBaseline = feed?.explicitRefreshCompletion
             feed?.opened()
