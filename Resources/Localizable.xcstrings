@@ -5309,7 +5309,7 @@
       "comment" : "Title of the quit confirmation dialog shown when sessions have running activity.\nTitle of the system quit warning dialog shown when sessions have running activity."
     },
     "Quit will be canceled unless you confirm." : {
-
+      "comment" : "Quit warning with unsent pull request drafts and no timeout"
     },
     "Quitting will discard unsent pull request drafts." : {
 

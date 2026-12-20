@@ -1109,7 +1109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText =
             quitRiskDetails(riskySessions, hasUnsentDrafts: hasUnsentDrafts) + "\n\n"
             + (hasUnsentDrafts
-                ? String(localized: "Quit will be canceled unless you confirm.")
+                ? String(
+                    localized: "Quit will be canceled unless you confirm.",
+                    comment: "Quit warning with unsent pull request drafts and no timeout")
                 : String(
                 localized: "macOS will quit awesoMux automatically in a few seconds unless you cancel.",
                 comment: "System quit warning body explaining the alert times out and defaults to quitting."
