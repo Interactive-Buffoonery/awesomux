@@ -4792,7 +4792,7 @@
       "comment" : "VoiceOver label for a possibly stale remote path-bar button; the argument is the SSH host"
     },
     "PR #%arg" : {
-
+      "comment" : "Tab title with the pull request number"
     },
     "Preparing remote file transfer" : {
       "comment" : "Remote handoff initial progress status"
