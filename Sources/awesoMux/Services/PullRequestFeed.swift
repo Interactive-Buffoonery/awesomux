@@ -700,7 +700,10 @@ extension PullRequestFeed {
         }
 
         private func resume() {
-            for feed in feeds { feed.scheduleFocus() }
+            for feed in feeds where !feed.viewers.isEmpty {
+                if feed.pendingExplicit { feed.lastActivity = Date() }
+                feed.scheduleFocus()
+            }
             arm()
         }
 

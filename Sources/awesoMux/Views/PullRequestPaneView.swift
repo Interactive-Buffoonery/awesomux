@@ -16,6 +16,7 @@ struct PullRequestPaneView: View {
     var localWorkspace: TerminalSession?
 
     @Environment(\.openURL) private var openURL
+    @AccessibilityFocusState private var pullRequestFocused: Bool
     @State private var feed: PullRequestFeed?
     @State private var documentSearch = DocumentSearch()
     @State private var viewer = UUID()
@@ -64,7 +65,10 @@ struct PullRequestPaneView: View {
         .onAppear(perform: updateConnection)
         .onChange(of: profile) { updateConnection() }
         .onChange(of: isVisible) { updateConnection() }
-        .onChange(of: refreshRequest) { updateConnection() }
+        .onChange(of: refreshRequest, initial: true) {
+            if isVisible, refreshRequest != nil { pullRequestFocused = true }
+            updateConnection()
+        }
         .onChange(of: currentFeed?.explicitRefreshCompletion) {
             guard let current = currentFeed?.explicitRefreshCompletion, let request = startedRefreshRequest,
                 current != refreshBaseline
@@ -92,6 +96,7 @@ struct PullRequestPaneView: View {
                 Label("PR #\(identity?.number ?? 0)", systemImage: "arrow.triangle.branch")
             }
             .awButtonStyle(scope == .pullRequest ? .primary : .link)
+            .accessibilityFocused($pullRequestFocused)
             .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])
 
             Button("Changes") { show(.changes) }
