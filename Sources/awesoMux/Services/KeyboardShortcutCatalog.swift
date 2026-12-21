@@ -668,9 +668,17 @@ enum KeyboardShortcutCatalog {
                     KeyboardShortcutEntry(newShellTab, detail: String(localized: "Open a shell in a workspace tab")),
                     KeyboardShortcutEntry(openMarkdownFile, detail: "Open a Markdown file in a document pane"),
                     KeyboardShortcutEntry(
-                        previousDocumentTab, detail: "Switch to the previous tab", keywords: ["document", "tab"]),
-                    KeyboardShortcutEntry(nextDocumentTab, detail: "Switch to the next tab", keywords: ["document", "tab"]),
-                    KeyboardShortcutEntry(closeDocumentTab, detail: "Close the selected tab", keywords: ["document", "tab"]),
+                        previousDocumentTab,
+                        detail: String(localized: "Switch to the previous tab"),
+                        keywords: ["document", "tab"]),
+                    KeyboardShortcutEntry(
+                        nextDocumentTab,
+                        detail: String(localized: "Switch to the next tab"),
+                        keywords: ["document", "tab"]),
+                    KeyboardShortcutEntry(
+                        closeDocumentTab,
+                        detail: String(localized: "Close the selected tab"),
+                        keywords: ["document", "tab"]),
                     KeyboardShortcutEntry(
                         resumeAgentSession,
                         detail: "Stage the selected transcript's resume command in its terminal",

@@ -23,7 +23,7 @@ override cannot be rebuilt, the running configuration stays in place.
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | **New Workspace** |
-| ⌘W | Routes to a compact terminal first: hides the Floating Panel or minimizes the expanded Terminal Companion without ending its process (a minimized Companion corner tab yields ⌘W back to the pane). When both compact surfaces are open and neither is focused, ⌘W acts on the frontmost. Otherwise, **Close Pane** — or **Close Workspace** on a workspace's last pane (soft close, ⇧⌘T reopens), or **Close Window** when no session is selected; may ask before interrupting active pane or workspace work |
+| ⌘W | Routes to a compact terminal first: hides the Floating Panel or minimizes the expanded Terminal Companion without ending its process (a minimized Companion corner tab yields ⌘W back to the pane). When both compact surfaces are open and neither is focused, ⌘W acts on the frontmost. Otherwise, closes the focused terminal tab or pane. On a workspace's last pane it closes the workspace (soft close, ⇧⌘T reopens). With no workspace selected it closes the window. May ask before interrupting running work. |
 
 ## Workspace menu
 

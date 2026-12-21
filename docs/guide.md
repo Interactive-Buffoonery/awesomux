@@ -483,6 +483,9 @@ These are the defaults. Press `⌘/` to search the shortcuts in your app, includ
 
 | Action | Shortcut |
 | --- | --- |
+| New Shell Tab | `⌘T` |
+| Previous or next tab | `⌃⌘[` or `⌃⌘]` |
+| Close selected tab | `⌃⌘W` |
 | Split right or down | `⌘D` or `⇧⌘D` |
 | Balance splits | `⌥⌘B` |
 | Rename pane | `⌥⌘R` |
