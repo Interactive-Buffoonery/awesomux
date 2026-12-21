@@ -1807,9 +1807,6 @@
     "Choose an agent provider and an absolute executable path." : {
 
     },
-    "Choose and verify a matching account in Source Control settings." : {
-
-    },
     "Choose Emoji…" : {
       "comment" : "Opens the macOS character panel to choose a workspace emoji."
     },
@@ -2204,6 +2201,9 @@
     },
     "Connect" : {
       "comment" : "Button that creates a managed SSH workspace"
+    },
+    "Connect to %arg" : {
+      "comment" : "Connection prompt title containing a GitHub host name."
     },
     "Connect via SSH" : {
       "comment" : "Title of the Connect via SSH sheet"
@@ -3134,8 +3134,8 @@
     "Enter a destination to enable Connect" : {
       "comment" : "Accessibility hint for the disabled Connect button in the Connect via SSH sheet"
     },
-    "Enter a full HTTPS pull request URL for a host in Source Control settings." : {
-
+    "Enter a full HTTPS pull request URL ending in /pull/123." : {
+      "comment" : "Invalid pull request URL. Keep the example path literal."
     },
     "Enter a host to enable Create" : {
       "comment" : "Accessibility hint for the disabled Create button in the New Remote Workspace Group sheet"
@@ -3970,14 +3970,35 @@
     "Line review comment" : {
 
     },
+    "Link another PR…" : {
+      "comment" : "Open a dialog to attach another pull request to the same agent."
+    },
     "Link opened, permission not saved" : {
       "comment" : "Warning title after opening a website when saving its browser permission fails"
+    },
+    "Link PR" : {
+      "comment" : "Attach a pull request to the agent card without opening it."
     },
     "Link PR #%arg" : {
 
     },
+    "Link PR %arg" : {
+      "comment" : "Menu action to attach a detected repository and pull request number."
+    },
+    "Link PR…" : {
+      "comment" : "Open a dialog to paste the first pull request URL for an agent."
+    },
     "Link preview: %arg" : {
       "comment" : "VoiceOver announcement when a hovered hyperlink preview popover appears\nVoiceOver label for the hovered hyperlink preview popover"
+    },
+    "Link Pull Request" : {
+      "comment" : "Title of the dialog for adding a pull request to an agent card."
+    },
+    "Link this pull request without signing in, or set up a connection to open it in awesoMux." : {
+      "comment" : "Choices for a pull request on an unverified host."
+    },
+    "Linked Pull Requests" : {
+      "comment" : "Title of the menu on the agent card’s pull request badge."
     },
     "linked worktree" : {
       "comment" : "Accessibility state for a linked worktree."
@@ -5157,6 +5178,9 @@
     },
     "Paste" : {
       "comment" : "Terminal context menu item that pastes the clipboard into the terminal"
+    },
+    "Paste a pull request URL to keep it on this agent’s card." : {
+      "comment" : "Instructions in the dialog for linking a pull request."
     },
     "Paste a pull request URL. This Mac uses your Source Control connection to open it." : {
 
@@ -8234,6 +8258,9 @@
         }
       }
     },
+    "Verify an account on this Mac to open this pull request in awesoMux." : {
+      "comment" : "Explains why opening a linked pull request requires a connection."
+    },
     "Verify the account in Source Control settings before continuing." : {
 
     },
@@ -8251,9 +8278,6 @@
 
     },
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
-
-    },
-    "Verify your account on this Mac to open this pull request in awesoMux." : {
 
     },
     "Verifying connection" : {

@@ -429,7 +429,7 @@ struct AgentActivityPanel: View {
                 .buttonStyle(.plain)
                 .focusable(false)
                 .accessibilityHidden(true)
-                controls
+                if let controls, controls.hasBadge { controls }
             }
             Button {
                 navigate(to: item.row)

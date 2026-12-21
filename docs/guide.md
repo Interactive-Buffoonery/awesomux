@@ -239,7 +239,11 @@ Open a pull request link in terminal output to choose **Open in awesoMux** or **
 
 In an ordinary SSH session, choose **Pane → Open Pull Request** to paste a full HTTPS pull request URL. The Mac uses its verified Source Control account. You don't need a local checkout or managed SSH. Links to specific comments or files still open in your browser.
 
-In **Agents**, choose **Link PR** to keep a detected link on the card. Seeing a URL in output alone doesn't fetch the PR. Click the linked number to show or close its tab. Right-click the card or press Control-Return with the card focused for other linked PRs, browser access, copying and unlinking. Unlinking leaves an open tab alone.
+For a host you haven't connected, choose **Link PR** to save the link on the agent card without signing in, or **Set Up Connection…** to link it and open Source Control settings. For a new host, check the prefilled host and enter your connection details. Choose **Save**, **Test Connection**, then **Use** for the expected account. Click the linked PR to open it.
+
+In **Agents**, choose **Link PR** beside a detected pull request, or right-click the card and choose **Link PR…** to paste a URL. Right-click the card and choose **Link another PR…** to add a PR from any repository or host. Detecting or linking a URL doesn't fetch the PR.
+
+With one linked PR, click the badge to show or close its tab. With several, click the badge to choose a repository and PR number or **Link another PR…**. A checkmark shows which PR is visible. Choose it again to close its tab. Right-click the card or press Control-Return with the card focused to open a PR in the browser, copy its URL or unlink it. Unlinking leaves an open tab alone. Links belong to the current terminal pane. Only open PR tabs are restored after a restart.
 
 Click the PR number in the path bar or choose **Pane → Open Pull Request** in a local terminal. The description opens beside your terminal and you can keep typing in the shell. With linked worktrees, start in the checkout the agent used. If the branch has no clear match, enter the PR URL for that repository or its upstream. A number also works when there's only one possible repository.
 

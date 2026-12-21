@@ -2355,10 +2355,6 @@ private struct SidebarActivityPanelTitleScope: View {
             onDismissReminder: { sessionStore.dismissAgentAttentionReminder(paneID: $0.paneID) },
             pullRequestControls: { row in
                 guard let session = sessionsByID[row.sessionID], let pane = session.layout.pane(id: row.paneID) else { return nil }
-                let links = TerminalPRLinks.shared
-                guard !links.links(session: session, pane: pane).isEmpty || links.candidate(session: session, pane: pane) != nil else {
-                    return nil
-                }
                 return AgentPullRequestControls(session: session, pane: pane, store: sessionStore)
             },
             compact: compact

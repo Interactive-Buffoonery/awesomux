@@ -25,6 +25,11 @@ struct TerminalPRLink {
 
     @MainActor
     init?(_ url: URL, profiles: SourceControlProfiles = .shared) {
+        self.init(recognizing: url)
+        guard profiles.profiles.contains(where: { $0.host == host }) else { return nil }
+    }
+
+    init?(recognizing url: URL) {
         guard URLClassifier.classify(url) == .openDirect,
             let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
             parts.scheme?.lowercased() == "https", parts.user == nil, parts.password == nil,
@@ -32,7 +37,7 @@ struct TerminalPRLink {
         else { return nil }
         let host = name.lowercased() + (parts.port.flatMap { $0 == 443 ? nil : ":\($0)" } ?? "")
         let path = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
-        guard profiles.profiles.contains(where: { $0.host == host }),
+        guard SourceControlRemote.normalizedHost(host) == host,
             path.count == 5, path.first == "", path[3] == "pull",
             let repo = SourceControlRemote.normalizedSlug("\(path[1])/\(path[2])"),
             let number = Int(path[4]), number > 0, String(number) == path[4],
@@ -64,7 +69,7 @@ final class TerminalPRLinks {
         let terminal: String
         let host: String?
         var linked: [URL] = []
-        var detected: URL?
+        var detected: [URL] = []
         var dismissed: Set<URL> = []
     }
 
@@ -93,28 +98,53 @@ final class TerminalPRLinks {
     }
 
     func candidate(session: TerminalSession, pane: TerminalPane) -> URL? {
-        guard let url = state(pane).detected, !links(session: session, pane: pane).contains(url) else { return nil }
-        return url
+        let linked = links(session: session, pane: pane)
+        return state(pane).detected.first { !linked.contains($0) }
     }
 
     func detect(_ candidates: [URL], pane: TerminalPane) {
         guard !candidates.isEmpty else { return }
         var entry = state(pane)
-        for url in candidates.reversed() {
-            guard let link = TerminalPRLink(url), !entry.dismissed.contains(link.url), !entry.linked.contains(link.url) else { continue }
-            guard entry.detected != link.url else { return }
-            entry.detected = link.url
-            states[pane.id] = entry
-            return
+        let detected = candidates.reversed().compactMap { TerminalPRLink(recognizing: $0)?.url }
+            .filter { !entry.dismissed.contains($0) && !entry.linked.contains($0) }
+        guard !detected.isEmpty, detected != entry.detected else { return }
+        entry.detected = detected
+        states[pane.id] = entry
+    }
+
+    private func liveTarget(session: TerminalSession, pane: TerminalPane, store: SessionStore) -> (TerminalSession, TerminalPane)? {
+        guard let live = store.session(id: session.id), let current = live.layout.pane(id: pane.id),
+            current.terminalSessionID == pane.terminalSessionID, current.remotePresentationHost == pane.remotePresentationHost
+        else { return nil }
+        return (live, current)
+    }
+
+    func promptToLink(session: TerminalSession, pane: TerminalPane, store: SessionStore) async {
+        var value: String?
+        var detail = String(
+            localized: "Paste a pull request URL to keep it on this agent’s card.",
+            comment: "Instructions in the dialog for linking a pull request.")
+        while case .selection(let input) = await PullRequestSelectionPrompt.choose(
+            detail: detail, initialValue: value, mode: .link)
+        {
+            guard let (live, current) = liveTarget(session: session, pane: pane, store: store) else { return }
+            let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let url = URL(string: text), let target = TerminalPRLink(recognizing: url) {
+                link(target.url, session: live, pane: current)
+                return
+            }
+            value = text
+            detail = String(
+                localized: "Enter a full HTTPS pull request URL ending in /pull/123.",
+                comment: "Invalid pull request URL. Keep the example path literal.")
         }
     }
 
     func link(_ url: URL, session: TerminalSession, pane: TerminalPane) {
-        guard let link = TerminalPRLink(url) else { return }
+        guard let link = TerminalPRLink(recognizing: url) else { return }
         var entry = state(pane)
-        entry.linked.removeAll { $0 == link.url }
-        entry.linked.insert(link.url, at: 0)
-        if entry.detected == link.url { entry.detected = nil }
+        if !entry.linked.contains(link.url) { entry.linked.insert(link.url, at: 0) }
+        entry.detected.removeAll { $0 == link.url }
         entry.dismissed.remove(link.url)
         states[pane.id] = entry
     }
@@ -123,7 +153,7 @@ final class TerminalPRLinks {
         var entry = state(pane)
         entry.linked.removeAll { $0 == url }
         entry.dismissed.insert(url)
-        if entry.detected == url { entry.detected = nil }
+        entry.detected.removeAll { $0 == url }
         states[pane.id] = entry
     }
 
@@ -133,9 +163,7 @@ final class TerminalPRLinks {
     }
 
     func toggle(_ url: URL, session: TerminalSession, pane: TerminalPane, store: SessionStore) {
-        guard let live = store.session(id: session.id), let current = live.layout.pane(id: pane.id),
-            current.terminalSessionID == pane.terminalSessionID, current.remotePresentationHost == pane.remotePresentationHost
-        else { return }
+        guard let (live, current) = liveTarget(session: session, pane: pane, store: store) else { return }
         if isVisible(url, session: live, pane: current), let tab = live.layout.firstDocumentGroup?.selectedTab {
             link(url, session: live, pane: current)
             _ = PullRequestDraftCloseGuard.closeTab(tab, in: live.id, store: store)
@@ -147,16 +175,17 @@ final class TerminalPRLinks {
     }
 
     func open(_ url: URL, session: TerminalSession, pane: TerminalPane, store: SessionStore) {
-        guard let current = store.session(id: session.id)?.layout.pane(id: pane.id),
-            current.terminalSessionID == pane.terminalSessionID, current.remotePresentationHost == pane.remotePresentationHost
-        else { return }
-        guard let target = TerminalPRLink(url), let identity = target.identity() else {
+        guard let (_, current) = liveTarget(session: session, pane: pane, store: store) else { return }
+        guard let identity = TerminalPRLink(url)?.identity() else {
+            guard let target = TerminalPRLink(recognizing: url) else { return }
             AppDialog.notice(
-                String(localized: "Can’t Open Pull Request"),
-                String(localized: "Choose and verify a matching account in Source Control settings."),
-                actionTitle: String(localized: "Source Control Settings")
+                String(localized: "Connect to \(target.host)", comment: "Connection prompt title containing a GitHub host name."),
+                String(
+                    localized: "Verify an account on this Mac to open this pull request in awesoMux.",
+                    comment: "Explains why opening a linked pull request requires a connection."),
+                actionTitle: String(localized: "Set Up Connection…")
             ) {
-                NotificationCenter.default.post(name: .openSourceControlSettings, object: nil)
+                NotificationCenter.default.post(name: .openSourceControlSettings, object: target.host)
             }
             return
         }
@@ -166,27 +195,40 @@ final class TerminalPRLinks {
         }
     }
 
-    func route(_ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore) async {
-        guard let target = TerminalPRLink(url) else { GhosttyRuntime.openURL(url); return }
+    func route(
+        _ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore, destination: TerminalPRDestination? = nil
+    ) async {
+        guard let target = TerminalPRLink(recognizing: url) else { GhosttyRuntime.openURL(url); return }
         guard let session = store.session(id: sessionID), let pane = session.layout.pane(id: paneID) else { return }
         let preference = TerminalPRDestination.preference(for: target.host)
-        var choice = preference.wrappedValue
+        var choice = destination ?? preference.wrappedValue
         if choice == .ask || (choice == .app && target.identity() == nil) {
             guard !choosing, let window = AppDialog.sheetOwner else { return }
             choosing = true
             defer { choosing = false }
             guard await AppDialog.waitForSheetSlot(on: window) else { return }
+            let needsSetup = target.identity() == nil
+            var linkOnly = false
             let panel = AwModal(title: String(localized: "Open Pull Request")) { finish in
-                TerminalPRChooser(target: target, needsSetup: target.identity() == nil) { destination, remember in
+                TerminalPRChooser(
+                    target: target, needsSetup: needsSetup,
+                    linkOnly: {
+                        linkOnly = true
+                        finish(.OK)
+                    }
+                ) { destination, remember in
                     choice = destination
                     if remember && destination != .ask { preference.wrappedValue = destination }
                     finish(destination == .ask ? .cancel : .OK)
                 }.dialogAppearance()
             }
             guard await panel.run(on: window) == .OK else { return }
-            if choice == .app && target.identity() == nil {
-                link(url, session: session, pane: pane)
-                NotificationCenter.default.post(name: .openSourceControlSettings, object: nil)
+            if linkOnly || (choice == .app && needsSetup) {
+                guard let (live, current) = liveTarget(session: session, pane: pane, store: store) else { return }
+                link(url, session: live, pane: current)
+                if !linkOnly {
+                    NotificationCenter.default.post(name: .openSourceControlSettings, object: target.host)
+                }
                 return
             }
         }
@@ -201,6 +243,7 @@ final class TerminalPRLinks {
 private struct TerminalPRChooser: View {
     let target: TerminalPRLink
     let needsSetup: Bool
+    let linkOnly: () -> Void
     let complete: (TerminalPRDestination, Bool) -> Void
     @State private var remember = false
 
@@ -209,12 +252,15 @@ private struct TerminalPRChooser: View {
             Text(target.host).awFont(AwFont.Mono.pill).foregroundStyle(Color.aw.text3)
             Text(verbatim: "\(target.repository) #\(target.number)").awFont(AwFont.UI.title)
             if needsSetup {
-                Text(String(localized: "Verify your account on this Mac to open this pull request in awesoMux."))
-                    .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
-            } else {
-                Toggle(String(localized: "Remember for pull requests on \(target.host)"), isOn: $remember)
-                    .awFont(AwFont.UI.label)
+                Text(
+                    String(
+                        localized: "Link this pull request without signing in, or set up a connection to open it in awesoMux.",
+                        comment: "Choices for a pull request on an unverified host.")
+                )
+                .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
             }
+            Toggle(String(localized: "Remember for pull requests on \(target.host)"), isOn: $remember)
+                .awFont(AwFont.UI.label)
             ViewThatFits(in: .horizontal) {
                 HStack { buttons }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .trailing, spacing: 8) { buttons }
@@ -226,6 +272,10 @@ private struct TerminalPRChooser: View {
     @ViewBuilder private var buttons: some View {
         Button(String(localized: "Cancel")) { complete(.ask, false) }.keyboardShortcut(.cancelAction).awButtonStyle(.ghost)
         Button(String(localized: "Open in Browser")) { complete(.browser, remember) }.awButtonStyle(.ghost)
+        if needsSetup {
+            Button(String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it."), action: linkOnly)
+                .awButtonStyle(.ghost)
+        }
         Button(needsSetup ? String(localized: "Set Up Connection…") : String(localized: "Open in awesoMux")) {
             complete(.app, remember)
         }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)

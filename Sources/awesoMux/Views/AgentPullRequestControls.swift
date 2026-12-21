@@ -12,13 +12,17 @@ struct AgentPullRequestControls: View {
     @Environment(\.awAccent) private var accentResolver
     private let links = TerminalPRLinks.shared
 
+    var hasBadge: Bool {
+        !links.links(session: session, pane: pane).isEmpty || links.candidate(session: session, pane: pane) != nil
+    }
+
     func menuContent(close: @escaping () -> Void) -> Self {
         Self(session: session, pane: pane, store: store, closeMenu: close)
     }
 
     var body: some View {
         let linked = links.links(session: session, pane: pane)
-        VStack(alignment: .trailing, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             if menuOnly, linked.count == 1, let url = linked.first {
                 menu(url)
             } else if menuOnly, !linked.isEmpty {
@@ -28,26 +32,32 @@ struct AgentPullRequestControls: View {
                     }
                 }
                 .frame(height: min(CGFloat(linked.count) * 188, 380))
-            } else if let url = linked.first(where: { links.isVisible($0, session: session, pane: pane) }) ?? linked.first {
-                let visible = links.isVisible(url, session: session, pane: pane)
-                Button {
-                    links.toggle(url, session: session, pane: pane, store: store)
-                } label: {
-                    Label(
-                        "#\(url.lastPathComponent)" + (linked.count > 1 ? " +\(linked.count - 1)" : ""), systemImage: "arrow.triangle.pull"
-                    )
-                    .awFont(AwFont.Mono.pill)
-                    .foregroundStyle(visible ? Color.aw.surface.chrome : Color.aw.accentOnChrome(accentResolver.accent))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        visible
-                            ? Color.aw.accentOnChrome(accentResolver.accent) : Color.aw.accentOnChrome(accentResolver.accent).opacity(0.12),
-                        in: Capsule())
+            } else if let first = linked.first {
+                let visible = linked.first { links.isVisible($0, session: session, pane: pane) }
+                if linked.count == 1 {
+                    let hint = visible != nil ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request")
+                    Button {
+                        links.toggle(first, session: session, pane: pane, store: store)
+                    } label: {
+                        badge(first, visible: visible != nil, additional: 0)
+                    }
+                    .buttonStyle(.plain)
+                    .help(hint)
+                    .accessibilityLabel(Text(verbatim: reference(first)))
+                    .accessibilityHint(hint)
+                    .accessibilityActions { actions(first) }
+                } else {
+                    let title = String(
+                        localized: "Linked Pull Requests", comment: "Title of the menu on the agent card’s pull request badge.")
+                    AppDropdown(items: dropdownItems(linked, visible: visible), menuTitle: title) {
+                        badge(visible ?? first, visible: visible != nil, additional: linked.count - 1)
+                    }
+                    .accessibilityLabel(title)
+                    .accessibilityValue(Text(verbatim: reference(visible ?? first)))
+                    .accessibilityHint("Opens menu")
+                    .help(title)
+                    .accessibilityActions { actions(visible ?? first) }
                 }
-                .buttonStyle(.plain)
-                .help(visible ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request"))
-                .accessibilityActions { actions(url) }
             }
             if menuOnly || linked.isEmpty, let candidate = links.candidate(session: session, pane: pane) {
                 Button(String(localized: "Link PR #\(candidate.lastPathComponent)")) {
@@ -58,7 +68,79 @@ struct AgentPullRequestControls: View {
                 .awButtonStyle(.link)
                 .help(candidate.absoluteString)
             }
+            if menuOnly {
+                Button {
+                    closeMenu?()
+                    promptToLink()
+                } label: {
+                    Label(
+                        linked.isEmpty
+                            ? String(localized: "Link PR…", comment: "Open a dialog to paste the first pull request URL for an agent.")
+                            : String(
+                                localized: "Link another PR…", comment: "Open a dialog to attach another pull request to the same agent."),
+                        systemImage: "plus"
+                    )
+                }
+                .awFont(AwFont.UI.meta)
+                .awButtonStyle(.link)
+            }
         }
+    }
+
+    private func badge(_ url: URL, visible: Bool, additional: Int) -> some View {
+        let accent = Color.aw.accentOnChrome(accentResolver.accent)
+        return HStack(spacing: 4) {
+            Label("#\(url.lastPathComponent)" + (additional > 0 ? " +\(additional)" : ""), systemImage: "arrow.triangle.pull")
+            if additional > 0 {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .medium))
+                    .accessibilityHidden(true)
+            }
+        }
+        .awFont(AwFont.Mono.pill)
+        .foregroundStyle(visible ? Color.aw.surface.chrome : accent)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(visible ? accent : accent.opacity(0.12), in: Capsule())
+        .fixedSize()
+    }
+
+    private func reference(_ url: URL) -> String {
+        "\(url.pathComponents[2]) #\(url.lastPathComponent)"
+    }
+
+    private func dropdownItems(_ linked: [URL], visible: URL?) -> [AppDropdownItem] {
+        let groups = Dictionary(grouping: linked, by: reference)
+        var items = linked.map { url in
+            let name = reference(url)
+            let title = groups[name]?.count == 1 ? name : url.absoluteString
+            return AppDropdownItem(
+                title: title, id: url, isSelected: url == visible,
+                accessibilityHint: url == visible ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request")
+            ) {
+                links.toggle(url, session: session, pane: pane, store: store)
+            }
+        }
+        items.append(.separator)
+        if let candidate = links.candidate(session: session, pane: pane) {
+            items.append(
+                AppDropdownItem(
+                    title: String(
+                        localized: "Link PR \(reference(candidate))",
+                        comment: "Menu action to attach a detected repository and pull request number."), id: candidate
+                ) {
+                    links.link(candidate, session: session, pane: pane)
+                })
+        }
+        items.append(
+            AppDropdownItem(
+                title: String(localized: "Link another PR…", comment: "Open a dialog to attach another pull request to the same agent."),
+                action: promptToLink))
+        return items
+    }
+
+    private func promptToLink() {
+        Task { await links.promptToLink(session: session, pane: pane, store: store) }
     }
 
     private func menu(_ url: URL) -> some View {

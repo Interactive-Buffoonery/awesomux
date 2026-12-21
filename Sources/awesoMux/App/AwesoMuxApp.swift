@@ -1009,8 +1009,8 @@ package struct AwesoMuxApp: App {
                     guard let pinned = notification.object as? PullRequestBadgeOpenRequest else { return }
                     openPullRequestForActivePane(pinned: pinned)
                 }
-                .onReceive(NotificationCenter.default.publisher(for: .openSourceControlSettings)) { _ in
-                    openSettingsWindow(section: .sourceControl)
+                .onReceive(NotificationCenter.default.publisher(for: .openSourceControlSettings)) { notification in
+                    openSettingsWindow(section: .sourceControl, host: notification.object as? String)
                 }
             .onReceive(NotificationCenter.default.publisher(for: .awesoMuxFocusSidebarRequested)) { _ in
                 requestSidebarFocus()
@@ -4577,15 +4577,18 @@ package struct AwesoMuxApp: App {
                 while stillCurrent() {
                     guard
                         case .selection(let input) = await PullRequestSelectionPrompt.choose(
-                            detail: detail, initialValue: value, urlOnly: true),
+                            detail: detail, initialValue: value, mode: .remote),
                         stillCurrent()
                     else { return }
                     value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let url = URL(string: value ?? ""), TerminalPRLink(url) != nil {
-                        TerminalPRLinks.shared.open(url, session: session, pane: pane, store: sessionStore)
+                    if let url = URL(string: value ?? ""), TerminalPRLink(recognizing: url) != nil {
+                        await TerminalPRLinks.shared.route(
+                            url, sessionID: session.id, paneID: pane.id, store: sessionStore, destination: .app)
                         return
                     }
-                    detail = String(localized: "Enter a full HTTPS pull request URL for a host in Source Control settings.")
+                    detail = String(
+                        localized: "Enter a full HTTPS pull request URL ending in /pull/123.",
+                        comment: "Invalid pull request URL. Keep the example path literal.")
                 }
                 return
             }
@@ -6065,14 +6068,14 @@ package struct AwesoMuxApp: App {
         AppDialog.notice(message, details)
     }
 
-    private func openSettingsWindow(section: SettingsSectionID? = nil) {
+    private func openSettingsWindow(section: SettingsSectionID? = nil, host: String? = nil) {
         guard let openWindowAction else {
             assertionFailure("Open Settings requested before openWindow action was captured.")
             NSSound.beep()
             return
         }
 
-        if let section { settingsSectionRequest.request(section) }
+        if let section { settingsSectionRequest.request(section, host: host) }
         openWindowAction(id: AwesoMuxSceneID.settings)
     }
 
