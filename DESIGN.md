@@ -62,9 +62,33 @@ for the difference between activity, waiting and a request for attention.
 
 Keep selection, keyboard focus and hover distinguishable. A person hovering
 over another row should still see the active workspace and where keyboard
-input will land. Preserve [sidebar accessibility](docs/adr/0006-sidebar-source-list-a11y.md)
-when customizing rows, including selected state, keyboard navigation and
-VoiceOver actions. Give icon-only actions a localized name.
+input will land.
+
+## Accessibility is part of the component contract
+
+Preserve a shared component's accessibility behavior whenever you compose,
+restyle or extend it. A sidebar row that looks identical but loses its
+VoiceOver actions or keyboard focus is a regression.
+
+- **Keyboard.** Make every control reachable and operable without a pointer.
+  Provide a keyboard path to actions revealed on hover. Keep focus visible
+  and traversal order predictable. Preserve sidebar row navigation with
+  the arrow keys, Home and End.
+- **Focus.** Open modal dialogs with focus on a safe starting point. For a
+  sensitive two-way choice, focus Cancel. On dismissal, return focus to the
+  invoking control if it still exists, or to the next logical target.
+  Announce nonblocking notices without taking focus away from the user.
+- **VoiceOver.** Expose the correct role, localized name, value, state and
+  available actions. Name icon-only buttons. For [sidebar rows](docs/adr/0006-sidebar-source-list-a11y.md),
+  verify that VoiceOver announces selection and offers the row's actions.
+- **Color and contrast.** Pair important color cues with text or a distinct
+  shape. Check text, icons and focus rings against their actual backgrounds
+  in light and dark appearances, including hover and selection. Repeat with
+  Increase Contrast enabled.
+- **Text size.** Respect the user's app font and text size. At the largest
+  setting, check that labels remain readable and actions stay reachable.
+- **Reduce Motion.** Keep the state clear when motion stops. For example,
+  an agent that needs input must remain identifiable without a pulsing badge.
 
 ## Use the app's visual language
 
@@ -91,8 +115,8 @@ controls in the strip over the terminal. Route app commands through
 
 ## Check it in context
 
-Compare the changed control with its existing counterpart using the keyboard
-and pointer. Try larger app text, both appearances and Increase Contrast.
-Check the text against its background while selected and hovered. For sidebar
-work, follow the [running-app checks](AGENTS.md#verification-and-prs) in both
-views. Record what you tested and any gaps under UI / UX.
+Compare the changed control with its existing counterpart. Complete the same
+task with the pointer, with the keyboard alone and with VoiceOver. Check
+where focus lands after you finish or cancel. For sidebar work, follow the
+[running-app checks](AGENTS.md#verification-and-prs) in both views. Record
+what you tested and any gaps under UI / UX.
