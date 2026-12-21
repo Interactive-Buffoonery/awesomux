@@ -36,7 +36,7 @@ test "awesomux-kitty-clear redraw after prompt clear" {
     try testing.expectEqual(@as(usize, 0), state.kitty_placements.items.len);
 }
 
-test "awesomux-kitty-clear bounded history preserves retained and active images" {
+test "awesomux-kitty-clear bounded history keeps active images and frees erased ones" {
     const testing = std.testing;
     const alloc = testing.allocator;
     const io = testing.io;
@@ -77,8 +77,9 @@ test "awesomux-kitty-clear bounded history preserves retained and active images"
         const generation = s.generation;
         t.eraseDisplay(.scrollback, false);
         try testing.expectEqual(generation, s.generation);
-        try testing.expect(s.imageById(1) != null);
-        try testing.expect(s.imageById(3) != null);
+        try testing.expect(s.imageById(1) == null);
+        try testing.expect(s.imageById(2) != null);
+        try testing.expect(s.imageById(3) == null);
         t.eraseDisplay(.complete, false);
         try testing.expectEqual(@as(usize, 0), s.placements.count());
     }
