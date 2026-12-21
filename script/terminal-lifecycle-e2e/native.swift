@@ -269,7 +269,15 @@ if command == "diagnose" {
     emit(result)
     exit(0)
 }
-guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
+var runningApp = NSRunningApplication(processIdentifier: pid)
+if command == "snapshot" || command == "tab-shortcut" {
+    let deadline = ProcessInfo.processInfo.systemUptime + 0.5
+    while runningApp?.isTerminated != false, ProcessInfo.processInfo.systemUptime < deadline {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
+        runningApp = NSRunningApplication(processIdentifier: pid)
+    }
+}
+guard let app = runningApp, !app.isTerminated else {
     fail("Owned app PID unavailable")
 }
 func ownedWindow(_ element: AXUIElement) -> Bool {

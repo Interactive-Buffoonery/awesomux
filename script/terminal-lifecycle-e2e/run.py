@@ -854,7 +854,8 @@ export GHOSTTY_SHELL_FEATURES=""
                 for index in range(20):
                     native("tab-shortcut", window_id, "next")
                     expected = running_tab if index % 2 == 0 else sibling
-                    poll("tab focus after switch", lambda: focused_tab(expected))
+                    poll(f"tab focus after switch {index + 1}", lambda: focused_tab(expected))
+                    log("switch-tab", "pass", index=index + 1, session=expected)
                 capture("terminal-tabs-after-switches")
                 native("resize", window_id, 776)
                 poll("tab focus in narrow window", lambda: focused_tab(sibling))
