@@ -27,6 +27,14 @@ final class SidebarHostedTestWindow: NSWindow {
     func resetResponderAttempts() {
         responderAttempts = []
     }
+
+    // Tests send keys the app must refuse. AppKit beeps for each one that
+    // reaches the end of the responder chain, so drop them here instead.
+    override func noResponder(for eventSelector: Selector) {}
+
+    override func doCommand(by selector: Selector) {
+        if responds(to: selector) { super.doCommand(by: selector) }
+    }
 }
 
 @MainActor

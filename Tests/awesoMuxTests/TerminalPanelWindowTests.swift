@@ -180,6 +180,7 @@ private final class PromotionFixture {
     let parent: NSWindow
     let panel: TerminalPanelWindow
     private(set) var promotionCount = 0
+    private var keyMonitor: Any?
 
     init(attachedToParent: Bool) {
         application = Self.application()
@@ -197,9 +198,15 @@ private final class PromotionFixture {
         if attachedToParent {
             parent.addChildWindow(panel, ordered: .above)
         }
+        // AppKit beeps at the keys the app declines to promote. Drop them
+        // after the app has decided and before AppKit handles them.
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak panel] event in
+            event.window === panel ? nil : event
+        }
     }
 
     isolated deinit {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if panel.parent != nil {
             parent.removeChildWindow(panel)
         }
