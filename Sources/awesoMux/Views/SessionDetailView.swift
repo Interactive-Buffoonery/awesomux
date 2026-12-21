@@ -91,11 +91,13 @@ struct SessionDetailView: View {
                             VStack(spacing: 8) {
                                 if let row = AgentActivityRoster.build(sessions: [session], includingShells: true)
                                     .orderedRows(orderedPaneIDs: sessionStore.actionableAgentPaneIDs)
-                                    .first(where: { $0.section == .needsYou && $0.paneID != session.activePaneID })
+                                    .first(where: { $0.section == .needsYou && $0.paneID != session.activePaneID }),
+                                    let index = session.layout.selectingTerminalTab(id: row.paneID).visiblePaneIDs.firstIndex(
+                                        of: row.paneID)
                                 {
                                     AgentAttentionBar(
                                         row: row,
-                                        paneNumber: (session.layout.paneIDs.firstIndex(of: row.paneID) ?? 0) + 1,
+                                        paneNumber: index + 1,
                                         onNavigate: { onFocusAgentPane(row.sessionID, row.paneID) },
                                         onMarkSeen: { sessionStore.markPaneSeen(sessionID: row.sessionID, paneID: row.paneID) }
                                     )
@@ -893,7 +895,7 @@ private struct AgentAttentionBar: View {
     private func content(horizontal: Bool) -> some View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         return layout {
-            Text("Pane \(paneNumber) · \(row.detail)")
+            Text(String(localized: "Pane \(paneNumber) · \(row.detail)"))
                 .awFont(AwFont.UI.meta)
                 .foregroundStyle(Color.aw.railText)
                 .lineLimit(2)

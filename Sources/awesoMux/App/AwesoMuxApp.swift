@@ -3814,11 +3814,7 @@ package struct AwesoMuxApp: App {
 
     private func finishMissionControl() {
         if !isAnySheetPresented, let target = missionControlTarget {
-            if let session = sessionStore.session(id: target.session),
-                let index = session.layout.visiblePaneIDs.firstIndex(of: target.pane)
-            {
-                focusTerminalPane(sessionID: session.id, paneID: target.pane, index: index)
-            } else {
+            if !focusTerminalPane(sessionID: target.session, paneID: target.pane) {
                 TerminalAccessibilityAnnouncer.announce(String(localized: "That pane is no longer available."))
             }
         }
@@ -5392,20 +5388,23 @@ package struct AwesoMuxApp: App {
 
     private func focusAgentPane(sessionID: TerminalSession.ID, paneID: UUID) {
         guard !isAnySheetPresented,
-            let owningSessionID = sessionStore.sessionIDContainingPane(paneID),
-            let session = sessionStore.session(id: owningSessionID),
-            let paneIndex = session.layout.paneIDs.firstIndex(of: paneID)
+            let owningSessionID = sessionStore.sessionIDContainingPane(paneID)
         else { return }
-        focusTerminalPane(sessionID: owningSessionID, paneID: paneID, index: paneIndex)
+        focusTerminalPane(sessionID: owningSessionID, paneID: paneID)
     }
 
-    private func focusTerminalPane(sessionID: TerminalSession.ID, paneID: UUID, index: Int) {
+    @discardableResult
+    private func focusTerminalPane(sessionID: TerminalSession.ID, paneID: UUID) -> Bool {
+        guard sessionStore.session(id: sessionID)?.layout.contains(paneID: paneID) == true else { return false }
         sessionStore.selectedSessionID = sessionID
         appDelegate.surfacePrimaryWindow()
         sessionStore.setActivePane(id: paneID, in: sessionID)
         // Navigation does not enable approval keys; permission-card focus is a separate command.
         PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
-        announcePaneFocused(index: index + 1)
+        if let index = sessionStore.session(id: sessionID)?.layout.visiblePaneIDs.firstIndex(of: paneID) {
+            announcePaneFocused(index: index + 1)
+        }
+        return true
     }
 
     private func focusNextAgentNeedingAttention() {

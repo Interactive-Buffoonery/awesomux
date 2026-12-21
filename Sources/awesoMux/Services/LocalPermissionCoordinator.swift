@@ -26,7 +26,7 @@ enum LocalPermissionPresentation {
         guard let session = store.session(id: target.workspaceID),
             let pane = session.layout.pane(id: target.paneID),
             isEligible(executionPlan: pane.executionPlan, compactTerminalKind: store.compactTerminalKind),
-            let position = session.layout.paneIDs.firstIndex(of: target.paneID),
+            let position = session.layout.selectingTerminalTab(id: target.paneID).visiblePaneIDs.firstIndex(of: target.paneID),
             let name = store.sidebarResolvedTitle(for: session.id)
         else { return nil }
         return Context(workspaceName: name, panePosition: position + 1)

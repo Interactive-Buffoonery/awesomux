@@ -842,7 +842,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 if not same_identity(job, running_tab) or not alive(job["jobPID"]):
                     raise RuntimeError("Foreground job is not owned by the tab")
 
-                native("tab-shortcut", window_id, "new")
+                menu("Pane", "New Shell Tab")
                 sibling = poll("second tab backend", lambda: next(iter(sessions() - {first, running_tab}), None))
 
                 def focused_tab(session):
@@ -852,7 +852,7 @@ export GHOSTTY_SHELL_FEATURES=""
 
                 poll("second shell tab focused", lambda: focused_tab(sibling))
                 for index in range(20):
-                    native("tab-shortcut", window_id, "next")
+                    menu("Pane", "Next Tab")
                     expected = running_tab if index % 2 == 0 else sibling
                     poll(f"tab focus after switch {index + 1}", lambda: focused_tab(expected))
                     log("switch-tab", "pass", index=index + 1, session=expected)
@@ -883,7 +883,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 native("activate", window_id)
                 poll("restored window focused", activated_window)
                 poll("selected shell tab restored", lambda: focused_tab(sibling))
-                native("tab-shortcut", window_id, "previous")
+                menu("Pane", "Previous Tab")
                 poll("original tab restored", lambda: focused_tab(running_tab))
                 if not alive(job["jobPID"]) or not same_identity(receipt(fixtures / "job.json"), running_tab):
                     raise RuntimeError("Restored tab replaced the foreground process")
