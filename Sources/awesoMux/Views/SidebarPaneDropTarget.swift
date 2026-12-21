@@ -52,6 +52,7 @@ struct SidebarPaneDropDelegate: DropDelegate {
     let sessionStore: SessionStore
     let coordinator: PaneDragCoordinator
     let setTargeted: (Bool) -> Void
+    var beep: () -> Void = { NSSound.beep() }
 
     var canAcceptDrop: Bool {
         guard coordinator.draggedSessionID == sessionID,
@@ -128,7 +129,7 @@ struct SidebarPaneDropDelegate: DropDelegate {
     }
 
     private func reject() {
-        NSSound.beep()
+        beep()
         TerminalAccessibilityAnnouncer.announce(
             String(
                 localized: "Pane move not allowed",

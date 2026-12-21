@@ -106,7 +106,7 @@ struct SidebarHoverIntegrationTests {
         let coordinator = PaneDragCoordinator()
         let delegate = SidebarPaneDropDelegate(
             sessionID: source.id, sessionStore: store, coordinator: coordinator,
-            setTargeted: { _ in })
+            setTargeted: { _ in }, beep: {})
         let wrongRow = SidebarPaneDropDelegate(
             sessionID: other.id, sessionStore: store, coordinator: coordinator,
             setTargeted: { _ in })
