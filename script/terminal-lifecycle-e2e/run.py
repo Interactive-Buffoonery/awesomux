@@ -831,6 +831,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 log("startup", "pass")
             elif args.terminal_tabs:
                 report["mode"] = report["activeScenario"] = "terminal-tabs"
+                native("resize", window_id, 1200)
                 menu("Pane", "New Shell Tab")
                 running_tab = poll("first tab backend", lambda: next(iter(sessions() - {first}), None))
                 identities[running_tab] = poll("first tab shell", lambda: receipt(fixtures / (running_tab + ".json")))
@@ -841,7 +842,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 if not same_identity(job, running_tab) or not alive(job["jobPID"]):
                     raise RuntimeError("Foreground job is not owned by the tab")
 
-                menu("Pane", "New Shell Tab")
+                native("tab-shortcut", window_id, "new")
                 sibling = poll("second tab backend", lambda: next(iter(sessions() - {first, running_tab}), None))
 
                 def focused_tab(session):
@@ -851,10 +852,14 @@ export GHOSTTY_SHELL_FEATURES=""
 
                 poll("second shell tab focused", lambda: focused_tab(sibling))
                 for index in range(20):
-                    menu("Pane", "Next Tab")
+                    native("tab-shortcut", window_id, "next")
                     expected = running_tab if index % 2 == 0 else sibling
                     poll("tab focus after switch", lambda: focused_tab(expected))
                 capture("terminal-tabs-after-switches")
+                native("resize", window_id, 776)
+                poll("tab focus in narrow window", lambda: focused_tab(sibling))
+                capture("terminal-tabs-narrow")
+                native("resize", window_id, 1200)
 
                 menu("File", "New Workspace")
                 other = poll("other workspace backend", lambda: next(iter(sessions() - {first, running_tab, sibling}), None))
@@ -877,7 +882,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 native("activate", window_id)
                 poll("restored window focused", activated_window)
                 poll("selected shell tab restored", lambda: focused_tab(sibling))
-                menu("Pane", "Previous Tab")
+                native("tab-shortcut", window_id, "previous")
                 poll("original tab restored", lambda: focused_tab(running_tab))
                 if not alive(job["jobPID"]) or not same_identity(receipt(fixtures / "job.json"), running_tab):
                     raise RuntimeError("Restored tab replaced the foreground process")

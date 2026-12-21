@@ -70,7 +70,8 @@ Splitting or closing a terminal pane redistributes space along the affected row 
 | ⌥⌘1…⌥⌘6 | Focus Pane 1…6 | All six rows are always present, each disabled past the live pane count. Same reasoning as the ⌘1…⌘9 jump rows — an unrendered row would release its chord. Stops at six because that is already past comfortable pane density; splits themselves are unbounded, and **Previous / Next Pane** reach anything beyond six. Targeting a live pane that is already active still moves keyboard focus into its terminal. A pane covered by its reconnect screen becomes active without focusing the unavailable terminal beneath it. |
 | ⌥⌘↑ ⌥⌘↓ ⌥⌘← ⌥⌘→ | Move Pane Up / Down / Left / Right | Moves the active pane to that workspace edge; disabled when the move would be a no-op |
 | ⌥⌘S | Swap Pane With Next | Keyboard parity for the center-zone drag-swap |
-| ⌃Tab / ⌃⇧Tab | *(no menu item)* | From a terminal with documents open, leaves terminal input and follows the window's key-view loop. Tab selection controls and document text participate; plain Tab still belongs to the shell. These non-menu shortcuts cannot be rebound in Settings → Keys. |
+| ⌃Tab / ⌃⇧Tab | *(no menu item)* | From a terminal with tabs open, leaves terminal input and follows the window's key-view loop. Tab selection controls and document text participate, while plain Tab still belongs to the shell. These non-menu shortcuts cannot be rebound in Settings → Keys. |
+| ⌘T | New Shell Tab | Opens another shell in the workspace's tab group. Creates the group beside the active pane when needed. |
 | ⌃⌘[ | Previous Tab | Requires multiple tabs |
 | ⌃⌘] | Next Tab | Requires multiple tabs |
 | ⌃⌘W | Close Tab | Requires at least one tab; the strip's per-tab close control refuses first responder, so this is the keyboard route |

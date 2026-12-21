@@ -614,11 +614,11 @@ enum PaletteCommandRegistry {
                 run: actions.nextPane
             ),
             PaletteCommand(
-                id: KeyboardShortcutCatalog.newShellTabID,
-                title: String(localized: "New Shell Tab"),
+                id: KeyboardShortcutCatalog.newShellTab.id,
+                title: KeyboardShortcutCatalog.newShellTab.action,
                 subtitle: nil,
                 keywords: ["shell", "terminal", "tab"],
-                shortcut: nil,
+                shortcut: KeyboardShortcutCatalog.newShellTab,
                 isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.newShellTab

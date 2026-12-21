@@ -44,6 +44,7 @@ struct DocumentTabStripView: View {
 
     private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
     private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
+    private var increasedContrast: Bool { colorSchemeContrast == .increased }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -163,7 +164,7 @@ struct DocumentTabStripView: View {
             isSelected: tab.id == group.selectedTabID,
             accentColor: accentColor,
             accentSoftColor: accentSoftColor,
-            increasedContrast: colorSchemeContrast == .increased,
+            increasedContrast: increasedContrast,
             taskProgress: tab.id == group.selectedTabID ? selectedTaskProgress : nil,
             compactRevision: tab.document.flatMap {
                 shouldShowCompactIndicator(indicator, for: $0) ? indicator?.revision : nil
@@ -203,7 +204,11 @@ struct DocumentTabStripView: View {
     }
 
     private var filesToggle: some View {
-        Button(action: onToggleFiles) {
+        let strokeColor =
+            isBrowsingFiles
+            ? (increasedContrast ? accentColor : accentColor.opacity(0.35))
+            : Color.aw.border2
+        return Button(action: onToggleFiles) {
             Label(
                 isBrowsingFiles ? "Document" : "Files",
                 systemImage: isBrowsingFiles ? "doc.text" : "folder"
@@ -221,12 +226,7 @@ struct DocumentTabStripView: View {
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 5)
-                    .stroke(
-                        isBrowsingFiles
-                            ? (increasedContrast ? accentColor : accentColor.opacity(0.35))
-                            : Color.aw.border2,
-                        lineWidth: 0.5
-                    )
+                    .stroke(strokeColor, lineWidth: 0.5)
             }
             // Full-bar frame before contentShape: the visible pill is 24pt
             // but the click target spans the whole 28pt strip.

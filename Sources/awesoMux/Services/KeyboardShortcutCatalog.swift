@@ -185,7 +185,12 @@ enum KeyboardShortcutCatalog {
         keyDisplay: "N"
     )
 
-    static let newShellTabID = "newShellTab"
+    static let newShellTab = KeyBinding(
+        id: "newShellTab",
+        action: String(localized: "New Shell Tab"),
+        key: "t",
+        keyDisplay: "T"
+    )
 
     static let setRemoteFileContextID = "setRemoteFileContext"
 
@@ -531,8 +536,8 @@ enum KeyboardShortcutCatalog {
     )
 
     /// ⌥⌘T — "T" for transcript, in the `⌥⌘` family the other pane commands use
-    /// (⌥⌘R rename, ⌥⌘S swap, ⌥⌘P pin). ⌘T and ⇧⌘T are both taken by macOS
-    /// conventions and by Reopen Closed Workspace; AppKit's ⌥⌘T is Show Toolbar,
+    /// (⌥⌘R rename, ⌥⌘S swap, ⌥⌘P pin). ⌘T opens a shell tab and ⇧⌘T reopens
+    /// a closed workspace. AppKit's ⌥⌘T is Show Toolbar,
     /// which cannot collide here — awesoMux windows hide their title bar and
     /// have no toolbar.
     static let openAgentTranscript = KeyBinding(
@@ -598,6 +603,7 @@ enum KeyboardShortcutCatalog {
         let newWorkspace = resolved(Self.newWorkspace, keyboard: keyboard)
         let newWorkspaceInCurrentDirectory = resolved(Self.newWorkspaceInCurrentDirectory, keyboard: keyboard)
         let newWorkspaceGroup = resolved(Self.newWorkspaceGroup, keyboard: keyboard)
+        let newShellTab = resolved(Self.newShellTab, keyboard: keyboard)
         let openMarkdownFile = resolved(Self.openMarkdownFile, keyboard: keyboard)
         let previousDocumentTab = resolved(Self.previousDocumentTab, keyboard: keyboard)
         let nextDocumentTab = resolved(Self.nextDocumentTab, keyboard: keyboard)
@@ -659,6 +665,7 @@ enum KeyboardShortcutCatalog {
                         keywords: ["cwd"]
                     ),
                     KeyboardShortcutEntry(newWorkspaceGroup, detail: "Create a sidebar workspace group"),
+                    KeyboardShortcutEntry(newShellTab, detail: String(localized: "Open a shell in a workspace tab")),
                     KeyboardShortcutEntry(openMarkdownFile, detail: "Open a Markdown file in a document pane"),
                     KeyboardShortcutEntry(
                         previousDocumentTab, detail: "Switch to the previous tab", keywords: ["document", "tab"]),

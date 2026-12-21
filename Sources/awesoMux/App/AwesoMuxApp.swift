@@ -1697,7 +1697,8 @@ package struct AwesoMuxApp: App {
 
                 Divider()
 
-                Button(String(localized: "New Shell Tab"), action: openShellTab)
+                Button(KeyboardShortcutCatalog.newShellTab.action, action: openShellTab)
+                    .keyboardShortcut(shortcut(KeyboardShortcutCatalog.newShellTab))
                     .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
 
                 // The tab strip's close buttons refuse first responder, so these commands
@@ -3313,7 +3314,7 @@ package struct AwesoMuxApp: App {
             action = resolvedAction
         case let .prompt(resolvedAction):
             // `.prompt` is only ever returned when the policy already found
-            // the active pane at risk (see `DestructivePaneActionConfirmationPolicy.decision`),
+            // the target pane at risk (see `DestructivePaneActionConfirmationPolicy.decision`),
             // but recomputing here — rather than hardcoding `true` — keeps this
             // call site honest if that gate ever changes independently.
             let riskReason = targetPane.closeRiskReason(at: now)

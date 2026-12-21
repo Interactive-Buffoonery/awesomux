@@ -593,6 +593,26 @@ if command == "dismiss-details" {
     emit(["dismissed": true])
     exit(0)
 }
+if command == "tab-shortcut" {
+    let bindings: [String: (CGKeyCode, CGEventFlags)] = [
+        "new": (17, .maskCommand),
+        "next": (30, [.maskCommand, .maskControl]),
+        "previous": (33, [.maskCommand, .maskControl]),
+    ]
+    guard args.count == 5, let (code, flags) = bindings[args[4]],
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focused = attr(ax, kAXFocusedWindowAttribute), CFEqual(focused, window)
+    else { fail("Expected the focused test window for a tab shortcut") }
+    requireConsole()
+    for down in [true, false] {
+        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+        else { fail("Cannot create tab shortcut event") }
+        event.flags = flags
+        event.postToPid(pid)
+    }
+    emit(["shortcut": args[4]])
+    exit(0)
+}
 if command == "key" {
     guard args.count == 5, let code = UInt16(args[4]), [UInt16(36), UInt16(53), UInt16(125)].contains(code), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail("Owned keyboard target unavailable") }
     requireConsole()
