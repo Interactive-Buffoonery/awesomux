@@ -79,8 +79,7 @@ struct PaneLayoutReducer: Sendable {
         preserveFocus: Bool = false
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         var session = session
-        let source = anchor.map { session.layout.pane(id: $0) } ?? session.activePane
-        guard let activePane = source else {
+        guard let activePane = session.layout.splitTreePane(id: anchor ?? session.activePaneID) else {
             return nil
         }
 
@@ -154,7 +153,7 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
         var session = session
-        session.layout = layout
+        applyDocumentLayout(layout, in: &session)
         return session
     }
 
@@ -205,8 +204,8 @@ struct PaneLayoutReducer: Sendable {
                 let effectiveReadPolicy = existing.remoteReadPolicy.preservingRestriction(of: remoteReadPolicy)
                 if existing.remoteReadPolicy != effectiveReadPolicy {
                     existing.remoteReadPolicy = effectiveReadPolicy
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
@@ -218,8 +217,8 @@ struct PaneLayoutReducer: Sendable {
                     incoming != existing.associatedTerminalPaneID
                 {
                     existing.associatedTerminalPaneID = incoming
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
@@ -252,8 +251,8 @@ struct PaneLayoutReducer: Sendable {
                 )
                 if existing.remoteResourceIdentity != effectiveIdentity {
                     existing.remoteResourceIdentity = effectiveIdentity
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
@@ -262,8 +261,8 @@ struct PaneLayoutReducer: Sendable {
                     if effectiveTranscriptIdentity != nil {
                         existing.generatedDocumentKind = .agentTranscript
                     }
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
@@ -272,22 +271,22 @@ struct PaneLayoutReducer: Sendable {
                     if effectiveBranchChangesIdentity != nil {
                         existing.generatedDocumentKind = .branchChanges
                     }
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
                 if existing.generatedDocumentKind == nil, let generatedDocumentKind {
                     existing.generatedDocumentKind = generatedDocumentKind
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
                 if existing.title != effectiveTitle {
                     existing.title = effectiveTitle
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
@@ -295,8 +294,8 @@ struct PaneLayoutReducer: Sendable {
                     existing.fileURL.standardizedFileURL != normalizedURL
                 {
                     existing.fileURL = normalizedURL
-                    if let index = group.tabs.firstIndex(where: { $0.id == existing.id }) {
-                        group.tabs[index] = existing
+                    if let index = group.entries.firstIndex(where: { $0.id == existing.id }) {
+                        group.replaceEntry(at: index, with: .document(existing))
                     }
                     changed = true
                 }
@@ -310,7 +309,7 @@ struct PaneLayoutReducer: Sendable {
                 guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else {
                     return nil
                 }
-                session.layout = layout
+                applyDocumentLayout(layout, in: &session)
                 return (session, existing.id)
             }
 
@@ -324,7 +323,7 @@ struct PaneLayoutReducer: Sendable {
                 branchChangesIdentity: branchChangesIdentity,
                 generatedDocumentKind: generatedDocumentKind
             )
-            group.tabs.append(tab)
+            group.entries.append(.document(tab))
             if group.selectedTabID == nil || selectingNewTab {
                 group.selectedTabID = tab.id
             }
@@ -332,7 +331,7 @@ struct PaneLayoutReducer: Sendable {
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else {
                 return nil
             }
-            session.layout = layout
+            applyDocumentLayout(layout, in: &session)
             return (session, tab.id)
         }
 
@@ -366,19 +365,21 @@ struct PaneLayoutReducer: Sendable {
         var session = session
         var tab = DocumentPane(identity: identity, associatedTerminalPaneID: paneID)
         if var group = session.layout.firstDocumentGroup {
-            if let index = group.tabs.firstIndex(where: { $0.pullRequestIdentity == identity }) {
-                tab = group.tabs[index]
+            if let existing = group.tabs.first(where: { $0.pullRequestIdentity == identity }),
+                let index = group.entries.firstIndex(where: { $0.id == existing.id })
+            {
+                tab = existing
                 tab.associatedTerminalPaneID = paneID
                 tab.pullRequestOpenRequestID = UUID()
-                group.tabs[index] = tab
+                group.replaceEntry(at: index, with: .document(tab))
             } else {
                 tab.pullRequestOpenRequestID = UUID()
-                group.tabs.append(tab)
+                group.entries.append(.document(tab))
             }
             group.browserSourcePaneID = nil
             if selectingNewTab || group.selectedTabID == nil { group.selectedTabID = tab.id }
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
-            session.layout = layout
+            applyDocumentLayout(layout, in: &session)
         } else {
             tab.pullRequestOpenRequestID = UUID()
             session.layout = .split(
@@ -398,18 +399,20 @@ struct PaneLayoutReducer: Sendable {
         in session: TerminalSession
     ) -> TerminalSession? {
         guard var group = session.layout.firstDocumentGroup,
-            let index = group.tabs.firstIndex(where: { $0.id == tabID && $0.pullRequestIdentity != nil })
+            let index = group.entries.firstIndex(where: { $0.id == tabID }),
+            let previous = group.entries[index].document, previous.pullRequestIdentity != nil
         else { return nil }
-        let previous = group.tabs[index]
-        if let viewState { group.tabs[index].pullRequestViewState = viewState }
+        var updated = previous
+        if let viewState { updated.pullRequestViewState = viewState }
         if let consumedOpenRequestID, previous.pullRequestOpenRequestID == consumedOpenRequestID {
-            group.tabs[index].pullRequestOpenRequestID = nil
+            updated.pullRequestOpenRequestID = nil
         }
-        guard group.tabs[index] != previous,
+        group.replaceEntry(at: index, with: .document(updated))
+        guard updated != previous,
             let layout = session.layout.replacingDocumentGroup(id: group.id, with: group)
         else { return nil }
         var session = session
-        session.layout = layout
+        applyDocumentLayout(layout, in: &session)
         return session
     }
 
@@ -444,8 +447,8 @@ struct PaneLayoutReducer: Sendable {
         return title.isEmpty ? fileURL.lastPathComponent : title
     }
 
-    /// Selects the given tab in the session's document viewer. Never touches
-    /// `activePaneID` — switching documents must not move terminal focus.
+    /// Selects a document tab. If it hides the active terminal tab, the
+    /// split tree supplies the active terminal.
     /// Returns `nil` when the tab does not exist or is already selected.
     static func selectDocumentTab(
         tabID: DocumentPane.ID,
@@ -462,39 +465,36 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
         var session = session
-        session.layout = layout
+        applyDocumentLayout(layout, in: &session)
         return session
     }
 
-    /// Closes a document tab without moving terminal focus.
+    /// Closes a document tab and keeps the active terminal visible.
     static func closeDocumentTab(
         tabID: DocumentPane.ID,
         in session: TerminalSession,
         now: Date
     ) -> TerminalSession? {
         guard var group = session.layout.firstDocumentGroup,
-            let index = group.tabs.firstIndex(where: { $0.id == tabID })
+            let index = group.entries.firstIndex(where: { $0.id == tabID && $0.document != nil })
         else {
             return nil
         }
         var session = session
 
-        group.tabs.remove(at: index)
-        guard !group.tabs.isEmpty else {
+        group.removeEntry(at: index)
+        guard !group.entries.isEmpty else {
             guard let layout = session.layout.removingDocumentGroup(id: group.id) else {
                 return nil
             }
-            session.layout = layout
+            applyDocumentLayout(layout, in: &session)
             return session
         }
 
-        if group.selectedTabID == tabID {
-            group.selectedTabID = group.tabs[min(index, group.tabs.count - 1)].id
-        }
         guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else {
             return nil
         }
-        session.layout = layout
+        applyDocumentLayout(layout, in: &session)
         return session
     }
 
@@ -506,27 +506,27 @@ struct PaneLayoutReducer: Sendable {
     ) -> TerminalSession? {
         let normalizedURL = fileURL.standardizedFileURL
         guard var group = session.layout.firstDocumentGroup,
-            let index = group.tabs.firstIndex(where: { $0.id == tabID }),
+            let index = group.entries.firstIndex(where: { $0.id == tabID && $0.document != nil }),
             // Not `isReadOnlySnapshot`: a tab with durable provenance of either
             // kind may not be navigated to a different file, or its stored
             // identity would go on describing a document it no longer shows.
-            group.tabs[index].isEditable
+            let original = group.entries[index].document, original.isEditable
         else {
             return nil
         }
         var session = session
 
         if let existing = group.tab(forNormalizedURL: normalizedURL), existing.id != tabID {
-            group.tabs.remove(at: index)
+            group.removeEntry(at: index)
             group.selectedTabID = existing.id
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else {
                 return nil
             }
-            session.layout = layout
+            applyDocumentLayout(layout, in: &session)
             return session
         }
 
-        var tab = group.tabs[index]
+        var tab = original
         tab.fileURL = normalizedURL
         tab.title = normalizedURL.lastPathComponent
         tab.remoteResourceIdentity = nil
@@ -537,11 +537,11 @@ struct PaneLayoutReducer: Sendable {
         // visible here rather than inferred from a guard forty lines up.
         tab.branchChangesIdentity = nil
         tab.generatedDocumentKind = nil
-        group.tabs[index] = tab
+        group.replaceEntry(at: index, with: .document(tab))
         guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else {
             return nil
         }
-        session.layout = layout
+        applyDocumentLayout(layout, in: &session)
         return session
     }
 
@@ -560,34 +560,37 @@ struct PaneLayoutReducer: Sendable {
     ) -> (session: TerminalSession, comparisonChanged: Bool)? {
         let normalizedURL = fileURL.standardizedFileURL
         guard var group = session.layout.firstDocumentGroup,
-            let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-            group.tabs[index].generatedDocumentKind == .branchChanges
+            let index = group.entries.firstIndex(where: { $0.id == tabID && $0.document != nil }),
+            let previous = group.entries[index].document, previous.generatedDocumentKind == .branchChanges
         else {
             return nil
         }
 
-        let previous = group.tabs[index]
         let comparisonChanged =
             previous.fileURL.standardizedFileURL != normalizedURL
             || previous.branchChangesIdentity != identity
 
-        group.tabs.removeAll {
-            $0.id != tabID && $0.fileURL.standardizedFileURL == normalizedURL
+        let removedSelection =
+            group.selectedTab.flatMap {
+                $0.id != tabID && $0.fileURL.standardizedFileURL == normalizedURL ? $0.id : nil
+            } != nil
+        group.entries.removeAll {
+            $0.id != tabID && $0.document?.fileURL.standardizedFileURL == normalizedURL
         }
-        guard let refreshedIndex = group.tabs.firstIndex(where: { $0.id == tabID }) else {
+        guard let refreshedIndex = group.entries.firstIndex(where: { $0.id == tabID && $0.document != nil }) else {
             return nil
         }
 
-        var refreshed = group.tabs[refreshedIndex]
+        var refreshed = previous
         refreshed.fileURL = normalizedURL
         refreshed.title = identity.documentTitle
         refreshed.remoteResourceIdentity = nil
         refreshed.agentTranscriptIdentity = nil
         refreshed.branchChangesIdentity = identity
         refreshed.generatedDocumentKind = .branchChanges
-        group.tabs[refreshedIndex] = refreshed
+        group.replaceEntry(at: refreshedIndex, with: .document(refreshed))
 
-        if group.selectedTabID.flatMap({ group.tab(id: $0) }) == nil {
+        if removedSelection {
             group.selectedTabID = tabID
         }
 
@@ -595,8 +598,16 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
         var session = session
-        session.layout = layout
+        applyDocumentLayout(layout, in: &session)
         return (session, comparisonChanged)
+    }
+
+    private static func applyDocumentLayout(_ layout: TerminalPaneLayout, in session: inout TerminalSession) {
+        session.layout = layout
+        if !layout.visiblePaneIDs.contains(session.activePaneID) {
+            session.activePaneID = layout.firstPaneID
+            syncSessionChromeToActivePane(&session)
+        }
     }
 
     static func setActivePane(
@@ -610,6 +621,7 @@ struct PaneLayoutReducer: Sendable {
         }
 
         var session = session
+        session.layout = session.layout.selectingTerminalTab(id: paneID)
         session.activePaneID = paneID
         syncSessionChromeToActivePane(&session)
         return session
@@ -620,7 +632,7 @@ struct PaneLayoutReducer: Sendable {
         in session: TerminalSession
     ) -> TerminalSession? {
         var session = session
-        let paneIDs = session.layout.paneIDs
+        let paneIDs = session.layout.visiblePaneIDs
         guard !paneIDs.isEmpty else {
             return nil
         }
@@ -647,7 +659,7 @@ struct PaneLayoutReducer: Sendable {
         at index: Int,
         in session: TerminalSession
     ) -> TerminalSession? {
-        let paneIDs = session.layout.paneIDs
+        let paneIDs = session.layout.visiblePaneIDs
         guard index >= 1, index <= paneIDs.count else {
             return nil
         }
@@ -710,28 +722,20 @@ struct PaneLayoutReducer: Sendable {
         automaticallySize: Bool = true
     ) -> (result: PaneCloseResult, session: TerminalSession?)? {
         var session = session
-        let paneIDs = session.layout.paneIDs
-        guard let closedPaneIndex = paneIDs.firstIndex(of: paneID) else {
-            return nil
-        }
-
-        guard paneIDs.count > 1 else {
-            return (.session(session.id, paneIDs: paneIDs), nil)
-        }
-
+        guard session.layout.contains(paneID: paneID) else { return nil }
         guard let layout = session.layout.removingPane(id: paneID) else {
-            return nil
+            return (.session(session.id, paneIDs: session.layout.paneIDs), nil)
         }
 
-        let remainingPaneIDs = paneIDs.filter { $0 != paneID }
         let activeReplacementID: TerminalPane.ID
-        if remainingPaneIDs.contains(session.activePaneID) {
+        if session.activePaneID != paneID {
             activeReplacementID = session.activePaneID
+        } else if session.layout.splitTreePaneIDs == [paneID] {
+            activeReplacementID = layout.firstPaneID
         } else {
-            activeReplacementID =
-                remainingPaneIDs[
-                    min(closedPaneIndex, remainingPaneIDs.count - 1)
-                ]
+            let previousIndex = session.layout.visiblePaneIDs.firstIndex(of: paneID) ?? 0
+            let visibleIDs = layout.visiblePaneIDs
+            activeReplacementID = visibleIDs[min(previousIndex, visibleIDs.count - 1)]
         }
 
         session.layout = automaticallySize ? layout.resizingAfterPaneCountChange(from: session.layout) : layout
@@ -746,9 +750,9 @@ struct PaneLayoutReducer: Sendable {
         id paneID: TerminalPane.ID,
         from session: TerminalSession
     ) -> (source: TerminalSession, moved: TerminalSession)? {
-        guard let pane = session.layout.pane(id: paneID),
+        guard let pane = session.layout.splitTreePane(id: paneID),
             pane.executionPlan == .local,
-            session.layout.hasMultiplePanes,
+            session.layout.paneCount > 1,
             let origin = session.layout.moveOrigin(of: paneID),
             let close = closePane(id: paneID, in: session, automaticallySize: false),
             case .pane = close.result,
@@ -826,8 +830,8 @@ struct PaneLayoutReducer: Sendable {
         toWorkspaceEdge edge: PaneMoveEdge,
         in session: TerminalSession
     ) -> TerminalSession? {
-        guard let pane = session.layout.pane(id: paneID),
-            session.layout.hasMultiplePanes,
+        guard let pane = session.layout.splitTreePane(id: paneID),
+            session.layout.splitTreePaneIDs.count > 1,
             let remainder = session.layout.removingPane(id: paneID)
         else {
             return nil
@@ -849,9 +853,9 @@ struct PaneLayoutReducer: Sendable {
         in session: TerminalSession
     ) -> TerminalSession? {
         guard paneID != targetID,
-            let pane = session.layout.pane(id: paneID),
-            session.layout.pane(id: targetID) != nil,
-            session.layout.hasMultiplePanes,
+            let pane = session.layout.splitTreePane(id: paneID),
+            session.layout.splitTreePane(id: targetID) != nil,
+            session.layout.splitTreePaneIDs.count > 1,
             let remainder = session.layout.removingPane(id: paneID),
             let nextLayout = remainder.splittingPane(id: targetID, adding: pane, on: edge),
             !nextLayout.isStructurallyEquivalent(to: session.layout)
@@ -945,7 +949,7 @@ struct PaneLayoutReducer: Sendable {
                 group.tabs.contains { $0.associatedTerminalPaneID == activePane.id }
                 || group.browserSourcePaneID == activePane.id
             if needsRewrite {
-                group.tabs = group.tabs.map { tab in
+                group.mapDocuments { tab in
                     var tab = tab
                     if tab.associatedTerminalPaneID == activePane.id {
                         tab.associatedTerminalPaneID = recycledPane.id

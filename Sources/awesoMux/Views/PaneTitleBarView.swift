@@ -186,7 +186,7 @@ struct PaneTitleBarView: View {
                     // A retained action must not close the workspace after a sibling disappears.
                     guard let current = sessionStore.session(id: session.id),
                         current.layout.hasMultiplePanes,
-                        current.layout.contains(paneID: pane.id)
+                        current.layout.visiblePaneIDs.contains(pane.id)
                     else { return }
                     // Pair the store close with surface disposal — otherwise the
                     // native libghostty surface + its agent event-file watcher +

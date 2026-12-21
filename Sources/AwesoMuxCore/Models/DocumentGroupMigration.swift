@@ -48,7 +48,7 @@ public enum DocumentGroupMigration {
 
     /// Folds corrupt layouts with multiple groups without inferring legacy
     /// terminal associations. The first group keeps its position and later
-    /// tabs append in tree order.
+    /// tabs append in tree order. The primary selection is preserved.
     public static func foldingDocumentGroups(
         in layout: TerminalPaneLayout
     ) -> TerminalPaneLayout {
@@ -58,13 +58,13 @@ public enum DocumentGroupMigration {
             return layout
         }
 
-        let mergedTabs = groups.flatMap(\.tabs)
+        let mergedTabs = groups.flatMap(\.entries)
         let merged: DocumentGroup
         if let firstTab = mergedTabs.first {
             merged = DocumentGroup(
                 id: primary.id,
-                tabs: mergedTabs,
-                selectedTabID: firstTab.id
+                entries: mergedTabs,
+                selectedTabID: primary.selectedTabID ?? firstTab.id
             )
         } else {
             merged = primary
@@ -136,7 +136,7 @@ public enum DocumentGroupMigration {
         with terminalID: TerminalPane.ID?
     ) -> DocumentGroup {
         var group = group
-        group.tabs = group.tabs.map { tab in
+        group.mapDocuments { tab in
             var tab = tab
             if tab.associatedTerminalPaneID == nil {
                 tab.associatedTerminalPaneID = terminalID

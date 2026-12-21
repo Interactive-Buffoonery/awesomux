@@ -261,7 +261,9 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             <= SessionRestoreReducer.maxRestoredLayoutDepth else {
             return nil
         }
-        guard let persistentLayout = entry.layout.removingBrowserOnlyGroups() else {
+        guard let persistentLayout = entry.layout.removingBrowserOnlyGroups(),
+            persistentLayout.firstPane != nil
+        else {
             return nil
         }
 
@@ -295,6 +297,10 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                     seenTerminalSessionIDs.insert($0.terminalSessionID)
                     seenPaneIDs.insert($0.id)
                 }
+                if let group = session.layout.firstDocumentGroup {
+                    seenPaneIDs.insert(group.id)
+                    seenPaneIDs.formUnion(group.entries.map(\.id))
+                }
             }
         }
         let paneIDCounts = SessionRestoreReducer.terminalPaneIDCounts(in: persistentLayout)
@@ -312,7 +318,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         )
         let paneIDRemap = SessionRestoreReducer.unambiguousPaneIDRemap(
             from: persistentLayout,
-            to: normalizedLayout,
+            to: reidentifiedLayout,
             originalIDCounts: paneIDCounts
         )
         let restoredLayout = SessionRestoreReducer.remappingDocumentTabAssociations(
@@ -426,7 +432,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         if session.unreadNotificationCount > 0 {
             return true
         }
-        if session.layout.hasMultiplePanes {
+        if session.layout.paneCount > 1 {
             return true
         }
         if session.layout.firstDocumentGroup != nil {
@@ -464,79 +470,10 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
     ) -> TerminalPaneLayout {
         switch layout {
         case .pane(let pane):
-            // Keep the pane's own id so its agent runtime event file (keyed on
-            // pane.id) reattaches; remint only if it collides with a live pane.
-            let newID: TerminalPane.ID
-            let preservedPaneID: Bool
-            if seenPaneIDs.insert(pane.id).inserted {
-                newID = pane.id
-                preservedPaneID = true
-            } else {
-                var fresh = UUID()
-                while !seenPaneIDs.insert(fresh).inserted { fresh = UUID() }
-                newID = fresh
-                preservedPaneID = false
-            }
-            let sanitisedTitle = SessionStoreText.restoredTitle(
-                pane.title,
-                fallbackForAgent: pane.agentKind,
-                index: indexHint
-            )
-            // Keep this pane's daemon identity so reopen reattaches to the
-            // still-running daemon. Daemon identity is COUPLED to the
-            // pane id: the daemon's inner agent is bound to the ORIGINAL pane.id
-            // (its baked-in AWESOMUX_PANE_ID / event file), so it can only be
-            // reattached if we kept that pane.id. If the pane.id had to be
-            // reassigned — or the daemon id itself collides with a live pane —
-            // reattaching would route the agent's events to whichever pane owns
-            // the old id, so start a fresh daemon instead and drop the metadata
-            // (mirrors SessionRestoreReducer's independent dedup, with the extra
-            // pane-id coupling the agent event plane requires).
-            let terminalSessionID: TerminalSessionID
-            let terminalBackendMetadata: TerminalBackendMetadata
-            let preservedDaemonIdentity: Bool
-            let daemonIDWasSeen =
-                !seenTerminalSessionIDs.insert(pane.terminalSessionID).inserted
-            // Closing remote-owned panes always kills their disposable SSH carrier.
-            if preservedPaneID, !daemonIDWasSeen, pane.executionPlan.remoteOwnedExecution == nil {
-                terminalSessionID = pane.terminalSessionID
-                terminalBackendMetadata = pane.terminalBackendMetadata
-                preservedDaemonIdentity = true
-            } else {
-                terminalSessionID = SessionRestoreReducer.generateUniqueTerminalSessionID(
-                    avoiding: &seenTerminalSessionIDs
-                )
-                terminalBackendMetadata = .empty
-                preservedDaemonIdentity = false
-            }
-            // Keep each split's agent kind and identifying color. As on launch,
-            // unpin synthetic fallback titles so live updates can replace them.
-            // Only the original daemon can still have a waiting agent. New
-            // daemons start idle, and attention and unread counts never carry over.
-            return .pane(TerminalPane(
-                id: newID,
-                terminalSessionID: terminalSessionID,
-                terminalBackendMetadata: terminalBackendMetadata,
-                title: sanitisedTitle,
-                isTitleUserEdited: pane.isTitleUserEdited
-                    && !SessionStoreText.titleSanitizesToFallback(pane.title),
-                workingDirectory: pane.workingDirectory,
-                color: pane.color,
-                agentKind: pane.agentKind,
-                    // Provenance survives reopen only when this pane can
-                    // reattach to the SAME agent process (kept daemon identity).
-                    // A reassigned id starts a fresh daemon whose events belong to
-                    // an unproven session, so its kind stays reclaimable.
-                    agentKindIsRuntimeEstablished:
-                        preservedDaemonIdentity
-                        && pane.agentKindIsRuntimeEstablished,
-                agentExecutionState: preservedDaemonIdentity
-                        ? SessionRestoreReducer.restoredAgentExecutionState(
-                            pane.agentExecutionState)
-                        : .idle,
-                    executionPlan: pane.hasExplicitExecutionPlan
-                        ? pane.executionPlan
-                        : legacyExecutionPlan
+            return .pane(
+                reidentifiedPane(
+                    pane, indexHint: indexHint, legacyExecutionPlan: legacyExecutionPlan,
+                    seenTerminalSessionIDs: &seenTerminalSessionIDs, seenPaneIDs: &seenPaneIDs
             ))
         case .split(let split):
             let first = reidentifiedLayout(
@@ -563,27 +500,110 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                     preservesFraction: split.preservesFraction
                 ))
         case .documentGroup(let group):
-            // Remint the group's and every tab's own ID so a reopened workspace
-            // doesn't alias the original. Tab IDs are NOT TerminalPane.IDs, so
-            // they stay outside seenPaneIDs (no daemon/agent
-            // identity). Each tab's terminal association still carries the OLD
-            // pane id here — the caller remaps it after the whole walk, because
-            // an association may point at a pane later in tree order than this group.
-            var remintedTabs: [DocumentPane] = []
-            var selectedTabID: DocumentPane.ID?
-            for tab in group.tabs {
-                let reminted = tab.reminted()
-                if group.selectedTabID == tab.id {
-                    selectedTabID = reminted.id
+            var groupID = UUID()
+            while !seenPaneIDs.insert(groupID).inserted { groupID = UUID() }
+            let selectedIndex = group.entries.firstIndex(where: { $0.id == group.selectedTabID }) ?? 0
+            let entries = group.entries.map { entry -> PaneTab in
+                switch entry {
+                case let .document(document):
+                    var reminted = document.reminted()
+                    while !seenPaneIDs.insert(reminted.id).inserted { reminted = document.reminted() }
+                    return .document(reminted)
+                case let .terminal(pane):
+                    return .terminal(
+                        reidentifiedPane(
+                            pane, indexHint: indexHint, legacyExecutionPlan: legacyExecutionPlan,
+                            seenTerminalSessionIDs: &seenTerminalSessionIDs, seenPaneIDs: &seenPaneIDs
+                        ))
                 }
-                remintedTabs.append(reminted)
             }
             return .documentGroup(DocumentGroup(
-                id: UUID(),
-                tabs: remintedTabs,
-                selectedTabID: selectedTabID ?? remintedTabs[0].id
+                    id: groupID, entries: entries, selectedTabID: entries[selectedIndex].id
             ))
         }
+    }
+
+    private static func reidentifiedPane(
+        _ pane: TerminalPane,
+        indexHint: Int,
+        legacyExecutionPlan: PaneExecutionPlan,
+        seenTerminalSessionIDs: inout Set<TerminalSessionID>,
+        seenPaneIDs: inout Set<TerminalPane.ID>
+    ) -> TerminalPane {
+        // Keep the pane's own id so its agent runtime event file (keyed on
+        // pane.id) reattaches; remint only if it collides with a live pane.
+        let newID: TerminalPane.ID
+        let preservedPaneID: Bool
+        if seenPaneIDs.insert(pane.id).inserted {
+            newID = pane.id
+            preservedPaneID = true
+        } else {
+            var fresh = UUID()
+            while !seenPaneIDs.insert(fresh).inserted { fresh = UUID() }
+            newID = fresh
+            preservedPaneID = false
+        }
+        let sanitisedTitle = SessionStoreText.restoredTitle(
+            pane.title,
+            fallbackForAgent: pane.agentKind,
+            index: indexHint
+        )
+        // Keep this pane's daemon identity so reopen reattaches to the
+        // still-running daemon. Daemon identity is COUPLED to the
+        // pane id: the daemon's inner agent is bound to the ORIGINAL pane.id
+        // (its baked-in AWESOMUX_PANE_ID / event file), so it can only be
+        // reattached if we kept that pane.id. If the pane.id had to be
+        // reassigned — or the daemon id itself collides with a live pane —
+        // reattaching would route the agent's events to whichever pane owns
+        // the old id, so start a fresh daemon instead and drop the metadata
+        // (mirrors SessionRestoreReducer's independent dedup, with the extra
+        // pane-id coupling the agent event plane requires).
+        let terminalSessionID: TerminalSessionID
+        let terminalBackendMetadata: TerminalBackendMetadata
+        let preservedDaemonIdentity: Bool
+        let daemonIDWasSeen =
+            !seenTerminalSessionIDs.insert(pane.terminalSessionID).inserted
+        // Closing remote-owned panes always kills their disposable SSH carrier.
+        if preservedPaneID, !daemonIDWasSeen, pane.executionPlan.remoteOwnedExecution == nil {
+            terminalSessionID = pane.terminalSessionID
+            terminalBackendMetadata = pane.terminalBackendMetadata
+            preservedDaemonIdentity = true
+        } else {
+            terminalSessionID = SessionRestoreReducer.generateUniqueTerminalSessionID(
+                avoiding: &seenTerminalSessionIDs
+            )
+            terminalBackendMetadata = .empty
+            preservedDaemonIdentity = false
+        }
+        // Keep each split's agent kind and identifying color. As on launch,
+        // unpin synthetic fallback titles so live updates can replace them.
+        // Only the original daemon can still have a waiting agent. New
+        // daemons start idle, and attention and unread counts never carry over.
+        return TerminalPane(
+            id: newID,
+            terminalSessionID: terminalSessionID,
+            terminalBackendMetadata: terminalBackendMetadata,
+            title: sanitisedTitle,
+            isTitleUserEdited: pane.isTitleUserEdited
+                && !SessionStoreText.titleSanitizesToFallback(pane.title),
+            workingDirectory: pane.workingDirectory,
+            color: pane.color,
+            agentKind: pane.agentKind,
+            // Provenance survives reopen only when this pane can
+            // reattach to the SAME agent process (kept daemon identity).
+            // A reassigned id starts a fresh daemon whose events belong to
+            // an unproven session, so its kind stays reclaimable.
+            agentKindIsRuntimeEstablished:
+                preservedDaemonIdentity
+                && pane.agentKindIsRuntimeEstablished,
+            agentExecutionState: preservedDaemonIdentity
+                ? SessionRestoreReducer.restoredAgentExecutionState(
+                    pane.agentExecutionState)
+                : .idle,
+            executionPlan: pane.hasExplicitExecutionPlan
+                ? pane.executionPlan
+                : legacyExecutionPlan
+        )
     }
 
 }

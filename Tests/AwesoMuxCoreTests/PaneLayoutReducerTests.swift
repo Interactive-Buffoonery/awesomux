@@ -6,8 +6,43 @@ import Testing
 @Suite("PaneLayoutReducer")
 struct PaneLayoutReducerTests {
 
-    @Test("splitting a done pane resets it so the rollup follows the fresh shell")
-    func splitResetsStaleDonePane() throws {
+    enum StructuralEdit: CaseIterable {
+        case splitDonePane
+        case closeLastSplitPane
+        case moveLastSplitPaneWithinWorkspace
+    }
+
+    @Test(arguments: StructuralEdit.allCases)
+    @MainActor
+    func structuralEdit(_ edit: StructuralEdit) throws {
+        switch edit {
+        case .splitDonePane:
+            try splitResetsStaleDonePane()
+        case .closeLastSplitPane, .moveLastSplitPaneWithinWorkspace:
+            let shell = TerminalPane(title: "agent", workingDirectory: "~", executionPlan: .local)
+            let hidden = TerminalPane(title: "tab", workingDirectory: "~", executionPlan: .local)
+            let document = DocumentPane(fileURL: URL(fileURLWithPath: "/tmp/notes.md"), title: "notes")
+            let group = DocumentGroup(entries: [.document(document), .terminal(hidden)], selectedTabID: document.id)
+            let layout = TerminalPaneLayout.split(
+                TerminalSplit(orientation: .vertical, first: .pane(shell), second: .documentGroup(group))
+            )
+            let session = TerminalSession(title: "workspace", workingDirectory: "~", layout: layout)
+            if case .closeLastSplitPane = edit {
+                let close = try #require(PaneLayoutReducer.closePane(id: shell.id, in: session))
+                let survivor = try #require(close.session)
+                #expect(survivor.layout.firstPane == hidden)
+                #expect(survivor.activePaneID == hidden.id)
+                #expect(survivor.layout.firstDocumentGroup?.entries == [.document(document)])
+                #expect(survivor.layout.firstDocumentGroup?.selectedTabID == document.id)
+            } else {
+                let store = SessionStore(groups: [SessionGroup(name: "work", sessions: [session])])
+                #expect(!store.movePane(id: shell.id, toWorkspaceEdge: .right, in: session.id))
+                #expect(store.session(id: session.id)?.layout == layout)
+            }
+        }
+    }
+
+    private func splitResetsStaleDonePane() throws {
         let now = Date(timeIntervalSince1970: 100)
         let active = TerminalPane(
             title: "agent",

@@ -25,18 +25,32 @@ import Testing
 
 @Suite struct DocumentGroupDecodingTests {
 
-    @Test func dropsOnlyMalformedTabsAndClampsSelection() throws {
+    @Test(arguments: [6, 8])
+    func dropsOnlyMalformedTabsAndClampsSelection(version: Int) throws {
+        let validDocument = #"{"id":"33333333-3333-3333-3333-333333333333","fileURL":"file:///tmp/good.md","title":"good.md"}"#
+        let badDocument =
+            #"{"id":"11111111-1111-1111-1111-111111111111","fileURL":"file:///tmp/bad.md","title":"bad.md","remoteSnapshotOrigin":"bad"}"#
+        let terminal = TerminalPane(title: "hidden", workingDirectory: "~", executionPlan: .local)
+        let terminalJSON = String(decoding: try JSONEncoder().encode(terminal), as: UTF8.self)
+        let tabs =
+            version == 8
+            ? [#"{"terminal":false}"#, validDocument, #"{"terminal":\#(terminalJSON)}"#]
+            : [badDocument, validDocument]
         let data = Data(
-            #"{"id":"22222222-2222-2222-2222-222222222222","tabs":[{"id":"11111111-1111-1111-1111-111111111111","fileURL":"file:///tmp/bad.md","title":"bad.md","remoteSnapshotOrigin":"bad"},{"id":"33333333-3333-3333-3333-333333333333","fileURL":"file:///tmp/good.md","title":"good.md"}],"selectedTabID":"11111111-1111-1111-1111-111111111111"}"#
-                .utf8
+            #"{"tabs":[\#(tabs.joined(separator: ","))],"selectedTabID":"11111111-1111-1111-1111-111111111111"}"#.utf8
         )
+        let recorder = SessionSnapshotDecodeRecoveryRecorder()
         let decoder = JSONDecoder()
-        decoder.userInfo[.snapshotSchemaVersion] = 6
+        decoder.userInfo[.snapshotSchemaVersion] = version
+        decoder.userInfo[.snapshotDecodeRecoveryRecorder] = recorder
 
         let group = try decoder.decode(DocumentGroup.self, from: data)
 
-        #expect(group.tabs.map(\.title) == ["good.md"])
-        #expect(group.selectedTabID == group.tabs[0].id)
+        let document = try #require(group.tabs.first)
+        #expect(group.entries.map(\.id) == (version == 8 ? [document.id, terminal.id] : [document.id]))
+        #expect(document.title == "good.md")
+        #expect(group.selectedTabID == document.id)
+        #expect(recorder.droppedDocumentTabs == 1)
     }
 
     @Test func emptyRecoveredDocumentLeafCollapsesToTerminalSibling() throws {

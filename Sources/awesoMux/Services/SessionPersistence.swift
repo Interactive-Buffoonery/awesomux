@@ -1188,6 +1188,9 @@ enum SessionPersistence {
                 return .success(())
             }
 
+            if snapshot.schemaVersion >= 8 {
+                try backUpLegacySnapshotBeforeUpgrade()
+            }
             try FileManager.default.writeOwnerOnlyFile(
                 at: snapshotURL,
                 contents: data
@@ -1198,6 +1201,34 @@ enum SessionPersistence {
             logger.error("failed to save session snapshot: \(error.localizedDescription, privacy: .public)")
             return .failure(.writeFailed)
         }
+    }
+
+    nonisolated private static func backUpLegacySnapshotBeforeUpgrade() throws {
+        var status = stat()
+        if lstat(snapshotURL.path, &status) != 0 {
+            let error = POSIXErrorCode(rawValue: errno) ?? .EIO
+            if error == .ENOENT { return }
+            throw POSIXError(error)
+        }
+
+        let handle = try SecureFileReader.open(at: snapshotURL, symlinkPolicy: .rejectFinalComponent)
+        let original = try handle.read(maximumBytes: maxSnapshotBytes)
+        guard maxJSONNestingDepth(in: original) <= maxSnapshotNestingDepth else {
+            throw SecureFileReadError.unreadable
+        }
+        guard let version = try? SessionSnapshot.decodingSchemaVersion(from: original),
+            version < 8, (try? SessionSnapshot.decode(from: original)) != nil
+        else { return }
+
+        let archiveURL = supportDirectoryURL.appending(
+            path: "session-state.pre-v8-\(archiveTimestamp())-\(UUID().uuidString.prefix(8)).json"
+        )
+        guard !FileManager.default.fileExists(atPath: archiveURL.path),
+            snapshotPathMatches(handle.identity)
+        else { throw POSIXError(.EEXIST) }
+        try FileManager.default.writeOwnerOnlyFile(at: archiveURL, contents: original)
+        guard snapshotPathMatches(handle.identity) else { throw POSIXError(.EBUSY) }
+        pruneQuarantineArchives(prefix: "session-state.pre-v8-", preservingFileName: archiveURL.lastPathComponent)
     }
 
     private static func failedLoad(

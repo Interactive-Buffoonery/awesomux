@@ -39,7 +39,7 @@ struct PaneFocusCommandHandler {
 
     func focusPane(_ direction: PaneFocusDirection) {
         guard let session = sessionStore.selectedSession,
-            session.layout.paneIDs.count > 1
+            session.layout.visiblePaneIDs.count > 1
         else {
             return
         }
@@ -49,7 +49,7 @@ struct PaneFocusCommandHandler {
         guard sessionStore.selectedSessionID == session.id,
             let updated = sessionStore.session(id: session.id),
             let pane = updated.activePane,
-            let index = updated.layout.paneIDs.firstIndex(of: updated.activePaneID)
+            let index = updated.layout.visiblePaneIDs.firstIndex(of: updated.activePaneID)
         else {
             return
         }
@@ -60,11 +60,11 @@ struct PaneFocusCommandHandler {
     func focusPane(at index: Int) {
         guard index >= 1,
             let session = sessionStore.selectedSession,
-            session.layout.paneIDs.indices.contains(index - 1)
+            session.layout.visiblePaneIDs.indices.contains(index - 1)
         else {
             return
         }
-        let paneID = session.layout.paneIDs[index - 1]
+        let paneID = session.layout.visiblePaneIDs[index - 1]
         let didChange = sessionStore.focusPane(at: index, in: session.id)
 
         guard sessionStore.selectedSessionID == session.id,

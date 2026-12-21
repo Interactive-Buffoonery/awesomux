@@ -92,7 +92,7 @@ public extension TerminalPaneLayout {
     }
 
     private var onlyTerminalPaneID: TerminalPane.ID? {
-        let ids = paneIDs
+        let ids = splitTreePaneIDs
         return ids.count == 1 ? ids[0] : nil
     }
 }

@@ -252,7 +252,7 @@ enum PaletteCommandRegistry {
             if case .disconnected = selected?.activePane?.remoteReconnect { return true }
             return false
         }()
-        let selectedPaneCount = selected?.layout.paneIDs.count ?? 0
+        let selectedPaneCount = selected?.layout.visiblePaneCount ?? 0
         let workspaceCount = sessionStore.groups.reduce(0) { count, group in
             count + group.sessions.count
         }
@@ -450,7 +450,7 @@ enum PaletteCommandRegistry {
                 // stale it until the next summon. Live retitling needs
                 // render-time recompute in PalettePresenter — do that if the
                 // window bites for real.
-                title: (selected?.layout.isSinglePane ?? false) ? "Close Workspace" : "Close Pane",
+                title: (selected.map { $0.layout.paneCount == 1 } ?? false) ? "Close Workspace" : "Close Pane",
                 subtitle: nil,
                 keywords: ["remove", "terminal"],
                 shortcut: KeyboardShortcutCatalog.closePane,
@@ -1286,7 +1286,7 @@ enum PaletteCommandRegistry {
     }
 
     private static func nextPaneIDForSwap(in session: TerminalSession) -> TerminalPane.ID? {
-        let paneIDs = session.layout.paneIDs
+        let paneIDs = session.layout.splitTreePaneIDs
         guard paneIDs.count > 1,
             let activeIndex = paneIDs.firstIndex(of: session.activePaneID)
         else {

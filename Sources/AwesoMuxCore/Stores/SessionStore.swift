@@ -2047,7 +2047,7 @@ public final class SessionStore {
     public func closeActivePane(in sessionID: TerminalSession.ID? = nil) -> TerminalPane.ID? {
         guard let sessionID = sessionID ?? selectedSessionID,
             let position = position(for: sessionID),
-            _groups[position.groupIndex].sessions[position.sessionIndex].layout.hasMultiplePanes,
+            _groups[position.groupIndex].sessions[position.sessionIndex].layout.paneCount > 1,
             case let .pane(closedPaneID) = closePane(
                 id: _groups[position.groupIndex].sessions[position.sessionIndex].activePaneID,
                 in: sessionID

@@ -22,7 +22,7 @@ struct SidebarSessionPeekCard: View {
     /// only on the multi-pane path.
     let onHoverChanged: (Bool) -> Void
 
-    private var isMultiPane: Bool { session.layout.paneCount > 1 }
+    private var isMultiPane: Bool { session.layout.visiblePaneCount > 1 }
 
     var body: some View {
         // One rollup walk for the whole card — `chromeAwState` and the unread
@@ -39,7 +39,7 @@ struct SidebarSessionPeekCard: View {
                     .allowsHitTesting(false)
                 paneList
             } else {
-                summaryPills(paneCount: session.layout.paneCount, unread: rollup.unreadTotal)
+                summaryPills(paneCount: session.layout.visiblePaneCount, unread: rollup.unreadTotal)
             }
         }
         .padding(12)

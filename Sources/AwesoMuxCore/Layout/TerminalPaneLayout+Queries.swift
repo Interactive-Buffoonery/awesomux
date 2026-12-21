@@ -26,35 +26,61 @@ public extension TerminalPaneLayout {
         return ids
     }
 
+    var visiblePaneIDs: [TerminalPane.ID] {
+        var ids: [TerminalPane.ID] = []
+        forEachVisiblePane { ids.append($0.id) }
+        return ids
+    }
+
+    var visiblePanes: [TerminalPane] {
+        var panes: [TerminalPane] = []
+        forEachVisiblePane { panes.append($0) }
+        return panes
+    }
+
+    var visiblePaneCount: Int {
+        var count = 0
+        forEachVisiblePane { _ in count += 1 }
+        return count
+    }
+
+    private func forEachVisiblePane(_ body: (TerminalPane) -> Void) {
+        switch self {
+        case let .pane(pane):
+            body(pane)
+        case let .split(split):
+            split.first.forEachVisiblePane(body)
+            split.second.forEachVisiblePane(body)
+        case let .documentGroup(group):
+            if let pane = group.selectedTerminal { body(pane) }
+        }
+    }
+
+    var splitTreePaneIDs: [TerminalPane.ID] {
+        switch self {
+        case let .pane(pane): [pane.id]
+        case let .split(split): split.first.splitTreePaneIDs + split.second.splitTreePaneIDs
+        case .documentGroup: []
+        }
+    }
+
+    func splitTreePane(id: TerminalPane.ID) -> TerminalPane? {
+        switch self {
+        case let .pane(pane): pane.id == id ? pane : nil
+        case let .split(split): split.first.splitTreePane(id: id) ?? split.second.splitTreePane(id: id)
+        case .documentGroup: nil
+        }
+    }
+
     func appendPaneIDs(into ids: inout [TerminalPane.ID]) {
-        switch self {
-        case let .pane(pane):
-            ids.append(pane.id)
-        case let .split(split):
-            split.first.appendPaneIDs(into: &ids)
-            split.second.appendPaneIDs(into: &ids)
-        case .documentGroup:
-            break  // invisible to terminal enumeration
-        }
+        forEachPane { ids.append($0.id) }
     }
 
-    /// Collects panes in one tree walk. `TerminalSession.panes` uses this so the
-    /// rollup funnel is O(panes), not O(panes²) (collect-ids-then-re-find-each).
     func appendPanes(into panes: inout [TerminalPane]) {
-        switch self {
-        case let .pane(pane):
-            panes.append(pane)
-        case let .split(split):
-            split.first.appendPanes(into: &panes)
-            split.second.appendPanes(into: &panes)
-        case .documentGroup:
-            break  // invisible to terminal enumeration
-        }
+        forEachPane { panes.append($0) }
     }
 
-    /// Visits each pane in tree order WITHOUT materializing an intermediate
-    /// array — for hot loops that only read panes (no need for the `[TerminalPane]`
-    /// allocation `panes`/`appendPanes(into:)` make per call).
+    /// Visits every terminal, including hidden tabs, in storage order.
     func forEachPane(_ body: (TerminalPane) -> Void) {
         switch self {
         case let .pane(pane):
@@ -62,29 +88,19 @@ public extension TerminalPaneLayout {
         case let .split(split):
             split.first.forEachPane(body)
             split.second.forEachPane(body)
-        case .documentGroup:
-            break  // invisible to terminal enumeration
+        case let .documentGroup(group):
+            for entry in group.entries {
+                if let pane = entry.terminal { body(pane) }
+            }
         }
     }
 
     internal func appendRemotePaneIDs(into ids: inout Set<TerminalPane.ID>) {
-        switch self {
-        case let .pane(pane):
-            if pane.remotePresentationHost != nil {
-                ids.insert(pane.id)
-            }
-        case let .split(split):
-            split.first.appendRemotePaneIDs(into: &ids)
-            split.second.appendRemotePaneIDs(into: &ids)
-        case .documentGroup:
-            break  // no remote state on a document leaf
+        forEachPane { pane in
+            if pane.remotePresentationHost != nil { ids.insert(pane.id) }
         }
     }
 
-    /// Short-circuiting existential over panes in tree order, without the
-    /// `[TerminalPane]` allocation `panes.contains(where:)` pays per call — same
-    /// reason `forEachPane(_:)` exists, plus a genuine early exit a materialized
-    /// array can't give you.
     func contains(where predicate: (TerminalPane) -> Bool) -> Bool {
         switch self {
         case let .pane(pane):
@@ -92,47 +108,24 @@ public extension TerminalPaneLayout {
         case let .split(split):
             split.first.contains(where: predicate)
                 || split.second.contains(where: predicate)
-        case .documentGroup:
-            false  // invisible to terminal enumeration
+        case let .documentGroup(group):
+            group.entries.contains { $0.terminal.map(predicate) == true }
         }
     }
 
     func contains(paneID: TerminalPane.ID) -> Bool {
-        switch self {
-        case let .pane(pane):
-            pane.id == paneID
-        case let .split(split):
-            split.first.contains(paneID: paneID)
-                || split.second.contains(paneID: paneID)
-        case .documentGroup:
-            false  // document tab IDs are not terminal pane IDs
-        }
+        pane(id: paneID) != nil
     }
 
-    /// Number of TERMINAL panes in this layout. `.documentGroup` leaves contribute 0.
-    /// Use this to drive multi-pane UI chrome (pills, palette commands, a11y jump
-    /// actions) — a terminal+doc session reads as 1 terminal, not 2.
     var paneCount: Int {
-        switch self {
-        case .pane:
-            1
-        case let .split(split):
-            split.first.paneCount + split.second.paneCount
-        case .documentGroup:
-            0  // document leaves are invisible to terminal enumeration
-        }
+        var count = 0
+        forEachPane { _ in count += 1 }
+        return count
     }
 
-    /// True when the layout contains exactly one terminal pane.
-    /// A document-only layout (currently unreachable: `removingPane` enforces
-    /// ≥1 terminal) returns false.
-    var isSinglePane: Bool {
-        paneCount == 1
-    }
+    var isSinglePane: Bool { visiblePaneCount == 1 }
 
-    var hasMultiplePanes: Bool {
-        paneCount > 1
-    }
+    var hasMultiplePanes: Bool { visiblePaneCount > 1 }
 
     func split(id: TerminalSplit.ID) -> TerminalSplit? {
         switch self {
@@ -155,8 +148,8 @@ public extension TerminalPaneLayout {
             pane.id == id ? pane : nil
         case let .split(split):
             split.first.pane(id: id) ?? split.second.pane(id: id)
-        case .documentGroup:
-            nil
+        case let .documentGroup(group):
+            group.entries.lazy.compactMap(\.terminal).first { $0.id == id }
         }
     }
 
@@ -228,7 +221,9 @@ public extension TerminalPaneLayout {
                 && lhs.second.isStructurallyEquivalent(to: rhs.second)
         case let (.documentGroup(lhs), .documentGroup(rhs)):
             return lhs.id == rhs.id
-        default:
+        case (.pane, .split), (.pane, .documentGroup),
+            (.split, .pane), (.split, .documentGroup),
+            (.documentGroup, .pane), (.documentGroup, .split):
             return false
         }
     }

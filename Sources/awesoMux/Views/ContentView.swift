@@ -539,7 +539,7 @@ struct ContentView: View {
     private func wirePeekSelection() {
         peekModel.onSelectPane = { [weak peekModel] sessionID, paneID in
             guard let live = sessionStore.session(id: sessionID),
-                let paneIndex = live.layout.paneIDs.firstIndex(of: paneID)
+                let paneIndex = live.layout.visiblePaneIDs.firstIndex(of: paneID)
             else {
                 peekModel?.hide(for: sessionID)
                 return
@@ -1072,7 +1072,7 @@ private struct SidebarPeekCardOverlay: View {
                 // Only the multi-pane card is interactive — its rows jump. The
                 // single-pane summary has no actionable content, so it stays
                 // non-hittable and never steals a terminal click.
-                let interactive = session.layout.paneCount > 1
+                let interactive = session.layout.visiblePaneCount > 1
                 SidebarSessionPeekCard(
                     session: session,
                     title: model.workspaceTitle,

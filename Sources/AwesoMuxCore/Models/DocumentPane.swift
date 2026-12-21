@@ -403,42 +403,128 @@ public enum DocumentPaneAssociationPolicy: Sendable, Equatable {
     case preserveNil
 }
 
-/// The tabbed document viewer in a session layout.
+/// An entry in the workspace tab group.
+public enum PaneTab: Identifiable, Hashable, Sendable {
+    case document(DocumentPane)
+    case terminal(TerminalPane)
+
+    public var id: UUID {
+        switch self {
+        case let .document(document): document.id
+        case let .terminal(pane): pane.id
+        }
+    }
+
+    public var document: DocumentPane? {
+        if case let .document(document) = self { return document }
+        return nil
+    }
+
+    public var terminal: TerminalPane? {
+        if case let .terminal(pane) = self { return pane }
+        return nil
+    }
+}
+
+extension PaneTab: Codable {
+    private enum CodingKeys: String, CodingKey { case terminal }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if container.contains(.terminal) {
+            guard (decoder.userInfo[.snapshotSchemaVersion] as? Int ?? 0) >= 8 else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .terminal, in: container,
+                    debugDescription: "Terminal tabs require snapshot schema v8"
+                )
+            }
+            let pane = try container.decode(TerminalPane.self, forKey: .terminal)
+            guard pane.hasExplicitExecutionPlan else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .terminal, in: container,
+                    debugDescription: "Terminal tab lacks an execution plan"
+                )
+            }
+            self = .terminal(pane)
+        } else {
+            self = .document(try DocumentPane(from: decoder))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case let .document(document):
+            try document.encode(to: encoder)
+        case let .terminal(pane):
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(pane, forKey: .terminal)
+        }
+    }
+}
+
 public struct DocumentGroup: Identifiable, Hashable, Sendable {
     public let id: UUID
-    public var tabs: [DocumentPane]
+    public internal(set) var entries: [PaneTab]
+
+    public var tabs: [DocumentPane] { entries.compactMap(\.document) }
     public var selectedTabID: DocumentPane.ID?
     /// Runtime-only terminal association for an empty Files browser.
     public var browserSourcePaneID: TerminalPane.ID?
 
     public init(id: UUID = UUID(), tabs: [DocumentPane], selectedTabID: DocumentPane.ID) {
-        precondition(!tabs.isEmpty, "DocumentGroup must contain at least one tab")
+        self.init(id: id, entries: tabs.map(PaneTab.document), selectedTabID: selectedTabID)
+    }
+
+    public init(id: UUID = UUID(), entries: [PaneTab], selectedTabID: UUID) {
+        precondition(!entries.isEmpty, "DocumentGroup must contain at least one tab")
         self.id = id
-        self.tabs = tabs
-        self.selectedTabID =
-            tabs.contains(where: { $0.id == selectedTabID })
-            ? selectedTabID
-            : tabs[0].id
+        self.entries = entries
+        self.selectedTabID = entries.contains { $0.id == selectedTabID } ? selectedTabID : entries[0].id
         browserSourcePaneID = nil
+    }
+
+    public var selectedTerminal: TerminalPane? {
+        entries.first(where: { $0.id == selectedTabID })?.terminal
+    }
+
+    mutating func replaceEntry(at index: Int, with replacement: PaneTab) {
+        if entries[index].id == selectedTabID {
+            selectedTabID = replacement.id
+        }
+        entries[index] = replacement
+    }
+
+    mutating func removeEntry(at index: Int) {
+        if entries.remove(at: index).id == selectedTabID {
+            selectedTabID = entries.isEmpty ? nil : entries[min(index, entries.count - 1)].id
+        }
+    }
+
+    mutating func mapDocuments(_ transform: (DocumentPane) -> DocumentPane) {
+        for index in entries.indices {
+            if let document = entries[index].document {
+                replaceEntry(at: index, with: .document(transform(document)))
+            }
+        }
     }
 
     public init(id: UUID = UUID(), browsingFrom paneID: TerminalPane.ID) {
         self.id = id
-        tabs = []
+        entries = []
         selectedTabID = nil
         browserSourcePaneID = paneID
     }
 
     public var isBrowserOnly: Bool {
-        tabs.isEmpty
+        entries.isEmpty
     }
 
     public var selectedTab: DocumentPane? {
-        tabs.first(where: { $0.id == selectedTabID })
+        entries.first(where: { $0.id == selectedTabID })?.document
     }
 
     public func tab(id: DocumentPane.ID) -> DocumentPane? {
-        tabs.first(where: { $0.id == id })
+        entries.first(where: { $0.id == id })?.document
     }
 
     public func tab(forNormalizedURL normalizedURL: URL) -> DocumentPane? {
@@ -477,11 +563,11 @@ extension DocumentGroup: Codable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         var tabsContainer = try container.nestedUnkeyedContainer(forKey: .tabs)
-        var tabs: [DocumentPane] = []
+        var entries: [PaneTab] = []
         while !tabsContainer.isAtEnd {
             let tabDecoder = try tabsContainer.superDecoder()
             do {
-                tabs.append(try DocumentPane(from: tabDecoder))
+                entries.append(try PaneTab(from: tabDecoder))
             } catch {
                 (decoder.userInfo[.snapshotDecodeRecoveryRecorder]
                     as? SessionSnapshotDecodeRecoveryRecorder)?.recordDroppedDocumentTab()
@@ -489,19 +575,19 @@ extension DocumentGroup: Codable {
         }
         // Keep decode catchable: empty groups are invalid, while a stale
         // selectedTabID is disposable UI state and clamps in init.
-        guard !tabs.isEmpty else {
+        guard !entries.isEmpty else {
             throw EmptyDocumentGroupDecodingError()
         }
         self.init(
             id: try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
-            tabs: tabs,
-            selectedTabID: try container.decodeIfPresent(DocumentPane.ID.self, forKey: .selectedTabID)
-                ?? tabs[0].id
+            entries: entries,
+            selectedTabID: (try? container.decode(UUID.self, forKey: .selectedTabID))
+                ?? entries[0].id
         )
     }
 
     public func encode(to encoder: Encoder) throws {
-        guard !tabs.isEmpty else {
+        guard !entries.isEmpty else {
             throw EncodingError.invalidValue(
                 self,
                 EncodingError.Context(
@@ -512,7 +598,7 @@ extension DocumentGroup: Codable {
         }
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
-        try container.encode(tabs, forKey: .tabs)
+        try container.encode(entries, forKey: .tabs)
         try container.encodeIfPresent(selectedTabID, forKey: .selectedTabID)
     }
 }

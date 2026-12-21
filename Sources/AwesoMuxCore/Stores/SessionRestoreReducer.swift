@@ -206,7 +206,7 @@ struct SessionRestoreReducer: Sendable {
             countLayoutIDs(in: split.second, splits: &splits, leaves: &leaves)
         case let .documentGroup(group):
             leaves[group.id, default: 0] += 1
-            for tab in group.tabs {
+            for tab in group.entries {
                 leaves[tab.id, default: 0] += 1
             }
         }
@@ -386,7 +386,7 @@ struct SessionRestoreReducer: Sendable {
         let paneIDCounts = terminalPaneIDCounts(in: restoreInputLayout)
         let paneIDRemap = unambiguousPaneIDRemap(
             from: restoreInputLayout,
-            to: normalizedLayout,
+            to: layoutResult.layout,
             originalIDCounts: paneIDCounts
         )
         let layout = remappingDocumentTabAssociations(
@@ -570,7 +570,7 @@ struct SessionRestoreReducer: Sendable {
         guard var group = layout.firstDocumentGroup else {
             return layout
         }
-        group.tabs = group.tabs.map { tab in
+        group.mapDocuments { tab in
             var tab = tab
             tab.associatedTerminalPaneID = tab.associatedTerminalPaneID
                 .flatMap { paneIDRemap[$0] }
@@ -634,58 +634,12 @@ struct SessionRestoreReducer: Sendable {
     ) -> (layout: TerminalPaneLayout, idReassignments: Int) {
         switch layout {
         case let .pane(pane):
-            var restoredPane = transformPane(pane)
-            var idReassignments = 0
-            let daemonIDWasSeen =
-                !seenTerminalSessionIDs.insert(restoredPane.terminalSessionID).inserted
-            if !seenPaneIDs.insert(restoredPane.id).inserted {
-                var freshPaneID = UUID()
-                while !seenPaneIDs.insert(freshPaneID).inserted {
-                    freshPaneID = UUID()
-                }
-                restoredPane = TerminalPane(
-                    id: freshPaneID,
-                    terminalSessionID: generateUniqueTerminalSessionID(
-                        avoiding: &seenTerminalSessionIDs
-                    ),
-                    terminalBackendMetadata: .empty,
-                    title: restoredPane.title,
-                    isTitleUserEdited: restoredPane.isTitleUserEdited,
-                    workingDirectory: restoredPane.workingDirectory,
-                    color: restoredPane.color,
-                    agentKind: restoredPane.agentKind,
-                    // Identity remint starts a fresh daemon: the proving
-                    // stream is gone (metadata discarded, state reset to
-                    // .idle), so retained proof would lock a genuine
-                    // different-provider restart out of the pane. The kind
-                    // survives only as a reclaimable guess.
-                    agentKindIsRuntimeEstablished: false,
-                    agentExecutionState: .idle,
-                    executionPlan: restoredPane.executionPlan
-                )
-                idReassignments += 2
-            } else if daemonIDWasSeen {
-                let terminalSessionID = generateUniqueTerminalSessionID(
-                    avoiding: &seenTerminalSessionIDs
-                )
-                restoredPane = TerminalPane(
-                    id: restoredPane.id,
-                    terminalSessionID: terminalSessionID,
-                    terminalBackendMetadata: .empty,
-                    title: restoredPane.title,
-                    isTitleUserEdited: restoredPane.isTitleUserEdited,
-                    workingDirectory: restoredPane.workingDirectory,
-                    color: restoredPane.color,
-                    agentKind: restoredPane.agentKind,
-                    // Same identity-remint rule as the duplicate pane-ID
-                    // repair above: a fresh daemon's proof cannot transfer.
-                    agentKindIsRuntimeEstablished: false,
-                    agentExecutionState: .idle,
-                    executionPlan: restoredPane.executionPlan
-                )
-                idReassignments += 1
-            }
-            return (.pane(restoredPane), idReassignments)
+            let restored = restoredPane(
+                transformPane(pane),
+                seenPaneIDs: &seenPaneIDs,
+                seenTerminalSessionIDs: &seenTerminalSessionIDs
+            )
+            return (.pane(restored.pane), restored.idReassignments)
 
         case .split(let split):
             var idReassignments = 0
@@ -726,35 +680,96 @@ struct SessionRestoreReducer: Sendable {
             )
 
         case let .documentGroup(group):
-            var restoredGroup = group
             var idReassignments = 0
-            // Group and tab ids share the pane-id dedup pool, matching how the
-            // legacy `.document` leaf id was checked. A duplicated tab remints
-            // with its file identity AND terminal association carried through —
-            // a dangling association is handled at use time (fail closed), so
-            // no reassignment map is needed here.
-            if !seenPaneIDs.insert(restoredGroup.id).inserted {
-                restoredGroup = DocumentGroup(
-                    id: UUID(),
-                    tabs: restoredGroup.tabs,
-                    selectedTabID: restoredGroup.selectedTabID ?? restoredGroup.tabs[0].id
-                )
-                seenPaneIDs.insert(restoredGroup.id)
+            var groupID = group.id
+            if !seenPaneIDs.insert(groupID).inserted {
+                repeat { groupID = UUID() } while !seenPaneIDs.insert(groupID).inserted
                 idReassignments += 1
             }
-            for index in restoredGroup.tabs.indices {
-                let tab = restoredGroup.tabs[index]
-                guard !seenPaneIDs.insert(tab.id).inserted else { continue }
-                let remintedTab = tab.reminted()
-                seenPaneIDs.insert(remintedTab.id)
-                if restoredGroup.selectedTabID == tab.id {
-                    restoredGroup.selectedTabID = remintedTab.id
+            guard !group.isBrowserOnly else { return (layout, 0) }
+            let selectedIndex = group.entries.firstIndex(where: { $0.id == group.selectedTabID }) ?? 0
+            let entries = group.entries.map { entry -> PaneTab in
+                switch entry {
+                case let .document(document):
+                    guard !seenPaneIDs.insert(document.id).inserted else { return entry }
+                    var reminted = document.reminted()
+                    while !seenPaneIDs.insert(reminted.id).inserted { reminted = document.reminted() }
+                    idReassignments += 1
+                    return .document(reminted)
+                case let .terminal(pane):
+                    let restored = restoredPane(
+                        transformPane(pane),
+                        seenPaneIDs: &seenPaneIDs,
+                        seenTerminalSessionIDs: &seenTerminalSessionIDs
+                    )
+                    idReassignments += restored.idReassignments
+                    return .terminal(restored.pane)
                 }
-                restoredGroup.tabs[index] = remintedTab
-                idReassignments += 1
             }
-            return (.documentGroup(restoredGroup), idReassignments)
+            return (
+                .documentGroup(DocumentGroup(id: groupID, entries: entries, selectedTabID: entries[selectedIndex].id)),
+                idReassignments
+            )
         }
+    }
+
+    private static func restoredPane(
+        _ pane: TerminalPane,
+        seenPaneIDs: inout Set<TerminalPane.ID>,
+        seenTerminalSessionIDs: inout Set<TerminalSessionID>
+    ) -> (pane: TerminalPane, idReassignments: Int) {
+        var restoredPane = pane
+        var idReassignments = 0
+        let daemonIDWasSeen =
+            !seenTerminalSessionIDs.insert(restoredPane.terminalSessionID).inserted
+        if !seenPaneIDs.insert(restoredPane.id).inserted {
+            var freshPaneID = UUID()
+            while !seenPaneIDs.insert(freshPaneID).inserted {
+                freshPaneID = UUID()
+            }
+            restoredPane = TerminalPane(
+                id: freshPaneID,
+                terminalSessionID: generateUniqueTerminalSessionID(
+                    avoiding: &seenTerminalSessionIDs
+                ),
+                terminalBackendMetadata: .empty,
+                title: restoredPane.title,
+                isTitleUserEdited: restoredPane.isTitleUserEdited,
+                workingDirectory: restoredPane.workingDirectory,
+                color: restoredPane.color,
+                agentKind: restoredPane.agentKind,
+                // Identity remint starts a fresh daemon: the proving
+                // stream is gone (metadata discarded, state reset to
+                // .idle), so retained proof would lock a genuine
+                // different-provider restart out of the pane. The kind
+                // survives only as a reclaimable guess.
+                agentKindIsRuntimeEstablished: false,
+                agentExecutionState: .idle,
+                executionPlan: restoredPane.executionPlan
+            )
+            idReassignments += 2
+        } else if daemonIDWasSeen {
+            let terminalSessionID = generateUniqueTerminalSessionID(
+                avoiding: &seenTerminalSessionIDs
+            )
+            restoredPane = TerminalPane(
+                id: restoredPane.id,
+                terminalSessionID: terminalSessionID,
+                terminalBackendMetadata: .empty,
+                title: restoredPane.title,
+                isTitleUserEdited: restoredPane.isTitleUserEdited,
+                workingDirectory: restoredPane.workingDirectory,
+                color: restoredPane.color,
+                agentKind: restoredPane.agentKind,
+                // Same identity-remint rule as the duplicate pane-ID
+                // repair above: a fresh daemon's proof cannot transfer.
+                agentKindIsRuntimeEstablished: false,
+                agentExecutionState: .idle,
+                executionPlan: restoredPane.executionPlan
+            )
+            idReassignments += 1
+        }
+        return (restoredPane, idReassignments)
     }
 
     static func generateUniqueTerminalSessionID(

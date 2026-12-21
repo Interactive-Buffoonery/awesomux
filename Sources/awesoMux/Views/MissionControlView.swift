@@ -38,6 +38,9 @@ struct MissionControlView: View {
         case .pane(let pane):
             return [Leaf(id: pane.id, rect: rect, location: location)]
         case .documentGroup(let group):
+            if let pane = group.selectedTerminal {
+                return [Leaf(id: pane.id, rect: rect, location: location)]
+            }
             return [
                 Leaf(id: group.id, rect: rect, location: location, documentTitle: group.selectedTab?.title ?? String(localized: "Files"))
             ]

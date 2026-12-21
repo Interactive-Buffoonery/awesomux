@@ -70,7 +70,7 @@ struct TerminalPaneView: View {
             )
             .modifier(
                 TerminalPaneMotion(
-                    sessionID: session.id, paneIDs: session.layout.paneIDs,
+                    sessionID: session.id, paneIDs: session.layout.splitTreePaneIDs,
                     enabled: primaryContext != nil && session.layout.firstDocumentGroup == nil)
             )
             .environment(\.primaryPaneTreeContext, primaryContext)
@@ -100,7 +100,7 @@ struct TerminalPaneView: View {
             // continuously, so keying on the whole layout would let a title tick
             // mid-drag cancel the user's drag. `paneIDs` changes on every
             // move/swap (the order changes) but is immune to title churn.
-            .onChange(of: PaneTreeIdentity(sessionID: session.id, paneIDs: session.layout.paneIDs)) { old, _ in
+            .onChange(of: PaneTreeIdentity(sessionID: session.id, paneIDs: session.layout.splitTreePaneIDs)) { old, _ in
                 if dragCoordinator.draggedSessionID == old.sessionID {
                     dragCoordinator.end()
                 }
