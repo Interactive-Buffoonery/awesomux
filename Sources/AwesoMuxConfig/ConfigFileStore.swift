@@ -139,7 +139,39 @@ public struct ConfigFileStore: Sendable {
         } catch {
             throw .invalidConfig(error)
         }
+        try write(data)
+    }
 
+    func updateTerminalBrowser(
+        from previous: TerminalConfig,
+        executable: String?,
+        savedExecutable: String?
+    ) throws(ConfigFileStoreError) {
+        let original: Data
+        do {
+            original = try readForEdit()
+        } catch {
+            throw .cannotWrite(configURL, message: String(describing: error))
+        }
+        let updated: Data?
+        do {
+            updated = try codec.updatingTerminalBrowser(
+                in: original, from: previous, executable: executable, savedExecutable: savedExecutable)
+        } catch {
+            throw .invalidConfig(error)
+        }
+        if let updated {
+            try write(updated, replacing: original)
+        }
+    }
+
+    private func readForEdit() throws -> Data {
+        try SecureFileReader.read(
+            at: configURL, maximumBytes: TOMLConfigCodec.maxInputSize, effectiveUID: effectiveUID
+        ).data
+    }
+
+    private func write(_ data: Data, replacing original: Data? = nil) throws(ConfigFileStoreError) {
         // If configURL is a symlink (dotfiles-managed configs are common),
         // write through to its target so the user's stow/chezmoi setup
         // isn't silently broken when replaceItemAt would otherwise replace
@@ -190,6 +222,9 @@ public struct ConfigFileStore: Sendable {
                 throw error
             }
 
+            if let original, try readForEdit() != original {
+                throw ConfigFileStoreError.cannotWrite(effectiveURL, message: "The file changed during the save")
+            }
             if FileManager.default.fileExists(atPath: effectiveURL.path) {
                 try preservePermissionsIfNeeded(on: tempURL, from: effectiveURL)
                 _ = try FileManager.default.replaceItemAt(

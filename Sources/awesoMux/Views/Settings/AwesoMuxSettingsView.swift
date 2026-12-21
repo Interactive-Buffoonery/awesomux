@@ -67,6 +67,9 @@ struct AwesoMuxSettingsView: View {
                         localized: "The config file on disk is invalid. Changes made here won't be saved until it's fixed.",
                         comment: "Settings warning when the config file cannot be loaded."
                     ))
+            } else if selection == .browser, appSettingsStore.loadSource == .unreadableExistingFile {
+                configErrorBanner(
+                    String(localized: "Couldn’t read the config file. Review it in Advanced before changing Browser settings."))
             } else if case .save = appSettingsStore.latestError {
                 configErrorBanner(
                     String(
@@ -109,6 +112,8 @@ struct AwesoMuxSettingsView: View {
             AppearanceSettingsPane()
         case .terminal:
             TerminalSettingsPane()
+        case .browser:
+            BrowserSettingsPane(window: { escapeMonitor.window })
         case .agents:
             AgentsSettingsPane()
         case .notifications:
@@ -131,6 +136,7 @@ enum SettingsSectionID: String, CaseIterable, Identifiable, Hashable {
     case general
     case appearance
     case terminal
+    case browser
     case agents
     case notifications
     case workspaces
@@ -146,6 +152,7 @@ enum SettingsSectionID: String, CaseIterable, Identifiable, Hashable {
         case .general: "General"
         case .appearance: "Appearance"
         case .terminal: "Terminal"
+        case .browser: String(localized: "Browser")
         case .agents: "Agents"
         case .notifications: "Notifications"
         case .workspaces: "Workspaces"
@@ -161,6 +168,7 @@ enum SettingsSectionID: String, CaseIterable, Identifiable, Hashable {
         case .general: "gearshape"
         case .appearance: "paintpalette"
         case .terminal: "terminal"
+        case .browser: "globe"
         case .agents: "person.2"
         case .notifications: "bell"
         case .workspaces: "sidebar.left"

@@ -6,7 +6,15 @@ import Synchronization
 
 @MainActor
 final class TerminalBrowserBridge {
+    @MainActor
+    private final class Lifetime {
+        var stopped = false
+    }
+
+    private let lifetime = Lifetime()
     private let listener: DispatchSourceRead
+    private let approvedExecutable: String
+    private let configuredExecutable: String
     private let socketDirectory: URL
     let socketPath: String
 
@@ -42,12 +50,17 @@ final class TerminalBrowserBridge {
     enum SplitPreparation: Sendable {
         case launch(command: String, directory: String)
         case rejected(String)
+        case executableChanged
     }
 
     init(
         approvedExecutable: String,
+        configuredExecutable: String,
         handle: @escaping @MainActor @Sendable (Request, SplitPreparation?, ContinuousClock.Instant) async -> [String: Any]
     ) throws {
+        self.approvedExecutable = approvedExecutable
+        self.configuredExecutable = configuredExecutable
+        let lifetime = self.lifetime
         let directory = URL(fileURLWithPath: "/tmp/amx-browser-\(UUID().uuidString)")
         socketDirectory = directory
         socketPath = directory.appendingPathComponent("api").path
@@ -91,7 +104,13 @@ final class TerminalBrowserBridge {
             }
             DispatchQueue.global(qos: .utility).async {
                 defer { clients.signal() }
-                Self.serveRequest(client, approvedExecutable: approvedExecutable, handle: handle)
+                Self.serveRequest(
+                    client, approvedExecutable: approvedExecutable, configuredExecutable: configuredExecutable
+                ) { request, preparation, deadline in
+                    guard !lifetime.stopped else { return Self.disabledResponse }
+                    let response = await handle(request, preparation, deadline)
+                    return lifetime.stopped ? Self.disabledResponse : response
+                }
             }
         })
         listener.setCancelHandler(handler: { @Sendable in
@@ -105,8 +124,19 @@ final class TerminalBrowserBridge {
     deinit { listener.cancel() }
 
     func stop() {
+        lifetime.stopped = true
         listener.cancel()
         try? FileManager.default.removeItem(at: socketDirectory)
+    }
+
+    static var disabledResponse: [String: Any] {
+        ["error": ["message": String(localized: "Terminal Browser integration is disabled.")]]
+    }
+
+    func validateExecutable() async -> Bool {
+        let path = configuredExecutable
+        let target = approvedExecutable
+        return await Task.detached(priority: .utility) { Self.executablePath(path) == target }.value
     }
 
     static func response(
@@ -178,13 +208,8 @@ final class TerminalBrowserBridge {
         }
         runtime.noteInteractiveSplit(newPane, from: source.id)
         let created = await withCheckedContinuation { completion in
-            runtime.terminalBrowserLaunchCommands[newPane] = (command, deadline, completion)
-            // Expire hidden panes even when their surface creation never runs.
-            Task { @MainActor [weak runtime, weak store] in
-                try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
-                guard let runtime, let launch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: newPane)
-                else { return }
-                defer { launch.completion.resume(returning: false) }
+            let rollback: @MainActor () -> Void = { [weak runtime, weak store] in
+                guard let runtime else { return }
                 guard let store, let currentWorkspaceID = store.sessionIDContainingPane(newPane),
                     let layout = store.session(id: currentWorkspaceID)?.layout,
                     layout.pane(id: newPane)?.executionPlan == .local
@@ -200,6 +225,13 @@ final class TerminalBrowserBridge {
                     surface?.scheduleSurfaceCreationIfNeeded()
                 }
             }
+            runtime.terminalBrowserLaunchCommands[newPane] = .init(
+                command: command, deadline: deadline, completion: completion, rollback: rollback)
+            // Expire hidden panes even when their surface creation never runs.
+            Task { @MainActor [weak runtime] in
+                try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
+                runtime?.expireTerminalBrowserLaunch(newPane)
+            }
         }
         if created { return ["result": [String: String]()] }
         return error(
@@ -211,6 +243,7 @@ final class TerminalBrowserBridge {
     private nonisolated static func serveRequest(
         _ fd: Int32,
         approvedExecutable: String,
+        configuredExecutable: String,
         handle: @escaping @MainActor @Sendable (Request, SplitPreparation?, ContinuousClock.Instant) async -> [String: Any]
     ) {
         defer { close(fd) }
@@ -243,7 +276,14 @@ final class TerminalBrowserBridge {
                 request.caller?.pid == peer
             else { return }
 
-            let preparation = request.method == "split" ? prepareSplit(request, executable: approvedExecutable) : nil
+            let preparation: SplitPreparation? =
+                if request.method != "split" {
+                    nil
+                } else if executablePath(configuredExecutable) != approvedExecutable {
+                    .executableChanged
+                } else {
+                    prepareSplit(request, executable: approvedExecutable)
+                }
             // The main actor never waits for socket I/O.
             let finished = DispatchSemaphore(value: 0)
             let reply = Mutex<Data?>(nil)

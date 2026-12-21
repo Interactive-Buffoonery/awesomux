@@ -7,65 +7,69 @@ import Testing
 struct AppSettingsStoreTests {
     private let codec = TOMLConfigCodec()
 
-    @Test("UI settings change preserves unknown [terminal] lines on disk")
-    func updatePreservesUnknownTerminalLines() throws {
+    @Test("browser disable and enable preserve hand-written TOML across reload")
+    func terminalBrowserDisableReloadEnable() throws {
         let fixture = try TemporaryAppSettingsFixture()
         defer { fixture.cleanUp() }
-        // A user's hand-written terminal key the app doesn't own.
-        let onDisk = try codec.encodeString(.defaultValue).replacingOccurrences(
-            of: #"clipboard_write_policy = "ask""#,
-            with: """
-            clipboard_write_policy = "ask"
-            custom_shell_integration = true
+        let path = "/example/terminal-browser"
+        try fixture.writeConfig(
             """
-        )
-        try fixture.writeConfig(onDisk)
+            # Keep the file header
+            [appearance] # Keep the theme comment
+            theme = "dark"
+
+            [terminal]
+
+            # Keep this preference
+            terminal_browser_executable = "\(path)" # browser path
+            terminal_browser_saved_executable = "/unused"
+            custom_shell_integration = true
+            custom_note = \"\"\"
+            first line
+            \"\"\"
+
+            [custom]
+            flag = true
+
+            [[custom.items]]
+            name = "keep me"
+            """)
         let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
         store.bootstrap()
 
-        // The unknown line must load into the store's pass-through state, not
-        // just into a transient codec result.
-        #expect(store.config.unknownTerminalTableLines.contains("custom_shell_integration = true"))
+        store.updateTerminalBrowser(from: store.terminal.value, executable: nil, savedExecutable: path)
+        store.reloadFromDisk()
+        #expect(!store.isDiskConfigInvalid)
+        #expect(store.terminal.value.terminalBrowserExecutable == nil)
+        try #require(store.terminal.value.terminalBrowserSavedExecutable == path)
+        _ = try codec.decode(codec.encode(store.config))
 
-        // A UI-driven settings change rebuilds the config from the section
-        // stores; it must NOT drop the user's custom terminal line.
-        store.update { $0.terminal.copyOnSelect = .on }
+        store.updateTerminalBrowser(from: store.terminal.value, executable: path, savedExecutable: nil)
+        let bytes = try String(contentsOf: fixture.configURL, encoding: .utf8)
+        let restored = try codec.decode(bytes)
+        #expect(restored.terminal.terminalBrowserExecutable == path)
+        #expect(!bytes.contains("terminal_browser_saved_executable"))
+        #expect(bytes.contains("# Keep this preference"))
+        #expect(bytes.contains("# browser path"))
+        #expect(bytes.contains("custom_note = \"\"\"\nfirst line\n\"\"\""))
+        #expect(bytes.contains("custom_shell_integration = true"))
+        #expect(bytes.contains("[custom]\nflag = true"))
+        #expect(bytes.contains("# Keep the file header\n[appearance] # Keep the theme comment"))
+        #expect(bytes.contains("[[custom.items]]\nname = \"keep me\""))
 
-        let reread = try String(contentsOf: fixture.configURL, encoding: .utf8)
-        #expect(reread.contains("custom_shell_integration = true"))
-        #expect(reread.contains(#"copy_on_select = "on""#))
-        #expect(throws: Never.self) { try codec.decode(reread) }
-    }
-
-    @Test("UI settings change keeps leading terminal extras outside multiline values")
-    func updateKeepsLeadingTerminalExtrasOutsideMultilineValues() throws {
-        let fixture = try TemporaryAppSettingsFixture()
-        defer { fixture.cleanUp() }
-        let onDisk = [
-            "[terminal]",
-            "",
-            "   ",
-            #"copy_on_select = "off""#,
-            "custom_note = \"\"\"",
-            "first line",
-            "\"\"\"",
-        ].joined(separator: "\n")
-        try fixture.writeConfig(onDisk)
-        let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
-        store.bootstrap()
-
-        store.update { $0.terminal.copyOnSelect = .on }
-
-        let reread = try String(contentsOf: fixture.configURL, encoding: .utf8)
-        let redecoded = try codec.decode(reread)
-        #expect(
-            reread.contains(
-                """
-                custom_note = \"\"\"
-                first line
-                \"\"\"
-                """))
-        #expect(redecoded.terminal.copyOnSelect == .on)
+        for handwritten in [
+            "terminal.terminal_browser_executable = \"\(path)\" # Browser setup",
+            "terminal = { terminal_browser_executable = \"\(path)\", command_bridge_enabled = false } # Browser setup",
+        ] {
+            try fixture.writeConfig(handwritten + "\n[custom]\nflag = true\n")
+            store.reloadFromDisk()
+            try #require(store.terminal.value.terminalBrowserExecutable == path)
+            store.updateTerminalBrowser(from: store.terminal.value, executable: nil, savedExecutable: path)
+            try #require(store.terminal.value.terminalBrowserSavedExecutable == path)
+            let saved = try String(contentsOf: fixture.configURL, encoding: .utf8)
+            #expect(saved.contains("# Browser setup"))
+            #expect(saved.contains("[custom]\nflag = true"))
+        }
     }
 
     @Test("reload from disk preserves current config when TOML is invalid")
