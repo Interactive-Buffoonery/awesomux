@@ -192,7 +192,7 @@ struct DocumentGroupView: View {
                     // the store treats same-tab selection as a no-op, so the
                     // cross-tab path's mode reset (the path onChange below)
                     // never fires for it.
-                    if tabID == group.selectedTabID {
+                    if tabID == group.selectedTabID, group.selectedTab != nil {
                         setFilesVisible(false)
                         documentFocus.request(tabID)
                         return true
