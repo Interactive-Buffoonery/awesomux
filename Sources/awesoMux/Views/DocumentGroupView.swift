@@ -247,15 +247,22 @@ struct DocumentGroupView: View {
                     setFilesVisible(mode != .files)
                 }
             )
-            documentContent
-                .opacity(terminalContent == nil ? 1 : 0)
-                .allowsHitTesting(terminalContent == nil)
-                .accessibilityHidden(terminalContent != nil)
-                .disabled(terminalContent != nil)
-                .overlay {
-                    terminalContent
-                }
+            ZStack {
+                documentContent
+                    .opacity(terminalContent == nil ? 1 : 0)
+                    .allowsHitTesting(terminalContent == nil)
+                    .accessibilityHidden(terminalContent != nil)
+                    .disabled(terminalContent != nil)
+                terminalContent
+            }
         }
+        .onChange(of: documentTabActions.focusRequest) { _, _ in
+            applyPendingFocusRequest()
+        }
+        .onChange(of: group.selectedTabID) { _, _ in
+            applyPendingFocusRequest()
+        }
+        .onAppear(perform: applyPendingFocusRequest)
     }
 
     @ViewBuilder
@@ -505,10 +512,6 @@ struct DocumentGroupView: View {
             )
         }
         .onChange(of: document.fileURL) { handoffStatus = nil }
-        .onChange(of: documentTabActions.focusRequest) { _, _ in
-            applyPendingFocusRequest()
-        }
-        .onAppear(perform: applyPendingFocusRequest)
         // One handler for both selection changes and tab-set changes so the
         // capture-then-prune order is deterministic (two separate onChange
         // modifiers give no ordering guarantee, and pruning before capturing
@@ -822,7 +825,7 @@ struct DocumentGroupView: View {
 
     private func applyPendingFocusRequest() {
         guard
-            let tabID = group.selectedTabID,
+            let tabID = group.selectedTab?.id,
             let request = documentTabActions.consumeFocusRequest(in: session.id, tabID: tabID)
         else { return }
         setFilesVisible(false)
