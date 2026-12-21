@@ -24,6 +24,7 @@ struct DocumentTabStripView: View {
     var canBrowseFiles = false
     var filesToggleHelp = ""
     @Environment(\.awAccent) private var accentResolver
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.workspaceTabActions) private var actions
     var selectedTaskProgress: TaskProgress?
@@ -43,7 +44,10 @@ struct DocumentTabStripView: View {
     static let pillHeight: CGFloat = PaneTitleBarView.height
 
     private var accentColor: Color { Color.aw.accentOnChrome(accentResolver.accent) }
-    private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
+    private var accentSoftColor: Color {
+        if colorScheme == .light { return Color.aw.accent(accentResolver.accent).opacity(0.12) }
+        return Color.aw.accentSoft(accentResolver.accent)
+    }
     private var increasedContrast: Bool { colorSchemeContrast == .increased }
 
     var body: some View {
