@@ -115,7 +115,7 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
 
-        let releasingLonePaneTitle = preserveFocus && !session.layout.hasMultiplePanes
+        let releasingLonePaneTitle = preserveFocus && session.layout.paneCount == 1
         session.layout = layout.resizingAfterPaneCountChange(from: session.layout)
         if !preserveFocus { session.activePaneID = newPane.id }
         // Re-sync chrome for the transition out of the lone-pane carve-out: a
@@ -1317,7 +1317,7 @@ struct PaneLayoutReducer: Sendable {
         // live title. A lone pane has no title bar, so only the workspace bar
         // can show its pinned title, including agent renames.
         if !session.isTitleUserEdited {
-            if !session.layout.hasMultiplePanes, activePane.isTitleUserEdited {
+            if session.layout.paneCount == 1, activePane.isTitleUserEdited {
                 session.title = activePane.title
             } else if let live = activePane.liveTerminalTitle {
                 session.title = live

@@ -2930,6 +2930,7 @@ package struct AwesoMuxApp: App {
     private func swapActivePaneWithNext() {
         guard let session = sessionStore.selectedSession,
             let next = nextPaneIDForSwap(in: session),
+            let visibleIndex = session.layout.visiblePaneIDs.firstIndex(of: next.id),
             sessionStore.swapPanes(
                 firstID: session.activePaneID,
                 secondID: next.id,
@@ -2938,11 +2939,10 @@ package struct AwesoMuxApp: App {
         else {
             return
         }
-        // `next.index` is the depth-first position the swap moved the active
-        // pane's contents into — announce that 1-based slot, matching the
-        // existing `Focused pane N` idiom.
+        // Announce the visible slot the active pane moved into, so a selected
+        // terminal tab before it keeps its number.
         let announcement = String(
-            localized: "Swapped with pane \(next.index + 1)",
+            localized: "Swapped with pane \(visibleIndex + 1)",
             comment:
                 "VoiceOver announcement after swapping the active pane with the next pane in depth-first order; argument is the 1-based pane index."
         )
@@ -3514,7 +3514,7 @@ package struct AwesoMuxApp: App {
     private func requestRenameActivePane() {
         guard !isAnySheetPresented,
             let session = sessionStore.selectedSession,
-            session.layout.hasMultiplePanes,
+            session.layout.paneCount > 1,
             let pane = session.activePane
         else {
             return
@@ -3529,7 +3529,7 @@ package struct AwesoMuxApp: App {
 
     private func requestResetActivePaneTitle() {
         guard let session = sessionStore.selectedSession,
-            session.layout.hasMultiplePanes,
+            session.layout.paneCount > 1,
             let pane = session.activePane,
             pane.isTitleUserEdited
         else {

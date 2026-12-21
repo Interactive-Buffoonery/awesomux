@@ -1066,6 +1066,7 @@ extension SidebarSessionTile: Equatable {
             // change independently of the active pane.
             lhs.session.workingDirectory == rhs.session.workingDirectory,
             lhs.session.activePaneID == rhs.session.activePaneID,
+            lhs.session.layout.visiblePaneIDs == rhs.session.layout.visiblePaneIDs,
             lhs.match == rhs.match,
             // The accent determines both tint colors.
             lhs.tint.accent == rhs.tint.accent,

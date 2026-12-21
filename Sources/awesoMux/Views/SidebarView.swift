@@ -2394,7 +2394,7 @@ private struct SidebarActivityPanelTitleScope: View {
             return .local(pane.workingDirectory)
         }
         let title: String
-        if let pane, session?.layout.hasMultiplePanes == true {
+        if let pane, let session, session.layout.paneCount > 1 {
             let coarseTitle =
                 sessionStore.liveTitleBox(for: row.sessionID)
                 .coarsePaneTitles[row.paneID] ?? pane.title

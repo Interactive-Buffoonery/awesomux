@@ -175,7 +175,7 @@ struct PaneTitleBarView: View {
         // its click isn't swallowed by the source filling the bar. Hidden while
         // editing. Sets up the tabs route (a per-tab close affordance).
         .overlay(alignment: .trailing) {
-            if !isEditing, session.layout.hasMultiplePanes {
+            if !isEditing, session.layout.paneCount > 1 {
                 // A real NSButton with `refusesFirstResponder` — clicking it does
                 // NOT steal first responder from the terminal surface, so closing
                 // a pane behaves EXACTLY like ⌘W (the surface keeps / its sibling
@@ -185,7 +185,7 @@ struct PaneTitleBarView: View {
                 PaneCloseButton(tint: titleColor.opacity(0.85)) {
                     // A retained action must not close the workspace after a sibling disappears.
                     guard let current = sessionStore.session(id: session.id),
-                        current.layout.hasMultiplePanes,
+                        current.layout.paneCount > 1,
                         current.layout.visiblePaneIDs.contains(pane.id)
                     else { return }
                     // Pair the store close with surface disposal — otherwise the
@@ -524,7 +524,7 @@ extension PaneTitleBarView: Equatable {
             && lhs.pane.color == rhs.pane.color
             && lhs.pane.remotePresentationHost == rhs.pane.remotePresentationHost
             && lhs.session.id == rhs.session.id
-            && lhs.session.layout.hasMultiplePanes == rhs.session.layout.hasMultiplePanes
+            && (lhs.session.layout.paneCount > 1) == (rhs.session.layout.paneCount > 1)
             && lhs.reduceTransparency == rhs.reduceTransparency
     }
 }

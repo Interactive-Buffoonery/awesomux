@@ -10,6 +10,7 @@ struct PaneLayoutReducerTests {
         case splitDonePane
         case closeLastSplitPane
         case moveLastSplitPaneWithinWorkspace
+        case renameLastSplitPane
     }
 
     @Test(arguments: StructuralEdit.allCases)
@@ -18,7 +19,7 @@ struct PaneLayoutReducerTests {
         switch edit {
         case .splitDonePane:
             try splitResetsStaleDonePane()
-        case .closeLastSplitPane, .moveLastSplitPaneWithinWorkspace:
+        case .closeLastSplitPane, .moveLastSplitPaneWithinWorkspace, .renameLastSplitPane:
             let shell = TerminalPane(title: "agent", workingDirectory: "~", executionPlan: .local)
             let hidden = TerminalPane(title: "tab", workingDirectory: "~", executionPlan: .local)
             let document = DocumentPane(fileURL: URL(fileURLWithPath: "/tmp/notes.md"), title: "notes")
@@ -34,6 +35,10 @@ struct PaneLayoutReducerTests {
                 #expect(survivor.activePaneID == hidden.id)
                 #expect(survivor.layout.firstDocumentGroup?.entries == [.document(document)])
                 #expect(survivor.layout.firstDocumentGroup?.selectedTabID == document.id)
+            } else if case .renameLastSplitPane = edit {
+                // Showing the hidden tab must not change who owns the workspace title.
+                let renamed = try #require(PaneLayoutReducer.renamePane(in: session, paneID: shell.id, title: "Pinned"))
+                #expect(renamed.title == "workspace")
             } else {
                 let store = SessionStore(groups: [SessionGroup(name: "work", sessions: [session])])
                 #expect(!store.movePane(id: shell.id, toWorkspaceEdge: .right, in: session.id))

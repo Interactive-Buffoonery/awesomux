@@ -440,7 +440,7 @@ struct SessionRestoreReducer: Sendable {
         // re-syncs). A user-renamed workspace still wins.
         let restoredTitle: String
         if !session.isTitleUserEdited,
-           !layout.hasMultiplePanes,
+            layout.paneCount == 1,
            resolvedActivePane.isTitleUserEdited {
             restoredTitle = resolvedActivePane.title
         } else {
