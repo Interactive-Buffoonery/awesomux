@@ -42,7 +42,7 @@ struct DocumentTabStripView: View {
 
     static let pillHeight: CGFloat = PaneTitleBarView.height
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
+    private var accentColor: Color { Color.aw.accentOnChrome(accentResolver.accent) }
     private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
     private var increasedContrast: Bool { colorSchemeContrast == .increased }
 
