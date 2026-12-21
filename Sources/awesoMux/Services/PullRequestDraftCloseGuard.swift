@@ -39,10 +39,10 @@ enum PullRequestDraftCloseGuard {
         guard store.session(id: sessionID)?.layout.firstDocumentGroup?.tab(id: tab.id) != nil else { return false }
         // Read the content window before a draft alert can take keyboard focus.
         // The tab close button refuses first responder, preserving the origin.
-        let window = NSApp.awesoMuxPrimaryContentWindow
+        // Test for a terminal, not a document: documents own many text fields.
         let focusSuccessor =
             store.selectedSessionID == sessionID
-            && (DocumentFocusHandoff.isDocumentChrome(window?.firstResponder) || DocumentSearch.focused(in: window) != nil)
+            && !(NSApp.awesoMuxPrimaryContentWindow?.firstResponder is GhosttySurfaceNSView)
         let identities = Set([tab.pullRequestIdentity].compactMap { $0 })
             .subtracting(openIdentities(in: store, excludingTabs: [tab.id]))
         guard allowsDiscard(identities),
