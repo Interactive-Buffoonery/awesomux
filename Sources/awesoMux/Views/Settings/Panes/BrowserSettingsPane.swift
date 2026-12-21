@@ -115,7 +115,7 @@ struct BrowserSettingsPane: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(
-                    model.path == nil ? String(localized: "Choose Executable...") : String(localized: "Choose...")
+                    model.path == nil ? String(localized: "Choose Executable…") : String(localized: "Choose…")
                 ) {
                     chooseExecutable()
                 }

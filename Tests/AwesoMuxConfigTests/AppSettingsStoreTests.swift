@@ -7,7 +7,7 @@ import Testing
 struct AppSettingsStoreTests {
     private let codec = TOMLConfigCodec()
 
-    @Test("browser disable and enable preserve hand-written TOML across reload")
+    @Test("hand-written TOML survives Browser changes and ordinary settings saves")
     func terminalBrowserDisableReloadEnable() throws {
         let fixture = try TemporaryAppSettingsFixture()
         defer { fixture.cleanUp() }
@@ -20,6 +20,8 @@ struct AppSettingsStoreTests {
 
             [terminal]
 
+            \u{20}\u{20}\u{20}
+            copy_on_select = "off"
             # Keep this preference
             terminal_browser_executable = "\(path)" # browser path
             terminal_browser_saved_executable = "/unused"
@@ -56,6 +58,14 @@ struct AppSettingsStoreTests {
         #expect(bytes.contains("[custom]\nflag = true"))
         #expect(bytes.contains("# Keep the file header\n[appearance] # Keep the theme comment"))
         #expect(bytes.contains("[[custom.items]]\nname = \"keep me\""))
+
+        #expect(store.config.unknownTerminalTableLines.contains("custom_shell_integration = true"))
+        store.update { $0.terminal.copyOnSelect = .on }
+        let ordinarySave = try String(contentsOf: fixture.configURL, encoding: .utf8)
+        #expect(ordinarySave.contains("custom_shell_integration = true"))
+        #expect(ordinarySave.contains("custom_note = \"\"\"\nfirst line\n\"\"\""))
+        #expect(ordinarySave.contains(#"copy_on_select = "on""#))
+        #expect(try codec.decode(ordinarySave).terminal.copyOnSelect == .on)
 
         for handwritten in [
             "terminal.terminal_browser_executable = \"\(path)\" # Browser setup",

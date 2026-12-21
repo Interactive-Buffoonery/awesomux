@@ -17,7 +17,6 @@ Product direction and the agent-state visual contract. Code and [ADRs](adr/) own
 The [Terminal Browser integration](adr/0046-terminal-browser-trust.md) connects
 an explicitly enabled external executable through a private local socket.
 
-
 ## Design references
 
 Native UI work should follow the shipped SwiftUI/AppKit patterns and shared tokens under [`Sources/DesignSystem/`](../Sources/DesignSystem/). Ghostty's own `macos/Sources/Ghostty/` tree is the upstream reference for Cocoa + libghostty patterns (MIT); attribute ported patterns.
