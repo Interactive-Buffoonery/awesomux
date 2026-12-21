@@ -109,6 +109,13 @@ extension PaletteCommand {
     }
 }
 
+private func closePaneTitle(for session: TerminalSession?) -> String {
+    if let session, session.layout.firstDocumentGroup?.selectedTerminal?.id == session.activePaneID {
+        return String(localized: "Close Tab")
+    }
+    return session?.layout.paneCount == 1 ? String(localized: "Close Workspace") : String(localized: "Close Pane")
+}
+
 @MainActor
 struct PaletteAppActions {
     let newWorkspace: @MainActor () -> Void
@@ -146,6 +153,7 @@ struct PaletteAppActions {
     let previousDocumentTab: @MainActor () -> Void
     let nextDocumentTab: @MainActor () -> Void
     let closeDocumentTab: @MainActor () -> Void
+    var newShellTab: @MainActor () -> Void = {}
     let resumeAgentSession: @MainActor () -> Void
     let movePaneUp: @MainActor () -> Void
     let movePaneDown: @MainActor () -> Void
@@ -224,8 +232,8 @@ enum PaletteCommandRegistry {
         // Pane titles are independent once a workspace holds two terminals, even if one is a hidden tab.
         let selectedPaneOwnsTitle = (selected?.layout.paneCount ?? 0) > 1
         let selectedHasMultipleDocumentTabs =
-            (selected?.layout.firstDocumentGroup?.tabs.count ?? 0) > 1
-        let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.tabs.isEmpty ?? true)
+            (selected?.layout.firstDocumentGroup?.entries.count ?? 0) > 1
+        let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.entries.isEmpty ?? true)
         let selectedCanViewFiles: Bool = {
             guard let selected, !availability.isAnySheetPresented else { return false }
             if let document = selected.layout.firstDocumentGroup?.selectedTab {
@@ -452,7 +460,7 @@ enum PaletteCommandRegistry {
                 // stale it until the next summon. Live retitling needs
                 // render-time recompute in PalettePresenter — do that if the
                 // window bites for real.
-                title: (selected.map { $0.layout.paneCount == 1 } ?? false) ? "Close Workspace" : "Close Pane",
+                title: closePaneTitle(for: selected),
                 subtitle: nil,
                 keywords: ["remove", "terminal"],
                 shortcut: KeyboardShortcutCatalog.closePane,
@@ -606,8 +614,18 @@ enum PaletteCommandRegistry {
                 run: actions.nextPane
             ),
             PaletteCommand(
+                id: KeyboardShortcutCatalog.newShellTabID,
+                title: String(localized: "New Shell Tab"),
+                subtitle: nil,
+                keywords: ["shell", "terminal", "tab"],
+                shortcut: nil,
+                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                selectionScope: .pane,
+                run: actions.newShellTab
+            ),
+            PaletteCommand(
                 id: KeyboardShortcutCatalog.previousDocumentTab.id,
-                title: "Previous Document Tab",
+                title: String(localized: "Previous Tab"),
                 subtitle: nil,
                 keywords: ["document", "markdown", "tab", "switch"],
                 shortcut: KeyboardShortcutCatalog.previousDocumentTab,
@@ -617,7 +635,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.nextDocumentTab.id,
-                title: "Next Document Tab",
+                title: String(localized: "Next Tab"),
                 subtitle: nil,
                 keywords: ["document", "markdown", "tab", "switch"],
                 shortcut: KeyboardShortcutCatalog.nextDocumentTab,
@@ -627,7 +645,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.closeDocumentTab.id,
-                title: "Close Document Tab",
+                title: String(localized: "Close Tab"),
                 subtitle: selected?.layout.firstDocumentGroup?.selectedTab?.title,
                 keywords: ["document", "markdown", "tab"],
                 shortcut: KeyboardShortcutCatalog.closeDocumentTab,

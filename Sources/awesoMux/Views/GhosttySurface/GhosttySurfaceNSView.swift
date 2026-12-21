@@ -640,7 +640,7 @@ final class GhosttySurfaceNSView: NSView {
         window == nil
             && runtime.cachedSurfaceView(for: paneID) === self
             && sessionStore.selectedSessionID == sessionID
-            && sessionStore.session(id: sessionID)?.layout.pane(id: paneID) != nil
+            && sessionStore.session(id: sessionID)?.layout.visiblePaneIDs.contains(paneID) == true
     }
 
     // Take focus when nothing meaningful holds it: nil responder, the window

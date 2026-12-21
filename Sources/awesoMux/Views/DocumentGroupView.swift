@@ -73,6 +73,7 @@ struct DocumentGroupView: View {
     let session: TerminalSession
     let sessionStore: SessionStore
     let runtime: GhosttyRuntime
+    let terminalContent: AnyView?
 
     @State private var mode: DocumentPaneMode = .document
     @State private var fileBrowserFocusRequestID: UUID?
@@ -124,10 +125,6 @@ struct DocumentGroupView: View {
     @State private var transcriptRenderGate = AgentTranscriptRenderGate()
     @State private var pinnedTranscript: PinnedTranscript?
 
-    // Read in this ungated body and handed to the strip by value — the strip's
-    // .equatable() gate can't be trusted to pass env invalidation through.
-    @Environment(\.awAccent) private var accentResolver
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var reviewAgentDraft: ReviewAgentDraftPresentation?
     @Environment(\.controlActiveState) private var controlActiveState
     @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions
@@ -181,13 +178,12 @@ struct DocumentGroupView: View {
             // DocumentTabStripView.height), so no spacer is stacked here.
             DocumentTabStripView(
                 group: group,
-                isBrowsingFiles: mode == .files,
+                session: session,
+                isBrowsingFiles: terminalContent == nil && mode == .files,
                 // Browsing ends in `replaceDocumentTab`, which refuses a tab
                 // with durable provenance — offering it there is a dead end.
                 canBrowseFiles: document.isEditable,
                 filesToggleHelp: filesToggleHelp,
-                accent: accentResolver.accent,
-                increasedContrast: colorSchemeContrast == .increased,
                 selectedTaskProgress: selectedTaskProgress,
                 revisionIndicators: revisionMonitor.indicators,
                 onSelectTab: { tabID in
@@ -251,12 +247,25 @@ struct DocumentGroupView: View {
                     setFilesVisible(mode != .files)
                 }
             )
-            .equatable()
+            documentContent
+                .opacity(terminalContent == nil ? 1 : 0)
+                .allowsHitTesting(terminalContent == nil)
+                .accessibilityHidden(terminalContent != nil)
+                .disabled(terminalContent != nil)
+                .overlay {
+                    terminalContent
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var documentContent: some View {
+        VStack(spacing: 0) {
             switch (document.pullRequestIdentity != nil, mode) {
             case (true, _):
                 PullRequestPaneView(
                     document: document,
-                    isVisible: controlActiveState != .inactive && sessionStore.selectedSessionID == session.id,
+                    isVisible: terminalContent == nil && controlActiveState != .inactive && sessionStore.selectedSessionID == session.id,
                     refreshRequest: document.pullRequestOpenRequestID,
                     onViewStateChange: { state in
                         sessionStore.updatePullRequestPane(document.id, in: session.id, viewState: state)
@@ -442,7 +451,7 @@ struct DocumentGroupView: View {
                         pane: document,
                         session: session,
                         onFocusableView: { documentFocus.register($0, for: document.id) },
-                        isVisible: controlActiveState != .inactive && sessionStore.selectedSessionID == session.id
+                        isVisible: terminalContent == nil && controlActiveState != .inactive && sessionStore.selectedSessionID == session.id
                     ) {
                         markdown
                         sendBar
@@ -511,6 +520,7 @@ struct DocumentGroupView: View {
                 for: newGroup.selectedTabID, in: session.id
             )
             if oldGroup.selectedTabID != newGroup.selectedTabID {
+                if newGroup.selectedTerminal != nil { setFilesVisible(false) }
                 handoffStatus = nil
                 documentFocus.selectedTabDidChange(to: newGroup.selectedTabID)
             }
@@ -554,7 +564,7 @@ struct DocumentGroupView: View {
                 // adopts the on-disk content (INT-782).
                 revisionMonitor.reconcile(tab: incomingTab)
             }
-            if followChrome, !hasSheetFocusIntent,
+            if followChrome, !hasSheetFocusIntent, newGroup.selectedTab != nil,
                 let incomingID = newGroup.selectedTabID,
                 oldGroup.selectedTabID != newGroup.selectedTabID
                     || oldGroup.selectedTab?.fileURL.standardizedFileURL.path

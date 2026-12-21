@@ -75,6 +75,14 @@ Adding or closing a pane redistributes space along that row or column. Dividers 
 
 To isolate a running pane, open the command palette (`⌘K`) and choose **Move Pane to New Workspace**. **Return Pane to Source Workspace** moves it back.
 
+### Terminal and document tabs
+
+Choose **Pane → New Shell Tab** or find **New Shell Tab** in the command palette. The first tab opens beside the active pane. Use **+** in the tab strip to open another shell, a Markdown file, branch changes or a pull request. Shell tabs inherit the active pane’s launch context, just like a split.
+
+Use `⌃⌘[` and `⌃⌘]` to switch tabs, and `⌃⌘W` to close the selected tab. `⌘W` also closes a focused terminal tab and warns about running activity. Hidden tabs keep their shells and scrollback. Attention appears on the tab and in the sidebar. Pane focus shortcuts skip hidden tabs.
+
+Splitting from a terminal tab creates a pane beside the tab group. In a narrow window the group can stack above or below the other pane. The saved split stays as you set it.
+
 ### Reuse the layout
 
 **Workspace → Save Layout as Preset…** writes `.awesomux/layouts/<name>.json` at the Git root, or in the working directory outside a repository. Check **Destination** before saving. If the name is taken, press `Return` or `Esc` to edit it, or `⌘Return` to replace the saved layout. Choose **Reveal in Finder** in the save notice to locate the file. Commit the file to share the layout.

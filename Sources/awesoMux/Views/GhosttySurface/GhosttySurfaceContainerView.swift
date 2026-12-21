@@ -213,6 +213,16 @@ final class GhosttySurfaceContainerView: NSView {
         postFocusReadinessIfMounted(surfaceView)
     }
 
+    func unmountSurface() {
+        guard let surface = ownedSurfaceView else { return }
+        if let window = surface.window, window.firstResponder === surface {
+            window.makeFirstResponder(nil)
+        }
+        surface.scrollContainer = nil
+        surface.removeFromSuperview()
+        mountedSurfaceView = nil
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window, let surfaceView = ownedSurfaceView else { return }
@@ -353,7 +363,9 @@ final class GhosttySurfaceContainerView: NSView {
     }
 
     private func synchronizeCoreSurface() {
-        guard let surfaceView = ownedSurfaceView else { return }
+        guard let surfaceView = ownedSurfaceView,
+            surfaceView.sessionStore.session(id: surfaceView.sessionID)?.layout.visiblePaneIDs.contains(surfaceView.paneID) == true
+        else { return }
 
         let width = scrollView.contentSize.width
         let height = surfaceView.frame.height

@@ -65,9 +65,12 @@ enum DestructivePaneActionConfirmationPolicy {
     static func decision(
         session: TerminalSession?,
         workspaces: WorkspaceConfig,
+        targetPaneID: TerminalPane.ID? = nil,
         now: Date = Date()
     ) -> Decision {
-        guard let session, let activePane = session.activePane else {
+        guard let session,
+            let activePane = session.layout.pane(id: targetPaneID ?? session.activePaneID)
+        else {
             return .unavailable
         }
 

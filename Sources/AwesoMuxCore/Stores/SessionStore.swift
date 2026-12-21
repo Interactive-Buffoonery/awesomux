@@ -1703,6 +1703,19 @@ public final class SessionStore {
     }
 
     @discardableResult
+    public func openShellTab(in sessionID: TerminalSession.ID) -> TerminalPane.ID? {
+        guard let position = position(for: sessionID),
+            let result = PaneLayoutReducer.openShellTab(
+                in: _groups[position.groupIndex].sessions[position.sessionIndex],
+                now: Date()
+            )
+        else { return nil }
+        _groups[position.groupIndex].sessions[position.sessionIndex] = result.session
+        commit(WorkspaceMutationEffect(needsFullRebuild: true))
+        return result.newPaneID
+    }
+
+    @discardableResult
     public func openFileBrowser(in sessionID: TerminalSession.ID) -> Bool {
         guard let position = position(for: sessionID),
             let session = PaneLayoutReducer.openFileBrowser(
@@ -1943,7 +1956,11 @@ public final class SessionStore {
                 in: _groups[position.groupIndex].sessions[position.sessionIndex]
             )
         {
+            let previousLayout = _groups[position.groupIndex].sessions[position.sessionIndex].layout
             _groups[position.groupIndex].sessions[position.sessionIndex] = session
+            if previousLayout != session.layout {
+                commit(WorkspaceMutationEffect(needsFullRebuild: true))
+            }
         }
         // Re-arm the dwell on focus activation even when the pane was already
         // active (e.g. the window regains key on the active pane) so the active

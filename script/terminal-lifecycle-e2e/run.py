@@ -300,6 +300,7 @@ def main():
     parser.add_argument("--bundle", type=Path, default=ROOT / "dist/awesoMux.app")
     parser.add_argument("--check-prerequisites", action="store_true")
     journeys = parser.add_mutually_exclusive_group()
+    journeys.add_argument("--terminal-tabs", action="store_true")
     journeys.add_argument("--scrollback", action="store_true")
     journeys.add_argument("--sidebar", action="store_true")
     journeys.add_argument("--pathbar", action="store_true")
@@ -814,7 +815,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 return len(sessions()) == 1
             poll("first backend", first_backend)
             first = next(iter(sessions()))
-            if args.project_transcripts or args.diagnose_startup or args.scrollback or args.pathbar or args.sidebar:
+            if args.terminal_tabs or args.project_transcripts or args.diagnose_startup or args.scrollback or args.pathbar or args.sidebar:
                 data = poll("shell identity", lambda: receipt(fixtures / (first + ".json")))
                 if data["session"] != first or data["profile"] != profile["profile"] \
                         or Path(data["namespace"]).resolve() != socket.resolve() or not alive(data["shellPID"]) \
@@ -828,6 +829,60 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
                 report["reason"] = "Startup ready; lifecycle and transcript journeys not executed"
                 log("startup", "pass")
+            elif args.terminal_tabs:
+                report["mode"] = report["activeScenario"] = "terminal-tabs"
+                menu("Pane", "New Shell Tab")
+                running_tab = poll("first tab backend", lambda: next(iter(sessions() - {first}), None))
+                identities[running_tab] = poll("first tab shell", lambda: receipt(fixtures / (running_tab + ".json")))
+                if identities[running_tab]["workspace"] != identities[first]["workspace"]:
+                    raise RuntimeError("Shell tab opened outside the active workspace")
+                type_into(running_tab, f"{shlex.quote(sys.executable)} {shlex.quote(str(fixture_helper))} job $$")
+                job = poll("foreground job started in tab", lambda: receipt(fixtures / "job.json"))
+                if not same_identity(job, running_tab) or not alive(job["jobPID"]):
+                    raise RuntimeError("Foreground job is not owned by the tab")
+
+                menu("Pane", "New Shell Tab")
+                sibling = poll("second tab backend", lambda: next(iter(sessions() - {first, running_tab}), None))
+
+                def focused_tab(session):
+                    state = snapshot()
+                    return (len(state["terminals"]) == 2 and state["focusedTerminal"]
+                            and terminal_matches(state["focusedDescription"], session))
+
+                poll("second shell tab focused", lambda: focused_tab(sibling))
+                for index in range(20):
+                    menu("Pane", "Next Tab")
+                    expected = running_tab if index % 2 == 0 else sibling
+                    poll("tab focus after switch", lambda: focused_tab(expected))
+                capture("terminal-tabs-after-switches")
+
+                menu("File", "New Workspace")
+                other = poll("other workspace backend", lambda: next(iter(sessions() - {first, running_tab, sibling}), None))
+                poll("other workspace visible", lambda: any(terminal_matches(t, other) for t in snapshot()["terminals"]))
+                menu("Workspace", "Previous Workspace")
+                poll("tab focus after workspace switch", lambda: focused_tab(sibling))
+                menu("Pane", "Next Tab")
+                poll("running tab focused", lambda: focused_tab(running_tab))
+                before = receipt(fixtures / "job.json")["heartbeat"]
+                poll("original job still writing", lambda: receipt(fixtures / "job.json")["heartbeat"] > before)
+                if sessions() != {first, running_tab, sibling, other} or not alive(job["jobPID"]):
+                    raise RuntimeError("Tab switching replaced the running process")
+                menu("Pane", "Next Tab")
+                poll("running tab hidden before quit", lambda: focused_tab(sibling))
+                menu(profile["display"], "Quit " + profile["display"])
+                poll("app quit with managed tabs", lambda: not owned_running(), seconds=35)
+                launch_app("terminal-tabs-restore")
+                state = poll("restored owned window", initial_window)
+                window_id = state["windowID"]
+                native("activate", window_id)
+                poll("restored window focused", activated_window)
+                poll("selected shell tab restored", lambda: focused_tab(sibling))
+                menu("Pane", "Previous Tab")
+                poll("original tab restored", lambda: focused_tab(running_tab))
+                if not alive(job["jobPID"]) or not same_identity(receipt(fixtures / "job.json"), running_tab):
+                    raise RuntimeError("Restored tab replaced the foreground process")
+                capture("terminal-tabs-restored")
+                log("terminal-tabs", "pass", switches=20, session=running_tab, jobPID=job["jobPID"])
             elif args.sidebar:
                 report["mode"] = report["activeScenario"] = "sidebar"
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))

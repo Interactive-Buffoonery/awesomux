@@ -64,6 +64,20 @@ struct TerminalSplitLayoutView: View {
                 dividerAbsorbsTopAccent ? activePaneAccentState : nil
 
             switch split.orientation {
+            case .vertical where stacksTabGroup(at: size.width, fraction: fraction):
+                VStack(spacing: 0) {
+                    firstLayout
+                        .frame(height: size.height * fraction)
+
+                    Rectangle()
+                        .fill(Color.aw.border2)
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+
+                    layoutView(split.second, abutsWindowTop: false)
+                        .frame(height: max(0, size.height * (1 - fraction) - 1))
+                }
+
             case .vertical:
                 HStack(spacing: 0) {
                     firstLayout
@@ -96,6 +110,16 @@ struct TerminalSplitLayoutView: View {
         .onChange(of: split.id) { _, _ in
             resetDrag()
         }
+    }
+
+    private func stacksTabGroup(at width: CGFloat, fraction: Double) -> Bool {
+        if case let .documentGroup(group) = split.first, !group.isBrowserOnly {
+            return width * fraction < 300
+        }
+        if case let .documentGroup(group) = split.second, !group.isBrowserOnly {
+            return width * (1 - fraction) < 300
+        }
+        return false
     }
 
     private var firstLayout: some View {

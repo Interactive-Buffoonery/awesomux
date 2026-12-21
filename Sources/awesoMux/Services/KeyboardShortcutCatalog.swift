@@ -185,6 +185,8 @@ enum KeyboardShortcutCatalog {
         keyDisplay: "N"
     )
 
+    static let newShellTabID = "newShellTab"
+
     static let setRemoteFileContextID = "setRemoteFileContext"
 
     static let openMarkdownFile = KeyBinding(
@@ -199,7 +201,7 @@ enum KeyboardShortcutCatalog {
     // set. App-level commands per ADR-0020 — never Ghostty keybindings.
     static let previousDocumentTab = KeyBinding(
         id: "previousDocumentTab",
-        action: "Previous Document Tab",
+        action: String(localized: "Previous Tab"),
         key: "[",
         modifiers: [.command, .control],
         keyDisplay: "[",
@@ -208,7 +210,7 @@ enum KeyboardShortcutCatalog {
 
     static let nextDocumentTab = KeyBinding(
         id: "nextDocumentTab",
-        action: "Next Document Tab",
+        action: String(localized: "Next Tab"),
         key: "]",
         modifiers: [.command, .control],
         keyDisplay: "]",
@@ -220,7 +222,7 @@ enum KeyboardShortcutCatalog {
     // (⌘W pane, ⇧⌘W workspace) with the document-tab modifier set.
     static let closeDocumentTab = KeyBinding(
         id: "closeDocumentTab",
-        action: "Close Document Tab",
+        action: String(localized: "Close Tab"),
         key: "w",
         modifiers: [.command, .control],
         keyDisplay: "W"
@@ -659,9 +661,9 @@ enum KeyboardShortcutCatalog {
                     KeyboardShortcutEntry(newWorkspaceGroup, detail: "Create a sidebar workspace group"),
                     KeyboardShortcutEntry(openMarkdownFile, detail: "Open a Markdown file in a document pane"),
                     KeyboardShortcutEntry(
-                        previousDocumentTab, detail: "Switch to the previous document tab", keywords: ["document", "tab"]),
-                    KeyboardShortcutEntry(nextDocumentTab, detail: "Switch to the next document tab", keywords: ["document", "tab"]),
-                    KeyboardShortcutEntry(closeDocumentTab, detail: "Close the selected document tab", keywords: ["document", "tab"]),
+                        previousDocumentTab, detail: "Switch to the previous tab", keywords: ["document", "tab"]),
+                    KeyboardShortcutEntry(nextDocumentTab, detail: "Switch to the next tab", keywords: ["document", "tab"]),
+                    KeyboardShortcutEntry(closeDocumentTab, detail: "Close the selected tab", keywords: ["document", "tab"]),
                     KeyboardShortcutEntry(
                         resumeAgentSession,
                         detail: "Stage the selected transcript's resume command in its terminal",

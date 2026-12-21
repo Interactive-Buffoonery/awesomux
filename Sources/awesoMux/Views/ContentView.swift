@@ -146,6 +146,7 @@ struct ContentView: View {
     @Environment(RemoteMarkdownRefreshCoordinator.self) private var remoteMarkdownRefreshCoordinator
     @Environment(RemoteMarkdownFetchProgressCoordinator.self)
     private var remoteMarkdownFetchProgressCoordinator
+    @Environment(\.workspaceTabActions) private var workspaceTabActions
     @Environment(\.branchChangesRefresh) private var branchChangesRefresh
     @Environment(\.remoteMarkdownRefresh) private var remoteMarkdownRefresh
     @Environment(\.controlActiveState) private var controlActiveState
@@ -464,6 +465,7 @@ struct ContentView: View {
                     .environment(remoteMarkdownRefreshCoordinator)
                     .environment(remoteMarkdownFetchProgressCoordinator)
                     .environment(documentTabActions)
+                    .environment(\.workspaceTabActions, workspaceTabActions)
                     .environment(\.branchChangesRefresh, branchChangesRefresh)
                     .environment(\.remoteMarkdownRefresh, remoteMarkdownRefresh)
                     .appearanceBridge(appSettingsStore)
