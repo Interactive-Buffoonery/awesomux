@@ -107,7 +107,7 @@ extension GhosttySurfaceNSView {
         else { return menu }
         let link = nativeMouseLink.withLock { $0 }
         guard !link.isUpdatingPosition, let value = link.value,
-            let url = OpenURLAction.resolve(value), TerminalPRLink(url) != nil,
+            let url = OpenURLAction.resolve(value), TerminalPRLink(recognizing: url) != nil,
             let session = sessionStore.session(id: sessionID),
             let pane = session.layout.pane(id: paneID)
         else { return menu }
@@ -118,6 +118,10 @@ extension GhosttySurfaceNSView {
                     guard let self else { return }
                     TerminalPRLinks.shared.open(url, session: session, pane: pane, store: self.sessionStore)
                 }
+            ),
+            (
+                String(localized: "Link PR"),
+                { TerminalPRLinks.shared.link(url, session: session, pane: pane) }
             ),
             (String(localized: "Open in Browser"), { GhosttyRuntime.openURL(url) }),
             (
@@ -133,7 +137,7 @@ extension GhosttySurfaceNSView {
                 guard let self, self.currentMouseSurfaceIdentity == identity,
                     self.sessionID == session.id, self.paneID == pane.id,
                     let livePane = self.sessionStore.session(id: session.id)?.layout.pane(id: pane.id),
-                    livePane.terminalSessionID == pane.terminalSessionID
+                    livePane.terminalSessionID == pane.terminalSessionID, livePane.remotePresentationHost == pane.remotePresentationHost
                 else { return }
                 action.1()
             }

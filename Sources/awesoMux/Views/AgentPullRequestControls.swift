@@ -18,7 +18,7 @@ struct AgentPullRequestControls: View {
 
     var body: some View {
         let linked = links.links(session: session, pane: pane)
-        VStack(alignment: .trailing, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             if menuOnly, linked.count == 1, let url = linked.first {
                 menu(url)
             } else if menuOnly, !linked.isEmpty {
@@ -28,37 +28,70 @@ struct AgentPullRequestControls: View {
                     }
                 }
                 .frame(height: min(CGFloat(linked.count) * 188, 380))
-            } else if let url = linked.first(where: { links.isVisible($0, session: session, pane: pane) }) ?? linked.first {
-                let visible = links.isVisible(url, session: session, pane: pane)
-                Button {
-                    links.toggle(url, session: session, pane: pane, store: store)
-                } label: {
-                    Label(
-                        "#\(url.lastPathComponent)" + (linked.count > 1 ? " +\(linked.count - 1)" : ""), systemImage: "arrow.triangle.pull"
-                    )
-                    .awFont(AwFont.Mono.pill)
-                    .foregroundStyle(visible ? Color.aw.surface.chrome : Color.aw.accentOnChrome(accentResolver.accent))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        visible
-                            ? Color.aw.accentOnChrome(accentResolver.accent) : Color.aw.accentOnChrome(accentResolver.accent).opacity(0.12),
-                        in: Capsule())
+            } else {
+                ForEach(linked, id: \.absoluteString) { url in
+                    linkedButton(url)
                 }
-                .buttonStyle(.plain)
-                .help(visible ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request"))
-                .accessibilityActions { actions(url) }
             }
-            if menuOnly || linked.isEmpty, let candidate = links.candidate(session: session, pane: pane) {
-                Button(String(localized: "Link PR #\(candidate.lastPathComponent)")) {
+            if let candidate = links.candidate(session: session, pane: pane) {
+                Button {
                     links.link(candidate, session: session, pane: pane)
                     closeMenu?()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(String(localized: "Link PR"))
+                        reference(candidate)
+                    }
                 }
                 .awFont(AwFont.Mono.pill)
                 .awButtonStyle(.link)
+                .accessibilityLabel(String(localized: "Link PR \(candidate.pathComponents[2]) #\(candidate.lastPathComponent)"))
                 .help(candidate.absoluteString)
             }
+            if menuOnly || !linked.isEmpty {
+                Button {
+                    closeMenu?()
+                    Task { await links.promptToLink(session: session, pane: pane, store: store) }
+                } label: {
+                    Label(
+                        linked.isEmpty ? String(localized: "Link PR…") : String(localized: "Link another PR…"),
+                        systemImage: "plus"
+                    )
+                }
+                .awFont(AwFont.UI.meta)
+                .awButtonStyle(.link)
+            }
         }
+    }
+
+    private func reference(_ url: URL) -> some View {
+        HStack(spacing: 4) {
+            Text(verbatim: url.pathComponents[2]).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: "#\(url.lastPathComponent)").lineLimit(1).layoutPriority(1)
+        }
+    }
+
+    private func linkedButton(_ url: URL) -> some View {
+        let visible = links.isVisible(url, session: session, pane: pane)
+        let accent = Color.aw.accentOnChrome(accentResolver.accent)
+        return Button {
+            links.toggle(url, session: session, pane: pane, store: store)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.triangle.pull").accessibilityHidden(true)
+                reference(url)
+            }
+            .awFont(AwFont.Mono.pill)
+            .foregroundStyle(visible ? Color.aw.surface.chrome : accent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(visible ? accent : accent.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(url.absoluteString)
+        .accessibilityLabel(Text(verbatim: "\(url.pathComponents[2]) #\(url.lastPathComponent)"))
+        .accessibilityHint(visible ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request"))
+        .accessibilityActions { actions(url) }
     }
 
     private func menu(_ url: URL) -> some View {

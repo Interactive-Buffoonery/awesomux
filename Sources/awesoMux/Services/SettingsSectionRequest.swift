@@ -11,7 +11,10 @@ import Observation
 final class SettingsSectionRequest {
     private(set) var pending: SettingsSectionID?
 
-    func request(_ section: SettingsSectionID) {
+    var sourceControlHost: String?
+
+    func request(_ section: SettingsSectionID, host: String? = nil) {
+        sourceControlHost = host
         pending = section
     }
 

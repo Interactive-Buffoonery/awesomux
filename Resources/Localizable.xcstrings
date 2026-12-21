@@ -1807,9 +1807,6 @@
     "Choose an agent provider and an absolute executable path." : {
 
     },
-    "Choose and verify a matching account in Source Control settings." : {
-
-    },
     "Choose Emoji…" : {
       "comment" : "Opens the macOS character panel to choose a workspace emoji."
     },
@@ -2204,6 +2201,9 @@
     },
     "Connect" : {
       "comment" : "Button that creates a managed SSH workspace"
+    },
+    "Connect to %arg" : {
+
     },
     "Connect via SSH" : {
       "comment" : "Title of the Connect via SSH sheet"
@@ -3134,7 +3134,7 @@
     "Enter a destination to enable Connect" : {
       "comment" : "Accessibility hint for the disabled Connect button in the Connect via SSH sheet"
     },
-    "Enter a full HTTPS pull request URL for a host in Source Control settings." : {
+    "Enter a full HTTPS pull request URL ending in /pull/123." : {
 
     },
     "Enter a host to enable Create" : {
@@ -3970,14 +3970,36 @@
     "Line review comment" : {
 
     },
+    "Link another PR…" : {
+
+    },
     "Link opened, permission not saved" : {
       "comment" : "Warning title after opening a website when saving its browser permission fails"
     },
-    "Link PR #%arg" : {
+    "Link PR" : {
+
+    },
+    "Link PR %arg #%arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Link PR %1$arg #%2$arg"
+          }
+        }
+      }
+    },
+    "Link PR…" : {
 
     },
     "Link preview: %arg" : {
       "comment" : "VoiceOver announcement when a hovered hyperlink preview popover appears\nVoiceOver label for the hovered hyperlink preview popover"
+    },
+    "Link Pull Request" : {
+
+    },
+    "Link this pull request without signing in, or set up a connection to open it in awesoMux." : {
+
     },
     "linked worktree" : {
       "comment" : "Accessibility state for a linked worktree."
@@ -5157,6 +5179,9 @@
     },
     "Paste" : {
       "comment" : "Terminal context menu item that pastes the clipboard into the terminal"
+    },
+    "Paste a pull request URL to keep it on this agent’s card." : {
+
     },
     "Paste a pull request URL. This Mac uses your Source Control connection to open it." : {
 
@@ -8234,6 +8259,9 @@
         }
       }
     },
+    "Verify an account on this Mac to open this pull request in awesoMux." : {
+
+    },
     "Verify the account in Source Control settings before continuing." : {
 
     },
@@ -8251,9 +8279,6 @@
 
     },
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
-
-    },
-    "Verify your account on this Mac to open this pull request in awesoMux." : {
 
     },
     "Verifying connection" : {

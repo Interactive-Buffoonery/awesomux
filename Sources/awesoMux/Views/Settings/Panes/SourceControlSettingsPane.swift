@@ -3,6 +3,7 @@ import DesignSystem
 import SwiftUI
 
 struct SourceControlSettingsPane: View {
+    @Environment(SettingsSectionRequest.self) private var sectionRequest
     private let catalog = SourceControlProfiles.shared
     @State private var selection: UUID?
     @State private var editor: SourceControlProfileEditor.Selection?
@@ -70,6 +71,17 @@ struct SourceControlSettingsPane: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            }
+        }
+        .onChange(of: sectionRequest.sourceControlHost, initial: true) { _, host in
+            guard let host else { return }
+            sectionRequest.sourceControlHost = nil
+            guard editor == nil, catalog.loadError == nil else { return }
+            if let profile = catalog.profiles.first(where: { $0.host == host }) {
+                selection = profile.id
+                clearTest()
+            } else {
+                editor = .init(original: nil, host: host)
             }
         }
         .sheet(item: $editor) { selection in
@@ -483,6 +495,7 @@ struct SourceControlProfileEditor: View {
     struct Selection: Identifiable {
         let id = UUID()
         let original: SourceControlProfile?
+        var host: String? = nil
     }
 
     let selection: Selection
@@ -496,7 +509,7 @@ struct SourceControlProfileEditor: View {
     init(selection: Selection, save: @escaping (SourceControlProfile) throws -> Void) {
         self.selection = selection
         self.save = save
-        let draft = selection.original ?? SourceControlProfile()
+        let draft = selection.original ?? SourceControlProfile(name: selection.host ?? "", host: selection.host ?? "github.com")
         _draft = State(initialValue: draft)
         _proxy = State(initialValue: draft.proxy?.absoluteString ?? "")
         _configDirectory = State(initialValue: draft.configDirectory ?? "")

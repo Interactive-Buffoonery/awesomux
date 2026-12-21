@@ -174,24 +174,30 @@ struct PullRequestDocumentOpener {
 
 private struct PullRequestSelectorSheet: View {
     let detail: String
-    let urlOnly: Bool
+    let mode: PullRequestSelectionPrompt.Mode
     let complete: (PullRequestSelectionPrompt.Choice?) -> Void
     @State var input: String
     @FocusState private var isInputFocused: Bool
+    private var canSubmit: Bool { !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(String(localized: "Open Pull Request"))
+            Text(mode.title)
                 .awFont(AwFont.UI.title)
                 .accessibilityAddTraits(.isHeader)
             Text(detail)
                 .awFont(AwFont.UI.label)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(urlOnly ? String(localized: "Pull request URL") : String(localized: "Pull request number or URL"), text: $input)
+            TextField(
+                mode == .checkout ? String(localized: "Pull request number or URL") : String(localized: "Pull request URL"), text: $input
+            )
                 .textFieldStyle(.roundedBorder)
                 .focused($isInputFocused)
+            .onSubmit {
+                if canSubmit { complete(.selection(input)) }
+            }
             HStack {
-                if !urlOnly {
+                if mode == .checkout {
                     Button(String(localized: "Choose Worktree…")) { complete(.worktree) }
                         .awButtonStyle(.ghost)
                 }
@@ -199,10 +205,10 @@ private struct PullRequestSelectorSheet: View {
                 Button(String(localized: "Cancel")) { complete(nil) }
                     .keyboardShortcut(.cancelAction)
                     .awButtonStyle(.ghost)
-                Button(String(localized: "Open")) { complete(.selection(input)) }
+                Button(mode == .link ? String(localized: "Link PR") : String(localized: "Open")) { complete(.selection(input)) }
                     .keyboardShortcut(.defaultAction)
                     .awButtonStyle(.primary)
-                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!canSubmit)
             }
         }
         .dialogSurface(width: 470)
@@ -217,12 +223,20 @@ enum PullRequestSelectionPrompt {
         case worktree
     }
 
-    static func choose(detail: String, initialValue: String?, urlOnly: Bool = false) async -> Choice? {
+    enum Mode {
+        case checkout, remote, link
+
+        var title: String {
+            self == .link ? String(localized: "Link Pull Request") : String(localized: "Open Pull Request")
+        }
+    }
+
+    static func choose(detail: String, initialValue: String?, mode: Mode = .checkout) async -> Choice? {
         guard let window = AppDialog.sheetOwner, await AppDialog.waitForSheetSlot(on: window) else { return nil }
         var result: Choice?
-        let panel = AwModal(title: String(localized: "Open Pull Request")) { finish in
+        let panel = AwModal(title: mode.title) { finish in
             PullRequestSelectorSheet(
-                detail: detail, urlOnly: urlOnly,
+                detail: detail, mode: mode,
                 complete: { choice in
                     result = choice
                     finish(choice == nil ? .cancel : .OK)
