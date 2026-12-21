@@ -3979,15 +3979,11 @@
     "Link PR" : {
 
     },
-    "Link PR %arg #%arg" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Link PR %1$arg #%2$arg"
-          }
-        }
-      }
+    "Link PR #%arg" : {
+
+    },
+    "Link PR %arg" : {
+
     },
     "Link PR…" : {
 
@@ -3999,6 +3995,9 @@
 
     },
     "Link this pull request without signing in, or set up a connection to open it in awesoMux." : {
+
+    },
+    "Linked Pull Requests" : {
 
     },
     "linked worktree" : {

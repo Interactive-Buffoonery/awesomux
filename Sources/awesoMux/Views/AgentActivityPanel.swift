@@ -429,6 +429,7 @@ struct AgentActivityPanel: View {
                 .buttonStyle(.plain)
                 .focusable(false)
                 .accessibilityHidden(true)
+                controls
             }
             Button {
                 navigate(to: item.row)
@@ -479,7 +480,6 @@ struct AgentActivityPanel: View {
                     localized: "Goes to this agent's pane without answering or approving its request", comment: "Agent row navigation hint")
             )
             .accessibilityAddTraits(selected ? .isSelected : [])
-            controls
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     if available && active && item.row.state.awState == .thinking {

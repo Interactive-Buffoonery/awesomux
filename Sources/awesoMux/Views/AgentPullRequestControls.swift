@@ -28,30 +28,44 @@ struct AgentPullRequestControls: View {
                     }
                 }
                 .frame(height: min(CGFloat(linked.count) * 188, 380))
-            } else {
-                ForEach(linked, id: \.absoluteString) { url in
-                    linkedButton(url)
+            } else if let first = linked.first {
+                let visible = linked.first { links.isVisible($0, session: session, pane: pane) }
+                if linked.count == 1 {
+                    let hint = visible != nil ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request")
+                    Button {
+                        links.toggle(first, session: session, pane: pane, store: store)
+                    } label: {
+                        badge(first, visible: visible != nil, additional: 0)
+                    }
+                    .buttonStyle(.plain)
+                    .help(hint)
+                    .accessibilityLabel(Text(verbatim: reference(first)))
+                    .accessibilityHint(hint)
+                    .accessibilityActions { actions(first) }
+                } else {
+                    let title = String(localized: "Linked Pull Requests")
+                    AppDropdown(items: dropdownItems(linked, visible: visible), menuTitle: title) {
+                        badge(visible ?? first, visible: visible != nil, additional: linked.count - 1)
+                    }
+                    .accessibilityLabel(title)
+                    .accessibilityValue(Text(verbatim: reference(visible ?? first)))
+                    .accessibilityHint("Opens menu")
+                    .help(title)
                 }
             }
-            if let candidate = links.candidate(session: session, pane: pane) {
-                Button {
+            if menuOnly || linked.isEmpty, let candidate = links.candidate(session: session, pane: pane) {
+                Button(String(localized: "Link PR #\(candidate.lastPathComponent)")) {
                     links.link(candidate, session: session, pane: pane)
                     closeMenu?()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(String(localized: "Link PR"))
-                        reference(candidate)
-                    }
                 }
                 .awFont(AwFont.Mono.pill)
                 .awButtonStyle(.link)
-                .accessibilityLabel(String(localized: "Link PR \(candidate.pathComponents[2]) #\(candidate.lastPathComponent)"))
                 .help(candidate.absoluteString)
             }
-            if menuOnly || !linked.isEmpty {
+            if menuOnly {
                 Button {
                     closeMenu?()
-                    Task { await links.promptToLink(session: session, pane: pane, store: store) }
+                    promptToLink()
                 } label: {
                     Label(
                         linked.isEmpty ? String(localized: "Link PR…") : String(localized: "Link another PR…"),
@@ -64,34 +78,53 @@ struct AgentPullRequestControls: View {
         }
     }
 
-    private func reference(_ url: URL) -> some View {
-        HStack(spacing: 4) {
-            Text(verbatim: url.pathComponents[2]).lineLimit(1).truncationMode(.middle)
-            Text(verbatim: "#\(url.lastPathComponent)").lineLimit(1).layoutPriority(1)
+    private func badge(_ url: URL, visible: Bool, additional: Int) -> some View {
+        let accent = Color.aw.accentOnChrome(accentResolver.accent)
+        return HStack(spacing: 4) {
+            Label("#\(url.lastPathComponent)" + (additional > 0 ? " +\(additional)" : ""), systemImage: "arrow.triangle.pull")
+            if additional > 0 {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .medium))
+                    .accessibilityHidden(true)
+            }
         }
+        .awFont(AwFont.Mono.pill)
+        .foregroundStyle(visible ? Color.aw.surface.chrome : accent)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(visible ? accent : accent.opacity(0.12), in: Capsule())
+        .fixedSize()
     }
 
-    private func linkedButton(_ url: URL) -> some View {
-        let visible = links.isVisible(url, session: session, pane: pane)
-        let accent = Color.aw.accentOnChrome(accentResolver.accent)
-        return Button {
-            links.toggle(url, session: session, pane: pane, store: store)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.triangle.pull").accessibilityHidden(true)
-                reference(url)
+    private func reference(_ url: URL) -> String {
+        "\(url.pathComponents[2]) #\(url.lastPathComponent)"
+    }
+
+    private func dropdownItems(_ linked: [URL], visible: URL?) -> [AppDropdownItem] {
+        let groups = Dictionary(grouping: linked, by: reference)
+        var items = linked.map { url in
+            let name = reference(url)
+            let title = groups[name]?.count == 1 ? name : url.absoluteString
+            return AppDropdownItem(
+                title: title, id: url, isSelected: url == visible,
+                accessibilityHint: url == visible ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request")
+            ) {
+                links.toggle(url, session: session, pane: pane, store: store)
             }
-            .awFont(AwFont.Mono.pill)
-            .foregroundStyle(visible ? Color.aw.surface.chrome : accent)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(visible ? accent : accent.opacity(0.12), in: Capsule())
         }
-        .buttonStyle(.plain)
-        .help(url.absoluteString)
-        .accessibilityLabel(Text(verbatim: "\(url.pathComponents[2]) #\(url.lastPathComponent)"))
-        .accessibilityHint(visible ? String(localized: "Hide Pull Request") : String(localized: "Show Pull Request"))
-        .accessibilityActions { actions(url) }
+        items.append(.separator)
+        if let candidate = links.candidate(session: session, pane: pane) {
+            items.append(
+                AppDropdownItem(title: String(localized: "Link PR \(reference(candidate))"), id: candidate) {
+                    links.link(candidate, session: session, pane: pane)
+                })
+        }
+        items.append(AppDropdownItem(title: String(localized: "Link another PR…"), action: promptToLink))
+        return items
+    }
+
+    private func promptToLink() {
+        Task { await links.promptToLink(session: session, pane: pane, store: store) }
     }
 
     private func menu(_ url: URL) -> some View {
