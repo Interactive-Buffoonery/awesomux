@@ -2927,46 +2927,43 @@ package struct AwesoMuxApp: App {
     /// swap with). Mirrors the drag-path center-drop swap as a keyboard action.
     private func nextPaneIDForSwap(
         in session: TerminalSession
-    ) -> (index: Int, id: TerminalPane.ID)? {
+    ) -> TerminalPane.ID? {
         let paneIDs = session.layout.splitTreePaneIDs
         guard paneIDs.count > 1,
             let activeIndex = paneIDs.firstIndex(of: session.activePaneID)
         else {
             return nil
         }
-        let nextIndex = (activeIndex + 1) % paneIDs.count
-        return (nextIndex, paneIDs[nextIndex])
+        return paneIDs[(activeIndex + 1) % paneIDs.count]
     }
 
     private var canSwapActivePaneWithNext: Bool {
         guard let session = sessionStore.selectedSession,
-            let next = nextPaneIDForSwap(in: session)
+            let nextID = nextPaneIDForSwap(in: session)
         else {
             return false
         }
         return sessionStore.canSwapPanes(
             firstID: session.activePaneID,
-            secondID: next.id,
+            secondID: nextID,
             in: session.id
         )
     }
 
     private func swapActivePaneWithNext() {
         guard let session = sessionStore.selectedSession,
-            let next = nextPaneIDForSwap(in: session),
-            let visibleIndex = session.layout.visiblePaneIDs.firstIndex(of: next.id),
+            let nextID = nextPaneIDForSwap(in: session),
+            let destination = session.layout.visiblePaneNumber(for: nextID),
             sessionStore.swapPanes(
                 firstID: session.activePaneID,
-                secondID: next.id,
+                secondID: nextID,
                 in: session.id
             )
         else {
             return
         }
-        // Announce the visible slot the active pane moved into, so a selected
-        // terminal tab before it keeps its number.
         let announcement = String(
-            localized: "Swapped with pane \(visibleIndex + 1)",
+            localized: "Swapped with pane \(destination)",
             comment:
                 "VoiceOver announcement after swapping the active pane with the next pane in depth-first order; argument is the 1-based pane index."
         )
