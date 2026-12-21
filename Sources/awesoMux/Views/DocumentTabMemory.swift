@@ -80,7 +80,6 @@ struct DocumentTabMemory {
     }
 
     private var entries: [DocumentPane.ID: Entry] = [:]
-    private var renderedTabID: DocumentPane.ID?
 
     struct ReaderViewport {
         let offset: CGFloat
@@ -113,6 +112,12 @@ struct DocumentTabMemory {
             changes: scroll.changes ?? entry.pullRequestScroll?.changes
         )
         entries[tab.id] = entry
+    }
+
+    /// An ordinary tab switch reopens a pull request at its section, not at
+    /// the offset saved when it last moved in or out of side by side.
+    mutating func clearPullRequestScroll(for tab: DocumentPane) {
+        entries[tab.id]?.pullRequestScroll = nil
     }
 
     mutating func storeAnnotationDraft(_ draft: DocumentPaneView.AnnotationDraft, for tab: DocumentPane) {
@@ -155,14 +160,14 @@ struct DocumentTabMemory {
         entry(for: tab)?.isCopyMode ?? false
     }
 
-    mutating func storeRender(_ render: Render, for tab: DocumentPane) {
-        if let renderedTabID, renderedTabID != tab.id {
-            entries[renderedTabID]?.render = nil
+    /// Keeps renders only for tabs on screen; side by side shows two.
+    mutating func storeRender(_ render: Render, for tab: DocumentPane, visibleTabIDs: Set<DocumentPane.ID>) {
+        for id in entries.keys where id != tab.id && !visibleTabIDs.contains(id) {
+            entries[id]?.render = nil
         }
         var entry = matchingOrFresh(for: tab)
         entry.render = render
         entries[tab.id] = entry
-        renderedTabID = tab.id
     }
 
     /// `nil` clears the anchor — a tab left scrolled to the top should reopen
@@ -187,9 +192,6 @@ struct DocumentTabMemory {
             uniquingKeysWith: { first, _ in first }
         )
         entries = entries.filter { id, entry in paths[id] == entry.sourcePath }
-        if let renderedTabID, entries[renderedTabID]?.render == nil {
-            self.renderedTabID = nil
-        }
     }
 
     private func entry(for tab: DocumentPane) -> Entry? {

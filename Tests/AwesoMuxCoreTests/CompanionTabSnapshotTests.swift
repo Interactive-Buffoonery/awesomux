@@ -33,6 +33,30 @@ struct CompanionTabSnapshotTests {
         #expect(group.entries.map(\.id) == snapshot.groups[0].sessions[0].layout.firstDocumentGroup?.entries.map(\.id))
     }
 
+    @Test("closing a pane beside a companion shell keeps focus where the user is typing", arguments: [false, true])
+    func closingPaneKeepsFocus(closesAnchor: Bool) throws {
+        let (snapshot, companion) = fixture(terminal: true)
+        var session = snapshot.groups[0].sessions[0]
+        let other = TerminalPane(title: "Other", workingDirectory: "/tmp", executionPlan: .local)
+        if closesAnchor {
+            // The strip's shell replaces the last anchor, so the companion returns to the strip.
+            var group = try #require(session.layout.firstDocumentGroup)
+            group.entries.append(.terminal(other))
+            group.selectedTabID = other.id
+            session.layout = try #require(session.layout.replacingDocumentGroup(id: group.id, with: group))
+            session.activePaneID = companion.tabID
+        } else {
+            session.layout = session.layout.wrappedInRootSplit(adding: other, on: .right)
+            session.activePaneID = other.id
+        }
+
+        let closed = try #require(
+            PaneLayoutReducer.closePane(id: closesAnchor ? companion.anchorPaneID : companion.tabID, in: session)?.session)
+
+        #expect(closed.activePaneID == session.activePaneID)
+        #expect(closed.layout.visiblePaneIDs.contains(session.activePaneID))
+    }
+
     private func fixture(terminal: Bool) -> (SessionSnapshot, DocumentGroup.Companion) {
         let anchor = TerminalPane(title: "Anchor", workingDirectory: "/tmp", executionPlan: .local)
         let moved: PaneTab =

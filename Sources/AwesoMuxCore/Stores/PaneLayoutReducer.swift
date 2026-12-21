@@ -827,10 +827,10 @@ struct PaneLayoutReducer: Sendable {
         }
 
         let activeReplacementID: TerminalPane.ID
-        if let companion = session.layout.firstDocumentGroup?.companion, companion.tabID == paneID {
-            activeReplacementID = companion.anchorPaneID
-        } else if session.activePaneID != paneID, layout.visiblePaneIDs.contains(session.activePaneID) {
+        if session.activePaneID != paneID, layout.visiblePaneIDs.contains(session.activePaneID) {
             activeReplacementID = session.activePaneID
+        } else if let companion = session.layout.firstDocumentGroup?.companion, companion.tabID == paneID {
+            activeReplacementID = companion.anchorPaneID
         } else if session.layout.firstDocumentGroup?.selectedTerminal?.id == paneID {
             activeReplacementID = layout.firstDocumentGroup?.selectedTerminal?.id ?? layout.firstPaneID
         } else if session.layout.splitTreePaneIDs == [paneID] {

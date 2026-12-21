@@ -226,7 +226,7 @@ public extension TerminalPaneLayout {
         group.removeEntry(at: index)
         return group.entries.isEmpty
             ? promoted.removingDocumentGroup(id: group.id)
-            : promoted.replacingDocumentGroup(id: group.id, with: group)
+            : promoted.replacingDocumentGroup(id: group.id, with: group)?.normalizingCompanion()
     }
 
     func normalizingCompanion() -> Self {

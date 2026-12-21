@@ -375,7 +375,9 @@ struct DocumentGroupView: View {
                         }
                     },
                     onRenderCompleted: { render in
-                        tabMemory.storeRender(render, for: document)
+                        tabMemory.storeRender(
+                            render, for: document,
+                            visibleTabIDs: Set([group.selectedTabID, group.companion?.tabID].compactMap(\.self)))
                         // What just rendered is now what the user has seen:
                         // the monitor's background diffs for this tab measure
                         // from here on.
@@ -588,6 +590,9 @@ struct DocumentGroupView: View {
                 // anchor beats saving the wrong tab's position.
                 if let capture = scrollAnchorCapture.registeredCapture(for: oldSelectedTabID) {
                     tabMemory.storeScrollAnchor(capture(), for: outgoingTab)
+                }
+                if newGroup.companion?.tabID != oldSelectedTabID {
+                    tabMemory.clearPullRequestScroll(for: outgoingTab)
                 }
             }
             if oldGroup.selectedTabID != newGroup.selectedTabID,
