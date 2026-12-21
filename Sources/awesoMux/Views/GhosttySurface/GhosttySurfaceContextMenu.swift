@@ -120,7 +120,7 @@ extension GhosttySurfaceNSView {
                 }
             ),
             (
-                String(localized: "Link PR"),
+                String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it."),
                 { TerminalPRLinks.shared.link(url, session: session, pane: pane) }
             ),
             (String(localized: "Open in Browser"), { GhosttyRuntime.openURL(url) }),

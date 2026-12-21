@@ -4581,15 +4581,14 @@ package struct AwesoMuxApp: App {
                         stillCurrent()
                     else { return }
                     value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let url = URL(string: value ?? ""), let target = TerminalPRLink(recognizing: url) {
-                        if target.identity() == nil {
-                            await TerminalPRLinks.shared.route(url, sessionID: session.id, paneID: pane.id, store: sessionStore)
-                        } else {
-                            TerminalPRLinks.shared.open(url, session: session, pane: pane, store: sessionStore)
-                        }
+                    if let url = URL(string: value ?? ""), TerminalPRLink(recognizing: url) != nil {
+                        await TerminalPRLinks.shared.route(
+                            url, sessionID: session.id, paneID: pane.id, store: sessionStore, destination: .app)
                         return
                     }
-                    detail = String(localized: "Enter a full HTTPS pull request URL ending in /pull/123.")
+                    detail = String(
+                        localized: "Enter a full HTTPS pull request URL ending in /pull/123.",
+                        comment: "Invalid pull request URL. Keep the example path literal.")
                 }
                 return
             }

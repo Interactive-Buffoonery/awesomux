@@ -121,7 +121,9 @@ final class TerminalPRLinks {
 
     func promptToLink(session: TerminalSession, pane: TerminalPane, store: SessionStore) async {
         var value: String?
-        var detail = String(localized: "Paste a pull request URL to keep it on this agent’s card.")
+        var detail = String(
+            localized: "Paste a pull request URL to keep it on this agent’s card.",
+            comment: "Instructions in the dialog for linking a pull request.")
         while case .selection(let input) = await PullRequestSelectionPrompt.choose(
             detail: detail, initialValue: value, mode: .link)
         {
@@ -132,7 +134,9 @@ final class TerminalPRLinks {
                 return
             }
             value = text
-            detail = String(localized: "Enter a full HTTPS pull request URL ending in /pull/123.")
+            detail = String(
+                localized: "Enter a full HTTPS pull request URL ending in /pull/123.",
+                comment: "Invalid pull request URL. Keep the example path literal.")
         }
     }
 
@@ -175,8 +179,10 @@ final class TerminalPRLinks {
         guard let identity = TerminalPRLink(url)?.identity() else {
             guard let target = TerminalPRLink(recognizing: url) else { return }
             AppDialog.notice(
-                String(localized: "Connect to \(target.host)"),
-                String(localized: "Verify an account on this Mac to open this pull request in awesoMux."),
+                String(localized: "Connect to \(target.host)", comment: "Connection prompt title containing a GitHub host name."),
+                String(
+                    localized: "Verify an account on this Mac to open this pull request in awesoMux.",
+                    comment: "Explains why opening a linked pull request requires a connection."),
                 actionTitle: String(localized: "Set Up Connection…")
             ) {
                 NotificationCenter.default.post(name: .openSourceControlSettings, object: target.host)
@@ -189,11 +195,13 @@ final class TerminalPRLinks {
         }
     }
 
-    func route(_ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore) async {
+    func route(
+        _ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore, destination: TerminalPRDestination? = nil
+    ) async {
         guard let target = TerminalPRLink(recognizing: url) else { GhosttyRuntime.openURL(url); return }
         guard let session = store.session(id: sessionID), let pane = session.layout.pane(id: paneID) else { return }
         let preference = TerminalPRDestination.preference(for: target.host)
-        var choice = preference.wrappedValue
+        var choice = destination ?? preference.wrappedValue
         if choice == .ask || (choice == .app && target.identity() == nil) {
             guard !choosing, let window = AppDialog.sheetOwner else { return }
             choosing = true
@@ -244,7 +252,11 @@ private struct TerminalPRChooser: View {
             Text(target.host).awFont(AwFont.Mono.pill).foregroundStyle(Color.aw.text3)
             Text(verbatim: "\(target.repository) #\(target.number)").awFont(AwFont.UI.title)
             if needsSetup {
-                Text(String(localized: "Link this pull request without signing in, or set up a connection to open it in awesoMux."))
+                Text(
+                    String(
+                        localized: "Link this pull request without signing in, or set up a connection to open it in awesoMux.",
+                        comment: "Choices for a pull request on an unverified host.")
+                )
                     .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
             } else {
                 Toggle(String(localized: "Remember for pull requests on \(target.host)"), isOn: $remember)
@@ -262,7 +274,8 @@ private struct TerminalPRChooser: View {
         Button(String(localized: "Cancel")) { complete(.ask, false) }.keyboardShortcut(.cancelAction).awButtonStyle(.ghost)
         Button(String(localized: "Open in Browser")) { complete(.browser, remember) }.awButtonStyle(.ghost)
         if needsSetup {
-            Button(String(localized: "Link PR"), action: linkOnly).awButtonStyle(.ghost)
+            Button(String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it."), action: linkOnly)
+                .awButtonStyle(.ghost)
         }
         Button(needsSetup ? String(localized: "Set Up Connection…") : String(localized: "Open in awesoMux")) {
             complete(.app, remember)

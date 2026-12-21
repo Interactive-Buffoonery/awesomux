@@ -43,7 +43,8 @@ struct AgentPullRequestControls: View {
                     .accessibilityHint(hint)
                     .accessibilityActions { actions(first) }
                 } else {
-                    let title = String(localized: "Linked Pull Requests")
+                    let title = String(
+                        localized: "Linked Pull Requests", comment: "Title of the menu on the agent card’s pull request badge.")
                     AppDropdown(items: dropdownItems(linked, visible: visible), menuTitle: title) {
                         badge(visible ?? first, visible: visible != nil, additional: linked.count - 1)
                     }
@@ -68,7 +69,10 @@ struct AgentPullRequestControls: View {
                     promptToLink()
                 } label: {
                     Label(
-                        linked.isEmpty ? String(localized: "Link PR…") : String(localized: "Link another PR…"),
+                        linked.isEmpty
+                            ? String(localized: "Link PR…", comment: "Open a dialog to paste the first pull request URL for an agent.")
+                            : String(
+                                localized: "Link another PR…", comment: "Open a dialog to attach another pull request to the same agent."),
                         systemImage: "plus"
                     )
                 }
@@ -115,11 +119,18 @@ struct AgentPullRequestControls: View {
         items.append(.separator)
         if let candidate = links.candidate(session: session, pane: pane) {
             items.append(
-                AppDropdownItem(title: String(localized: "Link PR \(reference(candidate))"), id: candidate) {
+                AppDropdownItem(
+                    title: String(
+                        localized: "Link PR \(reference(candidate))",
+                        comment: "Menu action to attach a detected repository and pull request number."), id: candidate
+                ) {
                     links.link(candidate, session: session, pane: pane)
                 })
         }
-        items.append(AppDropdownItem(title: String(localized: "Link another PR…"), action: promptToLink))
+        items.append(
+            AppDropdownItem(
+                title: String(localized: "Link another PR…", comment: "Open a dialog to attach another pull request to the same agent."),
+                action: promptToLink))
         return items
     }
 

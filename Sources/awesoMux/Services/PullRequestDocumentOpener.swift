@@ -205,10 +205,14 @@ private struct PullRequestSelectorSheet: View {
                 Button(String(localized: "Cancel")) { complete(nil) }
                     .keyboardShortcut(.cancelAction)
                     .awButtonStyle(.ghost)
-                Button(mode == .link ? String(localized: "Link PR") : String(localized: "Open")) { complete(.selection(input)) }
+                Button(
+                    mode == .link
+                        ? String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it.")
+                        : String(localized: "Open")
+                ) { complete(.selection(input)) }
                     .keyboardShortcut(.defaultAction)
                     .awButtonStyle(.primary)
-                    .disabled(!canSubmit)
+                .disabled(!canSubmit)
             }
         }
         .dialogSurface(width: 470)
@@ -227,7 +231,9 @@ enum PullRequestSelectionPrompt {
         case checkout, remote, link
 
         var title: String {
-            self == .link ? String(localized: "Link Pull Request") : String(localized: "Open Pull Request")
+            self == .link
+                ? String(localized: "Link Pull Request", comment: "Title of the dialog for adding a pull request to an agent card.")
+                : String(localized: "Open Pull Request")
         }
     }
 
