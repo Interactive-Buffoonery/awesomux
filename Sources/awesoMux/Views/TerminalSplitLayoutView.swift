@@ -64,30 +64,30 @@ struct TerminalSplitLayoutView: View {
                 dividerAbsorbsTopAccent ? activePaneAccentState : nil
 
             switch split.orientation {
-            case .vertical where stacksTabGroup(at: size.width, fraction: fraction):
-                VStack(spacing: 0) {
-                    firstLayout
-                        .frame(height: size.height * fraction)
-
-                    Rectangle()
-                        .fill(Color.aw.border2)
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-
-                    layoutView(split.second, abutsWindowTop: false)
-                        .frame(height: max(0, size.height * (1 - fraction) - 1))
-                }
-
             case .vertical:
-                HStack(spacing: 0) {
+                let isStacked = stacksTabGroup(at: size.width)
+                // One container for both arrangements keeps pane identity, so
+                // resizing the window cannot discard an unsent document draft.
+                let arrangement = isStacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                let length = isStacked ? size.height : size.width
+                let firstLength = max(0, length * fraction - SplitDivider.layoutThickness / 2)
+                let secondLength = max(0, length * (1 - fraction) - SplitDivider.layoutThickness / 2)
+                arrangement {
                     firstLayout
-                        .frame(width: max(0, size.width * fraction - SplitDivider.layoutThickness / 2))
+                        .frame(width: isStacked ? nil : firstLength, height: isStacked ? firstLength : nil)
 
-                    verticalDividerColumn(size: size)
-                        .zIndex(dividerZIndex)
+                    if isStacked {
+                        Rectangle()
+                            .fill(Color.aw.border2)
+                            .frame(height: SplitDivider.layoutThickness)
+                            .accessibilityHidden(true)
+                    } else {
+                        verticalDividerColumn(size: size)
+                            .zIndex(dividerZIndex)
+                    }
 
-                    secondLayout
-                        .frame(width: max(0, size.width * (1 - fraction) - SplitDivider.layoutThickness / 2))
+                    layoutView(split.second, abutsWindowTop: abutsWindowTop && !isStacked)
+                        .frame(width: isStacked ? nil : secondLength, height: isStacked ? secondLength : nil)
                 }
 
             case .horizontal:
@@ -112,22 +112,18 @@ struct TerminalSplitLayoutView: View {
         }
     }
 
-    private func stacksTabGroup(at width: CGFloat, fraction: Double) -> Bool {
-        if case let .documentGroup(group) = split.first, !group.isBrowserOnly {
-            return width * fraction < 300
+    /// Depends on the available width, not the divider position: the stacked
+    /// arrangement has no divider to drag back.
+    private func stacksTabGroup(at width: CGFloat) -> Bool {
+        guard width < 600 else { return false }
+        return [split.first, split.second].contains { layout in
+            if case let .documentGroup(group) = layout { return !group.isBrowserOnly }
+            return false
         }
-        if case let .documentGroup(group) = split.second, !group.isBrowserOnly {
-            return width * (1 - fraction) < 300
-        }
-        return false
     }
 
     private var firstLayout: some View {
         layoutView(split.first)
-    }
-
-    private var secondLayout: some View {
-        layoutView(split.second)
     }
 
     /// A vertical divider in the top row gets a chrome cap the height of the
