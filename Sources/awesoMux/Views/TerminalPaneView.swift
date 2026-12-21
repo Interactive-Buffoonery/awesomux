@@ -162,7 +162,7 @@ struct TerminalPaneLayoutView: View {
 
     var isTerminalTab = false
     @State private var lastDocumentTabID: DocumentPane.ID?
-    @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions
+    @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions: DocumentComposeTabActionHandler?
 
     private var showsPaneTitleBar: Bool {
         if !isTerminalTab, case .split = session.layout { return true }
@@ -469,7 +469,7 @@ struct TerminalPaneLayoutView: View {
                 VStack(spacing: 0) {
                     DocumentTabStripView(
                         group: group, session: session,
-                        onSelectTab: { documentTabActions.selectTab($0, in: session.id, store: sessionStore) }
+                        onSelectTab: { documentTabActions?.selectTab($0, in: session.id, store: sessionStore) ?? false }
                     )
                     terminal
                 }
