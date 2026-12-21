@@ -1493,9 +1493,11 @@ package struct AwesoMuxApp: App {
 
                 if let session = sessionStore.selectedSession, session.layout.splitTreePaneIDs.count > 1 {
                     Menu("Split Relative to Pane") {
-                        ForEach(Array(session.layout.splitTreePaneIDs.enumerated()), id: \.element) { index, paneID in
-                            if let pane = session.layout.splitTreePane(id: paneID) {
-                                Menu("Pane \(index + 1) · \(pane.title)") {
+                        ForEach(session.layout.splitTreePaneIDs, id: \.self) { paneID in
+                            if let pane = session.layout.splitTreePane(id: paneID),
+                                let number = session.layout.visiblePaneNumber(for: paneID)
+                            {
+                                Menu(String(localized: "Pane \(number) · \(pane.title)")) {
                                     Button("Split Left") { splitPane(on: .left, relativeTo: pane.id, in: session.id) }
                                     Button("Split Right") { splitPane(on: .right, relativeTo: pane.id, in: session.id) }
                                     Button("Split Up") { splitPane(on: .up, relativeTo: pane.id, in: session.id) }
@@ -3079,7 +3081,7 @@ package struct AwesoMuxApp: App {
     private var closePaneMenuTitle: String {
         guard let session = sessionStore.selectedSession else { return String(localized: "Close Pane") }
         if session.layout.firstDocumentGroup?.selectedTerminal?.id == session.activePaneID {
-            return String(localized: "Close Tab")
+            return String(localized: "Close Terminal Tab")
         }
         return session.layout.paneCount == 1 ? String(localized: "Close Workspace") : String(localized: "Close Pane")
     }
