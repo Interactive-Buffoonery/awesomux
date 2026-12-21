@@ -111,7 +111,7 @@ extension PaletteCommand {
 
 private func closePaneTitle(for session: TerminalSession?) -> String {
     if let session, session.layout.firstDocumentGroup?.selectedTerminal?.id == session.activePaneID {
-        return String(localized: "Close Tab")
+        return String(localized: "Close Terminal Tab")
     }
     return session?.layout.paneCount == 1 ? String(localized: "Close Workspace") : String(localized: "Close Pane")
 }
