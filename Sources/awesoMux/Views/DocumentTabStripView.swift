@@ -169,7 +169,7 @@ struct DocumentTabStripView: View {
             accentColor: accentColor,
             accentSoftColor: accentSoftColor,
             increasedContrast: increasedContrast,
-            taskProgress: tab.id == group.selectedTabID ? selectedTaskProgress : nil,
+            taskProgress: tab.id == group.selectedTab?.id ? selectedTaskProgress : nil,
             compactRevision: tab.document.flatMap {
                 shouldShowCompactIndicator(indicator, for: $0) ? indicator?.revision : nil
             },
