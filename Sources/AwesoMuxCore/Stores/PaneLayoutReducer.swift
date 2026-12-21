@@ -507,6 +507,7 @@ struct PaneLayoutReducer: Sendable {
     static func closeDocumentTab(
         tabID: DocumentPane.ID,
         in session: TerminalSession,
+        focusSuccessor: Bool,
         now: Date
     ) -> TerminalSession? {
         guard var group = session.layout.firstDocumentGroup,
@@ -530,7 +531,7 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
         applyDocumentLayout(layout, in: &session)
-        if originalSelection == tabID,
+        if focusSuccessor, originalSelection == tabID,
             let terminal = group.selectedTerminal
         {
             session.activePaneID = terminal.id

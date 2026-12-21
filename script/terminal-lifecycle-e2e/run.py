@@ -1068,6 +1068,20 @@ export GHOSTTY_SHELL_FEATURES=""
                     native("press", window_id, "Close find")
                     poll("focus restored to transcript", lambda: "PR775_" in snapshot()["focusedValue"])
                     log("document-find", "pass", positions=[1, 2, 1])
+                    report["activeScenario"] = "close-document-with-shell-focused"
+                    menu("Pane", "New Shell Tab")
+                    shell_tab = poll("shell tab backend", lambda: next(iter(sessions() - {first}), None))
+                    menu("Pane", "Previous Tab")
+                    poll("transcript selected beside hidden shell tab", lambda: "PR775_" in snapshot()["focusedValue"])
+                    menu("Pane", "Focus Pane 1")
+                    poll("split terminal focused", lambda: terminal_matches(snapshot()["focusedDescription"], first))
+                    close_label = next(b["description"] for b in snapshot()["buttons"]
+                                       if b["description"].startswith("Close ") and b["description"].endswith(" Transcript"))
+                    native("press", window_id, close_label)
+                    poll("successor shell tab is shown",
+                         lambda: any(terminal_matches(t, shell_tab) for t in snapshot()["terminals"]))
+                    challenge(first, "close-document-keeps-split-focus")
+                    capture("close-document-keeps-split-focus")
                 report["browserVerification"]={"expectedIDs":ids[:2]+[refresh_id],"excludedIDs":ids[2:],"scale":os.environ.get("PR775_SCALE","1.0"),"font":"Georgia","voiceOverSpeech":"not tested"}
                 log("PR775", "pass", checks=["project and child filtering", "refresh", "cancel and reopen", "open", "document focus"])
             else:

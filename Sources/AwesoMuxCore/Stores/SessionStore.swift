@@ -1869,16 +1869,19 @@ public final class SessionStore {
 
     /// Closes the document tab identified by `documentID` in the given session
     /// (or the selected session). Closing the last tab collapses the viewer's
-    /// split back to the terminal layout. Focus stays on the existing terminal.
+    /// split back to the terminal layout. When requested, focus follows the
+    /// selected document to its successor if that successor is a shell.
     public func closeDocumentPane(
         documentID: DocumentPane.ID,
-        in sessionID: TerminalSession.ID? = nil
+        in sessionID: TerminalSession.ID? = nil,
+        focusSuccessor: Bool = false
     ) {
         guard let sessionID = sessionID ?? selectedSessionID,
             let position = position(for: sessionID),
             let session = PaneLayoutReducer.closeDocumentTab(
                 tabID: documentID,
                 in: _groups[position.groupIndex].sessions[position.sessionIndex],
+                focusSuccessor: focusSuccessor,
                 now: Date()
             )
         else {
