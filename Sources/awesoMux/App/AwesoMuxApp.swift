@@ -1514,7 +1514,7 @@ package struct AwesoMuxApp: App {
                     requestRenameActivePane()
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.renamePane))
-                .disabled(!selectedSessionHasMultiplePanes || isAnySheetPresented)
+                .disabled((sessionStore.selectedSession?.layout.paneCount ?? 0) <= 1 || isAnySheetPresented)
 
                 Divider()
 

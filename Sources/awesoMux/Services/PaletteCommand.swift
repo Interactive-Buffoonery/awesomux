@@ -221,6 +221,8 @@ enum PaletteCommandRegistry {
             DocumentSearch.focused(in: NSApp?.mainWindow) == nil
             ? nil : selected?.layout.firstDocumentGroup?.selectedTab
         let selectedHasMultiplePanes = selected?.layout.hasMultiplePanes ?? false
+        // Pane titles are independent once a workspace holds two terminals, even if one is a hidden tab.
+        let selectedPaneOwnsTitle = (selected?.layout.paneCount ?? 0) > 1
         let selectedHasMultipleDocumentTabs =
             (selected?.layout.firstDocumentGroup?.tabs.count ?? 0) > 1
         let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.tabs.isEmpty ?? true)
@@ -342,7 +344,7 @@ enum PaletteCommandRegistry {
                 subtitle: selected?.activePane?.title,
                 keywords: ["edit", "pane", "title", "name"],
                 shortcut: KeyboardShortcutCatalog.renamePane,
-                isEnabled: selectedHasMultiplePanes && !availability.isAnySheetPresented,
+                isEnabled: selectedPaneOwnsTitle && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.renamePane
             ),
@@ -355,7 +357,7 @@ enum PaletteCommandRegistry {
                 // Only when the active pane carries a user-pinned title — the
                 // keyboard/VoiceOver path to un-pin (a11y); inline edit +
                 // context menu are pointer-only.
-                isEnabled: selectedHasMultiplePanes && selectedActivePaneIsUserEdited,
+                isEnabled: selectedPaneOwnsTitle && selectedActivePaneIsUserEdited,
                 selectionScope: .pane,
                 run: actions.resetPaneTitle
             ),
