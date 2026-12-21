@@ -1073,7 +1073,7 @@ private struct SidebarPeekCardOverlay: View {
                 // Only the multi-pane card is interactive — its rows jump. The
                 // single-pane summary has no actionable content, so it stays
                 // non-hittable and never steals a terminal click.
-                let interactive = session.layout.visiblePaneCount > 1
+                let interactive = model.paneItems.count > 1
                 SidebarSessionPeekCard(
                     session: session,
                     title: model.workspaceTitle,

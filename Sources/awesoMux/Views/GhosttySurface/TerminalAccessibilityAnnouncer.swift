@@ -119,11 +119,22 @@ enum TerminalAccessibilityAnnouncer {
         guard let session, let pane = session.layout.pane(id: paneID) else { return nil }
         guard let number = session.layout.visiblePaneNumber(for: paneID) else {
             let title = PaneTitleBarView.displayTitle(title: pane.title, workingDirectory: pane.workingDirectory)
-            return String(localized: "tab \(title)")
+            return String(
+                localized: "tab \(title)",
+                comment: "Spoken name of a shell tab, used inside a longer VoiceOver announcement."
+            )
         }
         guard session.layout.paneCount > 1 else { return nil }
         let title = pane.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty ? String(localized: "pane \(number)") : String(localized: "pane \(number), \(title)")
+        return title.isEmpty
+            ? String(
+                localized: "pane \(number)",
+                comment: "Spoken name of an untitled pane, used inside a longer VoiceOver announcement."
+            )
+            : String(
+                localized: "pane \(number), \(title)",
+                comment: "Spoken pane number and title, used inside a longer VoiceOver announcement."
+            )
     }
 
     /// Newline-strip + truncate to 60 characters with ellipsis, mirroring

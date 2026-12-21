@@ -1030,7 +1030,13 @@ struct SidebarSessionTile: View {
     }
 
     private func paneJumpActionLabel(_ item: PanePeekItem) -> String {
-        var parts = [String(localized: "Jump to \(item.destinationLabel)"), item.agentShortName, item.state.label]
+        var parts = [
+            String(
+                localized: "Jump to \(item.destinationLabel)",
+                comment: "VoiceOver action that focuses a pane or shell tab. The placeholder names the pane or tab."
+            ),
+            item.agentShortName, item.state.label,
+        ]
         if let remoteHost = item.remoteHost {
             parts.append(
                 String(

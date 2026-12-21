@@ -77,7 +77,7 @@ To isolate a running pane, open the command palette (`⌘K`) and choose **Move P
 
 ### Terminal and document tabs
 
-Press **⌘T**, choose **Pane → New Shell Tab**, or find **New Shell Tab** in the command palette. The first tab opens beside the active pane. Use **+** in the tab strip to open another shell, a Markdown file, branch changes or a pull request. Shell tabs inherit the active pane’s launch context, just like a split.
+Press **⌘T**, choose **Pane → New Shell Tab**, or find **New Shell Tab** in the command palette. The first tab opens beside the active pane. Use **+** in the tab strip to open another shell, a Markdown file, branch changes or a pull request. Shell tabs inherit the active pane’s launch context, just like a split. In a [named remote session](#keep-a-remote-job-running), a new tab or split shows the same remote shell.
 
 Use `⌃⌘[` and `⌃⌘]` to switch tabs, and `⌃⌘W` to close the selected tab. `⌘W` also closes a focused terminal tab and warns about running activity. Hidden tabs keep their shells and scrollback. Attention appears on the tab and in the sidebar. Pane focus shortcuts skip hidden tabs.
 

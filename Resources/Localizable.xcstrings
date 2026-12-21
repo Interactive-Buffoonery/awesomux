@@ -3871,7 +3871,7 @@
 
     },
     "Jump to %arg" : {
-
+      "comment" : "VoiceOver action that focuses a pane or shell tab. The placeholder names the pane or tab."
     },
     "Jump to Changed Line" : {
 
@@ -5169,7 +5169,7 @@
 
     },
     "pane %arg" : {
-
+      "comment" : "Spoken name of an untitled pane, used inside a longer VoiceOver announcement."
     },
     "Pane %arg" : {
 
@@ -5185,6 +5185,7 @@
       }
     },
     "pane %arg, %arg" : {
+      "comment" : "Spoken pane number and title, used inside a longer VoiceOver announcement.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7209,7 +7210,7 @@
       "comment" : "Font picker entry for the built-in system font\nSpoken name for the terminal's default monospace font when no override is set."
     },
     "tab %arg" : {
-
+      "comment" : "Spoken name of a shell tab, used inside a longer VoiceOver announcement."
     },
     "Tab %arg" : {
 
