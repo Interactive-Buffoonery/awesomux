@@ -32,6 +32,10 @@ public extension TerminalPaneLayout {
         return ids
     }
 
+    func visiblePaneNumber(for paneID: TerminalPane.ID) -> Int? {
+        visiblePaneIDs.firstIndex(of: paneID).map { $0 + 1 }
+    }
+
     var visiblePanes: [TerminalPane] {
         var panes: [TerminalPane] = []
         forEachVisiblePane { panes.append($0) }

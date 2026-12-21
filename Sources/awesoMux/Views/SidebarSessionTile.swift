@@ -208,7 +208,7 @@ struct SidebarSessionTile: View {
                         position: appSettingsStore.appearance.value.sidebarPosition,
                         liveTitles: liveTitles
                     )
-                } else if session.layout.visiblePaneCount > 1 {
+                } else if session.layout.paneCount > 1 {
                     // Multi-pane card is hittable — graced hide so the pointer
                     // can cross the rail→card gap to reach a row without the
                     // card vanishing. The card's own hover cancels it.
@@ -309,7 +309,7 @@ struct SidebarSessionTile: View {
                 // actions on the focusable tile give every pane a reachable jump.
                 // Reuse the same wired closure the card's row clicks use, so select
                 // + focus + per-pane ack stays identical across mouse and VoiceOver.
-                if session.layout.visiblePaneCount > 1 {
+                if session.layout.paneCount > 1 {
                     ForEach(PanePeekItem.items(for: session, liveTitles: liveTitles)) { item in
                         Button(paneJumpActionLabel(item)) {
                             peekModel.onSelectPane?(session.id, item.id)
@@ -475,7 +475,7 @@ struct SidebarSessionTile: View {
     /// only multi-pane workspaces — the full-width single-pane row already
     /// shows everything inline, so a card there would just restate it.
     private var canPeek: Bool {
-        displayMode == .collapsed || session.layout.visiblePaneCount > 1
+        displayMode == .collapsed || session.layout.paneCount > 1
     }
 
     /// Re-publishes this row's peek content. Id-guarded inside the model, so
@@ -1030,7 +1030,7 @@ struct SidebarSessionTile: View {
     }
 
     private func paneJumpActionLabel(_ item: PanePeekItem) -> String {
-        var parts = ["Jump to pane \(item.paneNumber)", item.title, item.agentShortName, item.state.label]
+        var parts = [String(localized: "Jump to \(item.destinationLabel)"), item.agentShortName, item.state.label]
         if let remoteHost = item.remoteHost {
             parts.append(
                 String(

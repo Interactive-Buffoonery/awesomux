@@ -5401,8 +5401,8 @@ package struct AwesoMuxApp: App {
         sessionStore.setActivePane(id: paneID, in: sessionID)
         // Navigation does not enable approval keys; permission-card focus is a separate command.
         PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
-        if let index = sessionStore.session(id: sessionID)?.layout.visiblePaneIDs.firstIndex(of: paneID) {
-            announcePaneFocused(index: index + 1)
+        if let number = sessionStore.session(id: sessionID)?.layout.visiblePaneNumber(for: paneID) {
+            announcePaneFocused(index: number)
         }
         return true
     }

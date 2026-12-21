@@ -540,9 +540,7 @@ struct ContentView: View {
     /// the tile's per-pane action hears that focus moved.
     private func wirePeekSelection() {
         peekModel.onSelectPane = { [weak peekModel] sessionID, paneID in
-            guard let live = sessionStore.session(id: sessionID),
-                let paneIndex = live.layout.visiblePaneIDs.firstIndex(of: paneID)
-            else {
+            guard sessionStore.session(id: sessionID)?.layout.contains(paneID: paneID) == true else {
                 peekModel?.hide(for: sessionID)
                 return
             }
@@ -550,9 +548,10 @@ struct ContentView: View {
             sessionStore.setActivePane(id: paneID, in: sessionID)
             // Navigation does not answer or dismiss a request; notification dwell remains separate.
             peekModel?.hide(for: sessionID)
+            guard let number = sessionStore.session(id: sessionID)?.layout.visiblePaneNumber(for: paneID) else { return }
             TerminalAccessibilityAnnouncer.announce(
                 String(
-                    localized: "Focused pane \(paneIndex + 1)",
+                    localized: "Focused pane \(number)",
                     comment: "VoiceOver announcement when jumping to a pane from the sidebar peek card."
                 )
             )

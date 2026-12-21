@@ -92,12 +92,16 @@ struct SessionDetailView: View {
                                 if let row = AgentActivityRoster.build(sessions: [session], includingShells: true)
                                     .orderedRows(orderedPaneIDs: sessionStore.actionableAgentPaneIDs)
                                     .first(where: { $0.section == .needsYou && $0.paneID != session.activePaneID }),
-                                    let index = session.layout.selectingTerminalTab(id: row.paneID).visiblePaneIDs.firstIndex(
-                                        of: row.paneID)
+                                    let pane = session.layout.pane(id: row.paneID)
                                 {
                                     AgentAttentionBar(
                                         row: row,
-                                        paneNumber: index + 1,
+                                        destination: session.layout.visiblePaneNumber(for: row.paneID)
+                                            .map { String(localized: "Pane \($0)") }
+                                            ?? String(
+                                                localized:
+                                                    "Tab \(PaneTitleBarView.displayTitle(title: pane.title, workingDirectory: pane.workingDirectory))"
+                                            ),
                                         onNavigate: { onFocusAgentPane(row.sessionID, row.paneID) },
                                         onMarkSeen: { sessionStore.markPaneSeen(sessionID: row.sessionID, paneID: row.paneID) }
                                     )
@@ -874,7 +878,7 @@ private struct SSHManagementNoticeIdentity: Hashable {
 
 private struct AgentAttentionBar: View {
     let row: AgentActivityRoster.Row
-    let paneNumber: Int
+    let destination: String
     let onNavigate: () -> Void
     let onMarkSeen: () -> Void
 
@@ -895,7 +899,7 @@ private struct AgentAttentionBar: View {
     private func content(horizontal: Bool) -> some View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         return layout {
-            Text(String(localized: "Pane \(paneNumber) · \(row.detail)"))
+            Text(String(localized: "\(destination) · \(row.detail)"))
                 .awFont(AwFont.UI.meta)
                 .foregroundStyle(Color.aw.railText)
                 .lineLimit(2)

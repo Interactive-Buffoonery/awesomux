@@ -38,12 +38,23 @@ struct MissionControlView: View {
         case .pane(let pane):
             return [Leaf(id: pane.id, rect: rect, location: location)]
         case .documentGroup(let group):
-            if let pane = group.selectedTerminal {
-                return [Leaf(id: pane.id, rect: rect, location: location)]
+            let terminals = group.entries.compactMap(\.terminal)
+            let showsDocument = group.selectedTerminal == nil
+            let rowHeight = rect.height / CGFloat(max(1, terminals.count + (showsDocument ? 1 : 0)))
+            func rowRect(_ index: Int) -> CGRect {
+                CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * rowHeight, width: rect.width, height: rowHeight)
             }
-            return [
-                Leaf(id: group.id, rect: rect, location: location, documentTitle: group.selectedTab?.title ?? String(localized: "Files"))
-            ]
+            var rows = terminals.enumerated().map { index, pane in
+                Leaf(id: pane.id, rect: rowRect(index + (showsDocument ? 1 : 0)), location: location)
+            }
+            if showsDocument {
+                rows.insert(
+                    Leaf(
+                        id: group.id, rect: rowRect(0), location: location,
+                        documentTitle: group.selectedTab?.title ?? String(localized: "Files")),
+                    at: 0)
+            }
+            return rows
         case .split(let split):
             let vertical = split.orientation == .vertical
             let length = vertical ? rect.width : rect.height
@@ -306,7 +317,7 @@ struct MissionControlView: View {
         .accessibilityLabel(
             String(
                 localized:
-                    "\(workspace), \(card.groupName), \(item.agentShortName), pane \(item.paneNumber), \(item.title), \(item.state.label)")
+                    "\(workspace), \(card.groupName), \(item.agentShortName), \(item.destinationLabel), \(item.state.label)")
         )
         .accessibilityAction { onSelectPane(card.id, item.id) }
         .accessibilityValue((location + [item.remoteHost].compactMap { $0 }).joined(separator: ", "))

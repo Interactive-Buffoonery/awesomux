@@ -49,12 +49,12 @@ struct PaneFocusCommandHandler {
         guard sessionStore.selectedSessionID == session.id,
             let updated = sessionStore.session(id: session.id),
             let pane = updated.activePane,
-            let index = updated.layout.visiblePaneIDs.firstIndex(of: updated.activePaneID)
+            let number = updated.layout.visiblePaneNumber(for: updated.activePaneID)
         else {
             return
         }
         requestTerminalFocusIfAvailable(sessionID: session.id, pane: pane)
-        announcePaneFocused(index + 1)
+        announcePaneFocused(number)
     }
 
     func focusPane(at index: Int) {

@@ -45,8 +45,13 @@ struct SidebarWorkspacePreview: View {
                                             navigate(sessionID: session.id, paneID: item.id)
                                         } label: {
                                             HStack(spacing: 8) {
-                                                Text(item.paneNumber.formatted())
-                                                    .monospacedDigit()
+                                                Group {
+                                                    if let number = item.paneNumber {
+                                                        Text(number.formatted()).monospacedDigit()
+                                                    } else {
+                                                        Image(systemName: "terminal")
+                                                    }
+                                                }
                                                     .foregroundStyle(Color.aw.railText)
                                                     .frame(minWidth: 12)
                                                     .accessibilityHidden(true)
@@ -90,8 +95,8 @@ struct SidebarWorkspacePreview: View {
                                         .accessibilityLabel(
                                             String(
                                                 localized:
-                                                    "\(workspaceTitle), \(group.name), \(item.agentShortName), pane \(item.paneNumber), \(item.title), \(item.state.label)",
-                                                comment: "VoiceOver label: workspace, group, agent, pane number, title, state"
+                                                    "\(workspaceTitle), \(group.name), \(item.agentShortName), \(item.destinationLabel), \(item.state.label)",
+                                                comment: "VoiceOver label: workspace, group, agent, pane or tab destination, state"
                                             )
                                         )
                                         .accessibilityValue(item.remoteHost ?? "")
