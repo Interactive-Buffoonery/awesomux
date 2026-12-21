@@ -1287,13 +1287,14 @@ extension SessionPersistenceSerializationDomainTests {
                     #expect(((try? snapshotURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink) == true)
 
                     try await SessionPersistence.replaceSnapshotAfterRecovery(
-                        with: SessionStore(restoring: Self.snapshot(groupName: "authorized")),
+                        with: SessionStore(restoring: Self.tabSnapshot(includesTerminalTab: true)),
                         warning: warning
                     )
                     .get()
 
                     let savedSnapshot = try SessionSnapshot.decode(from: Data(contentsOf: snapshotURL))
-                    #expect(savedSnapshot.groups.map(\.name) == ["authorized"])
+                    #expect(savedSnapshot.schemaVersion == 8)
+                    #expect(savedSnapshot.groups.map(\.name) == ["replacement"])
                     #expect(try Data(contentsOf: targetURL) == targetData)
                 }
             }

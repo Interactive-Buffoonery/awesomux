@@ -1189,7 +1189,7 @@ enum SessionPersistence {
             }
 
             if snapshot.schemaVersion >= 8 {
-                try backUpLegacySnapshotBeforeUpgrade()
+                try backUpLegacySnapshotBeforeUpgrade(replacingAfterRecovery: forceWrite)
             }
             try FileManager.default.writeOwnerOnlyFile(
                 at: snapshotURL,
@@ -1203,7 +1203,7 @@ enum SessionPersistence {
         }
     }
 
-    nonisolated private static func backUpLegacySnapshotBeforeUpgrade() throws {
+    nonisolated private static func backUpLegacySnapshotBeforeUpgrade(replacingAfterRecovery: Bool) throws {
         var status = stat()
         if lstat(snapshotURL.path, &status) != 0 {
             let error = POSIXErrorCode(rawValue: errno) ?? .EIO
@@ -1211,10 +1211,18 @@ enum SessionPersistence {
             throw POSIXError(error)
         }
 
-        let handle = try SecureFileReader.open(at: snapshotURL, symlinkPolicy: .rejectFinalComponent)
-        let original = try handle.read(maximumBytes: maxSnapshotBytes)
-        guard maxJSONNestingDepth(in: original) <= maxSnapshotNestingDepth else {
-            throw SecureFileReadError.unreadable
+        let handle: SecureFileReadHandle
+        let original: Data
+        do {
+            handle = try SecureFileReader.open(at: snapshotURL, symlinkPolicy: .rejectFinalComponent)
+            original = try handle.read(maximumBytes: maxSnapshotBytes)
+            guard maxJSONNestingDepth(in: original) <= maxSnapshotNestingDepth else {
+                throw SecureFileReadError.unreadable
+            }
+        } catch  where replacingAfterRecovery {
+            // The user approved replacing this unusable file, so having nothing
+            // to back up must not block the recovery.
+            return
         }
         guard let version = try? SessionSnapshot.decodingSchemaVersion(from: original),
             version < 8, (try? SessionSnapshot.decode(from: original)) != nil
