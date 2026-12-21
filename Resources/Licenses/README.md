@@ -11,8 +11,8 @@ named in the table:
 | Component | Pinned revision | Bundled files |
 | --- | --- | --- |
 | Sparkle | 2.11.0 | `Sparkle/LICENSE` |
-| Ghostty | `2f48b039c139b8afac2677e46b6a2aab6e9d24d6` | `Ghostty/LICENSE` |
-| iTerm2 Color Schemes (bundled by Ghostty) | `mbadolato/iTerm2-Color-Schemes` release `release-20261204-190047-9ad0646` | `iTerm2ColorSchemes/LICENSE` |
+| Ghostty | `5123a918e0fcac363bbeeb8fbb906a72eaa7a6d8` | `Ghostty/LICENSE` |
+| iTerm2 Color Schemes (bundled by Ghostty) | `mbadolato/iTerm2-Color-Schemes` release `release-20261214-150734-5783bad` | `iTerm2ColorSchemes/LICENSE` |
 | zmx / amx | `02a1c1912514c6177feb8d24c726a5352fe3c5ea` | `zmx/LICENSE` |
 | Hack Nerd Font Mono | `ryanoasis/nerd-fonts` 3.4.0 (self-reported by the bundled TTFs) | `HackNerdFontMono/LICENSE.md` |
 | OpenMono Nerd | `anomalyco/openmono` 1.001 | `OpenMonoNerd/OFL.txt` and `OpenMonoNerd/licenses/` |
