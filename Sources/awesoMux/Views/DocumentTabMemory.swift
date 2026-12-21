@@ -160,9 +160,9 @@ struct DocumentTabMemory {
         entry(for: tab)?.isCopyMode ?? false
     }
 
-    /// Keeps renders only for tabs on screen; side by side shows two.
-    mutating func storeRender(_ render: Render, for tab: DocumentPane, visibleTabIDs: Set<DocumentPane.ID>) {
-        for id in entries.keys where id != tab.id && !visibleTabIDs.contains(id) {
+    /// Keeps renders only for mounted tabs; side by side mounts two.
+    mutating func storeRender(_ render: Render, for tab: DocumentPane, mountedTabIDs: Set<DocumentPane.ID>) {
+        for id in entries.keys where id != tab.id && !mountedTabIDs.contains(id) {
             entries[id]?.render = nil
         }
         var entry = matchingOrFresh(for: tab)
@@ -245,4 +245,7 @@ final class FoldRegistry: @unchecked Sendable {
 @Observable
 final class WorkspaceDocumentMemory {
     var tabs = DocumentTabMemory()
+    /// The document mounted in each position, keyed by `isCompanion`. A document
+    /// behind a selected shell tab stays mounted, so the selection can't stand in.
+    @ObservationIgnored var mountedTabIDs: [Bool: DocumentPane.ID] = [:]
 }

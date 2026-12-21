@@ -377,7 +377,7 @@ struct DocumentGroupView: View {
                     onRenderCompleted: { render in
                         tabMemory.storeRender(
                             render, for: document,
-                            visibleTabIDs: Set([group.selectedTabID, group.companion?.tabID].compactMap(\.self)))
+                            mountedTabIDs: Set(workspaceDocumentMemory.mountedTabIDs.values))
                         // What just rendered is now what the user has seen:
                         // the monitor's background diffs for this tab measure
                         // from here on.
@@ -551,6 +551,9 @@ struct DocumentGroupView: View {
             )
         }
         .onChange(of: document.fileURL) { handoffStatus = nil }
+        .onChange(of: document.id, initial: true) { _, id in
+            workspaceDocumentMemory.mountedTabIDs[isCompanion] = id
+        }
         // One handler for both selection changes and tab-set changes so the
         // capture-then-prune order is deterministic (two separate onChange
         // modifiers give no ordering guarantee, and pruning before capturing
