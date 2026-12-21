@@ -14,8 +14,10 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
   [testing](docs/testing.md) (test naming, folders, serialization).
 - Commands and shortcuts: `KeyboardShortcutCatalog` + menus/palette, never
   Ghostty app actions (ADR-0020).
-- Follow the [design references](docs/architecture.md#design-references). Reuse
-  `Sources/DesignSystem/` tokens and controls. Keep one-off layout local.
+- Read [DESIGN.md](DESIGN.md) and the [design references](docs/architecture.md#design-references)
+  before UI work. Find an existing use and reuse its components, styles and
+  tokens. Never duplicate a control to save time. Keep one-off layout local.
+  Explain any gap requiring a new control or variant in the PR.
 - Private plans: [read-awesomux-plan](.agents/skills/read-awesomux-plan/SKILL.md), only when asked.
 
 ## Guardrails

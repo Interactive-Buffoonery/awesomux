@@ -11,8 +11,10 @@
 ## UI / UX
 
 <!-- Required for visible UI, design-system, or asset changes. Include before/after screenshots or a short video from the running app.
+Name the shared controls, styles, modifiers or tokens you reused and an existing
+example you followed. Explain any gap and how you checked affected callers.
 If the sidebar is affected, describe what you checked in both Workspaces and Agents and any gaps.
-If neither applies, write "Not applicable" and delete the table. -->
+If this section does not apply, write "Not applicable" and delete the table. -->
 
 | Before | After |
 | --- | --- |
