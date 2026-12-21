@@ -962,7 +962,7 @@ struct SidebarSessionTile: View {
         ]
 
         if session.layout.visiblePaneCount > 1 {
-            parts.append("\(session.layout.visiblePaneCount) panes")
+            parts.append(LocalizedPluralStrings.sidebarPanes(count: session.layout.visiblePaneCount))
         }
 
         if rollup.unreadTotal > 0 {

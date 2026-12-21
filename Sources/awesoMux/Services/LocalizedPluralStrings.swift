@@ -4,6 +4,7 @@ import Foundation
 enum LocalizedPluralStrings {
     private static let dockBadgeSessionsNeedAttentionKey = "accessibility.dockBadge.sessionsNeedAttention"
     private static let sidebarNotificationsKey = "accessibility.sidebar.notifications"
+    private static let sidebarPanesKey = "accessibility.sidebar.panes"
     private static let fontSizeAppliedKey = "accessibility.appearance.fontSizeApplied"
     private static let keyboardCheatsheetMatchingShortcutsKey = "keyboard.cheatsheet.matchingShortcuts"
     private static let closeGroupRiskyWorkspacesKey = "alert.closeGroup.riskyWorkspaces"
@@ -64,6 +65,18 @@ enum LocalizedPluralStrings {
             count: count,
             bundle: bundle,
             comment: "Accessibility label component; argument is the unread notification count."
+        )
+    }
+
+    static func sidebarPanes(
+        count: Int,
+        bundle: Bundle = .main
+    ) -> String {
+        localizedPlural(
+            key: sidebarPanesKey,
+            count: count,
+            bundle: bundle,
+            comment: "Accessibility label component; argument is the visible pane count in a workspace."
         )
     }
 

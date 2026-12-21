@@ -442,6 +442,17 @@ struct TerminalPaneLayoutView: View {
                             .accessibilityHidden(true)
                     }
                 }
+            } else if let pane = group.selectedTerminal {
+                TerminalPaneLayoutView(
+                    session: session,
+                    layout: .pane(pane),
+                    sessionStore: sessionStore,
+                    runtime: runtime,
+                    dragCoordinator: dragCoordinator,
+                    suppressTopFocusAccentForActivePane: suppressTopFocusAccentForActivePane,
+                    abutsWindowTop: abutsWindowTop
+                )
+                .id(pane.id)
             } else if group.isBrowserOnly {
                 DocumentFileBrowserPaneView(
                     group: group,
