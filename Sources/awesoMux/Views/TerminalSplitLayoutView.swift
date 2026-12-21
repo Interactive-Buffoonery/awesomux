@@ -56,7 +56,7 @@ struct TerminalSplitLayoutView: View {
             let dividerAbsorbsTopAccent =
                 split.orientation == .horizontal
                 && split.second.isSinglePane
-                && split.second.contains(paneID: session.activePaneID)
+                && split.second.visiblePaneIDs.contains(session.activePaneID)
                 && activePaneAccentState != .needs
             // The absorbed rail carries the active pane's state (absorb requires
             // it to be non-`.needs`, so this never paints the escalation hue).

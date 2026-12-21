@@ -221,6 +221,8 @@ enum PaletteCommandRegistry {
             DocumentSearch.focused(in: NSApp?.mainWindow) == nil
             ? nil : selected?.layout.firstDocumentGroup?.selectedTab
         let selectedHasMultiplePanes = selected?.layout.hasMultiplePanes ?? false
+        // Pane titles are independent once a workspace holds two terminals, even if one is a hidden tab.
+        let selectedPaneOwnsTitle = (selected?.layout.paneCount ?? 0) > 1
         let selectedHasMultipleDocumentTabs =
             (selected?.layout.firstDocumentGroup?.tabs.count ?? 0) > 1
         let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.tabs.isEmpty ?? true)
@@ -252,7 +254,7 @@ enum PaletteCommandRegistry {
             if case .disconnected = selected?.activePane?.remoteReconnect { return true }
             return false
         }()
-        let selectedPaneCount = selected?.layout.paneIDs.count ?? 0
+        let selectedPaneCount = selected?.layout.visiblePaneCount ?? 0
         let workspaceCount = sessionStore.groups.reduce(0) { count, group in
             count + group.sessions.count
         }
@@ -342,7 +344,7 @@ enum PaletteCommandRegistry {
                 subtitle: selected?.activePane?.title,
                 keywords: ["edit", "pane", "title", "name"],
                 shortcut: KeyboardShortcutCatalog.renamePane,
-                isEnabled: selectedHasMultiplePanes && !availability.isAnySheetPresented,
+                isEnabled: selectedPaneOwnsTitle && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.renamePane
             ),
@@ -355,7 +357,7 @@ enum PaletteCommandRegistry {
                 // Only when the active pane carries a user-pinned title — the
                 // keyboard/VoiceOver path to un-pin (a11y); inline edit +
                 // context menu are pointer-only.
-                isEnabled: selectedHasMultiplePanes && selectedActivePaneIsUserEdited,
+                isEnabled: selectedPaneOwnsTitle && selectedActivePaneIsUserEdited,
                 selectionScope: .pane,
                 run: actions.resetPaneTitle
             ),
@@ -450,7 +452,7 @@ enum PaletteCommandRegistry {
                 // stale it until the next summon. Live retitling needs
                 // render-time recompute in PalettePresenter — do that if the
                 // window bites for real.
-                title: (selected?.layout.isSinglePane ?? false) ? "Close Workspace" : "Close Pane",
+                title: (selected.map { $0.layout.paneCount == 1 } ?? false) ? "Close Workspace" : "Close Pane",
                 subtitle: nil,
                 keywords: ["remove", "terminal"],
                 shortcut: KeyboardShortcutCatalog.closePane,
@@ -1286,7 +1288,7 @@ enum PaletteCommandRegistry {
     }
 
     private static func nextPaneIDForSwap(in session: TerminalSession) -> TerminalPane.ID? {
-        let paneIDs = session.layout.paneIDs
+        let paneIDs = session.layout.splitTreePaneIDs
         guard paneIDs.count > 1,
             let activeIndex = paneIDs.firstIndex(of: session.activePaneID)
         else {

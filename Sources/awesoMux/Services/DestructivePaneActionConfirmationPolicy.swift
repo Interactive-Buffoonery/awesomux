@@ -75,7 +75,7 @@ enum DestructivePaneActionConfirmationPolicy {
         // (closeActivePane) routes it to closeWorkspace(_:) before consulting
         // this policy. Landed atomically with that routing; if you are reading
         // this without the closeActivePane early-branch, something reverted.
-        guard !session.layout.isSinglePane else {
+        guard session.layout.paneCount > 1 else {
             return .unavailable
         }
 
@@ -200,6 +200,6 @@ enum DestructivePaneActionConfirmationPolicy {
         else {
             return .alreadyClosed
         }
-        return session.layout.isSinglePane ? .closeWorkspace : .closePane
+        return session.layout.paneCount == 1 ? .closeWorkspace : .closePane
     }
 }

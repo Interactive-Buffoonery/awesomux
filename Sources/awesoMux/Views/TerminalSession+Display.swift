@@ -104,14 +104,15 @@ extension TerminalSession {
         // EACH pane's render state — not just the session aggregate. Two needy
         // panes can hold the aggregate at `.needs` while one of them goes idle;
         // keying on the aggregate alone would strand that pane's row stale
-        // (538). `paneItems` already captures per-pane state/unread/active/icon,
-        // and the aggregate header is derived from the same panes, so this key
-        // fully determines the rendered card. Title + location stay explicit
+        // (538). `paneItems` captures per-pane state/unread/active/icon. The
+        // header also counts terminals in hidden tabs, which have no row, so
+        // the rollup is keyed too. Title + location stay explicit
         // (session title and the active pane's cwd/host aren't in the rows).
         SidebarSessionPeekRefreshKey(
             title: title,
             locationText: sidebarLocation.displayText,
-            paneItems: PanePeekItem.items(for: self)
+            paneItems: PanePeekItem.items(for: self),
+            rollup: agentRollup()
         )
     }
 }
@@ -124,4 +125,5 @@ struct SidebarSessionPeekRefreshKey: Equatable {
     let title: String
     let locationText: String
     let paneItems: [PanePeekItem]
+    let rollup: SessionAgentRollup
 }

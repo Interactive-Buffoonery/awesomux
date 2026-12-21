@@ -191,7 +191,7 @@ final class TerminalBrowserBridge {
                 else { return }
                 let surface = runtime.cachedSurfaceView(for: newPane)
                 guard surface?.hasNativeSurface != true else { return }
-                if currentWorkspaceID == workspaceID, layout.hasMultiplePanes,
+                if currentWorkspaceID == workspaceID, layout.paneCount > 1,
                     case .pane(let paneID) = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
                 {
                     runtime.discardSurface(for: paneID)

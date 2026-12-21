@@ -31,10 +31,7 @@ struct PanePeekItem: Identifiable, Equatable {
 extension PanePeekItem {
     /// Builds the row list in pane-tree order — the same traversal
     /// `focusPane(at:)` indexes — so row order and jump digits stay in lockstep.
-    /// One `appendPanes` walk (O(panes)), NOT `paneIDs` + a `pane(id:)` re-search
-    /// per id (which is O(panes²) — the exact anti-pattern `appendPanes`' own
-    /// doc-comment warns against). This runs per collapsed tile per render via
-    /// `peekRefreshKey`, so the walk count matters.
+    /// The traversal visits visible terminals in a single pass.
     ///
     /// `liveTitles` supplies the displayed titles for callers that render
     /// inside a `LiveTitleScope`; without it the peek would name whatever the
@@ -43,9 +40,7 @@ extension PanePeekItem {
         for session: TerminalSession,
         liveTitles: LiveTitles = .unavailable
     ) -> [PanePeekItem] {
-        var panes: [TerminalPane] = []
-        session.layout.appendPanes(into: &panes)
-        return panes.enumerated().map { index, pane in
+        session.layout.visiblePanes.enumerated().map { index, pane in
             PanePeekItem(
                 id: pane.id,
                 paneNumber: index + 1,

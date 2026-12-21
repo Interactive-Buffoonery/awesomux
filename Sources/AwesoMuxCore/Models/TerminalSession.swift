@@ -179,7 +179,7 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
         self.emoji = WorkspaceEmoji.validated(emoji)
         self.notificationsMuted = notificationsMuted
         self.moveOrigin = moveOrigin
-        self.layout = resolvedLayout
+        self.layout = resolvedLayout.selectingTerminalTab(id: resolvedActivePaneID)
         self.activePaneID = resolvedActivePaneID
     }
 

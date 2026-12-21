@@ -56,7 +56,27 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     // so locale changes do not make collision detection depend on persisted copy.
     // v7: remote Markdown document tabs persist `ResourceIdentity`
     // instead of a display-origin string. Older origins migrate during decode.
-    public static let currentSchemaVersion = 7
+    // v8: terminal tabs are tagged entries in a document group.
+    public static let currentSchemaVersion = 8
+
+    private static func encodingSchemaVersion(
+        groups: [SessionGroup], recentlyClosed: [RecentlyClosedWorkspace]
+    ) -> Int {
+        func containsTerminalTab(_ layout: TerminalPaneLayout) -> Bool {
+            switch layout {
+            case .pane: false
+            case let .documentGroup(group): group.entries.contains { $0.terminal != nil }
+            case let .split(split): containsTerminalTab(split.first) || containsTerminalTab(split.second)
+            }
+        }
+
+        if groups.contains(where: { group in
+            group.sessions.contains { containsTerminalTab($0.layout) }
+        }) || recentlyClosed.contains(where: { containsTerminalTab($0.layout) }) {
+            return Self.currentSchemaVersion
+        }
+        return 7
+    }
 
     /// The schema version to assume when a snapshot carries NO `schemaVersion`
     /// key at all (a truly pre-versioned file). Defaulting to v1 routes such a
@@ -69,8 +89,8 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     /// "absent" means.
     public static let assumedLegacyVersionWhenAbsent = 1
 
-    public var schemaVersion: Int
-    public var groups: [SessionGroup]
+    public let schemaVersion: Int
+    public let groups: [SessionGroup]
     public var selectedSessionID: TerminalSession.ID?
     /// Persisted LIFO cache backing ⌘+⇧+T "Reopen Closed Workspace". Tolerant
     /// to absence in older snapshots and to malformed individual entries
@@ -78,7 +98,7 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     /// The field was added without its own schema bump (it is purely additive
     /// and `JSONDecoder` ignores unknown keys), so it round-trips across schema
     /// versions; the field rides along unchanged across later schema bumps.
-    public var recentlyClosed: [RecentlyClosedWorkspace]
+    public let recentlyClosed: [RecentlyClosedWorkspace]
     /// Ordered pin list for the sidebar's synthetic Pinned section.
     /// Tolerant to absence in older snapshots and to a malformed payload
     /// — decode failure drops to an empty pin list rather than archiving the
@@ -87,13 +107,12 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     var droppedDocumentTabCountDuringDecoding = 0
 
     public init(
-        schemaVersion: Int = Self.currentSchemaVersion,
         groups: [SessionGroup],
         selectedSessionID: TerminalSession.ID?,
         recentlyClosed: [RecentlyClosedWorkspace] = [],
         pinnedSessionIDs: [TerminalSession.ID] = []
     ) {
-        self.schemaVersion = schemaVersion
+        self.schemaVersion = Self.encodingSchemaVersion(groups: groups, recentlyClosed: recentlyClosed)
         self.groups = groups
         self.selectedSessionID = selectedSessionID
         self.recentlyClosed = recentlyClosed
@@ -111,15 +130,16 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     /// Decodes through the version envelope so nested migrations share one
     /// authoritative schema version for the entire snapshot.
     public static func decode(from data: Data) throws -> Self {
-        let schemaVersion = try JSONDecoder().decode(
-            SchemaVersionEnvelope.self,
-            from: data
-        ).schemaVersion
+        let schemaVersion = try decodingSchemaVersion(from: data)
         let decoder = JSONDecoder()
         decoder.userInfo[.snapshotSchemaVersion] = schemaVersion
         decoder.userInfo[.snapshotDecodeRecoveryRecorder] =
             SessionSnapshotDecodeRecoveryRecorder()
         return try decoder.decode(DecodedSnapshot.self, from: data).snapshot
+    }
+
+    package static func decodingSchemaVersion(from data: Data) throws -> Int {
+        try JSONDecoder().decode(SchemaVersionEnvelope.self, from: data).schemaVersion
     }
 
     private init(decoding decoder: Decoder) throws {

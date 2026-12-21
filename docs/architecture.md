@@ -1,6 +1,6 @@
 # awesoMux — architecture
 
-Product direction and the agent-state visual contract. Code and [ADRs](adr/) own everything else. See also [Ghostty integration](ghostty-integration.md), the [agent runtime side channel](agent-runtime-side-channel.md), [shortcuts](shortcuts.md), [consent text](consent-text.md), and [`AGENTS.md`](../AGENTS.md).
+Product direction and the agent-state visual contract. Code and [ADRs](adr/) own everything else. The workspace layout decisions cover [typed panes](adr/0026-typed-workspace-pane-foundation.md) and [terminal tabs](adr/0045-terminal-tabs-in-workspace-layouts.md). See also [Ghostty integration](ghostty-integration.md), the [agent runtime side channel](agent-runtime-side-channel.md), [shortcuts](shortcuts.md), [consent text](consent-text.md), and [`AGENTS.md`](../AGENTS.md).
 
 ## Product goals
 

@@ -1188,6 +1188,9 @@ enum SessionPersistence {
                 return .success(())
             }
 
+            if snapshot.schemaVersion >= 8 {
+                try backUpLegacySnapshotBeforeUpgrade(replacingAfterRecovery: forceWrite)
+            }
             try FileManager.default.writeOwnerOnlyFile(
                 at: snapshotURL,
                 contents: data
@@ -1198,6 +1201,42 @@ enum SessionPersistence {
             logger.error("failed to save session snapshot: \(error.localizedDescription, privacy: .public)")
             return .failure(.writeFailed)
         }
+    }
+
+    nonisolated private static func backUpLegacySnapshotBeforeUpgrade(replacingAfterRecovery: Bool) throws {
+        var status = stat()
+        if lstat(snapshotURL.path, &status) != 0 {
+            let error = POSIXErrorCode(rawValue: errno) ?? .EIO
+            if error == .ENOENT { return }
+            throw POSIXError(error)
+        }
+
+        let handle: SecureFileReadHandle
+        let original: Data
+        do {
+            handle = try SecureFileReader.open(at: snapshotURL, symlinkPolicy: .rejectFinalComponent)
+            original = try handle.read(maximumBytes: maxSnapshotBytes)
+            guard maxJSONNestingDepth(in: original) <= maxSnapshotNestingDepth else {
+                throw SecureFileReadError.unreadable
+            }
+        } catch  where replacingAfterRecovery {
+            // The user approved replacing this unusable file, so having nothing
+            // to back up must not block the recovery.
+            return
+        }
+        guard let version = try? SessionSnapshot.decodingSchemaVersion(from: original),
+            version < 8, (try? SessionSnapshot.decode(from: original)) != nil
+        else { return }
+
+        let archiveURL = supportDirectoryURL.appending(
+            path: "session-state.pre-v8-\(archiveTimestamp())-\(UUID().uuidString.prefix(8)).json"
+        )
+        guard !FileManager.default.fileExists(atPath: archiveURL.path),
+            snapshotPathMatches(handle.identity)
+        else { throw POSIXError(.EEXIST) }
+        try FileManager.default.writeOwnerOnlyFile(at: archiveURL, contents: original)
+        guard snapshotPathMatches(handle.identity) else { throw POSIXError(.EBUSY) }
+        pruneQuarantineArchives(prefix: "session-state.pre-v8-", preservingFileName: archiveURL.lastPathComponent)
     }
 
     private static func failedLoad(

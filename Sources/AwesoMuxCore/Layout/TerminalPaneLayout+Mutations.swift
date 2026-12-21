@@ -71,7 +71,10 @@ public extension TerminalPaneLayout {
         case let (.pane(pane), .pane(id)): pane.id == id
         case let (.split(split), .split(id)): split.id == id
         case let (.documentGroup(group), .documentGroup(id)): group.id == id
-        default: false
+        case (.pane, .split), (.pane, .documentGroup),
+            (.split, .pane), (.split, .documentGroup),
+            (.documentGroup, .pane), (.documentGroup, .split):
+            false
         }
     }
 
@@ -94,60 +97,49 @@ public extension TerminalPaneLayout {
 
             return nil
 
-        case .documentGroup:
-            return nil  // a document leaf never matches a terminal pane ID
+        case var .documentGroup(group):
+            guard case let .pane(pane) = replacement,
+                let index = group.entries.firstIndex(where: { $0.id == id && $0.terminal != nil })
+            else { return nil }
+            group.replaceEntry(at: index, with: .terminal(pane))
+            return .documentGroup(group)
         }
     }
 
     internal func invalidatingRemoteConnectivityEvidence() -> (layout: TerminalPaneLayout, didChange: Bool) {
-        switch self {
-        case var .pane(pane):
+        updatingPanes { pane in
             guard
                 pane.executionPlan.remoteTarget != nil || pane.remoteFileContext != nil
                     || pane.hasManagedSSHObservation
-            else { return (self, false) }
+            else { return false }
             pane.remoteConnectivityEpoch = UUID()
             pane.remoteWorkingDirectory = nil
             pane.remoteForegroundLivenessSnapshot = nil
-            return (.pane(pane), true)
-
-        case let .split(split):
-            let first = split.first.invalidatingRemoteConnectivityEvidence()
-            let second = split.second.invalidatingRemoteConnectivityEvidence()
-            guard first.didChange || second.didChange else { return (self, false) }
-            return (.split(split.rebuilding(first: first.layout, second: second.layout)), true)
-
-        case .documentGroup:
-            return (self, false)
+            return true
         }
     }
 
     internal func markingRemotePanesPossiblyStale() -> (layout: TerminalPaneLayout, didChange: Bool) {
-        switch self {
-        case var .pane(pane):
+        updatingPanes { pane in
             guard pane.remotePresentationHost != nil,
                 pane.remoteConnectionHealth != .possiblyStale
-            else {
-                return (self, false)
-            }
+            else { return false }
             pane.remoteConnectionHealth = .possiblyStale
             pane.remoteForegroundLivenessSnapshot = nil
-            return (.pane(pane), true)
-
-        case let .split(split):
-            let first = split.first.markingRemotePanesPossiblyStale()
-            let second = split.second.markingRemotePanesPossiblyStale()
-            guard first.didChange || second.didChange else {
-                return (self, false)
-            }
-            return (
-                .split(split.rebuilding(first: first.layout, second: second.layout)),
-                true
-            )
-
-        case .documentGroup:
-            return (self, false)  // no remote connection state on a document leaf
+            return true
         }
+    }
+
+    private func updatingPanes(
+        _ update: (inout TerminalPane) -> Bool
+    ) -> (layout: TerminalPaneLayout, didChange: Bool) {
+        var changed = false
+        let layout = mappingPanes { pane in
+            var pane = pane
+            if update(&pane) { changed = true }
+            return pane
+        }
+        return (changed ? layout : self, changed)
     }
 
     /// Replaces the `.documentGroup` leaf with the given `id` without changing
@@ -211,22 +203,30 @@ public extension TerminalPaneLayout {
     }
 
     func removingPane(id: TerminalPane.ID) -> TerminalPaneLayout? {
-        // Invariant: a session must always contain ≥1 terminal pane — but that
-        // is a property of the ROOT, enforced here, not of every subtree. The
-        // recursion below deliberately lets a document-only survivor bubble up
-        // so an ancestor split can keep it seated beside the remaining
-        // terminals: the document group's tabs each carry their own terminal
-        // association, so removing the terminal that happens to be
-        // the group's structural split sibling must not silently destroy every
-        // open document. Only when the WHOLE layout would end up terminal-free
-        // (the last terminal closed) does this return nil so the caller closes
-        // the session.
-        guard let result = removingPanePreservingDocuments(id: id),
-            result.firstPane != nil
-        else {
-            return nil
-        }
-        return result
+        guard let result = removingPanePreservingDocuments(id: id) else { return nil }
+        if result.firstPane != nil { return result }
+
+        // The last split-tree terminal is gone. Fill its old slot with an
+        // existing terminal tab so its surface keeps the same identity.
+        guard var group = result.firstDocumentGroup,
+            let index = group.entries.firstIndex(where: { $0.id == group.selectedTabID && $0.terminal != nil })
+                ?? group.entries.firstIndex(where: { $0.terminal != nil }),
+            let pane = group.entries[index].terminal,
+            let promoted = replacingPane(id: id, with: .pane(pane))
+        else { return nil }
+
+        group.removeEntry(at: index)
+        return group.entries.isEmpty
+            ? promoted.removingDocumentGroup(id: group.id)
+            : promoted.replacingDocumentGroup(id: group.id, with: group)
+    }
+
+    func selectingTerminalTab(id: TerminalPane.ID) -> TerminalPaneLayout {
+        guard var group = firstDocumentGroup, group.selectedTabID != id,
+            group.entries.contains(where: { $0.id == id && $0.terminal != nil })
+        else { return self }
+        group.selectedTabID = id
+        return replacingDocumentGroup(id: group.id, with: group) ?? self
     }
 
     private func removingPanePreservingDocuments(id: TerminalPane.ID) -> TerminalPaneLayout? {
@@ -255,8 +255,11 @@ public extension TerminalPaneLayout {
 
             return self
 
-        case .documentGroup:
-            return self  // a terminal ID never matches a document leaf
+        case var .documentGroup(group):
+            guard let index = group.entries.firstIndex(where: { $0.id == id && $0.terminal != nil })
+            else { return self }
+            group.removeEntry(at: index)
+            return group.entries.isEmpty ? nil : .documentGroup(group)
         }
     }
 
@@ -284,7 +287,7 @@ public extension TerminalPaneLayout {
         adding pane: TerminalPane,
         on edge: PaneMoveEdge
     ) -> TerminalPaneLayout? {
-        guard let target = self.pane(id: targetID) else {
+        guard let target = splitTreePane(id: targetID) else {
             return nil
         }
         let moved = TerminalPaneLayout.pane(pane)
@@ -304,8 +307,8 @@ public extension TerminalPaneLayout {
         _ secondID: TerminalPane.ID
     ) -> TerminalPaneLayout? {
         guard firstID != secondID,
-            let firstPane = self.pane(id: firstID),
-            let secondPane = self.pane(id: secondID)
+            let firstPane = splitTreePane(id: firstID),
+            let secondPane = splitTreePane(id: secondID)
         else {
             return nil
         }
@@ -362,11 +365,11 @@ public extension TerminalPaneLayout {
                 return .split(split.rebuilding(second: second))
             }
 
-            if split.first.contains(paneID: paneID) {
+            if split.first.splitTreePane(id: paneID) != nil {
                 return .split(split.manuallyResized(to: split.firstFraction + delta))
             }
 
-            if split.second.contains(paneID: paneID) {
+            if split.second.splitTreePane(id: paneID) != nil {
                 return .split(split.manuallyResized(to: split.firstFraction - delta))
             }
 
@@ -390,8 +393,13 @@ public extension TerminalPaneLayout {
                 )
             )
 
-        case .documentGroup:
-            return self  // transform applies to terminal panes only
+        case var .documentGroup(group):
+            for index in group.entries.indices {
+                if let pane = group.entries[index].terminal {
+                    group.replaceEntry(at: index, with: .terminal(transform(pane)))
+                }
+            }
+            return .documentGroup(group)
         }
     }
 }

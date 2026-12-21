@@ -2017,17 +2017,7 @@ struct SidebarActivityInvalidationKey: Equatable {
     ) -> Bool {
         switch (lhs, rhs) {
         case let (.pane(lhsPane), .pane(rhsPane)):
-            lhsPane.id == rhsPane.id
-                && lhsPane.terminalSessionID == rhsPane.terminalSessionID
-                && (!comparePaneTitles || lhsPane.title == rhsPane.title)
-                && lhsPane.agentKind == rhsPane.agentKind
-                && lhsPane.effectiveChromeState == rhsPane.effectiveChromeState
-                && (!comparePaneTitles
-                    || (lhsPane.agentExecutionState == rhsPane.agentExecutionState
-                        && lhsPane.attentionReason == rhsPane.attentionReason
-                        && lhsPane.unreadNotificationCount == rhsPane.unreadNotificationCount))
-                && lhsPane.workingDirectory == rhsPane.workingDirectory
-                && lhsPane.remotePresentationHost == rhsPane.remotePresentationHost
+            activityPanesEqual(lhsPane, rhsPane, comparePaneTitles: comparePaneTitles)
         case let (.split(lhsSplit), .split(rhsSplit)):
             activityLayoutsEqual(
                 lhsSplit.first,
@@ -2041,13 +2031,40 @@ struct SidebarActivityInvalidationKey: Equatable {
                 )
         case let (.documentGroup(left), .documentGroup(right)):
             left.selectedTabID == right.selectedTabID
-                && left.tabs.elementsEqual(right.tabs) { first, second in
-                    first.id == second.id && first.pullRequestIdentity == second.pullRequestIdentity
-                        && first.associatedTerminalPaneID == second.associatedTerminalPaneID
+                && left.entries.elementsEqual(right.entries) { first, second in
+                    switch (first, second) {
+                    case let (.document(first), .document(second)):
+                        first.id == second.id && first.pullRequestIdentity == second.pullRequestIdentity
+                            && first.associatedTerminalPaneID == second.associatedTerminalPaneID
+                    case let (.terminal(first), .terminal(second)):
+                        activityPanesEqual(first, second, comparePaneTitles: comparePaneTitles)
+                    case (.document, .terminal), (.terminal, .document):
+                        false
+                    }
                 }
-        default:
+        case (.pane, .split), (.pane, .documentGroup),
+            (.split, .pane), (.split, .documentGroup),
+            (.documentGroup, .pane), (.documentGroup, .split):
             false
         }
+    }
+
+    private static func activityPanesEqual(
+        _ lhsPane: TerminalPane,
+        _ rhsPane: TerminalPane,
+        comparePaneTitles: Bool
+    ) -> Bool {
+        lhsPane.id == rhsPane.id
+            && lhsPane.terminalSessionID == rhsPane.terminalSessionID
+            && (!comparePaneTitles || lhsPane.title == rhsPane.title)
+            && lhsPane.agentKind == rhsPane.agentKind
+            && lhsPane.effectiveChromeState == rhsPane.effectiveChromeState
+            && (!comparePaneTitles
+                || (lhsPane.agentExecutionState == rhsPane.agentExecutionState
+                    && lhsPane.attentionReason == rhsPane.attentionReason
+                    && lhsPane.unreadNotificationCount == rhsPane.unreadNotificationCount))
+            && lhsPane.workingDirectory == rhsPane.workingDirectory
+            && lhsPane.remotePresentationHost == rhsPane.remotePresentationHost
     }
 }
 
@@ -2377,7 +2394,7 @@ private struct SidebarActivityPanelTitleScope: View {
             return .local(pane.workingDirectory)
         }
         let title: String
-        if let pane, session?.layout.hasMultiplePanes == true {
+        if let pane, let session, session.layout.paneCount > 1 {
             let coarseTitle =
                 sessionStore.liveTitleBox(for: row.sessionID)
                 .coarsePaneTitles[row.paneID] ?? pane.title

@@ -208,7 +208,7 @@ struct SidebarSessionTile: View {
                         position: appSettingsStore.appearance.value.sidebarPosition,
                         liveTitles: liveTitles
                     )
-                } else if session.layout.paneCount > 1 {
+                } else if session.layout.visiblePaneCount > 1 {
                     // Multi-pane card is hittable — graced hide so the pointer
                     // can cross the rail→card gap to reach a row without the
                     // card vanishing. The card's own hover cancels it.
@@ -309,7 +309,7 @@ struct SidebarSessionTile: View {
                 // actions on the focusable tile give every pane a reachable jump.
                 // Reuse the same wired closure the card's row clicks use, so select
                 // + focus + per-pane ack stays identical across mouse and VoiceOver.
-                if session.layout.paneCount > 1 {
+                if session.layout.visiblePaneCount > 1 {
                     ForEach(PanePeekItem.items(for: session, liveTitles: liveTitles)) { item in
                         Button(paneJumpActionLabel(item)) {
                             peekModel.onSelectPane?(session.id, item.id)
@@ -475,7 +475,7 @@ struct SidebarSessionTile: View {
     /// only multi-pane workspaces — the full-width single-pane row already
     /// shows everything inline, so a card there would just restate it.
     private var canPeek: Bool {
-        displayMode == .collapsed || session.layout.paneCount > 1
+        displayMode == .collapsed || session.layout.visiblePaneCount > 1
     }
 
     /// Re-publishes this row's peek content. Id-guarded inside the model, so
@@ -572,8 +572,8 @@ struct SidebarSessionTile: View {
 
                     if displayMode == .expanded || isActive {
                         HStack(spacing: 6) {
-                            if session.layout.paneCount > 1 {
-                                Text("▮▮ \(session.layout.paneCount)")
+                            if session.layout.visiblePaneCount > 1 {
+                                Text("▮▮ \(session.layout.visiblePaneCount)")
                                     .awFont(AwFont.Mono.meta)
                                     .foregroundStyle(Color.aw.text)
                             }
@@ -961,8 +961,8 @@ struct SidebarSessionTile: View {
             locationAccessibilityLabel(location: location),
         ]
 
-        if session.layout.paneCount > 1 {
-            parts.append("\(session.layout.paneCount) panes")
+        if session.layout.visiblePaneCount > 1 {
+            parts.append(LocalizedPluralStrings.sidebarPanes(count: session.layout.visiblePaneCount))
         }
 
         if rollup.unreadTotal > 0 {
@@ -1066,6 +1066,7 @@ extension SidebarSessionTile: Equatable {
             // change independently of the active pane.
             lhs.session.workingDirectory == rhs.session.workingDirectory,
             lhs.session.activePaneID == rhs.session.activePaneID,
+            lhs.session.layout.visiblePaneIDs == rhs.session.layout.visiblePaneIDs,
             lhs.match == rhs.match,
             // The accent determines both tint colors.
             lhs.tint.accent == rhs.tint.accent,

@@ -1479,14 +1479,16 @@ package struct AwesoMuxApp: App {
                 }
                 .disabled(sessionStore.selectedSession == nil)
 
-                if let session = sessionStore.selectedSession, session.panes.count > 1 {
+                if let session = sessionStore.selectedSession, session.layout.splitTreePaneIDs.count > 1 {
                     Menu("Split Relative to Pane") {
-                        ForEach(Array(session.panes.enumerated()), id: \.element.id) { index, pane in
-                            Menu("Pane \(index + 1) · \(pane.title)") {
-                                Button("Split Left") { splitPane(on: .left, relativeTo: pane.id, in: session.id) }
-                                Button("Split Right") { splitPane(on: .right, relativeTo: pane.id, in: session.id) }
-                                Button("Split Up") { splitPane(on: .up, relativeTo: pane.id, in: session.id) }
-                                Button("Split Down") { splitPane(on: .down, relativeTo: pane.id, in: session.id) }
+                        ForEach(Array(session.layout.splitTreePaneIDs.enumerated()), id: \.element) { index, paneID in
+                            if let pane = session.layout.splitTreePane(id: paneID) {
+                                Menu("Pane \(index + 1) · \(pane.title)") {
+                                    Button("Split Left") { splitPane(on: .left, relativeTo: pane.id, in: session.id) }
+                                    Button("Split Right") { splitPane(on: .right, relativeTo: pane.id, in: session.id) }
+                                    Button("Split Up") { splitPane(on: .up, relativeTo: pane.id, in: session.id) }
+                                    Button("Split Down") { splitPane(on: .down, relativeTo: pane.id, in: session.id) }
+                                }
                             }
                         }
                     }
@@ -1512,7 +1514,7 @@ package struct AwesoMuxApp: App {
                     requestRenameActivePane()
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.renamePane))
-                .disabled(!selectedSessionHasMultiplePanes || isAnySheetPresented)
+                .disabled((sessionStore.selectedSession?.layout.paneCount ?? 0) <= 1 || isAnySheetPresented)
 
                 Divider()
 
@@ -2711,7 +2713,7 @@ package struct AwesoMuxApp: App {
     }
 
     private var selectedSessionPaneCount: Int {
-        sessionStore.selectedSession?.layout.paneCount ?? 0
+        sessionStore.selectedSession?.layout.visiblePaneCount ?? 0
     }
 
     private var selectedSessionHasMultipleDocumentTabs: Bool {
@@ -2902,7 +2904,7 @@ package struct AwesoMuxApp: App {
     private func nextPaneIDForSwap(
         in session: TerminalSession
     ) -> (index: Int, id: TerminalPane.ID)? {
-        let paneIDs = session.layout.paneIDs
+        let paneIDs = session.layout.splitTreePaneIDs
         guard paneIDs.count > 1,
             let activeIndex = paneIDs.firstIndex(of: session.activePaneID)
         else {
@@ -2928,6 +2930,7 @@ package struct AwesoMuxApp: App {
     private func swapActivePaneWithNext() {
         guard let session = sessionStore.selectedSession,
             let next = nextPaneIDForSwap(in: session),
+            let visibleIndex = session.layout.visiblePaneIDs.firstIndex(of: next.id),
             sessionStore.swapPanes(
                 firstID: session.activePaneID,
                 secondID: next.id,
@@ -2936,11 +2939,10 @@ package struct AwesoMuxApp: App {
         else {
             return
         }
-        // `next.index` is the depth-first position the swap moved the active
-        // pane's contents into — announce that 1-based slot, matching the
-        // existing `Focused pane N` idiom.
+        // Announce the visible slot the active pane moved into, so a selected
+        // terminal tab before it keeps its number.
         let announcement = String(
-            localized: "Swapped with pane \(next.index + 1)",
+            localized: "Swapped with pane \(visibleIndex + 1)",
             comment:
                 "VoiceOver announcement after swapping the active pane with the next pane in depth-first order; argument is the 1-based pane index."
         )
@@ -3053,7 +3055,7 @@ package struct AwesoMuxApp: App {
     /// close button calls `closeActivePane()`, which no-ops without a
     /// selection, so "Close Window" would be a lie on that surface.
     private var closePaneMenuTitle: String {
-        (sessionStore.selectedSession?.layout.isSinglePane ?? false) ? "Close Workspace" : "Close Pane"
+        (sessionStore.selectedSession.map { $0.layout.paneCount == 1 } ?? false) ? "Close Workspace" : "Close Pane"
     }
 
     private var closeShortcutTitle: String {
@@ -3254,7 +3256,7 @@ package struct AwesoMuxApp: App {
         // `alsoGateOnPaneActionConfirm: true` — this is still logically a pane
         // action (⌘W), so a user who only enabled the pane-confirm toggle
         // (not the workspace one) keeps that protection here too.
-        if session.layout.isSinglePane {
+        if session.layout.paneCount == 1 {
             closeWorkspace(actionSession, alsoGateOnPaneActionConfirm: true)
             return
         }
@@ -3512,7 +3514,7 @@ package struct AwesoMuxApp: App {
     private func requestRenameActivePane() {
         guard !isAnySheetPresented,
             let session = sessionStore.selectedSession,
-            session.layout.hasMultiplePanes,
+            session.layout.paneCount > 1,
             let pane = session.activePane
         else {
             return
@@ -3527,7 +3529,7 @@ package struct AwesoMuxApp: App {
 
     private func requestResetActivePaneTitle() {
         guard let session = sessionStore.selectedSession,
-            session.layout.hasMultiplePanes,
+            session.layout.paneCount > 1,
             let pane = session.activePane,
             pane.isTitleUserEdited
         else {
@@ -3770,7 +3772,7 @@ package struct AwesoMuxApp: App {
     private func finishMissionControl() {
         if !isAnySheetPresented, let target = missionControlTarget {
             if let session = sessionStore.session(id: target.session),
-                let index = session.layout.paneIDs.firstIndex(of: target.pane)
+                let index = session.layout.visiblePaneIDs.firstIndex(of: target.pane)
             {
                 focusTerminalPane(sessionID: session.id, paneID: target.pane, index: index)
             } else {
@@ -4871,8 +4873,8 @@ package struct AwesoMuxApp: App {
             PaletteWorkspaceActionTarget(
                 sessionID: session.id,
                 activePaneID: session.activePaneID,
-                isSinglePane: session.layout.isSinglePane,
-                selectedDocumentTabID: session.layout.firstDocumentGroup?.selectedTabID,
+                isSinglePane: session.layout.paneCount == 1,
+                selectedDocumentTabID: session.layout.firstDocumentGroup?.selectedTab?.id,
                 displayedTitle: sessionTitles[session.id] ?? session.displayTitle()
             )
         }
@@ -4913,8 +4915,8 @@ package struct AwesoMuxApp: App {
             invocation.canResolveAgainstCurrentSelection(
                 sessionID: sessionStore.selectedSessionID,
                 paneID: sessionStore.selectedSession?.activePaneID,
-                documentTabID: sessionStore.selectedSession?.layout.firstDocumentGroup?.selectedTabID,
-                isSinglePane: sessionStore.selectedSession?.layout.isSinglePane
+                documentTabID: sessionStore.selectedSession?.layout.firstDocumentGroup?.selectedTab?.id,
+                isSinglePane: sessionStore.selectedSession.map { $0.layout.paneCount == 1 }
             )
         else {
             if invocation.commandID == KeyboardShortcutCatalog.balanceSplits.id {
