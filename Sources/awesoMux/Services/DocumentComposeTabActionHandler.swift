@@ -165,6 +165,14 @@ final class DocumentComposeTabActionHandler {
         isolated deinit { cancel() }
     }
 
+    @ObservationIgnored var scrollCaptures: [UUID: (TerminalSession.ID, DocumentPane.ID, () -> Void)] = [:]
+
+    func captureScroll(in sessionID: TerminalSession.ID, tabID: DocumentPane.ID) {
+        for (session, tab, capture) in scrollCaptures.values where session == sessionID && tab == tabID {
+            capture()
+        }
+    }
+
     private(set) var noticeID: UUID?
     private(set) var fileBrowserRequest: DocumentFileBrowserRequest?
     private(set) var focusRequest: FocusRequest?
@@ -187,8 +195,12 @@ final class DocumentComposeTabActionHandler {
                 return
             }
             store.selectDocumentTab(tabID: tabID, in: sessionID)
-            guard store.session(id: sessionID)?.layout.firstDocumentGroup?.selectedTabID == tabID else { return }
-            focusRequest = FocusRequest(sessionID: sessionID, tabID: tabID)
+            guard let group = store.session(id: sessionID)?.layout.firstDocumentGroup,
+                group.selectedTabID == tabID || group.companion?.tabID == tabID
+            else { return }
+            if group.selectedTabID == tabID {
+                focusRequest = FocusRequest(sessionID: sessionID, tabID: tabID)
+            }
             didSelect = true
         }
         return didSelect

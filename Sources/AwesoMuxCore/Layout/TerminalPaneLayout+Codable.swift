@@ -31,7 +31,7 @@ extension TerminalPaneLayout: Codable {
                 )
             )
         }
-        self = decoded
+        self = decoded.normalizingCompanion()
     }
 
     static func decodeRecoveringEmptyDocumentGroup(from decoder: Decoder) throws -> Self? {

@@ -152,6 +152,7 @@ struct PaletteAppActions {
     let nextPane: @MainActor () -> Void
     let previousDocumentTab: @MainActor () -> Void
     let nextDocumentTab: @MainActor () -> Void
+    let toggleCompanionTab: @MainActor () -> Void
     let closeDocumentTab: @MainActor () -> Void
     var newShellTab: @MainActor () -> Void = {}
     var newLocalShellTab: @MainActor () -> Void = {}
@@ -234,7 +235,7 @@ enum PaletteCommandRegistry {
         // Pane titles are independent once a workspace holds two terminals, even if one is a hidden tab.
         let selectedPaneOwnsTitle = (selected?.layout.paneCount ?? 0) > 1
         let selectedHasMultipleDocumentTabs =
-            (selected?.layout.firstDocumentGroup?.entries.count ?? 0) > 1
+            (selected?.layout.firstDocumentGroup?.stripEntries.count ?? 0) > 1
         let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.entries.isEmpty ?? true)
         let selectedCanViewFiles: Bool = {
             guard let selected, !availability.isAnySheetPresented else { return false }
@@ -657,6 +658,20 @@ enum PaletteCommandRegistry {
                 isEnabled: selectedHasMultipleDocumentTabs,
                 selectionScope: .documentTab,
                 run: actions.nextDocumentTab
+            ),
+            PaletteCommand(
+                id: KeyboardShortcutCatalog.toggleCompanionTabID,
+                title: KeyboardShortcutCatalog.companionTabTitle(
+                    isCompanion: selected?.layout.firstDocumentGroup?.companion != nil
+                ),
+                subtitle: nil,
+                keywords: ["tab", "split"],
+                shortcut: nil,
+                isEnabled: !availability.isAnySheetPresented
+                    && (selected?.layout.firstDocumentGroup?.companion != nil
+                        || selected?.layout.firstDocumentGroup?.tabToShowSideBySide != nil),
+                selectionScope: .documentTab,
+                run: actions.toggleCompanionTab
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.closeDocumentTab.id,

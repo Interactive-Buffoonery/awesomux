@@ -31,6 +31,7 @@ struct TerminalPaneView: View {
     /// panels) pass false or they'd double the header's hairline.
     var abutsWindowTop: Bool = true
     private let primaryPaneTree: PrimaryPaneTree?
+    @State private var documentMemory = WorkspaceDocumentMemory()
     private var dragCoordinator: PaneDragCoordinator { ghosttyRuntime.paneDragCoordinator }
 
     private struct PaneTreeIdentity: Equatable {
@@ -74,6 +75,7 @@ struct TerminalPaneView: View {
                     enabled: primaryContext != nil && session.layout.firstDocumentGroup == nil)
             )
             .environment(\.primaryPaneTreeContext, primaryContext)
+            .environment(documentMemory)
             .background {
                 if let primaryContext {
                     PrimaryPaneTreeMeasurement(context: primaryContext)
@@ -178,6 +180,8 @@ struct TerminalPaneLayoutView: View {
             // pane title bar are real VStack rows that RESERVE height (the accent
             // no longer overlays the surface edge, and the title bar never
             // overlaps the terminal).
+            let group = session.layout.firstDocumentGroup
+            let companion = group?.companion.flatMap { $0.anchorPaneID == pane.id ? $0 : nil }
             GeometryReader { _ in
                 // The peach rail identifies the pane that needs input even
                 // when a different pane has focus and keeps its own accent.
@@ -408,6 +412,15 @@ struct TerminalPaneLayoutView: View {
                 }
             }
             .modifier(TerminalPaneMotionEffect(paneID: pane.id))
+            .modifier(
+                CompanionTabLayout(companion: companion) { fraction in
+                    sessionStore.resizeCompanion(firstFraction: fraction, in: session.id)
+                } companionContent: {
+                    if let group, let tab = group.companionTab {
+                        companionContent(tab, in: group)
+                    }
+                }
+            )
 
         case let .split(split):
             TerminalSplitLayoutView(
@@ -441,6 +454,30 @@ struct TerminalPaneLayoutView: View {
     }
 
     @ViewBuilder
+    private func companionContent(_ tab: PaneTab, in group: AwesoMuxCore.DocumentGroup) -> some View {
+        if let document = tab.document {
+            DocumentGroupView(
+                document: document, group: group, session: session, sessionStore: sessionStore,
+                runtime: runtime, terminalContent: nil, isCompanion: true
+            )
+            .id(tab.id)
+        } else if let pane = tab.terminal {
+            VStack(spacing: 0) {
+                DocumentTabStripView(
+                    group: group, session: session, isCompanion: true,
+                    onSelectTab: { documentTabActions?.selectTab($0, in: session.id, store: sessionStore) ?? false }
+                )
+                TerminalPaneLayoutView(
+                    session: session, layout: .pane(pane), sessionStore: sessionStore,
+                    runtime: runtime, dragCoordinator: dragCoordinator,
+                    suppressTopFocusAccentForActivePane: true, isTerminalTab: true
+                )
+                .id(pane.id)
+            }
+        }
+    }
+
+    @ViewBuilder
     private func tabGroup(_ group: AwesoMuxCore.DocumentGroup) -> some View {
         if group.isBrowserOnly {
             DocumentFileBrowserPaneView(
@@ -457,7 +494,9 @@ struct TerminalPaneLayoutView: View {
                     .id(pane.id)
                 )
             }
-            if let document = group.selectedTab ?? lastDocumentTabID.flatMap({ group.tab(id: $0) }) ?? group.tabs.first {
+            if let document = group.selectedTab ?? lastDocumentTabID.flatMap({ $0 == group.companion?.tabID ? nil : group.tab(id: $0) })
+                ?? group.stripEntries.compactMap(\.document).first
+            {
                 DocumentGroupView(
                     document: document, group: group, session: session, sessionStore: sessionStore,
                     runtime: runtime, terminalContent: terminal
@@ -474,6 +513,47 @@ struct TerminalPaneLayoutView: View {
                     terminal
                 }
             }
+        }
+    }
+}
+
+private struct CompanionTabLayout<CompanionContent: View>: ViewModifier {
+    let companion: AwesoMuxCore.DocumentGroup.Companion?
+    let resize: (Double) -> Void
+    @ViewBuilder let companionContent: () -> CompanionContent
+    @State private var dragFraction: Double?
+
+    func body(content: Content) -> some View {
+        GeometryReader { geometry in
+            let fraction = dragFraction ?? companion?.firstFraction ?? 1
+            let height = max(0, geometry.size.height - SplitDivider.layoutThickness)
+            VStack(spacing: 0) {
+                content
+                    .frame(height: companion == nil ? nil : height * fraction)
+                if let companion {
+                    SplitDivider(
+                        orientation: .horizontal,
+                        currentFraction: fraction,
+                        focusAccentState: nil,
+                        primaryInput: nil
+                    ) { translation in
+                        guard height > 0 else { return }
+                        dragFraction = (companion.firstFraction + translation.height / height).clampedSplitFraction
+                    } onEnded: {
+                        if let dragFraction { resize(dragFraction) }
+                        dragFraction = nil
+                    } onAdjust: { delta in
+                        resize(companion.firstFraction + delta)
+                    }
+                    .zIndex(1)
+                    companionContent()
+                        .frame(height: height * (1 - fraction))
+                        .clipped()
+                }
+            }
+        }
+        .onChange(of: companion?.tabID) { _, _ in
+            dragFraction = nil
         }
     }
 }

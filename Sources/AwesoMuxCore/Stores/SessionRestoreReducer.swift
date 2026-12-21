@@ -406,6 +406,7 @@ struct SessionRestoreReducer: Sendable {
         // the slot is usable rather than lost entirely.
         let resolvedActivePane: TerminalPane
         if let restoredActivePaneID = paneIDRemap[session.activePaneID],
+            layout.visiblePaneIDs.contains(restoredActivePaneID),
             let activePane = layout.pane(id: restoredActivePaneID)
         {
             resolvedActivePane = activePane
@@ -576,7 +577,14 @@ struct SessionRestoreReducer: Sendable {
                 .flatMap { paneIDRemap[$0] }
             return tab
         }
-        return layout.replacingDocumentGroup(id: group.id, with: group) ?? layout
+        if let companion = group.companion {
+            if let anchor = paneIDRemap[companion.anchorPaneID] {
+                group.companion?.anchorPaneID = anchor
+            } else {
+                group.companion = nil
+            }
+        }
+        return (layout.replacingDocumentGroup(id: group.id, with: group) ?? layout).normalizingCompanion()
     }
 
     /// Smallest-numbered `"name N"` (N ≥ 2) colliding with no reserved name,
@@ -687,7 +695,6 @@ struct SessionRestoreReducer: Sendable {
                 idReassignments += 1
             }
             guard !group.isBrowserOnly else { return (layout, 0) }
-            let selectedIndex = group.entries.firstIndex(where: { $0.id == group.selectedTabID }) ?? 0
             let entries = group.entries.map { entry -> PaneTab in
                 switch entry {
                 case let .document(document):
@@ -707,7 +714,7 @@ struct SessionRestoreReducer: Sendable {
                 }
             }
             return (
-                .documentGroup(DocumentGroup(id: groupID, entries: entries, selectedTabID: entries[selectedIndex].id)),
+                .documentGroup(group.reidentified(id: groupID, entries: entries)),
                 idReassignments
             )
         }

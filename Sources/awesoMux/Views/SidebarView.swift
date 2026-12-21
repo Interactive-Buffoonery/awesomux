@@ -2031,6 +2031,8 @@ struct SidebarActivityInvalidationKey: Equatable {
                 )
         case let (.documentGroup(left), .documentGroup(right)):
             left.selectedTabID == right.selectedTabID
+                && left.companion?.tabID == right.companion?.tabID
+                && left.companion?.anchorPaneID == right.companion?.anchorPaneID
                 && left.entries.elementsEqual(right.entries) { first, second in
                     switch (first, second) {
                     case let (.document(first), .document(second)):

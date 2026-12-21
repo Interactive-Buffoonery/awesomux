@@ -1893,6 +1893,7 @@ struct DocumentPaneView: View {
                             documentSearch: documentSearch
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(terminalBackgroundColor)
                         .contextMenu {
                             Button("Copy") {
                                 markdownNSTextView?.copy(nil)

@@ -583,13 +583,15 @@ struct PaneCloseButton: NSViewRepresentable {
     /// Spoken label + tooltip — the terminal bar says "Close pane", the document
     /// bar says "Close document", so the affordance is not generically named.
     var accessibilityLabel: String = "Close pane"
+    var allowsKeyboardFocus = false
     let action: () -> Void
 
     func makeNSView(context: Context) -> NSButton {
         Self.makeButton(
             tint: tint,
             accessibilityLabel: accessibilityLabel,
-            target: context.coordinator
+            target: context.coordinator,
+            allowsKeyboardFocus: allowsKeyboardFocus
         )
     }
 
@@ -615,7 +617,8 @@ struct PaneCloseButton: NSViewRepresentable {
     static func makeButton(
         tint: Color,
         accessibilityLabel: String,
-        target: Coordinator
+        target: Coordinator,
+        allowsKeyboardFocus: Bool = false
     ) -> NSButton {
         let button = NSButton()
         button.isBordered = false
@@ -626,7 +629,7 @@ struct PaneCloseButton: NSViewRepresentable {
             accessibilityDescription: accessibilityLabel
         )
         button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
-        button.refusesFirstResponder = true
+        button.refusesFirstResponder = !allowsKeyboardFocus
         button.setButtonType(.momentaryChange)
         button.target = target
         button.action = #selector(Coordinator.fire)

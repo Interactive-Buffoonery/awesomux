@@ -1,8 +1,9 @@
 import AwesoMuxCore
 import Foundation
+import Observation
 
 /// Session-memory for the document tab strip: scroll anchor, copy-mode state,
-/// and fold state per open tab, held as `@State` by `DocumentGroupView`.
+/// and fold state per open tab, shared by the strip and companion viewers.
 ///
 /// Only the most recently completed render is retained. Remounting that tab
 /// can paint immediately while re-reading the file in the background; other
@@ -197,4 +198,10 @@ final class FoldRegistry: @unchecked Sendable {
         defer { lock.unlock() }
         folds[id] = (path, keys)
     }
+}
+
+@MainActor
+@Observable
+final class WorkspaceDocumentMemory {
+    var tabs = DocumentTabMemory()
 }

@@ -15,21 +15,27 @@ workspace also needs to retain terminal processes when their tabs are hidden.
 Keep one tab group per workspace. A group stores ordered document and terminal
 entries with stable IDs. Its selection identifies either kind of entry. The
 Files browser can use an empty runtime group, which is pruned before encoding.
-A later side-by-side action can move a terminal from the group into an ordinary
-split.
+Show Side by Side displays one selected tab below a split-tree terminal.
+The entry stays in the group at its original index. An optional companion
+value records the tab ID, the anchor terminal ID and the split fraction.
+Move Back to Tabs restores the entry to the strip and selects it.
 
 The existing terminal enumeration and lookup include hidden tabs. Surface
 retention, daemon state, agent status and process warnings use that complete
 set. Visible terminals are split-tree terminals and the selected terminal
-entry, if any. Focus traversal and visible pane counts use this set.
+entry and companion terminal, if present. Focus traversal and visible pane
+counts use this set.
 Split-tree queries exclude every grouped terminal. Structural operations such
 as split, swap and resize use these queries.
 
 Pane, document and group IDs share a namespace within the layout. A non-empty
-group has a valid selection, and an active terminal within a group is selected.
+group has a valid strip selection. A focused grouped terminal is either the
+selected strip tab or the companion. Closing the anchor or leaving fewer than
+two entries returns the companion to the strip.
 Every workspace has at least one split-tree terminal. If the last such terminal
-is removed, promote the selected terminal tab or the first terminal tab in
-order. Preserve its identity and remove the group when it runs out of entries.
+is removed, promote the selected terminal tab, the first other terminal in
+the strip, or the companion terminal if it is the only remaining terminal.
+Preserve its identity and remove the group when it runs out of entries.
 If there is no terminal tab to promote, closing the last terminal closes the
 workspace.
 
@@ -42,6 +48,9 @@ representation. Document entries retain their plain encoding. Each terminal
 entry wraps its pane under a `terminal` key. Decode recovers individual bad
 entries and retains the order of surviving tabs. Restore folds multiple groups
 in tree order and remaps terminal associations after identity repair.
+The optional companion key works in both v7 and v8. Older builds ignore it
+and draw the tab in the strip. A malformed companion value is discarded
+while the entries and their order are retained.
 
 Before replacing a valid earlier snapshot with v8, save a private copy of the
 original bytes beside the live snapshot. Use the shared writer for scheduled

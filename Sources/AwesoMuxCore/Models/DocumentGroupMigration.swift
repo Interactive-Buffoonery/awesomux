@@ -59,7 +59,7 @@ public enum DocumentGroupMigration {
         }
 
         let mergedTabs = groups.flatMap(\.entries)
-        let merged: DocumentGroup
+        var merged: DocumentGroup
         if let firstTab = mergedTabs.first {
             merged = DocumentGroup(
                 id: primary.id,
@@ -70,6 +70,7 @@ public enum DocumentGroupMigration {
             merged = primary
         }
 
+        merged.companion = primary.companion
         var keptPrimary = false
         return foldingDocumentGroups(
             in: layout,

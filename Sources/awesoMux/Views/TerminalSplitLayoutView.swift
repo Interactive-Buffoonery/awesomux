@@ -299,17 +299,7 @@ struct TerminalSplitLayoutView: View {
         dragFraction = nil
     }
 }
-private extension Double {
-    var clampedSplitFraction: Double {
-        guard isFinite else {
-            return 0.5
-        }
-
-        return min(max(self, 0.15), 0.85)
-    }
-}
-
-private struct SplitDivider: View {
+struct SplitDivider: View {
     // The resting band overlaps both panes by half a point to hide seams
     // from subpixel rounding. We cannot match the terminal background in
     // Ghostty-config mode (INT-285). Widen only the paint on hover and

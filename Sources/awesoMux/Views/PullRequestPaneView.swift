@@ -27,7 +27,7 @@ struct PullRequestPaneView: View {
     let onViewStateChange: (PullRequestViewState) -> Void
     let openSourceControlSettings: () -> Void
     var onRefreshRequestConsumed: (UUID) -> Void = { _ in }
-    var onTextViewAvailable: ((NSTextView) -> Void)?
+    var onFocusableView: ((NSView) -> Void)?
     var onDocumentUnavailable: (() -> Void)?
     var terminalSessionID: TerminalSession.ID?
     var localWorkspace: TerminalSession?
@@ -413,6 +413,7 @@ struct PullRequestPaneView: View {
                     isVisible: isVisible && scope == .changes, reviewJump: reviewJump,
                     onReviewLine: beginLineReview,
                     onReviewSnapshot: selectPublishedReviewSnapshot,
+                    onFocusableView: { if scope == .changes { onFocusableView?($0) } },
                     activation: changesActivation,
                     onActivationConsumed: { activation in
                         if changesActivation == activation { changesActivation = nil }
@@ -640,7 +641,7 @@ struct PullRequestPaneView: View {
                     : String(localized: "No description")
                 PullRequestDescriptionText(
                     source: body, trustedHost: identity?.host, search: documentSearch,
-                    onTextViewAvailable: onTextViewAvailable,
+                    onTextViewAvailable: { if scope == .pullRequest { onFocusableView?($0) } },
                     isRendered: $descriptionRendered
                 )
                 .padding(.top, 6)

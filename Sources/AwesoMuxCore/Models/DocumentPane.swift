@@ -463,6 +463,43 @@ extension PaneTab: Codable {
 }
 
 public struct DocumentGroup: Identifiable, Hashable, Sendable {
+    public struct Companion: Codable, Hashable, Sendable {
+        public var tabID: UUID
+        public var anchorPaneID: TerminalPane.ID
+        public var firstFraction: Double
+    }
+
+    public internal(set) var companion: Companion?
+    public var companionTab: PaneTab? { entries.first { $0.id == companion?.tabID } }
+    public var stripEntries: [PaneTab] { entries.filter { $0.id != companion?.tabID } }
+
+    public var tabToShowSideBySide: PaneTab? {
+        guard companion == nil, entries.count >= 2 else { return nil }
+        return entries.first { $0.id == selectedTabID }
+    }
+
+    mutating func normalizeCompanion(anchorExists: Bool = true) {
+        if let companion,
+            !anchorExists || entries.count < 2 || companionTab == nil
+                || !TerminalSplit.fractionRange.contains(companion.firstFraction)
+        {
+            self.companion = nil
+        }
+        if selectedTabID == companion?.tabID || !entries.contains(where: { $0.id == selectedTabID }) {
+            selectedTabID = entries.first(where: { $0.id != companion?.tabID })?.id
+        }
+    }
+
+    func reidentified(id: UUID, entries: [PaneTab]) -> Self {
+        let selectedIndex = self.entries.firstIndex { $0.id == selectedTabID } ?? 0
+        var group = Self(id: id, entries: entries, selectedTabID: entries[selectedIndex].id)
+        if var companion, let index = self.entries.firstIndex(where: { $0.id == companion.tabID }) {
+            companion.tabID = entries[index].id
+            group.companion = companion
+        }
+        return group
+    }
+
     public let id: UUID
     public internal(set) var entries: [PaneTab]
 
@@ -491,13 +528,20 @@ public struct DocumentGroup: Identifiable, Hashable, Sendable {
         if entries[index].id == selectedTabID {
             selectedTabID = replacement.id
         }
+        if companion?.tabID == entries[index].id {
+            companion?.tabID = replacement.id
+        }
         entries[index] = replacement
     }
 
     mutating func removeEntry(at index: Int) {
-        if entries.remove(at: index).id == selectedTabID {
-            selectedTabID = entries.isEmpty ? nil : entries[min(index, entries.count - 1)].id
+        let removed = entries.remove(at: index)
+        if removed.id == selectedTabID {
+            let stripIndex = entries.prefix(index).filter { $0.id != companion?.tabID }.count
+            let remaining = stripEntries
+            selectedTabID = remaining.isEmpty ? nil : remaining[min(stripIndex, remaining.count - 1)].id
         }
+        normalizeCompanion()
     }
 
     mutating func mapDocuments(_ transform: (DocumentPane) -> DocumentPane) {
@@ -540,6 +584,7 @@ public struct DocumentGroup: Identifiable, Hashable, Sendable {
 
     /// Returns nil when there is no other tab to select.
     public func adjacentTabID(offset: Int) -> DocumentPane.ID? {
+        let entries = stripEntries
         guard entries.count > 1,
             let index = entries.firstIndex(where: { $0.id == selectedTabID })
         else {
@@ -558,6 +603,7 @@ extension DocumentGroup: Codable {
         case id
         case tabs
         case selectedTabID
+        case companion
     }
 
     public init(from decoder: Decoder) throws {
@@ -584,6 +630,8 @@ extension DocumentGroup: Codable {
             selectedTabID: (try? container.decode(UUID.self, forKey: .selectedTabID))
                 ?? entries[0].id
         )
+        companion = try? container.decode(Companion.self, forKey: .companion)
+        normalizeCompanion()
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -600,6 +648,7 @@ extension DocumentGroup: Codable {
         try container.encode(id, forKey: .id)
         try container.encode(entries, forKey: .tabs)
         try container.encodeIfPresent(selectedTabID, forKey: .selectedTabID)
+        try container.encodeIfPresent(companion, forKey: .companion)
     }
 }
 

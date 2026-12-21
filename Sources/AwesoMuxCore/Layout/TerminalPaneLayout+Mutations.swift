@@ -211,12 +211,13 @@ public extension TerminalPaneLayout {
 
     func removingPane(id: TerminalPane.ID) -> TerminalPaneLayout? {
         guard let result = removingPanePreservingDocuments(id: id) else { return nil }
-        if result.firstPane != nil { return result }
+        if result.firstPane != nil { return result.normalizingCompanion() }
 
         // The last split-tree terminal is gone. Fill its old slot with an
         // existing terminal tab so its surface keeps the same identity.
         guard var group = result.firstDocumentGroup,
             let index = group.entries.firstIndex(where: { $0.id == group.selectedTabID && $0.terminal != nil })
+                ?? group.entries.firstIndex(where: { $0.id != group.companion?.tabID && $0.terminal != nil })
                 ?? group.entries.firstIndex(where: { $0.terminal != nil }),
             let pane = group.entries[index].terminal,
             let promoted = replacingPane(id: id, with: .pane(pane))
@@ -228,8 +229,16 @@ public extension TerminalPaneLayout {
             : promoted.replacingDocumentGroup(id: group.id, with: group)
     }
 
+    func normalizingCompanion() -> Self {
+        guard let original = firstDocumentGroup, let companion = original.companion else { return self }
+        var group = original
+        group.normalizeCompanion(anchorExists: splitTreePane(id: companion.anchorPaneID) != nil)
+        guard group != original else { return self }
+        return replacingDocumentGroup(id: group.id, with: group) ?? self
+    }
+
     func selectingTerminalTab(id: TerminalPane.ID) -> TerminalPaneLayout {
-        guard var group = firstDocumentGroup, group.selectedTabID != id,
+        guard var group = firstDocumentGroup, group.selectedTabID != id, group.companion?.tabID != id,
             group.entries.contains(where: { $0.id == id && $0.terminal != nil })
         else { return self }
         group.selectedTabID = id

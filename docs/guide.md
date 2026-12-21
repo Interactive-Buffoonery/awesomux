@@ -81,6 +81,8 @@ Press **⌘T**, choose **Pane → New Shell Tab**, or find **New Shell Tab** in 
 
 Use `⌃⌘[` and `⌃⌘]` to switch tabs, and `⌃⌘W` to close the selected tab. `⌘W` also closes a focused terminal tab and warns about running activity. Hidden tabs keep their shells and scrollback. Attention appears on the tab and in the sidebar. Pane focus shortcuts skip hidden tabs.
 
+With at least two tabs, choose **Show Side by Side** from the tab strip’s **+** menu, the **Pane** menu, or the command palette to show the selected tab below the terminal. **Move Back to Tabs** returns it to its original position. Previous Tab, Next Tab, and Close Tab operate on the strip while the moved tab is visible.
+
 Splitting from a terminal tab creates a pane beside the tab group. In a narrow window the group can stack above or below the other pane. The saved split stays as you set it.
 
 ### Reuse the layout

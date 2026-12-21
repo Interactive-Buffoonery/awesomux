@@ -1067,6 +1067,7 @@ package struct AwesoMuxApp: App {
                         openMarkdown: openMarkdownFile,
                         openBranchChanges: showBranchChangesForActivePane,
                         openPullRequest: { openPullRequestForActivePane() },
+                        toggleCompanion: toggleCompanionTab,
                         closeTerminal: { sessionID, paneID in
                             requestClosePane(paneID, in: sessionID)
                         }
@@ -1727,6 +1728,20 @@ package struct AwesoMuxApp: App {
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.nextDocumentTab))
                 .disabled(!selectedSessionHasMultipleDocumentTabs)
+
+                Button(
+                    KeyboardShortcutCatalog.companionTabTitle(
+                        isCompanion: sessionStore.selectedSession?.layout.firstDocumentGroup?.companion != nil
+                    )
+                ) {
+                    if let id = sessionStore.selectedSessionID { toggleCompanionTab(in: id) }
+                }
+                .disabled(
+                    isAnySheetPresented || AppDialog.primary?.attachedSheet != nil
+                        || !(sessionStore.selectedSession?.layout.firstDocumentGroup.map {
+                            $0.companion != nil || $0.tabToShowSideBySide != nil
+                        } ?? false)
+                )
 
                 Button(String(localized: "Close Tab")) {
                     closeSelectedDocumentTab()
@@ -2760,7 +2775,7 @@ package struct AwesoMuxApp: App {
     }
 
     private var selectedSessionHasMultipleDocumentTabs: Bool {
-        (sessionStore.selectedSession?.layout.firstDocumentGroup?.entries.count ?? 0) > 1
+        (sessionStore.selectedSession?.layout.firstDocumentGroup?.stripEntries.count ?? 0) > 1
     }
 
     private var selectedSessionHasDocumentTabs: Bool {
@@ -2782,6 +2797,31 @@ package struct AwesoMuxApp: App {
             return false
         }
         return IDEOpenTarget.isEligible(session: session)
+    }
+
+    private func toggleCompanionTab(in sessionID: TerminalSession.ID) {
+        guard !isAnySheetPresented, AppDialog.primary?.attachedSheet == nil,
+            sessionStore.selectedSessionID == sessionID
+        else { return }
+        documentTabActions.perform {
+            guard let group = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup,
+                let tabToMove = group.companionTab ?? group.tabToShowSideBySide
+            else { return }
+            documentTabActions.captureScroll(in: sessionID, tabID: tabToMove.id)
+            guard let tab = sessionStore.toggleCompanion(in: sessionID) else { return }
+            if tab.terminal != nil {
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: tab.id, sessionStore: sessionStore
+                )
+            } else {
+                documentTabActions.requestFocus(for: tab.id, in: sessionID)
+            }
+            TerminalAccessibilityAnnouncer.announce(
+                group.companion == nil
+                    ? String(localized: "Moved tab below the terminal")
+                    : String(localized: "Moved tab back to tabs")
+            )
+        }
     }
 
     /// Cycle the selected document tab by `offset`, wrapping at both ends.
@@ -2810,9 +2850,12 @@ package struct AwesoMuxApp: App {
         }
         documentTabActions.perform {
             guard let session = sessionStore.selectedSession,
-                let selectedTab = session.layout.firstDocumentGroup?.selectedTab
+                let group = session.layout.firstDocumentGroup, let selectedTab = group.selectedTab
             else {
                 return
+            }
+            if group.entries.count == 2, let companion = group.companion {
+                documentTabActions.captureScroll(in: session.id, tabID: companion.tabID)
             }
             guard PullRequestDraftCloseGuard.closeTab(selectedTab, in: session.id, store: sessionStore)
             else { return }
@@ -3312,6 +3355,18 @@ package struct AwesoMuxApp: App {
     @MainActor
     private func performClosePane(_ targetPaneID: TerminalPane.ID, in sessionID: TerminalSession.ID) {
         guard let source = sessionStore.session(id: sessionID) else { return }
+        if let group = source.layout.firstDocumentGroup, let companion = group.companion,
+            group.companionTab?.document != nil,
+            companion.anchorPaneID == targetPaneID
+                || (group.entries.count == 2 && group.selectedTerminal?.id == targetPaneID)
+        {
+            var canReturnDocument = false
+            documentTabActions.perform {
+                canReturnDocument = true
+                documentTabActions.captureScroll(in: sessionID, tabID: companion.tabID)
+            }
+            guard canReturnDocument else { return }
+        }
         let actionSession = workspaceActionSession(source)
         ghosttyRuntime.refreshTerminalQuitConfirmationRisks(in: sessionStore)
         guard let session = sessionStore.session(id: sessionID),
@@ -3402,6 +3457,12 @@ package struct AwesoMuxApp: App {
                     let document = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?.selectedTab
                 {
                     documentTabActions.requestFocus(for: document.id, in: sessionID)
+                } else if session.layout.firstDocumentGroup?.companion?.tabID == targetPaneID,
+                    let active = sessionStore.session(id: sessionID)?.activePaneID
+                {
+                    PrimaryContentFocusRouter.requestTerminalFocus(
+                        sessionID: sessionID, paneID: active, sessionStore: sessionStore
+                    )
                 }
                 announcePaneClosed()
             }
@@ -5653,6 +5714,9 @@ package struct AwesoMuxApp: App {
             },
             nextDocumentTab: {
                 selectAdjacentDocumentTab(offset: 1)
+            },
+            toggleCompanionTab: {
+                if let id = sessionStore.selectedSessionID { toggleCompanionTab(in: id) }
             },
             closeDocumentTab: closeSelectedDocumentTab,
             newShellTab: openShellTab,

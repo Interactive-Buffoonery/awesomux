@@ -502,7 +502,6 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         case .documentGroup(let group):
             var groupID = UUID()
             while !seenPaneIDs.insert(groupID).inserted { groupID = UUID() }
-            let selectedIndex = group.entries.firstIndex(where: { $0.id == group.selectedTabID }) ?? 0
             let entries = group.entries.map { entry -> PaneTab in
                 switch entry {
                 case let .document(document):
@@ -517,9 +516,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                         ))
                 }
             }
-            return .documentGroup(DocumentGroup(
-                    id: groupID, entries: entries, selectedTabID: entries[selectedIndex].id
-            ))
+            return .documentGroup(group.reidentified(id: groupID, entries: entries))
         }
     }
 
