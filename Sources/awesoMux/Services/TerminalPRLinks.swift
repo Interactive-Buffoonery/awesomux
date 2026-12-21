@@ -257,11 +257,10 @@ private struct TerminalPRChooser: View {
                         localized: "Link this pull request without signing in, or set up a connection to open it in awesoMux.",
                         comment: "Choices for a pull request on an unverified host.")
                 )
-                    .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
-            } else {
-                Toggle(String(localized: "Remember for pull requests on \(target.host)"), isOn: $remember)
-                    .awFont(AwFont.UI.label)
+                .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
             }
+            Toggle(String(localized: "Remember for pull requests on \(target.host)"), isOn: $remember)
+                .awFont(AwFont.UI.label)
             ViewThatFits(in: .horizontal) {
                 HStack { buttons }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .trailing, spacing: 8) { buttons }

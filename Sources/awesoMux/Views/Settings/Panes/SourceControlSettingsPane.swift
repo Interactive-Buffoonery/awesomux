@@ -23,6 +23,18 @@ struct SourceControlSettingsPane: View {
         let message: String
     }
 
+    private func handleRequestedHost() {
+        guard editor == nil, let host = sectionRequest.sourceControlHost else { return }
+        sectionRequest.sourceControlHost = nil
+        guard catalog.loadError == nil else { return }
+        if let profile = catalog.profiles.first(where: { $0.host == host }) {
+            selection = profile.id
+            clearTest()
+        } else {
+            editor = .init(original: nil, host: host)
+        }
+    }
+
     private var selected: SourceControlProfile? {
         catalog.profiles.first { $0.id == selection } ?? catalog.profiles.first
     }
@@ -73,18 +85,10 @@ struct SourceControlSettingsPane: View {
                 }
             }
         }
-        .onChange(of: sectionRequest.sourceControlHost, initial: true) { _, host in
-            guard let host else { return }
-            sectionRequest.sourceControlHost = nil
-            guard editor == nil, catalog.loadError == nil else { return }
-            if let profile = catalog.profiles.first(where: { $0.host == host }) {
-                selection = profile.id
-                clearTest()
-            } else {
-                editor = .init(original: nil, host: host)
-            }
+        .onChange(of: sectionRequest.sourceControlHost, initial: true) { _, _ in
+            handleRequestedHost()
         }
-        .sheet(item: $editor) { selection in
+        .sheet(item: $editor, onDismiss: handleRequestedHost) { selection in
             SourceControlProfileEditor(selection: selection) { draft in
                 try catalog.save(draft, replacing: selection.original)
                 self.selection = draft.id

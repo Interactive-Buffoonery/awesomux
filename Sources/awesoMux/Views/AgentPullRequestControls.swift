@@ -12,6 +12,10 @@ struct AgentPullRequestControls: View {
     @Environment(\.awAccent) private var accentResolver
     private let links = TerminalPRLinks.shared
 
+    var hasBadge: Bool {
+        !links.links(session: session, pane: pane).isEmpty || links.candidate(session: session, pane: pane) != nil
+    }
+
     func menuContent(close: @escaping () -> Void) -> Self {
         Self(session: session, pane: pane, store: store, closeMenu: close)
     }
@@ -52,6 +56,7 @@ struct AgentPullRequestControls: View {
                     .accessibilityValue(Text(verbatim: reference(visible ?? first)))
                     .accessibilityHint("Opens menu")
                     .help(title)
+                    .accessibilityActions { actions(visible ?? first) }
                 }
             }
             if menuOnly || linked.isEmpty, let candidate = links.candidate(session: session, pane: pane) {
