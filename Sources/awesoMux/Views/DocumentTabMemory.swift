@@ -73,6 +73,8 @@ struct DocumentTabMemory {
         let sourcePath: String
         var render: Render?
         var scrollAnchor: Int?
+        var pullRequestScroll: PullRequestScroll?
+        var annotationDraft: DocumentPaneView.AnnotationDraft?
         var collapsedSections: Set<String> = []
         var isCopyMode = false
     }
@@ -80,12 +82,49 @@ struct DocumentTabMemory {
     private var entries: [DocumentPane.ID: Entry] = [:]
     private var renderedTabID: DocumentPane.ID?
 
+    struct ReaderViewport {
+        let offset: CGFloat
+        let checksExpanded: Bool
+        let discussionExpanded: Bool
+    }
+
+    struct PullRequestScroll {
+        var reader: ReaderViewport?
+        var changes: PublishedChangesView.Viewport?
+    }
+
     func render(for tab: DocumentPane) -> Render? {
         entry(for: tab)?.render
     }
 
     func scrollAnchor(for tab: DocumentPane) -> Int? {
         entry(for: tab)?.scrollAnchor
+    }
+
+    func pullRequestScroll(for tab: DocumentPane) -> PullRequestScroll? {
+        entry(for: tab)?.pullRequestScroll
+    }
+
+    mutating func storePullRequestScroll(_ scroll: PullRequestScroll, for tab: DocumentPane) {
+        guard scroll.reader != nil || scroll.changes != nil else { return }
+        var entry = matchingOrFresh(for: tab)
+        entry.pullRequestScroll = PullRequestScroll(
+            reader: scroll.reader ?? entry.pullRequestScroll?.reader,
+            changes: scroll.changes ?? entry.pullRequestScroll?.changes
+        )
+        entries[tab.id] = entry
+    }
+
+    mutating func storeAnnotationDraft(_ draft: DocumentPaneView.AnnotationDraft, for tab: DocumentPane) {
+        var entry = matchingOrFresh(for: tab)
+        entry.annotationDraft = draft
+        entries[tab.id] = entry
+    }
+
+    mutating func takeAnnotationDraft(for tab: DocumentPane) -> DocumentPaneView.AnnotationDraft? {
+        guard let draft = entry(for: tab)?.annotationDraft else { return nil }
+        entries[tab.id]?.annotationDraft = nil
+        return draft
     }
 
     func collapsedSections(for tab: DocumentPane) -> Set<String> {

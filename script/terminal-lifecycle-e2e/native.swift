@@ -566,6 +566,92 @@ if command == "dump" {
     })
     exit(0)
 }
+if command == "pull-request-scroll" {
+    requireConsole()
+    guard (5...6).contains(args.count),
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focused = attr(ax, kAXFocusedWindowAttribute), CFEqual(focused, window)
+    else { fail("Expected the focused test window and a PR scroll area label") }
+    let scope = args[4]
+    guard scope == "Unified diff" || (scope.hasPrefix("PR #") && Int(scope.dropFirst(4)) != nil)
+    else { fail("Expected a PR reader or Changes scroll area") }
+    let matches = tree(window).filter { element in
+        string(element, kAXRoleAttribute) == kAXScrollAreaRole
+            && [kAXTitleAttribute, kAXDescriptionAttribute].contains { string(element, $0) == scope }
+    }
+    guard matches.count == 1, let area = matches.first,
+        let rawBar = attr(area, kAXVerticalScrollBarAttribute), CFGetTypeID(rawBar) == AXUIElementGetTypeID(),
+        let position = attr(rawBar as! AXUIElement, kAXValueAttribute) as? Double
+    else {
+        if args.count == 6 { fail("Exact PR scroll bar unavailable") }
+        emit([String: Double]())
+        exit(0)
+    }
+    if args.count == 6 {
+        guard args[5] == "0.3",
+            AXUIElementSetAttributeValue(rawBar as! AXUIElement, kAXValueAttribute as CFString, NSNumber(value: 0.3)) == .success
+        else { fail("Could not set the PR fixture scroll offset") }
+    }
+    emit(["position": position])
+    exit(0)
+}
+if command == "open-annotation-composer" {
+    requireConsole()
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focus = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID()
+    else { fail("Missing owned document focus") }
+    let document = focus as! AXUIElement
+    guard tree(window).contains(where: { CFEqual($0, document) }),
+        string(document, kAXDescriptionAttribute) == "Companion.md, document content",
+        string(document, kAXValueAttribute).hasPrefix("Companion document")
+    else { fail("Expected the companion document") }
+    func bounds(_ location: Int, length: Int) -> CGRect {
+        var range = CFRange(location: location, length: length)
+        var value: CFTypeRef?
+        var rect = CGRect.zero
+        guard let parameter = AXValueCreate(.cfRange, &range),
+            AXUIElementCopyParameterizedAttributeValue(document, kAXBoundsForRangeParameterizedAttribute as CFString, parameter, &value) == .success,
+            let value, CFGetTypeID(value) == AXValueGetTypeID(),
+            AXValueGetValue(value as! AXValue, .cgRect, &rect),
+            !rect.isEmpty
+        else { fail("Cannot locate the annotation fixture text") }
+        return rect
+    }
+    let word = bounds(0, length: "Companion".utf16.count)
+    let line = bounds(0, length: "Companion document".utf16.count)
+    guard line.contains(word) else { fail("Unexpected annotation fixture bounds") }
+    let start = CGPoint(x: word.minX + 1, y: word.midY)
+    let end = CGPoint(x: word.maxX - 1, y: word.midY)
+    for point in [start, end] {
+        var hit: AXUIElement?
+        var owner: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+            let hit, AXUIElementGetPid(hit, &owner) == .success, owner == pid
+        else { fail("Annotation fixture is covered by another app") }
+    }
+    for (type, point) in [(CGEventType.leftMouseDown, start), (.leftMouseDragged, end), (.leftMouseUp, end)] {
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+        else { fail("Cannot create document selection event") }
+        event.post(tap: .cghidEventTap)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+    }
+    emit(["selected": string(document, kAXSelectedTextAttribute)])
+    exit(0)
+}
+if command == "annotation-draft" {
+    requireConsole()
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let focus = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID()
+    else { fail("Missing owned annotation focus") }
+    let note = focus as! AXUIElement
+    guard string(note, kAXRoleAttribute) == kAXTextAreaRole,
+        string(note, kAXDescriptionAttribute) == "Annotation note",
+        string(note, kAXValueAttribute).isEmpty
+    else { fail("Expected the empty annotation composer") }
+    typeText("Unsent companion annotation")
+    emit(["typed": true])
+    exit(0)
+}
 if command == "resize" {
     requireConsole()
     guard args.count == 5, let width = Int(args[4]), [776, 1200].contains(width),

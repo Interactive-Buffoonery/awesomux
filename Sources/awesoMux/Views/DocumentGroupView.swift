@@ -125,6 +125,8 @@ struct DocumentGroupView: View {
     // callback in a stable reference rather than scheduling a `@State` write
     // that the update can discard.
     @State private var scrollAnchorCapture = DocumentGroupScrollAnchorCapture()
+    @State private var pullRequestScrollCapture: (DocumentPane.ID, @MainActor () -> DocumentTabMemory.PullRequestScroll)?
+    @State private var annotationDraftCapture: (DocumentPane.ID, @MainActor () -> DocumentPaneView.AnnotationDraft?)?
     @State private var scrollCaptureID = UUID()
     // Live transcript refresh (#494). The gate outlives the `.task(id:)` it
     // serves, deliberately: an activation flip or a config-home change cancels
@@ -214,9 +216,6 @@ struct DocumentGroupView: View {
                 onCloseTab: { tab in
                     let closeTab = {
                         let closedTitle = tab.title
-                        if !isCompanion, group.entries.count == 2, let companion = group.companion {
-                            documentTabActions.captureScroll(in: session.id, tabID: companion.tabID)
-                        }
                         guard PullRequestDraftCloseGuard.closeTab(tab, in: session.id, store: sessionStore)
                         else { return }
                         SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore)
@@ -320,7 +319,9 @@ struct DocumentGroupView: View {
                     onFocusableView: { documentFocus.register($0, for: document.id) },
                     onDocumentUnavailable: { documentFocus.cancel() },
                     terminalSessionID: session.id,
-                    localWorkspace: session
+                    localWorkspace: session,
+                    initialScroll: tabMemory.pullRequestScroll(for: document),
+                    onRegisterScrollCapture: { pullRequestScrollCapture = (document.id, $0) }
                 )
                 .environment(
                     \.pullRequestAgentHandoff,
@@ -451,6 +452,8 @@ struct DocumentGroupView: View {
                             scroll: scroll
                         )
                     },
+                    onRegisterAnnotationDraftCapture: { annotationDraftCapture = (document.id, $0) },
+                    takeAnnotationDraft: { tabMemory.takeAnnotationDraft(for: document) },
                     collapsedSections: tabMemory.collapsedSections(for: document),
                     onSectionToggled: { key in tabMemory.toggleSection(key, for: document) }
                 )
@@ -798,10 +801,18 @@ struct DocumentGroupView: View {
         DocumentRevisionMonitorRegistry.liveGroupIDs(in: sessionStore)
     }
 
-    private func captureScrollPosition() {
+    private func captureScrollPosition() -> Bool {
+        if let (tabID, capture) = pullRequestScrollCapture, tabID == document.id {
+            tabMemory.storePullRequestScroll(capture(), for: document)
+        }
         if let anchor = scrollAnchorCapture.registeredCapture(for: document.id)?() {
             tabMemory.storeScrollAnchor(anchor, for: document)
         }
+        guard let (tabID, capture) = annotationDraftCapture, tabID == document.id,
+            let draft = capture()
+        else { return false }
+        tabMemory.storeAnnotationDraft(draft, for: document)
+        return true
     }
 
     private func syncRevisionMonitor(for group: AwesoMuxCore.DocumentGroup) {

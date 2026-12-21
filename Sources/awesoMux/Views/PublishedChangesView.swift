@@ -9,6 +9,13 @@ struct PublishedChangesView: View {
         let credential: UUID
     }
 
+    struct Viewport {
+        let revision: PublishedChangesRevision
+        let comparison: PublishedChangesComparison
+        let showsHistory: Bool
+        let patch: UnifiedPatchView.Viewport
+    }
+
     struct ReviewJump: Equatable {
         let base: String
         let head: String
@@ -28,6 +35,8 @@ struct PublishedChangesView: View {
     var activation: Activation? = nil
     var onActivationConsumed: (Activation) -> Void = { _ in }
     var reviewedRevision: PublishedChangesRevision? = nil
+    var initialViewport: Viewport?
+    var onViewportChanged: ((Viewport) -> Void)?
     var onLoadLatestRevision: ((PublishedChangesSnapshot) -> Void)? = nil
 
     private struct Request: Equatable {
@@ -132,8 +141,11 @@ struct PublishedChangesView: View {
             clear()
             guard let new, let revision else { return }
             history = PublishedChangesHistory.observe(identity: identity, providerID: new.providerID, revision: revision)
-            pinned = reviewedRevision ?? revision
+            pinned = (reviewJump == nil ? initialViewport?.revision : nil) ?? reviewedRevision ?? revision
             consumeActivation()
+            if request == nil, let initialViewport, pinned == initialViewport.revision {
+                select(initialViewport.comparison, showsHistory: initialViewport.showsHistory)
+            }
         }
         .onChange(of: reviewJump) {
             threadJump = nil
@@ -283,7 +295,21 @@ struct PublishedChangesView: View {
                 jumpRequest: jump(for: snapshot),
                 findRequest: findRequest,
                 onReviewLine: canReview(snapshot) ? onReviewLine : nil,
-                onFocusableView: onFocusableView
+                onFocusableView: onFocusableView,
+                initialViewport: initialViewport.flatMap {
+                    $0.revision == snapshot.revision && $0.comparison == request?.comparison ? $0.patch : nil
+                },
+                onViewportChanged: { viewport in
+                    guard let request, attemptedRequest == request, !isLoading else { return }
+                    onViewportChanged?(
+                        Viewport(
+                            revision: snapshot.revision,
+                            comparison: request.comparison,
+                            showsHistory: sinceLastLook,
+                            patch: viewport
+                        )
+                    )
+                }
             )
         }
         if snapshot.comparison == .entire, snapshot.to == feed.summary?.headOID {
@@ -415,7 +441,9 @@ struct PublishedChangesView: View {
         guard let activation, let summaryKey, let pinned else { return }
         onActivationConsumed(activation)
         guard activation.providerID == summaryKey.providerID, activation.credential == summaryKey.credential else { return }
-        if request == nil
+        if request == nil, reviewJump == nil, let initialViewport, pinned == initialViewport.revision {
+            select(initialViewport.comparison, showsHistory: initialViewport.showsHistory)
+        } else if request == nil
             || (request?.comparison != .entire
                 && reviewJump?.base == pinned.base && reviewJump?.head == pinned.head)
         {

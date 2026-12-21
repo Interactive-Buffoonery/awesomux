@@ -35,6 +35,8 @@ public final class SessionStore {
     }
 
     package private(set) var companionFocusRequest: CompanionFocusRequest?
+    /// Capture the outgoing view before the layout changes. A retained draft needs its tab selected.
+    @ObservationIgnored package var beforeCompanionReturns: ((TerminalSession.ID, DocumentPane.ID) -> Bool)?
 
     @ObservationIgnored public var remoteCarrierCloseHandler: (([TerminalSessionID]) -> Void)?
     @ObservationIgnored var remoteCarrierSessionIDs: Set<TerminalSessionID> = []
@@ -1930,7 +1932,9 @@ public final class SessionStore {
         else {
             return
         }
-        _groups[position.groupIndex].sessions[position.sessionIndex] = session
+        _groups[position.groupIndex].sessions[position.sessionIndex] = prepareCompanionReturn(
+            from: _groups[position.groupIndex].sessions[position.sessionIndex], to: session
+        )
         commit(WorkspaceMutationEffect(needsFullRebuild: true))
     }
 
@@ -2205,7 +2209,9 @@ public final class SessionStore {
             closeSession(id: sessionID, origin: origin)
         case .pane:
             if let session = close.session {
-                _groups[position.groupIndex].sessions[position.sessionIndex] = session
+                _groups[position.groupIndex].sessions[position.sessionIndex] = prepareCompanionReturn(
+                    from: _groups[position.groupIndex].sessions[position.sessionIndex], to: session
+                )
             }
             shellActivityReducer.removePromptSeen(paneID: paneID)
             shellActivityReducer.removeDebounce(paneID: paneID)
@@ -2214,6 +2220,14 @@ public final class SessionStore {
         }
 
         return close.result
+    }
+
+    private func prepareCompanionReturn(from source: TerminalSession, to destination: TerminalSession) -> TerminalSession {
+        guard let tabID = source.layout.firstDocumentGroup?.companionTab?.document?.id,
+            let group = destination.layout.firstDocumentGroup, group.companion == nil, group.tab(id: tabID) != nil,
+            beforeCompanionReturns?(source.id, tabID) == true
+        else { return destination }
+        return PaneLayoutReducer.selectDocumentTab(tabID: tabID, in: destination) ?? destination
     }
 
     public func canMovePaneToNewWorkspace(
@@ -2246,7 +2260,9 @@ public final class SessionStore {
         // the pane where it was instead of removed from both workspaces.
         guard WorkspaceTreeReducer.insertSession(result.moved, after: sessionID, into: &_groups)
         else { return nil }
-        _groups[position.groupIndex].sessions[position.sessionIndex] = result.source
+        _groups[position.groupIndex].sessions[position.sessionIndex] = prepareCompanionReturn(
+            from: _groups[position.groupIndex].sessions[position.sessionIndex], to: result.source
+        )
         // Document tabs associated with the moved pane deliberately stay in
         // the source with a stale association. `documentSendTarget` fails
         // closed, and `openDocumentPane` re-associates opportunistically when

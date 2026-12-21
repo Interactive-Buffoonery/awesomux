@@ -1257,6 +1257,18 @@ struct DocumentPaneView: View {
     /// The rendered document supplies its current open-id projection so the
     /// handoff does not depend on session-memory timing.
     var onSendAnnotation: (String, [String]) -> Void = { _, _ in }
+    struct AnnotationDraft {
+        let span: Range<Int>
+        let selection: NSRange?
+        let document: RenderedDocument
+        let snapshot: MarkdownDocumentSnapshot
+        let editor: ComposeCommentPopover.Draft
+    }
+
+    var onRegisterAnnotationDraftCapture: ((@escaping @MainActor () -> AnnotationDraft?) -> Void)?
+    var takeAnnotationDraft: (() -> AnnotationDraft?)?
+    @State private var annotationDraft: AnnotationDraft?
+
     /// Surfaces the coordinator's scroll-anchor capture to the group view so it
     /// can snapshot the outgoing tab's position on a tab switch.
     var onRegisterScrollAnchorCapture: ((@escaping @MainActor () -> Int?, @escaping @MainActor (Int) -> Bool) -> Void)?
@@ -1363,6 +1375,8 @@ struct DocumentPaneView: View {
         onSendAnnotation: @escaping (String, [String]) -> Void = { _, _ in },
         onRegisterScrollAnchorCapture:
             ((@escaping @MainActor () -> Int?, @escaping @MainActor (Int) -> Bool) -> Void)? = nil,
+        onRegisterAnnotationDraftCapture: ((@escaping @MainActor () -> AnnotationDraft?) -> Void)? = nil,
+        takeAnnotationDraft: (() -> AnnotationDraft?)? = nil,
         collapsedSections: Set<String> = [],
         onSectionToggled: ((String) -> Void)? = nil
     ) {
@@ -1376,6 +1390,8 @@ struct DocumentPaneView: View {
         self.annotationHandoffProvider = annotationHandoffProvider
         self.onSendAnnotation = onSendAnnotation
         self.onRegisterScrollAnchorCapture = onRegisterScrollAnchorCapture
+        self.onRegisterAnnotationDraftCapture = onRegisterAnnotationDraftCapture
+        self.takeAnnotationDraft = takeAnnotationDraft
         self.collapsedSections = collapsedSections
         self.onSectionToggled = onSectionToggled
         self.onCopyModeChanged = onCopyModeChanged
@@ -1488,6 +1504,12 @@ struct DocumentPaneView: View {
             }
         }
         .onAppear {
+            onRegisterAnnotationDraftCapture? {
+                guard nsPopover?.isShown == true, nsPopover?.behavior == .transient,
+                    annotationDraft?.editor.hasInput == true
+                else { return nil }
+                return annotationDraft
+            }
             switch loadResult {
             case .rejected, .readError: onDocumentUnavailable?()
             default: break
@@ -1832,6 +1854,14 @@ struct DocumentPaneView: View {
                             onTextViewAvailable: { tv in
                                 markdownNSTextView = tv
                                 onTextViewAvailable?(tv)
+                                if let textView = tv as? SelectionAwareTextView {
+                                    let onAttachment = textView.onWindowAttachment
+                                    textView.onWindowAttachment = { [weak textView] in
+                                        onAttachment?()
+                                        if let textView { scheduleAnnotationDraftRestore(on: textView) }
+                                    }
+                                }
+                                if tv.window != nil { scheduleAnnotationDraftRestore(on: tv) }
                             },
                             textAccessibilityLabel: doc.runs.isEmpty
                                 ? String(localized: "\(pane.title) is empty")
@@ -2209,6 +2239,7 @@ struct DocumentPaneView: View {
             let displayNumber = doc.displayNumber(for: markID)
         else { return }
         let quotedText = doc.runs.filter { $0.markID == markID }.map(\.text).joined()
+        annotationDraft = nil
 
         nsPopover?.close()
         nsPopover = nil
@@ -2313,12 +2344,43 @@ struct DocumentPaneView: View {
         registerPopoverFirstResponderRestore(popover)
     }
 
+    private func scheduleAnnotationDraftRestore(on textView: NSTextView) {
+        RunLoop.main.perform(inModes: [.common]) { [weak textView] in
+            MainActor.assumeIsolated {
+                guard let textView, textView.window != nil, !textView.isHiddenOrHasHiddenAncestor,
+                    let draft = takeAnnotationDraft?()
+                else { return }
+                let visible = textView.visibleRect
+                var anchor = NSRect(x: visible.midX, y: visible.midY, width: 1, height: 1)
+                if renderedDoc?.source == draft.document.source, let selection = draft.selection,
+                    selection.length > 0, NSMaxRange(selection) <= textView.string.utf16.count
+                {
+                    textView.setSelectedRange(selection)
+                    if let rect = CommentBadgeOverlay.glyphTrailingRectInTextView(lastCharOf: selection, in: textView),
+                        visible.intersects(rect)
+                    {
+                        anchor = rect
+                    }
+                }
+                showComposePopover(
+                    span: draft.span,
+                    pillRect: anchor,
+                    anchorView: textView,
+                    doc: draft.document,
+                    snapshot: draft.snapshot,
+                    editor: draft.editor
+                )
+            }
+        }
+    }
+
     private func showComposePopover(
         span: Range<Int>,
         pillRect: NSRect,
         anchorView: NSView,
         doc: RenderedDocument,
-        snapshot: MarkdownDocumentSnapshot
+        snapshot: MarkdownDocumentSnapshot,
+        editor: ComposeCommentPopover.Draft = .init()
     ) {
         if SelectionSourceMapping.spanTouchesExistingMark(span, in: doc) {
             showNestedMarkAlert(span: span, doc: doc)
@@ -2328,6 +2390,13 @@ struct DocumentPaneView: View {
         nsPopover?.close()
         nsPopover = nil
 
+        annotationDraft = AnnotationDraft(
+            span: span,
+            selection: (anchorView as? NSTextView)?.selectedRange(),
+            document: doc,
+            snapshot: snapshot,
+            editor: editor
+        )
         let popover = NSPopover()
         popover.behavior = .transient
         let hosting = NSHostingController(
@@ -2355,7 +2424,8 @@ struct DocumentPaneView: View {
                     popover?.behavior = AnnotationPopoverLifecycle.behavior(
                         isSubmitting: isSubmitting
                     )
-                }
+                },
+                draftState: editor
             ))
         popover.contentViewController = hosting
         hosting.view.layoutSubtreeIfNeeded()

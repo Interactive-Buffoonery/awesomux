@@ -20,6 +20,8 @@ struct UnifiedPatchView: View {
     var findRequest = 0
     var onReviewLine: ((String, UnifiedPatch.Location) -> Void)?
     var onFocusableView: ((UnifiedPatchFindResponder) -> Void)?
+    var initialViewport: Viewport?
+    var onViewportChanged: ((Viewport) -> Void)?
     var toolbarLeading: AnyView? = nil
     var toolbarTrailing: AnyView? = nil
     var footerStatus: Date? = nil
@@ -27,11 +29,30 @@ struct UnifiedPatchView: View {
     @Environment(\.awTextScale) private var scale
     @Environment(\.awAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
+    struct Viewport {
+        var offset: CGFloat
+        fileprivate var presentation: Presentation
+    }
+
+    fileprivate struct Presentation: Equatable {
+        var browserOpen = false
+        var activeFile: FileKey?
+        var folded = Set<FileKey>()
+        var viewed = Set<FileKey>()
+    }
+
+    private final class ScrollOffset {
+        var value: CGFloat = 0
+    }
+
+    @State private var liveOffset = ScrollOffset()
     @State private var browserOpen = false
     @State private var activeFile: FileKey?
     @State private var folded = Set<FileKey>()
     @State private var viewed = Set<FileKey>()
     @State private var top: Target?
+    @State private var scrollPosition = ScrollPosition(idType: Target.self)
+    @State private var restoredOffset = false
     @AccessibilityFocusState private var focusedLine: Target?
     @State private var navigation: Target?
     @State private var notice: String?
@@ -41,6 +62,14 @@ struct UnifiedPatchView: View {
 
     private var signWidth: CGFloat { 21 * scale }
     private var rowHeight: CGFloat { 22 * scale }
+
+    private var viewportPresentation: Presentation {
+        Presentation(browserOpen: browserOpen, activeFile: activeFile, folded: folded, viewed: viewed)
+    }
+
+    private func reportViewport() {
+        onViewportChanged?(Viewport(offset: liveOffset.value, presentation: viewportPresentation))
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -120,9 +149,20 @@ struct UnifiedPatchView: View {
         }
         .foregroundStyle(Color.aw.text)
         .focusedValue(\.unifiedPatchFind, presentSearch)
+        .onAppear {
+            guard !restoredOffset, jumpRequest == nil, let initial = initialViewport?.presentation else { return }
+            browserOpen = initial.browserOpen
+            activeFile = initial.activeFile
+            folded = initial.folded
+            viewed = initial.viewed
+        }
+        .onChange(of: viewportPresentation) {
+            if restoredOffset || initialViewport == nil { reportViewport() }
+        }
         .onChange(of: findRequest) { _, _ in presentSearch() }
         .onChange(of: jumpRequest, initial: true) { _, request in
             guard let request else { return }
+            restoredOffset = true
             reveal(request.location)
         }
         .onChange(of: patch) { previous, _ in restore(from: previous) }
@@ -273,7 +313,24 @@ struct UnifiedPatchView: View {
                 }
                 .scrollTargetLayout()
             }
-            .scrollPosition(id: $top, anchor: .top)
+            .scrollPosition($scrollPosition, anchor: .top)
+            .onChange(of: scrollPosition.viewID(type: Target.self)) { _, target in
+                top = target
+            }
+            .onScrollGeometryChange(for: ScrollGeometry.self) {
+                $0
+            } action: { _, geometry in
+                guard geometry.containerSize.height > 0, geometry.contentSize.height > 0 else { return }
+                if !restoredOffset, let initialViewport, jumpRequest == nil {
+                    guard viewportPresentation == initialViewport.presentation else { return }
+                    restoredOffset = true
+                    liveOffset.value = initialViewport.offset
+                    scrollPosition.scrollTo(y: initialViewport.offset)
+                } else {
+                    liveOffset.value = max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+                }
+                reportViewport()
+            }
             .defaultScrollAnchor(.top, for: .alignment)
             .accessibilityLabel("Unified diff")
             .onChange(of: navigation, initial: true) { _, target in

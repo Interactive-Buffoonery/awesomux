@@ -165,12 +165,15 @@ final class DocumentComposeTabActionHandler {
         isolated deinit { cancel() }
     }
 
-    @ObservationIgnored var scrollCaptures: [UUID: (TerminalSession.ID, DocumentPane.ID, () -> Void)] = [:]
+    @ObservationIgnored var scrollCaptures: [UUID: (TerminalSession.ID, DocumentPane.ID, () -> Bool)] = [:]
 
-    func captureScroll(in sessionID: TerminalSession.ID, tabID: DocumentPane.ID) {
+    @discardableResult
+    func captureScroll(in sessionID: TerminalSession.ID, tabID: DocumentPane.ID) -> Bool {
+        var capturedDraft = false
         for (session, tab, capture) in scrollCaptures.values where session == sessionID && tab == tabID {
-            capture()
+            if capture() { capturedDraft = true }
         }
+        return capturedDraft
     }
 
     private(set) var noticeID: UUID?

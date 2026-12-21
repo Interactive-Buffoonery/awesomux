@@ -305,11 +305,22 @@ def main():
     journeys.add_argument("--sidebar", action="store_true")
     journeys.add_argument("--pathbar", action="store_true")
     journeys.add_argument("--project-transcripts", action="store_true")
+    parser.add_argument("--pull-request-fixture", type=Path,
+                        help="Owned JSON fixture with profiles, remote, branch and number for the terminal tabs journey")
     parser.add_argument("--document-find", action="store_true")
     parser.add_argument("--diagnose-startup", action="store_true",
                         help="Run one real isolated setup, then stop before the journey")
     parser.add_argument("--check-freshness", type=Path)
     args = parser.parse_args()
+    pr_fixture = None
+    if args.pull_request_fixture:
+        if not args.terminal_tabs:
+            parser.error("--pull-request-fixture requires --terminal-tabs")
+        pr_fixture = json.loads(args.pull_request_fixture.read_text())
+        if not re.fullmatch(r"https://github[.]com/[\w.-]+/[\w.-]+", pr_fixture["remote"]):
+            parser.error("Pull request fixture remote must identify a GitHub.com repository")
+        if not re.fullmatch(r"[\w][\w./-]*", pr_fixture["branch"]) or not int(pr_fixture["number"]) > 0:
+            parser.error("Pull request fixture requires a branch and positive PR number")
     if args.document_find and (not args.project_transcripts or args.diagnose_startup):
         parser.error("--document-find requires the project transcript journey")
     if args.diagnose_startup and (args.check_prerequisites or args.check_freshness):
@@ -721,6 +732,8 @@ def main():
                 + ("[appearance]\nui_text_scale = 1.35\nui_font = \"Georgia\"\n" if args.sidebar else "")
                 + ("[appearance]\nui_text_scale = 1.35\ntheme = \"dark\"\n" if args.terminal_tabs else "")
                 + (("[appearance]\nui_text_scale = " + os.environ.get("PR775_SCALE", "1.0") + "\nui_font = \"Georgia\"\n") if args.project_transcripts else ""))
+            if pr_fixture:
+                shutil.copyfile(pr_fixture["profiles"], support / "source-control-profiles.json")
             secret = secrets.token_hex(32)
             (fixtures / "secret").write_text(secret)
             report["runID"] = secrets.token_hex(6)
@@ -744,6 +757,10 @@ def main():
                                 "sha256": digest(binary), "amxSHA256": digest(bundle / "Contents/MacOS/amx")}
             branch = "feature/resize-the-path-bar-with-a-long-branch-name"
             setup_repo = f"git init -q -b {branch} && touch change-{{1..12}} || exit 92" if args.pathbar else ""
+            if pr_fixture:
+                pr_branch = shlex.quote(pr_fixture["branch"])
+                pr_remote = shlex.quote(pr_fixture["remote"])
+                setup_repo = f"git init -q -b {pr_branch} && git remote add origin {pr_remote} || exit 92"
             startup = f'''PS1='TL_PROMPT_{report["runID"]} '
 [[ "$ZMX_SESSION" =~ '^[0-9a-f-]{{36}}$' ]] || exit 91
 mkdir -m 700 -- "$HOME/panes/$ZMX_SESSION" && cd -P -- "$HOME/panes/$ZMX_SESSION" || exit 91
@@ -973,6 +990,78 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("reopened Markdown focused in place", markdown_focused)
                 menu("Pane", "Move Back to Tabs")
                 poll("Markdown returned to strip", markdown_focused)
+                if pr_fixture:
+                    menu("Pane", "Focus Pane 1")
+                    menu("Pane", "Open Pull Request")
+                    reader = f"PR #{int(pr_fixture['number'])}"
+                    changes = "Unified diff"
+
+                    def scroll_position(scope):
+                        return native("pull-request-scroll", window_id, scope).get("position")
+
+                    def set_position(scope):
+                        poll(f"{scope} is scrollable", lambda: scroll_position(scope) is not None)
+                        native("pull-request-scroll", window_id, scope, "0.3")
+                        return poll(f"{scope} reached fixture offset", lambda: (
+                            value if (value := scroll_position(scope)) is not None and abs(value - 0.3) < 0.02 else None))
+
+                    reader_before = set_position(reader)
+                    native("press", window_id, "Changes")
+                    changes_before = set_position(changes)
+
+                    menu("Pane", "Show Side by Side")
+                    poll("Changes stays scrolled below anchor", lambda: (scroll_position(changes) or 0) > 0.05)
+                    native("press", window_id, reader)
+                    poll("PR reader stays scrolled below anchor", lambda: (scroll_position(reader) or 0) > 0.05)
+                    native("press", window_id, "Changes")
+                    menu("Pane", "Move Back to Tabs")
+
+                    def at_previous_offset(scope, expected):
+                        current = scroll_position(scope)
+                        return current is not None and abs(current - expected) < 0.003
+
+                    poll("Changes returns to the same offset", lambda: at_previous_offset(changes, changes_before))
+                    native("press", window_id, reader)
+                    poll("PR reader returns to the same offset", lambda: at_previous_offset(reader, reader_before))
+                    capture("pull-request-scroll-after-round-trip")
+                    log("pull-request-scroll", "pass")
+                else:
+                    log("pull-request-scroll", "skipped", reason="No isolated PR fixture supplied")
+
+                exit_anchor = fixtures / "exit-anchor"
+                waiting_to_exit = fixtures / "waiting-to-exit"
+                menu("Pane", "Focus Pane 1")
+                type_into(first, f'touch {shlex.quote(str(waiting_to_exit))}; '
+                          f'until [ -e {shlex.quote(str(exit_anchor))} ]; do sleep 0.1; done; exit 0')
+                poll("anchor waiting to exit", waiting_to_exit.exists)
+                run(["open", "-a", bundle, markdown])
+                poll("Markdown selected for annotation", lambda: "Companion document" in json.dumps(native("dump", window_id)))
+                menu("Pane", "Show Side by Side")
+                poll("Markdown focused below anchor", markdown_focused)
+                report["annotationSelection"] = native("open-annotation-composer", window_id)
+                poll("annotation composer focused", lambda: snapshot()["focusedDescription"] == "Annotation note")
+                native("annotation-draft", window_id)
+                draft_text = "Unsent companion annotation"
+                poll("annotation text present before exit", lambda: snapshot()["focusedValue"] == draft_text)
+                report["annotationDraftBeforeExit"] = snapshot()["focusedValue"]
+                capture("annotation-draft-before-anchor-exit")
+                exit_anchor.touch()
+                poll("anchor shell exited", lambda: not alive(identities[first]["shellPID"]))
+
+                def returned_to_strip():
+                    nodes = native("dump", window_id)
+                    return (any("Companion.md, Markdown, tab" in str(node) for node in nodes)
+                            and not any("Tab below the terminal" in str(node) for node in nodes))
+
+                poll("companion returned automatically", returned_to_strip)
+                log("annotation-anchor-exit", "returned")
+                def draft_restored():
+                    focus = snapshot()
+                    return focus["focusedDescription"] == "Annotation note" and focus["focusedValue"] == draft_text
+
+                poll("unsent annotation restored", draft_restored)
+                report["annotationDraftAfterExit"] = snapshot()["focusedValue"]
+                capture("annotation-draft-after-anchor-exit")
                 log("terminal-tabs", "pass", switches=20, session=running_tab, jobPID=job["jobPID"])
             elif args.sidebar:
                 report["mode"] = report["activeScenario"] = "sidebar"

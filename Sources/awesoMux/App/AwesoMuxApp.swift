@@ -781,6 +781,9 @@ package struct AwesoMuxApp: App {
             let rootContentAfterAppear =
                 rootContent
             .onAppear {
+                    sessionStore.beforeCompanionReturns = { [documentTabActions] sessionID, tabID in
+                        documentTabActions.captureScroll(in: sessionID, tabID: tabID)
+                    }
                 commandPaletteController.appSettingsStore = appSettingsStore
                 keyboardCheatsheetController.appSettingsStore = appSettingsStore
                 aboutPanelController.appSettingsStore = appSettingsStore
@@ -2850,12 +2853,9 @@ package struct AwesoMuxApp: App {
         }
         documentTabActions.perform {
             guard let session = sessionStore.selectedSession,
-                let group = session.layout.firstDocumentGroup, let selectedTab = group.selectedTab
+                let selectedTab = session.layout.firstDocumentGroup?.selectedTab
             else {
                 return
-            }
-            if group.entries.count == 2, let companion = group.companion {
-                documentTabActions.captureScroll(in: session.id, tabID: companion.tabID)
             }
             guard PullRequestDraftCloseGuard.closeTab(selectedTab, in: session.id, store: sessionStore)
             else { return }
@@ -3363,7 +3363,6 @@ package struct AwesoMuxApp: App {
             var canReturnDocument = false
             documentTabActions.perform {
                 canReturnDocument = true
-                documentTabActions.captureScroll(in: sessionID, tabID: companion.tabID)
             }
             guard canReturnDocument else { return }
         }

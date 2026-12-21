@@ -31,6 +31,13 @@ struct PullRequestPaneView: View {
     var onDocumentUnavailable: (() -> Void)?
     var terminalSessionID: TerminalSession.ID?
     var localWorkspace: TerminalSession?
+    var initialScroll: DocumentTabMemory.PullRequestScroll?
+    var onRegisterScrollCapture: ((@escaping @MainActor () -> DocumentTabMemory.PullRequestScroll) -> Void)?
+
+    private final class ScrollOffsets {
+        var reader: CGFloat?
+        var changes: PublishedChangesView.Viewport?
+    }
 
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var pullRequestFocused: Bool
@@ -61,6 +68,10 @@ struct PullRequestPaneView: View {
     @State private var checksExpanded = false
     @State private var discussionExpanded = false
     @State private var restoredNavigation = false
+    @State private var readerPosition = ScrollPosition()
+    @State private var readerHasViewport = false
+    @State private var restoredReaderOffset = false
+    @State private var liveScroll = ScrollOffsets()
 
     private var identity: PullRequestIdentity? { document.pullRequestIdentity }
 
@@ -301,7 +312,18 @@ struct PullRequestPaneView: View {
         }
         .foregroundStyle(Color.aw.text)
         .background(Color.aw.surface.window)
-        .onAppear(perform: updateConnection)
+        .onAppear {
+            onRegisterScrollCapture? {
+                let offset = restoredReaderOffset ? liveScroll.reader : initialScroll?.reader?.offset ?? liveScroll.reader
+                return DocumentTabMemory.PullRequestScroll(
+                    reader: offset.map {
+                        .init(offset: $0, checksExpanded: checksExpanded, discussionExpanded: discussionExpanded)
+                    },
+                    changes: liveScroll.changes ?? initialScroll?.changes
+                )
+            }
+            updateConnection()
+        }
         .onChange(of: profile) { updateConnection() }
         .onChange(of: isVisible) {
             if !isVisible { pendingReaderRestore = nil }
@@ -377,15 +399,17 @@ struct PullRequestPaneView: View {
         .background(Color.aw.surface.chrome)
     }
 
+    private var readerLabel: String { String(localized: "PR #\(identity?.number ?? 0)") }
+
     @ViewBuilder
     private func scopeButtons(showIcon: Bool) -> some View {
         Button {
             show(.pullRequest)
         } label: {
             if showIcon {
-                Label("PR #\(identity?.number ?? 0)", systemImage: "arrow.triangle.branch")
+                Label(readerLabel, systemImage: "arrow.triangle.branch")
             } else {
-                Text("PR #\(identity?.number ?? 0)")
+                Text(readerLabel)
             }
         }
         .awButtonStyle(scope == .pullRequest ? .primary : .link)
@@ -419,6 +443,8 @@ struct PullRequestPaneView: View {
                         if changesActivation == activation { changesActivation = nil }
                     },
                     reviewedRevision: acceptedPublishedRevision,
+                    initialViewport: initialScroll?.changes,
+                    onViewportChanged: { liveScroll.changes = $0 },
                     onLoadLatestRevision: acceptPublishedRevision
                 )
                 .opacity(scope == .changes ? 1 : 0)
@@ -453,8 +479,12 @@ struct PullRequestPaneView: View {
             ScrollView {
                 readerSections(feed, summary)
             }
+            .accessibilityLabel(Text(readerLabel))
+            .scrollPosition($readerPosition)
             .onAppear {
-                if let section = savedReaderSection {
+                if initialScroll?.reader != nil {
+                    tracksReaderSection = restoredReaderOffset
+                } else if let section = savedReaderSection {
                     pendingReaderRestore = section
                     proxy.scrollTo(section, anchor: .top)
                 } else {
@@ -479,9 +509,13 @@ struct PullRequestPaneView: View {
                 if !expanded, (pendingReaderRestore ?? savedReaderSection) == "conversation" { resumeReaderSectionTracking() }
             }
             .onScrollPhaseChange { _, phase in
-                if phase == .tracking || phase == .interacting || phase == .decelerating { resumeReaderSectionTracking() }
+                if phase == .tracking || phase == .interacting || phase == .decelerating {
+                    restoredReaderOffset = true
+                    resumeReaderSectionTracking()
+                }
             }
             .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .home, .end, .space]) { _ in
+                restoredReaderOffset = true
                 resumeReaderSectionTracking()
                 return .ignored
             }
@@ -491,9 +525,19 @@ struct PullRequestPaneView: View {
                 if scope == .pullRequest, tracksReaderSection, let firstVisibleReaderSection { anchor = firstVisibleReaderSection }
             }
             .onChange(of: anchor) { publishNavigation() }
+            .onChange(of: readerCanRestore(feed), initial: true) { _, ready in
+                if ready { restoreReaderOffset() }
+            }
             .onScrollGeometryChange(for: ScrollGeometry.self) {
                 $0
             } action: { old, new in
+                liveScroll.reader = max(0, new.contentOffset.y + new.contentInsets.top)
+                readerHasViewport = new.containerSize.height > 0 && new.contentSize.height > 0
+                if restoredReaderOffset {
+                    if old.contentOffset.y != new.contentOffset.y { resumeReaderSectionTracking() }
+                } else if readerCanRestore(feed) {
+                    restoreReaderOffset()
+                }
                 guard scope == .pullRequest, old.contentOffset.y != new.contentOffset.y else { return }
                 // Scrollbar and AppKit key events can move a settled viewport without a gesture phase.
                 if pendingReaderRestore != nil, old.contentOffset.y > 0,
@@ -505,6 +549,22 @@ struct PullRequestPaneView: View {
                 if Int(old.contentOffset.y / 24) != Int(new.contentOffset.y / 24) { feed.noteActivity() }
             }
         }
+    }
+
+    private func readerCanRestore(_ feed: PullRequestFeed) -> Bool {
+        restoredNavigation && !feed.isRefreshing
+            && (!checksExpanded || !feed.isLoadingChecks)
+            && (!discussionExpanded || !feed.isLoadingDiscussion)
+            && readerDetailReady(savedReaderSection ?? "description", feed: feed)
+    }
+
+    private func restoreReaderOffset() {
+        guard !restoredReaderOffset, let offset = initialScroll?.reader?.offset, readerHasViewport
+        else { return }
+        restoredReaderOffset = true
+        liveScroll.reader = offset
+        readerPosition.scrollTo(y: offset)
+        if offset == 0 { resumeReaderSectionTracking() }
     }
 
     private var savedReaderSection: String? {
@@ -899,8 +959,8 @@ struct PullRequestPaneView: View {
         if !restoredNavigation {
             let saved = document.pullRequestViewState
             scope = saved?.view ?? .pullRequest
-            checksExpanded = saved?.section == .checks
-            discussionExpanded = saved?.section == .conversation
+            checksExpanded = initialScroll?.reader?.checksExpanded ?? (saved?.section == .checks)
+            discussionExpanded = initialScroll?.reader?.discussionExpanded ?? (saved?.section == .conversation)
             switch saved?.section {
             case .checks: anchor = saved?.anchor ?? "checks"
             case .conversation: anchor = saved?.anchor ?? "conversation"
