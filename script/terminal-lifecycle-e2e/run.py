@@ -875,7 +875,7 @@ export GHOSTTY_SHELL_FEATURES=""
 
                     def open_issue():
                         menu("Pane", "GitHub Issue…")
-                        poll("issue URL sheet opened", lambda: snapshot()["modalCount"] > 0)
+                        poll("issue URL field focused", lambda: native("issue-input-ready", window_id)["ready"])
                         native("issue-input", window_id, issue_fixture["url"])
                         poll("issue content visible", lambda: expected in json.dumps(native("dump", window_id)))
 

@@ -384,17 +384,25 @@ func typeText(_ text: String) {
         up.postToPid(pid)
     }
 }
-if command == "issue-input" {
+if command == "issue-input" || command == "issue-input-ready" {
     requireConsole()
-    guard args.count == 5, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-        let rawFocus = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocus) == AXUIElementGetTypeID()
-    else { fail("Expected the focused issue opener") }
-    let focus = rawFocus as! AXUIElement
-    var owner: pid_t = 0
-    guard AXUIElementGetPid(focus, &owner) == .success, owner == pid,
-        string(focus, kAXRoleAttribute) == kAXTextFieldRole,
-        string(focus, kAXPlaceholderValueAttribute) == "Issue number or URL"
-    else { fail("Expected the owned issue URL field") }
+    let inputReady: Bool = {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+            let rawFocus = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocus) == AXUIElementGetTypeID()
+        else { return false }
+        let focus = rawFocus as! AXUIElement
+        var owner: pid_t = 0
+        return AXUIElementGetPid(focus, &owner) == .success && owner == pid
+            && string(focus, kAXRoleAttribute) == kAXTextFieldRole
+            && [kAXPlaceholderValueAttribute, kAXDescriptionAttribute, kAXTitleAttribute].contains {
+                string(focus, $0) == "Issue number or URL"
+            }
+    }()
+    if command == "issue-input-ready" {
+        emit(["ready": inputReady])
+        exit(0)
+    }
+    guard args.count == 5, inputReady else { fail("Expected the focused, owned issue URL field") }
     typeText(args[4] + "\r")
     emit(["typed": true])
     exit(0)
