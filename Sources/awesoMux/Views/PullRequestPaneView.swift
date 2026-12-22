@@ -228,15 +228,22 @@ struct PullRequestPaneView: View {
                 reconciliationTarget: currentFeed?.problem == nil ? current : nil, initialLine: initialReviewLine
             )
             .id(PullRequestReviewDraftStore.Key(activeReview))
+        } else if activeReview != nil {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Review unavailable").dialogTitle()
+                Text("Verify the source control connection to resume this review.")
+                Button("Close", action: closeReview)
+                    .awButtonStyle(.ghost)
+                    .keyboardShortcut(.cancelAction)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .dialogSurface()
         }
     }
 
     private var reviewPresented: Binding<Bool> {
         Binding(
-            get: {
-                guard isVisible, let activeReview, let current = verifiedWriteTarget else { return false }
-                return PullRequestReviewDraftStore.Key(activeReview).matchesVerifiedIdentity(.init(current))
-            },
+            get: { activeReview != nil },
             set: { if !$0 { closeReview() } }
         )
     }
@@ -344,9 +351,6 @@ struct PullRequestPaneView: View {
                 reviewKeyFocused = true
             }
         ) { activeReviewComposer }
-        .onChange(of: reviewPresented.wrappedValue) {
-            if !reviewPresented.wrappedValue { closeReview() }
-        }
         .onAppear {
             onRegisterScrollCapture? {
                 let offset = restoredReaderOffset ? liveScroll.reader : initialScroll?.reader?.offset ?? liveScroll.reader
@@ -451,11 +455,14 @@ struct PullRequestPaneView: View {
         .background(Color.aw.surface.chrome)
     }
 
-    private var readerLabel: String { String(localized: "Overview") }
+    private var readerLabel: String { identity?.tabTitle ?? String(localized: "Overview") }
 
     @ViewBuilder
     private var scopeButtons: some View {
-        Button(readerLabel) { show(.pullRequest) }
+        Button("Overview") { show(.pullRequest) }
+            .accessibilityLabel(Text(readerLabel))
+            .accessibilityHint("Show the pull request overview")
+            .accessibilityInputLabels([Text("Overview"), Text(readerLabel)])
             .awButtonStyle(scope == .pullRequest ? .primary : .link)
             .accessibilityFocused($pullRequestFocused)
             .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])

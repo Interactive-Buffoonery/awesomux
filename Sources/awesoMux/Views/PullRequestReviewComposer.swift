@@ -177,43 +177,51 @@ struct PullRequestReviewComposer: View {
                     Text(title).foregroundStyle(Color.aw.railText).lineLimit(3).help(title)
                 }
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !isCurrent {
-                        staleDraftDetails
-                    }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !isCurrent {
+                            staleDraftDetails
+                        }
 
-                    if let visibleConfirmation {
-                        confirmationView(visibleConfirmation)
-                    } else if isCurrent, !draft.isUncertain {
-                        editor
-                    } else {
-                        readOnlyDraft
-                    }
+                        if let visibleConfirmation {
+                            confirmationView(visibleConfirmation)
+                        } else if isCurrent, !draft.isUncertain {
+                            editor
+                        } else {
+                            readOnlyDraft
+                        }
 
-                    if let message = draft.message {
-                        Text(message).foregroundStyle(Color.aw.railText)
-                    } else if draft.isUncertain, reconciliationTarget == nil {
-                        Text("Refresh this pull request to verify the connection before checking review status.")
-                            .foregroundStyle(Color.aw.railText)
-                    } else if store.hasBlockedReviewOnAnotherProfile(for: key) {
-                        Text("Open this pull request with the source control profile used for the earlier review to check its status.")
-                            .foregroundStyle(Color.aw.railText)
-                    } else if !draft.isSubmitting, !draft.isUncertain, store.blocksSubmission(for: key) {
-                        Text("A previous submission needs to finish or be checked before you can send another review.")
-                            .foregroundStyle(Color.aw.railText)
+                        if let message = draft.message {
+                            Text(message).foregroundStyle(Color.aw.railText)
+                        } else if draft.isUncertain, reconciliationTarget == nil {
+                            Text("Refresh this pull request to verify the connection before checking review status.")
+                                .foregroundStyle(Color.aw.railText)
+                        } else if store.hasBlockedReviewOnAnotherProfile(for: key) {
+                            Text("Open this pull request with the source control profile used for the earlier review to check its status.")
+                                .foregroundStyle(Color.aw.railText)
+                        } else if !draft.isSubmitting, !draft.isUncertain, store.blocksSubmission(for: key) {
+                            Text("A previous submission needs to finish or be checked before you can send another review.")
+                                .foregroundStyle(Color.aw.railText)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(3)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        contentHeight = $0
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(3)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.height
-                } action: {
-                    contentHeight = $0
+                .frame(height: min(contentHeight, 340))
+                .scrollBounceBehavior(.basedOnSize)
+                .id(visibleConfirmation?.id)
+                .task {
+                    if visibleConfirmation == nil, let initialLine {
+                        proxy.scrollTo(initialLine, anchor: .center)
+                    }
                 }
             }
-            .frame(height: min(contentHeight, 340))
-            .scrollBounceBehavior(.basedOnSize)
             actionFooter
         }
         .dialogSurface()
@@ -286,6 +294,7 @@ struct PullRequestReviewComposer: View {
                         }
                     ), minimumHeight: 60, initiallyFocused: initialLine == line.id
                 )
+                .id(line.id)
                 .accessibilityLabel("Line review comment")
                 .disabled(!isEditing)
             }
@@ -359,6 +368,7 @@ struct PullRequestReviewComposer: View {
     }
 
     private var hasReviewContent: Bool {
+        guard draft.lines.allSatisfy({ !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return false }
         let verdict: PullRequestReviewVerdict = isAuthor ? .comment : draft.verdict
         return verdict == .approve || !draft.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || (verdict == .comment && !draft.lines.isEmpty)
