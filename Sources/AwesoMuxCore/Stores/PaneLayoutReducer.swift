@@ -154,7 +154,8 @@ struct PaneLayoutReducer: Sendable {
         else { return nil }
         let workingDirectory = local ? "~" : source.workingDirectory
         let pane = TerminalPane(
-            title: isBrowser ? TerminalPane.browserTitle : (local ? (workingDirectory as NSString).lastPathComponent : freshPaneSeedTitle(from: source)),
+            title: isBrowser
+                ? TerminalPane.browserTitle : (local ? (workingDirectory as NSString).lastPathComponent : freshPaneSeedTitle(from: source)),
             workingDirectory: workingDirectory,
             lastAgentStateChangeAt: now,
             executionPlan: local || source.isBrowser ? .local : source.executionPlan.forNewSibling(),
