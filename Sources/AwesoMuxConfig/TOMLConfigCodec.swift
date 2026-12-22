@@ -21,6 +21,7 @@ public struct TOMLConfigCodec: Sendable {
         "daemon_idle_cap_enabled",
         "daemon_idle_cap_minutes",
         "terminal_browser_executable",
+        "terminal_browser_saved_executable",
     ]
     /// Owned sections whose unknown body lines are preserved via
     /// `extractSectionPreservation`. Unknown sub-tables under these roots
@@ -315,6 +316,7 @@ public struct TOMLConfigCodec: Sendable {
     private struct TOMLValueScanState {
         var multilineDelimiter: String?
         var bracketDepth = 0
+        var comment: String?
         var isMidValue: Bool { multilineDelimiter != nil || bracketDepth > 0 }
     }
 
@@ -325,6 +327,7 @@ public struct TOMLConfigCodec: Sendable {
     /// a `\"""` line must not be read as a terminator. Literal `'''` strings
     /// have no escapes and are scanned verbatim.
     private func advanceValueScan(_ state: inout TOMLValueScanState, over line: String) {
+        state.comment = nil
         let chars = Array(line)
         var index = 0
 
@@ -351,6 +354,7 @@ public struct TOMLConfigCodec: Sendable {
 
             switch chars[index] {
             case "#":
+                state.comment = String(chars[index...])
                 return
             case "\"":
                 if matches("\"\"\"") {
@@ -595,6 +599,120 @@ public struct TOMLConfigCodec: Sendable {
             && key.utf8.allSatisfy {
                 ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 95 || $0 == 45
             }
+    }
+
+    func updatingTerminalBrowser(
+        in data: Data,
+        from previous: TerminalConfig,
+        executable: String?,
+        savedExecutable: String?
+    ) throws(ConfigLoadError) -> Data? {
+        let current = try decode(data).terminal
+        guard current.terminalBrowserExecutable == previous.terminalBrowserExecutable,
+            current.terminalBrowserSavedExecutable == previous.terminalBrowserSavedExecutable
+        else { return nil }
+
+        let enabledKey = TerminalConfig.CodingKeys.terminalBrowserExecutable.rawValue
+        let savedKey = TerminalConfig.CodingKeys.terminalBrowserSavedExecutable.rawValue
+        let replacements = [enabledKey: executable, savedKey: savedExecutable].compactMapValues { $0 }
+        let keys = [enabledKey, savedKey]
+        let encoder = TOMLEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+
+        do {
+            let text = String(decoding: data, as: UTF8.self)
+            let newline = text.contains("\r\n") ? "\r\n" : "\n"
+            let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+            var output: [String] = []
+            var scan = TOMLValueScanState()
+            var section: [String] = []
+            var insertion: Int?
+            var usesDottedKeys = false
+            var rewroteInlineTable = false
+            var skipContinuation = false
+
+            for line in lines {
+                let continuesValue = scan.isMidValue
+                advanceValueScan(&scan, over: line)
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if continuesValue {
+                    if !skipContinuation {
+                        output.append(line)
+                    } else if let comment = scan.comment {
+                        output.append(comment)
+                    }
+                    continue
+                }
+                skipContinuation = false
+                if let header = parseTableHeader(trimmed) {
+                    section = header.segments
+                    output.append(line)
+                    if section == ["terminal"] { insertion = output.count }
+                    continue
+                } else if trimmed.hasPrefix("[[") {
+                    section = [trimmed]
+                }
+                guard let equals = trimmed.firstIndex(of: "="), !trimmed.hasPrefix("#") else {
+                    output.append(line)
+                    continue
+                }
+                let assignment = splitTOMLDottedKeySegments(String(trimmed[..<equals])).map {
+                    normalizedTOMLKey($0.trimmingCharacters(in: .whitespaces))
+                }
+                let path = section + assignment
+                if path == ["terminal"], section.isEmpty {
+                    var table = try configuredDecoder().decode([String: TOMLValue].self, from: text)
+                    guard case .table(var terminal) = table.removeValue(forKey: "terminal") else {
+                        throw ConfigLoadError.invalidValue(path: "terminal", message: "Expected a table")
+                    }
+                    for key in keys { terminal[key] = replacements[key].map(TOMLValue.string) }
+                    // A mixed array makes the encoder serialize the table inline.
+                    let wrapped = try encoder.encodeToString(["terminal": TOMLValue.array([.table(terminal), .integer(0)])])
+                    let inline = wrapped.dropFirst("terminal = [".count).dropLast(", 0]\n".count)
+                    output.append("terminal = \(inline)" + (scan.comment.map { " " + $0 } ?? ""))
+                    rewroteInlineTable = true
+                    skipContinuation = true
+                } else if path.count == 2, path.first == "terminal", keys.contains(path[1]) {
+                    if section.isEmpty {
+                        usesDottedKeys = true
+                        insertion = output.count
+                    }
+                    if let comment = scan.comment { output.append(comment) }
+                    skipContinuation = true
+                } else {
+                    if section.isEmpty, path.count > 1, path.first == "terminal", insertion == nil {
+                        usesDottedKeys = true
+                        insertion = output.count
+                    }
+                    output.append(line)
+                }
+            }
+
+            if !rewroteInlineTable {
+                let encoded = try encoder.encodeToString(replacements).split(separator: "\n").map {
+                    usesDottedKeys ? "terminal." + $0 : String($0)
+                }
+                if let insertion {
+                    output.insert(contentsOf: encoded, at: insertion)
+                } else {
+                    if output.last != "" { output.append("") }
+                    output.append("[terminal]")
+                    output.append(contentsOf: encoded)
+                    output.append("")
+                }
+            }
+
+            let updated = Data(output.joined(separator: newline).utf8)
+            let verified = try decode(updated).terminal
+            guard verified.terminalBrowserExecutable == executable, verified.terminalBrowserSavedExecutable == savedExecutable else {
+                throw ConfigLoadError.invalidValue(path: "terminal", message: "Could not update the Browser executable")
+            }
+            return updated
+        } catch let error as ConfigLoadError {
+            throw error
+        } catch {
+            throw normalize(error)
+        }
     }
 
     public func encode(_ config: AwesoMuxConfig) throws(ConfigLoadError) -> Data {

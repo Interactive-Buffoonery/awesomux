@@ -1,33 +1,42 @@
 # Terminal Browser
 
-Install [Terminal Browser](https://terminal-browser.com/) separately. To allow
-it to open a right split, add the path of the executable it runs (absolute or starting with `~/`) to the
-existing `[terminal]` section of `~/.config/awesomux/config.toml`. Development
-builds use the profile-specific directory. For the
-Terminal Browser installer’s default layout, use:
+Open **Settings → Browser** to see whether awesoMux has found Terminal Browser.
+If you need to install it, review the disclosure and copy the Homebrew command
+from Settings. Run it yourself in a terminal.
 
-```toml
-[terminal]
-terminal_browser_executable = "~/.local/share/terminal-browser/app/bin/terminal-browser"
+```sh
+brew install --cask terminal-browser
 ```
 
-Relaunch awesoMux after adding or changing the path. In a local workspace with
-**Keep sessions running in the background** turned off, run this from a directory
-you own:
+See the [installation guide](https://github.com/zenbu-labs/terminal-browser#installation)
+for other options. Return to awesoMux to refresh detection. If your installation
+is in another location, use **Choose Executable…** and select its executable.
+Review the disclosure and select **Enable** to connect it. Choose a replacement
+and enable it again if the executable becomes unavailable.
+
+With **Keep sessions running in the background** off, open a new terminal in a
+local workspace, change to a directory you own and run:
 
 ```sh
 terminal-browser open https://example.com --split right
 ```
 
-Local HTML files work too. Start with a new local workspace if the current pane
-was opened with background sessions enabled. To turn off the integration, remove
-the setting and relaunch awesoMux. If the command reports that it cannot find its
-pane, check that the configured path points to the executable inside the
-Terminal Browser installation and that the file can be executed.
+Local HTML files work too. Terminals opened before you enabled the integration
+need a new terminal to use this command. If the current pane was opened with
+background sessions enabled, start with a new local workspace. awesoMux
+supports right splits at its default size.
 
-awesoMux accepts Terminal Browser's pane lookup and right-split requests from
-its private local socket. Split requests must use the configured executable
-and match the active local pane. While enabled, a process in that pane can
-request the allowed browser launch. Browser commands, updates, and browsing data
-are managed by Terminal Browser. The integration currently supports right
-splits at awesoMux's default size, with background sessions disabled.
+Select **Disable** to refuse new requests immediately. Browser panes that are
+already open keep running. awesoMux remembers the executable for next time.
+Installation, updates, removal, usage reporting and browsing data belong to
+Terminal Browser or its package manager.
+
+Hand-written configuration still works. In the existing `[terminal]` section
+of your `config.toml`, set `terminal_browser_executable` to an absolute path or
+a path starting with `~/`. To disable while keeping the path, move it to
+`terminal_browser_saved_executable`. The enabled key takes precedence if both
+are present. awesoMux applies these edits without a relaunch.
+
+While enabled, a process in the active local pane can request an allowed
+right split over the private socket. See
+[ADR 0046](adr/0046-terminal-browser-trust.md) for the trust boundary.

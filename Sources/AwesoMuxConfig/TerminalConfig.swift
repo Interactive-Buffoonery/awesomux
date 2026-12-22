@@ -58,6 +58,7 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
     }
 
     public var terminalBrowserExecutable: String?
+    public var terminalBrowserSavedExecutable: String?
 
     public static let defaultValue = TerminalConfig()
 
@@ -73,7 +74,8 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         commandBridgeEnabled: Bool = DefaultCommandBridgeEnabled.defaultValue,
         daemonIdleCapEnabled: Bool = DefaultDaemonIdleCapEnabled.defaultValue,
         daemonIdleCapMinutes: Int = DefaultDaemonIdleCapMinutes.defaultValue,
-        terminalBrowserExecutable: String? = nil
+        terminalBrowserExecutable: String? = nil,
+        terminalBrowserSavedExecutable: String? = nil
     ) {
         self.clipboardWritePolicy = clipboardWritePolicy
         self.confirmClipboardRead = confirmClipboardRead
@@ -82,6 +84,7 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         self.daemonIdleCapEnabled = daemonIdleCapEnabled
         self.daemonIdleCapMinutes = daemonIdleCapMinutes
         self.terminalBrowserExecutable = terminalBrowserExecutable
+        self.terminalBrowserSavedExecutable = terminalBrowserSavedExecutable
     }
 
     enum CodingKeys: String, CodingKey {
@@ -92,6 +95,7 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         case daemonIdleCapEnabled = "daemon_idle_cap_enabled"
         case daemonIdleCapMinutes = "daemon_idle_cap_minutes"
         case terminalBrowserExecutable = "terminal_browser_executable"
+        case terminalBrowserSavedExecutable = "terminal_browser_saved_executable"
     }
 }
 

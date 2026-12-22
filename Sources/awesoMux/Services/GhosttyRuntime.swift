@@ -284,12 +284,23 @@ final class GhosttyRuntime {
     private let performanceSampler = PerformanceSampler()
 
     @ObservationIgnored
-    var terminalBrowserBridge: TerminalBrowserBridge?
+    weak var terminalBrowserSettings: TerminalBrowserSettingsModel?
     @ObservationIgnored
-    var terminalBrowserLaunchCommands:
-        [TerminalPane.ID: (command: String, deadline: ContinuousClock.Instant, completion: CheckedContinuation<Bool, Never>)] = [:]
-    @ObservationIgnored
-    var terminalBrowserAuthorized: @MainActor () -> Bool = { false }
+    var terminalBrowserLaunchCommands: [TerminalPane.ID: TerminalBrowserLaunch] = [:]
+
+    struct TerminalBrowserLaunch {
+        let command: String
+        let deadline: ContinuousClock.Instant
+        let completion: CheckedContinuation<Bool, Never>
+        let rollback: @MainActor () -> Void
+        var checkingExecutable = false
+    }
+
+    func expireTerminalBrowserLaunch(_ paneID: TerminalPane.ID) {
+        guard let launch = terminalBrowserLaunchCommands.removeValue(forKey: paneID) else { return }
+        launch.rollback()
+        launch.completion.resume(returning: false)
+    }
 
     @ObservationIgnored
     private let agentRuntimeEventBridge: AgentRuntimeEventBridge

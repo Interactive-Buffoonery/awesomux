@@ -153,6 +153,28 @@ public final class AppSettingsStore {
         apply(accepted)
     }
 
+    public func updateTerminalBrowser(
+        from previous: TerminalConfig,
+        executable: String?,
+        savedExecutable: String?
+    ) {
+        // A hand edit can arrive before the file watcher delivers its reload.
+        let disk = fileStore.load()
+        applyLoadResult(disk)
+        guard let current = disk.config?.terminal,
+            current.terminalBrowserExecutable == previous.terminalBrowserExecutable,
+            current.terminalBrowserSavedExecutable == previous.terminalBrowserSavedExecutable,
+            current.terminalBrowserExecutable != executable || current.terminalBrowserSavedExecutable != savedExecutable
+        else { return }
+        do {
+            try fileStore.updateTerminalBrowser(from: previous, executable: executable, savedExecutable: savedExecutable)
+            applyLoadResult(fileStore.load())
+        } catch {
+            applyLoadResult(fileStore.load())
+            latestError = .save(error)
+        }
+    }
+
     /// Called by section stores with a CANDIDATE composed config. Returns
     /// the accepted config when the section store should commit its new value.
     /// A nil result leaves the section store unchanged after a save failure.

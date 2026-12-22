@@ -454,20 +454,19 @@ Run the copied command to list available panes. Replace the final `list` with `w
 
 ### Open Terminal Browser on the right
 
-Install [Terminal Browser](https://terminal-browser.com/) separately. Set `terminal_browser_executable` in the existing `[terminal]` section of `~/.config/awesomux/config.toml`. The default installation uses this path.
+In **Settings → Browser**, check whether awesoMux detected Terminal Browser or use **Choose Executable…** to find an existing copy. To install it yourself, review the disclosure and copy this command from Settings.
 
-```toml
-[terminal]
-terminal_browser_executable = "~/.local/share/terminal-browser/app/bin/terminal-browser"
+```sh
+brew install --cask terminal-browser
 ```
 
-Relaunch awesoMux. With **Keep sessions running in the background** off, open a new local workspace in a directory you own and run this command.
+Return to awesoMux, review the disclosure and select **Enable**. With **Keep sessions running in the background** off, open a new local terminal in a directory you own and run this command.
 
 ```sh
 terminal-browser open https://example.com --split right
 ```
 
-Local HTML files also work. While enabled, a process in the active pane can request a right split with the configured executable. Remove the setting and relaunch to disable the integration.
+Local HTML files also work. **Disable** refuses new split requests and leaves existing browser panes open. See [Terminal Browser](https://github.com/Interactive-Buffoonery/awesomux/blob/main/docs/terminal-browser.md) for recovery and manual configuration.
 
 ## Keyboard shortcuts
 

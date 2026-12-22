@@ -1551,6 +1551,12 @@
     "Browser" : {
 
     },
+    "Browser settings changed on disk. Review the executable and try again." : {
+
+    },
+    "Browser splits require Keep sessions running in the background to be off." : {
+
+    },
     "BSD Notice" : {
       "comment" : "Button opening a BSD license notice"
     },
@@ -1824,6 +1830,9 @@
     "Choose Emoji…" : {
       "comment" : "Opens the macOS character panel to choose a workspace emoji."
     },
+    "Choose Executable…" : {
+
+    },
     "Choose how SSH connections become managed, approve helper installation, and control links opened on your Mac." : {
       "comment" : "Managed SSH settings section description"
     },
@@ -1835,6 +1844,9 @@
     },
     "Choose or paste a single emoji." : {
       "comment" : "Instruction in the workspace emoji editor."
+    },
+    "Choose Terminal Browser executable" : {
+
     },
     "Choose the checkout to query. The terminal directory stays unchanged." : {
 
@@ -2313,6 +2325,9 @@
     "Copy for Codex" : {
       "comment" : "Annotation handoff action for Codex\nDocument handoff action for the associated Codex terminal\nDocument handoff button that opens a clipboard prompt composer\nTitle of the Codex clipboard prompt composer\nUnavailable Codex annotation handoff action"
     },
+    "Copy installation command" : {
+
+    },
     "Copy Link" : {
       "comment" : "Copy the issue URL"
     },
@@ -2546,6 +2561,9 @@
     "Couldn’t read session pins. Check daemon-pins.json in Application Support." : {
       "comment" : "Session Manager warning when saved pins cannot be read."
     },
+    "Couldn’t read the config file. Review it in Advanced before changing Browser settings." : {
+
+    },
     "Couldn't read your saved workspace file" : {
       "comment" : "Title for the session snapshot recovery warning raised mid-session"
     },
@@ -2605,6 +2623,9 @@
     },
     "Couldn't send — this file path contains control or direction-formatting characters that cannot be pasted exactly. Your draft is preserved." : {
       "comment" : "Composer refusal when path sanitization would name a different file"
+    },
+    "Couldn’t start the Terminal Browser connection. Disable it and try enabling it again." : {
+
     },
     "Couldn’t update the status plugin. %arg" : {
       "comment" : "The in-place status plugin update failed"
@@ -2821,6 +2842,9 @@
     "Detached" : {
       "comment" : "Accessibility state for a detached worktree."
     },
+    "Detected" : {
+
+    },
     "Detected terminal link" : {
       "comment" : "Privacy-preserving preview for an unrecognized terminal link"
     },
@@ -2876,6 +2900,9 @@
     },
     "directory unavailable" : {
       "comment" : "Session Manager row description when the session directory is unknown"
+    },
+    "Disable" : {
+
     },
     "Disable the Antigravity status plugin" : {
       "comment" : "Confirmation dialog title for the Antigravity status plugin action"
@@ -3090,6 +3117,9 @@
     },
     "Emoji" : {
       "comment" : "Placeholder for a single workspace emoji."
+    },
+    "Enable" : {
+
     },
     "Enable %@" : {
       "comment" : "Enable named setup"
@@ -3813,6 +3843,9 @@
     "Install awesoMux Remote Helper?" : {
       "comment" : "Remote helper installation title"
     },
+    "Install command copied." : {
+
+    },
     "Install failed partway through; use Repair to reconcile" : {
       "comment" : "Antigravity integration status or repair guidance"
     },
@@ -3857,6 +3890,9 @@
     },
     "Installs to" : {
       "comment" : "Remote helper detail label"
+    },
+    "Integration" : {
+
     },
     "Interface font" : {
       "comment" : "Accessibility label for the app UI font picker\nSettings field label for the app UI font picker"
@@ -4856,6 +4892,9 @@
     "Not checked yet" : {
       "comment" : "Diagnostics freshness"
     },
+    "Not Installed" : {
+
+    },
     "Not Now" : {
       "comment" : "Button: dismiss the wedged terminal event loop alert without acting"
     },
@@ -4974,6 +5013,9 @@
     "Open %arg in browser" : {
 
     },
+    "Open a new terminal to use the command." : {
+
+    },
     "Open a shell in a workspace tab" : {
 
     },
@@ -4982,6 +5024,9 @@
     },
     "Open at Login" : {
       "comment" : "Settings field and VoiceOver label for controlling whether awesoMux opens when the user logs in."
+    },
+    "Open browser panes keep running after you disable the integration." : {
+
     },
     "Open Conversation on GitHub" : {
 
@@ -5117,6 +5162,9 @@
     },
     "Open URL with non-standard scheme?" : {
       "comment" : "OSC 8 confirmation dialog title segment when the URL's scheme is outside http/https/mailto."
+    },
+    "Open websites and local HTML files beside your terminal." : {
+
     },
     "Open Worktree…" : {
       "comment" : "Command palette action that opens Worktree Manager for worktree selection."
@@ -5593,6 +5641,9 @@
 
     },
     "Previous Workspace" : {
+
+    },
+    "Privacy and reporting settings" : {
 
     },
     "Process" : {
@@ -6558,6 +6609,9 @@
     "Review summary" : {
 
     },
+    "Review Terminal Browser's installation guide" : {
+
+    },
     "Review the group's current local and remote panes, then close it again." : {
       "comment" : "Body of the notice shown when a group changes while its close confirmation is open."
     },
@@ -6759,6 +6813,9 @@
 
     },
     "Selected agent: %arg" : {
+
+    },
+    "Selected executable" : {
 
     },
     "Selenized" : {
@@ -7339,8 +7396,20 @@
     "Terminal background source" : {
 
     },
+    "Terminal Browser" : {
+
+    },
     "Terminal Browser integration is disabled." : {
       "comment" : "Terminal Browser error when awesoMux no longer has an enabled integration."
+    },
+    "Terminal Browser is a third-party app. During setup or first launch, it can add a skill for coding agents and turn on image support in compatible editors' terminals, even if you previously turned it off. Usage reporting and crash reports are on by default." : {
+
+    },
+    "Terminal Browser is unavailable. Choose an executable to reconnect it." : {
+
+    },
+    "Terminal Browser’s executable is missing or can’t run. Choose an executable file and try again." : {
+
     },
     "Terminal color schemes — MIT" : {
       "comment" : "About credit for iTerm2 Color Schemes and its license"

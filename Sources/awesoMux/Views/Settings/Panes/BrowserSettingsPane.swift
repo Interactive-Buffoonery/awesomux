@@ -1,0 +1,190 @@
+import AppKit
+import AwesoMuxConfig
+import DesignSystem
+import SwiftUI
+
+struct BrowserSettingsPane: View {
+    @Environment(TerminalBrowserSettingsModel.self) private var model
+    @Environment(AppSettingsStore.self) private var settings
+    let window: @MainActor () -> NSWindow?
+
+    private let installCommand = "brew install --cask terminal-browser"
+
+    var body: some View {
+        SettingsSection(
+            index: 1,
+            title: String(localized: "Terminal Browser"),
+            subtitle: String(localized: "Open websites and local HTML files beside your terminal."),
+            badge: statusLabel
+        ) {
+            Group {
+                if model.status == .notInstalled {
+                    installInstructions
+                } else if model.canEnable {
+                    enableAction
+                }
+                executableRow
+                if model.canDisable {
+                    SettingsField(
+                        label: String(localized: "Integration"),
+                        hint: String(localized: "Open browser panes keep running after you disable the integration.")
+                    ) {
+                        Button(String(localized: "Disable")) { Task { await model.disable() } }
+                            .awButtonStyle(.ghost, wraps: true)
+                    }
+                }
+            }
+            .disabled(!model.canEdit || model.isApplying)
+
+            if model.status == .enabled {
+                note(String(localized: "Open a new terminal to use the command."))
+                if settings.terminal.value.commandBridgeEnabled {
+                    note(String(localized: "Browser splits require Keep sessions running in the background to be off."))
+                }
+            }
+
+            if let issue = model.issue {
+                note(issue)
+            } else if model.status == .unavailable, model.canEdit {
+                note(String(localized: "Terminal Browser is unavailable. Choose an executable to reconnect it."))
+            }
+        }
+        .task { await model.refresh() }
+        .onChange(of: statusLabel) { _, label in TerminalAccessibilityAnnouncer.announce(label) }
+        .onChange(of: model.issue) { _, issue in
+            if let issue { TerminalAccessibilityAnnouncer.announce(issue) }
+        }
+    }
+
+    private var installInstructions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBrowserDisclosure()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    commandText
+                    copyCommandButton
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    commandText
+                    copyCommandButton
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, AwSettings.fieldVerticalPadding)
+    }
+
+    private var commandText: some View {
+        Text(installCommand)
+            .awFont(AwFont.Mono.meta)
+            .foregroundStyle(Color.aw.text)
+            .textSelection(.enabled)
+    }
+
+    private var copyCommandButton: some View {
+        Button(String(localized: "Copy")) {
+            NSPasteboard.general.clearContents()
+            if NSPasteboard.general.setString(installCommand, forType: .string) {
+                TerminalAccessibilityAnnouncer.announce(String(localized: "Install command copied."))
+            }
+        }
+        .awButtonStyle(.ghost, wraps: true)
+        .accessibilityLabel(String(localized: "Copy installation command"))
+    }
+
+    private var enableAction: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBrowserDisclosure()
+            Button(String(localized: "Enable")) { Task { await model.enable() } }
+                .awButtonStyle(.primary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, AwSettings.fieldVerticalPadding)
+    }
+
+    private var executableRow: some View {
+        SettingsField(
+            label: model.isPreviewingChoice ? String(localized: "Selected executable") : String(localized: "Executable")
+        ) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let path = model.path {
+                    Text(path)
+                        .awFont(AwFont.Mono.meta)
+                        .foregroundStyle(Color.aw.text)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(
+                    model.path == nil ? String(localized: "Choose Executable…") : String(localized: "Choose…")
+                ) {
+                    chooseExecutable()
+                }
+                .awButtonStyle(.ghost, wraps: true)
+                .accessibilityLabel(String(localized: "Choose Terminal Browser executable"))
+            }
+        }
+    }
+
+    private func chooseExecutable() {
+        guard let settingsWindow = window() else { return }
+        let picker = NSOpenPanel()
+        picker.canChooseDirectories = false
+        picker.canChooseFiles = true
+        picker.allowsMultipleSelection = false
+        picker.resolvesAliases = false
+        picker.showsHiddenFiles = true
+        if let path = model.path {
+            picker.directoryURL = URL(fileURLWithPath: (path as NSString).expandingTildeInPath).deletingLastPathComponent()
+        } else {
+            picker.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+        }
+        picker.prompt = String(localized: "Choose")
+        picker.beginSheetModal(for: settingsWindow) { response in
+            let path = response == .OK ? picker.url?.path : nil
+            Task { await model.chooseExecutable(path) }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .awFont(AwFont.UI.meta)
+            .foregroundStyle(Color.aw.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 6)
+    }
+
+    private var statusLabel: String {
+        switch model.status {
+        case .notInstalled: String(localized: "Not Installed")
+        case .detected: String(localized: "Detected")
+        case .enabled: String(localized: "Enabled")
+        case .disabled: String(localized: "Disabled")
+        case .unavailable: String(localized: "Unavailable")
+        }
+    }
+}
+
+struct TerminalBrowserDisclosure: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(
+                String(
+                    localized:
+                        "Terminal Browser is a third-party app. During setup or first launch, it can add a skill for coding agents and turn on image support in compatible editors' terminals, even if you previously turned it off. Usage reporting and crash reports are on by default."
+                )
+            )
+            .foregroundStyle(Color.aw.text)
+            Link(
+                String(localized: "Review Terminal Browser's installation guide"),
+                destination: URL(string: "https://github.com/zenbu-labs/terminal-browser#installation")!
+            )
+            Link(
+                String(localized: "Privacy and reporting settings"),
+                destination: URL(string: "https://github.com/zenbu-labs/terminal-browser#telemetry")!
+            )
+        }
+        .awFont(AwFont.UI.label)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}

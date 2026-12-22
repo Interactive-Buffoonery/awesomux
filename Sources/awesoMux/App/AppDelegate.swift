@@ -806,8 +806,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        ghosttyRuntime?.terminalBrowserBridge?.stop()
-        ghosttyRuntime?.terminalBrowserBridge = nil
+        ghosttyRuntime?.terminalBrowserSettings?.stop()
         localAPIService?.stop()
         windowOrderDiagnostics.stop()
         let riskySessionCount = (sessionStore?.sessionsAtRiskOnQuitCount ?? 0)

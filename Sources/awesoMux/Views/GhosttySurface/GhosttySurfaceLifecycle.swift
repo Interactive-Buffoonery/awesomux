@@ -235,7 +235,30 @@ extension GhosttySurfaceNSView {
     /// on a remote-owned pane, or nothing for a plain local shell — plus which
     /// kind it is, which is what `applyPostSpawnPaneState` forks on.
     @discardableResult
-    func finishSurfaceCreation(launch: SurfaceLaunchCommand) -> Bool {
+    func finishSurfaceCreation(
+        launch: SurfaceLaunchCommand,
+        checkedBrowserBridge: TerminalBrowserBridge? = nil
+    ) -> Bool {
+        if checkedBrowserBridge == nil, let pending = runtime.terminalBrowserLaunchCommands[paneID] {
+            guard !pending.checkingExecutable, !runtime.isCommandBridgeEnabled,
+                let bridge = runtime.terminalBrowserSettings?.activeBridge
+            else { return false }
+            runtime.terminalBrowserLaunchCommands[paneID]?.checkingExecutable = true
+            Task { @MainActor [weak self] in
+                let executableIsCurrent = await bridge.validateExecutable()
+                guard let self, self.surface == nil, let settings = self.runtime.terminalBrowserSettings,
+                    settings.activeBridge === bridge,
+                    self.runtime.terminalBrowserLaunchCommands[self.paneID] != nil
+                else { return }
+                if executableIsCurrent {
+                    self.finishSurfaceCreation(launch: launch, checkedBrowserBridge: bridge)
+                } else {
+                    self.runtime.expireTerminalBrowserLaunch(self.paneID)
+                    await settings.refresh()
+                }
+            }
+            return false
+        }
         let isRecoveryAttach =
             if case .bridgeAttach = launch {
                 pane.terminalBackendMetadata.amxAttachDisposition == .existingOnly
@@ -250,15 +273,16 @@ extension GhosttySurfaceNSView {
         )
         var command = launch.command
         var usedBrowserCommand = false
-        let browserLaunch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: paneID)
+        var browserLaunch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: paneID)
+        browserLaunch?.checkingExecutable = false
         if case .localShell = launch, case .local = pane.executionPlan,
-            !runtime.isCommandBridgeEnabled, runtime.terminalBrowserAuthorized(),
-            let bridge = runtime.terminalBrowserBridge
+            !runtime.isCommandBridgeEnabled,
+            let bridge = runtime.terminalBrowserSettings?.activeBridge
         {
             environment["TERMINAL_BROWSER_TERMINAL_SOCKET"] = bridge.socketPath
             // A delayed Device Attributes reply from the probe can land at the source shell prompt.
             environment["PIXEL_SKIP_GRAPHICS_CHECK"] = "1"
-            if let browserLaunch, .now < browserLaunch.deadline {
+            if let browserLaunch, bridge === checkedBrowserBridge, .now < browserLaunch.deadline {
                 command = browserLaunch.command
                 usedBrowserCommand = true
             }
