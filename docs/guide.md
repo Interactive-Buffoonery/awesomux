@@ -456,7 +456,7 @@ Run the copied command to list available panes. Replace the final `list` with `w
 
 Click an HTTP or HTTPS link to `localhost`, `127.0.0.1`, or `[::1]` in a local terminal to choose where it opens. You can remember your choice or change it under **Settings → Browser → Local links**. Right-click a link to choose a browser for that click or copy the URL.
 
-Terminal Browser opens a new page if it is running. If it needs setup, finishing setup opens the link. Cancelling leaves it unopened. Links in remote workspaces open in your Mac’s default browser.
+Terminal Browser opens a new page if it is running. If it needs setup, finishing setup opens the link. Cancelling leaves it unopened. Links in remote workspaces and the floating panel open in your Mac’s default browser.
 
 ### Open Terminal Browser beside your terminal
 

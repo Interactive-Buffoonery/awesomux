@@ -75,7 +75,7 @@ struct BrowserSettingsPane: View {
             label: title,
             hint: String(
                 localized:
-                    "Applies to HTTP and HTTPS links to localhost, 127.0.0.1, and [::1]. Links in remote workspaces open in the default browser.",
+                    "Applies to HTTP and HTTPS links to localhost, 127.0.0.1, and [::1]. Links in remote workspaces and the floating panel open in the default browser.",
                 comment: "Addresses and workspaces eligible for the local link preference."),
             forwardsAccessibilityToControl: true
         ) {

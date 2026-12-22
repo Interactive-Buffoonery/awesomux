@@ -1180,7 +1180,7 @@
     "Applies to executable files opened from Finder. Apps with their own terminal preference must be configured separately." : {
 
     },
-    "Applies to HTTP and HTTPS links to localhost, 127.0.0.1, and [::1]. Links in remote workspaces open in the default browser." : {
+    "Applies to HTTP and HTTPS links to localhost, 127.0.0.1, and [::1]. Links in remote workspaces and the floating panel open in the default browser." : {
       "comment" : "Addresses and workspaces eligible for the local link preference."
     },
     "Applies when terminal output asks awesoMux to replace the clipboard, including SSH and agent sessions. Commands like pbcopy write to macOS directly." : {

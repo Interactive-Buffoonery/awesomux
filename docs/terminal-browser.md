@@ -12,7 +12,8 @@ Click an HTTP or HTTPS link to `localhost`, `127.0.0.1`, or `[::1]` from
 a local terminal. Any port counts. By default, awesoMux asks where to open it.
 Change the preference under **Settings → Browser → Local links** or remember
 your choice when opening a link. Right-click to choose a destination once or
-copy the URL. Links from remote workspaces open in your Mac’s default browser.
+copy the URL. Links from remote workspaces and the floating panel open in your
+Mac’s default browser.
 
 The link opens in a new Terminal Browser tab, relaunches a stopped tab, or
 opens a new page in the running browser. If setup is required, finishing it

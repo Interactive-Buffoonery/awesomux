@@ -226,7 +226,7 @@ final class TerminalPRLinks {
         else {
             guard Self.isLocalWebLink(url),
                 let pane = store.session(id: sessionID)?.layout.pane(id: paneID), pane.isLocalBrowserSource,
-                let browserSettings
+                let browserSettings, browserSettings.canOpenLinks(from: store)
             else {
                 GhosttyRuntime.openURL(url)
                 return
@@ -312,7 +312,7 @@ final class TerminalPRLinks {
             settings.requestOpen(request)
         case .defaultBrowser:
             if NSWorkspace.shared.open(url), remember {
-                settings.rememberLocalLinkDestination(.defaultBrowser)
+                settings.rememberAfterOpening(.defaultBrowser)
             }
         case .ask: break
         }

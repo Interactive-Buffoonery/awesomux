@@ -88,6 +88,17 @@ final class TerminalBrowserSettingsModel {
         settings.updateLocalLinkDestination(destination)
     }
 
+    /// The sheet only appears for Ask Each Time, so any other value is a newer choice made while the link was opening.
+    func rememberAfterOpening(_ destination: TerminalConfig.LocalLinkDestination) {
+        guard localLinkDestination == .ask else { return }
+        rememberLocalLinkDestination(destination)
+    }
+
+    /// Floating panels keep their own store and have no place for a browser tab.
+    func canOpenLinks(from source: SessionStore) -> Bool {
+        store === source
+    }
+
     func requestOpen(_ request: SetupRequest) {
         guard let store, request.source(in: store) != nil else { return }
         if let bridge = activeBridge {
@@ -189,7 +200,7 @@ final class TerminalBrowserSettingsModel {
         }
         guard liveSource != nil else { return }
         if opened {
-            if request.remember { rememberLocalLinkDestination(.terminalBrowser) }
+            if request.remember { rememberAfterOpening(.terminalBrowser) }
         } else {
             showLinkFailure(request)
         }
@@ -239,7 +250,7 @@ final class TerminalBrowserSettingsModel {
         guard request.source(in: store) != nil else { return }
         switch result {
         case .success, .outputTruncated:
-            if request.remember { rememberLocalLinkDestination(.terminalBrowser) }
+            if request.remember { rememberAfterOpening(.terminalBrowser) }
             TerminalAccessibilityAnnouncer.announce(
                 String(
                     localized: "Link opened in Terminal Browser.", comment: "VoiceOver announcement for a new page in a running browser."))
