@@ -24,7 +24,6 @@ struct MissionControlView: View {
         var rect: CGRect
         var location: [String]
         var documentTitle: String?
-        var isTabRow = false
     }
 
     private struct Card: Identifiable {
@@ -32,6 +31,20 @@ struct MissionControlView: View {
         let session: TerminalSession
         var id: UUID { session.id }
         let leaves: [Leaf]
+    }
+
+    private func minimumHeight(for layout: TerminalPaneLayout) -> CGFloat {
+        switch layout {
+        case .pane:
+            return 44
+        case .documentGroup(let group):
+            let rows = group.entries.compactMap(\.terminal).count + (group.selectedTerminal == nil ? 1 : 0)
+            return 44 * CGFloat(max(1, rows))
+        case .split(let split):
+            let first = minimumHeight(for: split.first)
+            let second = minimumHeight(for: split.second)
+            return split.orientation == .vertical ? max(first, second) : first + second
+        }
     }
 
     private func leaves(in layout: TerminalPaneLayout, rect: CGRect, location: [String] = []) -> [Leaf] {
@@ -47,21 +60,23 @@ struct MissionControlView: View {
             }
             var rows = terminals.enumerated().map { index, pane in
                 Leaf(
-                    id: pane.id, rect: rowRect(index + (showsDocument ? 1 : 0)), location: location,
-                    isTabRow: true)
+                    id: pane.id, rect: rowRect(index + (showsDocument ? 1 : 0)), location: location)
             }
             if showsDocument {
                 rows.insert(
                     Leaf(
                         id: group.id, rect: rowRect(0), location: location,
-                        documentTitle: group.selectedTab?.title ?? String(localized: "Files"), isTabRow: true),
+                        documentTitle: group.selectedTab?.title ?? String(localized: "Files")),
                     at: 0)
             }
             return rows
         case .split(let split):
             let vertical = split.orientation == .vertical
             let length = vertical ? rect.width : rect.height
-            let parts = rect.divided(atDistance: length * split.firstFraction, from: vertical ? .minXEdge : .minYEdge)
+            let preferred = length * split.firstFraction
+            let distance =
+                vertical ? preferred : min(max(preferred, minimumHeight(for: split.first)), length - minimumHeight(for: split.second))
+            let parts = rect.divided(atDistance: distance, from: vertical ? .minXEdge : .minYEdge)
             let firstSide = vertical ? String(localized: "Left") : String(localized: "Top")
             let secondSide = vertical ? String(localized: "Right") : String(localized: "Bottom")
             return leaves(in: split.first, rect: parts.slice, location: location + [firstSide])
@@ -108,12 +123,7 @@ struct MissionControlView: View {
                 let columns = max(1, Int((availableWidth + spacing) / (240 + spacing)))
                 let width = max(1, (availableWidth - spacing * CGFloat(columns - 1)) / CGFloat(columns))
                 let baseHeight = max(110, min(180, width * 0.52))
-                // Cards share one height, so grow them all until every tab row fits its label.
-                let shortestTabRow =
-                    groups.flatMap(\.sessions)
-                    .flatMap { leaves(in: $0.layout, rect: CGRect(x: 0, y: 0, width: width, height: baseHeight)) }
-                    .filter(\.isTabRow).map(\.rect.height).min()
-                let height = baseHeight * max(1, 44 / (shortestTabRow ?? 44))
+                let height = max(baseHeight, groups.flatMap(\.sessions).map { minimumHeight(for: $0.layout) }.max() ?? 0)
                 let cards = groups.flatMap { group in
                     group.sessions.map { session in
                         Card(
