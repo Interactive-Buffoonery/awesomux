@@ -319,7 +319,9 @@ struct PullRequestReviewComposer: View {
 
     @ViewBuilder
     private var actionFooter: some View {
-        if let confirmation = visibleConfirmation {
+        if draft.isSubmitting, !draft.isUncertain {
+            ProgressView(String(localized: "Sending to GitHub…")).controlSize(.small)
+        } else if let confirmation = visibleConfirmation {
             AwDecisionFooter(
                 action: String(localized: "Submit Review"),
                 hint: String(localized: "Press ⌘Return to submit. Return or Esc cancels."),
@@ -363,15 +365,8 @@ struct PullRequestReviewComposer: View {
         } else if isCurrent {
             Button("Preview review") { prepareConfirmation() }
                 .awButtonStyle(.primary)
-                .disabled(!isEditing || !hasReviewContent)
+                .disabled(!isEditing)
         }
-    }
-
-    private var hasReviewContent: Bool {
-        guard draft.lines.allSatisfy({ !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return false }
-        let verdict: PullRequestReviewVerdict = isAuthor ? .comment : draft.verdict
-        return verdict == .approve || !draft.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || (verdict == .comment && !draft.lines.isEmpty)
     }
 
     private func confirmationView(_ confirmation: PullRequestReviewConfirmation) -> some View {

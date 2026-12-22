@@ -53,6 +53,7 @@ struct PullRequestPaneView: View {
     @State private var activeMerge: PullRequestWriteTarget?
     @State private var mergePresentations = PullRequestMergePresentations.shared
     @State private var activeReview: PullRequestWriteTarget?
+    @State private var pendingReviewRefresh: PullRequestReviewDraftStore.Key?
     @State private var initialReviewLine: UUID?
     @State private var publishedReviewSnapshot: PublishedChangesSnapshot?
     @State private var reviewDrafts = PullRequestReviewDraftStore.shared
@@ -211,13 +212,7 @@ struct PullRequestPaneView: View {
             PullRequestReviewComposer(
                 target: activeReview, title: currentFeed?.summary?.title, snapshot: publishedReviewSnapshot,
                 isCurrent: isCurrentReview(activeReview), isAuthor: isPullRequestAuthor,
-                onSuccess: {
-                    if let latest = verifiedWriteTarget,
-                        PullRequestReviewDraftStore.Key(latest).matchesVerifiedIdentity(.init(current))
-                    {
-                        currentFeed?.refresh()
-                    }
-                },
+                onSuccess: { pendingReviewRefresh = .init(current) },
                 onClose: {
                     if self.activeReview.map(PullRequestReviewDraftStore.Key.init)
                         == PullRequestReviewDraftStore.Key(activeReview)
@@ -364,6 +359,7 @@ struct PullRequestPaneView: View {
             updateConnection()
         }
         .onChange(of: profile) { updateConnection() }
+        .onChange(of: pendingReviewRefresh) { refreshAfterReviewIfVisible() }
         .onChange(of: isVisible) {
             if !isVisible { pendingReaderRestore = nil }
             updateConnection()
@@ -1003,6 +999,13 @@ struct PullRequestPaneView: View {
         onViewStateChange(PullRequestViewState(view: scope, section: section, anchor: anchor))
     }
 
+    private func refreshAfterReviewIfVisible() {
+        guard isVisible, let pendingReviewRefresh else { return }
+        self.pendingReviewRefresh = nil
+        guard let latest = verifiedWriteTarget, pendingReviewRefresh.matchesVerifiedIdentity(.init(latest)) else { return }
+        currentFeed?.refresh()
+    }
+
     private func updateConnection() {
         if !restoredNavigation {
             let saved = document.pullRequestViewState
@@ -1032,6 +1035,7 @@ struct PullRequestPaneView: View {
             startedRefreshRequest = nil
         }
         feed?.setVisible(isVisible, for: viewer)
+        refreshAfterReviewIfVisible()
         setTerminalActivityFeed(isVisible ? feed : nil)
         updateDetailDemand()
         if isVisible, let refreshRequest, refreshRequest != startedRefreshRequest {
