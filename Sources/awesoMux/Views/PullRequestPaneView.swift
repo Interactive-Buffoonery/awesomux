@@ -1000,10 +1000,10 @@ struct PullRequestPaneView: View {
     }
 
     private func refreshAfterReviewIfVisible() {
-        guard isVisible, let pendingReviewRefresh else { return }
+        guard let pendingReviewRefresh, let currentFeed, currentFeed.hasVisibleViewers else { return }
         self.pendingReviewRefresh = nil
         guard let latest = verifiedWriteTarget, pendingReviewRefresh.matchesVerifiedIdentity(.init(latest)) else { return }
-        currentFeed?.refresh()
+        currentFeed.refresh()
     }
 
     private func updateConnection() {
