@@ -331,8 +331,10 @@ def main():
         if not re.fullmatch(r"https://github[.]com/Interactive-Buffoonery/awesomux/issues/[1-9][0-9]*",
                             issue_fixture["url"], re.IGNORECASE):
             parser.error("Issue fixture must use a public awesoMux issue URL")
-        if bool(issue_fixture.get("title")) != bool(issue_fixture.get("profiles")):
-            parser.error("Issue fixture requires both an expected title and isolated profiles, or neither for setup state")
+        if issue_fixture.get("profiles") and not issue_fixture.get("title"):
+            parser.error("Issue fixture with isolated profiles requires an expected title")
+        if issue_fixture.get("title") and not (issue_fixture.get("profiles") or pr_fixture):
+            parser.error("Issue fixture with an expected title requires isolated profiles")
         if pr_fixture and issue_fixture.get("profiles"):
             parser.error("Provide isolated profiles through one fixture")
     if args.document_find and (not args.project_transcripts or args.diagnose_startup):
