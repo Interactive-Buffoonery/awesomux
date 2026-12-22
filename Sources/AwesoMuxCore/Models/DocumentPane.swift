@@ -58,7 +58,7 @@ public struct DocumentPane: Identifiable, Hashable, Sendable {
     public internal(set) var issueViewPosition: IssueViewPosition?
     public private(set) var pullRequestIdentity: PullRequestIdentity?
     public internal(set) var pullRequestViewState: PullRequestViewState?
-    /// An explicit open can trigger one read. Restoring snapshots never creates one.
+    /// An explicit pull request or issue open can trigger a read. Restoring snapshots never creates one.
     public internal(set) var pullRequestOpenRequestID: UUID?
     /// Durable fail-closed ownership marker. Unlike the typed identities, this
     /// has an `.unknown` fallback specifically for forward-written snapshots.

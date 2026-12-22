@@ -48,12 +48,12 @@ struct IssueReader {
         return try decoder.decode(type, from: data)
     }
 
-    func read(fresh: Bool) async throws -> (Result, UUID) {
+    func read(fresh: Bool, intent: ForgeIntent = .explicit) async throws -> (Result, UUID) {
         try requireAccount()
         let reply: (data: Data, credentialGeneration: UUID)
         do {
             reply = try await client.requestWithIdentity(
-                profile, request: .rest(path: path, minimumAge: 30), intent: .explicit, fresh: fresh
+                profile, request: .rest(path: path, minimumAge: 30), intent: intent, fresh: fresh
             )
         } catch ForgeError.providerStatus(301), ForgeError.providerStatus(302),
             ForgeError.providerStatus(307), ForgeError.providerStatus(308)
@@ -89,7 +89,9 @@ struct IssueReader {
         return .issue(entry)
     }
 
-    func comments(page: Int, generation: UUID, fresh: Bool) async throws -> [Comment] {
+    func comments(
+        page: Int, generation: UUID, fresh: Bool, intent: ForgeIntent = .explicit
+    ) async throws -> [Comment] {
         try requireAccount()
         guard (1...Self.maximumPages).contains(page) else { throw ForgeError.invalidRequest }
         let reply = try await client.requestWithIdentity(
@@ -99,7 +101,7 @@ struct IssueReader {
                 query: [.init(name: "per_page", value: String(Self.pageSize)), .init(name: "page", value: String(page))],
                 minimumAge: 30, optionalDetail: true
             ),
-            intent: .explicit, requiredCredentialGeneration: generation, fresh: fresh
+            intent: intent, requiredCredentialGeneration: generation, fresh: fresh
         )
         return try Self.decode([Comment].self, from: reply.data)
     }

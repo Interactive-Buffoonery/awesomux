@@ -263,11 +263,11 @@ The tab stays with that PR when you switch branches. Opening the same PR again s
 
 ### Read a GitHub issue
 
-Choose **GitHub Issue…** from the **+** tab menu, the **Pane** menu or the command palette. Paste a full HTTPS issue URL, or enter its number when the active checkout has one target repository. Issue links in the terminal share the per-host **Issue and pull request links** setting. For a GitHub Enterprise repository, configure its host in **Source Control**.
+Choose **GitHub Issue…** from the **+** tab menu, the **Pane** menu or the command palette. Paste a full HTTPS issue URL, or enter its number when the active checkout is on a branch with one target repository. Issue links in the terminal share the per-host **Issue and pull request links** setting. For a GitHub Enterprise repository, configure its host in **Source Control**.
 
 The tab shows the issue, its read-only task list, and a **Discussion** section that loads comments in pages. Use **Refresh**, **Copy Link**, or **Open on GitHub** at the top of the tab. An issue number that belongs to a pull request opens the pull request tab instead. If an issue moved, use **Open Destination**.
 
-Choose **Show Side by Side** to read an issue below the terminal. Reopen the same issue to select its existing tab. After a restart, awesoMux reloads the issue with its saved connection and restores your reading position. If you change accounts, reopen the issue to use the new connection.
+Choose **Show Side by Side** to read an issue below the terminal. Reopen the same issue to select its existing tab. After a restart, awesoMux restores the tab and your reading position. With **Automatic** refresh it reloads the issue with its saved connection. With **Manual only**, choose **Load Issue**. If you change accounts, reopen the issue to use the new connection.
 
 ### Review published changes
 

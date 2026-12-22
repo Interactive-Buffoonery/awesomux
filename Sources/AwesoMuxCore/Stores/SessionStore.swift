@@ -1859,10 +1859,11 @@ public final class SessionStore {
         _ identity: IssueIdentity, in sessionID: TerminalSession.ID, associatedWith paneID: TerminalPane.ID
     ) -> DocumentPane.ID? {
         let shouldSelect = !DocumentComposeGuard.isComposing()
+        var tab = DocumentPane(identity: identity, associatedTerminalPaneID: paneID)
+        tab.pullRequestOpenRequestID = UUID()
         guard let position = position(for: sessionID),
             let result = PaneLayoutReducer.openProviderTab(
-                DocumentPane(identity: identity, associatedTerminalPaneID: paneID),
-                in: _groups[position.groupIndex].sessions[position.sessionIndex], selectingNewTab: shouldSelect
+                tab, in: _groups[position.groupIndex].sessions[position.sessionIndex], selectingNewTab: shouldSelect
             )
         else { return nil }
         _groups[position.groupIndex].sessions[position.sessionIndex] = result.session
@@ -1878,6 +1879,7 @@ public final class SessionStore {
         guard let position = position(for: sessionID),
             let session = PaneLayoutReducer.updateIssueTab(
                 tab, viewPosition: viewPosition, pullRequest: pullRequest,
+                replacingMainSelection: !DocumentComposeGuard.isComposing(),
                 in: _groups[position.groupIndex].sessions[position.sessionIndex]
             )
         else { return }

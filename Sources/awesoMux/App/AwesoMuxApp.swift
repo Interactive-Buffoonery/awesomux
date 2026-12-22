@@ -4702,7 +4702,9 @@ package struct AwesoMuxApp: App {
                 let identity = await IssueDocumentOpener.resolve(input, session: current, pane: active)
                 guard sessionStore.selectedSessionID == session.id,
                     let live = sessionStore.selectedSession?.activePane, live.id == active.id,
-                    live.terminalSessionID == active.terminalSessionID, live.workingDirectory == active.workingDirectory
+                    live.terminalSessionID == active.terminalSessionID, live.workingDirectory == active.workingDirectory,
+                    live.executionPlan == active.executionPlan,
+                    live.remotePresentationHost == active.remotePresentationHost
                 else { return }
                 if let identity {
                     sessionStore.openIssuePane(identity, in: session.id, associatedWith: pane.id)

@@ -309,6 +309,7 @@ struct DocumentGroupView: View {
                         model: workspaceDocumentMemory.issue(for: document, identity: identity),
                         savedPosition: document.issueViewPosition ?? .init(),
                         readerFocus: $issueReaderFocused,
+                        openedByUser: document.pullRequestOpenRequestID != nil,
                         isVisible: terminalContent == nil && controlActiveState != .inactive
                             && sessionStore.selectedSessionID == session.id,
                         savePosition: { sessionStore.updateIssuePane(document, in: session.id, viewPosition: $0) },

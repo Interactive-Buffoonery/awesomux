@@ -74,6 +74,8 @@ struct IssuePaneView: View {
     let model: IssuePresentation
     let savedPosition: IssueViewPosition
     let readerFocus: FocusState<Bool>.Binding
+    /// False for a tab restored from a snapshot, which must honor the connection's refresh setting.
+    let openedByUser: Bool
     let isVisible: Bool
     let savePosition: (IssueViewPosition) -> Void
     let onPullRequest: (PullRequestIdentity) -> Void
@@ -89,6 +91,7 @@ struct IssuePaneView: View {
     private struct Load: Equatable {
         var fresh = false
         var comments = false
+        var intent = ForgeIntent.explicit
         let id = UUID()
     }
 
@@ -100,13 +103,16 @@ struct IssuePaneView: View {
     private struct Connection: Equatable {
         let profile: SourceControlProfile?
         let visible: Bool
+        let openedByUser: Bool
+        var mayLoad: Bool { openedByUser || profile?.automatic == true }
+        var intent: ForgeIntent { !openedByUser && profile?.automatic == true ? .automatic : .explicit }
     }
 
     private var profile: SourceControlProfile? { IssueDocumentOpener.profile(for: model.identity) }
 
     var body: some View {
         @Bindable var model = model
-        let connection = Connection(profile: profile, visible: isVisible)
+        let connection = Connection(profile: profile, visible: isVisible, openedByUser: openedByUser)
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
@@ -120,6 +126,9 @@ struct IssuePaneView: View {
                         )
                         .awFont(AwFont.UI.body)
                         Button(String(localized: "Open Settings", comment: "Open Source Control settings")) { openSettings() }
+                            .awButtonStyle(.primary)
+                    } else if !connection.mayLoad, load == nil, model.entry == nil, model.destination == nil, model.problem == nil {
+                        Button(String(localized: "Load Issue", comment: "Load a restored GitHub issue")) { load = Load() }
                             .awButtonStyle(.primary)
                     } else if credentialChecked || model.problem != nil {
                         if let problem = model.problem {
@@ -209,10 +218,10 @@ struct IssuePaneView: View {
                 if load == nil, model.discussionExpanded, let entry = model.entry, entry.comments > 0,
                     model.discussionProblem == nil, model.moreComments, model.page < max(1, restorePage)
                 {
-                    load = Load(comments: true)
+                    load = Load(comments: true, intent: connection.intent)
                 }
-            } else {
-                load = Load()
+            } else if connection.mayLoad {
+                load = Load(intent: connection.intent)
             }
         }
         .task(id: LoadContext(load: load, connection: connection)) {
@@ -410,7 +419,8 @@ struct IssuePaneView: View {
             if load.comments {
                 guard let generation = model.credential, model.moreComments else { return }
                 let page = model.page + 1
-                let comments = try await reader.comments(page: page, generation: generation, fresh: load.fresh || model.refreshed)
+                let comments = try await reader.comments(
+                    page: page, generation: generation, fresh: load.fresh || model.refreshed, intent: load.intent)
                 guard await canPublish(load, profile: profile, generation: generation) else { return }
                 let existing = Set(model.comments.map(\.id))
                 model.comments += comments.filter { !existing.contains($0.id) }
@@ -420,15 +430,18 @@ struct IssuePaneView: View {
                     && model.comments.count < (model.entry?.comments ?? 0)
                 model.discussionProblem = nil
                 if !restoredOffset, model.discussionExpanded, model.moreComments, page < restorePage {
-                    self.load = Load(comments: true)
+                    self.load = Load(comments: true, intent: load.intent)
                 }
             } else {
-                let (result, generation) = try await reader.read(fresh: load.fresh)
+                let (result, generation) = try await reader.read(fresh: load.fresh, intent: load.intent)
                 guard await canPublish(load, profile: profile, generation: generation) else { return }
-                if restoredOffset, model.entry != nil {
+                if restoredOffset {
                     persistPosition()
-                    refreshPosition = IssueViewPosition(
-                        offset: offset, discussionPage: model.discussionExpanded ? model.page : nil)
+                    // A token change or failed read clears the content first. The saved position still has the place.
+                    refreshPosition =
+                        model.entry == nil
+                        ? nil
+                        : IssueViewPosition(offset: offset, discussionPage: model.discussionExpanded ? model.page : nil)
                     restoredOffset = false
                 }
                 model.clear()
@@ -448,7 +461,7 @@ struct IssuePaneView: View {
                     model.entry = entry
                     model.loadedAt = .now
                     if model.discussionExpanded, entry.comments > 0 {
-                        self.load = Load(fresh: load.fresh, comments: true)
+                        self.load = Load(fresh: load.fresh, comments: true, intent: load.intent)
                     }
                 }
             }

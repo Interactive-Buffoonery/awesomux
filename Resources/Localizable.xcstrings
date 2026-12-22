@@ -4062,6 +4062,9 @@
     "Load discussion" : {
       "comment" : "Load the first page of issue comments"
     },
+    "Load Issue" : {
+      "comment" : "Load a restored GitHub issue"
+    },
     "Load Latest" : {
 
     },

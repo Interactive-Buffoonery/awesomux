@@ -423,8 +423,8 @@ struct PaneLayoutReducer: Sendable {
                 } else {
                     tab = existing
                     tab.associatedTerminalPaneID = paneID
-                    tab.pullRequestOpenRequestID = incoming.pullRequestOpenRequestID
                 }
+                tab.pullRequestOpenRequestID = incoming.pullRequestOpenRequestID
                 group.replaceEntry(at: index, with: .document(tab))
             } else {
                 group.entries.append(.document(tab))
@@ -447,17 +447,24 @@ struct PaneLayoutReducer: Sendable {
     }
 
     static func updateIssueTab(
-        _ previous: DocumentPane, viewPosition: IssueViewPosition?, pullRequest: PullRequestIdentity?, in session: TerminalSession
+        _ previous: DocumentPane, viewPosition: IssueViewPosition?, pullRequest: PullRequestIdentity?,
+        replacingMainSelection: Bool = true, in session: TerminalSession
     ) -> TerminalSession? {
         guard var group = session.layout.firstDocumentGroup,
             let index = group.entries.firstIndex(where: { $0.id == previous.id }),
             var tab = group.entries[index].document, let identity = previous.issueIdentity, tab.issueIdentity == identity
         else { return nil }
         if let pullRequest {
-            if let existing = group.tabs.first(where: { $0.pullRequestIdentity == pullRequest }) {
-                let wasVisible = group.selectedTabID == tab.id || group.companion?.tabID == tab.id
+            if var existing = group.tabs.first(where: { $0.pullRequestIdentity == pullRequest }),
+                let existingIndex = group.entries.firstIndex(where: { $0.id == existing.id })
+            {
+                let shouldSelect =
+                    group.selectedTabID == tab.id || (group.companion?.tabID == tab.id && replacingMainSelection)
+                // Opening the issue asked for this content, so an unloaded restored review must load too.
+                existing.pullRequestOpenRequestID = UUID()
+                group.replaceEntry(at: existingIndex, with: .document(existing))
                 group.removeEntry(at: index)
-                if wasVisible, group.companion?.tabID != existing.id { group.selectedTabID = existing.id }
+                if shouldSelect, group.companion?.tabID != existing.id { group.selectedTabID = existing.id }
             } else {
                 tab = DocumentPane(id: tab.id, identity: pullRequest, associatedTerminalPaneID: tab.associatedTerminalPaneID)
                 tab.pullRequestOpenRequestID = UUID()
