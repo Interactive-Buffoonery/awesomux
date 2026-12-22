@@ -466,7 +466,7 @@ Return to awesoMux, review the disclosure and select **Enable**. With **Keep ses
 terminal-browser open https://example.com --split right
 ```
 
-Local HTML files also work. **Disable** refuses new split requests and leaves existing browser panes open. See [Terminal Browser](terminal-browser.md) for recovery and manual configuration.
+Local HTML files also work. **Disable** refuses new split requests and leaves existing browser panes open. See [Terminal Browser](https://github.com/Interactive-Buffoonery/awesomux/blob/main/docs/terminal-browser.md) for recovery and manual configuration.
 
 ## Keyboard shortcuts
 
