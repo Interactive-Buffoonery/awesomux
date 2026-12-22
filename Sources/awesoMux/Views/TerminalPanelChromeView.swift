@@ -22,6 +22,7 @@ struct TerminalPanelChromeView: View {
     let onDismiss: () -> Void  // floating
     let onMakeWorkspace: () -> Void
 
+    @State private var documentTabActions = DocumentComposeTabActionHandler()
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
@@ -43,6 +44,7 @@ struct TerminalPanelChromeView: View {
                 .allowsHitTesting(false)
         }
         .environment(appSettingsStore)
+        .environment(documentTabActions)
         .appearanceBridge(appSettingsStore)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel)
