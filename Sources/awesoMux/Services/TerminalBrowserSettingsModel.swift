@@ -33,15 +33,18 @@ final class TerminalBrowserSettingsModel {
     @ObservationIgnored var openSettings: (() -> Void)?
 
     static var backgroundSessionsExplanation: String {
-        String(localized: "Browser splits require Keep sessions running in the background to be off.")
+        String(
+            localized: "Opening a split from Terminal Browser requires Keep sessions running in the background to be off.",
+            comment: "Browser settings explanation for the command-line split integration."
+        )
     }
 
     func requestOpen(in workspaceID: TerminalSession.ID, from paneID: TerminalPane.ID, reopening: Bool = false) {
         guard let store, let workspace = store.session(id: workspaceID), store.selectedSessionID == workspaceID else { return }
         let request = SetupRequest(
             workspaceID: workspaceID, paneID: paneID, selectionRevision: store.selectionRevision, reopening: reopening)
-        let source = workspace.layout.pane(id: paneID)
-        guard source?.executionPlan == .local, source?.remoteHost == nil, source?.pendingRemoteSSHTarget == nil else {
+        guard let source = workspace.layout.pane(id: paneID) else { return }
+        guard source.executionPlan == .local, source.remoteHost == nil, source.pendingRemoteSSHTarget == nil else {
             AppDialog.notice(
                 KeyboardShortcutCatalog.openTerminalBrowser.action,
                 String(
@@ -49,16 +52,15 @@ final class TerminalBrowserSettingsModel {
             )
             return
         }
-        if !reopening, let existing = workspace.layout.firstDocumentGroup?.entries.first(where: { $0.terminal?.isBrowser == true }) {
+        if !reopening,
+            let existing = workspace.layout.firstDocumentGroup?.entries.first(where: { $0.terminal?.isBrowser == true })?.terminal
+                ?? (source.isBrowser ? source : nil)
+        {
             store.setActivePane(id: existing.id, in: workspaceID)
             PrimaryContentFocusRouter.requestTerminalFocus(sessionID: workspaceID, paneID: existing.id, sessionStore: store)
             return
         }
         guard request.source(in: store) != nil else { return }
-        guard !settings.terminal.value.commandBridgeEnabled else {
-            AppDialog.notice(KeyboardShortcutCatalog.openTerminalBrowser.action, Self.backgroundSessionsExplanation)
-            return
-        }
         if let bridge = activeBridge {
             Task {
                 let executableIsCurrent = await bridge.validateExecutable()
@@ -93,9 +95,7 @@ final class TerminalBrowserSettingsModel {
     }
 
     private func launch(_ request: SetupRequest, using bridge: TerminalBrowserBridge) {
-        guard let store, let runtime, let source = request.source(in: store),
-            !settings.terminal.value.commandBridgeEnabled
-        else { return }
+        guard let store, let runtime, let source = request.source(in: store) else { return }
 
         let paneID: TerminalPane.ID
         if request.reopening {

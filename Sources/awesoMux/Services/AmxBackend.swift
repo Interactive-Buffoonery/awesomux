@@ -246,6 +246,7 @@ enum AmxBackend {
             "-u ZMX_LOG_MODE",
             "-u AMX_STATUS_FILE",
             "-u AMX_STATUS_TOKEN",
+            "-u TERMINAL_BROWSER_TERMINAL_SOCKET",
             "-u AWESOMUX_SSH_MOUSE_RECOVERY",
         ]
         if remote != nil {

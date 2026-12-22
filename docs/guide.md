@@ -454,7 +454,7 @@ Run the copied command to list available panes. Replace the final `list` with `w
 
 ### Open Terminal Browser beside your terminal
 
-With **Keep sessions running in the background** off, choose **Pane → Open Terminal Browser** from a local workspace. You can also search for **Open Terminal Browser** in the command palette, choose **Open Browser Beside** from a terminal’s context menu, or choose **Terminal Browser** from the tab strip’s **+** menu. The browser starts on its own start page. You can assign a shortcut in **Settings → Browser → Set Shortcut…**.
+Choose **Pane → Open Terminal Browser** from a local workspace. You can also search for **Open Terminal Browser** in the command palette, choose **Open Browser Beside** from a terminal’s context menu, or choose **Terminal Browser** from the tab strip’s **+** menu. The browser starts on its own start page. You can assign a shortcut in **Settings → Browser → Set Shortcut…**.
 
 If setup opens, review the disclosure. Choose an existing executable or copy this Homebrew command and run it yourself.
 
@@ -462,7 +462,7 @@ If setup opens, review the disclosure. Choose an existing executable or copy thi
 brew install --cask terminal-browser
 ```
 
-Return to awesoMux and select **Enable**. If Terminal Browser stops or you reopen the workspace, select **Reopen** in its pane to start it again. Saved browser panes retain at most a loopback origin.
+Return to awesoMux and select **Enable**. The browser closes when you quit awesoMux, even with **Keep sessions running in the background** enabled. If Terminal Browser stops or you reopen the workspace, select **Reopen** in its pane to start it again. Saved browser panes retain at most a loopback origin.
 
 To open a specific page in a separate right split, use a new local terminal in a directory you own.
 

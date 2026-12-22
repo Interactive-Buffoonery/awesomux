@@ -49,10 +49,10 @@ struct PaneLayoutReducer: Sendable {
 
     /// Seeds a fresh pane from the live title, never a pinned custom title.
     private static func freshPaneSeedTitle(from source: TerminalPane) -> String {
-        if let live = source.liveTerminalTitle, !live.isEmpty {
+        if !source.isBrowser, let live = source.liveTerminalTitle, !live.isEmpty {
             return live
         }
-        guard source.isTitleUserEdited else {
+        guard source.isBrowser || source.isTitleUserEdited else {
             return source.title
         }
         let basename = (source.workingDirectory as NSString).lastPathComponent
@@ -80,7 +80,9 @@ struct PaneLayoutReducer: Sendable {
         browserTarget: String? = nil
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         var session = session
-        guard let activePane = session.layout.pane(id: anchor ?? session.activePaneID), !activePane.isBrowser else {
+        guard let activePane = session.layout.pane(id: anchor ?? session.activePaneID),
+            browserTarget == nil || !activePane.isBrowser
+        else {
             return nil
         }
 
@@ -90,7 +92,7 @@ struct PaneLayoutReducer: Sendable {
                 : TerminalPane.browserTitle,
             workingDirectory: workingDirectory ?? activePane.workingDirectory,
             lastAgentStateChangeAt: now,
-            executionPlan: activePane.executionPlan.forNewSibling(),
+            executionPlan: activePane.isBrowser ? .local : activePane.executionPlan.forNewSibling(),
             isBrowser: browserTarget != nil,
             browserOrigin: browserTarget
         )
@@ -145,14 +147,17 @@ struct PaneLayoutReducer: Sendable {
         sourcePaneID: TerminalPane.ID? = nil
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         let active = session.layout.pane(id: sourcePaneID ?? session.activePaneID)
-        guard let source = active?.isBrowser == false ? active : session.panes.first(where: { !$0.isBrowser }) else { return nil }
-        guard !isBrowser || (source.id == active?.id && source.executionPlan == .local && source.remoteHost == nil) else { return nil }
+        guard let source = active?.isBrowser == false ? active : session.panes.first(where: { !$0.isBrowser }) ?? active else {
+            return nil
+        }
+        guard !isBrowser || (!source.isBrowser && source.id == active?.id && source.executionPlan == .local && source.remoteHost == nil)
+        else { return nil }
         let workingDirectory = local ? "~" : source.workingDirectory
         let pane = TerminalPane(
             title: isBrowser ? TerminalPane.browserTitle : (local ? (workingDirectory as NSString).lastPathComponent : freshPaneSeedTitle(from: source)),
             workingDirectory: workingDirectory,
             lastAgentStateChangeAt: now,
-            executionPlan: local ? .local : source.executionPlan.forNewSibling(),
+            executionPlan: local || source.isBrowser ? .local : source.executionPlan.forNewSibling(),
             isBrowser: isBrowser
         )
         var session = session

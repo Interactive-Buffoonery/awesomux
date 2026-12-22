@@ -1962,7 +1962,9 @@ package struct AwesoMuxApp: App {
             sessionStore.session(id: confirmed.id) == confirmed
         else { return }
         var daemonIDs: [TerminalSessionID] = []
-        confirmed.layout.forEachPane { daemonIDs.append($0.terminalSessionID) }
+        confirmed.layout.forEachPane {
+            if !$0.isBrowser { daemonIDs.append($0.terminalSessionID) }
+        }
         daemonIDs.append(contentsOf: floatingPanelController.floatingDaemonIDs(for: confirmed.id))
         floatingPanelController.evictFloatingSlot(for: confirmed.id)
         ghosttyRuntime.discardSurfaces(for: confirmed)

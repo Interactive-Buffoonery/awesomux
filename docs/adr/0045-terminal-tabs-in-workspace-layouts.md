@@ -39,6 +39,9 @@ When the last split-tree terminal is removed, promote the selected shell
 tab, the first other shell tab in the strip, or a companion shell tab.
 Preserve its identity and remove the group when it runs out of entries.
 A remaining Terminal Browser tab keeps the workspace open as a tab group.
+From this group, a new shell tab can join the group or a shell split can
+open beside it. Closing the last browser in the group promotes a remaining
+shell tab if the group still has no split-tree terminal.
 Otherwise, when no terminal tab remains to promote, close the workspace.
 
 ## Snapshot compatibility

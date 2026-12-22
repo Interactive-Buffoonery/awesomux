@@ -21,9 +21,10 @@ is in another location, use **Choose Executable…** and select its executable.
 Review the disclosure and select **Enable** to connect it. Choose a replacement
 and enable it again if the executable becomes unavailable.
 
-Browser launches require a local workspace and **Keep sessions running in the
-background** turned off. A restored browser pane stays stopped until you
-select **Reopen**. If it opened at a loopback address, awesoMux retains only
+Browser launches require a local workspace. The browser closes when you quit
+awesoMux, even with **Keep sessions running in the background** enabled. A
+restored browser pane stays stopped until you select **Reopen**. If it opened
+at a loopback address, awesoMux retains only
 its origin, including its port. Elsewhere it reopens at the browser’s start
 page. Saved layouts omit page titles, paths and query strings.
 
@@ -35,9 +36,10 @@ terminal-browser open https://example.com --split right
 ```
 
 Local HTML files work too. Terminals opened before you enabled the integration
-need a new terminal to use this command. If the current pane was opened with
-background sessions enabled, start with a new local workspace. awesoMux
-supports right splits at its default size.
+need a new terminal to use this command. For command-line splits, turn off
+**Keep sessions running in the background** and start a new local terminal.
+awesoMux supports right splits at its default size. The split closes when
+the browser exits if there is another terminal in the workspace.
 
 Select **Disable** to refuse new requests immediately. Browser panes that are
 already open keep running. awesoMux remembers the executable for next time.

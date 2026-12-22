@@ -1557,9 +1557,6 @@
     "Browser Settings…" : {
       "comment" : "Command that opens Browser settings"
     },
-    "Browser splits require Keep sessions running in the background to be off." : {
-
-    },
     "BSD Notice" : {
       "comment" : "Button opening a BSD license notice"
     },
@@ -5193,6 +5190,9 @@
     "Opened session %@." : {
       "comment" : "Session Manager successful open announcement"
     },
+    "Opening a split from Terminal Browser requires Keep sessions running in the background to be off." : {
+      "comment" : "Browser settings explanation for the command-line split integration."
+    },
     "Opening agent transcript." : {
       "comment" : "VoiceOver announcement when rendering a pane's agent transcript starts"
     },
@@ -7425,6 +7425,9 @@
     },
     "Terminal Browser can only open from a local pane." : {
       "comment" : "Browser action unavailable on a remote pane."
+    },
+    "Terminal Browser closes when you quit awesoMux, even with background sessions enabled." : {
+      "comment" : "Browser settings explanation of browser tab lifetime."
     },
     "Terminal Browser integration is disabled." : {
       "comment" : "Terminal Browser error when awesoMux no longer has an enabled integration."

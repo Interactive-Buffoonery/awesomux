@@ -44,6 +44,11 @@ struct BrowserSettingsPane: View {
             }
 
             if model.status == .enabled, !isSetup {
+                note(
+                    String(
+                        localized: "Terminal Browser closes when you quit awesoMux, even with background sessions enabled.",
+                        comment: "Browser settings explanation of browser tab lifetime."
+                    ))
                 note(String(localized: "Open a new terminal to use the command."))
                 if settings.terminal.value.commandBridgeEnabled {
                     note(TerminalBrowserSettingsModel.backgroundSessionsExplanation)

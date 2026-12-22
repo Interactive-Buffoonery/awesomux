@@ -31,7 +31,9 @@ New shell terminals can receive the socket path while the integration is enabled
 
 Opening from awesoMux or selecting Reopen checks the approved executable
 before a direct Ghostty launch. Browser panes cannot attach to the daemon.
-Opening and reopening require a local pane and background sessions turned off.
+Opening and reopening require a local pane. A direct browser can run beside a
+daemon-backed shell and stops when the app quits. Command-line splits require
+a direct local shell and background sessions turned off.
 A setup sheet captures its source pane and workspace and consumes the request
 once after enabling. Cancellation or loss of the source invalidates it.
 

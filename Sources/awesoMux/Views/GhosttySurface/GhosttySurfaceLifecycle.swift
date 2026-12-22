@@ -245,7 +245,7 @@ extension GhosttySurfaceNSView {
         checkedBrowserBridge: TerminalBrowserBridge? = nil
     ) -> Bool {
         if checkedBrowserBridge == nil, let pending = runtime.terminalBrowserLaunchCommands[paneID] {
-            guard !pending.checkingExecutable, !runtime.isCommandBridgeEnabled,
+            guard !pending.checkingExecutable, pending.completion == nil || !runtime.isCommandBridgeEnabled,
                 let bridge = runtime.terminalBrowserSettings?.activeBridge
             else { return false }
             runtime.terminalBrowserLaunchCommands[paneID]?.checkingExecutable = true
@@ -281,16 +281,17 @@ extension GhosttySurfaceNSView {
         var usedBrowserCommand = false
         var browserLaunch = runtime.terminalBrowserLaunchCommands.removeValue(forKey: paneID)
         browserLaunch?.checkingExecutable = false
-        if case .localShell = launch, case .local = pane.executionPlan,
-            !runtime.isCommandBridgeEnabled,
-            let bridge = runtime.terminalBrowserSettings?.activeBridge
-        {
-            if !pane.isBrowser { environment["TERMINAL_BROWSER_TERMINAL_SOCKET"] = bridge.socketPath }
-            // A delayed Device Attributes reply from the probe can land at the source shell prompt.
-            environment["PIXEL_SKIP_GRAPHICS_CHECK"] = "1"
-            if let browserLaunch, bridge === checkedBrowserBridge, .now < browserLaunch.deadline {
+        if case .localShell = launch, case .local = pane.executionPlan, let bridge = runtime.terminalBrowserSettings?.activeBridge {
+            if let browserLaunch, bridge === checkedBrowserBridge, .now < browserLaunch.deadline,
+                browserLaunch.completion == nil || !runtime.isCommandBridgeEnabled
+            {
                 command = browserLaunch.command
                 usedBrowserCommand = true
+                environment["PIXEL_SKIP_GRAPHICS_CHECK"] = "1"
+            } else if !pane.isBrowser, !runtime.isCommandBridgeEnabled {
+                environment["TERMINAL_BROWSER_TERMINAL_SOCKET"] = bridge.socketPath
+                // A delayed Device Attributes reply from the probe can land at the source shell prompt.
+                environment["PIXEL_SKIP_GRAPHICS_CHECK"] = "1"
             }
         }
         if let browserLaunch, !usedBrowserCommand {

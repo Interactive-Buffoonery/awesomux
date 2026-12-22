@@ -53,9 +53,9 @@ struct PaneLayoutReducerTests {
             let session = try namedRemoteSession(name: sourceName)
             let source = try #require(session.activePane)
             let now = Date()
-            let tab = try #require(PaneLayoutReducer.openShellTab(in: session, now: now))
+            let tab = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: now))
             let split = try #require(PaneLayoutReducer.splitPane(in: tab.session, anchor: source.id, on: .right, now: now))
-            let chained = try #require(PaneLayoutReducer.openShellTab(in: split.session, now: now))
+            let chained = try #require(PaneLayoutReducer.openTerminalTab(in: split.session, now: now))
             var names = Set([sourceName])
             for result in [tab, split, chained] {
                 let plan = try #require(result.session.layout.pane(id: result.newPaneID)?.executionPlan)
@@ -74,7 +74,7 @@ struct PaneLayoutReducerTests {
     @Test
     func localTabFromRemotePaneStartsAtHome() throws {
         let session = try namedRemoteSession(name: "pond-build")
-        let result = try #require(PaneLayoutReducer.openShellTab(in: session, now: Date(), local: true))
+        let result = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: Date(), local: true))
         let pane = try #require(result.session.layout.pane(id: result.newPaneID))
         #expect(pane.executionPlan == .local)
         #expect(pane.workingDirectory == "~")
@@ -116,6 +116,39 @@ struct PaneLayoutReducerTests {
         #expect(reopened.activePane?.isBrowser == true)
         #expect(reopened.activePane?.terminalBackendMetadata.isEmpty == true)
         #expect(reopened.activePane?.localTerminalSessionName == nil)
+    }
+
+    @MainActor
+    @Test func browserOnlyWorkspaceCanOpenShells() throws {
+        let browser = TerminalPane(
+            title: TerminalPane.browserTitle, workingDirectory: "/tmp/project", executionPlan: .local, isBrowser: true)
+        let group = DocumentGroup(entries: [.terminal(browser)], selectedTabID: browser.id)
+        let session = TerminalSession(title: "workspace", workingDirectory: "/tmp/project", layout: .documentGroup(group))
+        let tabbed = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: Date()))
+        let tab = try #require(tabbed.session.activePane)
+        #expect(!tab.isBrowser)
+        #expect(tab.title == "project")
+        #expect(tab.workingDirectory == browser.workingDirectory)
+        #expect(tab.executionPlan == .local)
+        #expect(tabbed.session.layout.firstDocumentGroup?.selectedTerminal?.id == tab.id)
+
+        let groups = [SessionGroup(name: "work", sessions: [tabbed.session])]
+        let snapshot = SessionSnapshot(groups: groups, selectedSessionID: session.id)
+        let restored = SessionStore(restoring: try SessionSnapshot.decode(from: JSONEncoder().encode(snapshot)))
+        #expect(restored.selectedSession?.activePaneID == tab.id)
+        #expect(DaemonGCPlan.reachableSessionIDs(groups: groups, recentlyClosed: [], lastClosedTransient: nil) == [tab.terminalSessionID])
+
+        let closed = try #require(PaneLayoutReducer.closePane(id: browser.id, in: tabbed.session)?.session)
+        #expect(closed.layout.firstPane?.id == tab.id)
+
+        let split = try #require(PaneLayoutReducer.splitPane(in: session, anchor: browser.id, on: .right, now: Date()))
+        let shell = try #require(split.session.layout.splitTreePane(id: split.newPaneID))
+        #expect(shell.title == "project")
+        #expect(shell.executionPlan == .local)
+        #expect(split.session.layout.firstDocumentGroup?.selectedTerminal?.id == browser.id)
+        #expect(
+            PaneLayoutReducer.splitPane(in: session, anchor: browser.id, on: .right, now: Date(), browserTarget: "https://example.com")
+                == nil)
     }
 
     @MainActor
