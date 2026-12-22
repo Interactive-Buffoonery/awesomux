@@ -643,6 +643,14 @@ extension SessionStore {
         return true
     }
 
+    public func recordBrowserLaunchOrigin(_ url: URL, sessionID: TerminalSession.ID, paneID: TerminalPane.ID) {
+        guard session(id: sessionID)?.layout.pane(id: paneID)?.isBrowser == true else { return }
+        let origin = TerminalPane.loopbackBrowserOrigin(url.absoluteString)
+        if mutatePane(sessionID: sessionID, paneID: paneID, { $0.browserOrigin = origin }) {
+            commit(WorkspaceMutationEffect(needsFullRebuild: true))
+        }
+    }
+
     @discardableResult
     public func setRemoteFileContext(
         _ context: RemoteFileContext?, sessionID: TerminalSession.ID,

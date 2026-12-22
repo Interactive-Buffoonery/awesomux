@@ -145,7 +145,8 @@ public struct ConfigFileStore: Sendable {
     func updateTerminalBrowser(
         from previous: TerminalConfig,
         executable: String?,
-        savedExecutable: String?
+        savedExecutable: String?,
+        linkDestination: TerminalConfig.LocalLinkDestination? = nil
     ) throws(ConfigFileStoreError) {
         let original: Data
         do {
@@ -156,7 +157,8 @@ public struct ConfigFileStore: Sendable {
         let updated: Data?
         do {
             updated = try codec.updatingTerminalBrowser(
-                in: original, from: previous, executable: executable, savedExecutable: savedExecutable)
+                in: original, from: previous, executable: executable, savedExecutable: savedExecutable,
+                linkDestination: linkDestination)
         } catch {
             throw .invalidConfig(error)
         }

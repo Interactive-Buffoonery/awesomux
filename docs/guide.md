@@ -452,6 +452,12 @@ Enable [background sessions](#leave-a-command-running) and open a new local pane
 
 Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream. If a stalled reader leaves more than 8 MiB of live output queued at the daemon, the daemon disconnects that reader. Run the command again for a fresh snapshot.
 
+### Open local links from a terminal
+
+Click an HTTP or HTTPS link to `localhost`, `127.0.0.1`, or `[::1]` in a local terminal to choose where it opens. You can remember your choice or change it under **Settings → Browser → Local links**. Right-click a link to choose a browser for that click or copy the URL.
+
+Terminal Browser opens a new page if it is running. If it needs setup, finishing setup opens the link. Cancelling leaves it unopened. Links in remote workspaces open in your Mac’s default browser.
+
 ### Open Terminal Browser beside your terminal
 
 Choose **Pane → Open Terminal Browser** from a local workspace. You can also search for **Open Terminal Browser** in the command palette, choose **Open Browser Beside** from a terminal’s context menu, or choose **Terminal Browser** from the tab strip’s **+** menu. The browser starts on its own start page. You can assign a shortcut in **Settings → Browser → Set Shortcut…**.

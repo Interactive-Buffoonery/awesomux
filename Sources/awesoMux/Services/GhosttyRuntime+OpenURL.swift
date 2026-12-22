@@ -311,7 +311,7 @@ extension GhosttyRuntime {
     @MainActor
     static func openURLAction(
         _ action: OpenURLAction, from view: GhosttySurfaceNSView,
-        capturedOrigin: RemoteMarkdownReadOrigin? = nil
+        capturedOrigin: RemoteMarkdownReadOrigin? = nil, localDestination: TerminalConfig.LocalLinkDestination? = nil
     ) async {
         let workspaceID = view.sessionID
         let paneID = view.paneID
@@ -403,7 +403,9 @@ extension GhosttyRuntime {
         }
 
         if let url = action.url {
-            await TerminalPRLinks.shared.route(url, sessionID: workspaceID, paneID: paneID, store: view.sessionStore)
+            await TerminalPRLinks.shared.route(
+                url, sessionID: workspaceID, paneID: paneID, store: view.sessionStore,
+                browserSettings: view.runtime.terminalBrowserSettings, localDestination: localDestination)
             return
         }
 

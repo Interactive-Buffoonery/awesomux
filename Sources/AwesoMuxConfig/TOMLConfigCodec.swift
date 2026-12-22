@@ -22,6 +22,7 @@ public struct TOMLConfigCodec: Sendable {
         "daemon_idle_cap_minutes",
         "terminal_browser_executable",
         "terminal_browser_saved_executable",
+        "local_link_destination",
     ]
     /// Owned sections whose unknown body lines are preserved via
     /// `extractSectionPreservation`. Unknown sub-tables under these roots
@@ -605,17 +606,25 @@ public struct TOMLConfigCodec: Sendable {
         in data: Data,
         from previous: TerminalConfig,
         executable: String?,
-        savedExecutable: String?
+        savedExecutable: String?,
+        linkDestination: TerminalConfig.LocalLinkDestination? = nil
     ) throws(ConfigLoadError) -> Data? {
         let current = try decode(data).terminal
         guard current.terminalBrowserExecutable == previous.terminalBrowserExecutable,
             current.terminalBrowserSavedExecutable == previous.terminalBrowserSavedExecutable
         else { return nil }
+        if linkDestination != nil, current.localLinkDestination != previous.localLinkDestination { return nil }
 
         let enabledKey = TerminalConfig.CodingKeys.terminalBrowserExecutable.rawValue
         let savedKey = TerminalConfig.CodingKeys.terminalBrowserSavedExecutable.rawValue
-        let replacements = [enabledKey: executable, savedKey: savedExecutable].compactMapValues { $0 }
-        let keys = [enabledKey, savedKey]
+        let destinationKey = TerminalConfig.CodingKeys.localLinkDestination.rawValue
+        let replacements: [String: String?] =
+            if let linkDestination {
+                [destinationKey: linkDestination.rawValue]
+            } else {
+                [enabledKey: executable, savedKey: savedExecutable]
+            }
+        let keys = replacements.keys
         let encoder = TOMLEncoder()
         encoder.outputFormatting = [.sortedKeys]
 
@@ -665,7 +674,7 @@ public struct TOMLConfigCodec: Sendable {
                     guard case .table(var terminal) = table.removeValue(forKey: "terminal") else {
                         throw ConfigLoadError.invalidValue(path: "terminal", message: "Expected a table")
                     }
-                    for key in keys { terminal[key] = replacements[key].map(TOMLValue.string) }
+                    for key in keys { terminal[key] = (replacements[key] ?? nil).map(TOMLValue.string) }
                     // A mixed array makes the encoder serialize the table inline.
                     let wrapped = try encoder.encodeToString(["terminal": TOMLValue.array([.table(terminal), .integer(0)])])
                     let inline = wrapped.dropFirst("terminal = [".count).dropLast(", 0]\n".count)
@@ -689,7 +698,7 @@ public struct TOMLConfigCodec: Sendable {
             }
 
             if !rewroteInlineTable {
-                let encoded = try encoder.encodeToString(replacements).split(separator: "\n").map {
+                let encoded = try encoder.encodeToString(replacements.compactMapValues { $0 }).split(separator: "\n").map {
                     usesDottedKeys ? "terminal." + $0 : String($0)
                 }
                 if let insertion {
@@ -704,7 +713,9 @@ public struct TOMLConfigCodec: Sendable {
 
             let updated = Data(output.joined(separator: newline).utf8)
             let verified = try decode(updated).terminal
-            guard verified.terminalBrowserExecutable == executable, verified.terminalBrowserSavedExecutable == savedExecutable else {
+            guard verified.terminalBrowserExecutable == executable, verified.terminalBrowserSavedExecutable == savedExecutable,
+                verified.localLinkDestination == (linkDestination ?? current.localLinkDestination)
+            else {
                 throw ConfigLoadError.invalidValue(path: "terminal", message: "Could not update the Browser executable")
             }
             return updated

@@ -40,6 +40,7 @@ struct BrowserSettingsPane: View {
             .disabled(!model.canEdit || model.isApplying)
 
             if !isSetup {
+                localLinksRow.disabled(!model.canEdit)
                 shortcutRow
             }
 
@@ -65,6 +66,32 @@ struct BrowserSettingsPane: View {
         .onChange(of: statusLabel) { _, label in TerminalAccessibilityAnnouncer.announce(label) }
         .onChange(of: model.issue) { _, issue in
             if let issue { TerminalAccessibilityAnnouncer.announce(issue) }
+        }
+    }
+
+    private var localLinksRow: some View {
+        let title = String(localized: "Local links", comment: "Browser settings label for local terminal links.")
+        return SettingsField(
+            label: title,
+            hint: String(
+                localized:
+                    "Applies to HTTP and HTTPS links to localhost, 127.0.0.1, and [::1]. Links in remote workspaces open in the default browser.",
+                comment: "Addresses and workspaces eligible for the local link preference."),
+            forwardsAccessibilityToControl: true
+        ) {
+            AppDropdownPicker(
+                title: title,
+                selection: Binding(
+                    get: { model.localLinkDestination },
+                    set: { model.rememberLocalLinkDestination($0) }),
+                options: [
+                    (
+                        TerminalConfig.LocalLinkDestination.ask,
+                        String(localized: "Ask Each Time", comment: "Prompt before opening a local link.")
+                    ),
+                    (.terminalBrowser, String(localized: "Terminal Browser", comment: "Open local links in Terminal Browser.")),
+                    (.defaultBrowser, String(localized: "Default Browser", comment: "Open local links in the Mac’s default browser.")),
+                ])
         }
     }
 

@@ -25,6 +25,7 @@ struct AppSettingsStoreTests {
             # Keep this preference
             terminal_browser_executable = "\(path)" # browser path
             terminal_browser_saved_executable = "/unused"
+            local_link_destination = "ask" # local link choice
             custom_shell_integration = true
             custom_note = \"\"\"
             first line
@@ -39,20 +40,26 @@ struct AppSettingsStoreTests {
         let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
         store.bootstrap()
 
+        store.updateLocalLinkDestination(.terminalBrowser)
+        try #require(store.terminal.value.localLinkDestination == .terminalBrowser)
         store.updateTerminalBrowser(from: store.terminal.value, executable: nil, savedExecutable: path)
         store.reloadFromDisk()
         #expect(!store.isDiskConfigInvalid)
         #expect(store.terminal.value.terminalBrowserExecutable == nil)
         try #require(store.terminal.value.terminalBrowserSavedExecutable == path)
+        #expect(store.terminal.value.localLinkDestination == .terminalBrowser)
         _ = try codec.decode(codec.encode(store.config))
 
         store.updateTerminalBrowser(from: store.terminal.value, executable: path, savedExecutable: nil)
         let bytes = try String(contentsOf: fixture.configURL, encoding: .utf8)
         let restored = try codec.decode(bytes)
         #expect(restored.terminal.terminalBrowserExecutable == path)
+        #expect(restored.terminal.localLinkDestination == .terminalBrowser)
+        #expect(try codec.decode("[terminal]\nlocal_link_destination = \"future\"").terminal.localLinkDestination == .ask)
         #expect(!bytes.contains("terminal_browser_saved_executable"))
         #expect(bytes.contains("# Keep this preference"))
         #expect(bytes.contains("# browser path"))
+        #expect(bytes.contains("# local link choice"))
         #expect(bytes.contains("custom_note = \"\"\"\nfirst line\n\"\"\""))
         #expect(bytes.contains("custom_shell_integration = true"))
         #expect(bytes.contains("[custom]\nflag = true"))
@@ -66,6 +73,7 @@ struct AppSettingsStoreTests {
         #expect(ordinarySave.contains("custom_note = \"\"\"\nfirst line\n\"\"\""))
         #expect(ordinarySave.contains(#"copy_on_select = "on""#))
         #expect(try codec.decode(ordinarySave).terminal.copyOnSelect == .on)
+        #expect(try codec.decode(ordinarySave).terminal.localLinkDestination == .terminalBrowser)
 
         for handwritten in [
             "terminal.terminal_browser_executable = \"\(path)\" # Browser setup",

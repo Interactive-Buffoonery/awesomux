@@ -40,7 +40,16 @@ once after enabling. Cancellation or loss of the source invalidates it.
 The layout stores the browser role and a fixed title. It can also store an
 HTTP or HTTPS origin for exactly localhost, 127.0.0.1 or [::1]. Startup
 commands, external addresses and URL paths or queries are transient.
-Restored browsers stay stopped until the user selects Reopen.
+Restored browsers stay stopped until an explicit reopen or local link click.
+
+Local terminal links use the same URL safety checks as other terminal links.
+To open a new page in a running browser, awesoMux runs the approved executable
+with `ls --all --json`. Exactly one listed browser must match the pane’s
+terminal device. awesoMux sends `new-tab --browser <key> <url>` to that browser.
+Both commands have bounded time and output. A failed or uncertain open is never
+retried automatically. The full URL is transient, including during setup, and
+is excluded from layout snapshots and app diagnostics. Opening a new page does
+not change the pane’s saved launch origin.
 
 Users install, update or remove Terminal Browser through Homebrew or upstream.
 awesoMux only detects, enables and disables it. Upstream owns its browser data,

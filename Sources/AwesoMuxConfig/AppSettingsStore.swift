@@ -175,6 +175,21 @@ public final class AppSettingsStore {
         }
     }
 
+    public func updateLocalLinkDestination(_ destination: TerminalConfig.LocalLinkDestination) {
+        let disk = fileStore.load()
+        applyLoadResult(disk)
+        guard let current = disk.config?.terminal, current.localLinkDestination != destination else { return }
+        do {
+            try fileStore.updateTerminalBrowser(
+                from: current, executable: current.terminalBrowserExecutable,
+                savedExecutable: current.terminalBrowserSavedExecutable, linkDestination: destination)
+            applyLoadResult(fileStore.load())
+        } catch {
+            applyLoadResult(fileStore.load())
+            latestError = .save(error)
+        }
+    }
+
     /// Called by section stores with a CANDIDATE composed config. Returns
     /// the accepted config when the section store should commit its new value.
     /// A nil result leaves the section store unchanged after a save failure.

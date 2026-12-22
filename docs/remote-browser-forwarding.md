@@ -2,7 +2,8 @@
 
 A program running over SSH can ask awesoMux to open a web link in your Mac's
 default browser. This uses your browser's existing sign-in. It does not install
-a browser on the remote server.
+a browser on the remote server. Clicking a localhost link in a remote workspace
+also uses your Mac’s default browser.
 
 ## Set it up
 

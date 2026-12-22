@@ -208,13 +208,14 @@ final class TerminalBrowserBridge {
         }
         runtime.noteInteractiveSplit(newPane, from: source.id)
         let created = await withCheckedContinuation { completion in
-            runtime.queueTerminalBrowserLaunch(paneID: newPane, command: command, deadline: deadline, completion: completion) {
-                [weak store] in
-                guard let store, store.sessionIDContainingPane(newPane) == workspaceID,
-                    let layout = store.session(id: workspaceID)?.layout, layout.paneCount > 1
-                else { return }
-                _ = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
-            }
+            runtime.queueTerminalBrowserLaunch(
+                paneID: newPane, command: command, deadline: deadline, completion: completion,
+                rollback: { [weak store] in
+                    guard let store, store.sessionIDContainingPane(newPane) == workspaceID,
+                        let layout = store.session(id: workspaceID)?.layout, layout.paneCount > 1
+                    else { return }
+                    _ = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
+                })
         }
         if created { return ["result": [String: String]()] }
         return error(
@@ -320,8 +321,37 @@ final class TerminalBrowserBridge {
         return .launch(command: startupCommand, directory: directory, target: target)
     }
 
-    func openCommand(origin: String?) -> String {
-        Self.quotedCommand([approvedExecutable, "open"] + (origin.map { [$0] } ?? []))
+    nonisolated static func browserKey(in data: Data, on device: UInt32) -> String? {
+        struct Listing: Decodable {
+            struct Browser: Decodable {
+                let key: String
+                let tty: String?
+            }
+            let browsers: [Browser]
+        }
+        guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { return nil }
+        let matches = listing.browsers.filter { terminalDevice($0.tty) == device }
+        guard matches.count == 1, let key = matches.first?.key, !key.isEmpty, !key.hasPrefix("-"),
+            !key.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+        else { return nil }
+        return key
+    }
+
+    func runCLI(
+        _ arguments: [String], while isCurrent: @escaping @MainActor @Sendable () -> Bool
+    ) async -> BoundedCommandResult {
+        let executable = approvedExecutable
+        let configured = configuredExecutable
+        return await Task.detached(priority: .utility) { () -> BoundedCommandResult in
+            guard Self.executablePath(configured) == executable else { return .executableNotFound }
+            let runner = BoundedCommandRunner(executableCandidates: [executable], timeout: .seconds(3))
+            guard await isCurrent() else { return .spawnFailure }
+            return await runner.runDetailed(arguments: arguments, inDirectory: NSHomeDirectory())
+        }.value
+    }
+
+    func openCommand(target: String?) -> String {
+        Self.quotedCommand([approvedExecutable, "open"] + (target.map { [$0] } ?? []))
     }
 
     private nonisolated static func quotedCommand(_ arguments: [String]) -> String {

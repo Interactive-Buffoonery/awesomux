@@ -6,6 +6,21 @@ menu offers **Open Browser Beside** and the tab strip’s **+** menu offers
 **Terminal Browser**. The command selects the existing browser tab if present.
 Assign a keyboard shortcut under **Settings → Browser**.
 
+## Open local links
+
+Click an HTTP or HTTPS link to `localhost`, `127.0.0.1`, or `[::1]` from
+a local terminal. Any port counts. By default, awesoMux asks where to open it.
+Change the preference under **Settings → Browser → Local links** or remember
+your choice when opening a link. Right-click to choose a destination once or
+copy the URL. Links from remote workspaces open in your Mac’s default browser.
+
+The link opens in a new Terminal Browser tab, relaunches a stopped tab, or
+opens a new page in the running browser. If setup is required, finishing it
+opens the link once. Cancelling setup discards the link. When a running browser
+cannot confirm the open, awesoMux offers the default browser.
+
+## Setup and use
+
 If the integration needs setup, awesoMux opens the setup sheet. You can also
 start setup from the welcome tour or **Settings → Browser**.
 If you need to install it, review the disclosure and copy the Homebrew command
@@ -50,7 +65,9 @@ Hand-written configuration still works. In the existing `[terminal]` section
 of your `config.toml`, set `terminal_browser_executable` to an absolute path or
 a path starting with `~/`. To disable while keeping the path, move it to
 `terminal_browser_saved_executable`. The enabled key takes precedence if both
-are present. awesoMux applies these edits without a relaunch.
+are present. Set `local_link_destination` to `ask`, `terminal_browser`, or
+`default_browser`. Unknown values use Ask Each Time. awesoMux applies these
+edits without a relaunch.
 
 While enabled, a process in the active local pane can request an allowed
 right split over the private socket. See

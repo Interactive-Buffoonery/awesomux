@@ -15,13 +15,17 @@ public struct TerminalPane: Identifiable, Codable, Hashable, Sendable {
         didSet { if terminalBackendMetadata != oldValue { remoteFileContext = nil } }
     }
     public let isBrowser: Bool
-    public let browserOrigin: String?
+    public internal(set) var browserOrigin: String?
+    public var isLocalBrowserSource: Bool {
+        executionPlan == .local && remoteHost == nil && pendingRemoteSSHTarget == nil
+    }
+
     public static let browserTitle = "Terminal Browser"
 
     public static func loopbackBrowserOrigin(_ target: String?) -> String? {
         guard let target, let url = URLComponents(string: target),
-            let scheme = url.scheme, scheme == "http" || scheme == "https",
-            let host = url.host, ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host),
+            let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+            let host = url.host?.lowercased(), ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host),
             url.user == nil, url.password == nil
         else { return nil }
 

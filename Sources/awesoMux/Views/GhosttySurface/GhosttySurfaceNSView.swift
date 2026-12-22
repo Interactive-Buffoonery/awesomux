@@ -546,7 +546,7 @@ final class GhosttySurfaceNSView: NSView {
             // popover orphaned against a windowless view, nor let a deferred
             // click-open fire against a detached pane.
             dismissLinkPeek()
-            inputState.armedLinkClickValue = nil
+            inputState.armedLinkClick = nil
             inputState.armedMarkdownClick = nil
             inputState.appOwnedMarkdownClickActive = false
             inputState.pendingLinkOpenWorkItem?.cancel()

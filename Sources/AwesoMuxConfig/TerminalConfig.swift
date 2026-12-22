@@ -1,4 +1,17 @@
 public struct TerminalConfig: Codable, Equatable, Sendable {
+    public enum LocalLinkDestination: String, Codable, CaseIterable, Sendable {
+        case ask
+        case terminalBrowser = "terminal_browser"
+        case defaultBrowser = "default_browser"
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            self = (try? container.decode(String.self)).flatMap(Self.init(rawValue:)) ?? .ask
+        }
+    }
+
+    @TOMLDefault<DefaultLocalLinkDestination> public var localLinkDestination: LocalLinkDestination
+
     public enum ClipboardWritePolicy: String, Codable, CaseIterable, Sendable {
         case ask
         case allow
@@ -75,7 +88,8 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         daemonIdleCapEnabled: Bool = DefaultDaemonIdleCapEnabled.defaultValue,
         daemonIdleCapMinutes: Int = DefaultDaemonIdleCapMinutes.defaultValue,
         terminalBrowserExecutable: String? = nil,
-        terminalBrowserSavedExecutable: String? = nil
+        terminalBrowserSavedExecutable: String? = nil,
+        localLinkDestination: LocalLinkDestination = .ask
     ) {
         self.clipboardWritePolicy = clipboardWritePolicy
         self.confirmClipboardRead = confirmClipboardRead
@@ -85,6 +99,7 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         self.daemonIdleCapMinutes = daemonIdleCapMinutes
         self.terminalBrowserExecutable = terminalBrowserExecutable
         self.terminalBrowserSavedExecutable = terminalBrowserSavedExecutable
+        self.localLinkDestination = localLinkDestination
     }
 
     enum CodingKeys: String, CodingKey {
@@ -95,8 +110,13 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         case daemonIdleCapEnabled = "daemon_idle_cap_enabled"
         case daemonIdleCapMinutes = "daemon_idle_cap_minutes"
         case terminalBrowserExecutable = "terminal_browser_executable"
+        case localLinkDestination = "local_link_destination"
         case terminalBrowserSavedExecutable = "terminal_browser_saved_executable"
     }
+}
+
+public struct DefaultLocalLinkDestination: DefaultProvider {
+    public static let defaultValue: TerminalConfig.LocalLinkDestination = .ask
 }
 
 public struct DefaultClipboardWritePolicy: DefaultProvider {

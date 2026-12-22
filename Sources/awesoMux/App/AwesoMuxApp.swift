@@ -495,12 +495,18 @@ package struct AwesoMuxApp: App {
             .sheet(item: $terminalBrowserSettings.setupRequest) { request in
                 TerminalBrowserSetupSheet(
                     model: terminalBrowserSettings,
-                    cancel: { terminalBrowserSettings.setupRequest = nil },
+                    cancel: {
+                        if terminalBrowserSettings.setupRequest?.id == request.id {
+                            terminalBrowserSettings.setupRequest = nil
+                        }
+                    },
                     enabled: { terminalBrowserSettings.completeSetup(id: request.id) }
                 )
                 .environment(appSettingsStore)
                 .onChange(of: request.source(in: sessionStore) != nil, initial: true) { _, exists in
-                    if !exists { terminalBrowserSettings.setupRequest = nil }
+                    if !exists, terminalBrowserSettings.setupRequest?.id == request.id {
+                        terminalBrowserSettings.setupRequest = nil
+                    }
                 }
             }
             .sheet(item: $workspaceEditRequest, onDismiss: handleRequestSheetDismiss) { request in

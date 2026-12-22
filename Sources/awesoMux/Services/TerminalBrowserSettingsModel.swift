@@ -1,7 +1,9 @@
 import AppKit
+import AwesoMuxBridgeProtocol
 import AwesoMuxConfig
 import AwesoMuxCore
 import Foundation
+import GhosttyKit
 import Observation
 
 @MainActor
@@ -11,19 +13,34 @@ final class TerminalBrowserSettingsModel {
         case notInstalled, detected, enabled, disabled, unavailable
     }
 
-    struct SetupRequest: Identifiable, Equatable {
+    struct SetupRequest: Identifiable, Equatable, Sendable {
         let id = UUID()
         let workspaceID: TerminalSession.ID
         let paneID: TerminalPane.ID
         let selectionRevision: UInt64
         let reopening: Bool
+        let url: URL?
+        let terminalSessionID: TerminalSessionID?
+        var remember = false
+
+        init(
+            workspaceID: UUID, paneID: UUID, selectionRevision: UInt64, reopening: Bool,
+            url: URL? = nil, terminalSessionID: TerminalSessionID? = nil
+        ) {
+            self.workspaceID = workspaceID
+            self.paneID = paneID
+            self.selectionRevision = selectionRevision
+            self.reopening = reopening
+            self.url = url
+            self.terminalSessionID = terminalSessionID
+        }
 
         @MainActor
         func source(in store: SessionStore) -> TerminalPane? {
             guard store.selectedSessionID == workspaceID, store.selectionRevision == selectionRevision,
                 let pane = store.session(id: workspaceID)?.layout.pane(id: paneID),
-                pane.executionPlan == .local, pane.remoteHost == nil,
-                pane.pendingRemoteSSHTarget == nil, pane.isBrowser == reopening
+                pane.isLocalBrowserSource, url != nil || pane.isBrowser == reopening,
+                terminalSessionID == nil || pane.terminalSessionID == terminalSessionID
             else { return nil }
             return pane
         }
@@ -44,7 +61,7 @@ final class TerminalBrowserSettingsModel {
         let request = SetupRequest(
             workspaceID: workspaceID, paneID: paneID, selectionRevision: store.selectionRevision, reopening: reopening)
         guard let source = workspace.layout.pane(id: paneID) else { return }
-        guard source.executionPlan == .local, source.remoteHost == nil, source.pendingRemoteSSHTarget == nil else {
+        guard source.isLocalBrowserSource else {
             AppDialog.notice(
                 KeyboardShortcutCatalog.openTerminalBrowser.action,
                 String(
@@ -60,14 +77,26 @@ final class TerminalBrowserSettingsModel {
             PrimaryContentFocusRouter.requestTerminalFocus(sessionID: workspaceID, paneID: existing.id, sessionStore: store)
             return
         }
-        guard request.source(in: store) != nil else { return }
+        requestOpen(request)
+    }
+
+    var localLinkDestination: TerminalConfig.LocalLinkDestination {
+        settings.terminal.value.localLinkDestination
+    }
+
+    func rememberLocalLinkDestination(_ destination: TerminalConfig.LocalLinkDestination) {
+        settings.updateLocalLinkDestination(destination)
+    }
+
+    func requestOpen(_ request: SetupRequest) {
+        guard let store, request.source(in: store) != nil else { return }
         if let bridge = activeBridge {
             Task {
                 let executableIsCurrent = await bridge.validateExecutable()
                 guard activeBridge === bridge, request.source(in: store) != nil
                 else { return }
                 if executableIsCurrent {
-                    launch(request, using: bridge)
+                    await launch(request, using: bridge)
                 } else {
                     await refresh()
                     if setupRequest == nil, request.source(in: store) != nil {
@@ -88,35 +117,148 @@ final class TerminalBrowserSettingsModel {
     }
 
     func completeSetup(id: UUID) {
+        let owner = AppDialog.sheetOwner
         guard let store, let bridge = activeBridge,
             let request = takeSetupRequest(id: id, store: store)
         else { return }
-        launch(request, using: bridge)
+        Task {
+            guard await AppDialog.waitForSheetSlot(on: owner),
+                setupRequest == nil, activeBridge === bridge, request.source(in: store) != nil
+            else { return }
+            await launch(request, using: bridge)
+        }
     }
 
-    private func launch(_ request: SetupRequest, using bridge: TerminalBrowserBridge) {
-        guard let store, let runtime, let source = request.source(in: store) else { return }
+    private func launch(_ request: SetupRequest, using bridge: TerminalBrowserBridge) async {
+        guard let store, let runtime, activeBridge === bridge, let source = request.source(in: store) else { return }
 
         let paneID: TerminalPane.ID
+        let existing =
+            store.session(id: request.workspaceID)?.layout.firstDocumentGroup?.entries
+            .compactMap(\.terminal).first(where: \.isBrowser) ?? (source.isBrowser ? source : nil)
         if request.reopening {
             guard !runtime.mountedBrowserPanes.contains(source.id) else { return }
             paneID = source.id
-        } else if let existing = store.session(id: request.workspaceID)?.layout.firstDocumentGroup?.entries
-            .first(where: { $0.terminal?.isBrowser == true })
-        {
-            store.setActivePane(id: existing.id, in: request.workspaceID)
-            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: existing.id, sessionStore: store)
-            return
+        } else if let existing {
+            paneID = existing.id
+            guard existing.isLocalBrowserSource else {
+                showLinkFailure(request)
+                return
+            }
+            if request.url == nil || runtime.mountedBrowserPanes.contains(paneID) {
+                store.setActivePane(id: paneID, in: request.workspaceID)
+                PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: paneID, sessionStore: store)
+                guard request.url != nil else { return }
+                if let surface = runtime.cachedSurfaceView(for: paneID)?.surface, ghostty_surface_process_exited(surface) {
+                    runtime.discardSurface(for: paneID)
+                } else {
+                    await openPage(request, in: paneID, using: bridge, store: store, runtime: runtime)
+                    return
+                }
+            }
         } else {
-            guard let opened = store.openTerminalTab(in: request.workspaceID, isBrowser: true, sourcePaneID: source.id) else { return }
+            guard let opened = store.openTerminalTab(in: request.workspaceID, isBrowser: true, sourcePaneID: source.id) else {
+                showLinkFailure(request)
+                return
+            }
             paneID = opened
         }
 
         store.setActivePane(id: paneID, in: request.workspaceID)
-        runtime.queueTerminalBrowserLaunch(
-            paneID: paneID, command: bridge.openCommand(origin: source.browserOrigin),
-            deadline: .now.advanced(by: .seconds(3)))
-        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: paneID, sessionStore: store)
+        let command = bridge.openCommand(target: request.url?.absoluteString ?? source.browserOrigin)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        guard let url = request.url else {
+            runtime.queueTerminalBrowserLaunch(paneID: paneID, command: command, deadline: deadline)
+            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: paneID, sessionStore: store)
+            return
+        }
+        let opened = await withCheckedContinuation { continuation in
+            runtime.queueTerminalBrowserLaunch(
+                paneID: paneID, command: command, deadline: deadline, completion: continuation,
+                shouldLaunch: {
+                    guard request.source(in: store) != nil,
+                        let browser = store.session(id: request.workspaceID)?.layout.pane(id: paneID)
+                    else { return false }
+                    return browser.isBrowser && browser.isLocalBrowserSource
+                })
+            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: paneID, sessionStore: store)
+        }
+        let liveSource = request.source(in: store)
+        if opened {
+            store.recordBrowserLaunchOrigin(url, sessionID: request.workspaceID, paneID: paneID)
+        }
+        guard liveSource != nil else { return }
+        if opened {
+            if request.remember { rememberLocalLinkDestination(.terminalBrowser) }
+        } else {
+            showLinkFailure(request)
+        }
+    }
+
+    private func openPage(
+        _ request: SetupRequest, in paneID: UUID, using bridge: TerminalBrowserBridge,
+        store: SessionStore, runtime: GhosttyRuntime
+    ) async {
+        guard let url = request.url, let browserView = runtime.cachedSurfaceView(for: paneID) else {
+            showLinkFailure(request)
+            return
+        }
+        let browserDevice: @MainActor @Sendable () -> UInt32? = {
+            guard let browser = store.session(id: request.workspaceID)?.layout.pane(id: paneID),
+                browser.isBrowser, browser.isLocalBrowserSource, runtime.cachedSurfaceView(for: paneID) === browserView,
+                let surface = browserView.surface, !ghostty_surface_process_exited(surface),
+                let pid = pid_t(exactly: ghostty_surface_foreground_pid(surface)), pid > 0
+            else { return nil }
+            return TerminalBrowserBridge.terminalDevice(pid: pid)
+        }
+
+        guard let device = browserDevice() else {
+            showLinkFailure(request)
+            return
+        }
+        let isCurrent: @MainActor @Sendable () -> Bool = {
+            self.activeBridge === bridge && request.source(in: store) != nil && browserDevice() == device
+        }
+        let listing = await bridge.runCLI(["ls", "--all", "--json"], while: isCurrent)
+        guard request.source(in: store) != nil else { return }
+        guard isCurrent(), let data = listing.completeData else {
+            showLinkFailure(request)
+            return
+        }
+        let key = await Task.detached(priority: .utility) {
+            TerminalBrowserBridge.browserKey(in: data, on: device)
+        }.value
+        guard request.source(in: store) != nil else { return }
+        guard isCurrent(), let key else {
+            showLinkFailure(request)
+            return
+        }
+        let result = await bridge.runCLI(["new-tab", "--browser", key, url.absoluteString], while: isCurrent)
+        guard request.source(in: store) != nil else { return }
+        switch result {
+        case .success, .outputTruncated:
+            if request.remember { rememberLocalLinkDestination(.terminalBrowser) }
+            TerminalAccessibilityAnnouncer.announce(
+                String(
+                    localized: "Link opened in Terminal Browser.", comment: "VoiceOver announcement for a new page in a running browser."))
+        case .timedOut, .outputNotDrained:
+            showLinkFailure(request, outcomeUnknown: true)
+        default:
+            showLinkFailure(request)
+        }
+    }
+
+    private func showLinkFailure(_ request: SetupRequest, outcomeUnknown: Bool = false) {
+        guard let url = request.url else { return }
+        AppDialog.notice(
+            String(localized: "Couldn’t open the link in Terminal Browser.", comment: "Terminal Browser link delivery failed."),
+            outcomeUnknown
+                ? String(localized: "The link may already be open.", comment: "Terminal Browser did not confirm the new page in time.")
+                : "",
+            actionTitle: String(localized: "Open in Default Browser", comment: "Open a local link in the Mac’s default browser.")
+        ) {
+            GhosttyRuntime.openURL(url)
+        }
     }
 
     private struct Executable: Sendable, Equatable {

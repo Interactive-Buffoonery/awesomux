@@ -598,7 +598,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // dismiss the peek preview first (transient would also close, but this
         // clears state deterministically and keeps click-through intact).
         dismissLinkPeek()
-        inputState.armedLinkClickValue = nil
+        inputState.armedLinkClick = nil
         inputState.armedMarkdownClick = nil
         inputState.appOwnedMarkdownClickActive = false
         // Any new press cancels a prior click's deferred open — this is what
@@ -657,25 +657,28 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // current surface identity. That covers cold-start/respawn windows and
         // lets the later mouseUp verify it is still talking to the same native
         // surface incarnation.
+        let linkPane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)
         let hasRemoteFileContext =
-            sessionStore.session(id: sessionID)?.layout.pane(id: paneID).map {
-                RemoteMarkdownReadRouting.isRemoteFileContext($0)
-            } == true
+            linkPane.map { RemoteMarkdownReadRouting.isRemoteFileContext($0) } == true
             && event.modifierFlags.intersection([.control, .option, .shift]).isEmpty
         if let markdown = markdownClick(at: event) {
             inputState.appOwnedMarkdownClickActive = true
             if event.clickCount == 1 { inputState.armedMarkdownClick = markdown }
         } else if event.clickCount == 1, !event.modifierFlags.contains(.command) {
+            let value: String?
             if hasRemoteFileContext {
                 if GhosttyMarkdownClickProbe.isCurrent(
                     press: mousePosition(for: event), reported: inputState.reportedMousePosition,
                     surface: currentMouseSurfaceIdentity, reportedSurface: inputState.reportedMouseSurfaceIdentity)
                 {
-                    inputState.armedLinkClickValue = nativeMouseLink.withLock { $0.isUpdatingPosition ? nil : $0.value }
+                    value = nativeMouseLink.withLock { $0.isUpdatingPosition ? nil : $0.value }
+                } else {
+                    value = nil
                 }
             } else {
-                inputState.armedLinkClickValue = inputState.mouseOverLink
+                value = inputState.mouseOverLink
             }
+            inputState.armedLinkClick = value.map { ($0, linkPane?.isLocalBrowserSource == true) }
         }
         sendMouseButton(.press, button: GHOSTTY_MOUSE_LEFT, event: event)
         markNeedsAttentionPromptAnsweredFromCapturedMouse()
@@ -691,7 +694,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         defer { inputState.appOwnedMarkdownClickActive = false }
         guard decision == .send else {
             inputState.armedMarkdownClick = nil
-            inputState.armedLinkClickValue = nil
+            inputState.armedLinkClick = nil
             return
         }
 
@@ -711,8 +714,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // on a blocked link must raise the confirm, never fail silently.
         // Deferred by the double-click interval: the next press cancels, so
         // word/line selection inside a hyperlink never opens it.
-        if let value = inputState.armedLinkClickValue {
-            inputState.armedLinkClickValue = nil
+        if let click = inputState.armedLinkClick {
+            inputState.armedLinkClick = nil
             guard !event.modifierFlags.contains(.command) else {
                 // ⌘ acquired mid-gesture: libghostty's release path owns it.
                 return
@@ -721,7 +724,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
                 guard let self else { return }
                 self.inputState.pendingLinkOpenWorkItem = nil
                 Task { @MainActor in
-                    await GhosttyRuntime.openURLAction(OpenURLAction(value), from: self)
+                    await GhosttyRuntime.openURLAction(
+                        OpenURLAction(click.value), from: self, localDestination: click.isLocal ? nil : .defaultBrowser)
                 }
             }
             inputState.pendingLinkOpenWorkItem = work
@@ -994,7 +998,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         logMouseDiagnostic(event: "mouse-dragged")
         // A drag is a selection gesture, not a click — never open the link the
         // press started on.
-        inputState.armedLinkClickValue = nil
+        inputState.armedLinkClick = nil
         inputState.armedMarkdownClick = nil
         sendMousePosition(event)
     }
