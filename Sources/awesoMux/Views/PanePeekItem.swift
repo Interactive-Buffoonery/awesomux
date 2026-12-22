@@ -7,13 +7,7 @@ import DesignSystem
 /// pane's own agent state so a needy pane never paints its calm sibling needy.
 struct PanePeekItem: Identifiable, Equatable {
     let id: TerminalPane.ID
-    /// 1-based position matching the `⌘⌥1…⌘⌥6` "Focus Pane N" shortcuts and
-    /// `focusPane(at:)` indexing, so the card row, the jump shortcut, and the
-    /// focus reducer all agree on "which pane is third" even for nested splits
-    /// whose depth-first order is not purely spatial. Past pane 6 the
-    /// number is position-only — there is no `⌘⌥7` — because the shortcut family
-    /// stops where pane density stops being readable, not because layouts do.
-    let paneNumber: Int
+    let paneNumber: Int?
     let title: String
     let agent: AwAgentIcon
     /// The pane's agent kind, spoken in the VoiceOver jump-action label so a
@@ -29,10 +23,13 @@ struct PanePeekItem: Identifiable, Equatable {
 }
 
 extension PanePeekItem {
-    /// Builds the row list in pane-tree order — the same traversal
-    /// `focusPane(at:)` indexes — so row order and jump digits stay in lockstep.
-    /// The traversal visits visible terminals in a single pass.
-    ///
+    var destinationLabel: String {
+        if let paneNumber {
+            return String(localized: "pane \(paneNumber), \(title)")
+        }
+        return String(localized: "tab \(title)")
+    }
+
     /// `liveTitles` supplies the displayed titles for callers that render
     /// inside a `LiveTitleScope`; without it the peek would name whatever the
     /// last `groups` publish left in `session` (issue #311).
@@ -40,10 +37,10 @@ extension PanePeekItem {
         for session: TerminalSession,
         liveTitles: LiveTitles = .unavailable
     ) -> [PanePeekItem] {
-        session.layout.visiblePanes.enumerated().map { index, pane in
+        session.panes.map { pane in
             PanePeekItem(
                 id: pane.id,
-                paneNumber: index + 1,
+                paneNumber: session.layout.visiblePaneNumber(for: pane.id),
                 title: PaneTitleBarView.displayTitle(
                     title: liveTitles.paneTitle(for: pane),
                     workingDirectory: pane.workingDirectory

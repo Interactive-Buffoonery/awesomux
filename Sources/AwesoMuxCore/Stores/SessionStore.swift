@@ -1703,6 +1703,20 @@ public final class SessionStore {
     }
 
     @discardableResult
+    public func openShellTab(in sessionID: TerminalSession.ID, local: Bool = false) -> TerminalPane.ID? {
+        guard let position = position(for: sessionID),
+            let result = PaneLayoutReducer.openShellTab(
+                in: _groups[position.groupIndex].sessions[position.sessionIndex],
+                now: Date(),
+                local: local
+            )
+        else { return nil }
+        _groups[position.groupIndex].sessions[position.sessionIndex] = result.session
+        commit(WorkspaceMutationEffect(needsFullRebuild: true))
+        return result.newPaneID
+    }
+
+    @discardableResult
     public func openFileBrowser(in sessionID: TerminalSession.ID) -> Bool {
         guard let position = position(for: sessionID),
             let session = PaneLayoutReducer.openFileBrowser(
@@ -1856,16 +1870,19 @@ public final class SessionStore {
 
     /// Closes the document tab identified by `documentID` in the given session
     /// (or the selected session). Closing the last tab collapses the viewer's
-    /// split back to the terminal layout. Focus stays on the existing terminal.
+    /// split back to the terminal layout. When requested, focus follows the
+    /// selected document to its successor if that successor is a shell.
     public func closeDocumentPane(
         documentID: DocumentPane.ID,
-        in sessionID: TerminalSession.ID? = nil
+        in sessionID: TerminalSession.ID? = nil,
+        focusSuccessor: Bool = false
     ) {
         guard let sessionID = sessionID ?? selectedSessionID,
             let position = position(for: sessionID),
             let session = PaneLayoutReducer.closeDocumentTab(
                 tabID: documentID,
                 in: _groups[position.groupIndex].sessions[position.sessionIndex],
+                focusSuccessor: focusSuccessor,
                 now: Date()
             )
         else {
@@ -1943,7 +1960,11 @@ public final class SessionStore {
                 in: _groups[position.groupIndex].sessions[position.sessionIndex]
             )
         {
+            let previousLayout = _groups[position.groupIndex].sessions[position.sessionIndex].layout
             _groups[position.groupIndex].sessions[position.sessionIndex] = session
+            if previousLayout != session.layout {
+                commit(WorkspaceMutationEffect(needsFullRebuild: true))
+            }
         }
         // Re-arm the dwell on focus activation even when the pane was already
         // active (e.g. the window regains key on the active pane) so the active

@@ -8,13 +8,16 @@ import UnicodeHygiene
 enum LocalPermissionPresentation {
     struct Context {
         let workspaceName: String
-        let panePosition: Int
+        let panePosition: Int?
+        let tabTitle: String?
 
-        init?(workspaceName: String, panePosition: Int) {
+        init?(workspaceName: String, panePosition: Int?, tabTitle: String? = nil) {
             let name = UnicodeHygiene.sanitize(workspaceName, maxLength: 80, stripInvisibleRoutingScalars: true)
-            guard !name.isEmpty, panePosition > 0 else { return nil }
+            let title = tabTitle.map { UnicodeHygiene.sanitize($0, maxLength: 80, stripInvisibleRoutingScalars: true) }
+            guard !name.isEmpty, (panePosition ?? 0) > 0 || title?.isEmpty == false else { return nil }
             self.workspaceName = name
             self.panePosition = panePosition
+            self.tabTitle = title
         }
     }
 
@@ -26,10 +29,15 @@ enum LocalPermissionPresentation {
         guard let session = store.session(id: target.workspaceID),
             let pane = session.layout.pane(id: target.paneID),
             isEligible(executionPlan: pane.executionPlan, compactTerminalKind: store.compactTerminalKind),
-            let position = session.layout.paneIDs.firstIndex(of: target.paneID),
             let name = store.sidebarResolvedTitle(for: session.id)
         else { return nil }
-        return Context(workspaceName: name, panePosition: position + 1)
+        if let number = session.layout.visiblePaneNumber(for: target.paneID) {
+            return Context(workspaceName: name, panePosition: number)
+        }
+        return Context(
+            workspaceName: name, panePosition: nil,
+            tabTitle: PaneTitleBarView.displayTitle(title: pane.title, workingDirectory: pane.workingDirectory)
+        )
     }
 }
 
@@ -489,12 +497,19 @@ final class LocalPermissionCoordinator {
                 comment: "The local permission request was cancelled and cannot receive another decision.")
         case .delivering: return
         }
-        announcement(
-            String(
-                localized: "\(context.workspaceName), pane \(context.panePosition), request \(invocationNumber). \(message)",
-                comment:
-                    "Permission announcement: workspace name, one-based pane position, stable request number, then decision or delivery state."
-            ))
+        if let number = context.panePosition {
+            announcement(
+                String(
+                    localized: "\(context.workspaceName), pane \(number), request \(invocationNumber). \(message)",
+                    comment: "Permission announcement: workspace, visible pane number, request number, decision or delivery state."
+                ))
+        } else if let title = context.tabTitle {
+            announcement(
+                String(
+                    localized: "\(context.workspaceName), tab \(title), request \(invocationNumber). \(message)",
+                    comment: "Permission announcement: workspace, hidden tab title, request number, decision or delivery state."
+                ))
+        }
     }
 
     private func publish() {

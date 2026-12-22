@@ -39,7 +39,7 @@ enum DestructivePaneActionConfirmationPolicy {
             switch self {
             case .closePane:
                 String(
-                    localized: "Press ⌘Return to close pane. Esc cancels.",
+                    localized: "Press ⌘Return to close pane. Return or Esc cancels.",
                     comment: "Keyboard hint line on the close-pane confirmation dialog."
                 )
             case .restartShell:
@@ -49,7 +49,7 @@ enum DestructivePaneActionConfirmationPolicy {
                 )
             case .closeWorkspace:
                 String(
-                    localized: "Press ⌘Return to close workspace. Esc cancels.",
+                    localized: "Press ⌘Return to close workspace. Return or Esc cancels.",
                     comment: "Keyboard hint line on the close-workspace confirmation dialog."
                 )
             }
@@ -65,9 +65,12 @@ enum DestructivePaneActionConfirmationPolicy {
     static func decision(
         session: TerminalSession?,
         workspaces: WorkspaceConfig,
+        targetPaneID: TerminalPane.ID? = nil,
         now: Date = Date()
     ) -> Decision {
-        guard let session, let activePane = session.activePane else {
+        guard let session,
+            let activePane = session.layout.pane(id: targetPaneID ?? session.activePaneID)
+        else {
             return .unavailable
         }
 

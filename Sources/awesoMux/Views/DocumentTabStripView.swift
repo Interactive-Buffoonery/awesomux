@@ -5,34 +5,37 @@ import SwiftUI
 
 // MARK: - DocumentTabStripView
 
-/// Keep the title and close button visible even for one tab. Match the
-/// terminal's focus band plus title bar so mixed splits align.
-///
-/// A SwiftUI button can select a tab and move focus into the document.
-/// Closing the last tab collapses the split and remounts the terminal,
-/// which can reclaim focus only if the first responder is vacant.
-/// `PaneCloseButton` refuses first responder for that reason.
-///
-/// `Equatable` + `.equatable()` at the call site skip re-rendering the whole
-/// strip when a sibling terminal retitles (the same gate `PaneTitleBarView`
-/// uses). Accent and Increase Contrast arrive as VALUES, not
-/// environment reads, because the gate can't be trusted to pass env
-/// invalidation through (see `TerminalPaneLayoutView.accentResolver`).
+struct WorkspaceTabActions {
+    let newShell: () -> Void
+    let newLocalShell: () -> Void
+    let openMarkdown: () -> Void
+    let openBranchChanges: () -> Void
+    let openPullRequest: () -> Void
+    let closeTerminal: (TerminalSession.ID, TerminalPane.ID) -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var workspaceTabActions: WorkspaceTabActions?
+}
+
 struct DocumentTabStripView: View {
     let group: AwesoMuxCore.DocumentGroup
-    let isBrowsingFiles: Bool
-    let canBrowseFiles: Bool
-    let filesToggleHelp: String
-    let accent: AwAccent
-    let increasedContrast: Bool
-    let selectedTaskProgress: TaskProgress?
-    let revisionIndicators: DocumentRevisionIndicatorState
-    let onSelectTab: (DocumentPane.ID) -> Bool
-    let onCloseTab: (DocumentPane) -> Void
-    let onExpandRevision: (DocumentPane) -> Void
-    let onDismissRevision: () -> Void
-    let onRevisionInteractionChanged: (Bool) -> Void
-    let onToggleFiles: () -> Void
+    let session: TerminalSession
+    var isBrowsingFiles = false
+    var canBrowseFiles = false
+    var filesToggleHelp = ""
+    @Environment(\.awAccent) private var accentResolver
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.workspaceTabActions) private var actions
+    var selectedTaskProgress: TaskProgress?
+    var revisionIndicators = DocumentRevisionIndicatorState()
+    let onSelectTab: (UUID) -> Bool
+    var onCloseTab: (DocumentPane) -> Void = { _ in }
+    var onExpandRevision: (DocumentPane) -> Void = { _ in }
+    var onDismissRevision: () -> Void = {}
+    var onRevisionInteractionChanged: (Bool) -> Void = { _ in }
+    var onToggleFiles: () -> Void = {}
 
     /// Include the terminal panes' focus-accent reservation so the strip's
     /// total chrome height matches an accent band plus title bar. Pills center
@@ -41,34 +44,28 @@ struct DocumentTabStripView: View {
 
     static let pillHeight: CGFloat = PaneTitleBarView.height
 
-    private var accentColor: Color { Color.aw.accent(accent) }
-    private var accentSoftColor: Color { Color.aw.accentSoft(accent) }
+    private var accentColor: Color { Color.aw.accentOnChrome(accentResolver.accent) }
+    private var accentSoftColor: Color {
+        if colorScheme == .light { return Color.aw.accent(accentResolver.accent).opacity(0.12) }
+        return Color.aw.accentSoft(accentResolver.accent)
+    }
+    private var increasedContrast: Bool { colorSchemeContrast == .increased }
 
     var body: some View {
         HStack(spacing: 6) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     HStack(spacing: 4) {
-                        ForEach(Array(group.tabs.enumerated()), id: \.element.id) { index, tab in
-                            let indicator = revisionIndicators.indicator(for: tab)
-                            DocumentTabPill(
-                                tab: tab,
-                                tabIndex: index + 1,
-                                tabCount: group.tabs.count,
-                                isSelected: tab.id == group.selectedTabID,
-                                accentColor: accentColor,
-                                accentSoftColor: accentSoftColor,
-                                increasedContrast: increasedContrast,
-                                taskProgress: tab.id == group.selectedTabID ? selectedTaskProgress : nil,
-                                compactRevision: shouldShowCompactIndicator(indicator, for: tab)
-                                    ? indicator?.revision
-                                    : nil,
-                                onSelect: { onSelectTab(tab.id) },
-                                onBecameKeyboardFocused: { proxy.scrollTo(tab.id) },
-                                onRevealRevision: { onExpandRevision(tab) },
-                                onClose: { onCloseTab(tab) }
-                            )
-                            .id(tab.id)
+                        ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, tab in
+                            if let pane = tab.terminal {
+                                LiveTitleScope(sessionID: session.id, reads: .paneTitle(pane.id)) { titles in
+                                    pill(tab, title: titles.paneTitle(for: pane), index: index, proxy: proxy)
+                                }
+                                .id(tab.id)
+                            } else if let document = tab.document {
+                                pill(tab, title: document.title, index: index, proxy: proxy)
+                                    .id(tab.id)
+                            }
                         }
                     }
                 }
@@ -92,7 +89,56 @@ struct DocumentTabStripView: View {
                     onInteractionChanged: onRevisionInteractionChanged
                 )
             }
-            filesToggle
+            if group.selectedTab != nil { filesToggle }
+            if let actions {
+                Menu {
+                    let activePaneIsRemote = session.activePane?.executionPlan.remoteTarget != nil
+                    Button(action: actions.newShell) {
+                        Label(
+                            activePaneIsRemote ? String(localized: "New Remote Terminal") : String(localized: "Shell"),
+                            systemImage: "terminal"
+                        )
+                    }
+                    if activePaneIsRemote {
+                        Button(action: actions.newLocalShell) {
+                            Label(String(localized: "New Local Terminal"), systemImage: "terminal")
+                        }
+                    }
+                    Button {
+                        actions.openMarkdown()
+                    } label: {
+                        menuLabel(
+                            String(localized: "Markdown File…"), icon: "doc.text",
+                            isOpen: group.tabs.contains { $0.generatedDocumentKind == nil }
+                        )
+                    }
+                    Button {
+                        actions.openBranchChanges()
+                    } label: {
+                        menuLabel(
+                            String(localized: "Branch Changes"), icon: "arrow.triangle.branch",
+                            isOpen: group.tabs.contains { $0.generatedDocumentKind == .branchChanges }
+                        )
+                    }
+                    Button {
+                        actions.openPullRequest()
+                    } label: {
+                        menuLabel(
+                            String(localized: "Pull Request…"), icon: "arrow.triangle.pull",
+                            isOpen: group.tabs.contains { $0.pullRequestIdentity != nil }
+                        )
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel(String(localized: "Open tab"))
+                .help(String(localized: "Open tab"))
+            }
         }
         .padding(.horizontal, 8)
         .frame(height: Self.height)
@@ -107,9 +153,47 @@ struct DocumentTabStripView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             String(
-                localized: "Document tabs",
+                localized: "Tabs",
                 comment: "Accessibility label for the document viewer's tab strip"
             ))
+    }
+
+    private func menuLabel(_ title: String, icon: String, isOpen: Bool) -> some View {
+        Label(title, systemImage: isOpen ? "checkmark" : icon)
+    }
+
+    private func pill(_ tab: PaneTab, title: String, index: Int, proxy: ScrollViewProxy) -> some View {
+        let indicator = tab.document.flatMap { revisionIndicators.indicator(for: $0) }
+        let state = tab.terminal.map { pane in
+            pane.unreadNotificationCount > 0 ? AwState.needs : pane.effectiveChromeState.awState
+        }
+        return DocumentTabPill(
+            tab: tab,
+            title: title,
+            terminalState: state,
+            tabIndex: index + 1,
+            tabCount: group.entries.count,
+            isSelected: tab.id == group.selectedTabID,
+            accentColor: accentColor,
+            accentSoftColor: accentSoftColor,
+            increasedContrast: increasedContrast,
+            taskProgress: tab.id == group.selectedTab?.id ? selectedTaskProgress : nil,
+            compactRevision: tab.document.flatMap {
+                shouldShowCompactIndicator(indicator, for: $0) ? indicator?.revision : nil
+            },
+            onSelect: { onSelectTab(tab.id) },
+            onBecameKeyboardFocused: { proxy.scrollTo(tab.id) },
+            onRevealRevision: {
+                if let document = tab.document { onExpandRevision(document) }
+            },
+            onClose: {
+                if let document = tab.document {
+                    onCloseTab(document)
+                } else {
+                    actions?.closeTerminal(session.id, tab.id)
+                }
+            }
+        )
     }
 
     private var expandedRevision: LineDiffCount.ExternalEdit? {
@@ -132,7 +216,11 @@ struct DocumentTabStripView: View {
     }
 
     private var filesToggle: some View {
-        Button(action: onToggleFiles) {
+        let strokeColor =
+            isBrowsingFiles
+            ? (increasedContrast ? accentColor : accentColor.opacity(0.35))
+            : Color.aw.border2
+        return Button(action: onToggleFiles) {
             Label(
                 isBrowsingFiles ? "Document" : "Files",
                 systemImage: isBrowsingFiles ? "doc.text" : "folder"
@@ -150,12 +238,7 @@ struct DocumentTabStripView: View {
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 5)
-                    .stroke(
-                        isBrowsingFiles
-                            ? (increasedContrast ? accentColor : accentColor.opacity(0.35))
-                            : Color.aw.border2,
-                        lineWidth: 0.5
-                    )
+                    .stroke(strokeColor, lineWidth: 0.5)
             }
             // Full-bar frame before contentShape: the visible pill is 24pt
             // but the click target spans the whole 28pt strip.
@@ -197,23 +280,6 @@ private struct DocumentTabStripAnchorView: NSViewRepresentable {
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override var acceptsFirstResponder: Bool { false }
-    }
-}
-
-extension DocumentTabStripView: Equatable {
-    // Closures excluded: their behavior derives from the compared values (the
-    // group and the owning session id, which is fixed for a mounted view).
-    // `nonisolated` per the PaneTitleBarView pattern — a MainActor-isolated
-    // conformance to the nonisolated Equatable requirement is a Swift 6 error.
-    nonisolated static func == (lhs: DocumentTabStripView, rhs: DocumentTabStripView) -> Bool {
-        lhs.group == rhs.group
-            && lhs.isBrowsingFiles == rhs.isBrowsingFiles
-            && lhs.canBrowseFiles == rhs.canBrowseFiles
-            && lhs.filesToggleHelp == rhs.filesToggleHelp
-            && lhs.accent == rhs.accent
-            && lhs.increasedContrast == rhs.increasedContrast
-            && lhs.selectedTaskProgress == rhs.selectedTaskProgress
-            && lhs.revisionIndicators == rhs.revisionIndicators
     }
 }
 
@@ -304,7 +370,9 @@ private struct DocumentRevisionPill: View {
 /// color-only signal (WCAG 1.4.1); under Increase Contrast the accent stroke
 /// goes fully opaque.
 private struct DocumentTabPill: View {
-    let tab: DocumentPane
+    let tab: PaneTab
+    let title: String
+    let terminalState: AwState?
     /// 1-based position and count, spoken so VoiceOver reads
     /// "plan.md, tab 2 of 4, selected".
     let tabIndex: Int
@@ -327,9 +395,15 @@ private struct DocumentTabPill: View {
         HStack(spacing: 0) {
             Button(action: select) {
                 HStack(spacing: 4) {
-                    Text(tab.title)
+                    Image(systemName: typeIcon)
+                        .accessibilityHidden(true)
+                    Text(title)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    if let terminalState, terminalState != .idle {
+                        StatusDot(terminalState, animatesThinking: false)
+                            .accessibilityHidden(true)
+                    }
                     if let taskProgress {
                         Text("\(taskProgress.done)/\(taskProgress.total)")
                             .foregroundStyle(Color.aw.text2)
@@ -373,7 +447,7 @@ private struct DocumentTabPill: View {
             PaneCloseButton(
                 tint: Color.aw.text.opacity(0.85),
                 accessibilityLabel: String(
-                    localized: "Close \(tab.title)",
+                    localized: "Close \(title)",
                     comment: "Accessibility label and tooltip for a document tab's close button"
                 ),
                 action: onClose
@@ -387,7 +461,7 @@ private struct DocumentTabPill: View {
                 .stroke(strokeColor, lineWidth: 0.5)
         }
         .onHover { isHovering = $0 }
-        .help(tab.title)
+        .help(title)
     }
 
     private func revisionMarker(_ revision: LineDiffCount.ExternalEdit) -> some View {
@@ -405,7 +479,7 @@ private struct DocumentTabPill: View {
         .help(label)
         .accessibilityLabel(
             String(
-                localized: "\(tab.title): \(label)",
+                localized: "\(title): \(label)",
                 comment: "Accessibility label for a compact document revision indicator"
             )
         )
@@ -437,13 +511,29 @@ private struct DocumentTabPill: View {
         return increasedContrast ? accentColor : accentColor.opacity(0.35)
     }
 
+    private var typeIcon: String {
+        if tab.terminal != nil { return "terminal" }
+        switch tab.document?.generatedDocumentKind {
+        case .branchChanges: return "arrow.triangle.branch"
+        case .pullRequest: return "arrow.triangle.pull"
+        case .agentTranscript: return "text.bubble"
+        default: return "doc.text"
+        }
+    }
+
     private var accessibilityLabel: String {
-        var parts = [tab.title]
+        var parts = [title]
+        if let terminalState {
+            parts.append(String(localized: "Terminal"))
+            parts.append(terminalState.label)
+        } else if tab.document?.generatedDocumentKind == nil {
+            parts.append(String(localized: "Markdown"))
+        }
         // The pill is the first thing VoiceOver lands on when switching tabs,
         // so it is where "this one is a generated, read-only transcript" has to
         // be audible. Without it a rendered transcript is indistinguishable by
         // ear from the user's own editable Markdown sitting next to it.
-        switch tab.generatedDocumentKind {
+        switch tab.document?.generatedDocumentKind {
         case .agentTranscript:
             parts.append(
                 String(

@@ -22,7 +22,7 @@ struct SidebarSessionPeekCard: View {
     /// only on the multi-pane path.
     let onHoverChanged: (Bool) -> Void
 
-    private var isMultiPane: Bool { session.layout.visiblePaneCount > 1 }
+    private var isMultiPane: Bool { paneItems.count > 1 }
 
     var body: some View {
         // One rollup walk for the whole card — `chromeAwState` and the unread
@@ -128,7 +128,13 @@ struct SidebarSessionPeekCard: View {
 
     private var paneList: some View {
         SidebarPeekRowList(items: paneItems, onSelect: onSelectPane) { item in
-            Text("\(item.paneNumber)")
+            Group {
+                if let number = item.paneNumber {
+                    Text(number.formatted())
+                } else {
+                    Image(systemName: "terminal")
+                }
+            }
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color.aw.text2)
                 .frame(width: 12)

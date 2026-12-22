@@ -33,21 +33,50 @@ struct MissionControlView: View {
         let leaves: [Leaf]
     }
 
+    private func minimumHeight(for layout: TerminalPaneLayout) -> CGFloat {
+        switch layout {
+        case .pane:
+            return 44
+        case .documentGroup(let group):
+            let rows = group.entries.compactMap(\.terminal).count + (group.selectedTerminal == nil ? 1 : 0)
+            return 44 * CGFloat(max(1, rows))
+        case .split(let split):
+            let first = minimumHeight(for: split.first)
+            let second = minimumHeight(for: split.second)
+            return split.orientation == .vertical ? max(first, second) : first + second
+        }
+    }
+
     private func leaves(in layout: TerminalPaneLayout, rect: CGRect, location: [String] = []) -> [Leaf] {
         switch layout {
         case .pane(let pane):
             return [Leaf(id: pane.id, rect: rect, location: location)]
         case .documentGroup(let group):
-            if let pane = group.selectedTerminal {
-                return [Leaf(id: pane.id, rect: rect, location: location)]
+            let terminals = group.entries.compactMap(\.terminal)
+            let showsDocument = group.selectedTerminal == nil
+            let rowHeight = rect.height / CGFloat(max(1, terminals.count + (showsDocument ? 1 : 0)))
+            func rowRect(_ index: Int) -> CGRect {
+                CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * rowHeight, width: rect.width, height: rowHeight)
             }
-            return [
-                Leaf(id: group.id, rect: rect, location: location, documentTitle: group.selectedTab?.title ?? String(localized: "Files"))
-            ]
+            var rows = terminals.enumerated().map { index, pane in
+                Leaf(
+                    id: pane.id, rect: rowRect(index + (showsDocument ? 1 : 0)), location: location)
+            }
+            if showsDocument {
+                rows.insert(
+                    Leaf(
+                        id: group.id, rect: rowRect(0), location: location,
+                        documentTitle: group.selectedTab?.title ?? String(localized: "Files")),
+                    at: 0)
+            }
+            return rows
         case .split(let split):
             let vertical = split.orientation == .vertical
             let length = vertical ? rect.width : rect.height
-            let parts = rect.divided(atDistance: length * split.firstFraction, from: vertical ? .minXEdge : .minYEdge)
+            let preferred = length * split.firstFraction
+            let distance =
+                vertical ? preferred : min(max(preferred, minimumHeight(for: split.first)), length - minimumHeight(for: split.second))
+            let parts = rect.divided(atDistance: distance, from: vertical ? .minXEdge : .minYEdge)
             let firstSide = vertical ? String(localized: "Left") : String(localized: "Top")
             let secondSide = vertical ? String(localized: "Right") : String(localized: "Bottom")
             return leaves(in: split.first, rect: parts.slice, location: location + [firstSide])
@@ -93,7 +122,8 @@ struct MissionControlView: View {
                 let availableWidth = geometry.size.width - 2 * AwSpacing.panelPadding
                 let columns = max(1, Int((availableWidth + spacing) / (240 + spacing)))
                 let width = max(1, (availableWidth - spacing * CGFloat(columns - 1)) / CGFloat(columns))
-                let height = max(110, min(180, width * 0.52))
+                let baseHeight = max(110, min(180, width * 0.52))
+                let height = max(baseHeight, groups.flatMap(\.sessions).map { minimumHeight(for: $0.layout) }.max() ?? 0)
                 let cards = groups.flatMap { group in
                     group.sessions.map { session in
                         Card(
@@ -306,7 +336,7 @@ struct MissionControlView: View {
         .accessibilityLabel(
             String(
                 localized:
-                    "\(workspace), \(card.groupName), \(item.agentShortName), pane \(item.paneNumber), \(item.title), \(item.state.label)")
+                    "\(workspace), \(card.groupName), \(item.agentShortName), \(item.destinationLabel), \(item.state.label)")
         )
         .accessibilityAction { onSelectPane(card.id, item.id) }
         .accessibilityValue((location + [item.remoteHost].compactMap { $0 }).joined(separator: ", "))

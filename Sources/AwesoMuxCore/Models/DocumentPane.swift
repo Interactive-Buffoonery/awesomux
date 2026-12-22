@@ -540,13 +540,13 @@ public struct DocumentGroup: Identifiable, Hashable, Sendable {
 
     /// Returns nil when there is no other tab to select.
     public func adjacentTabID(offset: Int) -> DocumentPane.ID? {
-        guard tabs.count > 1,
-            let index = tabs.firstIndex(where: { $0.id == selectedTabID })
+        guard entries.count > 1,
+            let index = entries.firstIndex(where: { $0.id == selectedTabID })
         else {
             return nil
         }
-        let count = tabs.count
-        return tabs[((index + offset) % count + count) % count].id
+        let count = entries.count
+        return entries[((index + offset) % count + count) % count].id
     }
 }
 

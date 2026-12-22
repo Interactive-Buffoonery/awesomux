@@ -269,7 +269,15 @@ if command == "diagnose" {
     emit(result)
     exit(0)
 }
-guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
+var runningApp = NSRunningApplication(processIdentifier: pid)
+if command == "snapshot" {
+    let deadline = ProcessInfo.processInfo.systemUptime + 0.5
+    while runningApp?.isTerminated != false, ProcessInfo.processInfo.systemUptime < deadline {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
+        runningApp = NSRunningApplication(processIdentifier: pid)
+    }
+}
+guard let app = runningApp, !app.isTerminated else {
     fail("Owned app PID unavailable")
 }
 func ownedWindow(_ element: AXUIElement) -> Bool {
@@ -690,8 +698,9 @@ if command == "snapshot" {
     guard AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else { fail("Menu press failed") }
     emit(["pressed": args[5]])
 } else if command == "cancel" {
-    let buttons = elements.filter {
-        string($0, kAXRoleAttribute) == kAXButtonRole && string($0, kAXTitleAttribute) == "Cancel"
+    let buttons = windows.filter { (attr($0, kAXModalAttribute) as? Bool) == true }.flatMap { tree($0) }.filter {
+        string($0, kAXRoleAttribute) == kAXButtonRole
+            && (string($0, kAXTitleAttribute) == "Cancel" || string($0, kAXDescriptionAttribute) == "Cancel")
     }
     guard buttons.count == 1 else {
         fail("Exact Cancel button unavailable")

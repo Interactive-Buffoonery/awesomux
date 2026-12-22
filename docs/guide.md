@@ -55,7 +55,7 @@ Press `⌃⌘M`. Click a terminal once or use the arrow keys to inspect it. Pres
 
 ## Panes and splits
 
-Split the active pane to the right with `⌘D` or down with `⇧⌘D`. A local split inherits the source pane’s launch directory. For an SSH split, the remote shell determines the starting directory.
+Split the active pane to the right with `⌘D` or down with `⇧⌘D`. A local split inherits the source pane’s launch directory. For an SSH split, the remote shell determines the starting directory. Splitting a named remote session starts a separate session on the same host.
 
 ![Four panes show a development server, a Git diff summary, passing tests and a live count of geese at Willow Pond.](https://awesomux.app/assets/img/splits.webp "The map preview workspace in Pond Map. Each side has its own horizontal divider.")
 
@@ -74,6 +74,14 @@ Adding or closing a pane redistributes space along that row or column. Dividers 
 - Use `⌥⌘` with an arrow key to move the active pane to that edge, or `⌥⌘S` to swap it with the next pane.
 
 To isolate a running pane, open the command palette (`⌘K`) and choose **Move Pane to New Workspace**. **Return Pane to Source Workspace** moves it back.
+
+### Terminal and document tabs
+
+Press **⌘T**, choose **Pane → New Shell Tab**, or find **New Shell Tab** in the command palette. The first tab opens beside the active pane. Use **+** in the tab strip to open another shell, a Markdown file, branch changes or a pull request. With an SSH pane active, choose **New Remote Terminal** to open a shell on that host. It uses the same ⌘T shortcut. Choose **New Local Terminal** to open a tab in your Mac’s home directory. In a [named remote session](#keep-a-remote-job-running), each new tab gets its own persistent shell.
+
+Use `⌃⌘[` and `⌃⌘]` to switch tabs, and `⌃⌘W` to close the selected tab. `⌘W` also closes a focused terminal tab and warns about running activity. Hidden tabs keep their shells and scrollback. Attention appears on the tab and in the sidebar. Pane focus shortcuts skip hidden tabs.
+
+Splitting from a terminal tab creates a pane beside the tab group. In a narrow window the group can stack above or below the other pane. The saved split stays as you set it.
 
 ### Reuse the layout
 
@@ -356,6 +364,8 @@ Install `amx` or `zmx` on the remote host for your SSH user. awesoMux checks the
 
 In **Connect via SSH…**, set **Remote session name** to a name such as `pond-build`. Reconnect with the same host, user and name to reattach. The process lives on the remote host and ends if that host restarts. Named sessions bypass the helper, so remote agent status and browser forwarding are unavailable.
 
+A new tab or split gets its own name based on the first, such as `pond-build-1a2b3c4d`. Run `printf '%s\n' "$ZMX_SESSION"` in the terminal to see its name. Closing the tab or pane leaves its remote shell running. Run `exit` in that shell to end the session.
+
 ### Read a file over ordinary SSH
 
 Choose **File → Set Remote File Context…**. Select a host alias from `~/.ssh/config` and set an absolute or `~/` project directory on that host. Click a Markdown filename in the terminal and confirm the destination and resolved path to fetch a snapshot.
@@ -475,6 +485,9 @@ These are the defaults. Press `⌘/` to search the shortcuts in your app, includ
 
 | Action | Shortcut |
 | --- | --- |
+| New Shell Tab | `⌘T` |
+| Previous or next tab | `⌃⌘[` or `⌃⌘]` |
+| Close selected tab | `⌃⌘W` |
 | Split right or down | `⌘D` or `⇧⌘D` |
 | Balance splits | `⌥⌘B` |
 | Rename pane | `⌥⌘R` |

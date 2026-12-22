@@ -1258,23 +1258,8 @@ extension GhosttySurfaceNSView {
         sessionStore.session(id: sessionID)?.title ?? ""
     }
 
-    /// Pane identity is only spoken when the session has multiple terminal
-    /// panes — in a single-pane session it would just repeat the session
-    /// context as noise. The tree-order ordinal is the guaranteed
-    /// discriminator (pane titles can be duplicated or blank by design); the
-    /// title is appended when present as the human-friendly half.
     private func livePaneDescriptorForAnnouncement() -> String? {
-        guard let session = sessionStore.session(id: sessionID) else {
-            return nil
-        }
-        let panes = session.panes
-        guard panes.count > 1,
-            let index = panes.firstIndex(where: { $0.id == paneID })
-        else {
-            return nil
-        }
-        let title = panes[index].title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty ? "pane \(index + 1)" : "pane \(index + 1), \(title)"
+        TerminalAccessibilityAnnouncer.paneDescriptor(for: paneID, in: sessionStore.session(id: sessionID))
     }
 
     func applyAgentRuntimeEvent(_ event: AgentRuntimeEvent) {

@@ -162,6 +162,12 @@ Session names can use up to 64 letters, numbers, dots, dashes, or underscores.
 They cannot start with a dash or be `.` or `..`. Keep the name short because
 the session name and socket directory must fit in a Unix socket path.
 
+New remote tabs and splits start their own persistent shell on the same host.
+Each gets a name based on the original, such as `pond-build-1a2b3c4d`. Run
+`printf '%s\n' "$ZMX_SESSION"` in the terminal to see its name. Closing the tab
+or pane leaves the remote shell running. Run `exit` in that shell to end the
+session.
+
 ## Recover outside awesoMux
 
 Connect as the same SSH user. Then check the backend and its socket directory:

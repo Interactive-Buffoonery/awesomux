@@ -160,8 +160,12 @@ struct TerminalPaneLayoutView: View {
     // state must cross that gate as an explicit value and participate in `==`.
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    var isTerminalTab = false
+    @State private var lastDocumentTabID: DocumentPane.ID?
+    @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions: DocumentComposeTabActionHandler?
+
     private var showsPaneTitleBar: Bool {
-        if case .split = session.layout { return true }
+        if !isTerminalTab, case .split = session.layout { return true }
         return false
     }
 
@@ -211,7 +215,7 @@ struct TerminalPaneLayoutView: View {
                             .accessibilityHidden(true)
                         }
                     }
-                    .frame(height: PaneFocusAccent.reservedHeight)
+                    .frame(height: isTerminalTab ? 0 : PaneFocusAccent.reservedHeight)
 
                     if showsPaneTitleBar {
                         // The scope, not this body, is what a display-only
@@ -372,7 +376,7 @@ struct TerminalPaneLayoutView: View {
                 // title bar or the terminal's first text row. The band still
                 // reserves the height, so nothing moves when focus does.
                 .overlay(alignment: .top) {
-                    if showsFocusAccent {
+                    if showsFocusAccent && !isTerminalTab {
                         PaneFocusAccent(
                             state: accentState,
                             differentiateWithoutColor: differentiateWithoutColor
@@ -390,7 +394,7 @@ struct TerminalPaneLayoutView: View {
                 // authoritatively by the AppKit drag source, so no reset catcher
                 // is needed over the origin pane.
                 .overlay {
-                    if dragCoordinator.isDragging,
+                    if !isTerminalTab, dragCoordinator.isDragging,
                         dragCoordinator.draggedSessionID == session.id,
                         dragCoordinator.draggedPaneID != pane.id
                     {
@@ -417,22 +421,13 @@ struct TerminalPaneLayoutView: View {
             )
 
         case let .documentGroup(group):
-            // Tab close and send-to-agent use NSButtons that refuse first
-            // responder to preserve terminal focus across the split.
-            // A populated group has a selected tab. Browser-only groups use
-            // the same leaf for the transient Files host below.
-            if let selectedTab = group.selectedTab {
-                DocumentGroupView(
-                    document: selectedTab,
-                    group: group,
-                    session: session,
-                    sessionStore: sessionStore,
-                    runtime: runtime
-                )
-                // Document groups sit outside the focus-accent band, so a
-                // top-row group draws the tab-edge line itself — without it
-                // the titlebar would blend straight into the tab strip now
-                // that the titlebar hairline is gone (#82).
+            tabGroup(group)
+                .onChange(of: group.selectedTerminal?.id) { _, paneID in
+                    guard let paneID, session.activePaneID == paneID else { return }
+                    PrimaryContentFocusRouter.requestTerminalFocus(
+                        sessionID: session.id, paneID: paneID, sessionStore: sessionStore
+                    )
+                }
                 .overlay(alignment: .top) {
                     if abutsWindowTop {
                         Rectangle()
@@ -442,32 +437,41 @@ struct TerminalPaneLayoutView: View {
                             .accessibilityHidden(true)
                     }
                 }
-            } else if let pane = group.selectedTerminal {
-                TerminalPaneLayoutView(
-                    session: session,
-                    layout: .pane(pane),
-                    sessionStore: sessionStore,
-                    runtime: runtime,
-                    dragCoordinator: dragCoordinator,
-                    suppressTopFocusAccentForActivePane: suppressTopFocusAccentForActivePane,
-                    abutsWindowTop: abutsWindowTop
+        }
+    }
+
+    @ViewBuilder
+    private func tabGroup(_ group: AwesoMuxCore.DocumentGroup) -> some View {
+        if group.isBrowserOnly {
+            DocumentFileBrowserPaneView(
+                group: group, session: session, sessionStore: sessionStore, runtime: runtime
+            )
+        } else {
+            let terminal = group.selectedTerminal.map { pane in
+                AnyView(
+                    TerminalPaneLayoutView(
+                        session: session, layout: .pane(pane), sessionStore: sessionStore,
+                        runtime: runtime, dragCoordinator: dragCoordinator,
+                        suppressTopFocusAccentForActivePane: true, isTerminalTab: true
+                    )
+                    .id(pane.id)
                 )
-                .id(pane.id)
-            } else if group.isBrowserOnly {
-                DocumentFileBrowserPaneView(
-                    group: group,
-                    session: session,
-                    sessionStore: sessionStore,
-                    runtime: runtime
+            }
+            if let document = group.selectedTab ?? lastDocumentTabID.flatMap({ group.tab(id: $0) }) ?? group.tabs.first {
+                DocumentGroupView(
+                    document: document, group: group, session: session, sessionStore: sessionStore,
+                    runtime: runtime, terminalContent: terminal
                 )
-                .overlay(alignment: .top) {
-                    if abutsWindowTop {
-                        Rectangle()
-                            .fill(Color.aw.border2)
-                            .frame(height: 1)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
+                .onChange(of: group.selectedTab?.id, initial: true) { _, id in
+                    if let id { lastDocumentTabID = id }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    DocumentTabStripView(
+                        group: group, session: session,
+                        onSelectTab: { documentTabActions?.selectTab($0, in: session.id, store: sessionStore) ?? false }
+                    )
+                    terminal
                 }
             }
         }

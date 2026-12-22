@@ -109,6 +109,13 @@ extension PaletteCommand {
     }
 }
 
+private func closePaneTitle(for session: TerminalSession?) -> String {
+    if let session, session.layout.firstDocumentGroup?.selectedTerminal?.id == session.activePaneID {
+        return String(localized: "Close Terminal Tab")
+    }
+    return session?.layout.paneCount == 1 ? String(localized: "Close Workspace") : String(localized: "Close Pane")
+}
+
 @MainActor
 struct PaletteAppActions {
     let newWorkspace: @MainActor () -> Void
@@ -146,6 +153,8 @@ struct PaletteAppActions {
     let previousDocumentTab: @MainActor () -> Void
     let nextDocumentTab: @MainActor () -> Void
     let closeDocumentTab: @MainActor () -> Void
+    var newShellTab: @MainActor () -> Void = {}
+    var newLocalShellTab: @MainActor () -> Void = {}
     let resumeAgentSession: @MainActor () -> Void
     let movePaneUp: @MainActor () -> Void
     let movePaneDown: @MainActor () -> Void
@@ -220,12 +229,13 @@ enum PaletteCommandRegistry {
         let findDocument =
             DocumentSearch.focused(in: NSApp?.mainWindow) == nil
             ? nil : selected?.layout.firstDocumentGroup?.selectedTab
+        let selectedPaneIsRemote = selected?.activePane?.executionPlan.remoteTarget != nil
         let selectedHasMultiplePanes = selected?.layout.hasMultiplePanes ?? false
         // Pane titles are independent once a workspace holds two terminals, even if one is a hidden tab.
         let selectedPaneOwnsTitle = (selected?.layout.paneCount ?? 0) > 1
         let selectedHasMultipleDocumentTabs =
-            (selected?.layout.firstDocumentGroup?.tabs.count ?? 0) > 1
-        let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.tabs.isEmpty ?? true)
+            (selected?.layout.firstDocumentGroup?.entries.count ?? 0) > 1
+        let selectedHasDocumentTabs = !(selected?.layout.firstDocumentGroup?.entries.isEmpty ?? true)
         let selectedCanViewFiles: Bool = {
             guard let selected, !availability.isAnySheetPresented else { return false }
             if let document = selected.layout.firstDocumentGroup?.selectedTab {
@@ -452,7 +462,7 @@ enum PaletteCommandRegistry {
                 // stale it until the next summon. Live retitling needs
                 // render-time recompute in PalettePresenter — do that if the
                 // window bites for real.
-                title: (selected.map { $0.layout.paneCount == 1 } ?? false) ? "Close Workspace" : "Close Pane",
+                title: closePaneTitle(for: selected),
                 subtitle: nil,
                 keywords: ["remove", "terminal"],
                 shortcut: KeyboardShortcutCatalog.closePane,
@@ -560,7 +570,7 @@ enum PaletteCommandRegistry {
                 subtitle: selected?.activePane?.executionPlan.remoteTarget?.sshDestination,
                 keywords: ["ssh", "remote", "terminfo", "xterm-ghostty", "term", "colors"],
                 shortcut: nil,
-                isEnabled: selected?.activePane?.executionPlan.remoteTarget != nil
+                isEnabled: selectedPaneIsRemote
                     && AmxBackend.hasTerminalSetupHelper,
                 selectionScope: .pane,
                 run: actions.setUpRemoteTerminal
@@ -606,8 +616,31 @@ enum PaletteCommandRegistry {
                 run: actions.nextPane
             ),
             PaletteCommand(
+                id: KeyboardShortcutCatalog.newShellTab.id,
+                title: selectedPaneIsRemote
+                    ? String(localized: "New Remote Terminal", comment: "Command that opens a shell tab on the active pane's SSH host.")
+                    : KeyboardShortcutCatalog.newShellTab.action,
+                subtitle: nil,
+                keywords: ["shell", "terminal", "tab"],
+                shortcut: KeyboardShortcutCatalog.newShellTab,
+                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                selectionScope: .pane,
+                run: actions.newShellTab
+            ),
+            PaletteCommand(
+                id: "newLocalShellTab",
+                title: String(localized: "New Local Terminal", comment: "Command that opens a shell tab on this Mac from an SSH pane."),
+                subtitle: nil,
+                keywords: ["shell", "terminal", "tab"],
+                shortcut: nil,
+                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                isContextuallyAvailable: selectedPaneIsRemote,
+                selectionScope: .pane,
+                run: actions.newLocalShellTab
+            ),
+            PaletteCommand(
                 id: KeyboardShortcutCatalog.previousDocumentTab.id,
-                title: "Previous Document Tab",
+                title: String(localized: "Previous Tab"),
                 subtitle: nil,
                 keywords: ["document", "markdown", "tab", "switch"],
                 shortcut: KeyboardShortcutCatalog.previousDocumentTab,
@@ -617,7 +650,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.nextDocumentTab.id,
-                title: "Next Document Tab",
+                title: String(localized: "Next Tab"),
                 subtitle: nil,
                 keywords: ["document", "markdown", "tab", "switch"],
                 shortcut: KeyboardShortcutCatalog.nextDocumentTab,
@@ -627,7 +660,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.closeDocumentTab.id,
-                title: "Close Document Tab",
+                title: String(localized: "Close Tab"),
                 subtitle: selected?.layout.firstDocumentGroup?.selectedTab?.title,
                 keywords: ["document", "markdown", "tab"],
                 shortcut: KeyboardShortcutCatalog.closeDocumentTab,

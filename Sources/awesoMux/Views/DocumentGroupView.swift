@@ -73,6 +73,7 @@ struct DocumentGroupView: View {
     let session: TerminalSession
     let sessionStore: SessionStore
     let runtime: GhosttyRuntime
+    let terminalContent: AnyView?
 
     @State private var mode: DocumentPaneMode = .document
     @State private var fileBrowserFocusRequestID: UUID?
@@ -124,10 +125,6 @@ struct DocumentGroupView: View {
     @State private var transcriptRenderGate = AgentTranscriptRenderGate()
     @State private var pinnedTranscript: PinnedTranscript?
 
-    // Read in this ungated body and handed to the strip by value — the strip's
-    // .equatable() gate can't be trusted to pass env invalidation through.
-    @Environment(\.awAccent) private var accentResolver
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var reviewAgentDraft: ReviewAgentDraftPresentation?
     @Environment(\.controlActiveState) private var controlActiveState
     @Environment(DocumentComposeTabActionHandler.self) private var documentTabActions
@@ -181,13 +178,12 @@ struct DocumentGroupView: View {
             // DocumentTabStripView.height), so no spacer is stacked here.
             DocumentTabStripView(
                 group: group,
-                isBrowsingFiles: mode == .files,
+                session: session,
+                isBrowsingFiles: terminalContent == nil && mode == .files,
                 // Browsing ends in `replaceDocumentTab`, which refuses a tab
                 // with durable provenance — offering it there is a dead end.
                 canBrowseFiles: document.isEditable,
                 filesToggleHelp: filesToggleHelp,
-                accent: accentResolver.accent,
-                increasedContrast: colorSchemeContrast == .increased,
                 selectedTaskProgress: selectedTaskProgress,
                 revisionIndicators: revisionMonitor.indicators,
                 onSelectTab: { tabID in
@@ -196,7 +192,7 @@ struct DocumentGroupView: View {
                     // the store treats same-tab selection as a no-op, so the
                     // cross-tab path's mode reset (the path onChange below)
                     // never fires for it.
-                    if tabID == group.selectedTabID {
+                    if tabID == group.selectedTabID, group.selectedTab != nil {
                         setFilesVisible(false)
                         documentFocus.request(tabID)
                         return true
@@ -251,12 +247,32 @@ struct DocumentGroupView: View {
                     setFilesVisible(mode != .files)
                 }
             )
-            .equatable()
+            ZStack {
+                documentContent
+                    .opacity(terminalContent == nil ? 1 : 0)
+                    .allowsHitTesting(terminalContent == nil)
+                    .accessibilityHidden(terminalContent != nil)
+                    .disabled(terminalContent != nil)
+                terminalContent
+            }
+        }
+        .onChange(of: documentTabActions.focusRequest) { _, _ in
+            applyPendingFocusRequest()
+        }
+        .onChange(of: group.selectedTabID) { _, _ in
+            applyPendingFocusRequest()
+        }
+        .onAppear(perform: applyPendingFocusRequest)
+    }
+
+    @ViewBuilder
+    private var documentContent: some View {
+        VStack(spacing: 0) {
             switch (document.pullRequestIdentity != nil, mode) {
             case (true, _):
                 PullRequestPaneView(
                     document: document,
-                    isVisible: controlActiveState != .inactive && sessionStore.selectedSessionID == session.id,
+                    isVisible: terminalContent == nil && controlActiveState != .inactive && sessionStore.selectedSessionID == session.id,
                     refreshRequest: document.pullRequestOpenRequestID,
                     onViewStateChange: { state in
                         sessionStore.updatePullRequestPane(document.id, in: session.id, viewState: state)
@@ -442,7 +458,7 @@ struct DocumentGroupView: View {
                         pane: document,
                         session: session,
                         onFocusableView: { documentFocus.register($0, for: document.id) },
-                        isVisible: controlActiveState != .inactive && sessionStore.selectedSessionID == session.id
+                        isVisible: terminalContent == nil && controlActiveState != .inactive && sessionStore.selectedSessionID == session.id
                     ) {
                         markdown
                         sendBar
@@ -496,10 +512,6 @@ struct DocumentGroupView: View {
             )
         }
         .onChange(of: document.fileURL) { handoffStatus = nil }
-        .onChange(of: documentTabActions.focusRequest) { _, _ in
-            applyPendingFocusRequest()
-        }
-        .onAppear(perform: applyPendingFocusRequest)
         // One handler for both selection changes and tab-set changes so the
         // capture-then-prune order is deterministic (two separate onChange
         // modifiers give no ordering guarantee, and pruning before capturing
@@ -511,6 +523,7 @@ struct DocumentGroupView: View {
                 for: newGroup.selectedTabID, in: session.id
             )
             if oldGroup.selectedTabID != newGroup.selectedTabID {
+                if newGroup.selectedTerminal != nil { setFilesVisible(false) }
                 handoffStatus = nil
                 documentFocus.selectedTabDidChange(to: newGroup.selectedTabID)
             }
@@ -541,6 +554,12 @@ struct DocumentGroupView: View {
                 let outgoingTab = oldGroup.tab(id: oldSelectedTabID)
             {
                 revisionMonitor.collapse(for: outgoingTab)
+                // A document kept alive behind a terminal tab does not render
+                // again on return, so what was on screen becomes the baseline now.
+                revisionMonitor.noteRenderCompleted(
+                    source: tabMemory.render(for: outgoingTab)?.renderedDoc?.source,
+                    for: outgoingTab
+                )
                 revisionInteractionActive = false
             }
             tabMemory.prune(keeping: newGroup.tabs)
@@ -554,7 +573,7 @@ struct DocumentGroupView: View {
                 // adopts the on-disk content (INT-782).
                 revisionMonitor.reconcile(tab: incomingTab)
             }
-            if followChrome, !hasSheetFocusIntent,
+            if followChrome, !hasSheetFocusIntent, newGroup.selectedTab != nil,
                 let incomingID = newGroup.selectedTabID,
                 oldGroup.selectedTabID != newGroup.selectedTabID
                     || oldGroup.selectedTab?.fileURL.standardizedFileURL.path
@@ -582,6 +601,11 @@ struct DocumentGroupView: View {
             // selection change (agent hook, dedup select) and its next commit
             // replaces whichever tab won selection in the meantime (INT-748).
             setFilesVisible(false)
+        }
+        // Nil while a terminal tab covers the document, so changes behind it stay
+        // silent and returning to the same document is still announced.
+        .onChange(of: terminalContent == nil ? DocumentShownChangeKey(document) : nil) { oldKey, newKey in
+            guard let newKey else { return }
             // The single announcement for EVERY selection path — strip click,
             // keyboard next/previous-tab, dedup open, agent hook. The strip's
             // pills don't announce on their own, so this doesn't double-speak.
@@ -589,7 +613,7 @@ struct DocumentGroupView: View {
             // slots: that is a refresh, and `RemoteMarkdownTabRefresh` speaks
             // the fetch outcome instead.
             if DocumentShownAnnouncementPolicy.shouldAnnounceNowShowing(
-                previousRemoteIdentity: oldKey.remoteIdentity,
+                previousRemoteIdentity: oldKey?.remoteIdentity,
                 currentRemoteIdentity: newKey.remoteIdentity
             ) {
                 TerminalAccessibilityAnnouncer.announce(
@@ -728,7 +752,7 @@ struct DocumentGroupView: View {
             configHome: configHome?.standardizedFileURL.path,
             // Without this gate a 20-minute background agent run re-renders for
             // its whole duration behind an inactive window.
-            active: controlActiveState != .inactive
+            active: terminalContent == nil && controlActiveState != .inactive
         )
     }
 
@@ -750,6 +774,7 @@ struct DocumentGroupView: View {
             generation: indicator?.generation,
             canRun: indicator?.presentation == .expanded
                 && mode == .document
+                && terminalContent == nil
                 && controlActiveState != .inactive
                 && !revisionInteractionActive
         )
@@ -812,7 +837,7 @@ struct DocumentGroupView: View {
 
     private func applyPendingFocusRequest() {
         guard
-            let tabID = group.selectedTabID,
+            let tabID = group.selectedTab?.id,
             let request = documentTabActions.consumeFocusRequest(in: session.id, tabID: tabID)
         else { return }
         setFilesVisible(false)

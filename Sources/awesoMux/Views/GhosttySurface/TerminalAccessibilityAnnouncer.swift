@@ -112,28 +112,31 @@ enum TerminalAccessibilityAnnouncer {
         announce(message)
     }
 
-    /// Tree-order pane descriptor (e.g. `"pane 2, web"`), spoken only when the
-    /// session has multiple terminal panes so a VoiceOver user can tell which
-    /// pane an announcement is about. The ordinal is the guaranteed
-    /// discriminator (pane titles can be duplicated or blank by design); the
-    /// title is appended when present. Mirrors the view-side
-    /// `livePaneDescriptorForAnnouncement`, shared so the reconnect/disconnect
-    /// announcements (which fire from the enactor and overlay, not that view
-    /// extension) use the identical form.
     static func paneDescriptor(
         for paneID: TerminalPane.ID,
         in session: TerminalSession?
     ) -> String? {
-        guard let session else { return nil }
-        let panes = session.panes
-        guard panes.count > 1,
-            let index = panes.firstIndex(where: { $0.id == paneID })
-        else {
-            return nil
+        guard let session, let pane = session.layout.pane(id: paneID) else { return nil }
+        guard let number = session.layout.visiblePaneNumber(for: paneID) else {
+            let title = PaneTitleBarView.displayTitle(title: pane.title, workingDirectory: pane.workingDirectory)
+            return String(
+                localized: "tab \(title)",
+                comment: "Spoken name of a shell tab, used inside a longer VoiceOver announcement."
+            )
         }
-        let title = panes[index].title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty ? "pane \(index + 1)" : "pane \(index + 1), \(title)"
+        guard session.layout.paneCount > 1 else { return nil }
+        let title = pane.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty
+            ? String(
+                localized: "pane \(number)",
+                comment: "Spoken name of an untitled pane, used inside a longer VoiceOver announcement."
+            )
+            : String(
+                localized: "pane \(number), \(title)",
+                comment: "Spoken pane number and title, used inside a longer VoiceOver announcement."
+            )
     }
+
     /// Newline-strip + truncate to 60 characters with ellipsis, mirroring
     /// `AwesoMuxApp.compactTitle`. This helper only compacts for speech; it is
     /// NOT the bidi/control-character defense. Titles reaching the announcer

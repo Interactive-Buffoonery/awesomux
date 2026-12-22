@@ -504,6 +504,17 @@
         }
       }
     },
+    "%arg, %arg, %arg, %arg, %arg" : {
+      "comment" : "VoiceOver label: workspace, group, agent, pane or tab destination, state",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, %2$arg, %3$arg, %4$arg, %5$arg"
+          }
+        }
+      }
+    },
     "%arg, %arg, %arg, %arg, %arg, %arg" : {
       "comment" : "Accessibility label for a worktree row. Includes its action, branch state, branch name, current or linked state, open state, and path.",
       "localizations" : {
@@ -511,17 +522,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg, %2$arg, %3$arg, %4$arg, %5$arg, %6$arg"
-          }
-        }
-      }
-    },
-    "%arg, %arg, %arg, pane %arg, %arg, %arg" : {
-      "comment" : "VoiceOver label: workspace, group, agent, pane number, title, state",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg, %2$arg, %3$arg, pane %4$arg, %5$arg, %6$arg"
           }
         }
       }
@@ -553,12 +553,23 @@
       "comment" : "Accessibility label for a destination row in the don’t-ask list"
     },
     "%arg, pane %arg, request %arg. %arg" : {
-      "comment" : "Permission announcement: workspace name, one-based pane position, stable request number, then decision or delivery state.",
+      "comment" : "Permission announcement: workspace, visible pane number, request number, decision or delivery state.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg, pane %2$arg, request %3$arg. %4$arg"
+          }
+        }
+      }
+    },
+    "%arg, tab %arg, request %arg. %arg" : {
+      "comment" : "Permission announcement: workspace, hidden tab title, request number, decision or delivery state.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, tab %2$arg, request %3$arg. %4$arg"
           }
         }
       }
@@ -1504,6 +1515,9 @@
     "Branch + edits" : {
 
     },
+    "Branch Changes" : {
+
+    },
     "Branch changes are rendered from the repository and cannot be edited." : {
       "comment" : "Alert body explaining why a generated branch diff rejects an edit"
     },
@@ -1932,9 +1946,6 @@
     "Close %arg" : {
       "comment" : "Accessibility label and tooltip for a document tab's close button"
     },
-    "Close %arg?" : {
-      "comment" : "Title of the close-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-    },
     "Close and reopen Terminal Companion to start a new session." : {
       "comment" : "Placeholder guidance in the Terminal Companion when no session exists."
     },
@@ -1945,9 +1956,6 @@
 
     },
     "Close document note" : {
-
-    },
-    "Close Document Tab" : {
 
     },
     "Close Files" : {
@@ -1971,10 +1979,13 @@
     "Close pane cancelled" : {
       "comment" : "VoiceOver announcement after cancelling a close-pane confirmation dialog."
     },
-    "Close pane in %arg?" : {
-      "comment" : "Title of the close-pane confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
+    "Close pane?" : {
+      "comment" : "Title of the close-pane confirmation dialog."
     },
     "Close Review" : {
+
+    },
+    "Close Tab" : {
 
     },
     "Close Terminal" : {
@@ -1985,6 +1996,12 @@
     },
     "Close Terminal Companion?" : {
       "comment" : "Title of the confirmation shown before closing a Terminal Companion with running work."
+    },
+    "Close Terminal Tab" : {
+
+    },
+    "Close the selected tab" : {
+
     },
     "Close while GitHub is processing a merge?" : {
 
@@ -1999,6 +2016,9 @@
           }
         }
       }
+    },
+    "Close workspace?" : {
+      "comment" : "Title of the close-workspace confirmation dialog."
     },
     "Closed" : {
 
@@ -2949,9 +2969,6 @@
     "Document revised" : {
       "comment" : "Document revision indicator when exact added and removed line counts were skipped"
     },
-    "Document tabs" : {
-      "comment" : "Accessibility label for the document viewer's tab strip"
-    },
     "Don’t ask for these destinations" : {
       "comment" : "Workspace settings label."
     },
@@ -3853,6 +3870,9 @@
     "Join queue" : {
 
     },
+    "Jump to %arg" : {
+      "comment" : "VoiceOver action that focuses a pane or shell tab. The placeholder names the pane or tab."
+    },
     "Jump to Changed Line" : {
 
     },
@@ -4212,6 +4232,12 @@
     "Mark Workspace as Seen" : {
       "comment" : "Clear workspace notifications without approving requests"
     },
+    "Markdown" : {
+
+    },
+    "Markdown File…" : {
+
+    },
     "Match" : {
 
     },
@@ -4516,8 +4542,14 @@
     "New line" : {
 
     },
+    "New Local Terminal" : {
+      "comment" : "Command that opens a shell tab on this Mac from an SSH pane."
+    },
     "New push" : {
 
+    },
+    "New Remote Terminal" : {
+      "comment" : "Command that opens a shell tab on the active pane's SSH host."
     },
     "New Remote Workspace Group" : {
 
@@ -4526,6 +4558,9 @@
 
     },
     "New setup" : {
+
+    },
+    "New Shell Tab" : {
 
     },
     "New terminal output." : {
@@ -4594,9 +4629,6 @@
     "Next Agent Needing Me" : {
       "comment" : "Navigate to the next actionable agent pane"
     },
-    "Next Document Tab" : {
-
-    },
     "Next file" : {
 
     },
@@ -4613,6 +4645,9 @@
       "comment" : "VoiceOver announcement when a queued remote permission prompt becomes active"
     },
     "Next retry available at %arg." : {
+
+    },
+    "Next Tab" : {
 
     },
     "Next Workspace" : {
@@ -4891,6 +4926,9 @@
     "Open %arg in browser" : {
 
     },
+    "Open a shell in a workspace tab" : {
+
+    },
     "Open Agent Transcript" : {
       "comment" : "Workspace menu item that opens the active pane's agent session as a document"
     },
@@ -4979,6 +5017,9 @@
       "comment" : "About window section heading for bundled third-party licenses"
     },
     "Open System Settings" : {
+
+    },
+    "Open tab" : {
 
     },
     "Open the handoff composer for this annotation" : {
@@ -5133,12 +5174,29 @@
     "Pane" : {
 
     },
+    "pane %arg" : {
+      "comment" : "Spoken name of an untitled pane, used inside a longer VoiceOver announcement."
+    },
+    "Pane %arg" : {
+
+    },
     "Pane %arg · %arg" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Pane %1$arg · %2$arg"
+          }
+        }
+      }
+    },
+    "pane %arg, %arg" : {
+      "comment" : "Spoken pane number and title, used inside a longer VoiceOver announcement.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "pane %1$arg, %2$arg"
           }
         }
       }
@@ -5405,13 +5463,13 @@
     "Press ⌘Return to close group. Esc cancels." : {
       "comment" : "Keyboard hint line on the close-group confirmation dialog."
     },
-    "Press ⌘Return to close pane. Esc cancels." : {
+    "Press ⌘Return to close pane. Return or Esc cancels." : {
       "comment" : "Keyboard hint line on the close-pane confirmation dialog."
     },
     "Press ⌘Return to close terminal. Esc cancels." : {
       "comment" : "Keyboard hint line on the Terminal Companion close confirmation dialog."
     },
-    "Press ⌘Return to close workspace. Esc cancels." : {
+    "Press ⌘Return to close workspace. Return or Esc cancels." : {
       "comment" : "Keyboard hint line on the close-workspace confirmation dialog."
     },
     "Press ⌘Return to confirm. Return or Esc cancels." : {
@@ -5468,13 +5526,13 @@
     "Preview: %arg" : {
       "comment" : "Preview line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized single-line preview.\nPreview line in the unsafe-paste confirmation dialog. Argument is a sanitized single-line preview of the pending paste content."
     },
-    "Previous Document Tab" : {
-
-    },
     "Previous match" : {
 
     },
     "Previous Pane" : {
+
+    },
+    "Previous Tab" : {
 
     },
     "Previous Workspace" : {
@@ -5583,6 +5641,9 @@
 
     },
     "Pull request URL" : {
+
+    },
+    "Pull Request…" : {
 
     },
     "Pull requests require a local terminal pane." : {
@@ -7142,11 +7203,23 @@
     "Swapped with pane %arg" : {
       "comment" : "VoiceOver announcement after swapping the active pane with the next pane in depth-first order; argument is the 1-based pane index."
     },
+    "Switch to the next tab" : {
+
+    },
+    "Switch to the previous tab" : {
+
+    },
     "System (SF Pro)" : {
       "comment" : "Font picker entry for the built-in macOS interface font"
     },
     "System default" : {
       "comment" : "Font picker entry for the built-in system font\nSpoken name for the terminal's default monospace font when no override is set."
+    },
+    "tab %arg" : {
+      "comment" : "Spoken name of a shell tab, used inside a longer VoiceOver announcement."
+    },
+    "Tab %arg" : {
+
     },
     "tab %arg of %arg" : {
       "comment" : "Position of a document tab within its tab strip",
@@ -7158,6 +7231,9 @@
           }
         }
       }
+    },
+    "Tabs" : {
+      "comment" : "Accessibility label for the document viewer's tab strip"
     },
     "Target path" : {
       "comment" : "New worktree target path field label."

@@ -177,6 +177,15 @@ final class DocumentComposeTabActionHandler {
         perform {
             sheetFocusIntent?.cancel()
             sheetFocusSelection = nil
+            if store.session(id: sessionID)?.layout.firstDocumentGroup?.entries.contains(where: {
+                $0.terminal?.id == tabID
+            }) == true {
+                focusRequest = nil
+                store.setActivePane(id: tabID, in: sessionID)
+                PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: tabID, sessionStore: store)
+                didSelect = true
+                return
+            }
             store.selectDocumentTab(tabID: tabID, in: sessionID)
             guard store.session(id: sessionID)?.layout.firstDocumentGroup?.selectedTabID == tabID else { return }
             focusRequest = FocusRequest(sessionID: sessionID, tabID: tabID)

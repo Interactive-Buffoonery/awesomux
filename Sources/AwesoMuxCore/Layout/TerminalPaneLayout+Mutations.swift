@@ -148,12 +148,19 @@ public extension TerminalPaneLayout {
         id: DocumentGroup.ID,
         with replacement: DocumentGroup
     ) -> TerminalPaneLayout? {
+        replacingDocumentGroup(id: id, with: .documentGroup(replacement))
+    }
+
+    func replacingDocumentGroup(
+        id: DocumentGroup.ID,
+        with replacement: TerminalPaneLayout
+    ) -> TerminalPaneLayout? {
         switch self {
         case .pane:
             return nil
 
         case let .documentGroup(group):
-            return group.id == id ? .documentGroup(replacement) : nil
+            return group.id == id ? replacement : nil
 
         case let .split(split):
             if let first = split.first.replacingDocumentGroup(id: id, with: replacement) {
@@ -365,11 +372,11 @@ public extension TerminalPaneLayout {
                 return .split(split.rebuilding(second: second))
             }
 
-            if split.first.splitTreePane(id: paneID) != nil {
+            if split.first.pane(id: paneID) != nil {
                 return .split(split.manuallyResized(to: split.firstFraction + delta))
             }
 
-            if split.second.splitTreePane(id: paneID) != nil {
+            if split.second.pane(id: paneID) != nil {
                 return .split(split.manuallyResized(to: split.firstFraction - delta))
             }
 

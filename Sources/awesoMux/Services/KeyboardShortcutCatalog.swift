@@ -185,6 +185,13 @@ enum KeyboardShortcutCatalog {
         keyDisplay: "N"
     )
 
+    static let newShellTab = KeyBinding(
+        id: "newShellTab",
+        action: String(localized: "New Shell Tab"),
+        key: "t",
+        keyDisplay: "T"
+    )
+
     static let setRemoteFileContextID = "setRemoteFileContext"
 
     static let openMarkdownFile = KeyBinding(
@@ -199,7 +206,7 @@ enum KeyboardShortcutCatalog {
     // set. App-level commands per ADR-0020 — never Ghostty keybindings.
     static let previousDocumentTab = KeyBinding(
         id: "previousDocumentTab",
-        action: "Previous Document Tab",
+        action: String(localized: "Previous Tab"),
         key: "[",
         modifiers: [.command, .control],
         keyDisplay: "[",
@@ -208,7 +215,7 @@ enum KeyboardShortcutCatalog {
 
     static let nextDocumentTab = KeyBinding(
         id: "nextDocumentTab",
-        action: "Next Document Tab",
+        action: String(localized: "Next Tab"),
         key: "]",
         modifiers: [.command, .control],
         keyDisplay: "]",
@@ -220,7 +227,7 @@ enum KeyboardShortcutCatalog {
     // (⌘W pane, ⇧⌘W workspace) with the document-tab modifier set.
     static let closeDocumentTab = KeyBinding(
         id: "closeDocumentTab",
-        action: "Close Document Tab",
+        action: String(localized: "Close Tab"),
         key: "w",
         modifiers: [.command, .control],
         keyDisplay: "W"
@@ -529,8 +536,8 @@ enum KeyboardShortcutCatalog {
     )
 
     /// ⌥⌘T — "T" for transcript, in the `⌥⌘` family the other pane commands use
-    /// (⌥⌘R rename, ⌥⌘S swap, ⌥⌘P pin). ⌘T and ⇧⌘T are both taken by macOS
-    /// conventions and by Reopen Closed Workspace; AppKit's ⌥⌘T is Show Toolbar,
+    /// (⌥⌘R rename, ⌥⌘S swap, ⌥⌘P pin). ⌘T opens a shell tab and ⇧⌘T reopens
+    /// a closed workspace. AppKit's ⌥⌘T is Show Toolbar,
     /// which cannot collide here — awesoMux windows hide their title bar and
     /// have no toolbar.
     static let openAgentTranscript = KeyBinding(
@@ -596,6 +603,7 @@ enum KeyboardShortcutCatalog {
         let newWorkspace = resolved(Self.newWorkspace, keyboard: keyboard)
         let newWorkspaceInCurrentDirectory = resolved(Self.newWorkspaceInCurrentDirectory, keyboard: keyboard)
         let newWorkspaceGroup = resolved(Self.newWorkspaceGroup, keyboard: keyboard)
+        let newShellTab = resolved(Self.newShellTab, keyboard: keyboard)
         let openMarkdownFile = resolved(Self.openMarkdownFile, keyboard: keyboard)
         let previousDocumentTab = resolved(Self.previousDocumentTab, keyboard: keyboard)
         let nextDocumentTab = resolved(Self.nextDocumentTab, keyboard: keyboard)
@@ -657,11 +665,20 @@ enum KeyboardShortcutCatalog {
                         keywords: ["cwd"]
                     ),
                     KeyboardShortcutEntry(newWorkspaceGroup, detail: "Create a sidebar workspace group"),
+                    KeyboardShortcutEntry(newShellTab, detail: String(localized: "Open a shell in a workspace tab")),
                     KeyboardShortcutEntry(openMarkdownFile, detail: "Open a Markdown file in a document pane"),
                     KeyboardShortcutEntry(
-                        previousDocumentTab, detail: "Switch to the previous document tab", keywords: ["document", "tab"]),
-                    KeyboardShortcutEntry(nextDocumentTab, detail: "Switch to the next document tab", keywords: ["document", "tab"]),
-                    KeyboardShortcutEntry(closeDocumentTab, detail: "Close the selected document tab", keywords: ["document", "tab"]),
+                        previousDocumentTab,
+                        detail: String(localized: "Switch to the previous tab"),
+                        keywords: ["document", "tab"]),
+                    KeyboardShortcutEntry(
+                        nextDocumentTab,
+                        detail: String(localized: "Switch to the next tab"),
+                        keywords: ["document", "tab"]),
+                    KeyboardShortcutEntry(
+                        closeDocumentTab,
+                        detail: String(localized: "Close the selected tab"),
+                        keywords: ["document", "tab"]),
                     KeyboardShortcutEntry(
                         resumeAgentSession,
                         detail: "Stage the selected transcript's resume command in its terminal",

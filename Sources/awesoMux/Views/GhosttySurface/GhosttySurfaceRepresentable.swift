@@ -35,7 +35,9 @@ struct GhosttySurfaceRepresentable: NSViewRepresentable {
         guard Self.paneIsLive(paneID: pane.id, sessionID: session.id, in: sessionStore) else {
             return
         }
-        guard let liveSession = sessionStore.session(id: session.id) else { return }
+        guard let liveSession = sessionStore.session(id: session.id),
+            liveSession.layout.visiblePaneIDs.contains(pane.id)
+        else { return }
         let surfaceView = runtime.surfaceView(
             sessionStore: sessionStore,
             session: session,
@@ -50,6 +52,10 @@ struct GhosttySurfaceRepresentable: NSViewRepresentable {
             isActive: liveSession.activePaneID == pane.id,
             contentSize: contentSize
         )
+    }
+
+    static func dismantleNSView(_ nsView: GhosttySurfaceContainerView, coordinator: ()) {
+        nsView.unmountSurface()
     }
 
     static func paneIsLive(

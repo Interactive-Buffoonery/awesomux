@@ -146,6 +146,7 @@ struct ContentView: View {
     @Environment(RemoteMarkdownRefreshCoordinator.self) private var remoteMarkdownRefreshCoordinator
     @Environment(RemoteMarkdownFetchProgressCoordinator.self)
     private var remoteMarkdownFetchProgressCoordinator
+    @Environment(\.workspaceTabActions) private var workspaceTabActions
     @Environment(\.branchChangesRefresh) private var branchChangesRefresh
     @Environment(\.remoteMarkdownRefresh) private var remoteMarkdownRefresh
     @Environment(\.controlActiveState) private var controlActiveState
@@ -464,6 +465,7 @@ struct ContentView: View {
                     .environment(remoteMarkdownRefreshCoordinator)
                     .environment(remoteMarkdownFetchProgressCoordinator)
                     .environment(documentTabActions)
+                    .environment(\.workspaceTabActions, workspaceTabActions)
                     .environment(\.branchChangesRefresh, branchChangesRefresh)
                     .environment(\.remoteMarkdownRefresh, remoteMarkdownRefresh)
                     .appearanceBridge(appSettingsStore)
@@ -538,9 +540,7 @@ struct ContentView: View {
     /// the tile's per-pane action hears that focus moved.
     private func wirePeekSelection() {
         peekModel.onSelectPane = { [weak peekModel] sessionID, paneID in
-            guard let live = sessionStore.session(id: sessionID),
-                let paneIndex = live.layout.visiblePaneIDs.firstIndex(of: paneID)
-            else {
+            guard sessionStore.session(id: sessionID)?.layout.contains(paneID: paneID) == true else {
                 peekModel?.hide(for: sessionID)
                 return
             }
@@ -548,9 +548,10 @@ struct ContentView: View {
             sessionStore.setActivePane(id: paneID, in: sessionID)
             // Navigation does not answer or dismiss a request; notification dwell remains separate.
             peekModel?.hide(for: sessionID)
+            guard let number = sessionStore.session(id: sessionID)?.layout.visiblePaneNumber(for: paneID) else { return }
             TerminalAccessibilityAnnouncer.announce(
                 String(
-                    localized: "Focused pane \(paneIndex + 1)",
+                    localized: "Focused pane \(number)",
                     comment: "VoiceOver announcement when jumping to a pane from the sidebar peek card."
                 )
             )
@@ -1072,7 +1073,7 @@ private struct SidebarPeekCardOverlay: View {
                 // Only the multi-pane card is interactive — its rows jump. The
                 // single-pane summary has no actionable content, so it stays
                 // non-hittable and never steals a terminal click.
-                let interactive = session.layout.visiblePaneCount > 1
+                let interactive = model.paneItems.count > 1
                 SidebarSessionPeekCard(
                     session: session,
                     title: model.workspaceTitle,

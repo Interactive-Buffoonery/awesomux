@@ -1014,7 +1014,30 @@ final class GhosttyRuntime {
     /// ignores entries a given store doesn't own, so handing the SAME
     /// snapshot list to multiple stores is safe.
     func refreshTerminalQuitConfirmationRisks(in sessionStore: SessionStore) {
-        sessionStore.updateTerminalQuitConfirmationRisks(currentTerminalQuitConfirmationSnapshots())
+        let snapshots = currentTerminalQuitConfirmationSnapshots()
+        let sampledPaneIDs = Set(snapshots.lazy.filter { $0.liveness != .unsampled }.map(\.paneID))
+        var unattachedTabs: [TerminalQuitConfirmationSnapshot] = []
+        for session in sessionStore.groups.flatMap(\.sessions) {
+            guard let group = session.layout.firstDocumentGroup else { continue }
+            for pane in group.entries.compactMap(\.terminal) {
+                guard !sampledPaneIDs.contains(pane.id),
+                    pane.localTerminalSessionName != nil,
+                    !AmxBackend.sessionSocketIsMissing(pane.terminalSessionID)
+                else { continue }
+                // Restored tabs can have a daemon before their surface attaches.
+                // Keep destructive close guarded until the process can be sampled.
+                unattachedTabs.append(
+                    TerminalQuitConfirmationSnapshot(
+                        sessionID: session.id, paneID: pane.id,
+                        needsConfirmation: false, promptObserved: false, liveness: .bridgedIndeterminate
+                    )
+                )
+            }
+        }
+        let unattachedPaneIDs = Set(unattachedTabs.map(\.paneID))
+        sessionStore.updateTerminalQuitConfirmationRisks(
+            snapshots.filter { !unattachedPaneIDs.contains($0.paneID) } + unattachedTabs
+        )
     }
 
     /// One sampler tick sweeps EVERY cached surface (mirrors

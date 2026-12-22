@@ -1059,6 +1059,19 @@ package struct AwesoMuxApp: App {
                 .environment(agentPlugins)
             .environment(updateController)
             .environment(documentTabActions)
+                .environment(
+                    \.workspaceTabActions,
+                    WorkspaceTabActions(
+                        newShell: openShellTab,
+                        newLocalShell: openLocalShellTab,
+                        openMarkdown: openMarkdownFile,
+                        openBranchChanges: showBranchChangesForActivePane,
+                        openPullRequest: { openPullRequestForActivePane() },
+                        closeTerminal: { sessionID, paneID in
+                            requestClosePane(paneID, in: sessionID)
+                        }
+                    )
+                )
                 // Both reach the document send bar only because `ContentView`
                 // re-injects them into the split's pane closures — the split's
                 // NSHostingControllers are fresh environment roots.
@@ -1481,9 +1494,11 @@ package struct AwesoMuxApp: App {
 
                 if let session = sessionStore.selectedSession, session.layout.splitTreePaneIDs.count > 1 {
                     Menu("Split Relative to Pane") {
-                        ForEach(Array(session.layout.splitTreePaneIDs.enumerated()), id: \.element) { index, paneID in
-                            if let pane = session.layout.splitTreePane(id: paneID) {
-                                Menu("Pane \(index + 1) · \(pane.title)") {
+                        ForEach(session.layout.splitTreePaneIDs, id: \.self) { paneID in
+                            if let pane = session.layout.splitTreePane(id: paneID),
+                                let number = session.layout.visiblePaneNumber(for: paneID)
+                            {
+                                Menu(String(localized: "Pane \(number) · \(pane.title)")) {
                                     Button("Split Left") { splitPane(on: .left, relativeTo: pane.id, in: session.id) }
                                     Button("Split Right") { splitPane(on: .right, relativeTo: pane.id, in: session.id) }
                                     Button("Split Up") { splitPane(on: .up, relativeTo: pane.id, in: session.id) }
@@ -1685,22 +1700,35 @@ package struct AwesoMuxApp: App {
 
                 Divider()
 
+                let activePaneIsRemote = sessionStore.selectedSession?.activePane?.executionPlan.remoteTarget != nil
+                Button(
+                    activePaneIsRemote ? String(localized: "New Remote Terminal") : KeyboardShortcutCatalog.newShellTab.action,
+                    action: openShellTab
+                )
+                .keyboardShortcut(shortcut(KeyboardShortcutCatalog.newShellTab))
+                .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+
+                if activePaneIsRemote {
+                    Button(String(localized: "New Local Terminal"), action: openLocalShellTab)
+                        .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+                }
+
                 // The tab strip's close buttons refuse first responder, so these commands
                 // provide keyboard access. `selectDocumentTab` posts the same "Now showing"
                 // VoiceOver announcement as other selection paths.
-                Button("Previous Document Tab") {
+                Button(String(localized: "Previous Tab")) {
                     selectAdjacentDocumentTab(offset: -1)
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.previousDocumentTab))
                 .disabled(!selectedSessionHasMultipleDocumentTabs)
 
-                Button("Next Document Tab") {
+                Button(String(localized: "Next Tab")) {
                     selectAdjacentDocumentTab(offset: 1)
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.nextDocumentTab))
                 .disabled(!selectedSessionHasMultipleDocumentTabs)
 
-                Button("Close Document Tab") {
+                Button(String(localized: "Close Tab")) {
                     closeSelectedDocumentTab()
                 }
                 .keyboardShortcut(shortcut(KeyboardShortcutCatalog.closeDocumentTab))
@@ -1811,7 +1839,7 @@ package struct AwesoMuxApp: App {
         guard let live = sessionStore.session(id: session.id) else { return }
         // `session.title` is the title visible when the action was invoked.
         // Mutable state and destructive ownership still come from `live` and
-        // the post-alert refetches below.
+        // the refetches after confirmation below.
         let voTitle = Self.compactTitle(session.title)
 
         // Mirror the ⌘Q path: refresh per-pane prompt-marker quit state so
@@ -1829,8 +1857,8 @@ package struct AwesoMuxApp: App {
             alsoGateOnPaneActionConfirm: alsoGateOnPaneActionConfirm
         )
         guard let confirmed = sessionStore.session(id: refreshed.id) else {
-            // `runModal` drains the run loop, so process exit can finish the
-            // close while either alert button is being chosen.
+            // The modal runs a nested event loop, so process exit can finish
+            // the close while confirmation is open.
             floatingPanelController.evictFloatingSlot(for: refreshed.id)
             announceClosed(title: voTitle)
             return
@@ -2131,7 +2159,7 @@ package struct AwesoMuxApp: App {
     }
 
     /// Group-scale variant of `confirmCloseIfNeeded(_:)` — one aggregate
-    /// alert instead of N per-workspace alerts. Uses `isCloseRisk(at:)` —
+    /// alert for all affected workspaces. Uses `isCloseRisk(at:)` —
     /// this flow destroys the sessions (soft-close orphans a bridged
     /// daemon, unlike quit), so bridged panes are not safe here. The `⌘Q`
     /// quit path keeps `isQuitRisk`. Shares the `isCloseConfirmAlertPresented` re-entry
@@ -2279,15 +2307,12 @@ package struct AwesoMuxApp: App {
         case suppressed
     }
 
-    /// Snapshot risk when opening the alert. A confirmed close still proceeds
-    /// if the agent finishes while the alert is open.
+    /// Snapshot risk when opening the dialog. A confirmed close still proceeds
+    /// if the agent finishes while the dialog is open.
     ///
     /// Closing also destroys a bridged daemon session that would survive quit.
     /// Use `isCloseRisk(at:)` so foreground work such as Vim can trigger the
     /// warning even when the agent is idle.
-    ///
-    /// Keep Cancel as the default through `NSAlert.confirmDestructive`.
-    /// Its accept monitor handles both ⌘Return and ⌘keypad Enter.
     ///
     /// - Parameter alsoGateOnPaneActionConfirm: Also honor
     ///   `confirmDestructivePaneActionWithRunningAgent` for the ⌘W single-pane
@@ -2345,22 +2370,50 @@ package struct AwesoMuxApp: App {
             riskyPaneCount: inputs.riskyPaneCount
         )
 
-        return NSAlert.confirmDestructive(
-            title: String(
-                localized: "Close \(displayTitle)?",
-                comment:
-                    "Title of the close-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-            ),
+        let oneLineTitle = displayedTitle.components(separatedBy: .newlines).joined(separator: " ")
+        let target = String(oneLineTitle.unicodeScalars.filter { !UnicodeHygiene.isUnsafePathScalar($0) })
+        return confirmClose(
+            .closeWorkspace, title: String(localized: "Close workspace?", comment: "Title of the close-workspace confirmation dialog."),
             body: body,
-            keyboardHint: String(
-                localized: "Press ⌘Return to close workspace. Esc cancels.",
-                comment: "Keyboard hint line on the close-workspace confirmation dialog."
-            ),
-            destructiveTitle: String(
-                localized: "Close Workspace",
-                comment: "Destructive button on the close-workspace confirmation dialog."
-            )
-        ) ? .proceed : .userCancelled
+            target: "\u{2068}\(target)\u{2069}"
+        )
+    }
+
+    @MainActor
+    private func confirmClose(
+        _ action: DestructivePaneActionConfirmationPolicy.Action,
+        title: String,
+        body: String,
+        target: String
+    ) -> CloseConfirmDecision {
+        let panel = AppDialog.confirmation(
+            AwModalConfiguration(
+                title: title, body: body, confirmTitle: action.destructiveButtonTitle,
+                cancelTitle: String(localized: "Cancel"), keyboardHint: action.keyboardHint)
+        ) {
+            ViewThatFits(in: .vertical) {
+                closeConfirmationTarget(target)
+                ScrollView { closeConfirmationTarget(target) }
+            }
+            .frame(maxHeight: 180)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        panel.setAccessibilitySubrole(.dialog)
+        panel.setAccessibilityModal(true)
+        return switch panel.runAppModal() {
+        case .OK: .proceed
+        case .cancel: .userCancelled
+        default: .suppressed
+        }
+    }
+
+    private func closeConfirmationTarget(_ target: String) -> some View {
+        Text(verbatim: target)
+            .awFont(AwFont.Mono.body)
+            .foregroundStyle(Color.aw.text)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
     }
 
     @MainActor
@@ -2369,7 +2422,8 @@ package struct AwesoMuxApp: App {
         in session: TerminalSession,
         displayedTitle: String,
         riskReason: QuitRiskReason?,
-        at now: Date
+        at now: Date,
+        targetPane: TerminalPane
     ) -> CloseConfirmDecision {
         guard !isCloseConfirmAlertPresented else { return .suppressed }
         isCloseConfirmAlertPresented = true
@@ -2385,58 +2439,48 @@ package struct AwesoMuxApp: App {
 
         let displayTitle = Self.sanitizedAlertTitle(displayedTitle)
 
-        let title: String
-        let body: String
         switch action {
-        case .restartShell:
-            title = String(
-                localized: "Restart shell in \(displayTitle)?",
-                comment:
-                    "Title of the restart-shell confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
-            )
-            body = DestructivePaneActionConfirmationPolicy.confirmationBody(
-                action: .restartShell,
-                displayTitle: displayTitle,
-                agentKind: session.activePane?.agentKind,
-                sampledComm: session.activePane?.sampledComm,
-                riskReason: riskReason
-            )
         case .closePane:
-            title = String(
-                localized: "Close pane in \(displayTitle)?",
-                comment:
-                    "Title of the close-pane confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
-            )
-            body = DestructivePaneActionConfirmationPolicy.confirmationBody(
-                action: .closePane,
-                displayTitle: displayTitle,
-                agentKind: session.activePane?.agentKind,
-                sampledComm: session.activePane?.sampledComm,
-                riskReason: riskReason
+            // Match the path bar: an unreported remote directory is `~`, never
+            // the local directory kept from before the connection.
+            let path =
+                if let host = targetPane.remotePresentationHost {
+                    "\(host):\(targetPane.remoteWorkingDirectory ?? "~")"
+                } else {
+                    targetPane.workingDirectory
+                }
+            return confirmClose(
+                .closePane, title: String(localized: "Close pane?", comment: "Title of the close-pane confirmation dialog."),
+                body: DestructivePaneActionConfirmationPolicy.confirmationBody(
+                    action: .closePane,
+                    displayTitle: displayTitle,
+                    agentKind: targetPane.agentKind,
+                    sampledComm: targetPane.sampledComm,
+                    riskReason: riskReason
+                ),
+                target: UnifiedPatch.displayText(path)
             )
         case .closeWorkspace:
-            let floatingAtRisk = floatingPanelController.hasRiskyFloatingSessionsOnClose(for: session.id)
-            let inputs = Self.closeWorkspaceConfirmationInputs(
-                session: session,
-                floatingAtRisk: floatingAtRisk,
-                at: now
-            )
-            title = String(
-                localized: "Close \(displayTitle)?",
-                comment:
-                    "Title of the close-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-            )
-            body = DestructivePaneActionConfirmationPolicy.confirmationBody(
-                action: .closeWorkspace,
-                displayTitle: displayTitle,
-                agentKind: inputs.singlePane?.agentKind,
-                sampledComm: inputs.singlePane?.sampledComm,
-                riskReason: inputs.riskReason,
-                riskyPaneCount: inputs.riskyPaneCount
-            )
+            assertionFailure("workspace close uses confirmCloseIfNeeded")
+            return .suppressed
+        case .restartShell:
+            break
         }
 
-        if action == .restartShell, let owner = AppDialog.primary {
+        let title = String(
+            localized: "Restart shell in \(displayTitle)?",
+            comment:
+                "Title of the restart-shell confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
+        )
+        let body = DestructivePaneActionConfirmationPolicy.confirmationBody(
+            action: .restartShell,
+            displayTitle: displayTitle,
+            agentKind: targetPane.agentKind,
+            sampledComm: targetPane.sampledComm,
+            riskReason: riskReason
+        )
+
+        if let owner = AppDialog.primary {
             guard owner.attachedSheet == nil else {
                 signalPaletteTargetUnavailable()
                 return .suppressed
@@ -2510,8 +2554,7 @@ package struct AwesoMuxApp: App {
     /// A bridged pane closed without a dialog destroys its daemon session on a
     /// single probe sample. Log the decision so a misclassification leaves a
     /// forensic trail.
-    private func logSilentBridgedCloseIfNeeded(in session: TerminalSession, at now: Date) {
-        guard let pane = session.activePane else { return }
+    private func logSilentBridgedCloseIfNeeded(for pane: TerminalPane, at now: Date) {
         switch pane.foregroundProcessLiveness {
         case .bridged, .bridgedBusy, .bridgedIndeterminate: break
         default: return
@@ -2717,11 +2760,11 @@ package struct AwesoMuxApp: App {
     }
 
     private var selectedSessionHasMultipleDocumentTabs: Bool {
-        (sessionStore.selectedSession?.layout.firstDocumentGroup?.tabs.count ?? 0) > 1
+        (sessionStore.selectedSession?.layout.firstDocumentGroup?.entries.count ?? 0) > 1
     }
 
     private var selectedSessionHasDocumentTabs: Bool {
-        !(sessionStore.selectedSession?.layout.firstDocumentGroup?.tabs.isEmpty ?? true)
+        !(sessionStore.selectedSession?.layout.firstDocumentGroup?.entries.isEmpty ?? true)
     }
 
     /// The selected document tab, when it is an app-rendered agent transcript.
@@ -2759,6 +2802,12 @@ package struct AwesoMuxApp: App {
     /// Full Keyboard Access. Apply the tab-cycling compose guard: closing the
     /// selected tab would destroy an open draft.
     private func closeSelectedDocumentTab() {
+        if let session = sessionStore.selectedSession,
+            let pane = session.layout.firstDocumentGroup?.selectedTerminal
+        {
+            requestClosePane(pane.id, in: session.id)
+            return
+        }
         documentTabActions.perform {
             guard let session = sessionStore.selectedSession,
                 let selectedTab = session.layout.firstDocumentGroup?.selectedTab
@@ -2903,46 +2952,43 @@ package struct AwesoMuxApp: App {
     /// swap with). Mirrors the drag-path center-drop swap as a keyboard action.
     private func nextPaneIDForSwap(
         in session: TerminalSession
-    ) -> (index: Int, id: TerminalPane.ID)? {
+    ) -> TerminalPane.ID? {
         let paneIDs = session.layout.splitTreePaneIDs
         guard paneIDs.count > 1,
             let activeIndex = paneIDs.firstIndex(of: session.activePaneID)
         else {
             return nil
         }
-        let nextIndex = (activeIndex + 1) % paneIDs.count
-        return (nextIndex, paneIDs[nextIndex])
+        return paneIDs[(activeIndex + 1) % paneIDs.count]
     }
 
     private var canSwapActivePaneWithNext: Bool {
         guard let session = sessionStore.selectedSession,
-            let next = nextPaneIDForSwap(in: session)
+            let nextID = nextPaneIDForSwap(in: session)
         else {
             return false
         }
         return sessionStore.canSwapPanes(
             firstID: session.activePaneID,
-            secondID: next.id,
+            secondID: nextID,
             in: session.id
         )
     }
 
     private func swapActivePaneWithNext() {
         guard let session = sessionStore.selectedSession,
-            let next = nextPaneIDForSwap(in: session),
-            let visibleIndex = session.layout.visiblePaneIDs.firstIndex(of: next.id),
+            let nextID = nextPaneIDForSwap(in: session),
+            let destination = session.layout.visiblePaneNumber(for: nextID),
             sessionStore.swapPanes(
                 firstID: session.activePaneID,
-                secondID: next.id,
+                secondID: nextID,
                 in: session.id
             )
         else {
             return
         }
-        // Announce the visible slot the active pane moved into, so a selected
-        // terminal tab before it keeps its number.
         let announcement = String(
-            localized: "Swapped with pane \(visibleIndex + 1)",
+            localized: "Swapped with pane \(destination)",
             comment:
                 "VoiceOver announcement after swapping the active pane with the next pane in depth-first order; argument is the 1-based pane index."
         )
@@ -3055,7 +3101,11 @@ package struct AwesoMuxApp: App {
     /// close button calls `closeActivePane()`, which no-ops without a
     /// selection, so "Close Window" would be a lie on that surface.
     private var closePaneMenuTitle: String {
-        (sessionStore.selectedSession.map { $0.layout.paneCount == 1 } ?? false) ? "Close Workspace" : "Close Pane"
+        guard let session = sessionStore.selectedSession else { return String(localized: "Close Pane") }
+        if session.layout.firstDocumentGroup?.selectedTerminal?.id == session.activePaneID {
+            return String(localized: "Close Terminal Tab")
+        }
+        return session.layout.paneCount == 1 ? String(localized: "Close Workspace") : String(localized: "Close Pane")
     }
 
     private var closeShortcutTitle: String {
@@ -3222,11 +3272,29 @@ package struct AwesoMuxApp: App {
         TerminalAccessibilityAnnouncer.announce(announcement)
     }
 
+    private func openLocalShellTab() {
+        openShellTab(local: true)
+    }
+
+    private func openShellTab() {
+        openShellTab(local: false)
+    }
+
+    private func openShellTab(local: Bool) {
+        guard !isAnySheetPresented, let session = sessionStore.selectedSession else { return }
+        documentTabActions.perform {
+            guard let paneID = sessionStore.openShellTab(in: session.id, local: local) else { return }
+            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: session.id, paneID: paneID, sessionStore: sessionStore)
+        }
+    }
+
     private func closeActivePane() {
-        guard let sessionID = sessionStore.selectedSessionID,
-            let session = sessionStore.session(id: sessionID)
-        else { return }
-        let paneID = session.activePaneID
+        guard let session = sessionStore.selectedSession else { return }
+        requestClosePane(session.activePaneID, in: session.id, requiresActivePane: true)
+    }
+
+    private func requestClosePane(_ paneID: TerminalPane.ID, in sessionID: TerminalSession.ID, requiresActivePane: Bool = false) {
+        guard sessionStore.selectedSessionID == sessionID else { return }
         let key = "pane:\(paneID.uuidString)"
         guard remoteCloseRefreshesInFlight.insert(key).inserted else { return }
         let capturedIdentity = remoteCloseIdentity(for: [sessionID])
@@ -3234,21 +3302,21 @@ package struct AwesoMuxApp: App {
             defer { remoteCloseRefreshesInFlight.remove(key) }
             await refreshRemoteCloseEvidence(in: [sessionID], paneIDs: [paneID])
             guard sessionStore.selectedSessionID == sessionID,
-                sessionStore.session(id: sessionID)?.activePaneID == paneID,
+                !requiresActivePane || sessionStore.session(id: sessionID)?.activePaneID == paneID,
                 remoteCloseIdentity(for: [sessionID]) == capturedIdentity
             else { return }
-            performCloseActivePane()
+            performClosePane(paneID, in: sessionID)
         }
     }
 
     @MainActor
-    private func performCloseActivePane() {
-        guard let sessionID = sessionStore.selectedSessionID else { return }
-
+    private func performClosePane(_ targetPaneID: TerminalPane.ID, in sessionID: TerminalSession.ID) {
         guard let source = sessionStore.session(id: sessionID) else { return }
         let actionSession = workspaceActionSession(source)
         ghosttyRuntime.refreshTerminalQuitConfirmationRisks(in: sessionStore)
-        guard let session = sessionStore.session(id: sessionID) else { return }
+        guard let session = sessionStore.session(id: sessionID),
+            let targetPane = session.layout.pane(id: targetPaneID)
+        else { return }
 
         // Last pane = the workspace: route through the same soft-close funnel as
         // the sidebar X (confirm gate, floating-slot eviction, recently-closed
@@ -3261,7 +3329,6 @@ package struct AwesoMuxApp: App {
             return
         }
 
-        let targetPaneID = session.activePaneID
         let action: DestructivePaneActionConfirmationPolicy.Action
         // One clock read for the gate, the risk-reason recompute, and the
         // silent-close log — see `logCloseRiskConfirmation`'s seam warning.
@@ -3269,25 +3336,27 @@ package struct AwesoMuxApp: App {
         switch DestructivePaneActionConfirmationPolicy.decision(
             session: session,
             workspaces: appSettingsStore.workspaces.value,
+            targetPaneID: targetPaneID,
             now: now
         ) {
         case .unavailable:
             return
         case let .proceedWithoutPrompt(resolvedAction):
-            logSilentBridgedCloseIfNeeded(in: session, at: now)
+            logSilentBridgedCloseIfNeeded(for: targetPane, at: now)
             action = resolvedAction
         case let .prompt(resolvedAction):
             // `.prompt` is only ever returned when the policy already found
-            // the active pane at risk (see `DestructivePaneActionConfirmationPolicy.decision`),
+            // the target pane at risk (see `DestructivePaneActionConfirmationPolicy.decision`),
             // but recomputing here — rather than hardcoding `true` — keeps this
             // call site honest if that gate ever changes independently.
-            let riskReason = session.activePane.flatMap { $0.closeRiskReason(at: now) }
+            let riskReason = targetPane.closeRiskReason(at: now)
             switch confirmDestructivePaneActionIfNeeded(
                 resolvedAction,
                 in: session,
                 displayedTitle: actionSession.title,
                 riskReason: riskReason,
-                at: now
+                at: now,
+                targetPane: targetPane
             ) {
             case .suppressed:
                 return
@@ -3328,6 +3397,12 @@ package struct AwesoMuxApp: App {
                     )
                 else { return }
                 ghosttyRuntime.discardSurface(for: closedPaneID)
+                if session.activePaneID == targetPaneID,
+                    session.layout.firstDocumentGroup?.selectedTerminal?.id == targetPaneID,
+                    let document = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?.selectedTab
+                {
+                    documentTabActions.requestFocus(for: document.id, in: sessionID)
+                }
                 announcePaneClosed()
             }
         case .closeWorkspace:
@@ -3418,7 +3493,8 @@ package struct AwesoMuxApp: App {
             in: refreshed,
             displayedTitle: actionSession.title,
             riskReason: riskReason,
-            at: now
+            at: now,
+            targetPane: target
         ) {
         case .suppressed:
             return
@@ -3771,11 +3847,7 @@ package struct AwesoMuxApp: App {
 
     private func finishMissionControl() {
         if !isAnySheetPresented, let target = missionControlTarget {
-            if let session = sessionStore.session(id: target.session),
-                let index = session.layout.visiblePaneIDs.firstIndex(of: target.pane)
-            {
-                focusTerminalPane(sessionID: session.id, paneID: target.pane, index: index)
-            } else {
+            if !focusTerminalPane(sessionID: target.session, paneID: target.pane) {
                 TerminalAccessibilityAnnouncer.announce(String(localized: "That pane is no longer available."))
             }
         }
@@ -4874,7 +4946,7 @@ package struct AwesoMuxApp: App {
                 sessionID: session.id,
                 activePaneID: session.activePaneID,
                 isSinglePane: session.layout.paneCount == 1,
-                selectedDocumentTabID: session.layout.firstDocumentGroup?.selectedTab?.id,
+                selectedDocumentTabID: session.layout.firstDocumentGroup?.selectedTabID,
                 displayedTitle: sessionTitles[session.id] ?? session.displayTitle()
             )
         }
@@ -4915,7 +4987,7 @@ package struct AwesoMuxApp: App {
             invocation.canResolveAgainstCurrentSelection(
                 sessionID: sessionStore.selectedSessionID,
                 paneID: sessionStore.selectedSession?.activePaneID,
-                documentTabID: sessionStore.selectedSession?.layout.firstDocumentGroup?.selectedTab?.id,
+                documentTabID: sessionStore.selectedSession?.layout.firstDocumentGroup?.selectedTabID,
                 isSinglePane: sessionStore.selectedSession.map { $0.layout.paneCount == 1 }
             )
         else {
@@ -5349,20 +5421,23 @@ package struct AwesoMuxApp: App {
 
     private func focusAgentPane(sessionID: TerminalSession.ID, paneID: UUID) {
         guard !isAnySheetPresented,
-            let owningSessionID = sessionStore.sessionIDContainingPane(paneID),
-            let session = sessionStore.session(id: owningSessionID),
-            let paneIndex = session.layout.paneIDs.firstIndex(of: paneID)
+            let owningSessionID = sessionStore.sessionIDContainingPane(paneID)
         else { return }
-        focusTerminalPane(sessionID: owningSessionID, paneID: paneID, index: paneIndex)
+        focusTerminalPane(sessionID: owningSessionID, paneID: paneID)
     }
 
-    private func focusTerminalPane(sessionID: TerminalSession.ID, paneID: UUID, index: Int) {
+    @discardableResult
+    private func focusTerminalPane(sessionID: TerminalSession.ID, paneID: UUID) -> Bool {
+        guard sessionStore.session(id: sessionID)?.layout.contains(paneID: paneID) == true else { return false }
         sessionStore.selectedSessionID = sessionID
         appDelegate.surfacePrimaryWindow()
         sessionStore.setActivePane(id: paneID, in: sessionID)
         // Navigation does not enable approval keys; permission-card focus is a separate command.
         PrimaryContentFocusRouter.requestTerminalFocus(sessionID: sessionID, paneID: paneID, sessionStore: sessionStore)
-        announcePaneFocused(index: index + 1)
+        if let number = sessionStore.session(id: sessionID)?.layout.visiblePaneNumber(for: paneID) {
+            announcePaneFocused(index: number)
+        }
+        return true
     }
 
     private func focusNextAgentNeedingAttention() {
@@ -5580,6 +5655,8 @@ package struct AwesoMuxApp: App {
                 selectAdjacentDocumentTab(offset: 1)
             },
             closeDocumentTab: closeSelectedDocumentTab,
+            newShellTab: openShellTab,
+            newLocalShellTab: openLocalShellTab,
             resumeAgentSession: resumeSelectedTranscriptSession,
             movePaneUp: {
                 moveActivePane(toWorkspaceEdge: .up)

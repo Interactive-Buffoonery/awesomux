@@ -23,7 +23,7 @@ override cannot be rebuilt, the running configuration stays in place.
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | **New Workspace** |
-| ⌘W | Routes to a compact terminal first: hides the Floating Panel or minimizes the expanded Terminal Companion without ending its process (a minimized Companion corner tab yields ⌘W back to the pane). When both compact surfaces are open and neither is focused, ⌘W acts on the frontmost. Otherwise, **Close Pane** — or **Close Workspace** on a workspace's last pane (soft close, ⇧⌘T reopens), or **Close Window** when no session is selected; may ask before interrupting active pane or workspace work |
+| ⌘W | Routes to a compact terminal first: hides the Floating Panel or minimizes the expanded Terminal Companion without ending its process (a minimized Companion corner tab yields ⌘W back to the pane). When both compact surfaces are open and neither is focused, ⌘W acts on the frontmost. Otherwise, closes the focused terminal tab or pane. On a workspace's last pane it closes the workspace (soft close, ⇧⌘T reopens). With no workspace selected it closes the window. May ask before interrupting running work. |
 
 ## Workspace menu
 
@@ -48,7 +48,7 @@ Workspace lifecycle, navigation, and notifications. Layout presets live here too
 
 ## Pane menu
 
-Everything scoped to a pane inside the selected workspace: splits, close/rename, find, resize, focus, movement, and the document tab strip.
+Everything scoped to a pane inside the selected workspace: splits, close/rename, find, resize, focus, movement, and the tab strip.
 
 Choose **Pane → Split Relative to Pane** in a multi-pane workspace to select an existing pane by number and title, then choose where its new neighbor opens. The new pane takes focus and inherits the selected pane’s local launch directory and execution plan. For SSH panes, the remote shell chooses its starting directory. The Pane menu and command palette also offer **Split Left** and **Split Up** for the active pane.
 
@@ -70,10 +70,11 @@ Splitting or closing a terminal pane redistributes space along the affected row 
 | ⌥⌘1…⌥⌘6 | Focus Pane 1…6 | All six rows are always present, each disabled past the live pane count. Same reasoning as the ⌘1…⌘9 jump rows — an unrendered row would release its chord. Stops at six because that is already past comfortable pane density; splits themselves are unbounded, and **Previous / Next Pane** reach anything beyond six. Targeting a live pane that is already active still moves keyboard focus into its terminal. A pane covered by its reconnect screen becomes active without focusing the unavailable terminal beneath it. |
 | ⌥⌘↑ ⌥⌘↓ ⌥⌘← ⌥⌘→ | Move Pane Up / Down / Left / Right | Moves the active pane to that workspace edge; disabled when the move would be a no-op |
 | ⌥⌘S | Swap Pane With Next | Keyboard parity for the center-zone drag-swap |
-| ⌃Tab / ⌃⇧Tab | *(no menu item)* | From a terminal with documents open, leaves terminal input and follows the window's key-view loop. Tab selection controls and document text participate; plain Tab still belongs to the shell. These non-menu shortcuts cannot be rebound in Settings → Keys. |
-| ⌃⌘[ | Previous Document Tab | Requires multiple document tabs |
-| ⌃⌘] | Next Document Tab | Requires multiple document tabs |
-| ⌃⌘W | Close Document Tab | Requires at least one document tab; the strip's per-tab close control refuses first responder, so this is the keyboard route |
+| ⌃Tab / ⌃⇧Tab | *(no menu item)* | From a terminal with tabs open, leaves terminal input and follows the window's key-view loop. Tab selection controls and document text participate, while plain Tab still belongs to the shell. These non-menu shortcuts cannot be rebound in Settings → Keys. |
+| ⌘T | New Shell Tab | Opens another shell in the workspace's tab group. Creates the group beside the active pane when needed. |
+| ⌃⌘[ | Previous Tab | Requires multiple tabs |
+| ⌃⌘] | Next Tab | Requires multiple tabs |
+| ⌃⌘W | Close Tab | Requires at least one tab; the strip's per-tab close control refuses first responder, so this is the keyboard route |
 | ⌃⌘R | Resume Agent Session | Stages the selected transcript's exact provider resume command without submitting it. The row stays enabled when a workspace is selected so its chord cannot leak into the terminal; invoking it without a transcript explains what is missing |
 
 *(**Close Pane** is under Pane; its chord is ⌘W via the File-slot binding described in ADR 0002, so the menu row itself carries no key equivalent.)*
@@ -133,7 +134,7 @@ awesoMux loads Ghostty config for terminal behavior and appearance, but Ghostty 
 
 ## Reading documents by keyboard
 
-Use Control-Tab to leave terminal input and reach the document tab strip. Tab
+Use Control-Tab to leave terminal input and reach the tab strip. Tab
 through the titles to enumerate documents, then press Return or Space to select one.
 Selecting a tab yourself, including with Control-Command-[ or
 Control-Command-], moves keyboard and VoiceOver focus to its text. Documents
