@@ -138,7 +138,7 @@ extension GhosttySurfaceNSView {
                     }
                 }
             }
-            if pane.isLocalBrowserSource, runtime.terminalBrowserSettings?.canOpenLinks(from: sessionStore) == true {
+            if pane.isLocalBrowserSource, runtime.terminalBrowserSettings?.canOpen(from: sessionStore) == true {
                 actions.append(
                     (
                         String(localized: "Open in Terminal Browser", comment: "Open a local link in the workspace’s Terminal Browser."),

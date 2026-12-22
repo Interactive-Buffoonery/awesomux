@@ -95,7 +95,7 @@ final class TerminalBrowserSettingsModel {
     }
 
     /// Floating panels keep their own store and have no place for a browser tab.
-    func canOpenLinks(from source: SessionStore) -> Bool {
+    func canOpen(from source: SessionStore) -> Bool {
         store === source
     }
 

@@ -226,7 +226,7 @@ final class TerminalPRLinks {
         else {
             guard Self.isLocalWebLink(url),
                 let pane = store.session(id: sessionID)?.layout.pane(id: paneID), pane.isLocalBrowserSource,
-                let browserSettings, browserSettings.canOpenLinks(from: store)
+                let browserSettings, browserSettings.canOpen(from: store)
             else {
                 GhosttyRuntime.openURL(url)
                 return

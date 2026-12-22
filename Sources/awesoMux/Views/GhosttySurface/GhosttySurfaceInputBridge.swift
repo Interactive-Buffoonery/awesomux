@@ -1087,6 +1087,9 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     /// child is focused), the `isFirstResponder` gate disables the terminal
     /// edit actions — that fallthrough is intentional, not a gap.
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(openTerminalBrowserBeside(_:)) {
+            return runtime.terminalBrowserSettings?.canOpen(from: sessionStore) == true
+        }
         // Both trailing arguments are `@autoclosure`: AppKit revalidates every
         // Edit-menu item on every Cmd-modified keystroke, and neither the
         // render-mutex lock behind `ghostty_surface_has_selection` nor the
@@ -1096,7 +1099,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // The pasteboard check reads metadata only — see
         // `declaresSupportedContent`. Reading its contents here would trip
         // macOS 15's paste-permission alert every time a menu opens.
-        Self.terminalEditActionValidation(
+        return Self.terminalEditActionValidation(
             action: item.action,
             hasSurface: surface != nil,
             isFirstResponder: window?.firstResponder === self,
