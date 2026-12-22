@@ -56,6 +56,12 @@ struct PullRequestPaneView: View {
     @State private var reviewDrafts = PullRequestReviewDraftStore.shared
     @State private var reviewJump: PublishedChangesView.ReviewJump?
     @State private var changesActivation: PublishedChangesView.Activation?
+    private final class FocusTargets {
+        weak var reader: NSView?
+        weak var changes: NSView?
+    }
+
+    @State private var focusTargets = FocusTargets()
     @State private var scope: PullRequestViewState.View = .pullRequest
     @FocusState private var changesFocused: Bool
     @State private var anchor: String?
@@ -437,7 +443,10 @@ struct PullRequestPaneView: View {
                     isVisible: isVisible && scope == .changes, reviewJump: reviewJump,
                     onReviewLine: beginLineReview,
                     onReviewSnapshot: selectPublishedReviewSnapshot,
-                    onFocusableView: { if scope == .changes { onFocusableView?($0) } },
+                    onFocusableView: {
+                        focusTargets.changes = $0
+                        if scope == .changes { onFocusableView?($0) }
+                    },
                     activation: changesActivation,
                     onActivationConsumed: { activation in
                         if changesActivation == activation { changesActivation = nil }
@@ -450,6 +459,11 @@ struct PullRequestPaneView: View {
                 .opacity(scope == .changes ? 1 : 0)
                 .allowsHitTesting(scope == .changes)
                 .accessibilityHidden(scope != .changes)
+            }
+            .onChange(of: scope) {
+                if let target = scope == .changes ? focusTargets.changes : focusTargets.reader {
+                    onFocusableView?(target)
+                }
             }
         } else if currentFeed == nil || requiresSettings(currentFeed?.problem) {
             connectionProblem(currentFeed?.problem)
@@ -701,7 +715,10 @@ struct PullRequestPaneView: View {
                     : String(localized: "No description")
                 PullRequestDescriptionText(
                     source: body, trustedHost: identity?.host, search: documentSearch,
-                    onTextViewAvailable: { if scope == .pullRequest { onFocusableView?($0) } },
+                    onTextViewAvailable: {
+                        focusTargets.reader = $0
+                        if scope == .pullRequest { onFocusableView?($0) }
+                    },
                     isRendered: $descriptionRendered
                 )
                 .padding(.top, 6)
