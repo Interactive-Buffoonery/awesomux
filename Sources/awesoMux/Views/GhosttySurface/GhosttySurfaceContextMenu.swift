@@ -182,7 +182,7 @@ extension GhosttySurfaceNSView {
                 guard liveLinkPane() != nil else { return }
                 action.1()
             }
-            let item = NSMenuItem(title: action.0, action: #selector(TerminalLinkMenuAction.perform(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: action.0, action: #selector(TerminalLinkMenuAction.runAction(_:)), keyEquivalent: "")
             item.target = target
             item.representedObject = target
             menu.insertItem(item, at: index)
@@ -332,7 +332,8 @@ private final class TerminalLinkMenuAction: NSObject {
         self.action = action
     }
 
-    @objc func perform(_ sender: Any?) {
+    // Not `perform(_:)`: that selector resolves to NSObject's `performSelector:`.
+    @objc func runAction(_ sender: Any?) {
         action()
     }
 }
