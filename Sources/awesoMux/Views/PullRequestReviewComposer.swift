@@ -191,19 +191,6 @@ struct PullRequestReviewComposer: View {
                         } else {
                             readOnlyDraft
                         }
-
-                        if let message = draft.message {
-                            Text(message).foregroundStyle(Color.aw.railText)
-                        } else if draft.isUncertain, reconciliationTarget == nil {
-                            Text("Refresh this pull request to verify the connection before checking review status.")
-                                .foregroundStyle(Color.aw.railText)
-                        } else if store.hasBlockedReviewOnAnotherProfile(for: key) {
-                            Text("Open this pull request with the source control profile used for the earlier review to check its status.")
-                                .foregroundStyle(Color.aw.railText)
-                        } else if !draft.isSubmitting, !draft.isUncertain, store.blocksSubmission(for: key) {
-                            Text("A previous submission needs to finish or be checked before you can send another review.")
-                                .foregroundStyle(Color.aw.railText)
-                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(3)
@@ -221,6 +208,20 @@ struct PullRequestReviewComposer: View {
                         proxy.scrollTo(initialLine, anchor: .center)
                     }
                 }
+            }
+            if let message = draft.message {
+                Text(message).foregroundStyle(Color.aw.railText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onChange(of: message, initial: true) { AccessibilityNotification.Announcement(message).post() }
+            } else if draft.isUncertain, reconciliationTarget == nil {
+                Text("Refresh this pull request to verify the connection before checking review status.")
+                    .foregroundStyle(Color.aw.railText)
+            } else if store.hasBlockedReviewOnAnotherProfile(for: key) {
+                Text("Open this pull request with the source control profile used for the earlier review to check its status.")
+                    .foregroundStyle(Color.aw.railText)
+            } else if !draft.isSubmitting, !draft.isUncertain, store.blocksSubmission(for: key) {
+                Text("A previous submission needs to finish or be checked before you can send another review.")
+                    .foregroundStyle(Color.aw.railText)
             }
             actionFooter
         }
@@ -320,7 +321,11 @@ struct PullRequestReviewComposer: View {
     @ViewBuilder
     private var actionFooter: some View {
         if draft.isSubmitting, !draft.isUncertain {
-            ProgressView(String(localized: "Sending to GitHub…")).controlSize(.small)
+            let status = String(localized: "Sending to GitHub…")
+            ProgressView(status)
+                .controlSize(.small)
+                .accessibilityLabel(status)
+                .onAppear { AccessibilityNotification.Announcement(status).post() }
         } else if let confirmation = visibleConfirmation {
             AwDecisionFooter(
                 action: String(localized: "Submit Review"),
