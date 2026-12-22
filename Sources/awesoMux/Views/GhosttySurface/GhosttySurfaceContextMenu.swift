@@ -184,6 +184,14 @@ extension GhosttySurfaceNSView {
         )
     }
 
+    @objc func openTerminalBrowserBeside(_ sender: Any?) {
+        runtime.terminalBrowserSettings?.requestOpen(in: sessionID, from: paneID)
+    }
+
+    @objc func openTerminalBrowserSettings(_ sender: Any?) {
+        runtime.terminalBrowserSettings?.openSettings?()
+    }
+
     /// Items keep AppKit's default nil target, so each action resolves through
     /// the responder chain to the focused surface exactly as the Edit menu's
     /// does. No key equivalents: the Edit menu already owns ⌘C/⌘V/⌘A, and a
@@ -228,6 +236,13 @@ extension GhosttySurfaceNSView {
             action: #selector(GhosttySurfaceNSView.selectionForFind(_:)),
             keyEquivalent: ""
         )
+        menu.addItem(.separator())
+        menu.addItem(
+            withTitle: String(localized: "Open Browser Beside", comment: "Terminal context menu action"),
+            action: #selector(GhosttySurfaceNSView.openTerminalBrowserBeside(_:)), keyEquivalent: "")
+        menu.addItem(
+            withTitle: KeyboardShortcutCatalog.browserSettingsTitle,
+            action: #selector(GhosttySurfaceNSView.openTerminalBrowserSettings(_:)), keyEquivalent: "")
         return menu
     }
 }

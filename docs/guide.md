@@ -452,15 +452,19 @@ Enable [background sessions](#leave-a-command-running) and open a new local pane
 
 Run the copied command to list available panes. Replace the final `list` with `watch --pane` followed by a pane ID from the list. The helper prints a snapshot and then streams live output as JSON lines with Base64 data. Press Control-C to stop watching. Revoking access also ends the stream. If a stalled reader leaves more than 8 MiB of live output queued at the daemon, the daemon disconnects that reader. Run the command again for a fresh snapshot.
 
-### Open Terminal Browser on the right
+### Open Terminal Browser beside your terminal
 
-In **Settings → Browser**, check whether awesoMux detected Terminal Browser or use **Choose Executable…** to find an existing copy. To install it yourself, review the disclosure and copy this command from Settings.
+Choose **Pane → Open Terminal Browser** from a local workspace. You can also search for **Open Terminal Browser** in the command palette, choose **Open Browser Beside** from a terminal’s context menu, or choose **Terminal Browser** from the tab strip’s **+** menu. The browser starts on its own start page. You can assign a shortcut in **Settings → Browser → Set Shortcut…**.
+
+If setup opens, review the disclosure. Choose an existing executable or copy this Homebrew command and run it yourself.
 
 ```sh
 brew install --cask terminal-browser
 ```
 
-Return to awesoMux, review the disclosure and select **Enable**. With **Keep sessions running in the background** off, open a new local terminal in a directory you own and run this command.
+Return to awesoMux and select **Enable**. The browser closes when you quit awesoMux, even with **Keep sessions running in the background** enabled. If Terminal Browser stops or you reopen the workspace, select **Reopen** in its pane to start it again. Saved browser panes retain at most a loopback origin.
+
+To open a specific page in a separate right split, turn off **Keep sessions running in the background**. Then use a new local terminal in a directory you own.
 
 ```sh
 terminal-browser open https://example.com --split right

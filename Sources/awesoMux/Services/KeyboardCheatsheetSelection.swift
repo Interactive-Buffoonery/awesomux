@@ -78,7 +78,7 @@ final class KeyboardCheatsheetModel {
 
 enum KeyboardCheatsheetCopyText {
     static func text(for entry: KeyboardShortcutEntry) -> String {
-        "\(entry.action) - \(shortcutText(for: entry))"
+        [entry.action, shortcutText(for: entry)].filter { !$0.isEmpty }.joined(separator: " - ")
     }
 
     private static func shortcutText(for entry: KeyboardShortcutEntry) -> String {

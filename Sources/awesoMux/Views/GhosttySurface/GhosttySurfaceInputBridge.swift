@@ -1488,7 +1488,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
 
     var isShellPane: Bool {
         // A headless surface can still hold the restored session after a fresh shell starts.
-        sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.agentKind == .shell
+        !pane.isBrowser && sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.agentKind == .shell
     }
 
     func shouldRefreshShellActivityForCommandSubmit(

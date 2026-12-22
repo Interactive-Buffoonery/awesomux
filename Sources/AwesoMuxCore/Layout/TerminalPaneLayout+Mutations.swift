@@ -212,18 +212,30 @@ public extension TerminalPaneLayout {
     func removingPane(id: TerminalPane.ID) -> TerminalPaneLayout? {
         guard let result = removingPanePreservingDocuments(id: id) else { return nil }
         if result.firstPane != nil { return result.normalizingCompanion() }
+        if case .documentGroup = self, result.firstWorkspaceTerminal != nil { return result }
 
         // The last split-tree terminal is gone. Fill its old slot with an
         // existing terminal tab so its surface keeps the same identity.
         guard var group = result.firstDocumentGroup,
-            let index = group.entries.firstIndex(where: { $0.id == group.selectedTabID && $0.terminal != nil })
-                ?? group.entries.firstIndex(where: { $0.id != group.companion?.tabID && $0.terminal != nil })
-                ?? group.entries.firstIndex(where: { $0.terminal != nil }),
-            let pane = group.entries[index].terminal,
-            let promoted = replacingPane(id: id, with: .pane(pane))
-        else { return nil }
-
+            let index = group.entries.firstIndex(where: { $0.id == group.selectedTabID && $0.terminal?.isBrowser == false })
+                ?? group.entries.firstIndex(where: { $0.id != group.companion?.tabID && $0.terminal?.isBrowser == false })
+                ?? group.entries.firstIndex(where: { $0.terminal?.isBrowser == false })
+        else {
+            guard var group = result.firstDocumentGroup,
+                let browser = group.entries.first(where: { $0.terminal?.isBrowser == true })
+            else { return nil }
+            group.companion = nil
+            group.selectedTabID = browser.id
+            return .documentGroup(group)
+        }
+        guard let pane = group.entries[index].terminal else { return nil }
         group.removeEntry(at: index)
+        if case .documentGroup = self {
+            return group.entries.isEmpty
+                ? .pane(pane)
+                : .split(TerminalSplit(orientation: .vertical, first: .pane(pane), second: .documentGroup(group), firstFraction: 0.6))
+        }
+        guard let promoted = replacingPane(id: id, with: .pane(pane)) else { return nil }
         return group.entries.isEmpty
             ? promoted.removingDocumentGroup(id: group.id)
             : promoted.replacingDocumentGroup(id: group.id, with: group)?.normalizingCompanion()

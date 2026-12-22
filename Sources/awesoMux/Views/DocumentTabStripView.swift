@@ -8,6 +8,7 @@ import SwiftUI
 struct WorkspaceTabActions {
     let newShell: () -> Void
     let newLocalShell: () -> Void
+    let openTerminalBrowser: () -> Void
     let openMarkdown: () -> Void
     let openBranchChanges: () -> Void
     let openPullRequest: () -> Void
@@ -71,7 +72,9 @@ struct DocumentTabStripView: View {
                         ForEach(Array(displayedEntries.enumerated()), id: \.element.id) { index, tab in
                             if let pane = tab.terminal {
                                 LiveTitleScope(sessionID: session.id, reads: .paneTitle(pane.id)) { titles in
-                                    pill(tab, title: titles.paneTitle(for: pane), index: index, proxy: proxy)
+                                    pill(
+                                        tab, title: pane.isBrowser ? String(localized: "Terminal Browser") : titles.paneTitle(for: pane),
+                                        index: index, proxy: proxy)
                                 }
                                 .id(tab.id)
                             } else if let document = tab.document {
@@ -131,6 +134,13 @@ struct DocumentTabStripView: View {
                         }
                         Divider()
                     }
+                    Button {
+                        actions.openTerminalBrowser()
+                    } label: {
+                        menuLabel(
+                            String(localized: "Terminal Browser"), icon: "globe",
+                            isOpen: group.entries.contains { $0.terminal?.isBrowser == true })
+                    }
                     let activePaneIsRemote = session.activePane?.executionPlan.remoteTarget != nil
                     Button(action: actions.newShell) {
                         Label(
@@ -167,7 +177,7 @@ struct DocumentTabStripView: View {
                             systemImage: "rectangle.split.2x1"
                         )
                     }
-                    .disabled(group.companion == nil && (group.tabToShowSideBySide == nil || isBrowsingFiles))
+                    .disabled(!session.layout.canToggleCompanion || (group.companion == nil && isBrowsingFiles))
                     Button {
                         actions.openPullRequest()
                     } label: {
@@ -573,7 +583,7 @@ private struct DocumentTabPill: View {
     }
 
     private var typeIcon: String {
-        if tab.terminal != nil { return "terminal" }
+        if let terminal = tab.terminal { return terminal.isBrowser ? "globe" : "terminal" }
         switch tab.document?.generatedDocumentKind {
         case .branchChanges: return "arrow.triangle.branch"
         case .githubIssue: return "exclamationmark.circle"

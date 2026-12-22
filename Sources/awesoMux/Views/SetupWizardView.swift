@@ -53,6 +53,7 @@ struct SetupWizardPage: View {
 
     @Environment(\.awAccent) private var accentResolver
     @AccessibilityFocusState private var stepFocused: Bool
+    @State private var browserSetupPresented = false
 
     private var steps: [SetupWizardStep] { controller.steps }
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
@@ -147,6 +148,20 @@ struct SetupWizardPage: View {
             }
         case .ready:
             SetupWizardReadyStep(store: store)
+            if let model = controller.browserSettings, model.status != .enabled {
+                Button(String(localized: "Set Up Terminal Browser…", comment: "Optional final setup wizard action")) {
+                    browserSetupPresented = true
+                }
+                .awButtonStyle(.ghost)
+                .sheet(isPresented: $browserSetupPresented) {
+                    TerminalBrowserSetupSheet(
+                        model: model,
+                        cancel: { browserSetupPresented = false },
+                        enabled: { browserSetupPresented = false }
+                    )
+                    .environment(store)
+                }
+            }
         }
     }
 

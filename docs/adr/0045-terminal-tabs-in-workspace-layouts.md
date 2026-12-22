@@ -19,6 +19,9 @@ Show Side by Side displays one selected tab below a split-tree terminal.
 The entry stays in the group at its original index. An optional companion
 value records the tab ID, the anchor terminal ID and the split fraction.
 Move Back to Tabs restores the entry to the strip and selects it.
+When Terminal Browser is selected, Show Side by Side moves the issue tab
+first or another tab below the terminal. Terminal Browser stays selected
+during both operations.
 
 The existing terminal enumeration and lookup include hidden tabs. Surface
 retention, daemon state, agent status and process warnings use that complete
@@ -32,19 +35,21 @@ Pane, document and group IDs share a namespace within the layout. A non-empty
 group has a valid strip selection. A focused grouped terminal is either the
 selected strip tab or the companion. Closing the anchor or leaving fewer than
 two entries returns the companion to the strip.
-Every workspace has at least one split-tree terminal. If the last such terminal
-is removed, promote the selected terminal tab, the first other terminal in
-the strip, or the companion terminal if it is the only remaining terminal.
+When the last split-tree terminal is removed, promote the selected shell
+tab, the first other shell tab in the strip, or a companion shell tab.
 Preserve its identity and remove the group when it runs out of entries.
-If there is no terminal tab to promote, closing the last terminal closes the
-workspace.
+A remaining Terminal Browser tab keeps the workspace open as a tab group.
+From this group, a new shell tab can join the group or a shell split can
+open beside it. Closing the last browser in the group promotes a remaining
+shell tab if the group still has no split-tree terminal.
+Otherwise, when no terminal tab remains to promote, close the workspace.
 
 ## Snapshot compatibility
 
 Extend [session snapshots](0005-session-persistence-json-snapshot.md)
 with schema v8. Choose v8 when any saved workspace or unexpired recently closed
-workspace contains a terminal or GitHub issue tab. Other snapshots use the existing v7
-representation. Document entries retain their plain encoding. Each terminal
+workspace contains a terminal tab, GitHub issue tab or Terminal Browser pane
+in a split. Other snapshots use the existing v7 representation. Document entries retain their plain encoding. Each terminal
 entry wraps its pane under a `terminal` key. Decode recovers individual bad
 entries and retains the order of surviving tabs. Restore folds multiple groups
 in tree order and remaps terminal associations after identity repair.

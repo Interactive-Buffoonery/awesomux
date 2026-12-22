@@ -14,6 +14,21 @@ public struct TerminalPane: Identifiable, Codable, Hashable, Sendable {
     public var terminalBackendMetadata: TerminalBackendMetadata {
         didSet { if terminalBackendMetadata != oldValue { remoteFileContext = nil } }
     }
+    public let isBrowser: Bool
+    public let browserOrigin: String?
+    public static let browserTitle = "Terminal Browser"
+
+    public static func loopbackBrowserOrigin(_ target: String?) -> String? {
+        guard let target, let url = URLComponents(string: target),
+            let scheme = url.scheme, scheme == "http" || scheme == "https",
+            let host = url.host, ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host),
+            url.user == nil, url.password == nil
+        else { return nil }
+
+        let address = host == "::1" ? "[::1]" : host
+        return "\(scheme)://\(address)" + (url.port.map { ":\($0)" } ?? "")
+    }
+
     public var title: String
     /// True once the user (or a programmatic rename) pinned a custom title, so
     /// the live OSC 0/2 terminal title stops overwriting it. Mirrors
@@ -225,9 +240,13 @@ public struct TerminalPane: Identifiable, Codable, Hashable, Sendable {
         remoteForegroundLivenessSnapshot: RemoteForegroundLivenessSnapshot? = nil,
         progressReport: TerminalProgressReport? = nil,
         unreadNotificationCount: Int = 0,
-        executionPlan: PaneExecutionPlan
+        executionPlan: PaneExecutionPlan,
+        isBrowser: Bool = false,
+        browserOrigin: String? = nil
     ) {
         self.id = id
+        self.isBrowser = isBrowser
+        self.browserOrigin = Self.loopbackBrowserOrigin(browserOrigin)
         self.terminalSessionID = terminalSessionID
         self.terminalBackendMetadata = terminalBackendMetadata
         self.title = title
@@ -393,7 +412,8 @@ public extension TerminalPane {
 
     /// Remote-owned panes expose a local stream only after a carrier was spawned.
     var localTerminalSessionName: String? {
-        executionPlan.remoteOwnedExecution == nil || terminalBackendMetadata == .amxRemoteCarrier
+        guard !isBrowser else { return nil }
+        return executionPlan.remoteOwnedExecution == nil || terminalBackendMetadata == .amxRemoteCarrier
             ? terminalSessionID.rawValue : nil
     }
 
@@ -498,6 +518,8 @@ public extension TerminalPane {
     // the exact failure mode the runtime-field exclusion exists to prevent.
     static func == (lhs: TerminalPane, rhs: TerminalPane) -> Bool {
         lhs.id == rhs.id
+            && lhs.isBrowser == rhs.isBrowser
+            && lhs.browserOrigin == rhs.browserOrigin
             && lhs.title == rhs.title
             && lhs.isTitleUserEdited == rhs.isTitleUserEdited
             && lhs.workingDirectory == rhs.workingDirectory
@@ -517,6 +539,8 @@ public extension TerminalPane {
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
+        hasher.combine(isBrowser)
+        hasher.combine(browserOrigin)
         hasher.combine(title)
         hasher.combine(isTitleUserEdited)
         hasher.combine(workingDirectory)

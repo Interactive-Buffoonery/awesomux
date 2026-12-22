@@ -4,6 +4,10 @@ import AwesoMuxCore
 
 extension GhosttySurfaceNSView {
     func closeAfterProcessExit(processAlive: Bool) {
+        if pane.isBrowser {
+            stopBrowserSurface(processAlive: processAlive)
+            return
+        }
         if ignoresProcessExitAfterCommandBridgeHeal {
             commandExitCache.clear()
             return
@@ -87,7 +91,27 @@ extension GhosttySurfaceNSView {
     @MainActor
     func handleChildExited() -> Bool {
         clearNativeRemotePwd()
+        if pane.isBrowser {
+            stopBrowserSurface(processAlive: false)
+            return true
+        }
         return commandBridgeEnactor.handleChildExited()
+    }
+
+    private func stopBrowserSurface(processAlive: Bool) {
+        let paneID = self.paneID
+        Task { @MainActor [weak self] in
+            guard let self, runtime.cachedSurfaceView(for: paneID) === self else { return }
+            if processAlive {
+                _ = sessionStore.closePane(id: paneID, in: sessionID)
+            } else if let layout = sessionStore.session(id: sessionID)?.layout,
+                layout.paneCount > 1, layout.splitTreePane(id: paneID) != nil
+            {
+                closeExitedPaneAndDiscardSurfaces()
+                return
+            }
+            runtime.discardSurface(for: paneID)
+        }
     }
 
     /// Forwarder retained for the existing view tests, which drive the bridge

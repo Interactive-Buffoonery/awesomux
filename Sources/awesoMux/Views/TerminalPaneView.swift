@@ -294,6 +294,19 @@ struct TerminalPaneLayoutView: View {
                     // Nested GeometryReader so the surface gets its TRUE remaining
                     // size for the AppKit PTY — the accent thickness is dynamic,
                     // so manual height math would be fragile.
+                    if pane.isBrowser, !runtime.mountedBrowserPanes.contains(pane.id) {
+                        VStack(spacing: AwSpacing.sectionGap) {
+                            Text(String(localized: "Terminal Browser is stopped", comment: "Stopped browser pane message"))
+                                .awFont(AwFont.UI.label)
+                                .foregroundStyle(Color.aw.text)
+                            Button(String(localized: "Reopen", comment: "Relaunch a stopped Terminal Browser pane")) {
+                                runtime.terminalBrowserSettings?.requestOpen(in: session.id, from: pane.id, reopening: true)
+                            }
+                            .awButtonStyle(.primary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.aw.surface.chrome)
+                    } else {
                     GeometryReader { surfaceProxy in
                         GhosttySurfaceRepresentable(
                             session: session,
@@ -364,6 +377,7 @@ struct TerminalPaneLayoutView: View {
                                 )
                             }
                         }
+                    }
                     }
                 }
                 // The accent rail rides ON TOP of the whole pane stack rather

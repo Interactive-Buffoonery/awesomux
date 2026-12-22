@@ -49,10 +49,10 @@ struct PaneLayoutReducer: Sendable {
 
     /// Seeds a fresh pane from the live title, never a pinned custom title.
     private static func freshPaneSeedTitle(from source: TerminalPane) -> String {
-        if let live = source.liveTerminalTitle, !live.isEmpty {
+        if !source.isBrowser, let live = source.liveTerminalTitle, !live.isEmpty {
             return live
         }
-        guard source.isTitleUserEdited else {
+        guard source.isBrowser || source.isTitleUserEdited else {
             return source.title
         }
         let basename = (source.workingDirectory as NSString).lastPathComponent
@@ -76,18 +76,25 @@ struct PaneLayoutReducer: Sendable {
         on edge: PaneMoveEdge,
         now: Date,
         workingDirectory: String? = nil,
-        preserveFocus: Bool = false
+        preserveFocus: Bool = false,
+        browserTarget: String? = nil
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         var session = session
-        guard let activePane = session.layout.pane(id: anchor ?? session.activePaneID) else {
+        guard let activePane = session.layout.pane(id: anchor ?? session.activePaneID),
+            browserTarget == nil || !activePane.isBrowser
+        else {
             return nil
         }
 
         let newPane = TerminalPane(
-            title: workingDirectory.map { ($0 as NSString).lastPathComponent } ?? Self.freshPaneSeedTitle(from: activePane),
+            title: browserTarget == nil
+                ? workingDirectory.map { ($0 as NSString).lastPathComponent } ?? Self.freshPaneSeedTitle(from: activePane)
+                : TerminalPane.browserTitle,
             workingDirectory: workingDirectory ?? activePane.workingDirectory,
             lastAgentStateChangeAt: now,
-            executionPlan: activePane.executionPlan.forNewSibling()
+            executionPlan: activePane.isBrowser ? .local : activePane.executionPlan.forNewSibling(),
+            isBrowser: browserTarget != nil,
+            browserOrigin: browserTarget
         )
 
         // `.done` outranks `.idle`, so clear stale completion before adding a
@@ -132,18 +139,27 @@ struct PaneLayoutReducer: Sendable {
         return (session, newPane.id)
     }
 
-    static func openShellTab(
+    static func openTerminalTab(
         in session: TerminalSession,
         now: Date,
-        local: Bool = false
+        local: Bool = false,
+        isBrowser: Bool = false,
+        sourcePaneID: TerminalPane.ID? = nil
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
-        guard let source = session.activePane else { return nil }
+        let active = session.layout.pane(id: sourcePaneID ?? session.activePaneID)
+        guard let source = active?.isBrowser == false ? active : session.panes.first(where: { !$0.isBrowser }) ?? active else {
+            return nil
+        }
+        guard !isBrowser || (!source.isBrowser && source.id == active?.id && source.executionPlan == .local && source.remoteHost == nil)
+        else { return nil }
         let workingDirectory = local ? "~" : source.workingDirectory
         let pane = TerminalPane(
-            title: local ? (workingDirectory as NSString).lastPathComponent : freshPaneSeedTitle(from: source),
+            title: isBrowser
+                ? TerminalPane.browserTitle : (local ? (workingDirectory as NSString).lastPathComponent : freshPaneSeedTitle(from: source)),
             workingDirectory: workingDirectory,
             lastAgentStateChangeAt: now,
-            executionPlan: local ? .local : source.executionPlan.forNewSibling()
+            executionPlan: local || source.isBrowser ? .local : source.executionPlan.forNewSibling(),
+            isBrowser: isBrowser
         )
         var session = session
         if var group = session.layout.firstDocumentGroup {
@@ -542,14 +558,15 @@ struct PaneLayoutReducer: Sendable {
         guard var group = session.layout.firstDocumentGroup else { return nil }
         let tab: PaneTab
         let anchor: TerminalPane.ID
+        let preservesBrowserSelection = group.selectedTerminal?.isBrowser == true
         let keepingFocus = keepingFocus && group.companion != nil
         if let companion = group.companion, let movingTab = group.companionTab {
             tab = movingTab
             anchor = companion.anchorPaneID
             group.companion = nil
-            if !keepingFocus || group.selectedTabID != session.activePaneID { group.selectedTabID = tab.id }
+            if !preservesBrowserSelection, !keepingFocus || group.selectedTabID != session.activePaneID { group.selectedTabID = tab.id }
         } else {
-            guard let movingTab = group.tabToShowSideBySide,
+            guard session.layout.firstPane != nil, let movingTab = group.tabToShowSideBySide,
                 let index = group.entries.firstIndex(where: { $0.id == movingTab.id })
             else { return nil }
             tab = movingTab
@@ -559,13 +576,18 @@ struct PaneLayoutReducer: Sendable {
                 ?? associated.flatMap { session.layout.splitTreePane(id: $0)?.id }
                 ?? session.layout.firstPaneID
             let remaining = group.entries.filter { $0.id != tab.id }
-            group.selectedTabID = remaining[min(index, remaining.count - 1)].id
+            if group.selectedTabID == tab.id {
+                group.selectedTabID = remaining[min(index, remaining.count - 1)].id
+            }
             group.companion = DocumentGroup.Companion(tabID: tab.id, anchorPaneID: anchor, firstFraction: 0.5)
         }
         guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
         var updated = session
         updated.layout = layout
-        if !keepingFocus { updated.activePaneID = tab.terminal?.id ?? anchor }
+        if !keepingFocus {
+            let browser = preservesBrowserSelection ? group.selectedTerminal : nil
+            updated.activePaneID = browser?.id ?? tab.terminal?.id ?? anchor
+        }
         syncSessionChromeToActivePane(&updated)
         return (updated, tab)
     }
@@ -759,8 +781,8 @@ struct PaneLayoutReducer: Sendable {
         id paneID: TerminalPane.ID,
         in session: TerminalSession
     ) -> TerminalSession? {
-        guard session.layout.pane(id: paneID) != nil,
-            session.activePaneID != paneID
+        guard let pane = session.layout.pane(id: paneID),
+            session.activePaneID != paneID || (pane.isBrowser && !session.layout.visiblePaneIDs.contains(paneID))
         else {
             return nil
         }
@@ -892,7 +914,7 @@ struct PaneLayoutReducer: Sendable {
         } else {
             let previousIndex = session.layout.visiblePaneIDs.firstIndex(of: paneID) ?? 0
             let visibleIDs = layout.visiblePaneIDs
-            activeReplacementID = visibleIDs[min(previousIndex, visibleIDs.count - 1)]
+            activeReplacementID = visibleIDs.isEmpty ? layout.firstPaneID : visibleIDs[min(previousIndex, visibleIDs.count - 1)]
         }
 
         session.layout = automaticallySize ? layout.resizingAfterPaneCountChange(from: session.layout) : layout
@@ -1079,7 +1101,7 @@ struct PaneLayoutReducer: Sendable {
         executionPlan: PaneExecutionPlan? = nil
     ) -> RecycleResult? {
         var session = session
-        guard let activePane = session.activePane else {
+        guard let activePane = session.activePane, !activePane.isBrowser else {
             return nil
         }
 
@@ -1144,7 +1166,7 @@ struct PaneLayoutReducer: Sendable {
         localShellOwnsTerminal: @autoclosure () -> Bool = false
     ) -> TerminalSession? {
         var session = session
-        guard var pane = session.layout.pane(id: paneID) else {
+        guard var pane = session.layout.pane(id: paneID), !pane.isBrowser else {
             return nil
         }
 
@@ -1477,7 +1499,7 @@ struct PaneLayoutReducer: Sendable {
         // A user-renamed workspace wins. Otherwise follow the active pane's
         // live title. A lone pane has no title bar, so only the workspace bar
         // can show its pinned title, including agent renames.
-        if !session.isTitleUserEdited {
+        if !session.isTitleUserEdited, !activePane.isBrowser {
             if session.layout.paneCount == 1, activePane.isTitleUserEdited {
                 session.title = activePane.title
             } else if let live = activePane.liveTerminalTitle {

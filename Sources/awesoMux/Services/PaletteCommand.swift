@@ -155,6 +155,8 @@ struct PaletteAppActions {
     let nextDocumentTab: @MainActor () -> Void
     let toggleCompanionTab: @MainActor () -> Void
     let closeDocumentTab: @MainActor () -> Void
+    var openTerminalBrowser: @MainActor () -> Void = {}
+    var browserSettings: @MainActor () -> Void = {}
     var newShellTab: @MainActor () -> Void = {}
     var newLocalShellTab: @MainActor () -> Void = {}
     let resumeAgentSession: @MainActor () -> Void
@@ -482,7 +484,7 @@ enum PaletteCommandRegistry {
                 // the active pane works the same for a multi-pane session.
                 keywords: ["restart", "shell", "recycle", "fresh", "reset"],
                 shortcut: nil,
-                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                isEnabled: hasSelectedSession && selected?.activePane?.isBrowser != true && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.restartShell
             ),
@@ -628,6 +630,26 @@ enum PaletteCommandRegistry {
                 run: actions.nextPane
             ),
             PaletteCommand(
+                id: KeyboardShortcutCatalog.openTerminalBrowser.id,
+                title: KeyboardShortcutCatalog.openTerminalBrowser.action,
+                subtitle: nil,
+                keywords: ["browser", "terminal", "tab"],
+                shortcut: KeyboardShortcutCatalog.openTerminalBrowser,
+                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                selectionScope: .pane,
+                run: actions.openTerminalBrowser
+            ),
+            PaletteCommand(
+                id: KeyboardShortcutCatalog.browserSettingsID,
+                title: KeyboardShortcutCatalog.browserSettingsTitle,
+                subtitle: nil,
+                keywords: ["browser", "settings"],
+                shortcut: nil,
+                isEnabled: !availability.isAnySheetPresented,
+                selectionScope: .none,
+                run: actions.browserSettings
+            ),
+            PaletteCommand(
                 id: KeyboardShortcutCatalog.newShellTab.id,
                 title: selectedPaneIsRemote
                     ? String(localized: "New Remote Terminal", comment: "Command that opens a shell tab on the active pane's SSH host.")
@@ -679,8 +701,7 @@ enum PaletteCommandRegistry {
                 keywords: ["tab", "split"],
                 shortcut: nil,
                 isEnabled: !availability.isAnySheetPresented
-                    && (selected?.layout.firstDocumentGroup?.companion != nil
-                        || selected?.layout.firstDocumentGroup?.tabToShowSideBySide != nil),
+                    && selected?.layout.canToggleCompanion == true,
                 selectionScope: .documentTab,
                 run: actions.toggleCompanionTab
             ),
@@ -1209,13 +1230,13 @@ enum PaletteCommandRegistry {
         }
 
         return commands.filter(\.isContextuallyAvailable).map { command in
-            guard let shortcut = command.shortcut else { return command }
+            guard let shortcut = command.shortcut.map({ KeyboardShortcutCatalog.resolved($0, keyboard: keyboard) }) else { return command }
             return PaletteCommand(
                 id: command.id,
                 title: command.title,
                 subtitle: command.subtitle,
                 keywords: command.keywords,
-                shortcut: KeyboardShortcutCatalog.resolved(shortcut, keyboard: keyboard),
+                shortcut: shortcut.isAssigned ? shortcut : nil,
                 isEnabled: command.isEnabled,
                 isContextuallyAvailable: command.isContextuallyAvailable,
                 selectionScope: command.selectionScope,

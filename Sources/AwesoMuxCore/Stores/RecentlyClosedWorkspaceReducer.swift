@@ -262,7 +262,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             return nil
         }
         guard let persistentLayout = entry.layout.removingBrowserOnlyGroups(),
-            persistentLayout.firstPane != nil
+            persistentLayout.firstWorkspaceTerminal != nil
         else {
             return nil
         }
@@ -330,7 +330,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // (a doc-only entry that should never have been persisted), bail
         // rather than trapping in `firstPaneID`.
         guard let restoredActivePaneID = paneIDRemap[entry.activePaneID]
-            ?? restoredLayout.firstPane?.id
+                ?? restoredLayout.firstWorkspaceTerminal?.id
         else {
             return nil
         }
@@ -563,8 +563,8 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // Closing remote-owned panes always kills their disposable SSH carrier.
         if preservedPaneID, !daemonIDWasSeen, pane.executionPlan.remoteOwnedExecution == nil {
             terminalSessionID = pane.terminalSessionID
-            terminalBackendMetadata = pane.terminalBackendMetadata
-            preservedDaemonIdentity = true
+            terminalBackendMetadata = pane.isBrowser ? .empty : pane.terminalBackendMetadata
+            preservedDaemonIdentity = !pane.isBrowser
         } else {
             terminalSessionID = SessionRestoreReducer.generateUniqueTerminalSessionID(
                 avoiding: &seenTerminalSessionIDs
@@ -599,7 +599,9 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                 : .idle,
             executionPlan: pane.hasExplicitExecutionPlan
                 ? pane.executionPlan
-                : legacyExecutionPlan
+                : legacyExecutionPlan,
+            isBrowser: pane.isBrowser,
+            browserOrigin: pane.browserOrigin
         )
     }
 

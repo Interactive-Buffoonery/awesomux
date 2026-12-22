@@ -104,7 +104,7 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
         // with no active pane. Only the reducer should construct sessions with
         // non-trivial layouts, and it never builds doc-only roots.
         precondition(
-            resolvedLayout.firstPane != nil,
+            resolvedLayout.firstWorkspaceTerminal != nil,
             "TerminalSession layout must contain at least one terminal pane; "
                 + "documents are auxiliary and cannot be a layout root"
         )
@@ -182,7 +182,7 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
         self.emoji = WorkspaceEmoji.validated(emoji)
         self.notificationsMuted = notificationsMuted
         self.moveOrigin = moveOrigin
-        self.layout = resolvedLayout.selectingTerminalTab(id: resolvedActivePaneID)
+        self.layout = resolvedLayout
         self.activePaneID = resolvedActivePaneID
     }
 
@@ -335,7 +335,7 @@ extension TerminalSession: Codable {
 
         // Reject document-only layouts before the initializer traps on a
         // missing terminal. Persistence can quarantine a decoding error.
-        if let layout, layout.firstPane == nil {
+        if let layout, layout.firstWorkspaceTerminal == nil {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(
                     codingPath: decoder.codingPath,

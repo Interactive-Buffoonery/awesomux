@@ -6,7 +6,7 @@ import SwiftUI
 /// Pass app copy as `String(localized:comment:)` at its definition so the
 /// catalog extractor sees it. Keep user-authored names and commands verbatim.
 struct SettingsSection<Content: View>: View {
-    let index: Int
+    let index: Int?
     let title: String
     var subtitle: String?
     var badge: String? = nil
@@ -14,13 +14,15 @@ struct SettingsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(kickerText)
-                .awFont(AwFont.Mono.kicker)
-                .tracking(1)
-                .textCase(.uppercase)
-                .foregroundStyle(Color.aw.railText)
-                .padding(.bottom, 6)
-                .accessibilityHidden(true)
+            if let index {
+                Text(kickerText(index))
+                    .awFont(AwFont.Mono.kicker)
+                    .tracking(1)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.aw.railText)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
+            }
 
             HStack(spacing: 8) {
                 Text(title)
@@ -56,7 +58,7 @@ struct SettingsSection<Content: View>: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var kickerText: String {
+    private func kickerText(_ index: Int) -> String {
         // Clamp to 0...99 so `%02d` always renders as a two-character kicker.
         let clamped = min(max(index, 0), 99)
         return String(format: "%02d", clamped)

@@ -28,7 +28,7 @@ public extension SessionStore {
             } else {
                 if operation == .list {
                     panes = try localAPIWorkspaces(lease.statusScope).flatMap { workspace in
-                        try workspace.panes.map { try localAPIPane($0, workspaceID: workspace.id) }
+                        try workspace.panes.filter { !$0.isBrowser }.map { try localAPIPane($0, workspaceID: workspace.id) }
                     }
                 } else {
                     let (workspace, anchor, target) = try resolveLocalAPIPane(request, scope: lease.statusScope)
@@ -62,13 +62,14 @@ public extension SessionStore {
         {
             guard paneID == expectedTarget.paneID, scope.allows(workspaceID: expectedTarget.workspaceID),
                 let expectedWorkspace = session(id: expectedTarget.workspaceID),
-                let currentPane = expectedWorkspace.layout.pane(id: paneID)
+                let currentPane = expectedWorkspace.layout.pane(id: paneID), !currentPane.isBrowser
             else { throw LocalAPIError.staleTarget }
             match = (expectedWorkspace, currentPane)
         } else {
             let nameKey = request.targetName.map(Self.localAPINameKey)
             let matches = localAPIWorkspaces(scope).flatMap { workspace in
                 workspace.panes.filter { pane in
+                    guard !pane.isBrowser else { return false }
                     if let paneID = request.paneID { return pane.id == paneID }
                     return pane.isTitleUserEdited && Self.localAPINameKey(pane.title) == nameKey
                 }.map { (workspace, $0) }

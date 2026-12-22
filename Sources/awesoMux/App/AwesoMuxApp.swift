@@ -492,6 +492,17 @@ package struct AwesoMuxApp: App {
                 minWidth: ContentView.minimumWindowWidth,
                 minHeight: ContentView.minimumWindowHeight
             )
+            .sheet(item: $terminalBrowserSettings.setupRequest) { request in
+                TerminalBrowserSetupSheet(
+                    model: terminalBrowserSettings,
+                    cancel: { terminalBrowserSettings.setupRequest = nil },
+                    enabled: { terminalBrowserSettings.completeSetup(id: request.id) }
+                )
+                .environment(appSettingsStore)
+                .onChange(of: request.source(in: sessionStore) != nil, initial: true) { _, exists in
+                    if !exists { terminalBrowserSettings.setupRequest = nil }
+                }
+            }
             .sheet(item: $workspaceEditRequest, onDismiss: handleRequestSheetDismiss) { request in
                 Group {
                     switch request.field {
@@ -764,6 +775,7 @@ package struct AwesoMuxApp: App {
                 keyboardCheatsheetController.appSettingsStore = appSettingsStore
                 aboutPanelController.appSettingsStore = appSettingsStore
                     firstRunTourController.appSettingsStore = appSettingsStore
+                    firstRunTourController.browserSettings = terminalBrowserSettings
                     firstRunTourController.onCreateFirstWorkspace = { paletteActions.newWorkspace() }
                     appDelegate.notificationBridge.defersAutomaticAuthorization = { [firstRunTourController] in
                         firstRunTourController.isVisible
@@ -1043,6 +1055,7 @@ package struct AwesoMuxApp: App {
                     WorkspaceTabActions(
                         newShell: openShellTab,
                         newLocalShell: openLocalShellTab,
+                        openTerminalBrowser: openTerminalBrowser,
                         openMarkdown: openMarkdownFile,
                         openBranchChanges: showBranchChangesForActivePane,
                         openPullRequest: { openPullRequestForActivePane() },
@@ -1083,7 +1096,14 @@ package struct AwesoMuxApp: App {
                 )
                 .environment(firstRunTourController)
             .appearanceBridge(appSettingsStore)
-            .modifier(CaptureOpenWindowAction(action: $openWindowAction))
+                .modifier(
+                    CaptureOpenWindowAction(action: $openWindowAction) { openWindow in
+                        let sectionRequest = settingsSectionRequest
+                        terminalBrowserSettings.openSettings = {
+                            sectionRequest.request(.browser)
+                            openWindow(id: AwesoMuxSceneID.settings)
+                        }
+                    })
         }
         .windowStyle(.hiddenTitleBar)
         // A stable scene id lets Dock/menu code call `openWindow(id:)`, but it
@@ -1684,6 +1704,13 @@ package struct AwesoMuxApp: App {
 
                 Divider()
 
+                Button(KeyboardShortcutCatalog.openTerminalBrowser.action, action: openTerminalBrowser)
+                    .keyboardShortcut(shortcut(KeyboardShortcutCatalog.openTerminalBrowser))
+                    .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+
+                Button(KeyboardShortcutCatalog.browserSettingsTitle) { openSettingsWindow(section: .browser) }
+                    .disabled(isAnySheetPresented)
+
                 let activePaneIsRemote = sessionStore.selectedSession?.activePane?.executionPlan.remoteTarget != nil
                 Button(
                     activePaneIsRemote ? String(localized: "New Remote Terminal") : KeyboardShortcutCatalog.newShellTab.action,
@@ -1721,9 +1748,7 @@ package struct AwesoMuxApp: App {
                 }
                 .disabled(
                     isAnySheetPresented || AppDialog.primary?.attachedSheet != nil
-                        || !(sessionStore.selectedSession?.layout.firstDocumentGroup.map {
-                            $0.companion != nil || $0.tabToShowSideBySide != nil
-                        } ?? false)
+                        || sessionStore.selectedSession?.layout.canToggleCompanion != true
                 )
 
                 Button(String(localized: "Close Tab")) {
@@ -1935,7 +1960,9 @@ package struct AwesoMuxApp: App {
             sessionStore.session(id: confirmed.id) == confirmed
         else { return }
         var daemonIDs: [TerminalSessionID] = []
-        confirmed.layout.forEachPane { daemonIDs.append($0.terminalSessionID) }
+        confirmed.layout.forEachPane {
+            if !$0.isBrowser { daemonIDs.append($0.terminalSessionID) }
+        }
         daemonIDs.append(contentsOf: floatingPanelController.floatingDaemonIDs(for: confirmed.id))
         floatingPanelController.evictFloatingSlot(for: confirmed.id)
         ghosttyRuntime.discardSurfaces(for: confirmed)
@@ -2803,6 +2830,10 @@ package struct AwesoMuxApp: App {
                 PrimaryContentFocusRouter.requestTerminalFocus(
                     sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
                 )
+            } else if let browser = group.selectedTerminal, browser.isBrowser {
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: browser.id, sessionStore: sessionStore
+                )
             } else if tab.terminal != nil {
                 PrimaryContentFocusRouter.requestTerminalFocus(
                     sessionID: sessionID, paneID: tab.id, sessionStore: sessionStore
@@ -3148,6 +3179,7 @@ package struct AwesoMuxApp: App {
 
     private var isAnySheetPresented: Bool {
         AppDialog.primary?.attachedSheet is AwModal
+            || terminalBrowserSettings.setupRequest != nil
             || workspaceEditRequest != nil
             || paneEditRequest != nil
             || workspaceGroupCreateRequest != nil
@@ -3308,6 +3340,13 @@ package struct AwesoMuxApp: App {
 
     private func openLocalShellTab() {
         openShellTab(local: true)
+    }
+
+    private func openTerminalBrowser() {
+        guard !isAnySheetPresented, let session = sessionStore.selectedSession else { return }
+        // A minimized window defers the surface that the browser launch waits for.
+        appDelegate.surfacePrimaryWindowIfNotVisible()
+        terminalBrowserSettings.requestOpen(in: session.id, from: session.activePaneID)
     }
 
     private func openShellTab() {
@@ -5746,6 +5785,8 @@ package struct AwesoMuxApp: App {
                 if let id = sessionStore.selectedSessionID { toggleCompanionTab(in: id) }
             },
             closeDocumentTab: closeSelectedDocumentTab,
+            openTerminalBrowser: openTerminalBrowser,
+            browserSettings: { openSettingsWindow(section: .browser) },
             newShellTab: openShellTab,
             newLocalShellTab: openLocalShellTab,
             resumeAgentSession: resumeSelectedTranscriptSession,
@@ -6266,9 +6307,13 @@ package struct AwesoMuxApp: App {
     private struct CaptureOpenWindowAction: ViewModifier {
         @Environment(\.openWindow) private var openWindow
         @Binding var action: OpenWindowAction?
+        var onCapture: (OpenWindowAction) -> Void
 
         func body(content: Content) -> some View {
-            content.onAppear { action = openWindow }
+            content.onAppear {
+                action = openWindow
+                onCapture(openWindow)
+            }
         }
     }
 

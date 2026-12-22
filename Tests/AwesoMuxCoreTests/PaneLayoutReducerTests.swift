@@ -53,9 +53,9 @@ struct PaneLayoutReducerTests {
             let session = try namedRemoteSession(name: sourceName)
             let source = try #require(session.activePane)
             let now = Date()
-            let tab = try #require(PaneLayoutReducer.openShellTab(in: session, now: now))
+            let tab = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: now))
             let split = try #require(PaneLayoutReducer.splitPane(in: tab.session, anchor: source.id, on: .right, now: now))
-            let chained = try #require(PaneLayoutReducer.openShellTab(in: split.session, now: now))
+            let chained = try #require(PaneLayoutReducer.openTerminalTab(in: split.session, now: now))
             var names = Set([sourceName])
             for result in [tab, split, chained] {
                 let plan = try #require(result.session.layout.pane(id: result.newPaneID)?.executionPlan)
@@ -74,7 +74,7 @@ struct PaneLayoutReducerTests {
     @Test
     func localTabFromRemotePaneStartsAtHome() throws {
         let session = try namedRemoteSession(name: "pond-build")
-        let result = try #require(PaneLayoutReducer.openShellTab(in: session, now: Date(), local: true))
+        let result = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: Date(), local: true))
         let pane = try #require(result.session.layout.pane(id: result.newPaneID))
         #expect(pane.executionPlan == .local)
         #expect(pane.workingDirectory == "~")
@@ -89,6 +89,102 @@ struct PaneLayoutReducerTests {
             executionPlan: .ssh(SSHExecution(target: target, remoteSessionName: name)))
         return TerminalSession(
             title: pane.title, workingDirectory: pane.workingDirectory, layout: .pane(pane), activePaneID: pane.id)
+    }
+
+    @MainActor
+    @Test func browserRemainsInTabsWhenLastShellExits() throws {
+        let shell = TerminalPane(title: "shell", workingDirectory: "~", executionPlan: .local)
+        let session = TerminalSession(title: "workspace", workingDirectory: "~", layout: .pane(shell))
+        let opened = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: Date(), isBrowser: true))
+        let closed = try #require(PaneLayoutReducer.closePane(id: shell.id, in: opened.session)?.session)
+        #expect(closed.layout.splitTreePaneIDs.isEmpty)
+        #expect(closed.layout.firstDocumentGroup?.selectedTerminal?.isBrowser == true)
+        #expect(closed.activePaneID == opened.newPaneID)
+
+        let saved = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [closed])], selectedSessionID: closed.id)
+        let store = SessionStore(restoring: try SessionSnapshot.decode(from: JSONEncoder().encode(saved)))
+        let restoredBrowser = try #require(store.session(id: closed.id)?.activePane)
+        #expect(restoredBrowser.isBrowser)
+        #expect(restoredBrowser.localTerminalSessionName == nil)
+
+        let document = DocumentPane(fileURL: URL(fileURLWithPath: "/tmp/notes.md"), title: "notes.md")
+        let group = DocumentGroup(entries: [.terminal(restoredBrowser), .document(document)], selectedTabID: document.id)
+        let reading = TerminalSession(
+            title: "workspace", workingDirectory: "~", layout: .documentGroup(group), activePaneID: closed.activePaneID)
+        #expect(!reading.layout.canToggleCompanion)
+        let readingSnapshot = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [reading])], selectedSessionID: reading.id)
+        let restoredReading = SessionStore(restoring: try SessionSnapshot.decode(from: JSONEncoder().encode(readingSnapshot)))
+        #expect(restoredReading.selectedSession?.layout.firstDocumentGroup?.selectedTabID == document.id)
+
+        store.closeSession(id: closed.id)
+        #expect(store.snapshot().schemaVersion == 8)
+        let snapshot = try SessionSnapshot.decode(from: JSONEncoder().encode(store.snapshot()))
+        let restored = SessionStore(restoring: snapshot)
+        let reopenedID = try #require(restored.reopenMostRecentlyClosed())
+        let reopened = try #require(restored.session(id: reopenedID))
+        #expect(reopened.layout.splitTreePaneIDs.isEmpty)
+        #expect(reopened.activePane?.isBrowser == true)
+        #expect(reopened.activePane?.terminalBackendMetadata.isEmpty == true)
+        #expect(reopened.activePane?.localTerminalSessionName == nil)
+    }
+
+    @MainActor
+    @Test func browserOnlyWorkspaceCanOpenShells() throws {
+        let browser = TerminalPane(
+            title: TerminalPane.browserTitle, workingDirectory: "/tmp/project", executionPlan: .local, isBrowser: true)
+        let group = DocumentGroup(entries: [.terminal(browser)], selectedTabID: browser.id)
+        let session = TerminalSession(title: "workspace", workingDirectory: "/tmp/project", layout: .documentGroup(group))
+        let tabbed = try #require(PaneLayoutReducer.openTerminalTab(in: session, now: Date()))
+        let tab = try #require(tabbed.session.activePane)
+        #expect(!tab.isBrowser)
+        #expect(tab.title == "project")
+        #expect(tab.workingDirectory == browser.workingDirectory)
+        #expect(tab.executionPlan == .local)
+        #expect(tabbed.session.layout.firstDocumentGroup?.selectedTerminal?.id == tab.id)
+
+        let groups = [SessionGroup(name: "work", sessions: [tabbed.session])]
+        let snapshot = SessionSnapshot(groups: groups, selectedSessionID: session.id)
+        let restored = SessionStore(restoring: try SessionSnapshot.decode(from: JSONEncoder().encode(snapshot)))
+        #expect(restored.selectedSession?.activePaneID == tab.id)
+        #expect(DaemonGCPlan.reachableSessionIDs(groups: groups, recentlyClosed: [], lastClosedTransient: nil) == [tab.terminalSessionID])
+
+        let closed = try #require(PaneLayoutReducer.closePane(id: browser.id, in: tabbed.session)?.session)
+        #expect(closed.layout.firstPane?.id == tab.id)
+
+        let split = try #require(PaneLayoutReducer.splitPane(in: session, anchor: browser.id, on: .right, now: Date()))
+        let shell = try #require(split.session.layout.splitTreePane(id: split.newPaneID))
+        #expect(shell.title == "project")
+        #expect(shell.executionPlan == .local)
+        #expect(split.session.layout.firstDocumentGroup?.selectedTerminal?.id == browser.id)
+        #expect(
+            PaneLayoutReducer.splitPane(in: session, anchor: browser.id, on: .right, now: Date(), browserTarget: "https://example.com")
+                == nil)
+    }
+
+    @MainActor
+    @Test func browserSplitSnapshotKeepsOnlyLoopbackOrigin() throws {
+        let shell = TerminalSession(title: "shell", workingDirectory: "~")
+        let shellOnly = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [shell])], selectedSessionID: shell.id)
+        #expect(shellOnly.schemaVersion == 7)
+
+        let browser = TerminalPane(
+            terminalBackendMetadata: TerminalBackendMetadata(rawValue: "amx:v1:established"),
+            title: "private?q=secret", workingDirectory: "~", executionPlan: .local, isBrowser: true,
+            browserOrigin: "http://localhost:8080/private?q=secret"
+        )
+        let session = TerminalSession(title: "workspace", workingDirectory: "~", layout: .pane(browser))
+        let snapshot = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [session])], selectedSessionID: session.id)
+        let bytes = try JSONEncoder().encode(snapshot)
+        #expect(snapshot.schemaVersion == 8)
+        let saved = String(decoding: bytes, as: UTF8.self)
+        #expect(!saved.contains("secret"))
+        #expect(!saved.contains("amx:v1:established"))
+        let restored = SessionStore(restoring: try SessionSnapshot.decode(from: bytes))
+        #expect(restored.session(id: session.id)?.activePane?.browserOrigin == "http://localhost:8080")
+        #expect(restored.session(id: session.id)?.activePane?.isBrowser == true)
+        #expect(TerminalPane.loopbackBrowserOrigin("https://example.org/private?q=secret") == nil)
+        #expect(TerminalPane.loopbackBrowserOrigin("http://localhost.example.org/private") == nil)
+        #expect(TerminalPane.loopbackBrowserOrigin("http://[::1]:8080/private") == "http://[::1]:8080")
     }
 
     private func splitResetsStaleDonePane() throws {

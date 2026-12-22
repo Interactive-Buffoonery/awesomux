@@ -12,5 +12,6 @@ struct ShortcutChordView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(binding.spokenForm)
+        .accessibilityHidden(!binding.isAssigned)
     }
 }

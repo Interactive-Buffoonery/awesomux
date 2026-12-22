@@ -166,6 +166,7 @@ extension GhosttySurfaceNSView {
 
     @MainActor
     func localAPIProcessSource() -> LocalAPIProcessSource? {
+        guard !pane.isBrowser else { return nil }
         if commandBridgeSessionID != nil {
             guard let daemon = commandBridgeEnactor.respawnLedger.lastIncarnation else { return nil }
             return .daemon(daemon)
@@ -224,6 +225,7 @@ extension GhosttySurfaceNSView {
     /// immediately undo a fresh kind.
     @MainActor
     func detectAgentExitedToShell() {
+        guard !pane.isBrowser else { return }
         // Live store read, not the view's captured pane snapshot: after a
         // reset the snapshot stays non-shell until the next SwiftUI update
         // pass, which would re-probe (and re-announce) every sampler tick.
@@ -511,6 +513,7 @@ extension GhosttySurfaceNSView {
     // one runtime-owned task.
 
     func updateTerminalTitle(_ title: String) {
+        guard !pane.isBrowser else { return }
         let now = CACurrentMediaTime()
         let pane = PaneStoreWriteKey(sessionID: sessionID, paneID: paneID)
         let lastWrite = terminalEventState.lastTerminalTitleStoreWrite
@@ -611,6 +614,7 @@ extension GhosttySurfaceNSView {
     }
 
     func updateWorkingDirectory(_ workingDirectory: String) {
+        guard !pane.isBrowser else { return }
         advanceRemotePwdGeneration()
         // Ordinary native PWD actions passed Ghostty's local-host check.
         // Managed remote cwd comes only from qualified raw reports or the daemon.
@@ -775,6 +779,7 @@ extension GhosttySurfaceNSView {
         durationNanoseconds: UInt64 = 0,
         finishedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
     ) {
+        guard !pane.isBrowser else { return }
         if let completion = ShellCommandCompletion(exitCode: exitCode, durationNanoseconds: durationNanoseconds) {
             sessionStore.recordCommandCompletion(
                 sessionID: sessionID, paneID: paneID, terminalSessionID: pane.terminalSessionID, executionPlan: pane.executionPlan,
@@ -878,6 +883,13 @@ extension GhosttySurfaceNSView {
 
         terminalEventState.lastAgentDetectionSample = now
         let visibleText = visibleTerminalText()
+        // A browser has no agent to detect, but VoiceOver still follows its text.
+        guard !pane.isBrowser else {
+            if let visibleText, visibleText != terminalEventState.lastAccessibilityReportedVisibleText {
+                accessibilityViewportChanged(to: visibleText)
+            }
+            return
+        }
         let sshCommand = unmanagedSSHForeground(now: now)
         let liveKindForGate = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.agentKind ?? .shell
         // Current controls must never come from user-scrollable history.
@@ -1263,7 +1275,7 @@ extension GhosttySurfaceNSView {
     }
 
     func applyAgentRuntimeEvent(_ event: AgentRuntimeEvent) {
-        guard AgentRuntimeConsent(enabledFileDropSources: enabledAgentRuntimeFileDropSources).allows(event) else {
+        guard !pane.isBrowser, AgentRuntimeConsent(enabledFileDropSources: enabledAgentRuntimeFileDropSources).allows(event) else {
             return
         }
 

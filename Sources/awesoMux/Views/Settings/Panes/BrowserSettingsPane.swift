@@ -8,11 +8,14 @@ struct BrowserSettingsPane: View {
     @Environment(AppSettingsStore.self) private var settings
     let window: @MainActor () -> NSWindow?
 
+    var isSetup = false
+    @State private var shortcutIssue: String?
+
     private let installCommand = "brew install --cask terminal-browser"
 
     var body: some View {
         SettingsSection(
-            index: 1,
+            index: isSetup ? nil : 1,
             title: String(localized: "Terminal Browser"),
             subtitle: String(localized: "Open websites and local HTML files beside your terminal."),
             badge: statusLabel
@@ -24,7 +27,7 @@ struct BrowserSettingsPane: View {
                     enableAction
                 }
                 executableRow
-                if model.canDisable {
+                if model.canDisable, !isSetup {
                     SettingsField(
                         label: String(localized: "Integration"),
                         hint: String(localized: "Open browser panes keep running after you disable the integration.")
@@ -36,10 +39,19 @@ struct BrowserSettingsPane: View {
             }
             .disabled(!model.canEdit || model.isApplying)
 
-            if model.status == .enabled {
+            if !isSetup {
+                shortcutRow
+            }
+
+            if model.status == .enabled, !isSetup {
+                note(
+                    String(
+                        localized: "Terminal Browser closes when you quit awesoMux, even with background sessions enabled.",
+                        comment: "Browser settings explanation of browser tab lifetime."
+                    ))
                 note(String(localized: "Open a new terminal to use the command."))
                 if settings.terminal.value.commandBridgeEnabled {
-                    note(String(localized: "Browser splits require Keep sessions running in the background to be off."))
+                    note(TerminalBrowserSettingsModel.backgroundSessionsExplanation)
                 }
             }
 
@@ -53,6 +65,35 @@ struct BrowserSettingsPane: View {
         .onChange(of: statusLabel) { _, label in TerminalAccessibilityAnnouncer.announce(label) }
         .onChange(of: model.issue) { _, issue in
             if let issue { TerminalAccessibilityAnnouncer.announce(issue) }
+        }
+    }
+
+    private var shortcutRow: some View {
+        let binding = KeyboardShortcutCatalog.resolved(KeyboardShortcutCatalog.openTerminalBrowser, keyboard: settings.keyboard.value)
+        return SettingsField(
+            label: String(localized: "Keyboard shortcut", comment: "Settings label for the Open Terminal Browser shortcut"),
+            hint: shortcutIssue
+        ) {
+            if !binding.displaySymbol.isEmpty {
+                Text(binding.displaySymbol).awFont(AwFont.Mono.kbd)
+            }
+            ShortcutCaptureButton(
+                binding: binding,
+                idleTitle: String(localized: "Set Shortcut…", comment: "Button to assign the Terminal Browser shortcut")
+            ) { candidate in
+                if let issue = KeyboardShortcutCatalog.validationMessage(for: candidate) {
+                    shortcutIssue = issue
+                } else if let collision = KeyboardShortcutCatalog.collision(
+                    for: candidate, assigning: binding.id, keyboard: settings.keyboard.value
+                ) {
+                    shortcutIssue = String(
+                        localized: "That shortcut is already used by \(collision.action).",
+                        comment: "Shortcut collision in Browser settings")
+                } else {
+                    settings.keyboard.update { $0.shortcuts[binding.id] = candidate }
+                    shortcutIssue = nil
+                }
+            }
         }
     }
 
@@ -161,6 +202,30 @@ struct BrowserSettingsPane: View {
         case .enabled: String(localized: "Enabled")
         case .disabled: String(localized: "Disabled")
         case .unavailable: String(localized: "Unavailable")
+        }
+    }
+}
+
+struct TerminalBrowserSetupSheet: View {
+    let model: TerminalBrowserSettingsModel
+    let cancel: () -> Void
+    let enabled: () -> Void
+    @FocusState private var cancelFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AwSpacing.sectionGap) {
+            BrowserSettingsPane(window: { NSApp.keyWindow }, isSetup: true)
+                .environment(model)
+            Button(String(localized: "Cancel"), role: .cancel, action: cancel)
+                .keyboardShortcut(.cancelAction)
+                .awButtonStyle(.ghost)
+                .focused($cancelFocused)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .dialogSurface()
+        .onAppear { cancelFocused = true }
+        .onChange(of: model.status, initial: true) { _, status in
+            if status == .enabled { enabled() }
         }
     }
 }

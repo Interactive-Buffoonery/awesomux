@@ -19,6 +19,8 @@ extension TerminalPane {
         case id
         case terminalSessionID
         case terminalBackendMetadata
+        case isBrowser
+        case browserOrigin
         case title
         case isTitleUserEdited
         case workingDirectory
@@ -33,11 +35,12 @@ extension TerminalPane {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let isBrowser = try container.decodeIfPresent(Bool.self, forKey: .isBrowser) ?? false
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             terminalSessionID: Self.decodeTerminalSessionID(from: container),
-            terminalBackendMetadata: Self.decodeTerminalBackendMetadata(from: container),
-            title: try container.decode(String.self, forKey: .title),
+            terminalBackendMetadata: isBrowser ? .empty : Self.decodeTerminalBackendMetadata(from: container),
+            title: isBrowser ? Self.browserTitle : try container.decode(String.self, forKey: .title),
             isTitleUserEdited: try container.decodeIfPresent(
                 Bool.self,
                 forKey: .isTitleUserEdited
@@ -66,10 +69,14 @@ extension TerminalPane {
                     Int.self,
                     forKey: .unreadNotificationCount
                 ) ?? 0),
-            executionPlan: try container.decodeIfPresent(
+            executionPlan: isBrowser
+                ? .local
+                : try container.decodeIfPresent(
                 PaneExecutionPlan.self,
                 forKey: .executionPlan
-            ) ?? .local
+                ) ?? .local,
+            isBrowser: isBrowser,
+            browserOrigin: isBrowser ? try? container.decodeIfPresent(String.self, forKey: .browserOrigin) : nil
         )
         // Missing and explicit-null plans are both legacy "unknown" values.
         // Only a successfully decoded non-null plan may suppress the owning
@@ -151,10 +158,18 @@ extension TerminalPane {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(terminalSessionID.rawValue, forKey: .terminalSessionID)
-        if !terminalBackendMetadata.isEmpty {
+        if !isBrowser, !terminalBackendMetadata.isEmpty {
             try container.encode(terminalBackendMetadata, forKey: .terminalBackendMetadata)
         }
-        try container.encode(title, forKey: .title)
+        try container.encode(isBrowser ? Self.browserTitle : title, forKey: .title)
+        if isBrowser {
+            try container.encode(true, forKey: .isBrowser)
+            try container.encodeIfPresent(Self.loopbackBrowserOrigin(browserOrigin), forKey: .browserOrigin)
+            try container.encode(workingDirectory, forKey: .workingDirectory)
+            try container.encode(PaneExecutionPlan.local, forKey: .executionPlan)
+            try container.encodeIfPresent(color, forKey: .color)
+            return
+        }
         try container.encode(isTitleUserEdited, forKey: .isTitleUserEdited)
         try container.encode(workingDirectory, forKey: .workingDirectory)
         try container.encode(executionPlan, forKey: .executionPlan)

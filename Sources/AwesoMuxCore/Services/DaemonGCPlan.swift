@@ -178,14 +178,20 @@ public enum DaemonGCPlan {
         var livePane = Set<TerminalSessionID>()
         for group in groups {
             for session in group.sessions {
-                session.layout.forEachPane { livePane.insert($0.terminalSessionID) }
+                session.layout.forEachPane {
+                    if !$0.isBrowser { livePane.insert($0.terminalSessionID) }
+                }
             }
         }
         var restorable = Set<TerminalSessionID>()
         for closed in recentlyClosed {
-            closed.layout.forEachPane { restorable.insert($0.terminalSessionID) }
+            closed.layout.forEachPane {
+                if !$0.isBrowser { restorable.insert($0.terminalSessionID) }
+            }
         }
-        lastClosedTransient?.layout.forEachPane { restorable.insert($0.terminalSessionID) }
+        lastClosedTransient?.layout.forEachPane {
+            if !$0.isBrowser { restorable.insert($0.terminalSessionID) }
+        }
         return (livePane, restorable.subtracting(livePane))
     }
 
