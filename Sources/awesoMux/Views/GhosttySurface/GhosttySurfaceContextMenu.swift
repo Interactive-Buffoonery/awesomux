@@ -1,4 +1,6 @@
 import AppKit
+import AwesoMuxConfig
+import AwesoMuxCore
 import GhosttyKit
 
 /// Terminal surface context menu: right-click, ctrl+left-click, and the
@@ -108,44 +110,79 @@ extension GhosttySurfaceNSView {
         let link = nativeMouseLink.withLock { $0 }
         guard !link.isUpdatingPosition, let value = link.value,
             let url = OpenURLAction.resolve(value),
-            TerminalPRLink(recognizing: url) != nil || TerminalPRLinks.recognizedIssue(url) != nil,
             let session = sessionStore.session(id: sessionID),
             let pane = session.layout.pane(id: paneID)
         else { return menu }
-        var actions: [(String, @MainActor () -> Void)] = [
-            (
-                String(localized: "Open in awesoMux"),
+        let localLink = TerminalPRLinks.isLocalWebLink(url)
+        let isPullRequest = TerminalPRLink(recognizing: url) != nil
+        guard localLink || isPullRequest || TerminalPRLinks.recognizedIssue(url) != nil else { return menu }
+
+        let liveLinkPane: @MainActor @Sendable () -> TerminalPane? = { [weak self] in
+            guard let self, self.currentMouseSurfaceIdentity == identity,
+                self.sessionID == session.id, self.paneID == pane.id,
+                let live = self.sessionStore.session(id: session.id)?.layout.pane(id: pane.id),
+                live.terminalSessionID == pane.terminalSessionID, live.remotePresentationHost == pane.remotePresentationHost
+            else { return nil }
+            return live
+        }
+
+        var actions: [(String, @MainActor @Sendable () -> Void)] = []
+        if localLink {
+            func opening(_ destination: TerminalConfig.LocalLinkDestination) -> @MainActor @Sendable () -> Void {
                 { [weak self] in
-                    guard let self else { return }
-                    TerminalPRLinks.shared.open(url, session: session, pane: pane, store: self.sessionStore)
+                    Task { @MainActor in
+                        guard let self, let live = liveLinkPane(),
+                            destination != .terminalBrowser || live.isLocalBrowserSource
+                        else { return }
+                        await GhosttyRuntime.openURLAction(OpenURLAction(value), from: self, localDestination: destination)
+                    }
                 }
-            ),
-            (String(localized: "Open in Browser"), { GhosttyRuntime.openURL(url) }),
+            }
+            if pane.isLocalBrowserSource, runtime.terminalBrowserSettings?.canOpen(from: sessionStore) == true {
+                actions.append(
+                    (
+                        String(localized: "Open in Terminal Browser", comment: "Open a local link in the workspace’s Terminal Browser."),
+                        opening(.terminalBrowser)
+                    ))
+            }
+            actions.append(
+                (
+                    String(localized: "Open in Default Browser", comment: "Open a local link in the Mac’s default browser."),
+                    opening(.defaultBrowser)
+                ))
+        } else {
+            actions = [
+                (
+                    String(localized: "Open in awesoMux"),
+                    { @MainActor @Sendable [weak self] in
+                        guard let self else { return }
+                        TerminalPRLinks.shared.open(url, session: session, pane: pane, store: self.sessionStore)
+                    }
+                ),
+                (String(localized: "Open in Browser"), { @MainActor @Sendable in GhosttyRuntime.openURL(url) }),
+            ]
+        }
+        actions.append(
             (
-                String(localized: "Copy URL"),
-                {
+                String(localized: "Copy URL", comment: "Copy the terminal link to the clipboard."),
+                { @MainActor @Sendable in
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(url.absoluteString, forType: .string)
                 }
-            ),
-        ]
-        if TerminalPRLink(recognizing: url) != nil {
+            ))
+        if isPullRequest {
             actions.insert(
                 (
                     String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it."),
-                    { TerminalPRLinks.shared.link(url, session: session, pane: pane) }
+                    { @MainActor @Sendable in TerminalPRLinks.shared.link(url, session: session, pane: pane) }
                 ), at: 1)
         }
         for (index, action) in actions.enumerated() {
-            let target = TerminalLinkMenuAction { [weak self] in
-                guard let self, self.currentMouseSurfaceIdentity == identity,
-                    self.sessionID == session.id, self.paneID == pane.id,
-                    let livePane = self.sessionStore.session(id: session.id)?.layout.pane(id: pane.id),
-                    livePane.terminalSessionID == pane.terminalSessionID, livePane.remotePresentationHost == pane.remotePresentationHost
-                else { return }
+            let target = TerminalLinkMenuAction {
+                guard liveLinkPane() != nil else { return }
                 action.1()
             }
-            let item = NSMenuItem(title: action.0, action: #selector(TerminalLinkMenuAction.perform(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: action.0, action: #selector(TerminalLinkMenuAction.runAction(_:)), keyEquivalent: "")
             item.target = target
             item.representedObject = target
             menu.insertItem(item, at: index)
@@ -295,7 +332,8 @@ private final class TerminalLinkMenuAction: NSObject {
         self.action = action
     }
 
-    @objc func perform(_ sender: Any?) {
+    // Not `perform(_:)`: that selector resolves to NSObject's `performSelector:`.
+    @objc func runAction(_ sender: Any?) {
         action()
     }
 }

@@ -83,6 +83,45 @@ struct TerminalBrowserSettingsTests {
         #expect(model.setupRequest == nil)
     }
 
+    @Test(arguments: [
+        ("http://localhost:8080/path?token=example", true),
+        ("https://127.0.0.1", true),
+        ("http://[::1]:8000", true),
+        ("http://localhost.example.com", false),
+        ("http://foo.localhost", false),
+        ("http://0.0.0.0", false),
+        ("ftp://localhost", false),
+        ("https://user:pass@localhost", false),
+    ])
+    func localLinkRouting(value: String, eligible: Bool) throws {
+        let url = try #require(URL(string: value))
+        #expect(TerminalPRLinks.isLocalWebLink(url) == eligible)
+
+        let local = TerminalPane(title: "Shell", workingDirectory: "/", executionPlan: .local)
+        var connected = local
+        connected.remoteHost = "example.com"
+        var connecting = local
+        connecting.pendingRemoteSSHTarget = "example.com"
+        #expect(local.isLocalBrowserSource)
+        #expect(!connected.isLocalBrowserSource)
+        #expect(!connecting.isLocalBrowserSource)
+        let target = try #require(RemoteTarget(user: "dev", host: "example.com"))
+        var managed = local
+        managed.executionPlan = .ssh(SSHExecution(target: target))
+        #expect(!managed.isLocalBrowserSource)
+    }
+
+    @Test func exactBrowserDeviceMatch() throws {
+        let device = try #require(TerminalBrowserBridge.terminalDevice("/dev/tty"))
+        let match = #"{"key":"browser-a","tty":"/dev/tty","pid":123}"#
+        let other = #"{"key":"browser-b","tty":null,"pid":456}"#
+        let duplicate = #"{"key":"browser-c","tty":"/dev/tty","pid":789}"#
+        for (entries, expected) in [([other, match], "browser-a"), ([other], nil), ([match, duplicate], nil)] {
+            let listing = Data("{\"browsers\":[\(entries.joined(separator: ","))]}".utf8)
+            #expect(TerminalBrowserBridge.browserKey(in: listing, on: device) == expected)
+        }
+    }
+
     private nonisolated static func connect(_ path: String) throws -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         try #require(fd >= 0)

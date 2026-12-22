@@ -33,7 +33,7 @@ final class GhosttySurfaceInputState {
     /// at release for ⌘-clicks, but exposes no link-at-position query API for the
     /// app to do the same. Every open still routes through the resolve/classify
     /// gates (blocked classes always confirm).
-    var armedLinkClickValue: String?
+    var armedLinkClick: (value: String, isLocal: Bool)?
     /// Bound Markdown clicks retain their raw path and press-time authority.
     var armedMarkdownClick: GhosttySurfaceMarkdownClick?
     /// Remains active after drag cancellation so the paired native release

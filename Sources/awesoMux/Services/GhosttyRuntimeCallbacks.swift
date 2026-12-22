@@ -187,8 +187,12 @@ extension GhosttyRuntime {
         case GHOSTTY_ACTION_OPEN_URL:
             let urlAction = OpenURLAction(action.action.open_url)
             if let view = surfaceView(from: target) {
+                let wasLocal = onMainThreadSynchronously {
+                    view.surface == target.target.surface
+                        && view.sessionStore.session(id: view.sessionID)?.layout.pane(id: view.paneID)?.isLocalBrowserSource == true
+                }
                 Task { @MainActor in
-                    await openURLAction(urlAction, from: view)
+                    await openURLAction(urlAction, from: view, localDestination: wasLocal ? nil : .defaultBrowser)
                 }
                 return true
             }

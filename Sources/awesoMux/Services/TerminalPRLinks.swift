@@ -1,4 +1,5 @@
 import AppKit
+import AwesoMuxConfig
 import AwesoMuxCore
 import DesignSystem
 import SwiftUI
@@ -207,13 +208,32 @@ final class TerminalPRLinks {
     }
 
     func route(
-        _ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore, destination: TerminalPRDestination? = nil
+        _ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore, destination: TerminalPRDestination? = nil,
+        browserSettings: TerminalBrowserSettingsModel? = nil, localDestination: TerminalConfig.LocalLinkDestination? = nil
     ) async {
-        let issue = Self.recognizedIssue(url)
-        let pull = TerminalPRLink(recognizing: url)
+        guard URLClassifier.classify(url) == .openDirect else {
+            GhosttyRuntime.openURL(url)
+            return
+        }
+        // A local dev server's path can look like a pull request. Only a connected host is one, and an explicit choice wins.
+        let opensLocally =
+            Self.isLocalWebLink(url)
+            && (localDestination != nil || (Self.recognizedIssue(url) == nil && TerminalPRLink(url) == nil))
+        let issue = opensLocally ? nil : Self.recognizedIssue(url)
+        let pull = opensLocally ? nil : TerminalPRLink(recognizing: url)
         guard let host = issue?.host ?? pull?.host, let repository = issue?.repository ?? pull?.repository,
             let number = issue?.number ?? pull?.number
-        else { GhosttyRuntime.openURL(url); return }
+        else {
+            guard Self.isLocalWebLink(url),
+                let pane = store.session(id: sessionID)?.layout.pane(id: paneID), pane.isLocalBrowserSource,
+                let browserSettings, browserSettings.canOpen(from: store)
+            else {
+                GhosttyRuntime.openURL(url)
+                return
+            }
+            await routeLocalLink(url, sessionID: sessionID, pane: pane, store: store, settings: browserSettings, override: localDestination)
+            return
+        }
         guard let session = store.session(id: sessionID), let pane = session.layout.pane(id: paneID) else { return }
         let preference = TerminalPRDestination.preference(for: host)
         let needsSetup = issue == nil && pull?.identity() == nil
@@ -254,6 +274,102 @@ final class TerminalPRLinks {
         case .app: open(url, session: session, pane: pane, store: store)
         case .ask: break
         }
+    }
+    static func isLocalWebLink(_ url: URL) -> Bool {
+        URLClassifier.classify(url) == .openDirect && TerminalPane.loopbackBrowserOrigin(url.absoluteString) != nil
+    }
+
+    private func routeLocalLink(
+        _ url: URL, sessionID: UUID, pane: TerminalPane, store: SessionStore,
+        settings: TerminalBrowserSettingsModel, override: TerminalConfig.LocalLinkDestination?
+    ) async {
+        var request = TerminalBrowserSettingsModel.SetupRequest(
+            workspaceID: sessionID, paneID: pane.id, selectionRevision: store.selectionRevision, reopening: false,
+            url: url, terminalSessionID: pane.terminalSessionID)
+        guard request.source(in: store) != nil else { return }
+
+        var choice = override ?? settings.localLinkDestination
+        var remember = false
+        if choice == .ask {
+            guard !choosing, let window = AppDialog.sheetOwner else { return }
+            choosing = true
+            defer { choosing = false }
+            guard await AppDialog.waitForSheetSlot(on: window), request.source(in: store) != nil else { return }
+            let panel = AwModal(
+                title: String(localized: "Open Local Link", comment: "Title of the local terminal link destination sheet.")
+            ) { finish in
+                TerminalLocalLinkChooser(url: url) { destination, shouldRemember in
+                    choice = destination
+                    remember = shouldRemember
+                    finish(destination == .ask ? .cancel : .OK)
+                }.dialogAppearance()
+            }
+            guard await panel.run(on: window) == .OK, request.source(in: store) != nil else { return }
+        }
+        switch choice {
+        case .terminalBrowser:
+            request.remember = remember
+            settings.requestOpen(request)
+        case .defaultBrowser:
+            if NSWorkspace.shared.open(url), remember {
+                settings.rememberAfterOpening(.defaultBrowser)
+            }
+        case .ask: break
+        }
+    }
+}
+
+private struct TerminalLocalLinkChooser: View {
+    let url: URL
+    let complete: (TerminalConfig.LocalLinkDestination, Bool) -> Void
+    @State private var remember = false
+    @FocusState private var cancelFocused: Bool
+    @AccessibilityFocusState private var cancelAccessibilityFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(String(localized: "Open Local Link", comment: "Title of the local terminal link destination sheet.")).dialogTitle()
+            Text(verbatim: url.absoluteString)
+                .awFont(AwFont.Mono.pill)
+                .lineLimit(4)
+                .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
+            Toggle(
+                String(localized: "Remember my choice for local links", comment: "Save the selected local link destination."),
+                isOn: $remember
+            )
+            .awFont(AwFont.UI.label)
+            ViewThatFits(in: .horizontal) {
+                HStack { buttons }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .trailing, spacing: 8) { buttons }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .dialogSurface(width: 490)
+        .onExitCommand { complete(.ask, false) }
+        .onAppear {
+            cancelFocused = true
+            cancelAccessibilityFocused = true
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button(String(localized: "Cancel", comment: "Dismiss the local link chooser.")) { complete(.ask, false) }
+            .keyboardShortcut(.defaultAction)
+            .awButtonStyle(.primary)
+            .focused($cancelFocused)
+            .accessibilityFocused($cancelAccessibilityFocused)
+        Button(String(localized: "Copy Link", comment: "Copy the full local link.")) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            complete(.ask, false)
+        }.awButtonStyle(.ghost)
+        Button(String(localized: "Open in Default Browser", comment: "Open a local link in the Mac’s default browser.")) {
+            complete(.defaultBrowser, remember)
+        }.awButtonStyle(.ghost)
+        Button(String(localized: "Open in Terminal Browser", comment: "Open a local link in the workspace’s Terminal Browser.")) {
+            complete(.terminalBrowser, remember)
+        }.awButtonStyle(.ghost)
     }
 }
 

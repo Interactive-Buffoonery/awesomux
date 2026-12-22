@@ -292,10 +292,13 @@ final class GhosttyRuntime {
 
     func queueTerminalBrowserLaunch(
         paneID: TerminalPane.ID, command: String, deadline: ContinuousClock.Instant,
-        completion: CheckedContinuation<Bool, Never>? = nil, rollback: (() -> Void)? = nil
+        completion: CheckedContinuation<Bool, Never>? = nil, shouldLaunch: (() -> Bool)? = nil, rollback: (() -> Void)? = nil
     ) {
-        terminalBrowserLaunchCommands[paneID] = .init(command: command, deadline: deadline, completion: completion, rollback: rollback)
+        terminalBrowserLaunchCommands[paneID] = .init(
+            command: command, deadline: deadline, completion: completion, shouldLaunch: shouldLaunch, rollback: rollback)
         mountedBrowserPanes.insert(paneID)
+        // An explicit link can replace an exited surface before SwiftUI sees it stop.
+        if shouldLaunch != nil { surfaceRemountNudgeRevision &+= 1 }
         Task { @MainActor [weak self] in
             try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
             guard self?.terminalBrowserLaunchCommands[paneID]?.deadline == deadline else { return }
@@ -307,6 +310,7 @@ final class GhosttyRuntime {
         let command: String
         let deadline: ContinuousClock.Instant
         let completion: CheckedContinuation<Bool, Never>?
+        let shouldLaunch: (() -> Bool)?
         let rollback: (() -> Void)?
         var checkingExecutable = false
     }

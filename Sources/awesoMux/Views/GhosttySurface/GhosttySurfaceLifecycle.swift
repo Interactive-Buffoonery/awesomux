@@ -245,7 +245,7 @@ extension GhosttySurfaceNSView {
         checkedBrowserBridge: TerminalBrowserBridge? = nil
     ) -> Bool {
         if checkedBrowserBridge == nil, let pending = runtime.terminalBrowserLaunchCommands[paneID] {
-            guard !pending.checkingExecutable, pending.completion == nil || !runtime.isCommandBridgeEnabled,
+            guard !pending.checkingExecutable, pending.rollback == nil || !runtime.isCommandBridgeEnabled,
                 let bridge = runtime.terminalBrowserSettings?.activeBridge
             else { return false }
             runtime.terminalBrowserLaunchCommands[paneID]?.checkingExecutable = true
@@ -255,11 +255,11 @@ extension GhosttySurfaceNSView {
                     settings.activeBridge === bridge,
                     self.runtime.terminalBrowserLaunchCommands[self.paneID]?.deadline == pending.deadline
                 else { return }
-                if executableIsCurrent {
+                if executableIsCurrent, pending.shouldLaunch?() != false {
                     self.finishSurfaceCreation(launch: launch, checkedBrowserBridge: bridge)
                 } else {
                     self.runtime.expireTerminalBrowserLaunch(self.paneID)
-                    await settings.refresh()
+                    if !executableIsCurrent { await settings.refresh() }
                 }
             }
             return false
@@ -283,7 +283,7 @@ extension GhosttySurfaceNSView {
         browserLaunch?.checkingExecutable = false
         if case .localShell = launch, case .local = pane.executionPlan, let bridge = runtime.terminalBrowserSettings?.activeBridge {
             if let browserLaunch, bridge === checkedBrowserBridge, .now < browserLaunch.deadline,
-                browserLaunch.completion == nil || !runtime.isCommandBridgeEnabled
+                browserLaunch.rollback == nil || !runtime.isCommandBridgeEnabled
             {
                 command = browserLaunch.command
                 usedBrowserCommand = true
@@ -308,6 +308,7 @@ extension GhosttySurfaceNSView {
         if let browserLaunch {
             if createdSurface == nil {
                 runtime.terminalBrowserLaunchCommands[paneID] = browserLaunch
+                if browserLaunch.shouldLaunch != nil { runtime.expireTerminalBrowserLaunch(paneID) }
             } else {
                 browserLaunch.completion?.resume(returning: true)
             }
