@@ -285,9 +285,9 @@ Check the account and repository before posting. Drafts stay in memory, so copy 
 
 ### Submit a review
 
-Choose **Review** in the PR tab. To include a line comment, select the old line number for a deletion or the new line number for an addition or unchanged line in a complete published diff. Each draft stays with the commit it describes. After a push, **Earlier Draft** lets you return to unfinished feedback.
+Choose **Review** in the PR tab to open the review sheet. Use **Close** to keep your draft while you read more of the PR, then **Resume review** to continue. To include a line comment, select the old line number for a deletion or the new line number for an addition or unchanged line in a complete published diff. Each draft stays with the commit it describes. After a push, **Earlier Draft** lets you return to unfinished feedback.
 
-Choose **Comment**, **Approve** or **Request changes** as your permissions allow. Select **Review Submission**, check the account, PR number, commit and comments, then choose **Submit Review**. If the result is uncertain, use **Check Status** before trying again.
+Choose **Comment**, **Approve** or **Request changes** as your permissions allow. Select **Preview review**, check the account, PR number, commit and comments, then choose **Submit Review**. If the result is uncertain, use **Check Status** before trying again.
 
 ### Merge a pull request
 

@@ -42,6 +42,7 @@ struct PullRequestPaneView: View {
     @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var pullRequestFocused: Bool
     @AccessibilityFocusState private var reviewFocused: Bool
+    @FocusState private var reviewKeyFocused: Bool
     @Environment(\.awTextScale) private var textScale
     @State private var feed: PullRequestFeed?
     @State private var documentSearch = DocumentSearch()
@@ -52,6 +53,7 @@ struct PullRequestPaneView: View {
     @State private var activeMerge: PullRequestWriteTarget?
     @State private var mergePresentations = PullRequestMergePresentations.shared
     @State private var activeReview: PullRequestWriteTarget?
+    @State private var initialReviewLine: UUID?
     @State private var publishedReviewSnapshot: PublishedChangesSnapshot?
     @State private var reviewDrafts = PullRequestReviewDraftStore.shared
     @State private var reviewJump: PublishedChangesView.ReviewJump?
@@ -116,7 +118,7 @@ struct PullRequestPaneView: View {
         }
         switch summary.mergeState {
         case "CLEAN": return String(localized: "GitHub · Mergeable")
-        case "BLOCKED": return String(localized: "GitHub · Blocked")
+        case "BLOCKED": return String(localized: "Merge blocked")
         case "BEHIND": return String(localized: "GitHub · Branch behind")
         case "DIRTY": return String(localized: "GitHub · Conflicts")
         case "DRAFT": return String(localized: "Draft")
@@ -207,7 +209,7 @@ struct PullRequestPaneView: View {
             PullRequestReviewDraftStore.Key(activeReview).matchesVerifiedIdentity(.init(current))
         {
             PullRequestReviewComposer(
-                target: activeReview, snapshot: publishedReviewSnapshot,
+                target: activeReview, title: currentFeed?.summary?.title, snapshot: publishedReviewSnapshot,
                 isCurrent: isCurrentReview(activeReview), isAuthor: isPullRequestAuthor,
                 onSuccess: {
                     if let latest = verifiedWriteTarget,
@@ -220,17 +222,35 @@ struct PullRequestPaneView: View {
                     if self.activeReview.map(PullRequestReviewDraftStore.Key.init)
                         == PullRequestReviewDraftStore.Key(activeReview)
                     {
-                        self.activeReview = nil
-                        reviewFocused = true
+                        closeReview()
                     }
                 },
-                reconciliationTarget: currentFeed?.problem == nil ? current : nil
+                reconciliationTarget: currentFeed?.problem == nil ? current : nil, initialLine: initialReviewLine
             )
             .id(PullRequestReviewDraftStore.Key(activeReview))
         }
     }
 
-    private func openReview(_ target: PullRequestWriteTarget) {
+    private var reviewPresented: Binding<Bool> {
+        Binding(
+            get: {
+                guard isVisible, let activeReview, let current = verifiedWriteTarget else { return false }
+                return PullRequestReviewDraftStore.Key(activeReview).matchesVerifiedIdentity(.init(current))
+            },
+            set: { if !$0 { closeReview() } }
+        )
+    }
+
+    private func closeReview() {
+        guard let activeReview else { return }
+        let key = PullRequestReviewDraftStore.Key(activeReview)
+        reviewDrafts.markStale(key)
+        if !reviewDrafts[key].hasContent { reviewDrafts.discard(key) }
+        self.activeReview = nil
+    }
+
+    private func openReview(_ target: PullRequestWriteTarget, line: UUID? = nil) {
+        initialReviewLine = line
         reviewDrafts.register(target)
         if !isCurrentReview(target) { reviewDrafts.markStale(.init(target)) }
         activeReview = target
@@ -250,7 +270,7 @@ struct PullRequestPaneView: View {
             reviewDrafts[key].confirmation = nil
             reviewDrafts[key].lines.append(.init(location: location))
         }
-        openReview(target)
+        openReview(target, line: reviewDrafts[key].lines.first { $0.location == location }?.id)
     }
 
     private func selectPublishedReviewSnapshot(_ snapshot: PublishedChangesSnapshot) {
@@ -312,12 +332,21 @@ struct PullRequestPaneView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             rule
             if activeMerge == nil {
-                activeReviewComposer
                 footer
             }
         }
         .foregroundStyle(Color.aw.text)
         .background(Color.aw.surface.window)
+        .sheet(
+            isPresented: reviewPresented,
+            onDismiss: {
+                reviewFocused = true
+                reviewKeyFocused = true
+            }
+        ) { activeReviewComposer }
+        .onChange(of: reviewPresented.wrappedValue) {
+            if !reviewPresented.wrappedValue { closeReview() }
+        }
         .onAppear {
             onRegisterScrollCapture? {
                 let offset = restoredReaderOffset ? liveScroll.reader : initialScroll?.reader?.offset ?? liveScroll.reader
@@ -379,14 +408,10 @@ struct PullRequestPaneView: View {
     private var titleBar: some View {
         HStack(spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { scopeButtons(showIcon: true) }
-                    .fixedSize(horizontal: true, vertical: false)
-                HStack(spacing: 8) { scopeButtons(showIcon: false) }
-                    .fixedSize(horizontal: true, vertical: false)
-                AgentActionFlowLayout(spacing: 4) { scopeButtons(showIcon: false) }
+                HStack(spacing: 8) { scopeButtons }.fixedSize(horizontal: true, vertical: false)
+                AgentActionFlowLayout(spacing: 4) { scopeButtons }
             }
             .layoutPriority(1)
-
             Spacer(minLength: 0)
             if let branch = currentFeed?.summary?.headRef {
                 ViewThatFits(in: .horizontal) {
@@ -399,28 +424,41 @@ struct PullRequestPaneView: View {
                         .accessibilityHidden(true)
                 }
             }
+            if let feed = currentFeed, !requiresSettings(feed.problem) {
+                Button {
+                    feed.refresh()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .awButtonStyle(.link)
+                .accessibilityLabel("Refresh pull request")
+                .help("Refresh pull request")
+                .disabled(feed.isRefreshing)
+            }
+            if let identity {
+                Button {
+                    openURL(identity.webURL)
+                } label: {
+                    Image(systemName: "arrow.up.right.square")
+                }
+                .awButtonStyle(.link)
+                .accessibilityLabel("Open pull request in browser")
+                .help("Open in Browser")
+            }
         }
         .padding(.horizontal, 9)
         .frame(minHeight: AwSpacing.titlebar)
         .background(Color.aw.surface.chrome)
     }
 
-    private var readerLabel: String { String(localized: "PR #\(identity?.number ?? 0)") }
+    private var readerLabel: String { String(localized: "Overview") }
 
     @ViewBuilder
-    private func scopeButtons(showIcon: Bool) -> some View {
-        Button {
-            show(.pullRequest)
-        } label: {
-            if showIcon {
-                Label(readerLabel, systemImage: "arrow.triangle.branch")
-            } else {
-                Text(readerLabel)
-            }
-        }
-        .awButtonStyle(scope == .pullRequest ? .primary : .link)
-        .accessibilityFocused($pullRequestFocused)
-        .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])
+    private var scopeButtons: some View {
+        Button(readerLabel) { show(.pullRequest) }
+            .awButtonStyle(scope == .pullRequest ? .primary : .link)
+            .accessibilityFocused($pullRequestFocused)
+            .accessibilityAddTraits(scope == .pullRequest ? .isSelected : [])
 
         Button("Changes") { show(.changes) }
             .awButtonStyle(scope == .changes ? .primary : .link)
@@ -659,7 +697,7 @@ struct PullRequestPaneView: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .help(repository)
-        let number = Text("#\(summary.number)")
+        let number = Text("#\(String(summary.number))")
             .foregroundStyle(Color.aw.railText)
             .fixedSize()
 
@@ -793,11 +831,11 @@ struct PullRequestPaneView: View {
     private var footer: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 9) {
-                mergeStatusControl
-                mergeAction
-                footerControls
+                mergeStatusControl.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                mergeAction.fixedSize(horizontal: true, vertical: false)
+                footerControls.fixedSize(horizontal: true, vertical: false)
             }
-            .fixedSize(horizontal: true, vertical: false)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 9) {
@@ -830,11 +868,10 @@ struct PullRequestPaneView: View {
             Button {
                 openMergeStatus(target)
             } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(mergeStatus).awFont(AwFont.UI.meta)
-                    if !mergeObservations.isEmpty {
-                        Text(mergeObservations).awFont(AwFont.UI.meta).foregroundStyle(Color.aw.railText)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { statusLabels }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 2) { statusLabels }
                 }
             }
             .multilineTextAlignment(.leading)
@@ -846,6 +883,28 @@ struct PullRequestPaneView: View {
                 .foregroundStyle(Color.aw.railText)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @ViewBuilder
+    private var statusLabels: some View {
+        if !mergeObservations.isEmpty {
+            HStack(spacing: 4) {
+                if currentFeed?.summary?.checkStatus == "SUCCESS" {
+                    Image(systemName: "checkmark").foregroundStyle(Color.aw.green).accessibilityHidden(true)
+                }
+                Text(mergeObservations).foregroundStyle(Color.aw.text)
+            }
+            .awFont(AwFont.UI.label)
+        }
+        HStack(spacing: 4) {
+            if currentFeed?.summary?.mergeState == "BLOCKED", currentFeed?.summary?.state == .open,
+                let identity, mergePresentations.outcomes[identity] == nil
+            {
+                Image(systemName: "nosign").foregroundStyle(Color.aw.yellow).accessibilityHidden(true)
+            }
+            Text(mergeStatus).foregroundStyle(Color.aw.railText)
+        }
+        .awFont(AwFont.UI.label)
     }
 
     @ViewBuilder
@@ -862,19 +921,13 @@ struct PullRequestPaneView: View {
     @ViewBuilder
     private var footerControls: some View {
         Group {
-            if let identity {
-                Text("PR #\(identity.number)")
-                    .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
-                    .lineLimit(1)
-                    .frame(minHeight: 28)
-            }
             if let target = verifiedWriteTarget {
                 let draft = reviewDrafts[.init(target)]
                 if target.state == .open || draft.hasContent || draft.isUncertain {
-                    Button("Review") { openReview(target) }
+                    Button(draft.hasContent ? String(localized: "Resume review") : String(localized: "Review")) { openReview(target) }
+                        .focused($reviewKeyFocused)
                         .accessibilityFocused($reviewFocused)
-                        .awButtonStyle(.link)
+                        .awButtonStyle(.primary)
                         .disabled(!isCurrentReview(target) && !draft.hasContent && !draft.isUncertain)
                         .help(
                             hasReviewedLatest
@@ -903,35 +956,6 @@ struct PullRequestPaneView: View {
                     }
                     .menuStyle(.borderlessButton)
                 }
-            }
-            if let feed = currentFeed, !requiresSettings(feed.problem) {
-                Button {
-                    feed.refresh()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .awButtonStyle(.link)
-                .accessibilityLabel("Refresh pull request")
-                .help("Refresh pull request")
-                .disabled(feed.isRefreshing)
-            }
-            if let identity {
-                Button {
-                    openURL(identity.webURL)
-                } label: {
-                    Image(systemName: "arrow.up.right.square")
-                }
-                .awButtonStyle(.link)
-                .accessibilityLabel("Open pull request in browser")
-                .help("Open in Browser")
-            }
-            if currentFeed?.summary != nil, scope == .pullRequest, !requiresSettings(currentFeed?.problem) {
-                Button {
-                    show(.changes)
-                } label: {
-                    Text("View all files")
-                }
-                .awButtonStyle(.link)
             }
         }
     }

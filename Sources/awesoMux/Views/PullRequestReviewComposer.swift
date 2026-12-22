@@ -141,15 +141,19 @@ final class PullRequestReviewDraftStore {
 
 struct PullRequestReviewComposer: View {
     let target: PullRequestWriteTarget
+    let title: String?
     let snapshot: PublishedChangesSnapshot?
     let isCurrent: Bool
     let isAuthor: Bool
     let onSuccess: () -> Void
     let onClose: () -> Void
     var reconciliationTarget: PullRequestWriteTarget? = nil
+    var initialLine: UUID? = nil
 
     @State private var store = PullRequestReviewDraftStore.shared
     @State private var confirmDiscard = false
+    @Environment(\.awAccent) private var accent
+    @State private var contentHeight: CGFloat = 180
 
     private var key: PullRequestReviewDraftStore.Key { .init(target) }
     private var draft: PullRequestReviewDraftStore.Draft { store[key] }
@@ -162,11 +166,17 @@ struct PullRequestReviewComposer: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            heading
-                .padding(.horizontal, AwSpacing.panelPadding)
-                .padding(.top, 8)
-                .layoutPriority(1)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                if visibleConfirmation != nil {
+                    Text("Submit review for PR #\(String(target.identity.number))?").dialogTitle()
+                } else {
+                    Text("Review PR #\(String(target.identity.number))").dialogTitle()
+                }
+                if let title {
+                    Text(title).foregroundStyle(Color.aw.railText).lineLimit(3).help(title)
+                }
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if !isCurrent {
@@ -194,20 +204,20 @@ struct PullRequestReviewComposer: View {
                             .foregroundStyle(Color.aw.railText)
                     }
                 }
-                .padding(.horizontal, AwSpacing.panelPadding)
-                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(3)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    contentHeight = $0
+                }
             }
-            Divider()
+            .frame(height: min(contentHeight, 340))
+            .scrollBounceBehavior(.basedOnSize)
             actionFooter
-                .padding(.horizontal, AwSpacing.panelPadding)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: AwSpacing.footerChrome)
-                .layoutPriority(1)
         }
-        .frame(maxHeight: 330)
-        .awFont(AwFont.UI.label)
-        .background(Color.aw.surface.chrome)
+        .dialogSurface()
+        .interactiveDismissDisabled(draft.isSubmitting)
         .confirmationDialog("Discard the pending review draft?", isPresented: $confirmDiscard) {
             Button("Discard Draft", role: .destructive) {
                 store.discard(key); onClose()
@@ -235,33 +245,24 @@ struct PullRequestReviewComposer: View {
         .foregroundStyle(Color.aw.railText)
     }
 
-    private var heading: some View {
-        HStack {
-            Text("Review").awFont(AwFont.UI.sectionHead)
-            Spacer()
-            Button("Close Review", systemImage: "xmark") {
-                store.markStale(key)
-                if !draft.hasContent, !draft.isUncertain, !draft.isSubmitting { store.discard(key) }
-                onClose()
-            }
-            .labelStyle(.iconOnly)
-            .awButtonStyle(.link)
-        }
-    }
-
     private var editor: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Picker("Verdict", selection: binding(\.verdict)) {
-                Text("Comment").tag(PullRequestReviewVerdict.comment)
-                if !isAuthor {
-                    Text("Approve").tag(PullRequestReviewVerdict.approve)
-                    Text("Request changes").tag(PullRequestReviewVerdict.requestChanges)
+        VStack(alignment: .leading, spacing: 10) {
+            AgentActionFlowLayout(spacing: 6) {
+                ForEach(PullRequestReviewVerdict.allCases, id: \.self) { verdict in
+                    if verdict == .comment || !isAuthor {
+                        let selected = verdict == draft.verdict || isAuthor
+                        Button(verdictLabel(verdict)) { store[key].verdict = verdict }
+                            .awButtonStyle(selected ? .primary : .link)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Verdict")
             .disabled(!isEditing)
-            TextEditor(text: binding(\.body))
-                .awFont(AwFont.UI.body)
-                .frame(minHeight: 44, idealHeight: 60, maxHeight: 90)
+            PullRequestDraftEditor(
+                text: binding(\.body), placeholder: String(localized: "Write a review…"), initiallyFocused: initialLine == nil
+            )
                 .accessibilityLabel("Review summary")
                 .disabled(!isEditing)
             ForEach(draft.lines) { line in
@@ -276,17 +277,15 @@ struct PullRequestReviewComposer: View {
                     .labelStyle(.iconOnly)
                     .disabled(!isEditing)
                 }
-                TextEditor(
+                PullRequestDraftEditor(
                     text: Binding(
                         get: { store[key].lines.first(where: { $0.id == line.id })?.body ?? "" },
                         set: { text in
                             guard let index = store[key].lines.firstIndex(where: { $0.id == line.id }) else { return }
                             store[key].lines[index].body = text
                         }
-                    )
+                    ), minimumHeight: 60, initiallyFocused: initialLine == line.id
                 )
-                .awFont(AwFont.UI.body)
-                .frame(minHeight: 36, maxHeight: 60)
                 .accessibilityLabel("Line review comment")
                 .disabled(!isEditing)
             }
@@ -309,60 +308,117 @@ struct PullRequestReviewComposer: View {
         }
     }
 
+    @ViewBuilder
     private var actionFooter: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                secondaryAction.fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                primaryAction.fixedSize(horizontal: true, vertical: false)
-            }
-
-            VStack(alignment: .trailing, spacing: 6) {
-                secondaryAction
-                primaryAction
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-    }
-
-    @ViewBuilder
-    private var secondaryAction: some View {
-        if visibleConfirmation != nil {
-            Button("Back") { store[key].confirmation = nil }.disabled(draft.isSubmitting)
-        } else if draft.hasContent {
-            Button("Discard Draft", role: .destructive) { confirmDiscard = true }
-                .disabled(draft.isSubmitting || draft.isUncertain)
-        }
-    }
-
-    @ViewBuilder
-    private var primaryAction: some View {
-        if let visibleConfirmation {
-            Button("Submit Review") { submit(visibleConfirmation) }
-                .awButtonStyle(.primary)
-                .disabled(!isCurrent || store.blocksSubmission(for: key))
-        } else if draft.isUncertain {
-            Button("Check Status") { reconcile() }
-                .disabled(draft.isSubmitting || reconciliationTarget == nil)
+        if let confirmation = visibleConfirmation {
+            AwDecisionFooter(
+                action: String(localized: "Submit Review"),
+                hint: String(localized: "Press ⌘Return to submit. Return or Esc cancels."),
+                disabled: !isCurrent || store.blocksSubmission(for: key), destructive: false,
+                cancel: { if !draft.isSubmitting { store[key].confirmation = nil } },
+                accept: { submit(confirmation) })
         } else {
-            Button("Review Submission") { prepareConfirmation() }
-                .awButtonStyle(.primary)
-                .disabled(!isEditing)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    discardButton
+                    Spacer(minLength: 0)
+                    editActions
+                }
+                VStack(alignment: .trailing, spacing: 8) {
+                    discardButton
+                    editActions
+                }.frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
+    }
+
+    @ViewBuilder
+    private var discardButton: some View {
+        if draft.hasContent && !draft.isUncertain {
+            Button("Discard Draft", role: .destructive) { confirmDiscard = true }
+                .awButtonStyle(.link)
+                .disabled(draft.isSubmitting)
+        }
+    }
+
+    @ViewBuilder
+    private var editActions: some View {
+        Button("Close", action: onClose)
+            .awButtonStyle(.ghost)
+            .keyboardShortcut(.cancelAction)
+            .disabled(draft.isSubmitting)
+        if draft.isUncertain {
+            Button("Check Status") { reconcile() }
+                .awButtonStyle(.primary)
+                .disabled(draft.isSubmitting || reconciliationTarget == nil)
+        } else if isCurrent {
+            Button("Preview review") { prepareConfirmation() }
+                .awButtonStyle(.primary)
+                .disabled(!isEditing || !hasReviewContent)
+        }
+    }
+
+    private var hasReviewContent: Bool {
+        let verdict: PullRequestReviewVerdict = isAuthor ? .comment : draft.verdict
+        return verdict == .approve || !draft.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || (verdict == .comment && !draft.lines.isEmpty)
     }
 
     private func confirmationView(_ confirmation: PullRequestReviewConfirmation) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verdictLabel(confirmation.verdict)).awFont(AwFont.UI.sectionHead)
-            Text("\(target.profile.name) · @\(target.identity.accountLogin) · \(target.identity.host)")
-            Text("\(target.identity.repository) #\(target.identity.number)")
-            Text("Commit \(confirmation.revision.head)").awFont(AwFont.Mono.meta)
-                .textSelection(.enabled)
-            if !confirmation.body.isEmpty { Text(confirmation.body).textSelection(.enabled) }
-            ForEach(confirmation.lineDrafts) { line in
-                lineLabel(line.location).awFont(AwFont.Mono.meta)
-                Text(line.body).textSelection(.enabled)
+        let identity = target.identity
+        let head = confirmation.revision.head
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verdictLabel(confirmation.verdict))
+                    .awFont(AwFont.UI.title)
+                    .foregroundStyle(Color.aw.accentOnChrome(accent.accent))
+                    .accessibilityAddTraits(.isHeader)
+                if !confirmation.body.isEmpty {
+                    Text(confirmation.body).textSelection(.enabled)
+                }
+                ForEach(confirmation.lineDrafts) { line in
+                    Divider()
+                    lineLabel(line.location)
+                        .awFont(AwFont.Mono.meta)
+                        .foregroundStyle(Color.aw.railText)
+                    Text(line.body).textSelection(.enabled)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Color.aw.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .overlay {
+                RoundedRectangle(cornerRadius: AwRadius.button)
+                    .strokeBorder(Color.aw.border2)
+                    .allowsHitTesting(false)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                GridRow(alignment: .firstTextBaseline) {
+                    Text("Posting as").foregroundStyle(Color.aw.railText)
+                    Text("@\(identity.accountLogin) · \(target.profile.name)")
+                }
+                GridRow(alignment: .firstTextBaseline) {
+                    Text("Repository").foregroundStyle(Color.aw.railText)
+                    Text("\(identity.host)/\(identity.repository)")
+                }
+                GridRow(alignment: .firstTextBaseline) {
+                    Text("Commit").foregroundStyle(Color.aw.railText)
+                    Text(String(head.prefix(8)))
+                        .awFont(AwFont.Mono.meta)
+                        .help(head)
+                        .accessibilityLabel(head)
+                        .contextMenu {
+                            Button("Copy Full Commit SHA") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(head, forType: .string)
+                            }
+                        }
+                }
+            }
+            .awFont(AwFont.UI.label)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
