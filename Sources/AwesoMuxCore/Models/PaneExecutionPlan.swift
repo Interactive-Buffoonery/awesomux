@@ -69,6 +69,11 @@ public enum PaneExecutionPlan: Hashable, Sendable {
         }
     }
 
+    func forNewSibling() -> Self {
+        guard let execution = remoteOwnedExecution, let name = execution.sessionName else { return self }
+        return .ssh(SSHExecution(target: execution.target, remoteSessionName: RemoteSessionName(siblingOf: name)))
+    }
+
     /// The SSH execution whose session the REMOTE host owns, when this plan
     /// declares one. Nil for local panes and for local-amx SSH panes — i.e.
     /// non-nil exactly when there is no local `amx` daemon in front of the pane.

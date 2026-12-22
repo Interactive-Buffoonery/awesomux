@@ -7,6 +7,7 @@ import SwiftUI
 
 struct WorkspaceTabActions {
     let newShell: () -> Void
+    let newLocalShell: () -> Void
     let openMarkdown: () -> Void
     let openBranchChanges: () -> Void
     let openPullRequest: () -> Void
@@ -91,10 +92,17 @@ struct DocumentTabStripView: View {
             if group.selectedTab != nil { filesToggle }
             if let actions {
                 Menu {
-                    Button {
-                        actions.newShell()
-                    } label: {
-                        Label(String(localized: "Shell"), systemImage: "terminal")
+                    let activePaneIsRemote = session.activePane?.executionPlan.remoteTarget != nil
+                    Button(action: actions.newShell) {
+                        Label(
+                            activePaneIsRemote ? String(localized: "New Remote Terminal") : String(localized: "Shell"),
+                            systemImage: "terminal"
+                        )
+                    }
+                    if activePaneIsRemote {
+                        Button(action: actions.newLocalShell) {
+                            Label(String(localized: "New Local Terminal"), systemImage: "terminal")
+                        }
                     }
                     Button {
                         actions.openMarkdown()

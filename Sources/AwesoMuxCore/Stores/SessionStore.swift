@@ -1703,11 +1703,12 @@ public final class SessionStore {
     }
 
     @discardableResult
-    public func openShellTab(in sessionID: TerminalSession.ID) -> TerminalPane.ID? {
+    public func openShellTab(in sessionID: TerminalSession.ID, local: Bool = false) -> TerminalPane.ID? {
         guard let position = position(for: sessionID),
             let result = PaneLayoutReducer.openShellTab(
                 in: _groups[position.groupIndex].sessions[position.sessionIndex],
-                now: Date()
+                now: Date(),
+                local: local
             )
         else { return nil }
         _groups[position.groupIndex].sessions[position.sessionIndex] = result.session

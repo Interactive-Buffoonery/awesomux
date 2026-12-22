@@ -112,7 +112,7 @@ public extension SessionStore {
             guard let direction = request.direction, let edge = PaneMoveEdge(rawValue: direction) else {
                 throw LocalAPIError.invalidRequest
             }
-            // A remote-owned plan points to a particular daemon. Inheriting it would attach twice.
+            // Creating a persistent shell on a remote host requires a direct user action.
             guard anchor.executionPlan.remoteOwnedExecution == nil else { throw LocalAPIError.unsupportedTarget }
             try validateLocalAPIName(request.name, in: workspace)
             guard let newID = splitPane(on: edge, relativeTo: paneID, in: workspaceID, preserveFocus: true) else {

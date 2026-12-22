@@ -29,6 +29,13 @@ public struct RemoteSessionName: Hashable, Sendable {
         self.rawValue = rawValue
     }
 
+    init(siblingOf source: Self) {
+        let base = source.rawValue.replacing(/-[0-9a-f]{8}$/, with: "")
+        // Leave room for the remote Unix socket directory and the suffix.
+        // Random, because attaching to a guessed name would join a session already on the host.
+        self.rawValue = "\(base.prefix(20))-\(UUID().uuidString.prefix(8).lowercased())"
+    }
+
     private static func isAllowedScalar(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar {
         case "A"..."Z", "a"..."z", "0"..."9", ".", "_", "-":

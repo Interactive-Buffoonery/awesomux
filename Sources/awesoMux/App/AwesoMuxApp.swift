@@ -1063,6 +1063,7 @@ package struct AwesoMuxApp: App {
                     \.workspaceTabActions,
                     WorkspaceTabActions(
                         newShell: openShellTab,
+                        newLocalShell: openLocalShellTab,
                         openMarkdown: openMarkdownFile,
                         openBranchChanges: showBranchChangesForActivePane,
                         openPullRequest: { openPullRequestForActivePane() },
@@ -1699,9 +1700,18 @@ package struct AwesoMuxApp: App {
 
                 Divider()
 
-                Button(KeyboardShortcutCatalog.newShellTab.action, action: openShellTab)
-                    .keyboardShortcut(shortcut(KeyboardShortcutCatalog.newShellTab))
-                    .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+                let activePaneIsRemote = sessionStore.selectedSession?.activePane?.executionPlan.remoteTarget != nil
+                Button(
+                    activePaneIsRemote ? String(localized: "New Remote Terminal") : KeyboardShortcutCatalog.newShellTab.action,
+                    action: openShellTab
+                )
+                .keyboardShortcut(shortcut(KeyboardShortcutCatalog.newShellTab))
+                .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+
+                if activePaneIsRemote {
+                    Button(String(localized: "New Local Terminal"), action: openLocalShellTab)
+                        .disabled(sessionStore.selectedSessionID == nil || isAnySheetPresented)
+                }
 
                 // The tab strip's close buttons refuse first responder, so these commands
                 // provide keyboard access. `selectDocumentTab` posts the same "Now showing"
@@ -3247,10 +3257,18 @@ package struct AwesoMuxApp: App {
         TerminalAccessibilityAnnouncer.announce(announcement)
     }
 
+    private func openLocalShellTab() {
+        openShellTab(local: true)
+    }
+
     private func openShellTab() {
+        openShellTab(local: false)
+    }
+
+    private func openShellTab(local: Bool) {
         guard !isAnySheetPresented, let session = sessionStore.selectedSession else { return }
         documentTabActions.perform {
-            guard let paneID = sessionStore.openShellTab(in: session.id) else { return }
+            guard let paneID = sessionStore.openShellTab(in: session.id, local: local) else { return }
             PrimaryContentFocusRouter.requestTerminalFocus(sessionID: session.id, paneID: paneID, sessionStore: sessionStore)
         }
     }
@@ -5622,6 +5640,7 @@ package struct AwesoMuxApp: App {
             },
             closeDocumentTab: closeSelectedDocumentTab,
             newShellTab: openShellTab,
+            newLocalShellTab: openLocalShellTab,
             resumeAgentSession: resumeSelectedTranscriptSession,
             movePaneUp: {
                 moveActivePane(toWorkspaceEdge: .up)

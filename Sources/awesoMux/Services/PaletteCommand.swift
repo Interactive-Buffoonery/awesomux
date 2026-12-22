@@ -154,6 +154,7 @@ struct PaletteAppActions {
     let nextDocumentTab: @MainActor () -> Void
     let closeDocumentTab: @MainActor () -> Void
     var newShellTab: @MainActor () -> Void = {}
+    var newLocalShellTab: @MainActor () -> Void = {}
     let resumeAgentSession: @MainActor () -> Void
     let movePaneUp: @MainActor () -> Void
     let movePaneDown: @MainActor () -> Void
@@ -228,6 +229,7 @@ enum PaletteCommandRegistry {
         let findDocument =
             DocumentSearch.focused(in: NSApp?.mainWindow) == nil
             ? nil : selected?.layout.firstDocumentGroup?.selectedTab
+        let selectedPaneIsRemote = selected?.activePane?.executionPlan.remoteTarget != nil
         let selectedHasMultiplePanes = selected?.layout.hasMultiplePanes ?? false
         // Pane titles are independent once a workspace holds two terminals, even if one is a hidden tab.
         let selectedPaneOwnsTitle = (selected?.layout.paneCount ?? 0) > 1
@@ -568,7 +570,7 @@ enum PaletteCommandRegistry {
                 subtitle: selected?.activePane?.executionPlan.remoteTarget?.sshDestination,
                 keywords: ["ssh", "remote", "terminfo", "xterm-ghostty", "term", "colors"],
                 shortcut: nil,
-                isEnabled: selected?.activePane?.executionPlan.remoteTarget != nil
+                isEnabled: selectedPaneIsRemote
                     && AmxBackend.hasTerminalSetupHelper,
                 selectionScope: .pane,
                 run: actions.setUpRemoteTerminal
@@ -615,13 +617,24 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.newShellTab.id,
-                title: KeyboardShortcutCatalog.newShellTab.action,
+                title: selectedPaneIsRemote ? String(localized: "New Remote Terminal") : KeyboardShortcutCatalog.newShellTab.action,
                 subtitle: nil,
                 keywords: ["shell", "terminal", "tab"],
                 shortcut: KeyboardShortcutCatalog.newShellTab,
                 isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.newShellTab
+            ),
+            PaletteCommand(
+                id: "newLocalShellTab",
+                title: String(localized: "New Local Terminal"),
+                subtitle: nil,
+                keywords: ["shell", "terminal", "tab"],
+                shortcut: nil,
+                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                isContextuallyAvailable: selectedPaneIsRemote,
+                selectionScope: .pane,
+                run: actions.newLocalShellTab
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.previousDocumentTab.id,

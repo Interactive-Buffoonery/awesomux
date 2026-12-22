@@ -87,7 +87,7 @@ struct PaneLayoutReducer: Sendable {
             title: workingDirectory.map { ($0 as NSString).lastPathComponent } ?? Self.freshPaneSeedTitle(from: activePane),
             workingDirectory: workingDirectory ?? activePane.workingDirectory,
             lastAgentStateChangeAt: now,
-            executionPlan: activePane.executionPlan
+            executionPlan: activePane.executionPlan.forNewSibling()
         )
 
         // `.done` outranks `.idle`, so clear stale completion before adding a
@@ -134,14 +134,16 @@ struct PaneLayoutReducer: Sendable {
 
     static func openShellTab(
         in session: TerminalSession,
-        now: Date
+        now: Date,
+        local: Bool = false
     ) -> (session: TerminalSession, newPaneID: TerminalPane.ID)? {
         guard let source = session.activePane else { return nil }
+        let workingDirectory = local ? "~" : source.workingDirectory
         let pane = TerminalPane(
-            title: freshPaneSeedTitle(from: source),
-            workingDirectory: source.workingDirectory,
+            title: local ? (workingDirectory as NSString).lastPathComponent : freshPaneSeedTitle(from: source),
+            workingDirectory: workingDirectory,
             lastAgentStateChangeAt: now,
-            executionPlan: source.executionPlan
+            executionPlan: local ? .local : source.executionPlan.forNewSibling()
         )
         var session = session
         if var group = session.layout.firstDocumentGroup {

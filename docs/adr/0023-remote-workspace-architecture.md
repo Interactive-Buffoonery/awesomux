@@ -235,6 +235,9 @@ Session Manager refuses to recover an orphan carrier as a workspace but still
 allows killing it. The recovery reducer rejects carrier labels, and metadata
 synchronization excludes remote-owned panes.
 
+A new remote tab or split starts its own persistent session on the same host,
+with a generated name based on the source pane's name.
+
 Closing a pane, workspace, or group stops its local carriers and SSH connections;
 the remote sessions keep running. App quit preserves carriers. Local daemon GC
 retains carriers while their panes exist, including across relaunch, and reaps

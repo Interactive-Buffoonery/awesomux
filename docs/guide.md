@@ -55,7 +55,7 @@ Press `⌃⌘M`. Click a terminal once or use the arrow keys to inspect it. Pres
 
 ## Panes and splits
 
-Split the active pane to the right with `⌘D` or down with `⇧⌘D`. A local split inherits the source pane’s launch directory. For an SSH split, the remote shell determines the starting directory.
+Split the active pane to the right with `⌘D` or down with `⇧⌘D`. A local split inherits the source pane’s launch directory. For an SSH split, the remote shell determines the starting directory. Splitting a named remote session starts a separate session on the same host.
 
 ![Four panes show a development server, a Git diff summary, passing tests and a live count of geese at Willow Pond.](https://awesomux.app/assets/img/splits.webp "The map preview workspace in Pond Map. Each side has its own horizontal divider.")
 
@@ -77,7 +77,7 @@ To isolate a running pane, open the command palette (`⌘K`) and choose **Move P
 
 ### Terminal and document tabs
 
-Press **⌘T**, choose **Pane → New Shell Tab**, or find **New Shell Tab** in the command palette. The first tab opens beside the active pane. Use **+** in the tab strip to open another shell, a Markdown file, branch changes or a pull request. Shell tabs inherit the active pane’s launch context, just like a split. In a [named remote session](#keep-a-remote-job-running), a new tab or split shows the same remote shell.
+Press **⌘T**, choose **Pane → New Shell Tab**, or find **New Shell Tab** in the command palette. The first tab opens beside the active pane. Use **+** in the tab strip to open another shell, a Markdown file, branch changes or a pull request. With an SSH pane active, choose **New Remote Terminal** to open a shell on that host. It uses the same ⌘T shortcut. Choose **New Local Terminal** to open a tab in your Mac’s home directory. In a [named remote session](#keep-a-remote-job-running), each new tab gets its own persistent shell.
 
 Use `⌃⌘[` and `⌃⌘]` to switch tabs, and `⌃⌘W` to close the selected tab. `⌘W` also closes a focused terminal tab and warns about running activity. Hidden tabs keep their shells and scrollback. Attention appears on the tab and in the sidebar. Pane focus shortcuts skip hidden tabs.
 
@@ -363,6 +363,8 @@ Browser forwarding opens a URL. It doesn’t create an SSH tunnel. A URL pointin
 Install `amx` or `zmx` on the remote host for your SSH user. awesoMux checks the remote login shell’s `PATH` for `amx` first, then `zmx`. On a Mac it also checks the awesoMux app bundle in `~/Applications` and `/Applications`.
 
 In **Connect via SSH…**, set **Remote session name** to a name such as `pond-build`. Reconnect with the same host, user and name to reattach. The process lives on the remote host and ends if that host restarts. Named sessions bypass the helper, so remote agent status and browser forwarding are unavailable.
+
+A new tab or split gets its own name based on the first, such as `pond-build-1a2b3c4d`. Run `printf '%s\n' "$ZMX_SESSION"` in the terminal to see its name. Closing the tab or pane leaves its remote shell running. Run `exit` in that shell to end the session.
 
 ### Read a file over ordinary SSH
 
