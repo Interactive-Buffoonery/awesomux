@@ -110,6 +110,7 @@ final class FirstRunTourController {
     // bridge (accent, glow, UI font, text scale) — same contract as the
     // command palette / About / cheatsheet controllers.
     @ObservationIgnored var appSettingsStore: AppSettingsStore?
+    @ObservationIgnored weak var browserSettings: TerminalBrowserSettingsModel?
     /// Supplied by the app: the last step's button runs New Workspace.
     @ObservationIgnored var onCreateFirstWorkspace: () -> Void = {}
     /// Supplied by the app: shows the macOS notification prompt.

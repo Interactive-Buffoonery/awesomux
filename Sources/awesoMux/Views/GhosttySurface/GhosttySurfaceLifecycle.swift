@@ -138,6 +138,11 @@ extension GhosttySurfaceNSView {
     }
 
     func createSurfaceIfNeeded() {
+        if pane.isBrowser {
+            guard surface == nil, runtime.terminalBrowserLaunchCommands[paneID] != nil else { return }
+            finishSurfaceCreation(launch: .localShell)
+            return
+        }
         let commandBridgeEnabled = runtime.isCommandBridgeEnabled
         if lifecycleState.bridgePreflightTask != nil,
             !BridgeAttachDecision.shouldRunPreflight(
@@ -248,7 +253,7 @@ extension GhosttySurfaceNSView {
                 let executableIsCurrent = await bridge.validateExecutable()
                 guard let self, self.surface == nil, let settings = self.runtime.terminalBrowserSettings,
                     settings.activeBridge === bridge,
-                    self.runtime.terminalBrowserLaunchCommands[self.paneID] != nil
+                    self.runtime.terminalBrowserLaunchCommands[self.paneID]?.deadline == pending.deadline
                 else { return }
                 if executableIsCurrent {
                     self.finishSurfaceCreation(launch: launch, checkedBrowserBridge: bridge)
@@ -259,6 +264,7 @@ extension GhosttySurfaceNSView {
             }
             return false
         }
+        if pane.isBrowser, runtime.terminalBrowserLaunchCommands[paneID] == nil { return false }
         let isRecoveryAttach =
             if case .bridgeAttach = launch {
                 pane.terminalBackendMetadata.amxAttachDisposition == .existingOnly
@@ -279,7 +285,7 @@ extension GhosttySurfaceNSView {
             !runtime.isCommandBridgeEnabled,
             let bridge = runtime.terminalBrowserSettings?.activeBridge
         {
-            environment["TERMINAL_BROWSER_TERMINAL_SOCKET"] = bridge.socketPath
+            if !pane.isBrowser { environment["TERMINAL_BROWSER_TERMINAL_SOCKET"] = bridge.socketPath }
             // A delayed Device Attributes reply from the probe can land at the source shell prompt.
             environment["PIXEL_SKIP_GRAPHICS_CHECK"] = "1"
             if let browserLaunch, bridge === checkedBrowserBridge, .now < browserLaunch.deadline {
@@ -302,7 +308,7 @@ extension GhosttySurfaceNSView {
             if createdSurface == nil {
                 runtime.terminalBrowserLaunchCommands[paneID] = browserLaunch
             } else {
-                browserLaunch.completion.resume(returning: createdSurface != nil)
+                browserLaunch.completion?.resume(returning: true)
             }
         }
         // Keep the marker through bridge preflight, then consume it on the
@@ -330,7 +336,7 @@ extension GhosttySurfaceNSView {
             if windowIsVisible {
                 runtime.noteSurfaceVisibility(paneID: paneID, isVisible: true)
             }
-            applyPostSpawnPaneState(for: launch)
+            if !pane.isBrowser { applyPostSpawnPaneState(for: launch) }
         } else if isRecoveryAttach {
             SessionRecoveryConfirmationCenter.shared.cancel(pane.terminalSessionID)
         }

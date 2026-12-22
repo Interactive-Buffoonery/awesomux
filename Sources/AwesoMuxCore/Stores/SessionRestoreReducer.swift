@@ -377,7 +377,9 @@ struct SessionRestoreReducer: Sendable {
                     && pane.agentKindIsRuntimeEstablished,
                 agentExecutionState: executionState,
                 attentionReason: attentionReason,
-                executionPlan: executionPlan
+                executionPlan: executionPlan,
+                isBrowser: pane.isBrowser,
+                browserOrigin: pane.browserOrigin
             )
         }
         let normalizedLayout = DocumentGroupMigration.foldingDocumentGroups(
@@ -410,7 +412,7 @@ struct SessionRestoreReducer: Sendable {
             let activePane = layout.pane(id: restoredActivePaneID)
         {
             resolvedActivePane = activePane
-        } else if let firstPane = layout.firstPane {
+        } else if let firstPane = layout.firstWorkspaceTerminal {
             sanitizationSummary.activePaneFallbacks += 1
             resolvedActivePane = firstPane
         } else {
@@ -752,7 +754,9 @@ struct SessionRestoreReducer: Sendable {
                 // survives only as a reclaimable guess.
                 agentKindIsRuntimeEstablished: false,
                 agentExecutionState: .idle,
-                executionPlan: restoredPane.executionPlan
+                executionPlan: restoredPane.executionPlan,
+                isBrowser: restoredPane.isBrowser,
+                browserOrigin: restoredPane.browserOrigin
             )
             idReassignments += 2
         } else if daemonIDWasSeen {
@@ -772,7 +776,9 @@ struct SessionRestoreReducer: Sendable {
                 // repair above: a fresh daemon's proof cannot transfer.
                 agentKindIsRuntimeEstablished: false,
                 agentExecutionState: .idle,
-                executionPlan: restoredPane.executionPlan
+                executionPlan: restoredPane.executionPlan,
+                isBrowser: restoredPane.isBrowser,
+                browserOrigin: restoredPane.browserOrigin
             )
             idReassignments += 1
         }

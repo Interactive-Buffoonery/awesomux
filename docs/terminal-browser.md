@@ -1,6 +1,13 @@
 # Terminal Browser
 
-Open **Settings → Browser** to see whether awesoMux has found Terminal Browser.
+Choose **Pane → Open Terminal Browser** to open a tab beside your terminal.
+The same command is available in the command palette. The terminal’s context
+menu offers **Open Browser Beside** and the tab strip’s **+** menu offers
+**Terminal Browser**. The command selects the existing browser tab if present.
+Assign a keyboard shortcut under **Settings → Browser**.
+
+If the integration needs setup, awesoMux opens the setup sheet. You can also
+start setup from the welcome tour or **Settings → Browser**.
 If you need to install it, review the disclosure and copy the Homebrew command
 from Settings. Run it yourself in a terminal.
 
@@ -14,8 +21,14 @@ is in another location, use **Choose Executable…** and select its executable.
 Review the disclosure and select **Enable** to connect it. Choose a replacement
 and enable it again if the executable becomes unavailable.
 
-With **Keep sessions running in the background** off, open a new terminal in a
-local workspace, change to a directory you own and run:
+Browser launches require a local workspace and **Keep sessions running in the
+background** turned off. A restored browser pane stays stopped until you
+select **Reopen**. If it opened at a loopback address, awesoMux retains only
+its origin, including its port. Elsewhere it reopens at the browser’s start
+page. Saved layouts omit page titles, paths and query strings.
+
+To open a specific page in a separate split, open a new terminal in a local
+workspace, change to a directory you own and run:
 
 ```sh
 terminal-browser open https://example.com --split right

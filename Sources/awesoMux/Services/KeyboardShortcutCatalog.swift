@@ -74,7 +74,7 @@ struct KeyBinding: Identifiable {
     }
 
     func matches(_ event: NSEvent) -> Bool {
-        guard event.type == .keyDown,
+        guard !keyDisplay.isEmpty, event.type == .keyDown,
             ShortcutEventMatcher.modifiersMatch(
                 expected: modifiers.eventFlags,
                 event: event
@@ -191,6 +191,17 @@ enum KeyboardShortcutCatalog {
         key: "t",
         keyDisplay: "T"
     )
+
+    static let openTerminalBrowser = KeyBinding(
+        id: "openTerminalBrowser",
+        action: String(localized: "Open Terminal Browser", comment: "Pane command to open Terminal Browser"),
+        key: KeyEquivalent("\0"), modifiers: [], keyDisplay: ""
+    )
+
+    static let browserSettingsID = "browserSettings"
+    static var browserSettingsTitle: String {
+        String(localized: "Browser Settings…", comment: "Command that opens Browser settings")
+    }
 
     static let openGitHubIssueID = "openGitHubIssue"
     static var openGitHubIssueTitle: String {
@@ -676,6 +687,9 @@ enum KeyboardShortcutCatalog {
                         keywords: ["cwd"]
                     ),
                     KeyboardShortcutEntry(newWorkspaceGroup, detail: "Create a sidebar workspace group"),
+                    KeyboardShortcutEntry(
+                        resolved(Self.openTerminalBrowser, keyboard: keyboard),
+                        detail: String(localized: "Open Terminal Browser beside the active pane", comment: "Keyboard shortcut description")),
                     KeyboardShortcutEntry(newShellTab, detail: String(localized: "Open a shell in a workspace tab")),
                     KeyboardShortcutEntry(openMarkdownFile, detail: "Open a Markdown file in a document pane"),
                     KeyboardShortcutEntry(
@@ -858,7 +872,7 @@ struct KeyboardShortcutSection: Identifiable {
 
 extension View {
     func keyboardShortcut(_ binding: KeyBinding) -> some View {
-        keyboardShortcut(binding.key, modifiers: binding.modifiers)
+        keyboardShortcut(binding.keyDisplay.isEmpty ? nil : KeyboardShortcut(binding.key, modifiers: binding.modifiers))
     }
 }
 

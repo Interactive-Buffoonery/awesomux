@@ -1692,7 +1692,8 @@ public final class SessionStore {
         relativeTo anchor: TerminalPane.ID? = nil,
         in sessionID: TerminalSession.ID? = nil,
         workingDirectory: String? = nil,
-        preserveFocus: Bool = false
+        preserveFocus: Bool = false,
+        browserTarget: String? = nil
     ) -> TerminalPane.ID? {
         guard let sessionID = sessionID ?? selectedSessionID,
             let position = position(for: sessionID),
@@ -1702,7 +1703,8 @@ public final class SessionStore {
                 on: edge,
                 now: Date(),
                 workingDirectory: workingDirectory,
-                preserveFocus: preserveFocus
+                preserveFocus: preserveFocus,
+                browserTarget: browserTarget
             )
         else {
             return nil
@@ -1714,11 +1716,17 @@ public final class SessionStore {
 
     @discardableResult
     public func openShellTab(in sessionID: TerminalSession.ID, local: Bool = false) -> TerminalPane.ID? {
+        openTerminalTab(in: sessionID, local: local)
+    }
+
+    @discardableResult
+    public func openTerminalTab(
+        in sessionID: TerminalSession.ID, local: Bool = false, isBrowser: Bool = false, sourcePaneID: TerminalPane.ID? = nil
+    ) -> TerminalPane.ID? {
         guard let position = position(for: sessionID),
-            let result = PaneLayoutReducer.openShellTab(
+            let result = PaneLayoutReducer.openTerminalTab(
                 in: _groups[position.groupIndex].sessions[position.sessionIndex],
-                now: Date(),
-                local: local
+                now: Date(), local: local, isBrowser: isBrowser, sourcePaneID: sourcePaneID
             )
         else { return nil }
         _groups[position.groupIndex].sessions[position.sessionIndex] = result.session

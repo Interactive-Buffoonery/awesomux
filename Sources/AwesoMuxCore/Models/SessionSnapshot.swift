@@ -64,7 +64,7 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     ) -> Int {
         func requiresV8(_ layout: TerminalPaneLayout) -> Bool {
             switch layout {
-            case .pane: false
+            case let .pane(pane): pane.isBrowser
             case let .documentGroup(group): group.entries.contains { $0.terminal != nil || $0.document?.issueIdentity != nil }
             case let .split(split): requiresV8(split.first) || requiresV8(split.second)
             }

@@ -48,7 +48,7 @@ final class TerminalBrowserBridge {
     }
 
     enum SplitPreparation: Sendable {
-        case launch(command: String, directory: String)
+        case launch(command: String, directory: String, target: String)
         case rejected(String)
         case executableChanged
     }
@@ -171,7 +171,7 @@ final class TerminalBrowserBridge {
             let workspaceID = store.localAPIWorkspaceIDs()[match.key],
             let workspace = store.session(id: workspaceID),
             let source = workspace.layout.pane(id: match.key),
-            case .local = source.executionPlan,
+            case .local = source.executionPlan, !source.isBrowser, source.remoteHost == nil, source.pendingRemoteSSHTarget == nil,
             !runtime.isCommandBridgeEnabled
         else {
             if request.method == "getCurrentPane" { return ["result": ["pane": NSNull()]] }
@@ -197,9 +197,9 @@ final class TerminalBrowserBridge {
         }
 
         if case .rejected(let message) = preparation { return error(message) }
-        guard case .launch(let command, let directory) = preparation,
+        guard case .launch(let command, let directory, let target) = preparation,
             .now < deadline,
-            let newPane = store.splitActivePane(orientation: .vertical, in: workspace.id, workingDirectory: directory)
+            let newPane = store.splitPane(on: .right, in: workspace.id, workingDirectory: directory, browserTarget: target)
         else {
             return error(
                 String(
@@ -208,29 +208,12 @@ final class TerminalBrowserBridge {
         }
         runtime.noteInteractiveSplit(newPane, from: source.id)
         let created = await withCheckedContinuation { completion in
-            let rollback: @MainActor () -> Void = { [weak runtime, weak store] in
-                guard let runtime else { return }
-                guard let store, let currentWorkspaceID = store.sessionIDContainingPane(newPane),
-                    let layout = store.session(id: currentWorkspaceID)?.layout,
-                    layout.pane(id: newPane)?.executionPlan == .local
+            runtime.queueTerminalBrowserLaunch(paneID: newPane, command: command, deadline: deadline, completion: completion) {
+                [weak store] in
+                guard let store, store.sessionIDContainingPane(newPane) == workspaceID,
+                    let layout = store.session(id: workspaceID)?.layout, layout.paneCount > 1
                 else { return }
-                let surface = runtime.cachedSurfaceView(for: newPane)
-                guard surface?.hasNativeSurface != true else { return }
-                if currentWorkspaceID == workspaceID, layout.paneCount > 1,
-                    case .pane(let paneID) = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
-                {
-                    runtime.discardSurface(for: paneID)
-                } else {
-                    // The pane now belongs to the user’s workspace rather than just the split.
-                    surface?.scheduleSurfaceCreationIfNeeded()
-                }
-            }
-            runtime.terminalBrowserLaunchCommands[newPane] = .init(
-                command: command, deadline: deadline, completion: completion, rollback: rollback)
-            // Expire hidden panes even when their surface creation never runs.
-            Task { @MainActor [weak runtime] in
-                try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
-                runtime?.expireTerminalBrowserLaunch(newPane)
+                _ = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
             }
         }
         if created { return ["result": [String: String]()] }
@@ -333,10 +316,16 @@ final class TerminalBrowserBridge {
                     comment: "Terminal Browser error when the caller's working directory cannot be used to start the new pane."))
         }
         // Ghostty adds its own exec prefix to startup commands on macOS.
-        let startupCommand = [executable, "open", target, command[3], command[4]].map {
-            "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        }.joined(separator: " ")
-        return .launch(command: startupCommand, directory: directory)
+        let startupCommand = quotedCommand([executable, "open", target, command[3], command[4]])
+        return .launch(command: startupCommand, directory: directory, target: target)
+    }
+
+    func openCommand(origin: String?) -> String {
+        Self.quotedCommand([approvedExecutable, "open"] + (origin.map { [$0] } ?? []))
+    }
+
+    private nonisolated static func quotedCommand(_ arguments: [String]) -> String {
+        arguments.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
     }
 
     nonisolated static func executablePath(_ path: String) -> String? {

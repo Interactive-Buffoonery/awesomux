@@ -27,7 +27,18 @@ being valid, show it as unavailable. Discovery cannot replace an approved path.
 
 Disabling removes the enabled key, saves the path separately, stops accepting
 requests and cancels pending launches. Existing browser panes keep running.
-New terminals can receive the socket path while the integration is enabled.
+New shell terminals can receive the socket path while the integration is enabled.
+
+Opening from awesoMux or selecting Reopen checks the approved executable
+before a direct Ghostty launch. Browser panes cannot attach to the daemon.
+Opening and reopening require a local pane and background sessions turned off.
+A setup sheet captures its source pane and workspace and consumes the request
+once after enabling. Cancellation or loss of the source invalidates it.
+
+The layout stores the browser role and a fixed title. It can also store an
+HTTP or HTTPS origin for exactly localhost, 127.0.0.1 or [::1]. Startup
+commands, external addresses and URL paths or queries are transient.
+Restored browsers stay stopped until the user selects Reopen.
 
 Users install, update or remove Terminal Browser through Homebrew or upstream.
 awesoMux only detects, enables and disables it. Upstream owns its browser data,

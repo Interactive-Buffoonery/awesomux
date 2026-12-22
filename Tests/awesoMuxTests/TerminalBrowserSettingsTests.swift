@@ -62,6 +62,27 @@ struct TerminalBrowserSettingsTests {
         #expect(!FileManager.default.fileExists(atPath: marker.path))
     }
 
+    @Test func setupOpenConsumesRequestAndRejectsClosedSource() throws {
+        let store = SessionStore()
+        let workspaceID = store.addSession()
+        let paneID = try #require(store.session(id: workspaceID)?.activePaneID)
+        let model = TerminalBrowserSettingsModel(settings: AppSettingsStore(), discoveryPaths: [])
+        let first = TerminalBrowserSettingsModel.SetupRequest(
+            workspaceID: workspaceID, paneID: paneID, selectionRevision: store.selectionRevision, reopening: false)
+        model.setupRequest = first
+        #expect(model.takeSetupRequest(id: first.id, store: store) == first)
+        #expect(model.takeSetupRequest(id: first.id, store: store) == nil)
+
+        let second = TerminalBrowserSettingsModel.SetupRequest(
+            workspaceID: workspaceID, paneID: paneID, selectionRevision: store.selectionRevision, reopening: false)
+        model.setupRequest = second
+        #expect(model.takeSetupRequest(id: first.id, store: store) == nil)
+        #expect(model.setupRequest == second)
+        _ = store.closePane(id: paneID, in: workspaceID)
+        #expect(model.takeSetupRequest(id: second.id, store: store) == nil)
+        #expect(model.setupRequest == nil)
+    }
+
     private nonisolated static func connect(_ path: String) throws -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         try #require(fd >= 0)

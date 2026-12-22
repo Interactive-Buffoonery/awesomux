@@ -11,6 +11,114 @@ final class TerminalBrowserSettingsModel {
         case notInstalled, detected, enabled, disabled, unavailable
     }
 
+    struct SetupRequest: Identifiable, Equatable {
+        let id = UUID()
+        let workspaceID: TerminalSession.ID
+        let paneID: TerminalPane.ID
+        let selectionRevision: UInt64
+        let reopening: Bool
+
+        @MainActor
+        func source(in store: SessionStore) -> TerminalPane? {
+            guard store.selectedSessionID == workspaceID, store.selectionRevision == selectionRevision,
+                let pane = store.session(id: workspaceID)?.layout.pane(id: paneID),
+                pane.executionPlan == .local, pane.remoteHost == nil,
+                pane.pendingRemoteSSHTarget == nil, pane.isBrowser == reopening
+            else { return nil }
+            return pane
+        }
+    }
+
+    var setupRequest: SetupRequest?
+    @ObservationIgnored var openSettings: (() -> Void)?
+
+    static var backgroundSessionsExplanation: String {
+        String(localized: "Browser splits require Keep sessions running in the background to be off.")
+    }
+
+    func requestOpen(in workspaceID: TerminalSession.ID, from paneID: TerminalPane.ID, reopening: Bool = false) {
+        guard let store, let workspace = store.session(id: workspaceID), store.selectedSessionID == workspaceID else { return }
+        let request = SetupRequest(
+            workspaceID: workspaceID, paneID: paneID, selectionRevision: store.selectionRevision, reopening: reopening)
+        let source = workspace.layout.pane(id: paneID)
+        guard source?.executionPlan == .local, source?.remoteHost == nil, source?.pendingRemoteSSHTarget == nil else {
+            AppDialog.notice(
+                KeyboardShortcutCatalog.openTerminalBrowser.action,
+                String(
+                    localized: "Terminal Browser can only open from a local pane.", comment: "Browser action unavailable on a remote pane.")
+            )
+            return
+        }
+        if !reopening, let existing = workspace.layout.firstDocumentGroup?.entries.first(where: { $0.terminal?.isBrowser == true }) {
+            store.setActivePane(id: existing.id, in: workspaceID)
+            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: workspaceID, paneID: existing.id, sessionStore: store)
+            return
+        }
+        guard request.source(in: store) != nil else { return }
+        guard !settings.terminal.value.commandBridgeEnabled else {
+            AppDialog.notice(KeyboardShortcutCatalog.openTerminalBrowser.action, Self.backgroundSessionsExplanation)
+            return
+        }
+        if let bridge = activeBridge {
+            Task {
+                let executableIsCurrent = await bridge.validateExecutable()
+                guard activeBridge === bridge, request.source(in: store) != nil
+                else { return }
+                if executableIsCurrent {
+                    launch(request, using: bridge)
+                } else {
+                    await refresh()
+                    if setupRequest == nil, request.source(in: store) != nil {
+                        setupRequest = request
+                    }
+                }
+            }
+        } else if setupRequest == nil {
+            setupRequest = request
+        }
+    }
+
+    func takeSetupRequest(id: UUID, store: SessionStore) -> SetupRequest? {
+        guard let request = setupRequest, request.id == id else { return nil }
+        setupRequest = nil
+        guard request.source(in: store) != nil else { return nil }
+        return request
+    }
+
+    func completeSetup(id: UUID) {
+        guard let store, let bridge = activeBridge,
+            let request = takeSetupRequest(id: id, store: store)
+        else { return }
+        launch(request, using: bridge)
+    }
+
+    private func launch(_ request: SetupRequest, using bridge: TerminalBrowserBridge) {
+        guard let store, let runtime, let source = request.source(in: store),
+            !settings.terminal.value.commandBridgeEnabled
+        else { return }
+
+        let paneID: TerminalPane.ID
+        if request.reopening {
+            guard !runtime.mountedBrowserPanes.contains(source.id) else { return }
+            paneID = source.id
+        } else if let existing = store.session(id: request.workspaceID)?.layout.firstDocumentGroup?.entries
+            .first(where: { $0.terminal?.isBrowser == true })
+        {
+            store.setActivePane(id: existing.id, in: request.workspaceID)
+            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: existing.id, sessionStore: store)
+            return
+        } else {
+            guard let opened = store.openTerminalTab(in: request.workspaceID, isBrowser: true, sourcePaneID: source.id) else { return }
+            paneID = opened
+        }
+
+        store.setActivePane(id: paneID, in: request.workspaceID)
+        runtime.queueTerminalBrowserLaunch(
+            paneID: paneID, command: bridge.openCommand(origin: source.browserOrigin),
+            deadline: .now.advanced(by: .seconds(3)))
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: request.workspaceID, paneID: paneID, sessionStore: store)
+    }
+
     private struct Executable: Sendable, Equatable {
         let path: String
         let target: String
@@ -134,6 +242,7 @@ final class TerminalBrowserSettingsModel {
     }
 
     func disable() async {
+        setupRequest = nil
         guard canEdit, !isApplying, let path = settings.terminal.value.terminalBrowserExecutable else { return }
         isApplying = true
         defer { isApplying = false }

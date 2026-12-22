@@ -288,18 +288,34 @@ final class GhosttyRuntime {
     @ObservationIgnored
     var terminalBrowserLaunchCommands: [TerminalPane.ID: TerminalBrowserLaunch] = [:]
 
+    private(set) var mountedBrowserPanes: Set<TerminalPane.ID> = []
+
+    func queueTerminalBrowserLaunch(
+        paneID: TerminalPane.ID, command: String, deadline: ContinuousClock.Instant,
+        completion: CheckedContinuation<Bool, Never>? = nil, rollback: (() -> Void)? = nil
+    ) {
+        terminalBrowserLaunchCommands[paneID] = .init(command: command, deadline: deadline, completion: completion, rollback: rollback)
+        mountedBrowserPanes.insert(paneID)
+        Task { @MainActor [weak self] in
+            try? await ContinuousClock().sleep(until: deadline, tolerance: .zero)
+            guard self?.terminalBrowserLaunchCommands[paneID]?.deadline == deadline else { return }
+            self?.expireTerminalBrowserLaunch(paneID)
+        }
+    }
+
     struct TerminalBrowserLaunch {
         let command: String
         let deadline: ContinuousClock.Instant
-        let completion: CheckedContinuation<Bool, Never>
-        let rollback: @MainActor () -> Void
+        let completion: CheckedContinuation<Bool, Never>?
+        let rollback: (() -> Void)?
         var checkingExecutable = false
     }
 
     func expireTerminalBrowserLaunch(_ paneID: TerminalPane.ID) {
         guard let launch = terminalBrowserLaunchCommands.removeValue(forKey: paneID) else { return }
-        launch.rollback()
-        launch.completion.resume(returning: false)
+        discardSurface(for: paneID)
+        launch.rollback?()
+        launch.completion?.resume(returning: false)
     }
 
     @ObservationIgnored
@@ -765,7 +781,7 @@ final class GhosttyRuntime {
         toPane paneID: TerminalPane.ID,
         focusingSurface: Bool = true
     ) -> Bool {
-        guard let surface = surfaceViews[paneID], surface.hasNativeSurface else { return false }
+        guard let surface = surfaceViews[paneID], !surface.pane.isBrowser, surface.hasNativeSurface else { return false }
         if focusingSurface {
             return surface.writeFromChrome(text)
         } else {
@@ -795,7 +811,7 @@ final class GhosttyRuntime {
     /// so a newline inside it does not press Return at an interactive prompt.
     @discardableResult
     func submitCommand(_ command: String, toPane paneID: TerminalPane.ID) -> Bool {
-        guard let surface = surfaceViews[paneID], surface.hasNativeSurface else { return false }
+        guard let surface = surfaceViews[paneID], !surface.pane.isBrowser, surface.hasNativeSurface else { return false }
         let refreshShellActivity = surface.isShellPane
         guard surface.sendText(command) else { return false }
         surface.prepareShellActivityCommandSubmit(shouldRefreshShellActivity: refreshShellActivity)
@@ -818,7 +834,8 @@ final class GhosttyRuntime {
     }
 
     func discardSurface(for paneID: TerminalPane.ID, preservingRestartNotice: Bool = false) {
-        terminalBrowserLaunchCommands.removeValue(forKey: paneID)?.completion.resume(returning: false)
+        terminalBrowserLaunchCommands.removeValue(forKey: paneID)?.completion?.resume(returning: false)
+        mountedBrowserPanes.remove(paneID)
         clearInteractiveSplit(paneID)
         if !preservingRestartNotice {
             clearSessionRestartNotice(for: paneID, afterLayout: true)

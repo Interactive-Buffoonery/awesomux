@@ -155,6 +155,8 @@ struct PaletteAppActions {
     let nextDocumentTab: @MainActor () -> Void
     let toggleCompanionTab: @MainActor () -> Void
     let closeDocumentTab: @MainActor () -> Void
+    var openTerminalBrowser: @MainActor () -> Void = {}
+    var browserSettings: @MainActor () -> Void = {}
     var newShellTab: @MainActor () -> Void = {}
     var newLocalShellTab: @MainActor () -> Void = {}
     let resumeAgentSession: @MainActor () -> Void
@@ -626,6 +628,26 @@ enum PaletteCommandRegistry {
                 isEnabled: selectedHasMultiplePanes,
                 selectionScope: .pane,
                 run: actions.nextPane
+            ),
+            PaletteCommand(
+                id: KeyboardShortcutCatalog.openTerminalBrowser.id,
+                title: KeyboardShortcutCatalog.openTerminalBrowser.action,
+                subtitle: nil,
+                keywords: ["browser", "terminal", "tab"],
+                shortcut: KeyboardShortcutCatalog.openTerminalBrowser,
+                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                selectionScope: .pane,
+                run: actions.openTerminalBrowser
+            ),
+            PaletteCommand(
+                id: KeyboardShortcutCatalog.browserSettingsID,
+                title: KeyboardShortcutCatalog.browserSettingsTitle,
+                subtitle: nil,
+                keywords: ["browser", "settings"],
+                shortcut: nil,
+                isEnabled: !availability.isAnySheetPresented,
+                selectionScope: .none,
+                run: actions.browserSettings
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.newShellTab.id,

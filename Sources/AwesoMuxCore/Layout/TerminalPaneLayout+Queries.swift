@@ -12,8 +12,12 @@ public extension TerminalPaneLayout {
         }
     }
 
+    var firstWorkspaceTerminal: TerminalPane? {
+        firstPane ?? firstDocumentGroup?.entries.lazy.compactMap(\.terminal).first(where: \.isBrowser)
+    }
+
     var firstPaneID: TerminalPane.ID {
-        guard let id = firstPane?.id else {
+        guard let id = firstWorkspaceTerminal?.id else {
             preconditionFailure("TerminalPaneLayout must contain at least one pane")
         }
 

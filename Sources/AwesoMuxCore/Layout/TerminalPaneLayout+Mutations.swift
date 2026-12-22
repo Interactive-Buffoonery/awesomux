@@ -216,10 +216,18 @@ public extension TerminalPaneLayout {
         // The last split-tree terminal is gone. Fill its old slot with an
         // existing terminal tab so its surface keeps the same identity.
         guard var group = result.firstDocumentGroup,
-            let index = group.entries.firstIndex(where: { $0.id == group.selectedTabID && $0.terminal != nil })
-                ?? group.entries.firstIndex(where: { $0.id != group.companion?.tabID && $0.terminal != nil })
-                ?? group.entries.firstIndex(where: { $0.terminal != nil }),
-            let pane = group.entries[index].terminal,
+            let index = group.entries.firstIndex(where: { $0.id == group.selectedTabID && $0.terminal?.isBrowser == false })
+                ?? group.entries.firstIndex(where: { $0.id != group.companion?.tabID && $0.terminal?.isBrowser == false })
+                ?? group.entries.firstIndex(where: { $0.terminal?.isBrowser == false })
+        else {
+            guard var group = result.firstDocumentGroup,
+                let browser = group.entries.first(where: { $0.terminal?.isBrowser == true })
+            else { return nil }
+            group.companion = nil
+            group.selectedTabID = browser.id
+            return .documentGroup(group)
+        }
+        guard let pane = group.entries[index].terminal,
             let promoted = replacingPane(id: id, with: .pane(pane))
         else { return nil }
 

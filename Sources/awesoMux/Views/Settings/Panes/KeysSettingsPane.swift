@@ -523,14 +523,15 @@ private struct CustomCommandEditorSheet: View {
     }
 }
 
-private struct ShortcutCaptureButton: View {
+struct ShortcutCaptureButton: View {
     let binding: KeyBinding
+    var idleTitle = "Record"
     let onCapture: (ShortcutBindingConfig) -> Void
     @State private var isCapturing = false
     @State private var monitor: Any?
 
     var body: some View {
-        Button(isCapturing ? "Press Keys" : "Record") {
+        Button(isCapturing ? "Press Keys" : idleTitle) {
             isCapturing.toggle()
         }
         .buttonStyle(.bordered)

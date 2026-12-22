@@ -1554,6 +1554,9 @@
     "Browser settings changed on disk. Review the executable and try again." : {
 
     },
+    "Browser Settings…" : {
+      "comment" : "Command that opens Browser settings"
+    },
     "Browser splits require Keep sessions running in the background to be off." : {
 
     },
@@ -3972,6 +3975,9 @@
     "Keep terminal sessions running in the background" : {
 
     },
+    "Keyboard shortcut" : {
+      "comment" : "Settings label for the Open Terminal Browser shortcut"
+    },
     "Keyboard Shortcuts" : {
       "comment" : "Keyboard cheatsheet panel title bar."
     },
@@ -5025,6 +5031,9 @@
     "Open at Login" : {
       "comment" : "Settings field and VoiceOver label for controlling whether awesoMux opens when the user logs in."
     },
+    "Open Browser Beside" : {
+      "comment" : "Terminal context menu action"
+    },
     "Open browser panes keep running after you disable the integration." : {
 
     },
@@ -5123,6 +5132,12 @@
     },
     "Open tab" : {
 
+    },
+    "Open Terminal Browser" : {
+      "comment" : "Pane command to open Terminal Browser"
+    },
+    "Open Terminal Browser beside the active pane" : {
+      "comment" : "Keyboard shortcut description"
     },
     "Open the handoff composer for this annotation" : {
       "comment" : "Help text for the annotation send-to-agent button"
@@ -6295,6 +6310,9 @@
     "Rendering the Antigravity plugin failed: %arg" : {
       "comment" : "Antigravity integration status or repair guidance"
     },
+    "Reopen" : {
+      "comment" : "Relaunch a stopped Terminal Browser pane"
+    },
     "Reopen Closed Workspace" : {
       "localizations" : {
         "en" : {
@@ -6924,6 +6942,9 @@
     "Set Remote File Context…" : {
       "comment" : "Command to configure the active pane remote file context\nTitle for configuring runtime-only remote Markdown file links"
     },
+    "Set Shortcut…" : {
+      "comment" : "Button to assign the Terminal Browser shortcut"
+    },
     "Set Up Connection…" : {
 
     },
@@ -6932,6 +6953,9 @@
     },
     "Set up Source Control for %arg, then reopen this issue." : {
       "comment" : "Issue unavailable without its saved account"
+    },
+    "Set Up Terminal Browser…" : {
+      "comment" : "Optional final setup wizard action"
     },
     "Set Workspace Emoji" : {
       "comment" : "Accessible name of the workspace emoji editor."
@@ -7399,11 +7423,17 @@
     "Terminal Browser" : {
 
     },
+    "Terminal Browser can only open from a local pane." : {
+      "comment" : "Browser action unavailable on a remote pane."
+    },
     "Terminal Browser integration is disabled." : {
       "comment" : "Terminal Browser error when awesoMux no longer has an enabled integration."
     },
     "Terminal Browser is a third-party app. During setup or first launch, it can add a skill for coding agents and turn on image support in compatible editors' terminals, even if you previously turned it off. Usage reporting and crash reports are on by default." : {
 
+    },
+    "Terminal Browser is stopped" : {
+      "comment" : "Stopped browser pane message"
     },
     "Terminal Browser is unavailable. Choose an executable to reconnect it." : {
 
@@ -7510,6 +7540,9 @@
     },
     "That review line is unavailable in this comparison." : {
 
+    },
+    "That shortcut is already used by %arg." : {
+      "comment" : "Shortcut collision in Browser settings"
     },
     "That workspace is no longer available to reopen" : {
       "comment" : "VoiceOver announcement when a Recently Closed entry was already reopened or expired before the user selected it."

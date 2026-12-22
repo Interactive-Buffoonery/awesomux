@@ -510,7 +510,12 @@ public struct DocumentGroup: Identifiable, Hashable, Sendable {
 
     public var tabToShowSideBySide: PaneTab? {
         guard companion == nil, entries.count >= 2 else { return nil }
-        return entries.first { $0.id == selectedTabID }
+        let selected = entries.first { $0.id == selectedTabID }
+        if selected?.terminal?.isBrowser == true {
+            return entries.first { $0.document?.issueIdentity != nil }
+                ?? entries.first { $0.id != selectedTabID }
+        }
+        return selected
     }
 
     mutating func normalizeCompanion(anchorExists: Bool = true) {
