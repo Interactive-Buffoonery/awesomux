@@ -1129,11 +1129,11 @@ export GHOSTTY_SHELL_FEATURES=""
                 report["activeScenario"] = "TL04"
                 menu("Pane", "Close Workspace")
                 poll("busy-close modal", lambda: {"Cancel", "Close Workspace"}.issubset(
-                    {b["title"] for b in snapshot()["modalButtons"]}))
+                    {b[key] for b in snapshot()["modalButtons"] for key in ("title", "description")}))
                 capture("busy-close-modal")
                 before = receipt(fixtures / "job.json")["heartbeat"]
                 native("cancel", window_id)
-                poll("modal dismissed", lambda: not any(b["title"] == "Cancel" for b in snapshot()["buttons"]))
+                poll("modal dismissed", lambda: snapshot()["modalCount"] == 0)
                 poll("cancel preserves running job", lambda: receipt(fixtures / "job.json")["heartbeat"] > before)
                 if sessions() != {second} or not alive(job["jobPID"]) or not alive(identities[second]["shellPID"]):
                     raise RuntimeError("Cancel changed shell/job/backend identity")

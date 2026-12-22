@@ -20,8 +20,16 @@ enum AppDialog {
     }
 
     static func confirmation(_ configuration: AwModalConfiguration) -> AwModal {
-        AwModal(title: configuration.title) { finish in
-            AwModalView(configuration: configuration) { decision in
+        confirmation(configuration) { EmptyView() }
+    }
+
+    static func confirmation<Content: View>(
+        _ configuration: AwModalConfiguration,
+        @ViewBuilder content: () -> Content
+    ) -> AwModal {
+        let modalContent = content()
+        return AwModal(title: configuration.title) { finish in
+            AwModalView(configuration: configuration, content: { modalContent }) { decision in
                 finish(decision == .confirm ? .OK : .cancel)
             }
             .dialogAppearance()

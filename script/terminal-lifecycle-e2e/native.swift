@@ -698,8 +698,9 @@ if command == "snapshot" {
     guard AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else { fail("Menu press failed") }
     emit(["pressed": args[5]])
 } else if command == "cancel" {
-    let buttons = elements.filter {
-        string($0, kAXRoleAttribute) == kAXButtonRole && string($0, kAXTitleAttribute) == "Cancel"
+    let buttons = windows.filter { (attr($0, kAXModalAttribute) as? Bool) == true }.flatMap { tree($0) }.filter {
+        string($0, kAXRoleAttribute) == kAXButtonRole
+            && (string($0, kAXTitleAttribute) == "Cancel" || string($0, kAXDescriptionAttribute) == "Cancel")
     }
     guard buttons.count == 1 else {
         fail("Exact Cancel button unavailable")

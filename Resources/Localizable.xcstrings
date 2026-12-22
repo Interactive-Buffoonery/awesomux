@@ -1946,9 +1946,6 @@
     "Close %arg" : {
       "comment" : "Accessibility label and tooltip for a document tab's close button"
     },
-    "Close %arg?" : {
-      "comment" : "Title of the close-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-    },
     "Close and reopen Terminal Companion to start a new session." : {
       "comment" : "Placeholder guidance in the Terminal Companion when no session exists."
     },
@@ -1982,8 +1979,8 @@
     "Close pane cancelled" : {
       "comment" : "VoiceOver announcement after cancelling a close-pane confirmation dialog."
     },
-    "Close pane in %arg?" : {
-      "comment" : "Title of the close-pane confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
+    "Close pane?" : {
+
     },
     "Close Review" : {
 
@@ -2019,6 +2016,9 @@
           }
         }
       }
+    },
+    "Close workspace?" : {
+
     },
     "Closed" : {
 
@@ -5463,13 +5463,13 @@
     "Press ⌘Return to close group. Esc cancels." : {
       "comment" : "Keyboard hint line on the close-group confirmation dialog."
     },
-    "Press ⌘Return to close pane. Esc cancels." : {
+    "Press ⌘Return to close pane. Return or Esc cancels." : {
       "comment" : "Keyboard hint line on the close-pane confirmation dialog."
     },
     "Press ⌘Return to close terminal. Esc cancels." : {
       "comment" : "Keyboard hint line on the Terminal Companion close confirmation dialog."
     },
-    "Press ⌘Return to close workspace. Esc cancels." : {
+    "Press ⌘Return to close workspace. Return or Esc cancels." : {
       "comment" : "Keyboard hint line on the close-workspace confirmation dialog."
     },
     "Press ⌘Return to confirm. Return or Esc cancels." : {

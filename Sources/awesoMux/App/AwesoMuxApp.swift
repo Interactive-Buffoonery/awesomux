@@ -1839,7 +1839,7 @@ package struct AwesoMuxApp: App {
         guard let live = sessionStore.session(id: session.id) else { return }
         // `session.title` is the title visible when the action was invoked.
         // Mutable state and destructive ownership still come from `live` and
-        // the post-alert refetches below.
+        // the refetches after confirmation below.
         let voTitle = Self.compactTitle(session.title)
 
         // Mirror the ⌘Q path: refresh per-pane prompt-marker quit state so
@@ -1857,8 +1857,8 @@ package struct AwesoMuxApp: App {
             alsoGateOnPaneActionConfirm: alsoGateOnPaneActionConfirm
         )
         guard let confirmed = sessionStore.session(id: refreshed.id) else {
-            // `runModal` drains the run loop, so process exit can finish the
-            // close while either alert button is being chosen.
+            // The modal runs a nested event loop, so process exit can finish
+            // the close while confirmation is open.
             floatingPanelController.evictFloatingSlot(for: refreshed.id)
             announceClosed(title: voTitle)
             return
@@ -2159,7 +2159,7 @@ package struct AwesoMuxApp: App {
     }
 
     /// Group-scale variant of `confirmCloseIfNeeded(_:)` — one aggregate
-    /// alert instead of N per-workspace alerts. Uses `isCloseRisk(at:)` —
+    /// alert for all affected workspaces. Uses `isCloseRisk(at:)` —
     /// this flow destroys the sessions (soft-close orphans a bridged
     /// daemon, unlike quit), so bridged panes are not safe here. The `⌘Q`
     /// quit path keeps `isQuitRisk`. Shares the `isCloseConfirmAlertPresented` re-entry
@@ -2307,15 +2307,12 @@ package struct AwesoMuxApp: App {
         case suppressed
     }
 
-    /// Snapshot risk when opening the alert. A confirmed close still proceeds
-    /// if the agent finishes while the alert is open.
+    /// Snapshot risk when opening the dialog. A confirmed close still proceeds
+    /// if the agent finishes while the dialog is open.
     ///
     /// Closing also destroys a bridged daemon session that would survive quit.
     /// Use `isCloseRisk(at:)` so foreground work such as Vim can trigger the
     /// warning even when the agent is idle.
-    ///
-    /// Keep Cancel as the default through `NSAlert.confirmDestructive`.
-    /// Its accept monitor handles both ⌘Return and ⌘keypad Enter.
     ///
     /// - Parameter alsoGateOnPaneActionConfirm: Also honor
     ///   `confirmDestructivePaneActionWithRunningAgent` for the ⌘W single-pane
@@ -2373,22 +2370,45 @@ package struct AwesoMuxApp: App {
             riskyPaneCount: inputs.riskyPaneCount
         )
 
-        return NSAlert.confirmDestructive(
-            title: String(
-                localized: "Close \(displayTitle)?",
-                comment:
-                    "Title of the close-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-            ),
-            body: body,
-            keyboardHint: String(
-                localized: "Press ⌘Return to close workspace. Esc cancels.",
-                comment: "Keyboard hint line on the close-workspace confirmation dialog."
-            ),
-            destructiveTitle: String(
-                localized: "Close Workspace",
-                comment: "Destructive button on the close-workspace confirmation dialog."
-            )
-        ) ? .proceed : .userCancelled
+        let oneLineTitle = displayedTitle.components(separatedBy: .newlines).joined(separator: " ")
+        let target = String(oneLineTitle.unicodeScalars.filter { !UnicodeHygiene.isUnsafePathScalar($0) })
+        return confirmClose(
+            .closeWorkspace, title: String(localized: "Close workspace?"), body: body,
+            target: "\u{2068}\(target)\u{2069}"
+        )
+    }
+
+    @MainActor
+    private func confirmClose(
+        _ action: DestructivePaneActionConfirmationPolicy.Action,
+        title: String,
+        body: String,
+        target: String
+    ) -> CloseConfirmDecision {
+        let panel = AppDialog.confirmation(
+            AwModalConfiguration(
+                title: title, body: body, confirmTitle: action.destructiveButtonTitle,
+                cancelTitle: String(localized: "Cancel"), keyboardHint: action.keyboardHint)
+        ) {
+            ViewThatFits(in: .vertical) {
+                closeConfirmationTarget(target)
+                ScrollView { closeConfirmationTarget(target) }
+            }
+            .frame(maxHeight: 180)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        panel.setAccessibilitySubrole(.dialog)
+        panel.setAccessibilityModal(true)
+        return panel.runAppModal() == .OK ? .proceed : .userCancelled
+    }
+
+    private func closeConfirmationTarget(_ target: String) -> some View {
+        Text(verbatim: target)
+            .awFont(AwFont.Mono.body)
+            .foregroundStyle(Color.aw.text)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
     }
 
     @MainActor
@@ -2398,7 +2418,7 @@ package struct AwesoMuxApp: App {
         displayedTitle: String,
         riskReason: QuitRiskReason?,
         at now: Date,
-        targetPane: TerminalPane? = nil
+        targetPane: TerminalPane
     ) -> CloseConfirmDecision {
         guard !isCloseConfirmAlertPresented else { return .suppressed }
         isCloseConfirmAlertPresented = true
@@ -2414,58 +2434,48 @@ package struct AwesoMuxApp: App {
 
         let displayTitle = Self.sanitizedAlertTitle(displayedTitle)
 
-        let title: String
-        let body: String
         switch action {
-        case .restartShell:
-            title = String(
-                localized: "Restart shell in \(displayTitle)?",
-                comment:
-                    "Title of the restart-shell confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
-            )
-            body = DestructivePaneActionConfirmationPolicy.confirmationBody(
-                action: .restartShell,
-                displayTitle: displayTitle,
-                agentKind: (targetPane ?? session.activePane)?.agentKind,
-                sampledComm: (targetPane ?? session.activePane)?.sampledComm,
-                riskReason: riskReason
-            )
         case .closePane:
-            title = String(
-                localized: "Close pane in \(displayTitle)?",
-                comment:
-                    "Title of the close-pane confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
-            )
-            body = DestructivePaneActionConfirmationPolicy.confirmationBody(
-                action: .closePane,
-                displayTitle: displayTitle,
-                agentKind: (targetPane ?? session.activePane)?.agentKind,
-                sampledComm: (targetPane ?? session.activePane)?.sampledComm,
-                riskReason: riskReason
+            // Match the path bar: an unreported remote directory is `~`, never
+            // the local directory kept from before the connection.
+            let path =
+                if let host = targetPane.remotePresentationHost {
+                    "\(host):\(targetPane.remoteWorkingDirectory ?? "~")"
+                } else {
+                    targetPane.workingDirectory
+                }
+            return confirmClose(
+                .closePane, title: String(localized: "Close pane?"),
+                body: DestructivePaneActionConfirmationPolicy.confirmationBody(
+                    action: .closePane,
+                    displayTitle: displayTitle,
+                    agentKind: targetPane.agentKind,
+                    sampledComm: targetPane.sampledComm,
+                    riskReason: riskReason
+                ),
+                target: UnifiedPatch.displayText(path)
             )
         case .closeWorkspace:
-            let floatingAtRisk = floatingPanelController.hasRiskyFloatingSessionsOnClose(for: session.id)
-            let inputs = Self.closeWorkspaceConfirmationInputs(
-                session: session,
-                floatingAtRisk: floatingAtRisk,
-                at: now
-            )
-            title = String(
-                localized: "Close \(displayTitle)?",
-                comment:
-                    "Title of the close-workspace confirmation dialog when the workspace has running activity. Argument is the bidi-isolated workspace title."
-            )
-            body = DestructivePaneActionConfirmationPolicy.confirmationBody(
-                action: .closeWorkspace,
-                displayTitle: displayTitle,
-                agentKind: inputs.singlePane?.agentKind,
-                sampledComm: inputs.singlePane?.sampledComm,
-                riskReason: inputs.riskReason,
-                riskyPaneCount: inputs.riskyPaneCount
-            )
+            assertionFailure("workspace close uses confirmCloseIfNeeded")
+            return .suppressed
+        case .restartShell:
+            break
         }
 
-        if action == .restartShell, let owner = AppDialog.primary {
+        let title = String(
+            localized: "Restart shell in \(displayTitle)?",
+            comment:
+                "Title of the restart-shell confirmation dialog when the active pane has running activity. Argument is the bidi-isolated workspace title."
+        )
+        let body = DestructivePaneActionConfirmationPolicy.confirmationBody(
+            action: .restartShell,
+            displayTitle: displayTitle,
+            agentKind: targetPane.agentKind,
+            sampledComm: targetPane.sampledComm,
+            riskReason: riskReason
+        )
+
+        if let owner = AppDialog.primary {
             guard owner.attachedSheet == nil else {
                 signalPaletteTargetUnavailable()
                 return .suppressed
@@ -3478,7 +3488,8 @@ package struct AwesoMuxApp: App {
             in: refreshed,
             displayedTitle: actionSession.title,
             riskReason: riskReason,
-            at: now
+            at: now,
+            targetPane: target
         ) {
         case .suppressed:
             return

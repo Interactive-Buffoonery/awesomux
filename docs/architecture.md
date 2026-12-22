@@ -24,7 +24,7 @@ Use SwiftUI sheets with `dialogSurface` for editing. Keep validation and recover
 
 Use `AwDecisionFooter` for a sensitive two-way choice. Put Cancel before the confirmation and give Cancel initial focus. Return and Escape decline, while Command-Return or Command–keypad Enter accepts. Keep the target and consequences readable above the actions. A three-way permission prompt needs separate controls and no approval shortcut. The caller owns the target, checks its validity again before acting, and treats a closed window or cancelled task as dismissal.
 
-Keep native file panels, macOS permissions, quit and shutdown, recovery and conflict choices, unresponsive-engine recovery and the suspicious-link comparison. A file opened before the workspace exists still needs an app-modal decision. Synchronous close warnings retain their native presenter and keyboard policy.
+Keep native file panels, macOS permissions, quit and shutdown, recovery and conflict choices, unresponsive-engine recovery and the suspicious-link comparison. A file opened before the workspace exists still needs an app-modal decision. Close Pane and Close Workspace use app-modal decisions. Other synchronous close warnings retain their native presenter and keyboard policy.
 
 ## Agent state visual contract
 
