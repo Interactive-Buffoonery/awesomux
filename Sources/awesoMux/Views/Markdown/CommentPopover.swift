@@ -433,7 +433,7 @@ struct ComposeCommentPopover: View {
     let onCancel: () -> Void
     var onSubmissionChanged: (Bool) -> Void = { _ in }
 
-    var draftState = Draft()
+    @State var draftState = Draft()
     @State private var submission = AnnotationSubmissionGate()
     @State private var recovery: AnnotationSaveOutcome?
     @State private var presentationID: UUID?
@@ -477,7 +477,6 @@ struct ComposeCommentPopover: View {
     }
 
     var body: some View {
-        @Bindable var draftState = draftState
         VStack(alignment: .leading, spacing: 0) {
             Text(String(localized: "NEW ANNOTATION", comment: "Heading for the new annotation popover"))
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
