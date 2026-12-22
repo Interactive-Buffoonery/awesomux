@@ -720,10 +720,12 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
                 // ⌘ acquired mid-gesture: libghostty's release path owns it.
                 return
             }
+            let clickedSurface = currentMouseSurfaceIdentity
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.inputState.pendingLinkOpenWorkItem = nil
                 Task { @MainActor in
+                    guard self.window != nil, self.currentMouseSurfaceIdentity == clickedSurface else { return }
                     await GhosttyRuntime.openURLAction(
                         OpenURLAction(click.value), from: self, localDestination: click.isLocal ? nil : .defaultBrowser)
                 }

@@ -215,8 +215,12 @@ final class TerminalPRLinks {
             GhosttyRuntime.openURL(url)
             return
         }
-        let issue = Self.recognizedIssue(url)
-        let pull = TerminalPRLink(recognizing: url)
+        // A local dev server's path can look like a pull request. Only a connected host is one, and an explicit choice wins.
+        let opensLocally =
+            Self.isLocalWebLink(url)
+            && (localDestination != nil || (Self.recognizedIssue(url) == nil && TerminalPRLink(url) == nil))
+        let issue = opensLocally ? nil : Self.recognizedIssue(url)
+        let pull = opensLocally ? nil : TerminalPRLink(recognizing: url)
         guard let host = issue?.host ?? pull?.host, let repository = issue?.repository ?? pull?.repository,
             let number = issue?.number ?? pull?.number
         else {
