@@ -188,9 +188,7 @@ private struct PullRequestSelectorSheet: View {
             Text(detail)
                 .awFont(AwFont.UI.label)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(
-                mode == .checkout ? String(localized: "Pull request number or URL") : String(localized: "Pull request URL"), text: $input
-            )
+            TextField(mode.placeholder, text: $input)
                 .textFieldStyle(.roundedBorder)
                 .focused($isInputFocused)
             .onSubmit {
@@ -228,12 +226,25 @@ enum PullRequestSelectionPrompt {
     }
 
     enum Mode {
-        case checkout, remote, link
+        case checkout, remote, link, issue
+
+        var placeholder: String {
+            switch self {
+            case .checkout: String(localized: "Pull request number or URL")
+            case .issue: String(localized: "Issue number or URL", comment: "Input placeholder for opening a GitHub issue")
+            default: String(localized: "Pull request URL")
+            }
+        }
 
         var title: String {
-            self == .link
-                ? String(localized: "Link Pull Request", comment: "Title of the dialog for adding a pull request to an agent card.")
-                : String(localized: "Open Pull Request")
+            switch self {
+            case .link:
+                String(localized: "Link Pull Request", comment: "Title of the dialog for adding a pull request to an agent card.")
+            case .issue:
+                String(localized: "Open GitHub Issue", comment: "Title of the dialog for opening an issue tab")
+            default:
+                String(localized: "Open Pull Request")
+            }
         }
     }
 

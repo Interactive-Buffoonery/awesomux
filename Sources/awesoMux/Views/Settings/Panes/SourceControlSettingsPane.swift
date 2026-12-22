@@ -241,7 +241,7 @@ struct SourceControlSettingsPane: View {
             )
         }
 
-        SettingsField(label: String(localized: "Pull request links")) {
+        SettingsField(label: String(localized: "Issue and pull request links", comment: "Where to open GitHub links from the terminal")) {
             SourceControlPRDestinationPicker(host: profile.host)
                 .id(profile.host)
         }

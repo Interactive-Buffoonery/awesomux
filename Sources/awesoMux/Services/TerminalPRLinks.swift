@@ -174,8 +174,19 @@ final class TerminalPRLinks {
         }
     }
 
+    static func recognizedIssue(_ url: URL) -> IssueIdentity? {
+        guard URLClassifier.classify(url) == .openDirect, let issue = IssueIdentity(url: url),
+            issue.host == "github.com" || SourceControlProfiles.shared.profiles.contains(where: { $0.host == issue.host })
+        else { return nil }
+        return issue
+    }
+
     func open(_ url: URL, session: TerminalSession, pane: TerminalPane, store: SessionStore) {
         guard let (_, current) = liveTarget(session: session, pane: pane, store: store) else { return }
+        if let issue = Self.recognizedIssue(url) {
+            store.openIssuePane(IssueDocumentOpener.bound(issue), in: session.id, associatedWith: current.id)
+            return
+        }
         guard let identity = TerminalPRLink(url)?.identity() else {
             guard let target = TerminalPRLink(recognizing: url) else { return }
             AppDialog.notice(
@@ -198,20 +209,26 @@ final class TerminalPRLinks {
     func route(
         _ url: URL, sessionID: UUID, paneID: UUID, store: SessionStore, destination: TerminalPRDestination? = nil
     ) async {
-        guard let target = TerminalPRLink(recognizing: url) else { GhosttyRuntime.openURL(url); return }
+        let issue = Self.recognizedIssue(url)
+        let pull = TerminalPRLink(recognizing: url)
+        guard let host = issue?.host ?? pull?.host, let repository = issue?.repository ?? pull?.repository,
+            let number = issue?.number ?? pull?.number
+        else { GhosttyRuntime.openURL(url); return }
         guard let session = store.session(id: sessionID), let pane = session.layout.pane(id: paneID) else { return }
-        let preference = TerminalPRDestination.preference(for: target.host)
+        let preference = TerminalPRDestination.preference(for: host)
+        let needsSetup = issue == nil && pull?.identity() == nil
         var choice = destination ?? preference.wrappedValue
-        if choice == .ask || (choice == .app && target.identity() == nil) {
+        if choice == .ask || (choice == .app && needsSetup) {
             guard !choosing, let window = AppDialog.sheetOwner else { return }
             choosing = true
             defer { choosing = false }
             guard await AppDialog.waitForSheetSlot(on: window) else { return }
-            let needsSetup = target.identity() == nil
             var linkOnly = false
-            let panel = AwModal(title: String(localized: "Open Pull Request")) { finish in
+            let panel = AwModal(
+                title: issue == nil ? PullRequestSelectionPrompt.Mode.checkout.title : PullRequestSelectionPrompt.Mode.issue.title
+            ) { finish in
                 TerminalPRChooser(
-                    target: target, needsSetup: needsSetup,
+                    host: host, repository: repository, number: number, needsSetup: needsSetup,
                     linkOnly: {
                         linkOnly = true
                         finish(.OK)
@@ -227,7 +244,7 @@ final class TerminalPRLinks {
                 guard let (live, current) = liveTarget(session: session, pane: pane, store: store) else { return }
                 link(url, session: live, pane: current)
                 if !linkOnly {
-                    NotificationCenter.default.post(name: .openSourceControlSettings, object: target.host)
+                    NotificationCenter.default.post(name: .openSourceControlSettings, object: host)
                 }
                 return
             }
@@ -241,7 +258,9 @@ final class TerminalPRLinks {
 }
 
 private struct TerminalPRChooser: View {
-    let target: TerminalPRLink
+    let host: String
+    let repository: String
+    let number: Int
     let needsSetup: Bool
     let linkOnly: () -> Void
     let complete: (TerminalPRDestination, Bool) -> Void
@@ -249,8 +268,8 @@ private struct TerminalPRChooser: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(target.host).awFont(AwFont.Mono.pill).foregroundStyle(Color.aw.text3)
-            Text(verbatim: "\(target.repository) #\(target.number)").awFont(AwFont.UI.title)
+            Text(host).awFont(AwFont.Mono.pill).foregroundStyle(Color.aw.text3)
+            Text(verbatim: "\(repository) #\(number)").awFont(AwFont.UI.title)
             if needsSetup {
                 Text(
                     String(
@@ -259,7 +278,11 @@ private struct TerminalPRChooser: View {
                 )
                 .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
             }
-            Toggle(String(localized: "Remember for pull requests on \(target.host)"), isOn: $remember)
+            Toggle(
+                String(
+                    localized: "Remember for issues and pull requests on \(host)",
+                    comment: "Remember where to open GitHub links on a particular host"), isOn: $remember
+            )
                 .awFont(AwFont.UI.label)
             ViewThatFits(in: .horizontal) {
                 HStack { buttons }.fixedSize(horizontal: true, vertical: false)

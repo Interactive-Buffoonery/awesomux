@@ -2021,7 +2021,7 @@
       "comment" : "Title of the close-workspace confirmation dialog."
     },
     "Closed" : {
-
+      "comment" : "GitHub issue state"
     },
     "Closed %arg" : {
       "comment" : "VoiceOver announcement after closing a document tab"
@@ -2259,6 +2259,9 @@
     "Connections" : {
 
     },
+    "Content shortened. Open on GitHub to read the rest." : {
+      "comment" : "Issue exceeded a display limit"
+    },
     "Continue" : {
       "comment" : "Setup wizard button advancing to the next step"
     },
@@ -2311,7 +2314,7 @@
       "comment" : "Annotation handoff action for Codex\nDocument handoff action for the associated Codex terminal\nDocument handoff button that opens a clipboard prompt composer\nTitle of the Codex clipboard prompt composer\nUnavailable Codex annotation handoff action"
     },
     "Copy Link" : {
-      "comment" : "Copy the remote-requested URL without opening it"
+      "comment" : "Copy the issue URL"
     },
     "Copy Mode" : {
       "comment" : "Stable toggle title for copy-friendly document mode."
@@ -3154,6 +3157,9 @@
     "Enter a full HTTPS pull request URL ending in /pull/123." : {
       "comment" : "Invalid pull request URL. Keep the example path literal."
     },
+    "Enter a GitHub issue URL or a number when the current repository has one target." : {
+      "comment" : "Explains which targets the GitHub issue opener accepts"
+    },
     "Enter a host to enable Create" : {
       "comment" : "Accessibility hint for the disabled Create button in the New Remote Workspace Group sheet"
     },
@@ -3192,6 +3198,9 @@
     },
     "Enter a valid destination to stop asking about it" : {
       "comment" : "Accessibility hint on the disabled never-ask-for-this-destination menu item"
+    },
+    "Enter a valid GitHub issue URL. A number requires one target repository in the current terminal." : {
+      "comment" : "The provided issue URL or number could not be resolved"
     },
     "Enter a visible name." : {
       "comment" : "Validation message when the custom command name has no visible characters"
@@ -3554,7 +3563,7 @@
 
     },
     "GitHub asked us to wait" : {
-
+      "comment" : "GitHub rate-limited an issue request"
     },
     "GitHub CLI default" : {
 
@@ -3576,6 +3585,12 @@
     },
     "GitHub is blocking this merge. Additional repository rules may apply." : {
 
+    },
+    "GitHub issue, read-only" : {
+      "comment" : "Spoken qualifier for an issue tab"
+    },
+    "GitHub Issue…" : {
+      "comment" : "Command to open a GitHub issue tab"
     },
     "GitHub may have received this review. Check its status before submitting again." : {
 
@@ -3855,6 +3870,18 @@
     "Invalid age" : {
       "comment" : "Invalid session cleanup age in the configuration file."
     },
+    "Issue #%arg" : {
+      "comment" : "Tab title with the GitHub issue number"
+    },
+    "Issue and pull request links" : {
+      "comment" : "Where to open GitHub links from the terminal"
+    },
+    "Issue number or URL" : {
+      "comment" : "Input placeholder for opening a GitHub issue"
+    },
+    "Issue unavailable" : {
+      "comment" : "Issue could not be loaded"
+    },
     "Issues" : {
       "comment" : "Diagnostics severity filter"
     },
@@ -4032,8 +4059,14 @@
     "Load Changes" : {
 
     },
+    "Load discussion" : {
+      "comment" : "Load the first page of issue comments"
+    },
     "Load Latest" : {
 
+    },
+    "Load more discussion" : {
+      "comment" : "Load the next page of issue comments"
     },
     "Load More Discussion" : {
 
@@ -4064,6 +4097,9 @@
     },
     "Loading document" : {
       "comment" : "Progress status while a Markdown document is loading"
+    },
+    "Loading issue" : {
+      "comment" : "GitHub issue loading indicator"
     },
     "Loading Markdown files" : {
 
@@ -4687,7 +4723,7 @@
 
     },
     "No comments" : {
-
+      "comment" : "An issue has no comments"
     },
     "No comparison loaded" : {
 
@@ -4878,7 +4914,7 @@
       "comment" : "Settings label when Open at Login is disabled."
     },
     "Offline" : {
-
+      "comment" : "GitHub connection is offline"
     },
     "OK" : {
 
@@ -4930,7 +4966,7 @@
       "comment" : "Accessibility state for a worktree with a live workspace.\nOpen pull request status"
     },
     "Open" : {
-      "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nOpen a worktree in a new workspace.\nOpen the project folder in the selected editor.\nOpen the selected project transcript"
+      "comment" : "Accessibility action for opening a worktree workspace.\nDestructive button on the OSC 8 hyperlink confirmation dialog. Opens the URL in the default handler.\nGitHub issue state\nOpen a worktree in a new workspace.\nOpen the project folder in the selected editor.\nOpen the selected project transcript"
     },
     "Open %arg in browser" : {
 
@@ -4947,11 +4983,17 @@
     "Open Conversation on GitHub" : {
 
     },
+    "Open Destination" : {
+      "comment" : "Open a transferred issue in the browser"
+    },
     "Open executable files and .command scripts in awesoMux." : {
 
     },
     "Open folder %arg" : {
 
+    },
+    "Open GitHub Issue" : {
+      "comment" : "Title of the dialog for opening an issue tab"
     },
     "Open in" : {
       "comment" : "Label for choosing where to open a worktree\nWorktree opening destination picker."
@@ -4987,7 +5029,10 @@
       "comment" : "Setup wizard label for the sidebar shown at launch"
     },
     "Open on GitHub" : {
-
+      "comment" : "Open the issue in the browser"
+    },
+    "Open on GitHub to read the complete response." : {
+      "comment" : "The issue response exceeded the app’s read limit"
     },
     "Open Possible Match" : {
 
@@ -5020,7 +5065,7 @@
       "comment" : "Session Manager action to select an open session"
     },
     "Open Settings" : {
-
+      "comment" : "Open Source Control settings"
     },
     "Open source" : {
       "comment" : "About window section heading for bundled third-party licenses"
@@ -5634,9 +5679,6 @@
     "Pull request description" : {
 
     },
-    "Pull request links" : {
-
-    },
     "Pull request number or URL" : {
 
     },
@@ -5867,7 +5909,7 @@
 
     },
     "Refresh" : {
-      "comment" : "Refresh Worktree Manager action.\nRefresh project transcript metadata\nSend-bar button title on a branch changes tab that re-runs the comparison\nSend-bar button title on a remote Markdown snapshot tab that re-fetches over SSH"
+      "comment" : "Refresh Worktree Manager action.\nRefresh issue content\nRefresh project transcript metadata\nSend-bar button title on a branch changes tab that re-runs the comparison\nSend-bar button title on a remote Markdown snapshot tab that re-fetches over SSH"
     },
     "Refresh all" : {
       "comment" : "Diagnostics refresh button"
@@ -5926,8 +5968,8 @@
     "Remember choice for" : {
       "comment" : "Label for choosing whether a remembered SSH helper decision applies to one host or all hosts"
     },
-    "Remember for pull requests on %arg" : {
-
+    "Remember for issues and pull requests on %arg" : {
+      "comment" : "Remember where to open GitHub links on a particular host"
     },
     "Remember this choice" : {
 
@@ -6827,6 +6869,9 @@
     },
     "Set Up Ghostty Terminal on Remote Host…" : {
       "comment" : "Command that offers to install the xterm-ghostty terminal definition on the active pane's SSH host"
+    },
+    "Set up Source Control for %arg, then reopen this issue." : {
+      "comment" : "Issue unavailable without its saved account"
     },
     "Set Workspace Emoji" : {
       "comment" : "Accessible name of the workspace emoji editor."
@@ -7835,6 +7880,9 @@
     "This comparison is too large to load here." : {
 
     },
+    "This connection can’t access the issue." : {
+      "comment" : "The issue may be private, deleted, or inaccessible"
+    },
     "This connection cannot access the pull request." : {
 
     },
@@ -7903,6 +7951,9 @@
     },
     "This Host" : {
       "comment" : "Remember an SSH helper decision only for the current host"
+    },
+    "This issue moved." : {
+      "comment" : "An issue was transferred to another repository"
     },
     "This link prefills the recipient, body, or subject. Verify before opening." : {
       "comment" : "Body summary of the OSC 8 confirmation dialog for a mailto with attacker-controlled prefill parameters."
@@ -8097,13 +8148,16 @@
       "comment" : "VoiceOver label for approving remote clipboard handoff"
     },
     "Try Again" : {
-
+      "comment" : "Retry loading issue comments\nRetry reading an issue with the same account"
     },
     "Try again after %arg." : {
 
     },
     "Try another filter or refresh the pane." : {
 
+    },
+    "Try refreshing the issue." : {
+      "comment" : "An issue request failed"
     },
     "Try refreshing the pull request." : {
 
@@ -8166,7 +8220,7 @@
       "comment" : "Composer placeholder when the terminal has not reported a folder"
     },
     "Unknown author" : {
-
+      "comment" : "The provider returned no author"
     },
     "Unlink Pull Request" : {
 
@@ -8280,7 +8334,7 @@
       "comment" : "Settings field hint for the terminal font size slider"
     },
     "Updates paused" : {
-
+      "comment" : "GitHub request budget paused"
     },
     "Updates verified Claude Code, OpenCode and Pi plugins with one config folder. Review other updates in the sidebar." : {
       "comment" : "Automatic status plugin updates are optional and never bypass provider approval"
@@ -8370,6 +8424,9 @@
     },
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
 
+    },
+    "Verify this issue’s account in Source Control." : {
+      "comment" : "The bound account could not be verified"
     },
     "Verifying connection" : {
 

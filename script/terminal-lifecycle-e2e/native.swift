@@ -384,6 +384,21 @@ func typeText(_ text: String) {
         up.postToPid(pid)
     }
 }
+if command == "issue-input" {
+    requireConsole()
+    guard args.count == 5, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+        let rawFocus = attr(ax, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocus) == AXUIElementGetTypeID()
+    else { fail("Expected the focused issue opener") }
+    let focus = rawFocus as! AXUIElement
+    var owner: pid_t = 0
+    guard AXUIElementGetPid(focus, &owner) == .success, owner == pid,
+        string(focus, kAXRoleAttribute) == kAXTextFieldRole,
+        string(focus, kAXPlaceholderValueAttribute) == "Issue number or URL"
+    else { fail("Expected the owned issue URL field") }
+    typeText(args[4] + "\r")
+    emit(["typed": true])
+    exit(0)
+}
 if command == "palette-query" {
     requireConsole()
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,

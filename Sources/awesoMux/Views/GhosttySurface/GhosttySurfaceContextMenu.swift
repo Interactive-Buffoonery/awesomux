@@ -107,21 +107,18 @@ extension GhosttySurfaceNSView {
         else { return menu }
         let link = nativeMouseLink.withLock { $0 }
         guard !link.isUpdatingPosition, let value = link.value,
-            let url = OpenURLAction.resolve(value), TerminalPRLink(recognizing: url) != nil,
+            let url = OpenURLAction.resolve(value),
+            TerminalPRLink(recognizing: url) != nil || TerminalPRLinks.recognizedIssue(url) != nil,
             let session = sessionStore.session(id: sessionID),
             let pane = session.layout.pane(id: paneID)
         else { return menu }
-        let actions: [(String, @MainActor () -> Void)] = [
+        var actions: [(String, @MainActor () -> Void)] = [
             (
                 String(localized: "Open in awesoMux"),
                 { [weak self] in
                     guard let self else { return }
                     TerminalPRLinks.shared.open(url, session: session, pane: pane, store: self.sessionStore)
                 }
-            ),
-            (
-                String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it."),
-                { TerminalPRLinks.shared.link(url, session: session, pane: pane) }
             ),
             (String(localized: "Open in Browser"), { GhosttyRuntime.openURL(url) }),
             (
@@ -132,6 +129,13 @@ extension GhosttySurfaceNSView {
                 }
             ),
         ]
+        if TerminalPRLink(recognizing: url) != nil {
+            actions.insert(
+                (
+                    String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it."),
+                    { TerminalPRLinks.shared.link(url, session: session, pane: pane) }
+                ), at: 1)
+        }
         for (index, action) in actions.enumerated() {
             let target = TerminalLinkMenuAction { [weak self] in
                 guard let self, self.currentMouseSurfaceIdentity == identity,

@@ -1070,6 +1070,7 @@ package struct AwesoMuxApp: App {
                         openMarkdown: openMarkdownFile,
                         openBranchChanges: showBranchChangesForActivePane,
                         openPullRequest: { openPullRequestForActivePane() },
+                        openGitHubIssue: openGitHubIssueForActivePane,
                         toggleCompanion: toggleCompanionTab,
                         closeTerminal: { sessionID, paneID in
                             requestClosePane(paneID, in: sessionID)
@@ -1593,6 +1594,9 @@ package struct AwesoMuxApp: App {
                     openPullRequestForActivePane()
                 }
                 .disabled(sessionStore.selectedSession?.activePane == nil || isAnySheetPresented)
+
+                Button(KeyboardShortcutCatalog.openGitHubIssueTitle, action: openGitHubIssueForActivePane)
+                    .disabled(sessionStore.selectedSession?.activePane == nil || isAnySheetPresented)
 
                 Button("Grow Active Pane") {
                     sessionStore.resizeActiveSplit(by: 0.05)
@@ -4679,6 +4683,40 @@ package struct AwesoMuxApp: App {
         scheduleQuickRunToastDismissal(id: toastID)
     }
 
+    private func openGitHubIssueForActivePane() {
+        healSheetWedgeBeforeGatedCommand()
+        guard !isAnySheetPresented, let session = sessionStore.selectedSession, let pane = session.activePane else { return }
+        appDelegate.surfacePrimaryWindowIfNotVisible()
+        Task { @MainActor in
+            var initialValue: String?
+            var detail = String(
+                localized: "Enter a GitHub issue URL or a number when the current repository has one target.",
+                comment: "Explains which targets the GitHub issue opener accepts"
+            )
+            while case .selection(let input) = await PullRequestSelectionPrompt.choose(
+                detail: detail, initialValue: initialValue, mode: .issue
+            ) {
+                guard let current = sessionStore.selectedSession, current.id == session.id,
+                    let active = current.activePane, active.id == pane.id
+                else { return }
+                let identity = await IssueDocumentOpener.resolve(input, session: current, pane: active)
+                guard sessionStore.selectedSessionID == session.id,
+                    let live = sessionStore.selectedSession?.activePane, live.id == active.id,
+                    live.terminalSessionID == active.terminalSessionID, live.workingDirectory == active.workingDirectory
+                else { return }
+                if let identity {
+                    sessionStore.openIssuePane(identity, in: session.id, associatedWith: pane.id)
+                    return
+                }
+                detail = String(
+                    localized: "Enter a valid GitHub issue URL. A number requires one target repository in the current terminal.",
+                    comment: "The provided issue URL or number could not be resolved"
+                )
+                initialValue = input
+            }
+        }
+    }
+
     private func openPullRequestForActivePane(
         lookupDirectory: String? = nil,
         pinned: PullRequestBadgeOpenRequest? = nil,
@@ -5704,6 +5742,7 @@ package struct AwesoMuxApp: App {
             openAgentTranscript: openAgentTranscriptForActivePane,
             showBranchChanges: showBranchChangesForActivePane,
             openPullRequest: { openPullRequestForActivePane() },
+            openGitHubIssue: openGitHubIssueForActivePane,
             reconnectRemotePane: reconnectActiveRemotePane,
             setUpRemoteTerminal: setUpRemoteTerminalForActivePane,
             growActivePane: {

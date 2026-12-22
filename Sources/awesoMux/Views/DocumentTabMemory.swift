@@ -248,4 +248,18 @@ final class WorkspaceDocumentMemory {
     /// The document mounted in each position, keyed by `isCompanion`. A document
     /// behind a selected shell tab stays mounted, so the selection can't stand in.
     @ObservationIgnored var mountedTabIDs: [Bool: DocumentPane.ID] = [:]
+
+    @ObservationIgnored private var issues: [DocumentPane.ID: IssuePresentation] = [:]
+
+    func issue(for tab: DocumentPane, identity: IssueIdentity) -> IssuePresentation {
+        if let existing = issues[tab.id], existing.identity == identity { return existing }
+        let model = IssuePresentation(identity: identity)
+        issues[tab.id] = model
+        return model
+    }
+
+    func pruneIssues(keeping tabs: [DocumentPane]) {
+        let current = Dictionary(uniqueKeysWithValues: tabs.compactMap { tab in tab.issueIdentity.map { (tab.id, $0) } })
+        issues = issues.filter { current[$0.key] == $0.value.identity }
+    }
 }

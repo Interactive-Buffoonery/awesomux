@@ -8,6 +8,7 @@ public enum GeneratedDocumentKind: String, Codable, Hashable, Sendable {
     case agentTranscript
     case branchChanges
     case pullRequest
+    case githubIssue
     case unknown
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +54,8 @@ public struct DocumentPane: Identifiable, Hashable, Sendable {
     /// as the two above: the typed identity is the provenance and the cache URL
     /// is only implementation storage.
     public internal(set) var branchChangesIdentity: BranchChangesIdentity?
+    public private(set) var issueIdentity: IssueIdentity?
+    public internal(set) var issueViewPosition: IssueViewPosition?
     public private(set) var pullRequestIdentity: PullRequestIdentity?
     public internal(set) var pullRequestViewState: PullRequestViewState?
     /// An explicit open can trigger one read. Restoring snapshots never creates one.
@@ -142,7 +145,23 @@ public struct DocumentPane: Identifiable, Hashable, Sendable {
         pullRequestViewState = viewState
     }
 
+    public init(
+        id: UUID = UUID(), identity: IssueIdentity, associatedTerminalPaneID: TerminalPane.ID? = nil,
+        viewPosition: IssueViewPosition? = nil
+    ) {
+        self.init(
+            id: id, fileURL: identity.webURL, title: identity.tabTitle,
+            associatedTerminalPaneID: associatedTerminalPaneID, generatedDocumentKind: .githubIssue
+        )
+        issueIdentity = identity
+        issueViewPosition = viewPosition
+    }
+
     func reminted() -> DocumentPane {
+        if let issueIdentity {
+            return DocumentPane(
+                identity: issueIdentity, associatedTerminalPaneID: associatedTerminalPaneID, viewPosition: issueViewPosition)
+        }
         if let pullRequestIdentity {
             return DocumentPane(
                 identity: pullRequestIdentity, associatedTerminalPaneID: associatedTerminalPaneID,
@@ -171,12 +190,22 @@ extension DocumentPane: Codable {
         case branchChangesIdentity
         case generatedDocumentKind
         case pullRequestIdentity
+        case issueIdentity, issueViewPosition
         case pullRequestViewState
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let kind = try? container.decode(GeneratedDocumentKind.self, forKey: .generatedDocumentKind)
+        if container.contains(.issueIdentity) || kind == .githubIssue {
+            self.init(
+                id: try container.decode(UUID.self, forKey: .id),
+                identity: try container.decode(IssueIdentity.self, forKey: .issueIdentity),
+                associatedTerminalPaneID: try container.decodeIfPresent(TerminalPane.ID.self, forKey: .associatedTerminalPaneID),
+                viewPosition: try? container.decode(IssueViewPosition.self, forKey: .issueViewPosition)
+            )
+            return
+        }
         if container.contains(.pullRequestIdentity) || kind == .pullRequest {
             let identity = try container.decode(PullRequestIdentity.self, forKey: .pullRequestIdentity)
             self.init(
@@ -335,9 +364,15 @@ extension DocumentPane: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         // Keep a safe provider URL and neutral title for older decoders.
-        try container.encode(pullRequestIdentity?.webURL ?? fileURL, forKey: .fileURL)
-        try container.encode(pullRequestIdentity?.tabTitle ?? title, forKey: .title)
+        try container.encode(issueIdentity?.webURL ?? pullRequestIdentity?.webURL ?? fileURL, forKey: .fileURL)
+        try container.encode(issueIdentity?.tabTitle ?? pullRequestIdentity?.tabTitle ?? title, forKey: .title)
         try container.encodeIfPresent(associatedTerminalPaneID, forKey: .associatedTerminalPaneID)
+        if let issueIdentity {
+            try container.encode(GeneratedDocumentKind.githubIssue, forKey: .generatedDocumentKind)
+            try container.encode(issueIdentity, forKey: .issueIdentity)
+            try container.encodeIfPresent(issueViewPosition, forKey: .issueViewPosition)
+            return
+        }
         if let pullRequestIdentity {
             try container.encode(.pullRequest as GeneratedDocumentKind, forKey: .generatedDocumentKind)
             try container.encode(pullRequestIdentity, forKey: .pullRequestIdentity)
@@ -573,7 +608,7 @@ public struct DocumentGroup: Identifiable, Hashable, Sendable {
 
     public func tab(forNormalizedURL normalizedURL: URL) -> DocumentPane? {
         tabs.first(where: {
-            $0.remoteResourceIdentity == nil && $0.pullRequestIdentity == nil
+            $0.remoteResourceIdentity == nil && $0.pullRequestIdentity == nil && $0.issueIdentity == nil
                 && $0.fileURL.standardizedFileURL == normalizedURL
         })
     }
