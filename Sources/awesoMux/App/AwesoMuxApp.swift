@@ -3276,7 +3276,7 @@ package struct AwesoMuxApp: App {
         // This routed ⌘W command stays enabled for floating surfaces. Stop
         // here while a sheet is up so it cannot close the pane behind the
         // sheet or send `performClose` to the sheet's own key window.
-        guard !isAnySheetPresented else { return }
+        guard !isAnySheetPresented, AppDialog.primary?.attachedSheet == nil else { return }
 
         // Cmd-W is a global menu command — it fires regardless of which window
         // holds key. When an auxiliary scene window (Settings, About) is key,
