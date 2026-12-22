@@ -49,12 +49,19 @@ public extension TerminalPaneLayout {
     }
 
     private func forEachVisiblePane(_ body: (TerminalPane) -> Void) {
+        forEachVisiblePane(companion: firstDocumentGroup, body)
+    }
+
+    private func forEachVisiblePane(companion group: DocumentGroup?, _ body: (TerminalPane) -> Void) {
         switch self {
         case let .pane(pane):
             body(pane)
+            if group?.companion?.anchorPaneID == pane.id, let terminal = group?.companionTab?.terminal {
+                body(terminal)
+            }
         case let .split(split):
-            split.first.forEachVisiblePane(body)
-            split.second.forEachVisiblePane(body)
+            split.first.forEachVisiblePane(companion: group, body)
+            split.second.forEachVisiblePane(companion: group, body)
         case let .documentGroup(group):
             if let pane = group.selectedTerminal { body(pane) }
         }

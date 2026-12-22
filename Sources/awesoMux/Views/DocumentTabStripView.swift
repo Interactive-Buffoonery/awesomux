@@ -11,6 +11,7 @@ struct WorkspaceTabActions {
     let openMarkdown: () -> Void
     let openBranchChanges: () -> Void
     let openPullRequest: () -> Void
+    let toggleCompanion: (TerminalSession.ID) -> Void
     let closeTerminal: (TerminalSession.ID, TerminalPane.ID) -> Void
 }
 
@@ -21,6 +22,7 @@ extension EnvironmentValues {
 struct DocumentTabStripView: View {
     let group: AwesoMuxCore.DocumentGroup
     let session: TerminalSession
+    var isCompanion = false
     var isBrowsingFiles = false
     var canBrowseFiles = false
     var filesToggleHelp = ""
@@ -51,12 +53,21 @@ struct DocumentTabStripView: View {
     }
     private var increasedContrast: Bool { colorSchemeContrast == .increased }
 
+    private var displayedEntries: [PaneTab] {
+        if isCompanion, let tab = group.companionTab { return [tab] }
+        return group.stripEntries
+    }
+
+    private var displayedTabID: UUID? {
+        isCompanion ? group.companion?.tabID : group.selectedTabID
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     HStack(spacing: 4) {
-                        ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, tab in
+                        ForEach(Array(displayedEntries.enumerated()), id: \.element.id) { index, tab in
                             if let pane = tab.terminal {
                                 LiveTitleScope(sessionID: session.id, reads: .paneTitle(pane.id)) { titles in
                                     pill(tab, title: titles.paneTitle(for: pane), index: index, proxy: proxy)
@@ -75,11 +86,11 @@ struct DocumentTabStripView: View {
                 // selected in the same transaction may not have laid out yet,
                 // so this scrollTo can no-op; the next selection change
                 // self-heals it.
-                .onChange(of: group.selectedTabID) { _, newValue in
+                .onChange(of: displayedTabID) { _, newValue in
                     proxy.scrollTo(newValue)
                 }
                 .onAppear {
-                    proxy.scrollTo(group.selectedTabID)
+                    proxy.scrollTo(displayedTabID)
                 }
             }
             if let revision = expandedRevision {
@@ -89,9 +100,36 @@ struct DocumentTabStripView: View {
                     onInteractionChanged: onRevisionInteractionChanged
                 )
             }
-            if group.selectedTab != nil { filesToggle }
-            if let actions {
+            if isCompanion, let actions {
+                let title = KeyboardShortcutCatalog.companionTabTitle(isCompanion: true)
+                Button {
+                    actions.toggleCompanion(session.id)
+                } label: {
+                    Image(systemName: "rectangle.on.rectangle")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .help(title)
+            }
+            if !isCompanion, group.selectedTab != nil { filesToggle }
+            if !isCompanion, let actions {
                 Menu {
+                    if let companion = group.companionTab {
+                        Button {
+                            _ = onSelectTab(companion.id)
+                        } label: {
+                            if let pane = companion.terminal {
+                                LiveTitleScope(sessionID: session.id, reads: .paneTitle(pane.id)) { titles in
+                                    menuLabel(titles.paneTitle(for: pane), icon: "terminal", isOpen: true)
+                                }
+                            } else if let document = companion.document {
+                                menuLabel(document.title, icon: "doc.text", isOpen: true)
+                            }
+                        }
+                        Divider()
+                    }
                     let activePaneIsRemote = session.activePane?.executionPlan.remoteTarget != nil
                     Button(action: actions.newShell) {
                         Label(
@@ -120,6 +158,15 @@ struct DocumentTabStripView: View {
                             isOpen: group.tabs.contains { $0.generatedDocumentKind == .branchChanges }
                         )
                     }
+                    Button {
+                        actions.toggleCompanion(session.id)
+                    } label: {
+                        Label(
+                            KeyboardShortcutCatalog.companionTabTitle(isCompanion: group.companion != nil),
+                            systemImage: "rectangle.split.2x1"
+                        )
+                    }
+                    .disabled(group.companion == nil && (group.tabToShowSideBySide == nil || isBrowsingFiles))
                     Button {
                         actions.openPullRequest()
                     } label: {
@@ -152,8 +199,10 @@ struct DocumentTabStripView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
-            String(
-                localized: "Tabs",
+            isCompanion
+                ? String(localized: "Tab below the terminal")
+                : String(
+                    localized: "Tabs",
                 comment: "Accessibility label for the document viewer's tab strip"
             ))
     }
@@ -172,12 +221,13 @@ struct DocumentTabStripView: View {
             title: title,
             terminalState: state,
             tabIndex: index + 1,
-            tabCount: group.entries.count,
-            isSelected: tab.id == group.selectedTabID,
+            tabCount: displayedEntries.count,
+            isCompanion: isCompanion,
+            isSelected: isCompanion ? tab.terminal?.id == session.activePaneID : tab.id == group.selectedTabID,
             accentColor: accentColor,
             accentSoftColor: accentSoftColor,
             increasedContrast: increasedContrast,
-            taskProgress: tab.id == group.selectedTab?.id ? selectedTaskProgress : nil,
+            taskProgress: tab.id == displayedTabID && tab.document != nil ? selectedTaskProgress : nil,
             compactRevision: tab.document.flatMap {
                 shouldShowCompactIndicator(indicator, for: $0) ? indicator?.revision : nil
             },
@@ -198,7 +248,7 @@ struct DocumentTabStripView: View {
 
     private var expandedRevision: LineDiffCount.ExternalEdit? {
         guard !isBrowsingFiles,
-            let tab = group.selectedTab,
+            let tab = isCompanion ? group.companionTab?.document : group.selectedTab,
             let indicator = revisionIndicators.indicator(for: tab),
             indicator.presentation == .expanded
         else {
@@ -212,7 +262,7 @@ struct DocumentTabStripView: View {
         for tab: DocumentPane
     ) -> Bool {
         guard let indicator else { return false }
-        return tab.id != group.selectedTabID || indicator.presentation == .compact
+        return tab.id != displayedTabID || indicator.presentation == .compact
     }
 
     private var filesToggle: some View {
@@ -377,6 +427,7 @@ private struct DocumentTabPill: View {
     /// "plan.md, tab 2 of 4, selected".
     let tabIndex: Int
     let tabCount: Int
+    let isCompanion: Bool
     let isSelected: Bool
     let accentColor: Color
     let accentSoftColor: Color
@@ -450,6 +501,7 @@ private struct DocumentTabPill: View {
                     localized: "Close \(title)",
                     comment: "Accessibility label and tooltip for a document tab's close button"
                 ),
+                allowsKeyboardFocus: isCompanion,
                 action: onClose
             )
             // 24×24 hit target meets WCAG 2.5.8, same as the terminal bar's X.
@@ -567,11 +619,15 @@ private struct DocumentTabPill: View {
                     total: taskProgress.total
                 ))
         }
-        parts.append(
-            String(
-                localized: "tab \(tabIndex) of \(tabCount)",
-                comment: "Position of a document tab within its tab strip"
-            ))
+        if isCompanion {
+            parts.append(String(localized: "Tab below the terminal"))
+        } else {
+            parts.append(
+                String(
+                    localized: "tab \(tabIndex) of \(tabCount)",
+                    comment: "Position of a document tab within its tab strip"
+                ))
+        }
         return parts.joined(separator: ", ")
     }
 }

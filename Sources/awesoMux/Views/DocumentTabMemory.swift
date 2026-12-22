@@ -1,8 +1,9 @@
 import AwesoMuxCore
 import Foundation
+import Observation
 
 /// Session-memory for the document tab strip: scroll anchor, copy-mode state,
-/// and fold state per open tab, held as `@State` by `DocumentGroupView`.
+/// and fold state per open tab, shared by the strip and companion viewers.
 ///
 /// Only the most recently completed render is retained. Remounting that tab
 /// can paint immediately while re-reading the file in the background; other
@@ -72,12 +73,24 @@ struct DocumentTabMemory {
         let sourcePath: String
         var render: Render?
         var scrollAnchor: Int?
+        var pullRequestScroll: PullRequestScroll?
+        var annotationDraft: DocumentPaneView.AnnotationDraft?
         var collapsedSections: Set<String> = []
         var isCopyMode = false
     }
 
     private var entries: [DocumentPane.ID: Entry] = [:]
-    private var renderedTabID: DocumentPane.ID?
+
+    struct ReaderViewport {
+        let offset: CGFloat
+        let checksExpanded: Bool
+        let discussionExpanded: Bool
+    }
+
+    struct PullRequestScroll {
+        var reader: ReaderViewport?
+        var changes: PublishedChangesView.Viewport?
+    }
 
     func render(for tab: DocumentPane) -> Render? {
         entry(for: tab)?.render
@@ -85,6 +98,38 @@ struct DocumentTabMemory {
 
     func scrollAnchor(for tab: DocumentPane) -> Int? {
         entry(for: tab)?.scrollAnchor
+    }
+
+    func pullRequestScroll(for tab: DocumentPane) -> PullRequestScroll? {
+        entry(for: tab)?.pullRequestScroll
+    }
+
+    mutating func storePullRequestScroll(_ scroll: PullRequestScroll, for tab: DocumentPane) {
+        guard scroll.reader != nil || scroll.changes != nil else { return }
+        var entry = matchingOrFresh(for: tab)
+        entry.pullRequestScroll = PullRequestScroll(
+            reader: scroll.reader ?? entry.pullRequestScroll?.reader,
+            changes: scroll.changes ?? entry.pullRequestScroll?.changes
+        )
+        entries[tab.id] = entry
+    }
+
+    /// An ordinary tab switch reopens a pull request at its section, not at
+    /// the offset saved when it last moved in or out of side by side.
+    mutating func clearPullRequestScroll(for tab: DocumentPane) {
+        entries[tab.id]?.pullRequestScroll = nil
+    }
+
+    mutating func storeAnnotationDraft(_ draft: DocumentPaneView.AnnotationDraft, for tab: DocumentPane) {
+        var entry = matchingOrFresh(for: tab)
+        entry.annotationDraft = draft
+        entries[tab.id] = entry
+    }
+
+    mutating func takeAnnotationDraft(for tab: DocumentPane) -> DocumentPaneView.AnnotationDraft? {
+        guard let draft = entry(for: tab)?.annotationDraft else { return nil }
+        entries[tab.id]?.annotationDraft = nil
+        return draft
     }
 
     func collapsedSections(for tab: DocumentPane) -> Set<String> {
@@ -115,14 +160,14 @@ struct DocumentTabMemory {
         entry(for: tab)?.isCopyMode ?? false
     }
 
-    mutating func storeRender(_ render: Render, for tab: DocumentPane) {
-        if let renderedTabID, renderedTabID != tab.id {
-            entries[renderedTabID]?.render = nil
+    /// Keeps renders only for mounted tabs; side by side mounts two.
+    mutating func storeRender(_ render: Render, for tab: DocumentPane, mountedTabIDs: Set<DocumentPane.ID>) {
+        for id in entries.keys where id != tab.id && !mountedTabIDs.contains(id) {
+            entries[id]?.render = nil
         }
         var entry = matchingOrFresh(for: tab)
         entry.render = render
         entries[tab.id] = entry
-        renderedTabID = tab.id
     }
 
     /// `nil` clears the anchor — a tab left scrolled to the top should reopen
@@ -147,9 +192,6 @@ struct DocumentTabMemory {
             uniquingKeysWith: { first, _ in first }
         )
         entries = entries.filter { id, entry in paths[id] == entry.sourcePath }
-        if let renderedTabID, entries[renderedTabID]?.render == nil {
-            self.renderedTabID = nil
-        }
     }
 
     private func entry(for tab: DocumentPane) -> Entry? {
@@ -197,4 +239,13 @@ final class FoldRegistry: @unchecked Sendable {
         defer { lock.unlock() }
         folds[id] = (path, keys)
     }
+}
+
+@MainActor
+@Observable
+final class WorkspaceDocumentMemory {
+    var tabs = DocumentTabMemory()
+    /// The document mounted in each position, keyed by `isCompanion`. A document
+    /// behind a selected shell tab stays mounted, so the selection can't stand in.
+    @ObservationIgnored var mountedTabIDs: [Bool: DocumentPane.ID] = [:]
 }

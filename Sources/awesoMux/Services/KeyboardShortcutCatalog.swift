@@ -192,6 +192,12 @@ enum KeyboardShortcutCatalog {
         keyDisplay: "T"
     )
 
+    static let toggleCompanionTabID = "toggleCompanionTab"
+
+    static func companionTabTitle(isCompanion: Bool) -> String {
+        isCompanion ? String(localized: "Move Back to Tabs") : String(localized: "Show Side by Side")
+    }
+
     static let setRemoteFileContextID = "setRemoteFileContext"
 
     static let openMarkdownFile = KeyBinding(

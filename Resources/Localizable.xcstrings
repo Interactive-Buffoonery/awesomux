@@ -4348,6 +4348,9 @@
     "Move %@ up" : {
       "comment" : "Move named setup up"
     },
+    "Move Back to Tabs" : {
+
+    },
     "Move Group" : {
       "comment" : "Undo action for reordering a workspace group."
     },
@@ -4416,6 +4419,12 @@
     },
     "Moved pane to top" : {
       "comment" : "VoiceOver announcement after moving the active pane to the top edge of the workspace."
+    },
+    "Moved tab back to tabs" : {
+
+    },
+    "Moved tab below the terminal" : {
+
     },
     "Moved Terminal Companion to workspace." : {
       "comment" : "VoiceOver announcement after promoting the Terminal Companion into the workspace list."
@@ -6922,6 +6931,9 @@
     "Show Scrollback" : {
 
     },
+    "Show Side by Side" : {
+
+    },
     "Show Sidebar" : {
       "comment" : "Menu and command palette action that makes the sidebar persistently visible."
     },
@@ -7231,6 +7243,9 @@
           }
         }
       }
+    },
+    "Tab below the terminal" : {
+
     },
     "Tabs" : {
       "comment" : "Accessibility label for the document viewer's tab strip"

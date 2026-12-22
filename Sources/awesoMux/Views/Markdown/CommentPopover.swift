@@ -420,19 +420,27 @@ struct FullCommentPopover: View {
 /// The typed-intent picker chooses comment / replace / delete; the text
 /// field holds a note, replacement text, or optional delete rationale.
 struct ComposeCommentPopover: View {
+    @Observable
+    @MainActor
+    final class Draft {
+        var text = ""
+        var intent: PlanAnnotationIntent = .comment
+
+        var hasInput: Bool { !text.isEmpty || intent != .comment }
+    }
+
     let onSave: (String, PlanAnnotationIntent) async -> AnnotationSaveOutcome
     let onCancel: () -> Void
     var onSubmissionChanged: (Bool) -> Void = { _ in }
 
-    @State private var draft = ""
-    @State private var intent: PlanAnnotationIntent = .comment
+    @State var draftState = Draft()
     @State private var submission = AnnotationSubmissionGate()
     @State private var recovery: AnnotationSaveOutcome?
     @State private var presentationID: UUID?
     @State private var isDraftFocused = false
 
     private var placeholder: String {
-        switch intent {
+        switch draftState.intent {
         case .comment: String(localized: "Add a note…", comment: "Placeholder for a new comment annotation")
         case .replace: String(localized: "Replacement text…", comment: "Placeholder for a replacement annotation")
         case .delete: String(localized: "Why remove? (optional)", comment: "Placeholder for an optional deletion rationale")
@@ -441,7 +449,7 @@ struct ComposeCommentPopover: View {
 
     /// Delete may carry an empty rationale; comment/replace need a payload.
     private var canSave: Bool {
-        intent == .delete || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        draftState.intent == .delete || !draftState.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var canSubmit: Bool {
@@ -456,7 +464,8 @@ struct ComposeCommentPopover: View {
         guard canSubmit, submission.begin() else { return }
         let activePresentation = presentationID
         onSubmissionChanged(true)
-        let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let intent = draftState.intent
+        let value = draftState.text.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             let outcome = await onSave(value, intent)
             guard let activePresentation, presentationID == activePresentation else { return }
@@ -507,14 +516,14 @@ struct ComposeCommentPopover: View {
                             )
                         ),
                     ],
-                    selection: $intent,
+                    selection: $draftState.intent,
                     expandsToFill: true
                 )
                 .frame(maxWidth: .infinity)
                 .awAccent(.mauve)
 
                 AnnotationNoteTextView(
-                    text: $draft,
+                    text: $draftState.text,
                     isFocused: $isDraftFocused,
                     placeholder: placeholder,
                     accessibilityLabel: String(
@@ -543,7 +552,7 @@ struct ComposeCommentPopover: View {
                         if recovery == .copyAndReselect || recovery == .oversizeCopyOnly {
                             Button(String(localized: "Copy Draft", comment: "Button to copy a new annotation draft after a save conflict"))
                             {
-                                AnnotationSaveRecovery.copyDraft(draft)
+                                AnnotationSaveRecovery.copyDraft(draftState.text)
                             }
                             .buttonStyle(.bordered)
                             .font(.system(size: 11))

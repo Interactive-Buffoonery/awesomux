@@ -338,7 +338,7 @@ struct PaneLayoutReducer: Sendable {
                     }
                     changed = true
                 }
-                if selectingNewTab, group.selectedTabID != existing.id {
+                if selectingNewTab, group.selectedTabID != existing.id, group.companion?.tabID != existing.id {
                     group.selectedTabID = existing.id
                     changed = true
                 }
@@ -416,7 +416,9 @@ struct PaneLayoutReducer: Sendable {
                 group.entries.append(.document(tab))
             }
             group.browserSourcePaneID = nil
-            if selectingNewTab || group.selectedTabID == nil { group.selectedTabID = tab.id }
+            if (selectingNewTab || group.selectedTabID == nil), group.companion?.tabID != tab.id {
+                group.selectedTabID = tab.id
+            }
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
             applyDocumentLayout(layout, in: &session)
         } else {
@@ -486,6 +488,51 @@ struct PaneLayoutReducer: Sendable {
         return title.isEmpty ? fileURL.lastPathComponent : title
     }
 
+    /// `keepingFocus` returns a companion without moving focus from the active terminal.
+    static func toggleCompanion(in session: TerminalSession, keepingFocus: Bool = false) -> (TerminalSession, PaneTab)? {
+        guard var group = session.layout.firstDocumentGroup else { return nil }
+        let tab: PaneTab
+        let anchor: TerminalPane.ID
+        let keepingFocus = keepingFocus && group.companion != nil
+        if let companion = group.companion, let movingTab = group.companionTab {
+            tab = movingTab
+            anchor = companion.anchorPaneID
+            group.companion = nil
+            if !keepingFocus || group.selectedTabID != session.activePaneID { group.selectedTabID = tab.id }
+        } else {
+            guard let movingTab = group.tabToShowSideBySide,
+                let index = group.entries.firstIndex(where: { $0.id == movingTab.id })
+            else { return nil }
+            tab = movingTab
+            let associated = tab.document?.associatedTerminalPaneID
+            anchor =
+                session.layout.splitTreePane(id: session.activePaneID)?.id
+                ?? associated.flatMap { session.layout.splitTreePane(id: $0)?.id }
+                ?? session.layout.firstPaneID
+            let remaining = group.entries.filter { $0.id != tab.id }
+            group.selectedTabID = remaining[min(index, remaining.count - 1)].id
+            group.companion = DocumentGroup.Companion(tabID: tab.id, anchorPaneID: anchor, firstFraction: 0.5)
+        }
+        guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
+        var updated = session
+        updated.layout = layout
+        if !keepingFocus { updated.activePaneID = tab.terminal?.id ?? anchor }
+        syncSessionChromeToActivePane(&updated)
+        return (updated, tab)
+    }
+
+    static func resizeCompanion(firstFraction: Double, in session: TerminalSession) -> TerminalSession? {
+        guard var group = session.layout.firstDocumentGroup, var companion = group.companion,
+            firstFraction.isFinite, companion.firstFraction != firstFraction.clampedSplitFraction
+        else { return nil }
+        companion.firstFraction = firstFraction.clampedSplitFraction
+        group.companion = companion
+        guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
+        var updated = session
+        updated.layout = layout
+        return updated
+    }
+
     /// Selects a document tab. If it hides the active terminal tab, the
     /// split tree supplies the active terminal.
     /// Returns `nil` when the tab does not exist or is already selected.
@@ -495,6 +542,7 @@ struct PaneLayoutReducer: Sendable {
     ) -> TerminalSession? {
         guard var group = session.layout.firstDocumentGroup,
             group.tab(id: tabID) != nil,
+            group.companion?.tabID != tabID,
             group.selectedTabID != tabID
         else {
             return nil
@@ -523,6 +571,7 @@ struct PaneLayoutReducer: Sendable {
         var session = session
 
         let originalSelection = group.selectedTabID
+        let anchor = group.companion.flatMap { $0.tabID == tabID ? $0.anchorPaneID : nil }
         group.removeEntry(at: index)
         guard !group.entries.isEmpty else {
             guard let layout = session.layout.removingDocumentGroup(id: group.id) else {
@@ -536,10 +585,10 @@ struct PaneLayoutReducer: Sendable {
             return nil
         }
         applyDocumentLayout(layout, in: &session)
-        if focusSuccessor, originalSelection == tabID,
-            let terminal = group.selectedTerminal
+        if focusSuccessor,
+            let paneID = anchor ?? (originalSelection == tabID ? group.selectedTerminal?.id : nil)
         {
-            session.activePaneID = terminal.id
+            session.activePaneID = paneID
             syncSessionChromeToActivePane(&session)
         }
         return session
@@ -565,7 +614,7 @@ struct PaneLayoutReducer: Sendable {
 
         if let existing = group.tab(forNormalizedURL: normalizedURL), existing.id != tabID {
             group.removeEntry(at: index)
-            group.selectedTabID = existing.id
+            if group.companion?.tabID != existing.id { group.selectedTabID = existing.id }
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else {
                 return nil
             }
@@ -637,7 +686,7 @@ struct PaneLayoutReducer: Sendable {
         refreshed.generatedDocumentKind = .branchChanges
         group.replaceEntry(at: refreshedIndex, with: .document(refreshed))
 
-        if removedSelection {
+        if removedSelection, group.companion?.tabID != tabID {
             group.selectedTabID = tabID
         }
 
@@ -651,8 +700,8 @@ struct PaneLayoutReducer: Sendable {
 
     private static func applyDocumentLayout(_ layout: TerminalPaneLayout, in session: inout TerminalSession) {
         session.layout = layout
-        if !layout.visiblePaneIDs.contains(session.activePaneID) {
-            session.activePaneID = layout.firstPaneID
+        if !session.layout.visiblePaneIDs.contains(session.activePaneID) {
+            session.activePaneID = session.layout.firstPaneID
             syncSessionChromeToActivePane(&session)
         }
     }
@@ -749,6 +798,9 @@ struct PaneLayoutReducer: Sendable {
         by delta: Double,
         in session: TerminalSession
     ) -> TerminalSession? {
+        if let companion = session.layout.firstDocumentGroup?.companion, companion.tabID == session.activePaneID {
+            return resizeCompanion(firstFraction: companion.firstFraction - delta, in: session)
+        }
         guard
             let nextLayout = session.layout.resizingSplit(
                 containing: session.activePaneID,
@@ -770,13 +822,20 @@ struct PaneLayoutReducer: Sendable {
     ) -> (result: PaneCloseResult, session: TerminalSession?)? {
         var session = session
         guard session.layout.contains(paneID: paneID) else { return nil }
-        guard let layout = session.layout.removingPane(id: paneID) else {
+        guard var layout = session.layout.removingPane(id: paneID) else {
             return (.session(session.id, paneIDs: session.layout.paneIDs), nil)
+        }
+        if let companion = session.layout.firstDocumentGroup?.companion,
+            companion.anchorPaneID == paneID, companion.tabID == session.activePaneID
+        {
+            layout = layout.selectingTerminalTab(id: companion.tabID)
         }
 
         let activeReplacementID: TerminalPane.ID
-        if session.activePaneID != paneID {
+        if session.activePaneID != paneID, layout.visiblePaneIDs.contains(session.activePaneID) {
             activeReplacementID = session.activePaneID
+        } else if let companion = session.layout.firstDocumentGroup?.companion, companion.tabID == paneID {
+            activeReplacementID = companion.anchorPaneID
         } else if session.layout.firstDocumentGroup?.selectedTerminal?.id == paneID {
             activeReplacementID = layout.firstDocumentGroup?.selectedTerminal?.id ?? layout.firstPaneID
         } else if session.layout.splitTreePaneIDs == [paneID] {
@@ -997,6 +1056,7 @@ struct PaneLayoutReducer: Sendable {
             let needsRewrite =
                 group.tabs.contains { $0.associatedTerminalPaneID == activePane.id }
                 || group.browserSourcePaneID == activePane.id
+                || group.companion?.anchorPaneID == activePane.id
             if needsRewrite {
                 group.mapDocuments { tab in
                     var tab = tab
@@ -1007,6 +1067,9 @@ struct PaneLayoutReducer: Sendable {
                 }
                 if group.browserSourcePaneID == activePane.id {
                     group.browserSourcePaneID = recycledPane.id
+                }
+                if group.companion?.anchorPaneID == activePane.id {
+                    group.companion?.anchorPaneID = recycledPane.id
                 }
                 layout = layout.replacingDocumentGroup(id: group.id, with: group) ?? layout
             }

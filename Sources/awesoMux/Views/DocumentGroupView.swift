@@ -74,6 +74,11 @@ struct DocumentGroupView: View {
     let sessionStore: SessionStore
     let runtime: GhosttyRuntime
     let terminalContent: AnyView?
+    var isCompanion = false
+
+    private var displayedDocument: DocumentPane? {
+        isCompanion ? group.companionTab?.document : group.selectedTab
+    }
 
     @State private var mode: DocumentPaneMode = .document
     @State private var fileBrowserFocusRequestID: UUID?
@@ -98,7 +103,11 @@ struct DocumentGroupView: View {
     @State private var settleTask: Task<Void, Never>?
     // Per-tab render + scroll-position session-memory so a tab
     // switch neither flashes a spinner nor loses the reading position.
-    @State private var tabMemory = DocumentTabMemory()
+    @Environment(WorkspaceDocumentMemory.self) private var workspaceDocumentMemory
+    private var tabMemory: DocumentTabMemory {
+        get { workspaceDocumentMemory.tabs }
+        nonmutating set { workspaceDocumentMemory.tabs = newValue }
+    }
     // Full revision details yield to a compact per-tab marker after a short
     // active-view dwell. The marker keeps the counts recoverable until the
     // user dismisses it, even when edits land while another app is active.
@@ -107,6 +116,7 @@ struct DocumentGroupView: View {
     // group-keyed registry, not view @State, so a session switch does not
     // stop watching: edits made while this session is unmounted still record
     // and are revealed on return.
+    // The strip and the tab beside it share one monitor, so change badges survive a move.
     private var revisionMonitor: DocumentRevisionMonitor {
         DocumentRevisionMonitorRegistry.monitor(for: group.id)
     }
@@ -115,6 +125,9 @@ struct DocumentGroupView: View {
     // callback in a stable reference rather than scheduling a `@State` write
     // that the update can discard.
     @State private var scrollAnchorCapture = DocumentGroupScrollAnchorCapture()
+    @State private var pullRequestScrollCapture: (DocumentPane.ID, @MainActor () -> DocumentTabMemory.PullRequestScroll)?
+    @State private var annotationDraftCapture: (DocumentPane.ID, @MainActor () -> DocumentPaneView.AnnotationDraft?)?
+    @State private var scrollCaptureID = UUID()
     // Live transcript refresh (#494). The gate outlives the `.task(id:)` it
     // serves, deliberately: an activation flip or a config-home change cancels
     // the loop while its detached render is still in flight, and the
@@ -179,6 +192,7 @@ struct DocumentGroupView: View {
             DocumentTabStripView(
                 group: group,
                 session: session,
+                isCompanion: isCompanion,
                 isBrowsingFiles: terminalContent == nil && mode == .files,
                 // Browsing ends in `replaceDocumentTab`, which refuses a tab
                 // with durable provenance — offering it there is a dead end.
@@ -192,7 +206,7 @@ struct DocumentGroupView: View {
                     // the store treats same-tab selection as a no-op, so the
                     // cross-tab path's mode reset (the path onChange below)
                     // never fires for it.
-                    if tabID == group.selectedTabID, group.selectedTab != nil {
+                    if isCompanion || (tabID == group.selectedTabID && group.selectedTab != nil) {
                         setFilesVisible(false)
                         documentFocus.request(tabID)
                         return true
@@ -216,14 +230,23 @@ struct DocumentGroupView: View {
                             )
                         )
                     }
-                    if tab.id == group.selectedTabID {
-                        documentTabActions.perform(closeTab)
+                    if isCompanion || tab.id == group.selectedTabID {
+                        documentTabActions.perform {
+                            closeTab()
+                            if sessionStore.session(id: session.id)?.layout.firstDocumentGroup?.tab(id: tab.id) == nil,
+                                let anchor = group.companion?.anchorPaneID, isCompanion
+                            {
+                                PrimaryContentFocusRouter.requestTerminalFocus(
+                                    sessionID: session.id, paneID: anchor, sessionStore: sessionStore
+                                )
+                            }
+                        }
                     } else {
                         closeTab()
                     }
                 },
                 onExpandRevision: { tab in
-                    if tab.id == group.selectedTabID {
+                    if tab.id == displayedDocument?.id {
                         revisionMonitor.expand(for: tab)
                         revisionInteractionActive = false
                         setFilesVisible(false)
@@ -256,6 +279,10 @@ struct DocumentGroupView: View {
                 terminalContent
             }
         }
+        .onChange(of: isCompanion ? sessionStore.companionFocusRequest : nil) { _, request in
+            guard request?.sessionID == session.id, request?.tabID == document.id else { return }
+            documentFocus.request(document.id)
+        }
         .onChange(of: documentTabActions.focusRequest) { _, _ in
             applyPendingFocusRequest()
         }
@@ -263,6 +290,12 @@ struct DocumentGroupView: View {
             applyPendingFocusRequest()
         }
         .onAppear(perform: applyPendingFocusRequest)
+        .onChange(of: document.id, initial: true) { _, _ in
+            documentTabActions.scrollCaptures[scrollCaptureID] = (session.id, document.id, captureScrollPosition)
+        }
+        .onDisappear {
+            documentTabActions.scrollCaptures[scrollCaptureID] = nil
+        }
     }
 
     @ViewBuilder
@@ -283,10 +316,12 @@ struct DocumentGroupView: View {
                     onRefreshRequestConsumed: { request in
                         sessionStore.updatePullRequestPane(document.id, in: session.id, consumedOpenRequestID: request)
                     },
-                    onTextViewAvailable: { documentFocus.register($0, for: document.id) },
+                    onFocusableView: { documentFocus.register($0, for: document.id) },
                     onDocumentUnavailable: { documentFocus.cancel() },
                     terminalSessionID: session.id,
-                    localWorkspace: session
+                    localWorkspace: session,
+                    initialScroll: tabMemory.pullRequestScroll(for: document),
+                    onRegisterScrollCapture: { pullRequestScrollCapture = (document.id, $0) }
                 )
                 .environment(
                     \.pullRequestAgentHandoff,
@@ -340,7 +375,9 @@ struct DocumentGroupView: View {
                         }
                     },
                     onRenderCompleted: { render in
-                        tabMemory.storeRender(render, for: document)
+                        tabMemory.storeRender(
+                            render, for: document,
+                            mountedTabIDs: Set(workspaceDocumentMemory.mountedTabIDs.values))
                         // What just rendered is now what the user has seen:
                         // the monitor's background diffs for this tab measure
                         // from here on.
@@ -417,6 +454,8 @@ struct DocumentGroupView: View {
                             scroll: scroll
                         )
                     },
+                    onRegisterAnnotationDraftCapture: { annotationDraftCapture = (document.id, $0) },
+                    takeAnnotationDraft: { tabMemory.takeAnnotationDraft(for: document) },
                     collapsedSections: tabMemory.collapsedSections(for: document),
                     onSectionToggled: { key in tabMemory.toggleSection(key, for: document) }
                 )
@@ -512,11 +551,18 @@ struct DocumentGroupView: View {
             )
         }
         .onChange(of: document.fileURL) { handoffStatus = nil }
+        .onChange(of: document.id, initial: true) { _, id in
+            workspaceDocumentMemory.mountedTabIDs[isCompanion] = id
+        }
         // One handler for both selection changes and tab-set changes so the
         // capture-then-prune order is deterministic (two separate onChange
         // modifiers give no ordering guarantee, and pruning before capturing
         // would resurrect a just-closed tab's memory entry).
         .onChange(of: group) { oldGroup, newGroup in
+            if isCompanion {
+                syncRevisionMonitor(for: newGroup)
+                return
+            }
             let followChrome = DocumentFocusHandoff.isDocumentChrome(
                 NSApp.keyWindow?.firstResponder)
             let hasSheetFocusIntent = documentTabActions.selectionHasSheetFocusIntent(
@@ -548,6 +594,9 @@ struct DocumentGroupView: View {
                 if let capture = scrollAnchorCapture.registeredCapture(for: oldSelectedTabID) {
                     tabMemory.storeScrollAnchor(capture(), for: outgoingTab)
                 }
+                if newGroup.companion?.tabID != oldSelectedTabID {
+                    tabMemory.clearPullRequestScroll(for: outgoingTab)
+                }
             }
             if oldGroup.selectedTabID != newGroup.selectedTabID,
                 let oldSelectedTabID = oldGroup.selectedTabID,
@@ -573,7 +622,7 @@ struct DocumentGroupView: View {
                 // adopts the on-disk content (INT-782).
                 revisionMonitor.reconcile(tab: incomingTab)
             }
-            if followChrome, !hasSheetFocusIntent, newGroup.selectedTab != nil,
+            if oldGroup.companion?.tabID == newGroup.companion?.tabID, followChrome, !hasSheetFocusIntent, newGroup.selectedTab != nil,
                 let incomingID = newGroup.selectedTabID,
                 oldGroup.selectedTabID != newGroup.selectedTabID
                     || oldGroup.selectedTab?.fileURL.standardizedFileURL.path
@@ -760,10 +809,25 @@ struct DocumentGroupView: View {
         DocumentRevisionMonitorRegistry.liveGroupIDs(in: sessionStore)
     }
 
+    private func captureScrollPosition() -> Bool {
+        if let (tabID, capture) = pullRequestScrollCapture, tabID == document.id {
+            tabMemory.storePullRequestScroll(capture(), for: document)
+        }
+        if let anchor = scrollAnchorCapture.registeredCapture(for: document.id)?() {
+            tabMemory.storeScrollAnchor(anchor, for: document)
+        }
+        guard let (tabID, capture) = annotationDraftCapture, tabID == document.id,
+            let draft = capture()
+        else { return false }
+        tabMemory.storeAnnotationDraft(draft, for: document)
+        return true
+    }
+
     private func syncRevisionMonitor(for group: AwesoMuxCore.DocumentGroup) {
         revisionMonitor.sync(
             tabs: group.tabs,
             selectedTabID: group.selectedTabID,
+            companionTabID: group.companion?.tabID,
             cachedSource: { tabMemory.render(for: $0)?.renderedDoc?.source }
         )
     }
@@ -819,6 +883,7 @@ struct DocumentGroupView: View {
     }
 
     private func consumeFileBrowserRequest() {
+        guard !isCompanion else { return }
         guard
             let request = documentTabActions.consumeFileBrowserRequest(
                 in: session.id,
@@ -837,7 +902,9 @@ struct DocumentGroupView: View {
 
     private func applyPendingFocusRequest() {
         guard
-            let tabID = group.selectedTab?.id,
+            let tabID = displayedDocument?.id,
+            let currentGroup = sessionStore.session(id: session.id)?.layout.firstDocumentGroup,
+            tabID == (isCompanion ? currentGroup.companion?.tabID : currentGroup.selectedTabID),
             let request = documentTabActions.consumeFocusRequest(in: session.id, tabID: tabID)
         else { return }
         setFilesVisible(false)
@@ -1014,7 +1081,7 @@ struct DocumentGroupView: View {
     private func restoreFocusAfterComposer() {
         if let documentID = composerCopyDocumentID {
             composerCopyDocumentID = nil
-            if session.layout.firstDocumentGroup?.selectedTabID == documentID {
+            if displayedDocument?.id == documentID {
                 documentFocus.request(documentID)
             }
             return

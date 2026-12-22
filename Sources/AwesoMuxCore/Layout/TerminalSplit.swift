@@ -187,8 +187,8 @@ public enum PaneMoveEdge: String, Codable, Hashable, Sendable {
     }
 }
 
-private extension Double {
-    var clampedSplitFraction: Double {
+extension Double {
+    package var clampedSplitFraction: Double {
         guard isFinite else {
             return 0.5
         }

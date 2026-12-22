@@ -48,7 +48,9 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
     /// discarded with the workspace.
     public var notificationsMuted: Bool
     public var moveOrigin: PaneMoveOrigin?
-    public var layout: TerminalPaneLayout
+    public var layout: TerminalPaneLayout {
+        didSet { layout = layout.normalizingCompanion() }
+    }
     public var activePaneID: TerminalPane.ID
 
     public init(
@@ -107,8 +109,9 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
                 + "documents are auxiliary and cannot be a layout root"
         )
 
+        resolvedLayout = resolvedLayout.normalizingCompanion()
         let resolvedActivePaneID: TerminalPane.ID
-        if let activePaneID, resolvedLayout.pane(id: activePaneID) != nil {
+        if let activePaneID, resolvedLayout.visiblePaneIDs.contains(activePaneID) {
             resolvedActivePaneID = activePaneID
         } else {
             resolvedActivePaneID = resolvedLayout.firstPaneID
