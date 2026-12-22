@@ -43,7 +43,7 @@ struct SurfaceRemountOnSplitCollapseTests {
         #expect(freshContainer.accessibilityLabel()?.hasPrefix("Active terminal pane") == true)
     }
 
-    @Test("changing to a legacy scroll bar resizes the mounted render surface")
+    @Test("legacy scroll bars resize shells and hide unused browser tracks")
     func changingToLegacyScrollerResizesMountedRenderSurface() throws {
         let fixture = try makeSplitFixture()
         let window = makeWindow()
@@ -56,10 +56,37 @@ struct SurfaceRemountOnSplitCollapseTests {
         container.setScrollerStyleForTesting(.overlay)
         container.mount(surfaceView, isActive: true, contentSize: paneSize)
         container.setScrollerStyleForTesting(.legacy)
+        let scrollView = try #require(container.subviews.compactMap { $0 as? NSScrollView }.first)
+        scrollView.tile()
         container.layout()
 
         let surfaceSize = try #require(container.surfaceFrameForTesting?.size)
         #expect(surfaceSize == container.scrollViewportSizeForTesting)
+        #expect(surfaceSize.width < container.bounds.width)
+        #expect(!scrollView.autohidesScrollers)
+
+        let browser = TerminalPane(title: TerminalPane.browserTitle, workingDirectory: "/tmp", executionPlan: .local, isBrowser: true)
+        let browserView = runtime.surfaceView(
+            sessionStore: fixture.store, session: fixture.session, pane: browser,
+            enabledAgentRuntimeFileDropSources: [], grokIconEnabled: false)
+        container.mount(browserView, isActive: true, contentSize: paneSize)
+        container.layout()
+        #expect(scrollView.autohidesScrollers)
+        #expect(container.surfaceFrameForTesting?.width == container.bounds.width)
+
+        container.updateBrowserInset(gridWidth: paneSize.width - 13, leftPadding: 4, scale: 2)
+        #expect(container.surfaceFrameForTesting?.minX == 2.5)
+        #expect(container.surfaceFrameForTesting?.width == paneSize.width)
+        container.updateBrowserInset(gridWidth: paneSize.width - 8.5, leftPadding: 4, scale: 2)
+        #expect(container.surfaceFrameForTesting?.minX == 0.5)
+        container.updateBrowserInset(gridWidth: paneSize.width - 7, leftPadding: 4, scale: 2)
+        #expect(container.surfaceFrameForTesting?.minX == 0)
+        container.updateBrowserInset(gridWidth: paneSize.width - 13, leftPadding: 4, scale: 2)
+        container.mount(surfaceView, isActive: true, contentSize: paneSize)
+        container.layout()
+        #expect(container.surfaceFrameForTesting?.minX == 0)
+        #expect(!scrollView.autohidesScrollers)
+        #expect(container.surfaceFrameForTesting?.size == surfaceSize)
     }
 
     @Test(

@@ -86,9 +86,35 @@ extension GhosttySurfaceNSView {
         ghostty_surface_set_color_scheme(surface, colorScheme)
     }
 
+    private func refreshBrowserInset() {
+        if pane.isBrowser, let surface, let scrollContainer {
+            let nativeSize = ghostty_surface_size(surface)
+            // The first viewport cell exposes Ghostty’s actual left padding in points.
+            var point = ghostty_point_s()
+            point.tag = GHOSTTY_POINT_VIEWPORT
+            point.coord = GHOSTTY_POINT_COORD_EXACT
+            var selection = ghostty_selection_s()
+            selection.top_left = point
+            selection.bottom_right = point
+            var cell = ghostty_text_s()
+            let scale = backingSize(for: CGSize(width: 1, height: 1)).width
+            var gridWidth = frame.width
+            var leftPadding: CGFloat = 0
+            if ghostty_surface_read_text(surface, selection, &cell) {
+                defer { ghostty_surface_free_text(surface, &cell) }
+                if cell.tl_px_x >= 0, nativeSize.columns > 0, nativeSize.cell_width_px > 0 {
+                    gridWidth = CGFloat(nativeSize.columns) * CGFloat(nativeSize.cell_width_px) / scale
+                    leftPadding = cell.tl_px_x
+                }
+            }
+            scrollContainer.updateBrowserInset(gridWidth: gridWidth, leftPadding: leftPadding, scale: scale)
+        }
+    }
+
     func updateCellSize(backingWidth: Double, backingHeight: Double) {
         let backingSize = NSSize(width: backingWidth, height: backingHeight)
         cellSize = convertFromBacking(backingSize)
+        refreshBrowserInset()
         scrollContainer?.surfaceMetricsDidChange()
 
         if Self.terminalDiagnosticsEnabled {
@@ -910,6 +936,7 @@ extension GhosttySurfaceNSView {
         )
         ghostty_surface_set_size(surface, state.geometry.width, state.geometry.height)
         let nativeSize = ghostty_surface_size(surface)
+        refreshBrowserInset()
         widestObservedScrollbackColumns = max(
             widestObservedScrollbackColumns,
             UInt64(nativeSize.columns)
@@ -1072,6 +1099,7 @@ extension GhosttySurfaceNSView {
     func applyTerminalBackstopBackgroundColor() {
         // The finalized config includes the selected Ghostty, bundled, or custom background.
         layer?.backgroundColor = runtime.terminalBackgroundColor.cgColor
+        refreshBrowserInset()
     }
 
     func resetLayerAfterNativeSurfaceTeardown() {

@@ -57,6 +57,7 @@ final class GhosttySurfaceContainerView: NSView {
     private let scrollView: NSScrollView
     private let documentView: NSView
     private weak var mountedSurfaceView: GhosttySurfaceNSView?
+    private var browserInset: CGFloat = 0
     private var isLiveScrolling = false
     private var isSynchronizingLayout = false
     private var surfaceMetricsSyncTask: Task<Void, Never>?
@@ -165,7 +166,11 @@ final class GhosttySurfaceContainerView: NSView {
                 previous.scrollContainer = nil
                 previous.removeFromSuperview()
             }
+            browserInset = 0
+            layer?.backgroundColor = NSColor.clear.cgColor
+            documentView.clipsToBounds = surfaceView.pane.isBrowser
             mountedSurfaceView = surfaceView
+            updateScrollerVisibility()
             surfaceView.scrollContainer = self
             surfaceView.frame = NSRect(origin: .zero, size: scrollView.contentSize)
             surfaceView.autoresizingMask = []
@@ -295,7 +300,15 @@ final class GhosttySurfaceContainerView: NSView {
     private func configureScrollerStyle() {
         let preferredStyle = NSScroller.preferredScrollerStyle
         scrollView.scrollerStyle = preferredStyle
-        scrollView.autohidesScrollers = preferredStyle == .overlay
+        updateScrollerVisibility()
+    }
+
+    private func updateScrollerVisibility() {
+        // The browser scrolls its page internally. Keep the outer track only for real scrollback.
+        let autoHide = scrollView.scrollerStyle == .overlay || mountedSurfaceView?.pane.isBrowser == true
+        guard scrollView.autohidesScrollers != autoHide else { return }
+        scrollView.autohidesScrollers = autoHide
+        scrollView.tile()
     }
 
     /// The surface view this container still legitimately owns. After a swap
@@ -323,7 +336,7 @@ final class GhosttySurfaceContainerView: NSView {
 
         func setScrollerStyleForTesting(_ style: NSScroller.Style) {
             scrollView.scrollerStyle = style
-            scrollView.autohidesScrollers = style == .overlay
+            updateScrollerVisibility()
         }
     #endif
 
@@ -357,9 +370,18 @@ final class GhosttySurfaceContainerView: NSView {
         synchronizeCoreSurface()
     }
 
+    func updateBrowserInset(gridWidth: CGFloat, leftPadding: CGFloat, scale: CGFloat) {
+        guard let view = ownedSurfaceView, view.pane.isBrowser else { return }
+        // Move only into unused trailing padding. Resizing the surface could drop a column.
+        let difference = view.frame.width - gridWidth - 2 * leftPadding
+        browserInset = (max(0, difference) * scale / 2).rounded() / scale
+        layer?.backgroundColor = browserInset > 0 ? view.runtime.terminalBackgroundColor.cgColor : NSColor.clear.cgColor
+        synchronizeSurfaceView()
+    }
+
     private func synchronizeSurfaceView() {
         let visibleRect = scrollView.contentView.documentVisibleRect
-        ownedSurfaceView?.frame.origin = visibleRect.origin
+        ownedSurfaceView?.frame.origin = NSPoint(x: visibleRect.minX + browserInset, y: visibleRect.minY)
     }
 
     private func synchronizeCoreSurface() {

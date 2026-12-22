@@ -468,7 +468,7 @@ If setup opens, review the disclosure. Choose an existing executable or copy thi
 brew install --cask terminal-browser
 ```
 
-Return to awesoMux and select **Enable**. The browser closes when you quit awesoMux, even with **Keep sessions running in the background** enabled. If Terminal Browser stops or you reopen the workspace, select **Reopen** in its pane to start it again. Saved browser panes retain at most a loopback origin.
+Return to awesoMux and select **Enable**. In the setup sheet, ⌘Return enables Terminal Browser. Return or Escape cancels. The browser closes when you quit awesoMux, even with **Keep sessions running in the background** enabled. If Terminal Browser stops or you reopen the workspace, select **Reopen** in its pane to start it again. For local links, the stopped pane shows the saved server address when available. **Reopen** uses that address without the original path or query.
 
 To open a specific page in a separate right split, turn off **Keep sessions running in the background**. Then use a new local terminal in a directory you own.
 
