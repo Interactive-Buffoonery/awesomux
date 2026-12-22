@@ -2373,7 +2373,8 @@ package struct AwesoMuxApp: App {
         let oneLineTitle = displayedTitle.components(separatedBy: .newlines).joined(separator: " ")
         let target = String(oneLineTitle.unicodeScalars.filter { !UnicodeHygiene.isUnsafePathScalar($0) })
         return confirmClose(
-            .closeWorkspace, title: String(localized: "Close workspace?"), body: body,
+            .closeWorkspace, title: String(localized: "Close workspace?", comment: "Title of the close-workspace confirmation dialog."),
+            body: body,
             target: "\u{2068}\(target)\u{2069}"
         )
     }
@@ -2399,7 +2400,11 @@ package struct AwesoMuxApp: App {
         }
         panel.setAccessibilitySubrole(.dialog)
         panel.setAccessibilityModal(true)
-        return panel.runAppModal() == .OK ? .proceed : .userCancelled
+        return switch panel.runAppModal() {
+        case .OK: .proceed
+        case .cancel: .userCancelled
+        default: .suppressed
+        }
     }
 
     private func closeConfirmationTarget(_ target: String) -> some View {
@@ -2445,7 +2450,7 @@ package struct AwesoMuxApp: App {
                     targetPane.workingDirectory
                 }
             return confirmClose(
-                .closePane, title: String(localized: "Close pane?"),
+                .closePane, title: String(localized: "Close pane?", comment: "Title of the close-pane confirmation dialog."),
                 body: DestructivePaneActionConfirmationPolicy.confirmationBody(
                     action: .closePane,
                     displayTitle: displayTitle,

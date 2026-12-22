@@ -617,7 +617,9 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: KeyboardShortcutCatalog.newShellTab.id,
-                title: selectedPaneIsRemote ? String(localized: "New Remote Terminal") : KeyboardShortcutCatalog.newShellTab.action,
+                title: selectedPaneIsRemote
+                    ? String(localized: "New Remote Terminal", comment: "Command that opens a shell tab on the active pane's SSH host.")
+                    : KeyboardShortcutCatalog.newShellTab.action,
                 subtitle: nil,
                 keywords: ["shell", "terminal", "tab"],
                 shortcut: KeyboardShortcutCatalog.newShellTab,
@@ -627,7 +629,7 @@ enum PaletteCommandRegistry {
             ),
             PaletteCommand(
                 id: "newLocalShellTab",
-                title: String(localized: "New Local Terminal"),
+                title: String(localized: "New Local Terminal", comment: "Command that opens a shell tab on this Mac from an SSH pane."),
                 subtitle: nil,
                 keywords: ["shell", "terminal", "tab"],
                 shortcut: nil,

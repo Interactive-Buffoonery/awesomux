@@ -1980,7 +1980,7 @@
       "comment" : "VoiceOver announcement after cancelling a close-pane confirmation dialog."
     },
     "Close pane?" : {
-
+      "comment" : "Title of the close-pane confirmation dialog."
     },
     "Close Review" : {
 
@@ -2018,7 +2018,7 @@
       }
     },
     "Close workspace?" : {
-
+      "comment" : "Title of the close-workspace confirmation dialog."
     },
     "Closed" : {
 
@@ -4543,13 +4543,13 @@
 
     },
     "New Local Terminal" : {
-
+      "comment" : "Command that opens a shell tab on this Mac from an SSH pane."
     },
     "New push" : {
 
     },
     "New Remote Terminal" : {
-
+      "comment" : "Command that opens a shell tab on the active pane's SSH host."
     },
     "New Remote Workspace Group" : {
 
