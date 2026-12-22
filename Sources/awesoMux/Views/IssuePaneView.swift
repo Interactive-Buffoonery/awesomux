@@ -17,6 +17,8 @@ final class IssuePresentation {
     var discussionProblem: ForgeError?
     var credential: UUID?
     var discussionExpanded = false
+    /// Pages after a refresh must not come from the read cache, which a fresh read leaves in place.
+    var refreshed = false
     var request: UUID?
     @ObservationIgnored private var observations: [NSObjectProtocol] = []
 
@@ -78,6 +80,7 @@ struct IssuePaneView: View {
     @State private var offset = 0.0
     @State private var isGestureScrolling = false
     @State private var restoredOffset = false
+    @State private var refreshPosition: IssueViewPosition?
     @State private var credentialChecked = false
     @State private var load: Load?
 
@@ -200,6 +203,12 @@ struct IssuePaneView: View {
             if model.entry != nil || model.destination != nil || model.problem != nil {
                 credentialChecked = true
                 restorePosition()
+                // Closing the view cancels its paging, so continue a discussion that was still loading.
+                if load == nil, model.discussionExpanded, let entry = model.entry, entry.comments > 0,
+                    model.discussionProblem == nil, model.moreComments, model.page < max(1, restorePage)
+                {
+                    load = Load(comments: true)
+                }
             } else {
                 load = Load()
             }
@@ -362,17 +371,19 @@ struct IssuePaneView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var restoreTarget: IssueViewPosition { refreshPosition ?? savedPosition }
+
     private var restorePage: Int {
-        min(savedPosition.discussionPage ?? 0, IssueReader.maximumPages)
+        min(restoreTarget.discussionPage ?? 0, IssueReader.maximumPages)
     }
 
     private func restorePosition() {
         guard credentialChecked, let entry = model.entry, !restoredOffset else { return }
         if model.discussionExpanded, entry.comments > 0, model.moreComments, model.page < restorePage { return }
         restoredOffset = true
-        if savedPosition.offset > 0 {
-            offset = savedPosition.offset
-            position.scrollTo(y: savedPosition.offset)
+        if restoreTarget.offset > 0 {
+            offset = restoreTarget.offset
+            position.scrollTo(y: restoreTarget.offset)
         }
     }
 
@@ -397,7 +408,7 @@ struct IssuePaneView: View {
             if load.comments {
                 guard let generation = model.credential, model.moreComments else { return }
                 let page = model.page + 1
-                let comments = try await reader.comments(page: page, generation: generation, fresh: load.fresh)
+                let comments = try await reader.comments(page: page, generation: generation, fresh: load.fresh || model.refreshed)
                 guard await canPublish(load, profile: profile, generation: generation) else { return }
                 let existing = Set(model.comments.map(\.id))
                 model.comments += comments.filter { !existing.contains($0.id) }
@@ -412,7 +423,14 @@ struct IssuePaneView: View {
             } else {
                 let (result, generation) = try await reader.read(fresh: load.fresh)
                 guard await canPublish(load, profile: profile, generation: generation) else { return }
+                if restoredOffset, model.entry != nil {
+                    persistPosition()
+                    refreshPosition = IssueViewPosition(
+                        offset: offset, discussionPage: model.discussionExpanded ? model.page : nil)
+                    restoredOffset = false
+                }
                 model.clear()
+                model.refreshed = load.fresh
                 model.credential = generation
                 model.problem = nil
                 credentialChecked = true
@@ -422,7 +440,7 @@ struct IssuePaneView: View {
                 case .pullRequest(let identity):
                     onPullRequest(identity)
                 case .issue(let entry):
-                    if !restoredOffset, savedPosition.discussionPage != nil {
+                    if !restoredOffset, restoreTarget.discussionPage != nil {
                         model.discussionExpanded = true
                     }
                     model.entry = entry
