@@ -120,6 +120,10 @@ final class DocumentRevisionMonitor {
     @ObservationIgnored private var monitorRecordedGenerations: [DocumentPane.ID: Int] = [:]
     @ObservationIgnored private var tabs: [DocumentPane] = []
     @ObservationIgnored private var selectedTabID: DocumentPane.ID?
+    @ObservationIgnored private var companionTabID: DocumentPane.ID?
+    /// Tabs that stayed on screen while moving beside the group or back. Remounting
+    /// them reconciles against what is already shown, which must not clear a badge.
+    @ObservationIgnored private var movedTabIDs: Set<DocumentPane.ID> = []
     @ObservationIgnored private var epochCounter = 0
     /// Tabs with a reconcile enqueued but not yet committed. While one is
     /// pending, `noteRenderCompleted` must not advance the tab's baseline:
@@ -147,7 +151,7 @@ final class DocumentRevisionMonitor {
         guard tab.agentTranscriptIdentity == nil else { return }
         // A document kept alive behind a terminal tab still loads edits. The
         // background watcher reports those while the tab is hidden.
-        guard isSelected(tab) else { return }
+        guard selectedTabID == nil || isVisible(tab.id) else { return }
         let monitorGeneration = monitorRecordedGenerations.removeValue(forKey: tab.id)
         let duplicatesMonitorRecord =
             monitorGeneration != nil
@@ -185,14 +189,22 @@ final class DocumentRevisionMonitor {
     /// Reconciles entries and watchers with the group's current tabs. Called
     /// on group-view appearance (a restored multi-tab group needs background
     /// watchers before any group mutation) and on every group change.
-    func sync(tabs: [DocumentPane], selectedTabID: DocumentPane.ID?, cachedSource: (DocumentPane) -> String?) {
+    func sync(
+        tabs: [DocumentPane], selectedTabID: DocumentPane.ID?, companionTabID: DocumentPane.ID? = nil,
+        cachedSource: (DocumentPane) -> String?
+    ) {
         // A rendered transcript is regenerable cache, not a user-edited
         // document: live refresh rewrites the file for as long as the agent
         // runs, so an entry and a watcher here would record and speak
         // "N lines changed" on every refresh for edits nobody made.
         let tabs = tabs.filter { $0.agentTranscriptIdentity == nil && $0.pullRequestIdentity == nil }
         self.tabs = tabs
+        if companionTabID != self.companionTabID {
+            movedTabIDs.formUnion([self.selectedTabID, self.companionTabID].compactMap { $0 })
+        }
         self.selectedTabID = selectedTabID
+        self.companionTabID = companionTabID
+        movedTabIDs = movedTabIDs.filter(isVisible)
 
         indicators.prune(keeping: tabs)
 
@@ -255,7 +267,7 @@ final class DocumentRevisionMonitor {
         // resting on the next caller.
         guard tab.agentTranscriptIdentity == nil else { return }
         // A hidden document's render has not been seen yet.
-        guard isSelected(tab) else { return }
+        guard selectedTabID == nil || isVisible(tab.id) else { return }
         // A pending reconcile owns this tab's baseline until it commits; see
         // `pendingReconcileTabIDs`. The baseline refreshes on the tab's next
         // render completion.
@@ -277,8 +289,8 @@ final class DocumentRevisionMonitor {
         }
     }
 
-    private func isSelected(_ tab: DocumentPane) -> Bool {
-        selectedTabID == nil || selectedTabID == tab.id
+    private func isVisible(_ tabID: DocumentPane.ID) -> Bool {
+        tabID == selectedTabID || tabID == companionTabID
     }
 
     /// Covers the selection transition: the incoming tab's file is re-read and
@@ -380,7 +392,7 @@ final class DocumentRevisionMonitor {
         // and therefore the announced title for same-file tabs — stable.
         let targetIDs = tabs.compactMap { tab -> DocumentPane.ID? in
             guard let entry = entries[tab.id], entry.sourcePath == path else { return nil }
-            guard tab.id != selectedTabID || tab.id == reconcile?.tabID else { return nil }
+            guard !isVisible(tab.id) || tab.id == reconcile?.tabID else { return nil }
             return tab.id
         }
         guard !targetIDs.isEmpty,
@@ -462,7 +474,7 @@ final class DocumentRevisionMonitor {
                 if recordedTab == nil || item.tabID == reconcile?.tabID {
                     recordedTab = tab
                 }
-            } else if source == item.old {
+            } else if source == item.old, !movedTabIDs.contains(item.tabID) {
                 // Content returned exactly to what the user last saw; a stale
                 // marker would claim changes that no longer exist. Clearing
                 // the announce dedup lets a later re-edit back to the
@@ -476,12 +488,11 @@ final class DocumentRevisionMonitor {
         // One announcement per genuine source transition per file. When the
         // same file is also the selected tab (a watcher event, not a
         // reconcile), the mounted pane's own pipeline announces instead.
-        let selectedPath =
-            selectedTabID
-            .flatMap { id in tabs.first { $0.id == id } }?
-            .fileURL.standardizedFileURL.path
+        let isShownElsewhere = tabs.contains {
+            isVisible($0.id) && $0.fileURL.standardizedFileURL.path == path
+        }
         if let recordedTab,
-            reconcile != nil || path != selectedPath,
+            reconcile != nil || !isShownElsewhere,
             lastAnnouncedSource[path] != source,
             let indicator = indicators.indicator(for: recordedTab)
         {

@@ -1871,10 +1871,10 @@ public final class SessionStore {
     }
 
     @discardableResult
-    public func toggleCompanion(in sessionID: TerminalSession.ID) -> PaneTab? {
+    public func toggleCompanion(in sessionID: TerminalSession.ID, keepingFocus: Bool = false) -> PaneTab? {
         guard let position = position(for: sessionID),
             let (session, tab) = PaneLayoutReducer.toggleCompanion(
-                in: _groups[position.groupIndex].sessions[position.sessionIndex]
+                in: _groups[position.groupIndex].sessions[position.sessionIndex], keepingFocus: keepingFocus
             )
         else { return nil }
         _groups[position.groupIndex].sessions[position.sessionIndex] = session

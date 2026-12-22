@@ -57,6 +57,36 @@ struct CompanionTabSnapshotTests {
         #expect(closed.layout.visiblePaneIDs.contains(session.activePaneID))
     }
 
+    @Test("moving a shell back to tabs leaves another shell focused")
+    func returningTabKeepsFocus() throws {
+        let (snapshot, companion) = fixture(terminal: true)
+        var session = snapshot.groups[0].sessions[0]
+        let typing = TerminalPane(title: "Typing", workingDirectory: "/tmp", executionPlan: .local)
+        var group = try #require(session.layout.firstDocumentGroup)
+        group.entries.append(.terminal(typing))
+        group.selectedTabID = typing.id
+        session.layout = try #require(session.layout.replacingDocumentGroup(id: group.id, with: group))
+        session.activePaneID = typing.id
+
+        let (returned, tab) = try #require(PaneLayoutReducer.toggleCompanion(in: session, keepingFocus: true))
+
+        #expect(tab.id == companion.tabID)
+        #expect(returned.layout.firstDocumentGroup?.companion == nil)
+        #expect(returned.activePaneID == typing.id)
+        #expect(returned.layout.visiblePaneIDs.contains(typing.id))
+    }
+
+    @Test("growing a shell shown below another moves the line between them")
+    func growingCompanionMovesItsOwnDivider() throws {
+        let (snapshot, companion) = fixture(terminal: true)
+        var session = snapshot.groups[0].sessions[0]
+        session.activePaneID = companion.tabID
+
+        let grown = try #require(PaneLayoutReducer.resizeActiveSplit(by: 0.1, in: session))
+
+        #expect(abs((grown.layout.firstDocumentGroup?.companion?.firstFraction ?? 0) - 0.3) < 0.001)
+    }
+
     private func fixture(terminal: Bool) -> (SessionSnapshot, DocumentGroup.Companion) {
         let anchor = TerminalPane(title: "Anchor", workingDirectory: "/tmp", executionPlan: .local)
         let moved: PaneTab =

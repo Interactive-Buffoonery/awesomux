@@ -488,15 +488,17 @@ struct PaneLayoutReducer: Sendable {
         return title.isEmpty ? fileURL.lastPathComponent : title
     }
 
-    static func toggleCompanion(in session: TerminalSession) -> (TerminalSession, PaneTab)? {
+    /// `keepingFocus` returns a companion without moving focus from the active terminal.
+    static func toggleCompanion(in session: TerminalSession, keepingFocus: Bool = false) -> (TerminalSession, PaneTab)? {
         guard var group = session.layout.firstDocumentGroup else { return nil }
         let tab: PaneTab
         let anchor: TerminalPane.ID
+        let keepingFocus = keepingFocus && group.companion != nil
         if let companion = group.companion, let movingTab = group.companionTab {
             tab = movingTab
             anchor = companion.anchorPaneID
             group.companion = nil
-            group.selectedTabID = tab.id
+            if !keepingFocus || group.selectedTabID != session.activePaneID { group.selectedTabID = tab.id }
         } else {
             guard let movingTab = group.tabToShowSideBySide,
                 let index = group.entries.firstIndex(where: { $0.id == movingTab.id })
@@ -514,7 +516,7 @@ struct PaneLayoutReducer: Sendable {
         guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
         var updated = session
         updated.layout = layout
-        updated.activePaneID = tab.terminal?.id ?? anchor
+        if !keepingFocus { updated.activePaneID = tab.terminal?.id ?? anchor }
         syncSessionChromeToActivePane(&updated)
         return (updated, tab)
     }
@@ -796,6 +798,9 @@ struct PaneLayoutReducer: Sendable {
         by delta: Double,
         in session: TerminalSession
     ) -> TerminalSession? {
+        if let companion = session.layout.firstDocumentGroup?.companion, companion.tabID == session.activePaneID {
+            return resizeCompanion(firstFraction: companion.firstFraction - delta, in: session)
+        }
         guard
             let nextLayout = session.layout.resizingSplit(
                 containing: session.activePaneID,

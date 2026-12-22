@@ -2807,12 +2807,22 @@ package struct AwesoMuxApp: App {
             sessionStore.selectedSessionID == sessionID
         else { return }
         documentTabActions.perform {
-            guard let group = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup,
+            guard let session = sessionStore.session(id: sessionID), let group = session.layout.firstDocumentGroup,
                 let tabToMove = group.companionTab ?? group.tabToShowSideBySide
             else { return }
+            // Returning a tab must not take the keyboard from another terminal. The palette
+            // holds focus itself, so then trust the active pane when only terminals are shown.
+            let typingInTerminal =
+                NSApp.awesoMuxPrimaryContentWindow?.firstResponder is GhosttySurfaceNSView
+                || (group.companionTab?.terminal != nil && group.selectedTerminal != nil)
+            let keepsFocus = group.companion != nil && typingInTerminal && session.activePaneID != tabToMove.id
             documentTabActions.captureScroll(in: sessionID, tabID: tabToMove.id)
-            guard let tab = sessionStore.toggleCompanion(in: sessionID) else { return }
-            if tab.terminal != nil {
+            guard let tab = sessionStore.toggleCompanion(in: sessionID, keepingFocus: keepsFocus) else { return }
+            if keepsFocus {
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
+                )
+            } else if tab.terminal != nil {
                 PrimaryContentFocusRouter.requestTerminalFocus(
                     sessionID: sessionID, paneID: tab.id, sessionStore: sessionStore
                 )

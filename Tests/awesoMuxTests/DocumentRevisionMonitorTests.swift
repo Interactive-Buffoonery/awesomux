@@ -316,6 +316,28 @@ struct DocumentRevisionMonitorTests {
         }
     }
 
+    @Test("moving a visible document beside its tabs keeps its change badge")
+    func movedDocumentKeepsBadge() async throws {
+        try await withFixture { fixture, monitor, _ in
+            var reads = 0
+            monitor.selfWriteContext = { _, _ in
+                reads += 1
+                return nil
+            }
+            let tabs = [fixture.tabA, fixture.tabB]
+            monitor.sync(tabs: tabs, selectedTabID: fixture.tabB.id, cachedSource: { _ in nil })
+            monitor.recordSelected(.exact(LineDiffCount(added: 1, removed: 0)), for: fixture.tabB)
+
+            monitor.sync(
+                tabs: tabs, selectedTabID: fixture.tabA.id, companionTabID: fixture.tabB.id, cachedSource: { _ in nil })
+            // Reads of one file run in order, so the second starting means the first has finished.
+            monitor.reconcile(tab: fixture.tabB)
+            monitor.reconcile(tab: fixture.tabB)
+            #expect(await waitUntilEventually(deadline: .seconds(10)) { reads == 2 })
+            #expect(monitor.indicator(for: fixture.tabB) != nil)
+        }
+    }
+
     @Test("recordSelected does not re-announce the identical revision a reconcile just recorded")
     func recordSelectedDeduplicatesReconcileAnnouncement() async throws {
         try await withFixture { fixture, monitor, log in

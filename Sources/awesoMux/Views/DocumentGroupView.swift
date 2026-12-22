@@ -116,9 +116,9 @@ struct DocumentGroupView: View {
     // group-keyed registry, not view @State, so a session switch does not
     // stop watching: edits made while this session is unmounted still record
     // and are revealed on return.
-    @State private var companionRevisionMonitor = DocumentRevisionMonitor()
+    // The strip and the tab beside it share one monitor, so change badges survive a move.
     private var revisionMonitor: DocumentRevisionMonitor {
-        isCompanion ? companionRevisionMonitor : DocumentRevisionMonitorRegistry.monitor(for: group.id)
+        DocumentRevisionMonitorRegistry.monitor(for: group.id)
     }
     @State private var revisionInteractionActive = false
     // A representable updates this while SwiftUI is rendering, so keep the
@@ -825,8 +825,9 @@ struct DocumentGroupView: View {
 
     private func syncRevisionMonitor(for group: AwesoMuxCore.DocumentGroup) {
         revisionMonitor.sync(
-            tabs: isCompanion ? [document] : group.stripEntries.compactMap(\.document),
-            selectedTabID: displayedDocument?.id,
+            tabs: group.tabs,
+            selectedTabID: group.selectedTabID,
+            companionTabID: group.companion?.tabID,
             cachedSource: { tabMemory.render(for: $0)?.renderedDoc?.source }
         )
     }

@@ -161,9 +161,12 @@ struct DocumentTabStripView: View {
                     Button {
                         actions.toggleCompanion(session.id)
                     } label: {
-                        Label(KeyboardShortcutCatalog.companionTabTitle(isCompanion: false), systemImage: "rectangle.split.2x1")
+                        Label(
+                            KeyboardShortcutCatalog.companionTabTitle(isCompanion: group.companion != nil),
+                            systemImage: "rectangle.split.2x1"
+                        )
                     }
-                    .disabled(group.tabToShowSideBySide == nil || isBrowsingFiles)
+                    .disabled(group.companion == nil && (group.tabToShowSideBySide == nil || isBrowsingFiles))
                     Button {
                         actions.openPullRequest()
                     } label: {
