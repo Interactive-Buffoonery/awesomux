@@ -583,7 +583,7 @@ private struct DocumentTabPill: View {
     }
 
     private var typeIcon: String {
-        if tab.terminal != nil { return "terminal" }
+        if let terminal = tab.terminal { return terminal.isBrowser ? "globe" : "terminal" }
         switch tab.document?.generatedDocumentKind {
         case .branchChanges: return "arrow.triangle.branch"
         case .githubIssue: return "exclamationmark.circle"

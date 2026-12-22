@@ -938,6 +938,8 @@ final class GhosttyRuntime {
     }
 
     func discardAllSurfaces() {
+        for paneID in Array(terminalBrowserLaunchCommands.keys) { expireTerminalBrowserLaunch(paneID) }
+        mountedBrowserPanes.removeAll()
         interactiveSplitSources.removeAll()
         for task in commandRetryTasks.values { task.cancel() }
         commandRetryTasks.removeAll()

@@ -106,6 +106,15 @@ struct PaneLayoutReducerTests {
         let restoredBrowser = try #require(store.session(id: closed.id)?.activePane)
         #expect(restoredBrowser.isBrowser)
         #expect(restoredBrowser.localTerminalSessionName == nil)
+
+        let document = DocumentPane(fileURL: URL(fileURLWithPath: "/tmp/notes.md"), title: "notes.md")
+        let group = DocumentGroup(entries: [.terminal(restoredBrowser), .document(document)], selectedTabID: document.id)
+        let reading = TerminalSession(
+            title: "workspace", workingDirectory: "~", layout: .documentGroup(group), activePaneID: closed.activePaneID)
+        let readingSnapshot = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [reading])], selectedSessionID: reading.id)
+        let restoredReading = SessionStore(restoring: try SessionSnapshot.decode(from: JSONEncoder().encode(readingSnapshot)))
+        #expect(restoredReading.selectedSession?.layout.firstDocumentGroup?.selectedTabID == document.id)
+
         store.closeSession(id: closed.id)
         #expect(store.snapshot().schemaVersion == 8)
         let snapshot = try SessionSnapshot.decode(from: JSONEncoder().encode(store.snapshot()))

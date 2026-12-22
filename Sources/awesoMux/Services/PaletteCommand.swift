@@ -484,7 +484,7 @@ enum PaletteCommandRegistry {
                 // the active pane works the same for a multi-pane session.
                 keywords: ["restart", "shell", "recycle", "fresh", "reset"],
                 shortcut: nil,
-                isEnabled: hasSelectedSession && !availability.isAnySheetPresented,
+                isEnabled: hasSelectedSession && selected?.activePane?.isBrowser != true && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.restartShell
             ),

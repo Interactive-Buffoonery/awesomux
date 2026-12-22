@@ -15,7 +15,7 @@ struct BrowserSettingsPane: View {
 
     var body: some View {
         SettingsSection(
-            index: 1,
+            index: isSetup ? nil : 1,
             title: String(localized: "Terminal Browser"),
             subtitle: String(localized: "Open websites and local HTML files beside your terminal."),
             badge: statusLabel
