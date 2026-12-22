@@ -36,22 +36,12 @@ struct PullRequestConversationComposer: View {
                     // Keep the editor's space without exposing its AppKit text view behind Changes.
                     Color.clear.frame(minHeight: 110).padding(6)
                 } else {
-                    TextEditor(
+                    PullRequestDraftEditor(
                         text: Binding(
                             get: { context.drafts[key]?.text ?? "" },
                             set: { context.drafts.setText($0, for: key) }
                         )
                     )
-                    .awFont(AwFont.Mono.meta)
-                    .scrollContentBackground(.hidden)
-                    .frame(minHeight: 110)
-                    .padding(6)
-                    .background(Color.aw.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: AwRadius.button)
-                            .strokeBorder(Color.aw.border2)
-                            .allowsHitTesting(false)
-                    }
                     .accessibilityLabel(title)
                     .disabled(isSending(draft))
                 }
@@ -212,5 +202,40 @@ struct PullRequestConversationFeedback: View {
         default:
             EmptyView()
         }
+    }
+}
+
+struct PullRequestDraftEditor: View {
+    @Binding var text: String
+    var minimumHeight: CGFloat = 110
+    var placeholder: String?
+    var initiallyFocused = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextEditor(text: $text)
+            .awFont(AwFont.Mono.meta)
+            .scrollContentBackground(.hidden)
+            .focused($focused)
+            .task { if initiallyFocused { focused = true } }
+            .frame(minHeight: minimumHeight)
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty, let placeholder {
+                    Text(placeholder)
+                        .awFont(AwFont.Mono.meta)
+                        .foregroundStyle(Color.aw.railText)
+                        .padding(.horizontal, 5)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(6)
+            .background(Color.aw.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .overlay {
+                RoundedRectangle(cornerRadius: AwRadius.button)
+                    .strokeBorder(Color.aw.border2)
+                    .allowsHitTesting(false)
+            }
+            .awFocusRing(focused, cornerRadius: AwRadius.button, inset: -2)
     }
 }

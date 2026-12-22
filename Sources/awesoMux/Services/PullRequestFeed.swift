@@ -136,8 +136,10 @@ final class PullRequestFeed {
         Self.coordinator.arm()
     }
 
+    var hasVisibleViewers: Bool { !viewers.isEmpty }
+
     func refresh() {
-        guard !viewers.isEmpty else { return }
+        guard hasVisibleViewers else { return }
         noteActivity()
         guard !explicitReadInFlight, !pendingExplicit else { return }
         pendingExplicit = true

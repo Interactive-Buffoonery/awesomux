@@ -25,6 +25,16 @@
     "⟨branch name⟩" : {
       "comment" : "Placeholder leaf directory in the worktree target path hint before a branch name is chosen or typed."
     },
+    "@%arg · %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "@%1$arg · %2$arg"
+          }
+        }
+      }
+    },
     "/absolute/path/file.md or ~/path/file.md" : {
       "comment" : "Placeholder example for the remote Markdown typed-path field"
     },
@@ -201,16 +211,6 @@
         }
       }
     },
-    "%arg · @%arg · %arg" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg · @%2$arg · %3$arg"
-          }
-        }
-      }
-    },
     "%arg · %arg" : {
       "localizations" : {
         "en" : {
@@ -249,16 +249,6 @@
     },
     "%arg (missing)" : {
       "comment" : "Font picker label suffix when the saved font family is not installed"
-    },
-    "%arg #%arg" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg #%2$arg"
-          }
-        }
-      }
     },
     "%arg %arg" : {
       "comment" : "Session Manager action followed by the session name",
@@ -2000,9 +1990,6 @@
     "Close pane?" : {
       "comment" : "Title of the close-pane confirmation dialog."
     },
-    "Close Review" : {
-
-    },
     "Close Tab" : {
 
     },
@@ -2161,7 +2148,7 @@
     "Comment annotation intent" : {
       "comment" : "Accessibility label for the comment annotation intent option"
     },
-    "Commit %arg" : {
+    "Commit" : {
 
     },
     "Commit message" : {
@@ -2330,6 +2317,9 @@
     },
     "Copy for Codex" : {
       "comment" : "Annotation handoff action for Codex\nDocument handoff action for the associated Codex terminal\nDocument handoff button that opens a clipboard prompt composer\nTitle of the Codex clipboard prompt composer\nUnavailable Codex annotation handoff action"
+    },
+    "Copy Full Commit SHA" : {
+
     },
     "Copy installation command" : {
 
@@ -3586,9 +3576,6 @@
     "GitHub" : {
       "comment" : "About window link to the project repository"
     },
-    "GitHub · Blocked" : {
-
-    },
     "GitHub · Branch behind" : {
 
     },
@@ -4377,6 +4364,9 @@
           }
         }
       }
+    },
+    "Merge blocked" : {
+
     },
     "Merge method" : {
 
@@ -5579,6 +5569,9 @@
     "Post Reply" : {
 
     },
+    "Posting as" : {
+
+    },
     "Posting as @%arg on %arg" : {
       "localizations" : {
         "en" : {
@@ -5655,6 +5648,9 @@
     "Press ⌘Return to restart. Esc dismisses." : {
       "comment" : "Keyboard hint on the wedged terminal event loop alert"
     },
+    "Press ⌘Return to submit. Return or Esc cancels." : {
+
+    },
     "Press ⌘Return to transfer. Return or Esc cancels." : {
 
     },
@@ -5668,6 +5664,9 @@
 
     },
     "Preview of terminal background" : {
+
+    },
+    "Preview review" : {
 
     },
     "Preview setup prompt" : {
@@ -6441,6 +6440,9 @@
     "Reported folder when opened" : {
       "comment" : "Composer label for the terminal folder captured when the composer opened"
     },
+    "Repository" : {
+
+    },
     "Request changes" : {
 
     },
@@ -6563,6 +6565,9 @@
     "Resume is available at a shell prompt — this terminal is busy" : {
       "comment" : "Unavailable reason for resuming a session while a non-shell program holds the terminal"
     },
+    "Resume review" : {
+
+    },
     "Retry" : {
       "comment" : "Retry Worktree Manager refresh action."
     },
@@ -6648,6 +6653,9 @@
     "Review mode enabled. Selecting text can create comments." : {
       "comment" : "VoiceOver announcement when a Markdown document leaves copy mode"
     },
+    "Review PR #%arg" : {
+
+    },
     "Review Published Changes" : {
 
     },
@@ -6655,9 +6663,6 @@
 
     },
     "Review required" : {
-
-    },
-    "Review Submission" : {
 
     },
     "Review summary" : {
@@ -6679,6 +6684,9 @@
 
     },
     "Review Threads" : {
+
+    },
+    "Review unavailable" : {
 
     },
     "Reviewed file" : {
@@ -7105,6 +7113,9 @@
     "Show Terminal Companion" : {
       "comment" : "Dock right-click menu item that shows the Terminal Companion."
     },
+    "Show the pull request overview" : {
+
+    },
     "Show updates" : {
       "comment" : "Apply deferred agent-list placement changes"
     },
@@ -7363,6 +7374,9 @@
       "comment" : "Line of the OSC 8 confirmation dialog body showing the bidi-isolated mailto subject prefill."
     },
     "Submit Review" : {
+
+    },
+    "Submit review for PR #%arg?" : {
 
     },
     "Suggest a feature…" : {
@@ -8572,6 +8586,9 @@
     "Verify the GitHub CLI account for this connection in Source Control settings." : {
 
     },
+    "Verify the source control connection to resume this review." : {
+
+    },
     "Verify this issue’s account in Source Control." : {
       "comment" : "The bound account could not be verified"
     },
@@ -8591,9 +8608,6 @@
           }
         }
       }
-    },
-    "View all files" : {
-
     },
     "View Changes" : {
 
@@ -8786,6 +8800,9 @@
     },
     "Write a prompt to send to this document's terminal…" : {
       "comment" : "Placeholder in the composer that stages a prompt into the document's associated terminal"
+    },
+    "Write a review…" : {
+
     },
     "Yellow" : {
       "comment" : "Workspace group tint color",

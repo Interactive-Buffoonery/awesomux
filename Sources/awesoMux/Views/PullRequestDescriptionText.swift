@@ -99,7 +99,8 @@ struct PullRequestDescriptionText: View {
                 uiFont.family.flatMap { family in
                     base.isFixedPitch ? nil : manager.convert(base, toFamily: family)
                 } ?? base
-            result.addAttribute(.font, value: manager.convert(font, toSize: base.pointSize * AwTextScale.clamp(scale)), range: range)
+            let size = min(base.pointSize, AwFont.spec(AwFont.UI.title).baseSize)
+            result.addAttribute(.font, value: manager.convert(font, toSize: size * AwTextScale.clamp(scale)), range: range)
         }
         return result
     }
