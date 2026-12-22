@@ -197,7 +197,9 @@ final class DocumentRevisionMonitor {
         // document: live refresh rewrites the file for as long as the agent
         // runs, so an entry and a watcher here would record and speak
         // "N lines changed" on every refresh for edits nobody made.
-        let tabs = tabs.filter { $0.agentTranscriptIdentity == nil && $0.pullRequestIdentity == nil }
+        let tabs = tabs.filter {
+            $0.agentTranscriptIdentity == nil && $0.pullRequestIdentity == nil && $0.issueIdentity == nil
+        }
         self.tabs = tabs
         if companionTabID != self.companionTabID {
             movedTabIDs.formUnion([self.selectedTabID, self.companionTabID].compactMap { $0 })

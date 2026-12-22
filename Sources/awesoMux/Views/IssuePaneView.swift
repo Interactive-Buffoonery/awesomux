@@ -76,6 +76,7 @@ struct IssuePaneView: View {
 
     @State private var position = ScrollPosition()
     @State private var offset = 0.0
+    @State private var isGestureScrolling = false
     @State private var restoredOffset = false
     @State private var credentialChecked = false
     @State private var load: Load?
@@ -160,10 +161,13 @@ struct IssuePaneView: View {
             .scrollPosition($position)
             .onScrollGeometryChange(for: Double.self) { geometry in
                 max(0, Double(geometry.contentOffset.y + geometry.contentInsets.top))
-            } action: { _, new in
+            } action: { old, new in
                 offset = new
+                // Scrollbar and keyboard scrolling have no gesture phase to save after.
+                if !isGestureScrolling, Int(old / 24) != Int(new / 24) { persistPosition() }
             }
             .onScrollPhaseChange { _, phase in
+                isGestureScrolling = phase != .idle
                 if phase == .idle { persistPosition() }
             }
             .onChange(of: credentialChecked) { _, checked in
@@ -184,7 +188,10 @@ struct IssuePaneView: View {
                 return
             }
             // Keep checked content mounted here. Removing it would reset the scroll position when the app reactivates.
-            guard connection.visible else { return }
+            guard connection.visible else {
+                persistPosition()
+                return
+            }
             if let credential = model.credential {
                 let current = await ForgeClient.shared.currentCredentialGeneration(for: profile)
                 guard !Task.isCancelled, self.profile == profile else { return }
@@ -206,10 +213,6 @@ struct IssuePaneView: View {
                 load = Load(comments: true)
             }
             if !expanded { restorePosition() }
-            persistPosition()
-        }
-        .task(id: offset) {
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             persistPosition()
         }
         .onDisappear { persistPosition() }
