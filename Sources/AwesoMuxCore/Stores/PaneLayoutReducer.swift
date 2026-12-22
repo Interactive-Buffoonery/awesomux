@@ -583,10 +583,9 @@ struct PaneLayoutReducer: Sendable {
         guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
         var updated = session
         updated.layout = layout
-        if preservesBrowserSelection, let browser = group.selectedTerminal {
-            updated.activePaneID = browser.id
-        } else if !keepingFocus {
-            updated.activePaneID = tab.terminal?.id ?? anchor
+        if !keepingFocus {
+            let browser = preservesBrowserSelection ? group.selectedTerminal : nil
+            updated.activePaneID = browser?.id ?? tab.terminal?.id ?? anchor
         }
         syncSessionChromeToActivePane(&updated)
         return (updated, tab)

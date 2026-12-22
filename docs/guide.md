@@ -464,7 +464,7 @@ brew install --cask terminal-browser
 
 Return to awesoMux and select **Enable**. The browser closes when you quit awesoMux, even with **Keep sessions running in the background** enabled. If Terminal Browser stops or you reopen the workspace, select **Reopen** in its pane to start it again. Saved browser panes retain at most a loopback origin.
 
-To open a specific page in a separate right split, use a new local terminal in a directory you own.
+To open a specific page in a separate right split, turn off **Keep sessions running in the background**. Then use a new local terminal in a directory you own.
 
 ```sh
 terminal-browser open https://example.com --split right

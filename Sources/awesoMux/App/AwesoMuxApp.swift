@@ -1748,9 +1748,7 @@ package struct AwesoMuxApp: App {
                 }
                 .disabled(
                     isAnySheetPresented || AppDialog.primary?.attachedSheet != nil
-                        || !(sessionStore.selectedSession?.layout.firstDocumentGroup.map {
-                            $0.companion != nil || $0.tabToShowSideBySide != nil
-                        } ?? false)
+                        || sessionStore.selectedSession?.layout.canToggleCompanion != true
                 )
 
                 Button(String(localized: "Close Tab")) {
@@ -2828,13 +2826,13 @@ package struct AwesoMuxApp: App {
             let keepsFocus = group.companion != nil && typingInTerminal && session.activePaneID != tabToMove.id
             documentTabActions.captureScroll(in: sessionID, tabID: tabToMove.id)
             guard let tab = sessionStore.toggleCompanion(in: sessionID, keepingFocus: keepsFocus) else { return }
-            if let browser = group.selectedTerminal, browser.isBrowser {
-                PrimaryContentFocusRouter.requestTerminalFocus(
-                    sessionID: sessionID, paneID: browser.id, sessionStore: sessionStore
-                )
-            } else if keepsFocus {
+            if keepsFocus {
                 PrimaryContentFocusRouter.requestTerminalFocus(
                     sessionID: sessionID, paneID: session.activePaneID, sessionStore: sessionStore
+                )
+            } else if let browser = group.selectedTerminal, browser.isBrowser {
+                PrimaryContentFocusRouter.requestTerminalFocus(
+                    sessionID: sessionID, paneID: browser.id, sessionStore: sessionStore
                 )
             } else if tab.terminal != nil {
                 PrimaryContentFocusRouter.requestTerminalFocus(
@@ -3346,6 +3344,8 @@ package struct AwesoMuxApp: App {
 
     private func openTerminalBrowser() {
         guard !isAnySheetPresented, let session = sessionStore.selectedSession else { return }
+        // A minimized window defers the surface that the browser launch waits for.
+        appDelegate.surfacePrimaryWindowIfNotVisible()
         terminalBrowserSettings.requestOpen(in: session.id, from: session.activePaneID)
     }
 

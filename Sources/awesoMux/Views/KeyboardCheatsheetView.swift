@@ -345,9 +345,6 @@ private struct KeyboardCheatsheetRow: View {
 
     private var accessibilityLabel: String {
         let shortcut = entry.bindings.map(\.spokenForm).joined(separator: " or ")
-        if let detail = entry.detail {
-            return "\(entry.action), \(shortcut), \(detail)"
-        }
-        return "\(entry.action), \(shortcut)"
+        return [entry.action, shortcut, entry.detail ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

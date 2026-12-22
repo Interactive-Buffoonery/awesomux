@@ -875,7 +875,7 @@ extension GhosttySurfaceNSView {
     static let visibleTextChangeThrottle: TimeInterval = 0.5
 
     func sampleAgentStateFromVisibleText() {
-        guard !pane.isBrowser, surface != nil, windowIsVisible else { return }
+        guard surface != nil, windowIsVisible else { return }
         let now = CACurrentMediaTime()
         guard now - terminalEventState.lastAgentDetectionSample >= Self.visibleTextChangeThrottle else {
             return
@@ -883,6 +883,13 @@ extension GhosttySurfaceNSView {
 
         terminalEventState.lastAgentDetectionSample = now
         let visibleText = visibleTerminalText()
+        // A browser has no agent to detect, but VoiceOver still follows its text.
+        guard !pane.isBrowser else {
+            if let visibleText, visibleText != terminalEventState.lastAccessibilityReportedVisibleText {
+                accessibilityViewportChanged(to: visibleText)
+            }
+            return
+        }
         let sshCommand = unmanagedSSHForeground(now: now)
         let liveKindForGate = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.agentKind ?? .shell
         // Current controls must never come from user-scrollable history.

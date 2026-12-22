@@ -37,11 +37,14 @@ struct KeyBinding: Identifiable {
         let displays = Self.modifierDisplays(for: modifiers)
         self.displaySymbol = displays.map(\.symbol).joined() + keyDisplay
         let spoken = keySpokenName ?? "Key \(keyDisplay.uppercased())"
-        self.spokenForm = (displays.map(\.spokenName) + [spoken]).joined(separator: " ")
+        self.spokenForm = keyDisplay.isEmpty ? "" : (displays.map(\.spokenName) + [spoken]).joined(separator: " ")
     }
 
+    /// False for a command that ships without a default shortcut.
+    var isAssigned: Bool { !keyDisplay.isEmpty }
+
     var displayTokens: [String] {
-        Self.modifierDisplays(for: modifiers).map(\.symbol) + [keyDisplay]
+        isAssigned ? Self.modifierDisplays(for: modifiers).map(\.symbol) + [keyDisplay] : []
     }
 
     func applying(_ override: ShortcutBindingConfig?) -> KeyBinding {
@@ -74,7 +77,7 @@ struct KeyBinding: Identifiable {
     }
 
     func matches(_ event: NSEvent) -> Bool {
-        guard !keyDisplay.isEmpty, event.type == .keyDown,
+        guard isAssigned, event.type == .keyDown,
             ShortcutEventMatcher.modifiersMatch(
                 expected: modifiers.eventFlags,
                 event: event
@@ -872,7 +875,7 @@ struct KeyboardShortcutSection: Identifiable {
 
 extension View {
     func keyboardShortcut(_ binding: KeyBinding) -> some View {
-        keyboardShortcut(binding.keyDisplay.isEmpty ? nil : KeyboardShortcut(binding.key, modifiers: binding.modifiers))
+        keyboardShortcut(binding.isAssigned ? KeyboardShortcut(binding.key, modifiers: binding.modifiers) : nil)
     }
 }
 

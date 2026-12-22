@@ -701,8 +701,7 @@ enum PaletteCommandRegistry {
                 keywords: ["tab", "split"],
                 shortcut: nil,
                 isEnabled: !availability.isAnySheetPresented
-                    && (selected?.layout.firstDocumentGroup?.companion != nil
-                        || selected?.layout.firstDocumentGroup?.tabToShowSideBySide != nil),
+                    && selected?.layout.canToggleCompanion == true,
                 selectionScope: .documentTab,
                 run: actions.toggleCompanionTab
             ),
@@ -1231,13 +1230,13 @@ enum PaletteCommandRegistry {
         }
 
         return commands.filter(\.isContextuallyAvailable).map { command in
-            guard let shortcut = command.shortcut else { return command }
+            guard let shortcut = command.shortcut.map({ KeyboardShortcutCatalog.resolved($0, keyboard: keyboard) }) else { return command }
             return PaletteCommand(
                 id: command.id,
                 title: command.title,
                 subtitle: command.subtitle,
                 keywords: command.keywords,
-                shortcut: KeyboardShortcutCatalog.resolved(shortcut, keyboard: keyboard),
+                shortcut: shortcut.isAssigned ? shortcut : nil,
                 isEnabled: command.isEnabled,
                 isContextuallyAvailable: command.isContextuallyAvailable,
                 selectionScope: command.selectionScope,

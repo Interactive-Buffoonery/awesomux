@@ -177,7 +177,7 @@ struct DocumentTabStripView: View {
                             systemImage: "rectangle.split.2x1"
                         )
                     }
-                    .disabled(group.companion == nil && (group.tabToShowSideBySide == nil || isBrowsingFiles))
+                    .disabled(!session.layout.canToggleCompanion || (group.companion == nil && isBrowsingFiles))
                     Button {
                         actions.openPullRequest()
                     } label: {

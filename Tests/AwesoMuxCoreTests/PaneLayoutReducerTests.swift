@@ -111,6 +111,7 @@ struct PaneLayoutReducerTests {
         let group = DocumentGroup(entries: [.terminal(restoredBrowser), .document(document)], selectedTabID: document.id)
         let reading = TerminalSession(
             title: "workspace", workingDirectory: "~", layout: .documentGroup(group), activePaneID: closed.activePaneID)
+        #expect(!reading.layout.canToggleCompanion)
         let readingSnapshot = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [reading])], selectedSessionID: reading.id)
         let restoredReading = SessionStore(restoring: try SessionSnapshot.decode(from: JSONEncoder().encode(readingSnapshot)))
         #expect(restoredReading.selectedSession?.layout.firstDocumentGroup?.selectedTabID == document.id)

@@ -57,23 +57,24 @@ struct CompanionTabSnapshotTests {
         #expect(closed.layout.visiblePaneIDs.contains(session.activePaneID))
     }
 
-    @Test("moving a shell back to tabs leaves another shell focused")
-    func returningTabKeepsFocus() throws {
+    @Test("moving a shell back to tabs leaves another shell focused", arguments: [false, true])
+    func returningTabKeepsFocus(browserSelected: Bool) throws {
         let (snapshot, companion) = fixture(terminal: true)
         var session = snapshot.groups[0].sessions[0]
-        let typing = TerminalPane(title: "Typing", workingDirectory: "/tmp", executionPlan: .local)
+        let selected = TerminalPane(title: "Selected", workingDirectory: "/tmp", executionPlan: .local, isBrowser: browserSelected)
         var group = try #require(session.layout.firstDocumentGroup)
-        group.entries.append(.terminal(typing))
-        group.selectedTabID = typing.id
+        group.entries.append(.terminal(selected))
+        group.selectedTabID = selected.id
         session.layout = try #require(session.layout.replacingDocumentGroup(id: group.id, with: group))
-        session.activePaneID = typing.id
+        let typingID = browserSelected ? companion.anchorPaneID : selected.id
+        session.activePaneID = typingID
 
         let (returned, tab) = try #require(PaneLayoutReducer.toggleCompanion(in: session, keepingFocus: true))
 
         #expect(tab.id == companion.tabID)
         #expect(returned.layout.firstDocumentGroup?.companion == nil)
-        #expect(returned.activePaneID == typing.id)
-        #expect(returned.layout.visiblePaneIDs.contains(typing.id))
+        #expect(returned.activePaneID == typingID)
+        #expect(returned.layout.visiblePaneIDs.contains(selected.id))
     }
 
     @Test("growing a shell shown below another moves the line between them")

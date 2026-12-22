@@ -12,6 +12,12 @@ public extension TerminalPaneLayout {
         }
     }
 
+    /// Showing a tab side by side needs a split-tree terminal to anchor it.
+    var canToggleCompanion: Bool {
+        guard let group = firstDocumentGroup else { return false }
+        return group.companion != nil || (firstPane != nil && group.tabToShowSideBySide != nil)
+    }
+
     var firstWorkspaceTerminal: TerminalPane? {
         firstPane ?? firstDocumentGroup?.entries.lazy.compactMap(\.terminal).first(where: \.isBrowser)
     }
