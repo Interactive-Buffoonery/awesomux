@@ -11,6 +11,7 @@ struct WorkspaceTabActions {
     let openMarkdown: () -> Void
     let openBranchChanges: () -> Void
     let openPullRequest: () -> Void
+    let openGitHubIssue: () -> Void
     let toggleCompanion: (TerminalSession.ID) -> Void
     let closeTerminal: (TerminalSession.ID, TerminalPane.ID) -> Void
 }
@@ -173,6 +174,14 @@ struct DocumentTabStripView: View {
                         menuLabel(
                             String(localized: "Pull Request…"), icon: "arrow.triangle.pull",
                             isOpen: group.tabs.contains { $0.pullRequestIdentity != nil }
+                        )
+                    }
+                    Button {
+                        actions.openGitHubIssue()
+                    } label: {
+                        menuLabel(
+                            KeyboardShortcutCatalog.openGitHubIssueTitle, icon: "exclamationmark.circle",
+                            isOpen: group.tabs.contains { $0.issueIdentity != nil }
                         )
                     }
                 } label: {
@@ -567,6 +576,7 @@ private struct DocumentTabPill: View {
         if tab.terminal != nil { return "terminal" }
         switch tab.document?.generatedDocumentKind {
         case .branchChanges: return "arrow.triangle.branch"
+        case .githubIssue: return "exclamationmark.circle"
         case .pullRequest: return "arrow.triangle.pull"
         case .agentTranscript: return "text.bubble"
         default: return "doc.text"
@@ -603,6 +613,8 @@ private struct DocumentTabPill: View {
         case .pullRequest:
             parts.append(
                 String(localized: "live pull request, read-only", comment: "Spoken qualifier on a live pull request tab"))
+        case .githubIssue:
+            parts.append(String(localized: "GitHub issue, read-only", comment: "Spoken qualifier for an issue tab"))
         case .unknown:
             parts.append(
                 String(

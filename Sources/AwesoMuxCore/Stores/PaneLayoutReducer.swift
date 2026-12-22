@@ -400,19 +400,33 @@ struct PaneLayoutReducer: Sendable {
         in session: TerminalSession,
         selectingNewTab: Bool
     ) -> (session: TerminalSession, tabID: DocumentPane.ID)? {
-        guard session.layout.pane(id: paneID) != nil else { return nil }
-        var session = session
         var tab = DocumentPane(identity: identity, associatedTerminalPaneID: paneID)
+        tab.pullRequestOpenRequestID = UUID()
+        return openProviderTab(tab, in: session, selectingNewTab: selectingNewTab)
+    }
+
+    static func openProviderTab(
+        _ incoming: DocumentPane, in session: TerminalSession, selectingNewTab: Bool
+    ) -> (session: TerminalSession, tabID: DocumentPane.ID)? {
+        guard let paneID = incoming.associatedTerminalPaneID, session.layout.pane(id: paneID) != nil else { return nil }
+        var session = session
+        var tab = incoming
         if var group = session.layout.firstDocumentGroup {
-            if let existing = group.tabs.first(where: { $0.pullRequestIdentity == identity }),
+            if let existing = group.tabs.first(where: {
+                if let issue = incoming.issueIdentity { return $0.issueIdentity?.webURL == issue.webURL }
+                return $0.pullRequestIdentity == incoming.pullRequestIdentity
+            }),
                 let index = group.entries.firstIndex(where: { $0.id == existing.id })
             {
-                tab = existing
-                tab.associatedTerminalPaneID = paneID
-                tab.pullRequestOpenRequestID = UUID()
+                if let issue = incoming.issueIdentity, existing.issueIdentity != issue {
+                    tab = DocumentPane(id: existing.id, identity: issue, associatedTerminalPaneID: paneID)
+                } else {
+                    tab = existing
+                    tab.associatedTerminalPaneID = paneID
+                }
+                tab.pullRequestOpenRequestID = incoming.pullRequestOpenRequestID
                 group.replaceEntry(at: index, with: .document(tab))
             } else {
-                tab.pullRequestOpenRequestID = UUID()
                 group.entries.append(.document(tab))
             }
             group.browserSourcePaneID = nil
@@ -422,7 +436,6 @@ struct PaneLayoutReducer: Sendable {
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
             applyDocumentLayout(layout, in: &session)
         } else {
-            tab.pullRequestOpenRequestID = UUID()
             session.layout = .split(
                 TerminalSplit(
                     orientation: .vertical, first: session.layout,
@@ -431,6 +444,42 @@ struct PaneLayoutReducer: Sendable {
                 ))
         }
         return (session, tab.id)
+    }
+
+    static func updateIssueTab(
+        _ previous: DocumentPane, viewPosition: IssueViewPosition?, pullRequest: PullRequestIdentity?,
+        replacingMainSelection: Bool = true, in session: TerminalSession
+    ) -> TerminalSession? {
+        guard var group = session.layout.firstDocumentGroup,
+            let index = group.entries.firstIndex(where: { $0.id == previous.id }),
+            var tab = group.entries[index].document, let identity = previous.issueIdentity, tab.issueIdentity == identity
+        else { return nil }
+        if let pullRequest {
+            if var existing = group.tabs.first(where: { $0.pullRequestIdentity == pullRequest }),
+                let existingIndex = group.entries.firstIndex(where: { $0.id == existing.id })
+            {
+                let shouldSelect =
+                    group.selectedTabID == tab.id || (group.companion?.tabID == tab.id && replacingMainSelection)
+                // Opening the issue asked for this content, so an unloaded restored review must load too.
+                existing.pullRequestOpenRequestID = UUID()
+                group.replaceEntry(at: existingIndex, with: .document(existing))
+                group.removeEntry(at: index)
+                if shouldSelect, group.companion?.tabID != existing.id { group.selectedTabID = existing.id }
+            } else {
+                tab = DocumentPane(id: tab.id, identity: pullRequest, associatedTerminalPaneID: tab.associatedTerminalPaneID)
+                tab.pullRequestOpenRequestID = UUID()
+                group.replaceEntry(at: index, with: .document(tab))
+            }
+        } else if let viewPosition, tab.issueViewPosition != viewPosition {
+            tab.issueViewPosition = viewPosition
+            group.replaceEntry(at: index, with: .document(tab))
+        } else {
+            return nil
+        }
+        guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }
+        var session = session
+        applyDocumentLayout(layout, in: &session)
+        return session
     }
 
     static func updatePullRequestTab(

@@ -17,22 +17,8 @@ public struct PullRequestIdentity: Codable, Hashable, Sendable {
 
     public init?(profileID: UUID, host: String, accountID: Int, accountLogin: String, repository: String, number: Int) {
         let host = host.lowercased()
-        let path = repository.split(separator: "/", omittingEmptySubsequences: false)
-        guard host.utf8.count <= 259,
-            let target = URLComponents(string: "https://\(host)"),
-            let name = target.host,
-            target.port.map({ (1...65_535).contains($0) }) ?? true,
-            name + (target.port.map { ":\($0)" } ?? "") == host,
-            name.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({
-                $0.range(of: "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\z", options: .regularExpression) != nil
-            }),
-            accountID > 0, number > 0,
-            accountLogin.range(of: "^[a-zA-Z0-9_-]{1,100}\\z", options: .regularExpression) != nil,
-            path.count == 2,
-            path.allSatisfy({
-                $0 != "." && $0 != ".."
-                    && $0.range(of: "^[a-zA-Z0-9_.-]{1,100}\\z", options: .regularExpression) != nil
-            })
+        guard GitHubDocumentTarget.validHost(host), GitHubDocumentTarget.validRepository(repository),
+            accountID > 0, number > 0, GitHubDocumentTarget.validLogin(accountLogin)
         else { return nil }
         self.profileID = profileID
         self.host = host

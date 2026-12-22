@@ -1854,6 +1854,39 @@ public final class SessionStore {
         return result.tabID
     }
 
+    @discardableResult
+    public func openIssuePane(
+        _ identity: IssueIdentity, in sessionID: TerminalSession.ID, associatedWith paneID: TerminalPane.ID
+    ) -> DocumentPane.ID? {
+        let shouldSelect = !DocumentComposeGuard.isComposing()
+        var tab = DocumentPane(identity: identity, associatedTerminalPaneID: paneID)
+        tab.pullRequestOpenRequestID = UUID()
+        guard let position = position(for: sessionID),
+            let result = PaneLayoutReducer.openProviderTab(
+                tab, in: _groups[position.groupIndex].sessions[position.sessionIndex], selectingNewTab: shouldSelect
+            )
+        else { return nil }
+        _groups[position.groupIndex].sessions[position.sessionIndex] = result.session
+        commit(WorkspaceMutationEffect(needsFullRebuild: true))
+        if shouldSelect { requestCompanionFocus(for: result.tabID, in: result.session) }
+        return result.tabID
+    }
+
+    public func updateIssuePane(
+        _ tab: DocumentPane, in sessionID: TerminalSession.ID,
+        viewPosition: IssueViewPosition? = nil, pullRequest: PullRequestIdentity? = nil
+    ) {
+        guard let position = position(for: sessionID),
+            let session = PaneLayoutReducer.updateIssueTab(
+                tab, viewPosition: viewPosition, pullRequest: pullRequest,
+                replacingMainSelection: !DocumentComposeGuard.isComposing(),
+                in: _groups[position.groupIndex].sessions[position.sessionIndex]
+            )
+        else { return }
+        _groups[position.groupIndex].sessions[position.sessionIndex] = session
+        commit(WorkspaceMutationEffect(needsFullRebuild: pullRequest != nil))
+    }
+
     public func updatePullRequestPane(
         _ tabID: DocumentPane.ID,
         in sessionID: TerminalSession.ID,

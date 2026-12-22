@@ -83,6 +83,7 @@ struct DocumentGroupView: View {
     @State private var mode: DocumentPaneMode = .document
     @State private var fileBrowserFocusRequestID: UUID?
     @State private var documentFocus = DocumentFocusHandoff()
+    @FocusState private var issueReaderFocused: Bool
     // INT-754: composer presentation is owned here, ABOVE DocumentPaneSendBar's
     // shell-activity-keyed `.id`, so a target-pane activity flip that rebuilds the
     // send bar can't tear the open composer down and lose the in-flight draft. The
@@ -208,7 +209,7 @@ struct DocumentGroupView: View {
                     // never fires for it.
                     if isCompanion || (tabID == group.selectedTabID && group.selectedTab != nil) {
                         setFilesVisible(false)
-                        documentFocus.request(tabID)
+                        requestDocumentFocus(tabID)
                         return true
                     }
                     return documentTabActions.selectTab(tabID, in: session.id, store: sessionStore)
@@ -281,7 +282,7 @@ struct DocumentGroupView: View {
         }
         .onChange(of: isCompanion ? sessionStore.companionFocusRequest : nil) { _, request in
             guard request?.sessionID == session.id, request?.tabID == document.id else { return }
-            documentFocus.request(document.id)
+            requestDocumentFocus(document.id)
         }
         .onChange(of: documentTabActions.focusRequest) { _, _ in
             applyPendingFocusRequest()
@@ -301,8 +302,22 @@ struct DocumentGroupView: View {
     @ViewBuilder
     private var documentContent: some View {
         VStack(spacing: 0) {
-            switch (document.pullRequestIdentity != nil, mode) {
-            case (true, _):
+            switch (document.generatedDocumentKind, mode) {
+            case (.githubIssue, _):
+                if let identity = document.issueIdentity {
+                    IssuePaneView(
+                        model: workspaceDocumentMemory.issue(for: document, identity: identity),
+                        savedPosition: document.issueViewPosition ?? .init(),
+                        readerFocus: $issueReaderFocused,
+                        openedByUser: document.pullRequestOpenRequestID != nil,
+                        isVisible: terminalContent == nil && controlActiveState != .inactive
+                            && sessionStore.selectedSessionID == session.id,
+                        savePosition: { sessionStore.updateIssuePane(document, in: session.id, viewPosition: $0) },
+                        onPullRequest: { sessionStore.updateIssuePane(document, in: session.id, pullRequest: $0) }
+                    )
+                    .id(identity)
+                }
+            case (.pullRequest, _) where document.pullRequestIdentity != nil:
                 PullRequestPaneView(
                     document: document,
                     isVisible: terminalContent == nil && controlActiveState != .inactive && sessionStore.selectedSessionID == session.id,
@@ -331,7 +346,7 @@ struct DocumentGroupView: View {
                     }
                 )
                 .id(document.id)
-            case (false, .document):
+            case (_, .document):
                 let markdown = DocumentPaneView(
                     pane: document,
                     onTextViewAvailable: { documentFocus.register($0, for: document.id) },
@@ -507,7 +522,7 @@ struct DocumentGroupView: View {
                     markdown
                     sendBar
                 }
-            case (false, .files):
+            case (_, .files):
                 DocumentFileBrowserView(
                     rootURL: DocumentFileBrowserView.rootURL(
                         in: session,
@@ -563,7 +578,9 @@ struct DocumentGroupView: View {
                 syncRevisionMonitor(for: newGroup)
                 return
             }
-            let followChrome = DocumentFocusHandoff.isDocumentChrome(
+            let followChrome =
+                issueReaderFocused
+                || DocumentFocusHandoff.isDocumentChrome(
                 NSApp.keyWindow?.firstResponder)
             let hasSheetFocusIntent = documentTabActions.selectionHasSheetFocusIntent(
                 for: newGroup.selectedTabID, in: session.id
@@ -612,6 +629,7 @@ struct DocumentGroupView: View {
                 revisionInteractionActive = false
             }
             tabMemory.prune(keeping: newGroup.tabs)
+            workspaceDocumentMemory.pruneIssues(keeping: newGroup.tabs)
             syncRevisionMonitor(for: newGroup)
             if oldGroup.selectedTabID != newGroup.selectedTabID,
                 let newSelectedTabID = newGroup.selectedTabID,
@@ -628,7 +646,7 @@ struct DocumentGroupView: View {
                     || oldGroup.selectedTab?.fileURL.standardizedFileURL.path
                         != newGroup.selectedTab?.fileURL.standardizedFileURL.path
             {
-                documentFocus.request(incomingID)
+                requestDocumentFocus(incomingID)
             }
         }
         // Same key as DocumentPaneView's remount `.id` above so the tracker
@@ -900,6 +918,14 @@ struct DocumentGroupView: View {
         fileBrowserFocusRequestID = request.id
     }
 
+    private func requestDocumentFocus(_ tabID: DocumentPane.ID) {
+        if displayedDocument?.id == tabID, displayedDocument?.issueIdentity != nil {
+            issueReaderFocused = true
+        } else {
+            documentFocus.request(tabID)
+        }
+    }
+
     private func applyPendingFocusRequest() {
         guard
             let tabID = displayedDocument?.id,
@@ -912,7 +938,7 @@ struct DocumentGroupView: View {
             documentFocus.request(tabID, preserving: intent)
         } else {
             request.intent?.cancel()
-            documentFocus.request(tabID)
+            requestDocumentFocus(tabID)
         }
     }
 

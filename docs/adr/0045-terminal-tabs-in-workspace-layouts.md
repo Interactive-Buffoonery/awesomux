@@ -43,7 +43,7 @@ workspace.
 
 Extend [session snapshots](0005-session-persistence-json-snapshot.md)
 with schema v8. Choose v8 when any saved workspace or unexpired recently closed
-workspace contains a terminal tab. Other snapshots use the existing v7
+workspace contains a terminal or GitHub issue tab. Other snapshots use the existing v7
 representation. Document entries retain their plain encoding. Each terminal
 entry wraps its pane under a `terminal` key. Decode recovers individual bad
 entries and retains the order of surviving tabs. Restore folds multiple groups
@@ -51,6 +51,11 @@ in tree order and remaps terminal associations after identity repair.
 The optional companion key works in both v7 and v8. Older builds ignore it
 and draw the tab in the strip. A malformed companion value is discarded
 while the entries and their order are retained.
+
+Issue tabs save their provider identity and scroll position. The v0.33.2 reader
+decodes unknown generated document kinds as `.unknown` and discards their
+unrecognized fields when it saves. Writing issue tabs in v8 protects those
+fields during rollback to a v7 reader.
 
 Before replacing a valid earlier snapshot with v8, save a private copy of the
 original bytes beside the live snapshot. Use the shared writer for scheduled

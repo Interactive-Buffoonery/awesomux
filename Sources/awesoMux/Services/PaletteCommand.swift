@@ -144,6 +144,7 @@ struct PaletteAppActions {
     let openAgentTranscript: @MainActor () -> Void
     let showBranchChanges: @MainActor () -> Void
     let openPullRequest: @MainActor () -> Void
+    let openGitHubIssue: @MainActor () -> Void
     let reconnectRemotePane: @MainActor () -> Void
     let setUpRemoteTerminal: @MainActor () -> Void
     let growActivePane: @MainActor () -> Void
@@ -551,6 +552,16 @@ enum PaletteCommandRegistry {
                 isEnabled: selected?.activePane != nil && !availability.isAnySheetPresented,
                 selectionScope: .pane,
                 run: actions.openPullRequest
+            ),
+            PaletteCommand(
+                id: KeyboardShortcutCatalog.openGitHubIssueID,
+                title: KeyboardShortcutCatalog.openGitHubIssueTitle,
+                subtitle: selected?.activePane?.title,
+                keywords: ["github", "issue", "discussion"],
+                shortcut: nil,
+                isEnabled: selected?.activePane != nil && !availability.isAnySheetPresented,
+                selectionScope: .pane,
+                run: actions.openGitHubIssue
             ),
             PaletteCommand(
                 id: "reconnectRemotePane",

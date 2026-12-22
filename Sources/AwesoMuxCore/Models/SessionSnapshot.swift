@@ -62,17 +62,17 @@ public struct SessionSnapshot: Encodable, Hashable, Sendable {
     private static func encodingSchemaVersion(
         groups: [SessionGroup], recentlyClosed: [RecentlyClosedWorkspace]
     ) -> Int {
-        func containsTerminalTab(_ layout: TerminalPaneLayout) -> Bool {
+        func requiresV8(_ layout: TerminalPaneLayout) -> Bool {
             switch layout {
             case .pane: false
-            case let .documentGroup(group): group.entries.contains { $0.terminal != nil }
-            case let .split(split): containsTerminalTab(split.first) || containsTerminalTab(split.second)
+            case let .documentGroup(group): group.entries.contains { $0.terminal != nil || $0.document?.issueIdentity != nil }
+            case let .split(split): requiresV8(split.first) || requiresV8(split.second)
             }
         }
 
         if groups.contains(where: { group in
-            group.sessions.contains { containsTerminalTab($0.layout) }
-        }) || recentlyClosed.contains(where: { containsTerminalTab($0.layout) }) {
+            group.sessions.contains { requiresV8($0.layout) }
+        }) || recentlyClosed.contains(where: { requiresV8($0.layout) }) {
             return Self.currentSchemaVersion
         }
         return 7

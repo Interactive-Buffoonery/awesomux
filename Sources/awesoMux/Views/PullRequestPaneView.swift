@@ -1194,17 +1194,9 @@ private extension PullRequestPaneView {
             }
             .padding(.top, 10)
         } label: {
-            HStack {
-                Text("Discussion").awFont(AwFont.UI.label)
-                Spacer(minLength: 0)
-                let count = feed.discussion.threads.count + feed.discussion.comments.count + feed.discussion.reviews.count
-                if count > 0 {
-                    Text(count, format: .number)
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.railText)
-                        .accessibilityHidden(true)
-                }
-            }
+            ForgeDiscussionHeading(
+                count: feed.discussion.threads.count + feed.discussion.comments.count + feed.discussion.reviews.count
+            )
         }
         .padding(.vertical, 11)
         .onChange(of: discussionExpanded) { _, expanded in
@@ -1280,25 +1272,7 @@ private extension PullRequestPaneView {
     }
 
     func statusBanner(_ problem: ForgeError, lastUpdated: Date?) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(problemTitle(problem))
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.status.needs)
-                .accessibilityAddTraits(.isHeader)
-            if let lastUpdated {
-                let age = lastUpdated.formatted(.relative(presentation: .named))
-                Text("Last updated \(age)")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.railText)
-            }
-            Text(problemDetail(problem))
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.railText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
-        .padding(.top, 10)
+        ForgeReadStatusBanner(title: problemTitle(problem), detail: problemDetail(problem), lastUpdated: lastUpdated)
     }
 
     func connectionProblem(_ problem: ForgeError?) -> some View {
@@ -1349,10 +1323,7 @@ private extension PullRequestPaneView {
     }
 
     func problemDetail(_ problem: ForgeError) -> String {
-        if case .paused(_, let until?) = problem {
-            let retry = until.formatted(.dateTime.hour().minute())
-            return String(localized: "Next retry available at \(retry).")
-        }
+        if let retry = ForgeReadStatusBanner.retryDetail(problem) { return retry }
         switch problem {
         case .offline, .paused(.offline, _):
             return String(localized: "Reconnect to refresh this pull request.")

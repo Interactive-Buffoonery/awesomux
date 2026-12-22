@@ -192,6 +192,11 @@ enum KeyboardShortcutCatalog {
         keyDisplay: "T"
     )
 
+    static let openGitHubIssueID = "openGitHubIssue"
+    static var openGitHubIssueTitle: String {
+        String(localized: "GitHub Issue…", comment: "Command to open a GitHub issue tab")
+    }
+
     static let toggleCompanionTabID = "toggleCompanionTab"
 
     static func companionTabTitle(isCompanion: Bool) -> String {

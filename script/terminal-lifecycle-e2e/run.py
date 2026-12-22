@@ -307,6 +307,8 @@ def main():
     journeys.add_argument("--project-transcripts", action="store_true")
     parser.add_argument("--pull-request-fixture", type=Path,
                         help="Owned JSON fixture with profiles, remote, branch and number for the terminal tabs journey")
+    parser.add_argument("--issue-fixture", type=Path,
+                        help="Owned JSON fixture with an awesoMux issue URL, optional isolated profiles and expected title")
     parser.add_argument("--document-find", action="store_true")
     parser.add_argument("--diagnose-startup", action="store_true",
                         help="Run one real isolated setup, then stop before the journey")
@@ -321,6 +323,20 @@ def main():
             parser.error("Pull request fixture remote must identify a GitHub.com repository")
         if not re.fullmatch(r"[\w][\w./-]*", pr_fixture["branch"]) or not int(pr_fixture["number"]) > 0:
             parser.error("Pull request fixture requires a branch and positive PR number")
+    issue_fixture = None
+    if args.issue_fixture:
+        if not args.terminal_tabs:
+            parser.error("--issue-fixture requires --terminal-tabs")
+        issue_fixture = json.loads(args.issue_fixture.read_text())
+        if not re.fullmatch(r"https://github[.]com/Interactive-Buffoonery/awesomux/issues/[1-9][0-9]*",
+                            issue_fixture["url"], re.IGNORECASE):
+            parser.error("Issue fixture must use a public awesoMux issue URL")
+        if issue_fixture.get("profiles") and not issue_fixture.get("title"):
+            parser.error("Issue fixture with isolated profiles requires an expected title")
+        if issue_fixture.get("title") and not (issue_fixture.get("profiles") or pr_fixture):
+            parser.error("Issue fixture with an expected title requires isolated profiles")
+        if pr_fixture and issue_fixture.get("profiles"):
+            parser.error("Provide isolated profiles through one fixture")
     if args.document_find and (not args.project_transcripts or args.diagnose_startup):
         parser.error("--document-find requires the project transcript journey")
     if args.diagnose_startup and (args.check_prerequisites or args.check_freshness):
@@ -734,6 +750,8 @@ def main():
                 + (("[appearance]\nui_text_scale = " + os.environ.get("PR775_SCALE", "1.0") + "\nui_font = \"Georgia\"\n") if args.project_transcripts else ""))
             if pr_fixture:
                 shutil.copyfile(pr_fixture["profiles"], support / "source-control-profiles.json")
+            if issue_fixture and issue_fixture.get("profiles"):
+                shutil.copyfile(issue_fixture["profiles"], support / "source-control-profiles.json")
             secret = secrets.token_hex(32)
             (fixtures / "secret").write_text(secret)
             report["runID"] = secrets.token_hex(6)
@@ -849,6 +867,45 @@ export GHOSTTY_SHELL_FEATURES=""
                 log("startup", "pass")
             elif args.terminal_tabs:
                 report["mode"] = report["activeScenario"] = "terminal-tabs"
+                def issue_journey(appearance):
+                    nonlocal window_id
+                    if not issue_fixture:
+                        return
+                    number = issue_fixture["url"].rsplit("/", 1)[1]
+                    label = f"Issue #{number}"
+                    expected = issue_fixture.get("title", "Set up Source Control for github.com")
+
+                    def open_issue():
+                        menu("Pane", "GitHub Issue…")
+                        poll("issue URL field focused", lambda: native("issue-input-ready", window_id)["ready"])
+                        native("issue-input", window_id, issue_fixture["url"])
+                        poll("issue content visible", lambda: expected in json.dumps(native("dump", window_id)))
+
+                    open_issue()
+                    open_issue()
+                    capture(f"issue-{appearance}-tab")
+                    menu("Pane", "Show Side by Side")
+                    poll("issue companion visible", lambda: any(
+                        "Tab below the terminal" in str(node) and label in str(node)
+                        for node in native("dump", window_id)))
+                    capture(f"issue-{appearance}-companion")
+                    menu("Pane", "Move Back to Tabs")
+                    poll("issue returned to strip", lambda: expected in json.dumps(native("dump", window_id)))
+                    if appearance == "light":
+                        menu(profile["display"], "Quit " + profile["display"])
+                        poll("app quit with an issue tab", lambda: not owned_running(), seconds=35)
+                        launch_app("issue-tab-restore")
+                        state = poll("owned window after issue restore", initial_window)
+                        window_id = state["windowID"]
+                        native("activate", window_id)
+                        poll("issue restore window focused", activated_window)
+                        poll("issue restored after relaunch", lambda: expected in json.dumps(native("dump", window_id)))
+                        capture("issue-light-restored")
+                    menu("Pane", "Close Tab")
+                    poll("issue closed without a duplicate", lambda: label not in json.dumps(native("dump", window_id)))
+                    log("github-issue-tab", "pass", appearance=appearance,
+                        state="loaded" if issue_fixture.get("title") else "connection-required")
+
                 native("resize", window_id, 1200)
                 menu("Pane", "New Shell Tab")
                 running_tab = poll("first tab backend", lambda: next(iter(sessions() - {first}), None))
@@ -876,6 +933,12 @@ export GHOSTTY_SHELL_FEATURES=""
                     log("switch-tab", "pass", index=index + 1, session=expected)
                 capture("terminal-tabs-after-switches")
                 identities[sibling] = poll("second tab shell", lambda: receipt(fixtures / (sibling + ".json")))
+                issue_journey("dark")
+                if issue_fixture:
+                    menu("Pane", "Previous Tab")
+                    poll("original tab selected after issue closes", lambda: focused_tab(running_tab))
+                    menu("Pane", "Next Tab")
+                    poll("sibling tab selected after issue closes", lambda: focused_tab(sibling))
                 capture("terminal-tabs-before-side-by-side")
                 menu("Pane", "Show Side by Side")
 
@@ -965,6 +1028,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 if not alive(job["jobPID"]) or not same_identity(receipt(fixtures / "job.json"), running_tab):
                     raise RuntimeError("Restored tab replaced the foreground process")
                 capture("terminal-tabs-restored")
+                issue_journey("light")
 
                 markdown = fixture_home / "Companion.md"
                 markdown.write_text("# Companion document\n\nA Markdown tab beside the strip.\n")

@@ -466,6 +466,13 @@ enum LocalizedPluralStrings {
         }
     }
 
+    static func issueComments(count: Int, bundle: Bundle = .main) -> String {
+        localizedPlural(
+            key: "issue.discussion.comments", count: count, bundle: bundle,
+            comment: "VoiceOver heading for GitHub issue discussion with its total comment count."
+        )
+    }
+
     private static func localizedPlural(
         key: String,
         count: Int,

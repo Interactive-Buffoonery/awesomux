@@ -245,7 +245,7 @@ Use **Match a remote** to check which connection a Git URL selects. If two profi
 
 ### Open a pull request
 
-Open a pull request link in terminal output to choose **Open in awesoMux** or **Open in Browser**. You can remember the choice for that host and change it in **Settings → Source Control → Pull request links**. A right-click on a recognized link offers both destinations when the terminal app lets awesoMux handle the click.
+Open a pull request link in terminal output to choose **Open in awesoMux** or **Open in Browser**. You can remember the choice for that host and change it in **Settings → Source Control → Issue and pull request links**. A right-click on a recognized link offers both destinations when the terminal app lets awesoMux handle the click.
 
 In an ordinary SSH session, choose **Pane → Open Pull Request** to paste a full HTTPS pull request URL. The Mac uses its verified Source Control account. You don't need a local checkout or managed SSH. Links to specific comments or files still open in your browser.
 
@@ -260,6 +260,14 @@ Click the PR number in the path bar or choose **Pane → Open Pull Request** in 
 Expand **Checks** or **Discussion** to see details. Use **Refresh** for an update. With **Automatic** enabled in Source Control settings, updates pause while the pane is hidden or the app is inactive or idle.
 
 The tab stays with that PR when you switch branches. Opening the same PR again selects its existing tab. awesoMux saves the PR reference and your place in the tab without saving a copy of the description or discussion. After a restart, use **Load Pull Request** to reload a tab in manual mode.
+
+### Read a GitHub issue
+
+Choose **GitHub Issue…** from the **+** tab menu, the **Pane** menu or the command palette. Paste a full HTTPS issue URL, or enter its number when the active checkout is on a branch with one target repository. Issue links in the terminal share the per-host **Issue and pull request links** setting. For a GitHub Enterprise repository, configure its host in **Source Control**.
+
+The tab shows the issue, its read-only task list, and a **Discussion** section that loads comments in pages. Use **Refresh**, **Copy Link**, or **Open on GitHub** at the top of the tab. An issue number that belongs to a pull request opens the pull request tab instead. If an issue moved, use **Open Destination**.
+
+Choose **Show Side by Side** to read an issue below the terminal. Reopen the same issue to select its existing tab. After a restart, awesoMux restores the tab and your reading position. With **Automatic** refresh it reloads the issue with its saved connection. With **Manual only**, choose **Load Issue**. If you change accounts, reopen the issue to use the new connection.
 
 ### Review published changes
 
