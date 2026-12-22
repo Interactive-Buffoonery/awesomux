@@ -297,6 +297,25 @@ struct DocumentRevisionMonitorTests {
         }
     }
 
+    @Test("an edit rendered behind another tab is still reported on return")
+    func hiddenRenderDoesNotCountAsSeen() async throws {
+        try await withFixture { fixture, monitor, _ in
+            monitor.stopAll()
+            let edited = Self.baseContent + "\nline4"
+            try edited.write(to: fixture.urlB, atomically: true, encoding: .utf8)
+            let tabs = [fixture.tabA, fixture.tabB]
+            monitor.sync(tabs: tabs, selectedTabID: fixture.tabA.id, cachedSource: { _ in Self.baseContent })
+            monitor.noteRenderCompleted(source: edited, for: fixture.tabB)
+
+            monitor.sync(tabs: tabs, selectedTabID: fixture.tabB.id, cachedSource: { _ in nil })
+            monitor.reconcile(tab: fixture.tabB)
+            let recorded = await waitUntilEventually(deadline: .seconds(10)) {
+                self.exactDiff(monitor.indicator(for: fixture.tabB)) == LineDiffCount(added: 1, removed: 0)
+            }
+            #expect(recorded)
+        }
+    }
+
     @Test("recordSelected does not re-announce the identical revision a reconcile just recorded")
     func recordSelectedDeduplicatesReconcileAnnouncement() async throws {
         try await withFixture { fixture, monitor, log in

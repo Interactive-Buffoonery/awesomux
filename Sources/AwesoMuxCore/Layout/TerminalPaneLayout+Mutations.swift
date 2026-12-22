@@ -372,11 +372,11 @@ public extension TerminalPaneLayout {
                 return .split(split.rebuilding(second: second))
             }
 
-            if split.first.splitTreePane(id: paneID) != nil {
+            if split.first.pane(id: paneID) != nil {
                 return .split(split.manuallyResized(to: split.firstFraction + delta))
             }
 
-            if split.second.splitTreePane(id: paneID) != nil {
+            if split.second.pane(id: paneID) != nil {
                 return .split(split.manuallyResized(to: split.firstFraction - delta))
             }
 

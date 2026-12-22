@@ -98,8 +98,11 @@ struct PaneLayoutReducer: Sendable {
             splitOffPane.lastAgentStateChangeAt = now
         }
 
-        let group = session.layout.firstDocumentGroup.flatMap { group in
-            group.entries.contains { $0.terminal?.id == activePane.id } ? group : nil
+        let group = session.layout.firstDocumentGroup.flatMap { group -> DocumentGroup? in
+            guard let index = group.entries.firstIndex(where: { $0.terminal?.id == activePane.id }) else { return nil }
+            var group = group
+            group.replaceEntry(at: index, with: .terminal(splitOffPane))
+            return group
         }
         let source = group.map(TerminalPaneLayout.documentGroup) ?? .pane(splitOffPane)
         let replacement = TerminalPaneLayout.split(

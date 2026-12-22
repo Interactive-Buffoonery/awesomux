@@ -94,17 +94,18 @@ struct SessionDetailView: View {
                                     .first(where: { $0.section == .needsYou && $0.paneID != session.activePaneID }),
                                     let pane = session.layout.pane(id: row.paneID)
                                 {
-                                    AgentAttentionBar(
-                                        row: row,
-                                        destination: session.layout.visiblePaneNumber(for: row.paneID)
-                                            .map { String(localized: "Pane \($0)") }
-                                            ?? String(
-                                                localized:
-                                                    "Tab \(PaneTitleBarView.displayTitle(title: pane.title, workingDirectory: pane.workingDirectory))"
-                                            ),
-                                        onNavigate: { onFocusAgentPane(row.sessionID, row.paneID) },
-                                        onMarkSeen: { sessionStore.markPaneSeen(sessionID: row.sessionID, paneID: row.paneID) }
-                                    )
+                                    LiveTitleScope(sessionID: session.id, reads: .paneTitle(pane.id)) { titles in
+                                        let title = PaneTitleBarView.displayTitle(
+                                            title: titles.paneTitle(for: pane), workingDirectory: pane.workingDirectory)
+                                        AgentAttentionBar(
+                                            row: row,
+                                            destination: session.layout.visiblePaneNumber(for: row.paneID)
+                                                .map { String(localized: "Pane \($0)") }
+                                                ?? String(localized: "Tab \(title)"),
+                                            onNavigate: { onFocusAgentPane(row.sessionID, row.paneID) },
+                                            onMarkSeen: { sessionStore.markPaneSeen(sessionID: row.sessionID, paneID: row.paneID) }
+                                        )
+                                    }
                                     .padding(12)
                                 }
                             }

@@ -145,6 +145,9 @@ final class DocumentRevisionMonitor {
         // Same reason `sync` skips transcripts, enforced at the pane
         // pipeline's own entry point so no future caller can route around it.
         guard tab.agentTranscriptIdentity == nil else { return }
+        // A document kept alive behind a terminal tab still loads edits. The
+        // background watcher reports those while the tab is hidden.
+        guard isSelected(tab) else { return }
         let monitorGeneration = monitorRecordedGenerations.removeValue(forKey: tab.id)
         let duplicatesMonitorRecord =
             monitorGeneration != nil
@@ -251,6 +254,8 @@ final class DocumentRevisionMonitor {
         // only because nothing reads it back, which is not a property to leave
         // resting on the next caller.
         guard tab.agentTranscriptIdentity == nil else { return }
+        // A hidden document's render has not been seen yet.
+        guard isSelected(tab) else { return }
         // A pending reconcile owns this tab's baseline until it commits; see
         // `pendingReconcileTabIDs`. The baseline refreshes on the tab's next
         // render completion.
@@ -270,6 +275,10 @@ final class DocumentRevisionMonitor {
                 lastSeenOnDisk: source
             )
         }
+    }
+
+    private func isSelected(_ tab: DocumentPane) -> Bool {
+        selectedTabID == nil || selectedTabID == tab.id
     }
 
     /// Covers the selection transition: the incoming tab's file is re-read and

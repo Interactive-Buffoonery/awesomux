@@ -24,6 +24,7 @@ struct MissionControlView: View {
         var rect: CGRect
         var location: [String]
         var documentTitle: String?
+        var isTabRow = false
     }
 
     private struct Card: Identifiable {
@@ -45,13 +46,15 @@ struct MissionControlView: View {
                 CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * rowHeight, width: rect.width, height: rowHeight)
             }
             var rows = terminals.enumerated().map { index, pane in
-                Leaf(id: pane.id, rect: rowRect(index + (showsDocument ? 1 : 0)), location: location)
+                Leaf(
+                    id: pane.id, rect: rowRect(index + (showsDocument ? 1 : 0)), location: location,
+                    isTabRow: true)
             }
             if showsDocument {
                 rows.insert(
                     Leaf(
                         id: group.id, rect: rowRect(0), location: location,
-                        documentTitle: group.selectedTab?.title ?? String(localized: "Files")),
+                        documentTitle: group.selectedTab?.title ?? String(localized: "Files"), isTabRow: true),
                     at: 0)
             }
             return rows
@@ -104,7 +107,13 @@ struct MissionControlView: View {
                 let availableWidth = geometry.size.width - 2 * AwSpacing.panelPadding
                 let columns = max(1, Int((availableWidth + spacing) / (240 + spacing)))
                 let width = max(1, (availableWidth - spacing * CGFloat(columns - 1)) / CGFloat(columns))
-                let height = max(110, min(180, width * 0.52))
+                let baseHeight = max(110, min(180, width * 0.52))
+                // Cards share one height, so grow them all until every tab row fits its label.
+                let shortestTabRow =
+                    groups.flatMap(\.sessions)
+                    .flatMap { leaves(in: $0.layout, rect: CGRect(x: 0, y: 0, width: width, height: baseHeight)) }
+                    .filter(\.isTabRow).map(\.rect.height).min()
+                let height = baseHeight * max(1, 44 / (shortestTabRow ?? 44))
                 let cards = groups.flatMap { group in
                     group.sessions.map { session in
                         Card(

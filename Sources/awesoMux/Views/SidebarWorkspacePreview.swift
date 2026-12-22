@@ -116,7 +116,7 @@ struct SidebarWorkspacePreview: View {
             }
             .onMoveCommand { direction in
                 guard let focusedPaneID, direction == .up || direction == .down else { return }
-                let ids = groups.flatMap(\.sessions).flatMap { $0.layout.visiblePaneIDs }
+                let ids = groups.flatMap(\.sessions).flatMap { $0.panes.map(\.id) }
                 guard let index = ids.firstIndex(of: focusedPaneID) else { return }
                 let next = ids[max(0, min(ids.count - 1, index + (direction == .down ? 1 : -1)))]
                 self.focusedPaneID = next

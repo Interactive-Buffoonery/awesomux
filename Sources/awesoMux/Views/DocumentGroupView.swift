@@ -554,6 +554,12 @@ struct DocumentGroupView: View {
                 let outgoingTab = oldGroup.tab(id: oldSelectedTabID)
             {
                 revisionMonitor.collapse(for: outgoingTab)
+                // A document kept alive behind a terminal tab does not render
+                // again on return, so what was on screen becomes the baseline now.
+                revisionMonitor.noteRenderCompleted(
+                    source: tabMemory.render(for: outgoingTab)?.renderedDoc?.source,
+                    for: outgoingTab
+                )
                 revisionInteractionActive = false
             }
             tabMemory.prune(keeping: newGroup.tabs)
@@ -595,6 +601,11 @@ struct DocumentGroupView: View {
             // selection change (agent hook, dedup select) and its next commit
             // replaces whichever tab won selection in the meantime (INT-748).
             setFilesVisible(false)
+        }
+        // Nil while a terminal tab covers the document, so changes behind it stay
+        // silent and returning to the same document is still announced.
+        .onChange(of: terminalContent == nil ? DocumentShownChangeKey(document) : nil) { oldKey, newKey in
+            guard let newKey else { return }
             // The single announcement for EVERY selection path — strip click,
             // keyboard next/previous-tab, dedup open, agent hook. The strip's
             // pills don't announce on their own, so this doesn't double-speak.
@@ -602,7 +613,7 @@ struct DocumentGroupView: View {
             // slots: that is a refresh, and `RemoteMarkdownTabRefresh` speaks
             // the fetch outcome instead.
             if DocumentShownAnnouncementPolicy.shouldAnnounceNowShowing(
-                previousRemoteIdentity: oldKey.remoteIdentity,
+                previousRemoteIdentity: oldKey?.remoteIdentity,
                 currentRemoteIdentity: newKey.remoteIdentity
             ) {
                 TerminalAccessibilityAnnouncer.announce(
@@ -741,7 +752,7 @@ struct DocumentGroupView: View {
             configHome: configHome?.standardizedFileURL.path,
             // Without this gate a 20-minute background agent run re-renders for
             // its whole duration behind an inactive window.
-            active: controlActiveState != .inactive
+            active: terminalContent == nil && controlActiveState != .inactive
         )
     }
 
@@ -763,6 +774,7 @@ struct DocumentGroupView: View {
             generation: indicator?.generation,
             canRun: indicator?.presentation == .expanded
                 && mode == .document
+                && terminalContent == nil
                 && controlActiveState != .inactive
                 && !revisionInteractionActive
         )

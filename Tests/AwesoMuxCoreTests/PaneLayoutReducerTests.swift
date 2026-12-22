@@ -77,6 +77,28 @@ struct PaneLayoutReducerTests {
         #expect(result.session.agentRollup().state == .idle)
     }
 
+    @Test("a terminal tab splits and resizes with its whole tab group")
+    func terminalTabSplitsAndResizesWithItsGroup() throws {
+        let shell = TerminalPane(title: "shell", workingDirectory: "~", executionPlan: .local)
+        let finished = TerminalPane(
+            title: "agent", workingDirectory: "~", agentKind: .claudeCode, agentExecutionState: .done, executionPlan: .local)
+        let group = DocumentGroup(entries: [.terminal(finished)], selectedTabID: finished.id)
+        let session = TerminalSession(
+            title: "ws", workingDirectory: "~",
+            layout: .split(TerminalSplit(orientation: .vertical, first: .pane(shell), second: .documentGroup(group))),
+            activePaneID: finished.id)
+
+        let split = try #require(PaneLayoutReducer.splitActivePane(in: session, orientation: .horizontal, now: Date())).session
+        #expect(split.layout.pane(id: finished.id)?.agentExecutionState == .idle)
+
+        let resized = try #require(split.layout.resizingSplit(containing: finished.id, by: 0.1))
+        guard case let .split(root) = resized, case let .split(inner) = root.second else {
+            Issue.record("Expected the new shell beside the whole group")
+            return
+        }
+        #expect(abs(inner.firstFraction - 0.6) < 0.001)
+    }
+
     @Test("pwd updates clear sticky remote host while local-looking titles do not")
     func paneUpdatePreservesRemoteStickinessUntilPwd() throws {
         let pane = TerminalPane(title: "alice@remote", workingDirectory: "~", executionPlan: .local)
