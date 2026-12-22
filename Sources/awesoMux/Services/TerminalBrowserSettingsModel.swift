@@ -66,6 +66,13 @@ final class TerminalBrowserSettingsModel {
             else { return }
             Task { @MainActor in await self?.refresh() }
         }
+        // Restored shells read the socket path once at launch, so an enabled bridge must exist before any of them start.
+        let terminal = settings.terminal.value
+        if canEdit, let enabledPath = terminal.terminalBrowserExecutable {
+            apply(
+                Executable(path: enabledPath), enabledPath: enabledPath,
+                savedPath: terminal.terminalBrowserSavedExecutable)
+        }
     }
 
     var isPreviewingChoice: Bool { choice != nil }
@@ -166,7 +173,11 @@ final class TerminalBrowserSettingsModel {
             settings.terminal.value.terminalBrowserExecutable == enabledPath,
             settings.terminal.value.terminalBrowserSavedExecutable == savedPath
         else { return }
+        apply(checked, enabledPath: enabledPath, savedPath: savedPath)
+    }
 
+    private func apply(_ checked: Executable?, enabledPath: String?, savedPath: String?) {
+        let configuredPath = enabledPath ?? savedPath
         saved = enabledPath == nil && savedPath != nil ? checked : nil
         detected = configuredPath == nil ? checked : nil
         guard let enabledPath else {

@@ -48,6 +48,11 @@ struct TerminalBrowserSettingsTests {
         let before = await Task.detached { Self.hello(hello) }.value
         #expect(before.contains("\"result\""))
 
+        let relaunched = TerminalBrowserSettingsModel(settings: settings, discoveryPaths: [])
+        relaunched.attach(runtime: GhosttyRuntime(), store: store)
+        #expect(relaunched.activeBridge != nil, "restored shells start before an async check could finish")
+        relaunched.stop()
+
         let alreadyConnected = try Self.connect(socketPath)
         await model.disable()
         let after = await Task.detached { Self.hello(alreadyConnected) }.value
