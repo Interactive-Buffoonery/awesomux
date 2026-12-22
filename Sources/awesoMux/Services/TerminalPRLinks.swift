@@ -329,21 +329,23 @@ private struct TerminalLocalLinkChooser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(String(localized: "Open Local Link", comment: "Title of the local terminal link destination sheet.")).dialogTitle()
-            Text(verbatim: url.absoluteString)
-                .awFont(AwFont.Mono.pill)
-                .lineLimit(4)
-                .truncationMode(.middle)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle(
-                String(localized: "Remember my choice for local links", comment: "Save the selected local link destination."),
-                isOn: $remember
-            )
-            .awFont(AwFont.UI.label)
             ViewThatFits(in: .horizontal) {
-                HStack { buttons }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .trailing, spacing: 8) { buttons }
+                HStack(spacing: AwSpacing.overlayGap) { address }
+                VStack(alignment: .trailing, spacing: AwSpacing.overlayGap) { address }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(spacing: AwSpacing.overlayGap) {
+                destinationButton(
+                    .terminalBrowser, title: String(localized: "Terminal Browser"), icon: "globe",
+                    detail: String(localized: "Open in this workspace", comment: "Local link destination description"))
+                destinationButton(
+                    .defaultBrowser, title: String(localized: "Default Browser"), icon: "arrow.up.right.square",
+                    detail: String(localized: "Open outside awesoMux", comment: "Local link destination description"))
+            }
+            Divider()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AwSpacing.overlayGap) { footer }
+                VStack(alignment: .trailing, spacing: AwSpacing.overlayGap) { footer }
+            }
         }
         .dialogSurface(width: 490)
         .onExitCommand { complete(.ask, false) }
@@ -353,23 +355,54 @@ private struct TerminalLocalLinkChooser: View {
         }
     }
 
-    @ViewBuilder private var buttons: some View {
-        Button(String(localized: "Cancel", comment: "Dismiss the local link chooser.")) { complete(.ask, false) }
-            .keyboardShortcut(.defaultAction)
-            .awButtonStyle(.primary)
-            .focused($cancelFocused)
-            .accessibilityFocused($cancelAccessibilityFocused)
+    @ViewBuilder private var address: some View {
+        Text(verbatim: url.absoluteString)
+            .awFont(AwFont.Mono.pill)
+            .lineLimit(4)
+            .truncationMode(.middle)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         Button(String(localized: "Copy Link", comment: "Copy the full local link.")) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.absoluteString, forType: .string)
             complete(.ask, false)
         }.awButtonStyle(.ghost)
-        Button(String(localized: "Open in Default Browser", comment: "Open a local link in the Mac’s default browser.")) {
-            complete(.defaultBrowser, remember)
-        }.awButtonStyle(.ghost)
-        Button(String(localized: "Open in Terminal Browser", comment: "Open a local link in the workspace’s Terminal Browser.")) {
-            complete(.terminalBrowser, remember)
-        }.awButtonStyle(.ghost)
+    }
+
+    @ViewBuilder private var footer: some View {
+        Toggle(
+            String(localized: "Remember my choice for local links", comment: "Save the selected local link destination."),
+            isOn: $remember
+        )
+        .awFont(AwFont.UI.label)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Button(String(localized: "Cancel", comment: "Dismiss the local link chooser.")) { complete(.ask, false) }
+            .keyboardShortcut(.defaultAction)
+            .awButtonStyle(.primary)
+            .focused($cancelFocused)
+            .accessibilityFocused($cancelAccessibilityFocused)
+    }
+
+    private func destinationButton(_ destination: TerminalConfig.LocalLinkDestination, title: String, icon: String, detail: String)
+        -> some View
+    {
+        Button {
+            complete(destination, remember)
+        } label: {
+            HStack {
+                Image(systemName: icon).awFont(AwFont.UI.title).accessibilityHidden(true)
+                VStack(alignment: .leading) {
+                    Text(title).awFont(AwFont.UI.label).foregroundStyle(Color.aw.text)
+                    Text(detail).awFont(AwFont.UI.meta)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, AwSpacing.overlayGap)
+        }
+        .awButtonStyle(.ghost, wraps: true)
     }
 }
 

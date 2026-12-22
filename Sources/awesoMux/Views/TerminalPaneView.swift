@@ -295,10 +295,14 @@ struct TerminalPaneLayoutView: View {
                     // size for the AppKit PTY — the accent thickness is dynamic,
                     // so manual height math would be fragile.
                     if pane.isBrowser, !runtime.mountedBrowserPanes.contains(pane.id) {
-                        VStack(spacing: AwSpacing.sectionGap) {
+                        VStack(spacing: AwSpacing.overlayGap) {
+                            Image(systemName: "globe").awFont(AwFont.UI.title).foregroundStyle(Color.aw.railText).accessibilityHidden(true)
                             Text(String(localized: "Terminal Browser is stopped", comment: "Stopped browser pane message"))
                                 .awFont(AwFont.UI.label)
                                 .foregroundStyle(Color.aw.text)
+                            if let origin = pane.browserOrigin {
+                                Text(verbatim: origin).awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.railText)
+                            }
                             Button(String(localized: "Reopen", comment: "Relaunch a stopped Terminal Browser pane")) {
                                 runtime.terminalBrowserSettings?.requestOpen(in: session.id, from: pane.id, reopening: true)
                             }

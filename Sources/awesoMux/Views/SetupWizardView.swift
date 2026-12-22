@@ -149,8 +149,11 @@ struct SetupWizardPage: View {
         case .ready:
             SetupWizardReadyStep(store: store)
             if let model = controller.browserSettings, model.status != .enabled {
-                Button(String(localized: "Set Up Terminal Browser…", comment: "Optional final setup wizard action")) {
+                Button {
                     browserSetupPresented = true
+                } label: {
+                    Label(
+                        String(localized: "Set Up Terminal Browser…", comment: "Optional final setup wizard action"), systemImage: "globe")
                 }
                 .awButtonStyle(.ghost)
                 .sheet(isPresented: $browserSetupPresented) {

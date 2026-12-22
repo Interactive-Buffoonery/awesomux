@@ -23,10 +23,11 @@ struct BrowserSettingsPane: View {
             Group {
                 if model.status == .notInstalled {
                     installInstructions
-                } else if model.canEnable {
-                    enableAction
                 }
                 executableRow
+                if model.canEnable, model.status != .notInstalled {
+                    enableAction
+                }
                 if model.canDisable, !isSetup {
                     SettingsField(
                         label: String(localized: "Integration"),
@@ -163,8 +164,10 @@ struct BrowserSettingsPane: View {
     private var enableAction: some View {
         VStack(alignment: .leading, spacing: 10) {
             TerminalBrowserDisclosure()
-            Button(String(localized: "Enable")) { Task { await model.enable() } }
-                .awButtonStyle(.primary)
+            if !isSetup {
+                Button(String(localized: "Enable")) { Task { await model.enable() } }
+                    .awButtonStyle(.primary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, AwSettings.fieldVerticalPadding)
@@ -243,14 +246,22 @@ struct TerminalBrowserSetupSheet: View {
         VStack(alignment: .leading, spacing: AwSpacing.sectionGap) {
             BrowserSettingsPane(window: { NSApp.keyWindow }, isSetup: true)
                 .environment(model)
-            Button(String(localized: "Cancel"), role: .cancel, action: cancel)
-                .keyboardShortcut(.cancelAction)
-                .awButtonStyle(.ghost)
-                .focused($cancelFocused)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            if model.canEnable, model.status != .notInstalled {
+                AwDecisionFooter(
+                    action: String(localized: "Enable"),
+                    hint: String(localized: "Press ⌘Return to confirm. Return or Esc cancels."),
+                    disabled: !model.canEdit || model.isApplying, destructive: false,
+                    cancel: cancel, accept: { Task { await model.enable() } })
+            } else {
+                Button(String(localized: "Cancel"), role: .cancel, action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .awButtonStyle(.ghost)
+                    .focused($cancelFocused)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .onAppear { cancelFocused = true }
+            }
         }
         .dialogSurface()
-        .onAppear { cancelFocused = true }
         .onChange(of: model.status, initial: true) { _, status in
             if status == .enabled { enabled() }
         }
