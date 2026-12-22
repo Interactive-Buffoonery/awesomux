@@ -206,10 +206,12 @@ final class TerminalBrowserSettingsModel {
         let browserDevice: @MainActor @Sendable () -> UInt32? = {
             guard let browser = store.session(id: request.workspaceID)?.layout.pane(id: paneID),
                 browser.isBrowser, browser.isLocalBrowserSource, runtime.cachedSurfaceView(for: paneID) === browserView,
-                let surface = browserView.surface, !ghostty_surface_process_exited(surface),
-                let pid = pid_t(exactly: ghostty_surface_foreground_pid(surface)), pid > 0
+                let surface = browserView.surface, !ghostty_surface_process_exited(surface)
             else { return nil }
-            return TerminalBrowserBridge.terminalDevice(pid: pid)
+            // The foreground process can be root's login wrapper, whose terminal we can't read by pid.
+            let tty = ghostty_surface_tty_name(surface)
+            defer { ghostty_string_free(tty) }
+            return TerminalBrowserBridge.terminalDevice(tty.ptr.map { String(cString: $0) })
         }
 
         guard let device = browserDevice() else {

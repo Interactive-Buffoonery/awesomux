@@ -328,6 +328,7 @@ private struct TerminalLocalLinkChooser: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            Text(String(localized: "Open Local Link", comment: "Title of the local terminal link destination sheet.")).dialogTitle()
             Text(verbatim: url.absoluteString)
                 .awFont(AwFont.Mono.pill)
                 .lineLimit(4)
@@ -355,7 +356,7 @@ private struct TerminalLocalLinkChooser: View {
     @ViewBuilder private var buttons: some View {
         Button(String(localized: "Cancel", comment: "Dismiss the local link chooser.")) { complete(.ask, false) }
             .keyboardShortcut(.defaultAction)
-            .awButtonStyle(.ghost)
+            .awButtonStyle(.primary)
             .focused($cancelFocused)
             .accessibilityFocused($cancelAccessibilityFocused)
         Button(String(localized: "Copy Link", comment: "Copy the full local link.")) {
