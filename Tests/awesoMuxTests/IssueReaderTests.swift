@@ -46,4 +46,25 @@ extension IssueReaderTests {
         #expect(presentation.credential == nil)
         #expect(!presentation.accepts(request: request, replyCredential: credential, currentCredential: credential))
     }
+    @MainActor
+    @Test func tokenRotationKeepsVerifiedRefresh() throws {
+        let profileID = UUID()
+        let issue = try #require(
+            IssueIdentity(
+                host: "github.com", repository: "org/repo", number: 42,
+                account: .init(profileID: profileID, id: 17, login: "developer")
+            ))
+        let presentation = IssuePresentation(identity: issue)
+        let request = UUID()
+        let previous = UUID()
+        let verified = UUID()
+        presentation.request = request
+        presentation.credential = previous
+
+        NotificationCenter.default.post(name: ForgeClient.identityDidChange, object: profileID)
+
+        #expect(presentation.credential == nil)
+        #expect(presentation.accepts(request: request, replyCredential: verified, currentCredential: verified))
+        #expect(!presentation.accepts(request: request, replyCredential: previous, currentCredential: verified))
+    }
 }

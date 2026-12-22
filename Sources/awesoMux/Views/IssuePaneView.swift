@@ -36,7 +36,9 @@ final class IssuePresentation {
             center.addObserver(forName: ForgeClient.identityDidChange, object: nil, queue: .main) { [weak self] notification in
                 guard notification.object as? UUID == profileID else { return }
                 MainActor.assumeIsolated {
-                    self?.revoke()
+                    // Verifying a rotated token posts this mid-read. Leave the read running; it publishes only
+                    // if its reply matches the credential that is current by then.
+                    self?.clear()
                     self?.problem = .profileChanged
                 }
             },
