@@ -10,7 +10,7 @@ named in the table:
 
 | Component | Pinned revision | Bundled files |
 | --- | --- | --- |
-| Sparkle | 2.11.0 | `Sparkle/LICENSE` |
+| Sparkle | 2.11.1 | `Sparkle/LICENSE` |
 | Ghostty | `5123a918e0fcac363bbeeb8fbb906a72eaa7a6d8` | `Ghostty/LICENSE` |
 | iTerm2 Color Schemes (bundled by Ghostty) | `mbadolato/iTerm2-Color-Schemes` release `release-20261214-150734-5783bad` | `iTerm2ColorSchemes/LICENSE` |
 | zmx / amx | `02a1c1912514c6177feb8d24c726a5352fe3c5ea` | `zmx/LICENSE` |
