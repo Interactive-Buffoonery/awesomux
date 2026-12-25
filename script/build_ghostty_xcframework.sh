@@ -248,7 +248,9 @@ cleanup_ghostty_source() {
 }
 trap cleanup_ghostty_source EXIT
 GHOSTTY_BUILD_DIR="$(python3 "$ROOT_DIR/script/prepare_ghostty_source.py" --destination "$GHOSTTY_SOURCE_SCRATCH" --zig "$ZIG_BIN")"
-GHOSTTY_EXTENSION_FINGERPRINT="$(python3 "$ROOT_DIR/script/prepare_ghostty_source.py" --fingerprint)"
+# Read the fingerprint from the prepared source, because a branch switch can
+# change the inputs in this checkout at any time.
+GHOSTTY_EXTENSION_FINGERPRINT="$(cat "$GHOSTTY_BUILD_DIR/.awesomux-extension")"
 cd "$GHOSTTY_BUILD_DIR"
 
 # This wipes in-place diagnostic patches to fetched Zig dependencies under the
@@ -404,8 +406,10 @@ mv "$ARTIFACT_DIR/.built-zig-version.tmp" "$ARTIFACT_DIR/.built-zig-version"
 printf '%s\n' "$GHOSTTY_EXTENSION_FINGERPRINT" > "$ARTIFACT_DIR/.built-awesomux-extension.tmp"
 mv "$ARTIFACT_DIR/.built-awesomux-extension.tmp" "$ARTIFACT_DIR/.built-awesomux-extension"
 # Other worktrees copy this build only when the stamp matches their scripts. A
-# checkout during the build can mix script versions, so leave the stamp out then.
-if [[ "$(ghostty_build_scripts_digest "$ROOT_DIR")" == "$GHOSTTY_BUILD_SCRIPTS_DIGEST" ]]; then
+# checkout during the build can mix versions, so leave the stamp out then. The
+# source directory is named after the fingerprint from before it was prepared.
+if [[ "$(ghostty_build_scripts_digest "$ROOT_DIR")" == "$GHOSTTY_BUILD_SCRIPTS_DIGEST" \
+    && "$GHOSTTY_BUILD_DIR" == *-"$GHOSTTY_EXTENSION_FINGERPRINT" ]]; then
   printf '%s\n' "$GHOSTTY_BUILD_SCRIPTS_DIGEST" > "$ARTIFACT_DIR/.built-scripts.tmp"
   mv "$ARTIFACT_DIR/.built-scripts.tmp" "$ARTIFACT_DIR/.built-scripts"
 fi
