@@ -193,8 +193,9 @@ _clone_sibling_artifacts() {
     candidate="$sibling/.build/ghostty"
     # A symlink leads back to the parent, which is in this list itself.
     [[ "$sibling" != "$ROOT_DIR" && -d "$candidate" && ! -L "$candidate" ]] || continue
-    # A branch can commit files under .build. Only a local build is trusted.
-    tracked="$(git -C "$sibling" ls-files -- .build 2>/dev/null)" && [[ -z "$tracked" ]] || continue
+    # A branch can commit files under .build, or .BUILD on a disk that ignores
+    # case. Only a local build is trusted.
+    tracked="$(git -C "$sibling" ls-files -- ':(icase).build' 2>/dev/null)" && [[ -z "$tracked" ]] || continue
     # The stamps do not cover the build script, so compare it directly.
     cmp -s "$sibling/$build_script" "$ROOT_DIR/$build_script" || continue
     _ghostty_artifacts_present "$candidate" 2>/dev/null || continue

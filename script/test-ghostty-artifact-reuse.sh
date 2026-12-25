@@ -50,10 +50,11 @@ echo "# changed" >> "$TEMP_DIR/built/script/build_ghostty_xcframework.sh"
 expect_no_reuse "a different build script"
 
 git -C "$TEMP_DIR/built" checkout --quiet -- script/build_ghostty_xcframework.sh
-git -C "$TEMP_DIR/built" add --force .build
+blob="$(git -C "$TEMP_DIR/built" hash-object -w "$artifacts/.built-optimize")"
+git -C "$TEMP_DIR/built" update-index --add --cacheinfo "100644,$blob,.BUILD/ghostty/.built-optimize"
 expect_no_reuse "artifacts committed to its branch"
 
-git -C "$TEMP_DIR/built" rm -r --quiet --cached .build
+git -C "$TEMP_DIR/built" reset --quiet
 "$TEMP_DIR/fresh/script/ensure_ghostty_artifacts.sh" 2>/dev/null || true
 if [[ -L "$TEMP_DIR/fresh/.build/ghostty" ]] || ! diff -r "$artifacts" "$TEMP_DIR/fresh/.build/ghostty"; then
   echo "error: exact-pin artifacts were not cloned from the other worktree" >&2
