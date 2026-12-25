@@ -181,12 +181,10 @@ EOF
 }
 
 # Copies artifacts from another worktree that built exactly this pin. A copy, not
-# a symlink, because worktrees get deleted. Stamps are copied last and checked
-# again: a rebuild removes them before it swaps files, so a torn copy fails.
-# They are also published last, so a failed swap leaves a tree that rebuilds.
+# a symlink, because worktrees get deleted. Stamps are published last,
+# so a failed swap leaves a tree that rebuilds.
 _clone_sibling_artifacts() {
-  local sibling candidate staging tracked
-  local build_script="script/build_ghostty_xcframework.sh"
+  local sibling candidate staging tracked script stamps generation
   local REQUIRE_GHOSTTY_PIN_MATCH=1
 
   while IFS= read -r sibling; do
@@ -196,15 +194,24 @@ _clone_sibling_artifacts() {
     # A branch can commit files under .build, or .BUILD on a disk that ignores
     # case. Only a local build is trusted.
     tracked="$(git -C "$sibling" ls-files -- ':(icase).build' 2>/dev/null)" && [[ -z "$tracked" ]] || continue
-    # The stamps do not cover the build script, so compare it directly.
-    cmp -s "$sibling/$build_script" "$ROOT_DIR/$build_script" || continue
+    # The stamps do not cover the build scripts. Each must match ours and be older
+    # than the build, because a branch switch can change it after the build.
+    for script in build_ghostty_xcframework ghostty_link_archives zig_toolchain; do
+      cmp -s "$sibling/script/$script.sh" "$ROOT_DIR/script/$script.sh" \
+        && [[ "$candidate/.built-from-sha" -nt "$sibling/script/$script.sh" ]] || continue 2
+    done
+    # A rebuild replaces the stamp files, so the same files before and after the
+    # copy mean that no rebuild swapped artifacts during it.
+    stamps=("$candidate"/.built-{zig-version,awesomux-extension,optimize,from-sha})
+    generation="$(stat -f '%i %Fm' "${stamps[@]}" 2>/dev/null)" || continue
     _ghostty_artifacts_present "$candidate" 2>/dev/null || continue
 
     mkdir -p "$ROOT_DIR/.build"
     staging="$(mktemp -d "$ROOT_DIR/.build/ghostty-clone.XXXXXX")"
     # -c makes an APFS clone, which shares disk blocks with the original.
     if cp -cR "$candidate/GhosttyKit.xcframework" "$candidate/share" "$staging/" \
-        && cp "$candidate"/.built-{zig-version,awesomux-extension,optimize,from-sha} "$staging/" \
+        && cp "${stamps[@]}" "$staging/" \
+        && [[ "$(stat -f '%i %Fm' "${stamps[@]}" 2>/dev/null)" == "$generation" ]] \
         && _ghostty_artifacts_present "$staging" \
         && mkdir -p "$ARTIFACT_DIR" \
         && rm -rf "$ARTIFACT_DIR"/.built-* "$ARTIFACT_DIR/GhosttyKit.xcframework" "$ARTIFACT_DIR/share" \

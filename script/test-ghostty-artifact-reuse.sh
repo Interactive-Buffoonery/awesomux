@@ -46,16 +46,21 @@ echo 0000000000000000000000000000000000000000 > "$artifacts/.built-from-sha"
 expect_no_reuse "a different Ghostty pin"
 
 git -C "$TEMP_DIR/built" rev-parse HEAD:vendor/ghostty > "$artifacts/.built-from-sha"
-echo "# changed" >> "$TEMP_DIR/built/script/build_ghostty_xcframework.sh"
+echo "# changed" >> "$TEMP_DIR/built/script/zig_toolchain.sh"
+touch -t 200001010000 "$TEMP_DIR/built/script"/*.sh
 expect_no_reuse "a different build script"
 
-git -C "$TEMP_DIR/built" checkout --quiet -- script/build_ghostty_xcframework.sh
+git -C "$TEMP_DIR/built" checkout --quiet -- script/zig_toolchain.sh
+touch -t 209901010000 "$TEMP_DIR/built/script/zig_toolchain.sh"
+expect_no_reuse "a build script newer than the artifacts"
+
+touch -t 200001010000 "$TEMP_DIR/built/script/zig_toolchain.sh"
 blob="$(git -C "$TEMP_DIR/built" hash-object -w "$artifacts/.built-optimize")"
 git -C "$TEMP_DIR/built" update-index --add --cacheinfo "100644,$blob,.BUILD/ghostty/.built-optimize"
 expect_no_reuse "artifacts committed to its branch"
 
 git -C "$TEMP_DIR/built" reset --quiet
-"$TEMP_DIR/fresh/script/ensure_ghostty_artifacts.sh" 2>/dev/null || true
+"$TEMP_DIR/fresh/script/ensure_ghostty_artifacts.sh"
 if [[ -L "$TEMP_DIR/fresh/.build/ghostty" ]] || ! diff -r "$artifacts" "$TEMP_DIR/fresh/.build/ghostty"; then
   echo "error: exact-pin artifacts were not cloned from the other worktree" >&2
   exit 1
