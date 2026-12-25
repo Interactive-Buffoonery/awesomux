@@ -152,11 +152,19 @@ Make sure `~/.local/bin` is on the remote login shell's `PATH`, then run the
 
 1. Open **Connect via SSH**.
 2. Enter the SSH destination.
-3. Enter a **Remote session name**.
+3. Enter a **Remote session name**, or click **Find Sessions** and select one.
 4. Connect.
 
 The session name is its recovery name. awesoMux creates the session if it does
 not exist and attaches to it if it does.
+
+The finder runs when you click **Find Sessions**. It shows the age, working
+folder when available and whether anything is connected. Sessions already open
+in awesoMux and sessions whose shells have ended are labelled and can’t be
+selected. Use **End Session** and confirm to stop a session and everything
+running in it. awesoMux checks the session before sending the end request and
+checks the list again afterward. If OpenSSH needs a password or host-key
+approval, connect in a terminal first.
 
 Session names can use up to 64 letters, numbers, dots, dashes, or underscores.
 They cannot start with a dash or be `.` or `..`. Keep the name short because
@@ -170,7 +178,8 @@ session.
 
 ## Recover outside awesoMux
 
-Connect as the same SSH user. Then check the backend and its socket directory:
+If the finder can’t open a session, connect as the same SSH user and check
+the backend and its socket directory:
 
 ```sh
 remote_host=SSH_DESTINATION
@@ -184,7 +193,9 @@ Replace the `backend` value with the path printed by the
 [discovery check](#before-you-connect). `version` prints the socket directory.
 `list` only shows sessions in that directory.
 
-Attach to the session named in awesoMux:
+Attach using the name from awesoMux. If the login shell sets
+`ZMX_SESSION_PREFIX`, omit that prefix from the name printed by `list` because
+the backend adds it when attaching:
 
 ```sh
 session_name=SESSION_NAME

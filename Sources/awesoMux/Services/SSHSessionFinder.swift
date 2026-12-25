@@ -1,0 +1,158 @@
+import AwesoMuxCore
+import Foundation
+
+struct SSHSessionInventory: Sendable {
+    static let marker = "awesomux-sessions:"
+
+    struct Session: Identifiable, Sendable {
+        let name: RemoteSessionName
+        let pid: Int
+        let created: Int
+        let clients: Int
+        let cwd: String?
+        let ended: Bool
+
+        var id: RemoteSessionName { name }
+
+        func matches(_ other: Self) -> Bool {
+            name == other.name && pid == other.pid && created == other.created
+        }
+    }
+
+    let sessions: [Session]
+    let skipped: Int
+    private let prefix: String
+    private let unavailable: Set<RemoteSessionName>
+
+    static func parse(_ data: Data) -> Self? {
+        let lines = data.split(separator: 0x0A, omittingEmptySubsequences: false)
+        guard lines.last?.isEmpty == true,
+            let markerIndex = lines.lastIndex(where: { $0.starts(with: marker.utf8) }),
+            let prefix = String(bytes: lines[markerIndex].dropFirst(marker.utf8.count), encoding: .utf8)
+        else { return nil }
+        guard !prefix.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else { return nil }
+
+        var sessions: [Session] = []
+        var seen: Set<RemoteSessionName> = []
+        var unavailable: Set<RemoteSessionName> = []
+        var skipped = 0
+        for bytes in lines.dropFirst(markerIndex + 1).dropLast() {
+            guard let line = String(bytes: bytes, encoding: .utf8) else { return nil }
+            let row = line.hasPrefix("→ ") || line.hasPrefix("  ") ? line.dropFirst(2) : line[...]
+            var fields: [Substring: Substring] = [:]
+            for field in row.split(separator: "\t", omittingEmptySubsequences: false) {
+                let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                guard pair.count == 2, !pair[0].isEmpty else { return nil }
+                // User labels come last and may reuse a core key.
+                if fields[pair[0]] == nil { fields[pair[0]] = pair[1] }
+            }
+            guard row.hasPrefix("name="), let wireName = fields["name"] else { return nil }
+            guard wireName.utf8.starts(with: prefix.utf8),
+                let name = RemoteSessionName(rawValue: String(decoding: wireName.utf8.dropFirst(prefix.utf8.count), as: UTF8.self))
+            else {
+                skipped += 1
+                continue
+            }
+            guard seen.insert(name).inserted else { return nil }
+            if fields["err"] != nil {
+                guard fields["status"] != nil else { return nil }
+                skipped += 1
+                unavailable.insert(name)
+                continue
+            }
+            guard let pid = fields["pid"].flatMap({ Int($0) }), pid > 0,
+                let clients = fields["clients"].flatMap({ Int($0) }), clients >= 0,
+                let created = fields["created"].flatMap({ Int($0) }), created >= 0
+            else { return nil }
+            let cwd = fields["cwd_b64"]
+                .flatMap { Data(base64Encoded: String($0)) }
+                .flatMap { String(data: $0, encoding: .utf8) }
+                .flatMap(RemoteWorkingDirectoryValidator.validatedReportedDirectory)
+            sessions.append(Session(name: name, pid: pid, created: created, clients: clients, cwd: cwd, ended: fields["ended"] != nil))
+        }
+        return Self(sessions: sessions, skipped: skipped, prefix: prefix, unavailable: unavailable)
+    }
+
+    func canCompare(_ session: Session, with other: Self) -> Bool {
+        prefix.utf8.elementsEqual(other.prefix.utf8) && !unavailable.contains(session.name)
+    }
+}
+
+enum SSHSessionLookupError: Error {
+    case backendMissing
+    case connection
+    case timedOut
+    case lookupFailed
+
+    var message: String {
+        switch self {
+        case .backendMissing: String(localized: "No amx or zmx was found on this host.")
+        case .connection:
+            String(localized: "The host may be offline or need a password or host-key approval. Connect in a terminal first.")
+        case .timedOut: String(localized: "The host didn’t respond in time.")
+        case .lookupFailed: String(localized: "Couldn’t look up sessions.")
+        }
+    }
+}
+
+struct SSHSessionFinder {
+    enum EndResult {
+        case changed(SSHSessionInventory)
+        case ended(SSHSessionInventory)
+        case stillPresent(SSHSessionInventory)
+        case unconfirmed(SSHSessionInventory?)
+    }
+
+    static let live = Self(
+        runner: BoundedCommandRunner(
+            executableCandidates: ["/usr/bin/ssh"], timeout: .seconds(12), maxOutputBytes: 512 * 1024
+        )
+    )
+
+    let runner: BoundedCommandRunner
+
+    func list(destination: String) async throws -> SSHSessionInventory {
+        let result = try await run(.list, destination: destination)
+        switch result {
+        case .nonZeroExit(127): throw SSHSessionLookupError.backendMissing
+        case .nonZeroExit(255): throw SSHSessionLookupError.connection
+        case .timedOut(outputTruncated: false): throw SSHSessionLookupError.timedOut
+        default:
+            guard let data = result.completeData, let inventory = SSHSessionInventory.parse(data) else {
+                throw SSHSessionLookupError.lookupFailed
+            }
+            return inventory
+        }
+    }
+
+    func end(
+        _ session: SSHSessionInventory.Session, in original: SSHSessionInventory, destination: String
+    ) async throws -> EndResult {
+        let before = try await list(destination: destination)
+        guard before.canCompare(session, with: original), before.sessions.contains(where: session.matches) else {
+            return .changed(before)
+        }
+        _ = try await run(.kill(session.name), destination: destination)
+        let after: SSHSessionInventory
+        do {
+            after = try await list(destination: destination)
+        } catch is SSHSessionLookupError {
+            return .unconfirmed(nil)
+        }
+        guard after.canCompare(session, with: before) else { return .unconfirmed(after) }
+        return after.sessions.contains(where: session.matches) ? .stillPresent(after) : .ended(after)
+    }
+
+    private func run(_ action: AmxBackend.RemoteBackendAction, destination: String) async throws -> BoundedCommandResult {
+        try Task.checkCancellation()
+        let result = await runner.runDetailed(
+            arguments: AmxBackend.sshMultiplexingOptions() + [
+                "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "NumberOfPasswordPrompts=0",
+                "--", destination, AmxBackend.remoteBackendDiscoveryCommand(action: action),
+            ],
+            inDirectory: FileManager.default.currentDirectoryPath
+        )
+        try Task.checkCancellation()
+        return result
+    }
+}
