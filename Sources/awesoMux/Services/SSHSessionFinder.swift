@@ -131,13 +131,14 @@ struct SSHSessionFinder {
         guard before.canCompare(session, with: original), before.sessions.contains(where: session.matches) else {
             return .changed(before)
         }
-        _ = try await run(.kill(session.name), destination: destination)
+        let kill = try await run(.kill(session), destination: destination)
         let after: SSHSessionInventory
         do {
             after = try await list(destination: destination)
         } catch is SSHSessionLookupError {
             return .unconfirmed(nil)
         }
+        if case .nonZeroExit(AmxBackend.killIdentityChangedExitStatus) = kill { return .changed(after) }
         guard after.canCompare(session, with: before) else { return .unconfirmed(after) }
         return after.sessions.contains(where: session.matches) ? .stillPresent(after) : .ended(after)
     }
