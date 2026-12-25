@@ -186,6 +186,9 @@ EOF
 _clone_sibling_artifacts() {
   local sibling candidate staging tracked stamps generation scripts_digest
   local REQUIRE_GHOSTTY_PIN_MATCH=1
+  # An existing directory can be a local build in progress. mkdir below fails if
+  # one appears during the copy.
+  [[ ! -e "$ARTIFACT_DIR" ]] || return 1
   scripts_digest="$(ghostty_build_scripts_digest "$ROOT_DIR")" || return 1
 
   while IFS= read -r sibling; do
@@ -212,8 +215,7 @@ _clone_sibling_artifacts() {
         && cp "${stamps[@]}" "$staging/" \
         && [[ "$(stat -f '%i %Fm' "${stamps[@]}" 2>/dev/null)" == "$generation" ]] \
         && _ghostty_artifacts_present "$staging" \
-        && mkdir -p "$ARTIFACT_DIR" \
-        && rm -rf "$ARTIFACT_DIR"/.built-* "$ARTIFACT_DIR/GhosttyKit.xcframework" "$ARTIFACT_DIR/share" \
+        && mkdir "$ARTIFACT_DIR" \
         && mv "$staging/GhosttyKit.xcframework" "$staging/share" "$ARTIFACT_DIR/" \
         && mv "$staging"/.built-* "$ARTIFACT_DIR/"; then
       rmdir "$staging"

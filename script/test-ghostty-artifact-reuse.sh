@@ -66,6 +66,15 @@ git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$committed"
 expect_no_reuse "artifacts in its last commit"
 
 git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$base"
+# A directory without stamps can be a local build that is still running.
+mkdir -p "$TEMP_DIR/fresh/.build/ghostty/share"
+if "$TEMP_DIR/fresh/script/ensure_ghostty_artifacts.sh" >/dev/null 2>&1 \
+    || [[ "$(ls -A "$TEMP_DIR/fresh/.build/ghostty")" != share ]]; then
+  echo "error: overwrote a local build that was in progress" >&2
+  exit 1
+fi
+rm -rf "$TEMP_DIR/fresh/.build/ghostty"
+
 # The main checkout is accepted at another pin, but an exact match must win.
 mkdir -p "$TEMP_DIR/main/.build"
 cp -R "$artifacts" "$TEMP_DIR/main/.build/"

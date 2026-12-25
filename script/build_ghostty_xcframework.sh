@@ -356,7 +356,7 @@ trap cleanup_staging EXIT
 rm -rf "$ARTIFACT_DIR"/.staging "$ARTIFACT_DIR"/.staging.* \
   "$GHOSTTY_XCFRAMEWORK.old" "$AWESOMUX_SHARE_DIR.old"
 mkdir -p "$STAGING_DIR/GhosttyKit.xcframework/macos-arm64/Headers"
-cp "$GHOSTTY_DIR/include/ghostty.h" "$STAGING_DIR/GhosttyKit.xcframework/macos-arm64/Headers/ghostty.h"
+cp "$GHOSTTY_BUILD_DIR/include/ghostty.h" "$STAGING_DIR/GhosttyKit.xcframework/macos-arm64/Headers/ghostty.h"
 for i in "${!GHOSTTY_LINK_ARCHIVES[@]}"; do
   archive="${GHOSTTY_LINK_ARCHIVES[$i]}"
   destination="$STAGING_DIR/$(ghostty_link_archive_dest_path "$archive")"
