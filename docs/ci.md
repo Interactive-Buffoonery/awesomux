@@ -32,7 +32,9 @@ the steps and any new screenshots.
 The fast guard job runs independent checks in parallel after setup. The
 formatter fixtures remain sequential because they modify the checkout and Git
 index. Changed-line wait and format checks run in parallel only after
-those fixtures finish and clean up.
+those fixtures finish and clean up. A new push to a pull request cancels its
+older guard run. Runs on `main` always finish, because the nightly gate reads
+the result for each commit.
 
 The ruleset does not require a branch to be up to date before merging. Other
 checks, including pull-request sizing and native CI, remain useful but advisory.
@@ -80,8 +82,8 @@ On an open, non-draft, same-repository pull request, a login listed in the
 | `/ci system` | System test group |
 
 Capitalization changes, leading or trailing whitespace, extra lines, and any
-other arguments are rejected. The workflow reacts with eyes only after the
-request is authorized.
+other arguments are rejected. Comments that do not start with `/ci` do not start
+a runner. The workflow reacts with eyes only after the request is authorized.
 
 Each accepted comment captures the pull request's current 40-character head
 SHA. The request dispatcher creates a unique execution ref at the captured
