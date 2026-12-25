@@ -29,5 +29,5 @@ cd "$ROOT_DIR"
 if [[ "$checks_only" == true ]]; then
     echo "Preflight checks passed (checks-only); staged-app build, signing, and launch verification were not run."
 else
-    "$ROOT_DIR/script/build_and_run.sh" --verify
+    "$ROOT_DIR/script/build_and_run.sh" --verify-debug
 fi

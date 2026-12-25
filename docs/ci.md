@@ -38,9 +38,15 @@ The ruleset does not require a branch to be up to date before merging. Other
 checks, including pull-request sizing and native CI, remain useful but advisory.
 
 Run `./script/preflight.sh` before opening a PR. It runs the guards, zmx
-tests and Swift suite, then builds, signs and launches the staged app.
-On a headless Mac, `./script/preflight.sh --checks-only` skips the final
-`./script/build_and_run.sh --verify` step. Report that gap separately.
+tests and Swift suite, then stages, signs and launches the app from the debug
+build that the tests compiled. On a headless Mac,
+`./script/preflight.sh --checks-only` skips the final
+`./script/build_and_run.sh --verify-debug` step. Report that gap separately.
+
+Preflight does not compile the release configuration. Run
+`./script/build_and_run.sh --verify` as well when a change touches `#if DEBUG`
+code, `Package.swift` build settings, or code that depends on optimization. `/ci`
+and the release workflow also build the release configuration.
 
 Use Node.js 22.6 or newer on `PATH` for the Pi template test. It needs
 `--experimental-strip-types`. Native CI installs Node.js 24.
