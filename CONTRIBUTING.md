@@ -152,7 +152,9 @@ matches. Check the reported count.
 
 The preflight runs the fast source, formatting, licensing, and automation guards,
 then the full zmx and Swift test suite (`./script/test.sh all`), followed by a
-build that stages, ad-hoc signs, and launch-verifies `dist/awesoMux.app`.
+debug build that stages, ad-hoc signs, and launch-verifies `dist/awesoMux.app`.
+Also run `./script/build_and_run.sh --verify` when your change touches
+`#if DEBUG` code or build settings, because it compiles the release configuration.
 Maintainers can request advisory hosted
 native validation for an exact pull-request SHA with `/ci`; the full local
 preflight remains the strongest pre-PR gate. Required checks, native scopes,
