@@ -116,6 +116,8 @@ Modes:
   --verify, verify                    Launch, verify the process starts, then quit it.
                                        Exits 1 if the app never starts, 3 if it starts
                                        but cannot be terminated afterwards.
+  --verify-debug                      Like --verify, but with the debug build that the
+                                       tests already compiled. Used by preflight.
   --install, install                  Install into ~/Applications and launch that bundle.
   --stage-local-api-e2e               Stage an isolated debug assistant-access host.
   --stage-menu-e2e NEW_ABSOLUTE_DIR    Stage a fresh debug menu-check host with a generic
@@ -566,9 +568,9 @@ fi
 # Default to release for daily-driving — unqualified `swift build` produces a
 # debug binary, which makes the terminal feel sluggish even on idle UI. The
 # --debug/debug mode below needs unoptimized symbols for lldb, so flip back
-# to the debug configuration in that case only.
+# to the debug configuration there and in the check-only modes.
 CONFIG="release"
-if [[ "$MODE" == "--debug" || "$MODE" == "debug" || "$MODE" == "--stage-local-api-e2e" || "$MODE" == "--stage-menu-e2e" ]]; then
+if [[ "$MODE" == "--debug" || "$MODE" == "debug" || "$MODE" == "--verify-debug" || "$MODE" == "--stage-local-api-e2e" || "$MODE" == "--stage-menu-e2e" ]]; then
   CONFIG="debug"
 fi
 
@@ -1198,7 +1200,7 @@ case "$MODE" in
     pid="$(launch_app_and_resolve_pid "$INSTALLED_APP_BUNDLE")"
     stream_perf_logs "$pid"
     ;;
-  --verify|verify)
+  --verify|verify|--verify-debug)
     # Pass the bundle explicitly to both calls so the launch target and the
     # poll target can't drift apart. 10s (40 × 0.25s) leaves headroom for a
     # cold libghostty launch under Gatekeeper + Metal warmup on a loaded CI

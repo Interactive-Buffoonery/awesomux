@@ -19,8 +19,9 @@ built from this revision, or treat the lifecycle report as unknown.
 
 - Required PR checks are guards. They never build or test Swift.
 - `./script/preflight.sh` proves guards, tests, and that a dev-signed app launches
-  and quits. `--checks-only` omits that launch and is not a pass. Neither runs a
-  journey, SSH, or release signing.
+  and quits, using the debug build. `--checks-only` omits that launch and is not a
+  pass. Neither compiles the release configuration, or runs a journey, SSH, or
+  release signing.
 - `/ci` is on demand, never launches the app, and skips announcement tests.
 
 ## Where risk lives
