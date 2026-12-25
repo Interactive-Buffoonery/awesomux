@@ -12,6 +12,8 @@ on:
       - "native/**"
       - "script/prepare_ghostty_source.py"
       - "script/build_ghostty_xcframework.sh"
+      - "script/ghostty_link_archives.sh"
+      - "script/zig_toolchain.sh"
       - "Sources/GhosttyKit/AwesoMuxGhostty.h"
       - ".xcode-version"
       - ".swift-version-macos"
