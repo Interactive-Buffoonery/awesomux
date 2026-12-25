@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its older run. Runs on main never
+# cancel each other, because nightly-gate reads the result for each commit.
+concurrency:
+  group: cheap-guards-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   review-automation-and-plurals:
     name: Fast deterministic guards
