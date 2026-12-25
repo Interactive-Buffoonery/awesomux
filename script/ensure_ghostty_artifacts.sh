@@ -7,13 +7,13 @@
 #      expected Zig optimize mode → reuse it when its source SHA also matches
 #      in exact-pin mode.
 #   2. We're in a git worktree AND the parent main checkout has every required
-#      artifact → symlink <worktree>/.build/ghostty -> <main>/.build/ghostty.
-#      If the worktree's vendor/ghostty gitlink differs from the revision the
-#      parent's artifacts were built against (recorded in
-#      .build/ghostty/.built-from-sha by build_ghostty_xcframework.sh), warn in
-#      development mode or fall through to rebuild in exact-pin mode.
+#      artifact, built from exactly this vendor/ghostty pin (recorded in
+#      .build/ghostty/.built-from-sha by build_ghostty_xcframework.sh)
+#      → symlink <worktree>/.build/ghostty -> <main>/.build/ghostty.
 #   3. Another worktree has artifacts built from exactly this pin → clone them.
-#   4. Fall through to script/build_ghostty_xcframework.sh.
+#   4. The parent's artifacts differ only in their pin → symlink them with a
+#      warning in development mode. Exact-pin mode skips this step.
+#   5. Fall through to script/build_ghostty_xcframework.sh.
 #
 # Idempotent. Stale symlinks (pointing at incomplete artifacts) are removed
 # and re-evaluated rather than trusted.
@@ -194,15 +194,15 @@ _clone_sibling_artifacts() {
     [[ "$sibling" != "$ROOT_DIR" && -d "$candidate" && ! -L "$candidate" ]] || continue
     # A branch can commit files under .build, or .BUILD on a disk that ignores
     # case. Only a local build is trusted.
-    if ! tracked="$(git -C "$sibling" ls-files 2>/dev/null && git -C "$sibling" ls-tree --name-only HEAD 2>/dev/null)" \
-        || grep -qiE '^\.build(/|$)' <<<"$tracked"; then
+    if ! tracked="$(git -C "$sibling" ls-files -- ':(icase).build' 2>/dev/null)" || [[ -n "$tracked" ]] \
+        || ! tracked="$(git -C "$sibling" ls-tree --name-only HEAD 2>/dev/null)" || grep -qixF .build <<<"$tracked"; then
       continue
     fi
-    [[ "$(cat "$candidate/.built-scripts" 2>/dev/null)" == "$scripts_digest" ]] || continue
     # A rebuild replaces the stamp files, so the same files before and after the
     # copy mean that no rebuild swapped artifacts during it.
     stamps=("$candidate"/.built-{zig-version,awesomux-extension,optimize,scripts,from-sha})
     generation="$(stat -f '%i %Fm' "${stamps[@]}" 2>/dev/null)" || continue
+    [[ "$(cat "$candidate/.built-scripts" 2>/dev/null)" == "$scripts_digest" ]] || continue
     _ghostty_artifacts_present "$candidate" 2>/dev/null || continue
 
     mkdir -p "$ROOT_DIR/.build"
@@ -234,14 +234,23 @@ if _ghostty_artifacts_present "$ARTIFACT_DIR"; then
   exit 0
 fi
 
-# 2. Worktree → try to symlink parent's artifacts.
+# Symlinks the parent's artifacts, unless a real directory exists here. That can
+# be an in-progress local build, so it is rebuilt rather than clobbered.
+_link_parent_artifacts() {
+  [[ -n "$PARENT_ARTIFACT_DIR" && ! -d "$ARTIFACT_DIR" ]] || return 1
+  _ghostty_artifacts_present "$PARENT_ARTIFACT_DIR" || return 1
+  mkdir -p "$ROOT_DIR/.build" && ln -s "$PARENT_ARTIFACT_DIR" "$ARTIFACT_DIR" || return 1
+  echo "[ensure_ghostty_artifacts] symlinked $ARTIFACT_DIR -> $PARENT_ARTIFACT_DIR" >&2
+}
+
+# 2. Worktree → symlink the parent's artifacts if they match this exact pin.
+PARENT_ARTIFACT_DIR=""
 if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
   GIT_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-dir)"
   GIT_COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-common-dir)"
 
   if [[ "$GIT_DIR" != "$GIT_COMMON_DIR" ]]; then
-    PARENT_REPO="$(dirname "$GIT_COMMON_DIR")"
-    PARENT_ARTIFACT_DIR="$PARENT_REPO/.build/ghostty"
+    PARENT_ARTIFACT_DIR="$(dirname "$GIT_COMMON_DIR")/.build/ghostty"
 
     # If there's a stale symlink (pointing at incomplete artifacts or the
     # wrong optimize mode — we know it's stale because step 1 followed it and
@@ -252,18 +261,9 @@ if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --git-dir >/de
       rm "$ARTIFACT_DIR"
     fi
 
-    # If a real (non-symlink) directory exists, treat it as an in-progress
-    # local build — fall through to steps 3 and 4 rather than clobbering it
-    # with a symlink.
-    if [[ -d "$ARTIFACT_DIR" && ! -L "$ARTIFACT_DIR" ]]; then
-      : # intentional no-op; fallthrough to local rebuild
-    elif _ghostty_artifacts_present "$PARENT_ARTIFACT_DIR"; then
-      mkdir -p "$ROOT_DIR/.build"
-      ln -s "$PARENT_ARTIFACT_DIR" "$ARTIFACT_DIR"
-      echo "[ensure_ghostty_artifacts] symlinked $ARTIFACT_DIR -> $PARENT_ARTIFACT_DIR" >&2
+    if [[ "$(REQUIRE_GHOSTTY_PIN_MATCH=1; _ghostty_artifacts_present "$PARENT_ARTIFACT_DIR" 2>/dev/null && echo exact)" == exact ]] \
+        && _link_parent_artifacts; then
       exit 0
-    else
-      echo "[ensure_ghostty_artifacts] parent main checkout at $PARENT_REPO does not have a complete .build/ghostty for optimize=$EXPECTED_GHOSTTY_OPTIMIZE — checking other worktrees before a local rebuild." >&2
     fi
   fi
 fi
@@ -273,7 +273,13 @@ if _clone_sibling_artifacts; then
   exit 0
 fi
 
-# 4. Fall through: rebuild from vendor/ghostty.
+# 4. Without an exact match, use the parent's artifacts if this mode accepts them
+# with a warning. This also reports why they do not qualify.
+if _link_parent_artifacts; then
+  exit 0
+fi
+
+# 5. Fall through: rebuild from vendor/ghostty.
 # `git worktree add` does NOT recursively init submodules, so a worktree
 # may have an empty vendor/ghostty even though the main checkout's is fine.
 if [[ "$REQUIRE_GHOSTTY_PIN_MATCH" == 1 ]]; then

@@ -379,8 +379,8 @@ fi
 mv "$STAGING_DIR/share" "$AWESOMUX_SHARE_DIR"
 rm -rf "$GHOSTTY_XCFRAMEWORK.old" "$AWESOMUX_SHARE_DIR.old"
 
-# Stamp the actual submodule HEAD that zig just compiled — not the parent's
-# committed gitlink. Worktrees that symlink this directory compare their own
+# Stamp the commit that zig just compiled, read from the prepared source. The
+# submodule can move during the build, and the parent's gitlink can differ. Worktrees that symlink this directory compare their own
 # HEAD:vendor/ghostty against this stamp to detect drift. See
 # script/ensure_ghostty_artifacts.sh. Best-effort: if there's no git context
 # (tarball, detached build), skip silently — drift detection just won't fire
@@ -393,7 +393,7 @@ rm -rf "$GHOSTTY_XCFRAMEWORK.old" "$AWESOMUX_SHARE_DIR.old"
 # (mid swift-build) can still lose a dir mid-link — that now fails loud
 # instead of linking a mixed tree. Upgrade path: versioned dirs + symlink
 # flip.
-if VENDOR_SHA="$(git -C "$GHOSTTY_DIR" rev-parse HEAD 2>/dev/null)"; then
+if VENDOR_SHA="$(git -C "$GHOSTTY_BUILD_DIR" rev-parse HEAD 2>/dev/null)"; then
   printf '%s\n' "$VENDOR_SHA" > "$ARTIFACT_DIR/.built-from-sha.tmp"
   mv "$ARTIFACT_DIR/.built-from-sha.tmp" "$ARTIFACT_DIR/.built-from-sha"
 fi

@@ -52,8 +52,9 @@ echo stale > "$artifacts/.built-scripts"
 expect_no_reuse "a different build script"
 ghostty_build_scripts_digest "$TEMP_DIR/built" > "$artifacts/.built-scripts"
 
+# Git quotes the non-ASCII letter when it lists this path. macOS reads it as "s".
 blob="$(git -C "$TEMP_DIR/built" hash-object -w "$artifacts/.built-optimize")"
-git -C "$TEMP_DIR/built" update-index --add --cacheinfo "100644,$blob,.BUILD/ghostty/.built-optimize"
+git -C "$TEMP_DIR/built" update-index --add --cacheinfo "100644,$blob,.BUILD/ghoſtty/.built-optimize"
 expect_no_reuse "artifacts in its index"
 
 # The state that git rm --cached leaves behind: in the last commit, not the index.
@@ -65,6 +66,10 @@ git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$committed"
 expect_no_reuse "artifacts in its last commit"
 
 git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$base"
+# The main checkout is accepted at another pin, but an exact match must win.
+mkdir -p "$TEMP_DIR/main/.build"
+cp -R "$artifacts" "$TEMP_DIR/main/.build/"
+echo 0000000000000000000000000000000000000000 > "$TEMP_DIR/main/.build/ghostty/.built-from-sha"
 "$TEMP_DIR/fresh/script/ensure_ghostty_artifacts.sh"
 if [[ -L "$TEMP_DIR/fresh/.build/ghostty" ]] || ! diff -r "$artifacts" "$TEMP_DIR/fresh/.build/ghostty"; then
   echo "error: exact-pin artifacts were not cloned from the other worktree" >&2
