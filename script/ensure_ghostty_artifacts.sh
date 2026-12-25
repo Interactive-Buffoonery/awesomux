@@ -185,7 +185,7 @@ EOF
 # again: a rebuild removes them before it swaps files, so a torn copy fails.
 # They are also published last, so a failed swap leaves a tree that rebuilds.
 _clone_sibling_artifacts() {
-  local sibling candidate staging
+  local sibling candidate staging tracked
   local build_script="script/build_ghostty_xcframework.sh"
   local REQUIRE_GHOSTTY_PIN_MATCH=1
 
@@ -193,6 +193,8 @@ _clone_sibling_artifacts() {
     candidate="$sibling/.build/ghostty"
     # A symlink leads back to the parent, which is in this list itself.
     [[ "$sibling" != "$ROOT_DIR" && -d "$candidate" && ! -L "$candidate" ]] || continue
+    # A branch can commit files under .build. Only a local build is trusted.
+    tracked="$(git -C "$sibling" ls-files -- .build 2>/dev/null)" && [[ -z "$tracked" ]] || continue
     # The stamps do not cover the build script, so compare it directly.
     cmp -s "$sibling/$build_script" "$ROOT_DIR/$build_script" || continue
     _ghostty_artifacts_present "$candidate" 2>/dev/null || continue
