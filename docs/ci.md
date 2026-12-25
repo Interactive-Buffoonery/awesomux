@@ -135,6 +135,12 @@ On a cache miss, `.github/actions/prepare-native` installs pinned Zig and the Me
 then runs `script/ensure_ghostty_artifacts.sh` with exact-pin enforcement. There
 is no general `.build` cache.
 
+`.github/workflows/ghostty-cache.yml` fills that cache on `main` when the
+Ghostty pin, its patches, its build scripts or the toolchain pins change. It also runs every five
+days so the cache does not expire. Every ref can read a cache from `main`, but a
+tag cannot read a cache from another tag, so this is what lets a release skip
+the Ghostty build. If the cache is missing, each job builds Ghostty itself.
+
 Slash-command and native `workflow_dispatch` runs are restore-only at the
 action level and execute in a unique disposable branch cache scope. This second
 boundary matters because a process running in an Actions job can access the
