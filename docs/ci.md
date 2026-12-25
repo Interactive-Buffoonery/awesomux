@@ -82,8 +82,9 @@ On an open, non-draft, same-repository pull request, a login listed in the
 | `/ci system` | System test group |
 
 Capitalization changes, leading or trailing whitespace, extra lines, and any
-other arguments are rejected. Comments that do not start with `/ci` do not start
-a runner. The workflow reacts with eyes only after the request is authorized.
+other arguments are rejected. Comments that do not start with `/ci`, in any
+letter case, do not start a runner. The workflow reacts with eyes only after the
+request is authorized.
 
 Each accepted comment captures the pull request's current 40-character head
 SHA. The request dispatcher creates a unique execution ref at the captured
