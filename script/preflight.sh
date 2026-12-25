@@ -22,6 +22,7 @@ cd "$ROOT_DIR"
 "$ROOT_DIR/script/update_string_catalog.sh" --check
 "$ROOT_DIR/script/check_test_waits.sh"
 "$ROOT_DIR/script/test-format.sh"
+"$ROOT_DIR/script/test-ghostty-artifact-reuse.sh"
 "$ROOT_DIR/script/format.sh" --lint
 "$ROOT_DIR/script/test-ci-automation.sh"
 "$ROOT_DIR/script/check_ghostty_license_pins.sh"

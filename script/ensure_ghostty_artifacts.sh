@@ -12,7 +12,8 @@
 #      parent's artifacts were built against (recorded in
 #      .build/ghostty/.built-from-sha by build_ghostty_xcframework.sh), warn in
 #      development mode or fall through to rebuild in exact-pin mode.
-#   3. Fall through to script/build_ghostty_xcframework.sh.
+#   3. Another worktree has artifacts built from exactly this pin → clone them.
+#   4. Fall through to script/build_ghostty_xcframework.sh.
 #
 # Idempotent. Stale symlinks (pointing at incomplete artifacts) are removed
 # and re-evaluated rather than trusted.
@@ -30,7 +31,8 @@ Usage: script/ensure_ghostty_artifacts.sh
 
 Ensure .build/ghostty contains complete artifacts for the requested optimize
 mode. Reuse valid local artifacts, link compatible parent-worktree artifacts,
-or build Ghostty from the pinned submodule when needed.
+clone exact-pin artifacts from another worktree, or build Ghostty from the
+pinned submodule when needed.
 
 Arguments:
   --help, -h                           Show this help and exit.
@@ -178,6 +180,42 @@ EOF
   return 0
 }
 
+# Copies artifacts from another worktree that built exactly this pin. A copy, not
+# a symlink, because worktrees get deleted. Stamps are copied last and checked
+# again: a rebuild removes them before it swaps files, so a torn copy fails.
+# They are also published last, so a failed swap leaves a tree that rebuilds.
+_clone_sibling_artifacts() {
+  local sibling candidate staging
+  local build_script="script/build_ghostty_xcframework.sh"
+  local REQUIRE_GHOSTTY_PIN_MATCH=1
+
+  while IFS= read -r sibling; do
+    candidate="$sibling/.build/ghostty"
+    # A symlink leads back to the parent, which is in this list itself.
+    [[ "$sibling" != "$ROOT_DIR" && -d "$candidate" && ! -L "$candidate" ]] || continue
+    # The stamps do not cover the build script, so compare it directly.
+    cmp -s "$sibling/$build_script" "$ROOT_DIR/$build_script" || continue
+    _ghostty_artifacts_present "$candidate" 2>/dev/null || continue
+
+    mkdir -p "$ROOT_DIR/.build"
+    staging="$(mktemp -d "$ROOT_DIR/.build/ghostty-clone.XXXXXX")"
+    # -c makes an APFS clone, which shares disk blocks with the original.
+    if cp -cR "$candidate/GhosttyKit.xcframework" "$candidate/share" "$staging/" \
+        && cp "$candidate"/.built-{zig-version,awesomux-extension,optimize,from-sha} "$staging/" \
+        && _ghostty_artifacts_present "$staging" \
+        && mkdir -p "$ARTIFACT_DIR" \
+        && rm -rf "$ARTIFACT_DIR"/.built-* "$ARTIFACT_DIR/GhosttyKit.xcframework" "$ARTIFACT_DIR/share" \
+        && mv "$staging/GhosttyKit.xcframework" "$staging/share" "$ARTIFACT_DIR/" \
+        && mv "$staging"/.built-* "$ARTIFACT_DIR/"; then
+      rmdir "$staging"
+      echo "[ensure_ghostty_artifacts] cloned exact-pin artifacts from $candidate" >&2
+      return 0
+    fi
+    rm -rf "$staging"
+  done < <(git -C "$ROOT_DIR" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+  return 1
+}
+
 # 1. Local artifacts already present. File checks through $ARTIFACT_DIR follow
 # worktree symlinks, so they validate the tree the build will actually consume.
 # Switching branches can change HEAD:vendor/ghostty without re-invoking step 2,
@@ -206,8 +244,8 @@ if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --git-dir >/de
     fi
 
     # If a real (non-symlink) directory exists, treat it as an in-progress
-    # local build — fall through to step 3 (rebuild), which resumes the Zig
-    # cache rather than clobbering the partial dir with a symlink.
+    # local build — fall through to steps 3 and 4 rather than clobbering it
+    # with a symlink.
     if [[ -d "$ARTIFACT_DIR" && ! -L "$ARTIFACT_DIR" ]]; then
       : # intentional no-op; fallthrough to local rebuild
     elif _ghostty_artifacts_present "$PARENT_ARTIFACT_DIR"; then
@@ -216,12 +254,17 @@ if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --git-dir >/de
       echo "[ensure_ghostty_artifacts] symlinked $ARTIFACT_DIR -> $PARENT_ARTIFACT_DIR" >&2
       exit 0
     else
-      echo "[ensure_ghostty_artifacts] parent main checkout at $PARENT_REPO does not have a complete .build/ghostty for optimize=$EXPECTED_GHOSTTY_OPTIMIZE — falling back to a local rebuild." >&2
+      echo "[ensure_ghostty_artifacts] parent main checkout at $PARENT_REPO does not have a complete .build/ghostty for optimize=$EXPECTED_GHOSTTY_OPTIMIZE — checking other worktrees before a local rebuild." >&2
     fi
   fi
 fi
 
-# 3. Fall through: rebuild from vendor/ghostty.
+# 3. Another worktree already built this exact pin → clone its artifacts.
+if _clone_sibling_artifacts; then
+  exit 0
+fi
+
+# 4. Fall through: rebuild from vendor/ghostty.
 # `git worktree add` does NOT recursively init submodules, so a worktree
 # may have an empty vendor/ghostty even though the main checkout's is fine.
 if [[ "$REQUIRE_GHOSTTY_PIN_MATCH" == 1 ]]; then
