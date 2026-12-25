@@ -41,7 +41,6 @@ struct SSHSessionFinderTests {
                 #expect(row.created == 10)
                 #expect(row.clients == (scenario == "banner" ? 2 : 0))
                 #expect(row.cwd == (scenario == "banner" ? "/tmp/a b" : nil))
-                #expect(row.ended == (scenario == "ended"))
             } else {
                 #expect(inventory.sessions.isEmpty)
                 #expect(inventory.skipped == 1)

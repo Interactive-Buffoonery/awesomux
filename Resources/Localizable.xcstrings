@@ -6260,16 +6260,6 @@
     "Remove" : {
       "comment" : "Button that deletes a custom command\nRevoke a saved remote browser permission"
     },
-    "Remove “%arg” on “%arg”? Its shell has already ended." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove “%1$arg” on “%2$arg”? Its shell has already ended."
-          }
-        }
-      }
-    },
     "Remove “%arg”?" : {
       "comment" : "Title of the confirmation dialog before deleting a custom command"
     },
@@ -7098,9 +7088,6 @@
       }
     },
     "Shell command" : {
-
-    },
-    "Shell ended" : {
 
     },
     "Shell workspace" : {

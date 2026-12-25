@@ -419,7 +419,7 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
     /// hide is checked on the far side. Asserted on the script rather than
     /// through both quoting layers, where it is an unreadable blob.
 
-    @Test(arguments: ["amx", "zmx", "home-app", "system-app", "function", "missing"])
+    @Test(arguments: ["amx", "zmx", "home-app", "system-app", "function", "unexported-prefix", "missing"])
     func discoveryExecutesBackendFallbacks(scenario: String) throws {
         let directory = try TemporaryDirectory(prefix: "amx-discovery")
         let root = directory.url
@@ -445,16 +445,24 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
             try executable(shell, "[ \"$1\" = -lc ] || exit 91\nexec /bin/sh -c 'amx() { echo wrong; }; '" + "\"$2\"\n")
             try executable(bin.appending(path: "zmx"), marker)
         }
+        if scenario == "unexported-prefix" {
+            try executable(
+                shell, "exec /bin/sh -c 'unset ZMX_SESSION_PREFIX; ZMX_SESSION_PREFIX=shell-only-; '" + "\"$2\"\n")
+            try executable(bin.appending(path: "zmx"), marker)
+        }
         let backend =
             switch scenario {
-            case "function": bin.appending(path: "zmx").path
+            case "function", "unexported-prefix": bin.appending(path: "zmx").path
             case "home-app": home.appending(path: "Applications/awesoMux.app/Contents/MacOS/amx").path
             case "system-app": systemApp.path
             default: bin.appending(path: scenario).path
             }
         for (command, action, preamble) in [
             (AmxBackend.remoteBackendDiscoveryCommand(sessionName: Self.sessionName), "attach:dev", ""),
-            (AmxBackend.remoteBackendDiscoveryCommand(action: .list), "list:", "awesomux-sessions:team-\n"),
+            (
+                AmxBackend.remoteBackendDiscoveryCommand(action: .list), "list:",
+                "awesomux-sessions:\(scenario == "unexported-prefix" ? "" : "team-")\n"
+            ),
             (AmxBackend.remoteBackendDiscoveryCommand(action: .kill(Self.sessionName)), "kill:dev", ""),
         ] {
             let script = command.replacingOccurrences(

@@ -10,7 +10,6 @@ struct SSHSessionInventory: Sendable {
         let created: Int
         let clients: Int
         let cwd: String?
-        let ended: Bool
 
         var id: RemoteSessionName { name }
 
@@ -68,7 +67,7 @@ struct SSHSessionInventory: Sendable {
                 .flatMap { Data(base64Encoded: String($0)) }
                 .flatMap { String(data: $0, encoding: .utf8) }
                 .flatMap(RemoteWorkingDirectoryValidator.validatedReportedDirectory)
-            sessions.append(Session(name: name, pid: pid, created: created, clients: clients, cwd: cwd, ended: fields["ended"] != nil))
+            sessions.append(Session(name: name, pid: pid, created: created, clients: clients, cwd: cwd))
         }
         return Self(sessions: sessions, skipped: skipped, prefix: prefix, unavailable: unavailable)
     }

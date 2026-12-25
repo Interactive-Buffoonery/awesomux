@@ -1136,7 +1136,10 @@ enum AmxBackend {
         // here is exactly where such a wrapper lives.
         var clauses: [String] = []
         if case .list = action {
-            clauses.append("printf \"%s\" \"\(SSHSessionInventory.marker)$ZMX_SESSION_PREFIX\"; echo")
+            // A child shell sees only an exported prefix, just as the backend does.
+            clauses.append(
+                "/bin/sh -c \"printf %s \\\"\(SSHSessionInventory.marker)\\$ZMX_SESSION_PREFIX\\\"; echo\""
+            )
         }
         clauses += ["amx", "zmx"].map {
             "command -v \($0) 2>/dev/null | grep -q \"^/\" && exec \($0) \(arguments)"
