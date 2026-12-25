@@ -261,6 +261,8 @@ on request, without credential or host-key prompts. Closing a tab or pane
 still detaches. There is no automatic lookup, polling, or cleanup.
 
 Before ending a session, awesoMux lists again and checks the name, PID, and
-creation time against the confirmed row. It sends a separate named kill and
-lists again to verify the original identity is gone. A session can still be
-replaced between the separate check and kill commands.
+creation time against the confirmed row. It then sends a separate kill and
+lists again to verify the original identity is gone. When the remote backend
+supports verified kill, the backend checks the PID and creation time again on
+the connection that ends the session. Stock zmx and older amx only accept a
+name, so there a session can still be replaced between the check and the kill.

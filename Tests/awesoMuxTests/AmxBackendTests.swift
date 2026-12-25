@@ -419,7 +419,7 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
     /// hide is checked on the far side. Asserted on the script rather than
     /// through both quoting layers, where it is an unreadable blob.
 
-    @Test(arguments: ["amx", "zmx", "home-app", "system-app", "function", "unexported-prefix", "missing"])
+    @Test(arguments: ["amx", "zmx", "home-app", "system-app", "function", "unexported-prefix", "verified-kill", "missing"])
     func discoveryExecutesBackendFallbacks(scenario: String) throws {
         let directory = try TemporaryDirectory(prefix: "amx-discovery")
         let root = directory.url
@@ -437,7 +437,7 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
         }
         let shell = root.appending(path: "login-shell")
         try executable(shell, "[ \"$1\" = -lc ] || exit 91\nexec /bin/sh -c \"$2\"\n")
-        let marker = "printf '%s:%s:%s' \"$0\" \"$1\" \"$2\"\n"
+        let marker = "printf '%s:%s' \"$0\" \"$*\"\n"
         if scenario == "amx" || scenario == "zmx" { try executable(bin.appending(path: scenario), marker) }
         if scenario == "home-app" { try executable(home.appending(path: "Applications/awesoMux.app/Contents/MacOS/amx"), marker) }
         if scenario == "system-app" { try executable(systemApp, marker) }
@@ -450,20 +450,27 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
                 shell, "exec /bin/sh -c 'unset ZMX_SESSION_PREFIX; ZMX_SESSION_PREFIX=shell-only-; '" + "\"$2\"\n")
             try executable(bin.appending(path: "zmx"), marker)
         }
+        if scenario == "verified-kill" {
+            try executable(bin.appending(path: "zmx"), "[ \"$1\" = help ] && echo '--expect-created' && exit\n" + marker)
+        }
+        let session = SSHSessionInventory.Session(name: Self.sessionName, pid: 41, created: 1_700_000_000, clients: 0, cwd: nil)
         let backend =
             switch scenario {
-            case "function", "unexported-prefix": bin.appending(path: "zmx").path
+            case "function", "unexported-prefix", "verified-kill": bin.appending(path: "zmx").path
             case "home-app": home.appending(path: "Applications/awesoMux.app/Contents/MacOS/amx").path
             case "system-app": systemApp.path
             default: bin.appending(path: scenario).path
             }
         for (command, action, preamble) in [
-            (AmxBackend.remoteBackendDiscoveryCommand(sessionName: Self.sessionName), "attach:dev", ""),
+            (AmxBackend.remoteBackendDiscoveryCommand(sessionName: Self.sessionName), "attach dev", ""),
             (
-                AmxBackend.remoteBackendDiscoveryCommand(action: .list), "list:",
+                AmxBackend.remoteBackendDiscoveryCommand(action: .list), "list",
                 "awesomux-sessions:\(scenario == "unexported-prefix" ? "" : "team-")\n"
             ),
-            (AmxBackend.remoteBackendDiscoveryCommand(action: .kill(Self.sessionName)), "kill:dev", ""),
+            (
+                AmxBackend.remoteBackendDiscoveryCommand(action: .kill(session)),
+                "kill dev" + (scenario == "verified-kill" ? " --expect-pid 41 --expect-created 1700000000" : ""), ""
+            ),
         ] {
             let script = command.replacingOccurrences(
                 of: "\"/Applications/awesoMux.app/Contents/MacOS/amx\"",

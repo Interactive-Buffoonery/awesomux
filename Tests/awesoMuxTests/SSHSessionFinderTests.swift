@@ -48,8 +48,8 @@ struct SSHSessionFinderTests {
         }
     }
 
-    @Test
-    func refusesToEndReplacedSession() async throws {
+    @Test(arguments: [false, true])
+    func refusesToEndReplacedSession(replacedAfterCheck: Bool) async throws {
         let directory = try TemporaryDirectory(prefix: "ssh-end-session")
         let executable = directory.url.appending(path: "ssh-fixture")
         let killRecord = directory.url.appending(path: "kill-attempt")
@@ -57,15 +57,18 @@ struct SSHSessionFinderTests {
             #!/bin/sh
             for command do :; done
             case "$command" in
-                *" kill dev"*) : > "$KILL_RECORD" ;;
-                *) printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=456\\tclients=0\\tcreated=20\\n' ;;
+                *" kill dev"*) : > "$KILL_RECORD"; exit 3 ;;
+                *) [ "$REPLACED_AFTER_CHECK" = true ] && [ ! -e "$KILL_RECORD" ] &&
+                    exec printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=123\\tclients=0\\tcreated=10\\n'
+                    printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=456\\tclients=0\\tcreated=20\\n' ;;
             esac
             """
         try Data(script.utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
         let finder = SSHSessionFinder(
             runner: BoundedCommandRunner(
-                executableCandidates: [executable.path], environment: ["KILL_RECORD": killRecord.path]
+                executableCandidates: [executable.path],
+                environment: ["KILL_RECORD": killRecord.path, "REPLACED_AFTER_CHECK": "\(replacedAfterCheck)"]
             )
         )
         let original = try #require(
@@ -74,9 +77,9 @@ struct SSHSessionFinderTests {
             ))
         let session = try #require(original.sessions.first)
         let result = try await finder.end(session, in: original, destination: "fixture")
-        #expect(!FileManager.default.fileExists(atPath: killRecord.path))
+        #expect(FileManager.default.fileExists(atPath: killRecord.path) == replacedAfterCheck)
         guard case .changed(let fresh) = result else {
-            Issue.record("Expected the replaced session to be returned without sending kill")
+            Issue.record("Expected the replacement to be reported as changed")
             return
         }
         #expect(fresh.sessions.first?.pid == 456)
