@@ -537,10 +537,7 @@ struct SessionManagerPanel: View {
                 Button {
                     confirmOrReap(row)
                 } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.aw.text3)
-                        .frame(width: 28, height: 28)
+                    SessionEndIcon()
                 }
                 .buttonStyle(.plain)
                 .disabled(!model.canEndSessions)
@@ -859,5 +856,14 @@ struct SessionManagerDangerButtonStyle: ButtonStyle {
                 Color.aw.red.opacity(configuration.isPressed ? 0.85 : 1),
                 in: RoundedRectangle(cornerRadius: AwRadius.button)
             )
+    }
+}
+
+struct SessionEndIcon: View {
+    var body: some View {
+        Image(systemName: "trash")
+            .font(.system(size: 12))
+            .foregroundStyle(Color.aw.text3)
+            .frame(width: 28, height: 28)
     }
 }

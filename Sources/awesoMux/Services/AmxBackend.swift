@@ -1108,7 +1108,22 @@ enum AmxBackend {
     /// Internal rather than private so the tests can read the script itself:
     /// asserted through both quoting layers it is an unreviewable blob.
     static func remoteBackendDiscoveryCommand(sessionName: RemoteSessionName) -> String {
-        let name = sessionName.rawValue
+        remoteBackendDiscoveryCommand(action: .attach(sessionName))
+    }
+
+    enum RemoteBackendAction {
+        case attach(RemoteSessionName)
+        case list
+        case kill(RemoteSessionName)
+    }
+
+    static func remoteBackendDiscoveryCommand(action: RemoteBackendAction) -> String {
+        let arguments =
+            switch action {
+            case .attach(let name): "attach \(name.rawValue)"
+            case .list: "list"
+            case .kill(let name): "kill \(name.rawValue)"
+            }
         // `| grep -q "^/"` is load-bearing, not belt-and-braces. `command -v`
         // reports shell FUNCTIONS and aliases as readily as files, and `exec`
         // resolves neither — it execve's a file found on PATH. A failed `exec`
@@ -1119,11 +1134,15 @@ enum AmxBackend {
         // function or alias, so requiring one keeps a wrapper in the user's
         // profile from swallowing every fallback — and the login shell sourced
         // here is exactly where such a wrapper lives.
-        var clauses = ["amx", "zmx"].map {
-            "command -v \($0) 2>/dev/null | grep -q \"^/\" && exec \($0) attach \(name)"
+        var clauses: [String] = []
+        if case .list = action {
+            clauses.append("printf \"%s\" \"\(SSHSessionInventory.marker)$ZMX_SESSION_PREFIX\"; echo")
+        }
+        clauses += ["amx", "zmx"].map {
+            "command -v \($0) 2>/dev/null | grep -q \"^/\" && exec \($0) \(arguments)"
         }
         clauses += remoteBundledBackendPaths.map {
-            "[ -x \"\($0)\" ] && exec \"\($0)\" attach \(name)"
+            "[ -x \"\($0)\" ] && exec \"\($0)\" \(arguments)"
         }
         clauses.append(
             "echo \"awesoMux: no amx or zmx found on this host."

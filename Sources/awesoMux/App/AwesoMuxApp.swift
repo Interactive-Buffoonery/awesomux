@@ -596,6 +596,8 @@ package struct AwesoMuxApp: App {
                     groupName: request.action.groupName,
                     initialDestination: request.initialDestination,
                     origin: request.origin,
+                    openSessions: sessionStore.groups.flatMap(\.sessions).flatMap(\.panes)
+                        .compactMap { $0.executionPlan.remoteOwnedExecution },
                     onCancel: { sshWorkspaceConnectRequest = nil },
                     onConnect: { execution in
                         switch request.action {

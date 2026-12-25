@@ -2236,6 +2236,9 @@
     "Connect via SSH…" : {
 
     },
+    "Connected" : {
+
+    },
     "Connected as %arg on %arg" : {
       "localizations" : {
         "en" : {
@@ -2490,6 +2493,9 @@
     "Couldn’t confirm the session ended. It may still be running." : {
       "comment" : "Session Manager error when End Session ran but the session's state could not be checked."
     },
+    "Couldn’t confirm whether the session ended." : {
+
+    },
     "Couldn’t connect or undo the saved managed SSH preference. Review it in Settings." : {
       "comment" : "Error when a failed SSH submission cannot roll back its remembered preference",
       "localizations" : {
@@ -2536,6 +2542,9 @@
     },
     "Couldn’t load local branches." : {
       "comment" : "Branch loading failure in worktree create form."
+    },
+    "Couldn’t look up sessions." : {
+
     },
     "Couldn’t Open Remote Markdown" : {
       "comment" : "Title when a remote Markdown fetch completed but nothing could be saved to show"
@@ -3159,6 +3168,16 @@
     "Enabling allows status probes; installing the plugin is a separate step" : {
       "comment" : "Accessibility hint for a disabled agent integration toggle."
     },
+    "End “%arg” on “%arg”? The shell and everything running in it will stop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "End “%1$arg” on “%2$arg”? The shell and everything running in it will stop."
+          }
+        }
+      }
+    },
     "End session" : {
 
     },
@@ -3168,10 +3187,22 @@
     "END SESSION" : {
 
     },
+    "End session “%arg”" : {
+
+    },
+    "End Session?" : {
+
+    },
     "End this " : {
 
     },
     "End this session?" : {
+
+    },
+    "Ended “%arg”." : {
+
+    },
+    "Ending session…" : {
 
     },
     "Enter a command." : {
@@ -3433,6 +3464,9 @@
     },
     "Find in this scrollback snapshot" : {
       "comment" : "Help for searching only the immutable Scrollback sheet text"
+    },
+    "Find Sessions" : {
+
     },
     "Finish or cancel the annotation before switching or closing document tabs." : {
       "comment" : "Feedback when a document tab shortcut is blocked by an open annotation draft"
@@ -4211,6 +4245,9 @@
     "Looking for project transcripts…" : {
       "comment" : "Project transcript scan progress"
     },
+    "Looking for sessions…" : {
+
+    },
     "macOS allows awesoMux banners, sounds, and badges." : {
       "comment" : "Notification permission status explanation."
     },
@@ -4760,6 +4797,9 @@
     "No agents to show" : {
       "comment" : "Empty global agent roster"
     },
+    "No amx or zmx was found on this host." : {
+
+    },
     "No apps added yet." : {
       "comment" : "Empty outside app list."
     },
@@ -4853,6 +4893,9 @@
     "No scrollback to show." : {
       "comment" : "Empty state in the Show Scrollback sheet when the pane returned no scrollback\nVoiceOver announcement when Show Scrollback finishes with no terminal history"
     },
+    "No sessions found." : {
+
+    },
     "No Source Control connection matches this Git remote." : {
 
     },
@@ -4902,6 +4945,9 @@
     },
     "Not checked yet" : {
       "comment" : "Diagnostics freshness"
+    },
+    "Not connected" : {
+
     },
     "Not Installed" : {
 
@@ -6202,6 +6248,9 @@
     "Remote session unavailable" : {
       "comment" : "Title on the overlay covering a remote-owned pane whose session could not be reached"
     },
+    "Remote sessions" : {
+
+    },
     "Remote snapshot from %arg" : {
       "comment" : "Help text for the Files toggle when the visible document is a read-only remote snapshot"
     },
@@ -6210,6 +6259,16 @@
     },
     "Remove" : {
       "comment" : "Button that deletes a custom command\nRevoke a saved remote browser permission"
+    },
+    "Remove “%arg” on “%arg”? Its shell has already ended." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove “%1$arg” on “%2$arg”? Its shell has already ended."
+          }
+        }
+      }
     },
     "Remove “%arg”?" : {
       "comment" : "Title of the confirmation dialog before deleting a custom command"
@@ -7041,6 +7100,9 @@
     "Shell command" : {
 
     },
+    "Shell ended" : {
+
+    },
     "Shell workspace" : {
       "comment" : "Fallback title for a recently closed shell workspace whose final terminal title was exit or logout."
     },
@@ -7793,6 +7855,12 @@
     "The helper won’t work for ordinary SSH connections. Remote agent status and file or Markdown handoff need a managed SSH workspace. The helper stays installed and still works when you use Connect via SSH or Make This Workspace Managed." : {
 
     },
+    "The host didn’t respond in time." : {
+
+    },
+    "The host may be offline or need a password or host-key approval. Connect in a terminal first." : {
+
+    },
     "The install record could not be read. Agent integration changes are blocked until it is accessible." : {
       "comment" : "Unreadable CLI agent plugin install manifest warning"
     },
@@ -7933,6 +8001,9 @@
     },
     "The session changed. End Session was canceled." : {
       "comment" : "Session Manager announcement when an open confirmation is no longer valid."
+    },
+    "The session is still there." : {
+
     },
     "The sessions awesoMux runs for it will be terminated." : {
       "comment" : "Clear-workspace confirmation line covering the panes whose sessions a local daemon owns."
@@ -8183,14 +8254,23 @@
     "This session belongs to an open pane. Ending it stops its shell and the running process and discards its scrollback." : {
       "comment" : "End Session warning for a busy open pane."
     },
+    "This session changed, so it was not ended." : {
+
+    },
     "This session is detached but can be restored. Ending it stops the shell and discards its scrollback — relaunch will no longer bring it back." : {
       "comment" : "End Session warning for an idle detached session."
     },
     "This session is detached but can be restored. Ending it stops the shell and the running process and discards its scrollback — relaunch will no longer bring it back." : {
       "comment" : "End Session warning for a busy detached session."
     },
+    "This session is open in awesoMux." : {
+
+    },
     "This session is still running and can’t be resumed" : {
       "comment" : "Unavailable reason for resuming a session while an agent still holds the terminal"
+    },
+    "This session may be in use in another window or on another device." : {
+
     },
     "This session still allows direct amx access to terminal history and input. When you’re ready, exit the shell and open a new pane to enable protection." : {
       "comment" : "Notice explaining how to replace an unmanaged command bridge session"

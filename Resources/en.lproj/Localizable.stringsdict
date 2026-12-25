@@ -578,6 +578,30 @@
             <string>%lld sessions</string>
         </dict>
     </dict>
+    <key>ssh.sessionsSkipped</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@items@</string>
+        <key>items</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>%lld other sessions can’t be opened here.</string>
+            <key>one</key>
+            <string>%lld other session can’t be opened here.</string>
+            <key>two</key>
+            <string>%lld other sessions can’t be opened here.</string>
+            <key>few</key>
+            <string>%lld other sessions can’t be opened here.</string>
+            <key>many</key>
+            <string>%lld other sessions can’t be opened here.</string>
+            <key>other</key>
+            <string>%lld other sessions can’t be opened here.</string>
+        </dict>
+    </dict>
     <key>accessibility.sessionManager.clients</key>
     <dict>
         <key>NSStringLocalizedFormatKey</key>
