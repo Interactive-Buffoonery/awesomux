@@ -159,9 +159,9 @@ struct SSHSessionFinderSection: View {
 
     private func row(_ session: SSHSessionInventory.Session) -> some View {
         let open = isOpen(session)
-        let selected = selectedName == session.name && !open && !session.ended
+        let selected = selectedName == session.name && !open
         return HStack {
-            if open || session.ended {
+            if open {
                 rowDetail(session, open: open)
             } else {
                 Button {
@@ -198,11 +198,9 @@ struct SSHSessionFinderSection: View {
         let age = RelativeAge.string(sinceEpoch: session.created, now: Int(Date().timeIntervalSince1970))
         // amx can count one attached terminal as two clients, so show no number.
         let status =
-            session.ended
-            ? String(localized: "Shell ended")
-            : open
-                ? String(localized: "Open in awesoMux")
-                : session.clients > 0 ? String(localized: "Connected") : String(localized: "Not connected")
+            open
+            ? String(localized: "Open in awesoMux")
+            : session.clients > 0 ? String(localized: "Connected") : String(localized: "Not connected")
         return VStack(alignment: .leading, spacing: 4) {
             Text(session.name.rawValue)
                 .awFont(AwFont.UI.label)
@@ -224,9 +222,7 @@ struct SSHSessionFinderSection: View {
 
     private func endDetail(_ session: SSHSessionInventory.Session, destination: String) -> String {
         let detail =
-            session.ended
-            ? String(localized: "Remove “\(session.name.rawValue)” on “\(destination)”? Its shell has already ended.")
-            : String(
+            String(
                 localized: "End “\(session.name.rawValue)” on “\(destination)”? The shell and everything running in it will stop."
             )
         if isOpen(session) {

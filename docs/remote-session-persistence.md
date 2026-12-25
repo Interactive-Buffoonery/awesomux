@@ -160,11 +160,10 @@ not exist and attaches to it if it does.
 
 The finder runs when you click **Find Sessions**. It shows the age, working
 folder when available and whether anything is connected. Sessions already open
-in awesoMux and sessions whose shells have ended are labelled and can’t be
-selected. Use **End Session** and confirm to stop a session and everything
-running in it. awesoMux checks the session before sending the end request and
-checks the list again afterward. If OpenSSH needs a password or host-key
-approval, connect in a terminal first.
+in awesoMux are labelled and can’t be selected. Use **End Session** and confirm
+to stop a session and everything running in it. awesoMux checks the session
+before sending the end request and checks the list again afterward. If OpenSSH
+needs a password or host-key approval, connect in a terminal first.
 
 Session names can use up to 64 letters, numbers, dots, dashes, or underscores.
 They cannot start with a dash or be `.` or `..`. Keep the name short because
