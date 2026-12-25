@@ -21,6 +21,11 @@ permissions: {}
 jobs:
   resolve:
     name: Resolve native request
+    # Skip ordinary comments before they start a runner. The resolver still
+    # checks the exact command and the author.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.issue.pull_request && startsWith(github.event.comment.body, '/ci')) }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

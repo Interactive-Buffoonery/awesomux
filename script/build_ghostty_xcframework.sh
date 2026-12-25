@@ -60,6 +60,7 @@ ZIG_BIN=""
 
 # shellcheck source=script/ghostty_link_archives.sh
 source "$ROOT_DIR/script/ghostty_link_archives.sh"
+GHOSTTY_BUILD_SCRIPTS_DIGEST="$(ghostty_build_scripts_digest "$ROOT_DIR")"
 
 find_archive() {
   local name="$1"
@@ -247,7 +248,9 @@ cleanup_ghostty_source() {
 }
 trap cleanup_ghostty_source EXIT
 GHOSTTY_BUILD_DIR="$(python3 "$ROOT_DIR/script/prepare_ghostty_source.py" --destination "$GHOSTTY_SOURCE_SCRATCH" --zig "$ZIG_BIN")"
-GHOSTTY_EXTENSION_FINGERPRINT="$(python3 "$ROOT_DIR/script/prepare_ghostty_source.py" --fingerprint)"
+# Read the fingerprint from the prepared source, because a branch switch can
+# change the inputs in this checkout at any time.
+GHOSTTY_EXTENSION_FINGERPRINT="$(cat "$GHOSTTY_BUILD_DIR/.awesomux-extension")"
 cd "$GHOSTTY_BUILD_DIR"
 
 # This wipes in-place diagnostic patches to fetched Zig dependencies under the
@@ -355,7 +358,7 @@ trap cleanup_staging EXIT
 rm -rf "$ARTIFACT_DIR"/.staging "$ARTIFACT_DIR"/.staging.* \
   "$GHOSTTY_XCFRAMEWORK.old" "$AWESOMUX_SHARE_DIR.old"
 mkdir -p "$STAGING_DIR/GhosttyKit.xcframework/macos-arm64/Headers"
-cp "$GHOSTTY_DIR/include/ghostty.h" "$STAGING_DIR/GhosttyKit.xcframework/macos-arm64/Headers/ghostty.h"
+cp "$GHOSTTY_BUILD_DIR/include/ghostty.h" "$STAGING_DIR/GhosttyKit.xcframework/macos-arm64/Headers/ghostty.h"
 for i in "${!GHOSTTY_LINK_ARCHIVES[@]}"; do
   archive="${GHOSTTY_LINK_ARCHIVES[$i]}"
   destination="$STAGING_DIR/$(ghostty_link_archive_dest_path "$archive")"
@@ -366,7 +369,8 @@ mkdir -p "$STAGING_DIR/share"
 ditto "$GHOSTTY_BUILT_SHARE_DIR" "$STAGING_DIR/share"
 
 rm -f "$ARTIFACT_DIR/.built-from-sha" "$ARTIFACT_DIR/.built-optimize" \
-  "$ARTIFACT_DIR/.built-zig-version" "$ARTIFACT_DIR/.built-awesomux-extension"
+  "$ARTIFACT_DIR/.built-zig-version" "$ARTIFACT_DIR/.built-awesomux-extension" \
+  "$ARTIFACT_DIR/.built-scripts"
 if [[ -e "$GHOSTTY_XCFRAMEWORK" ]]; then
   mv "$GHOSTTY_XCFRAMEWORK" "$GHOSTTY_XCFRAMEWORK.old"
 fi
@@ -377,8 +381,8 @@ fi
 mv "$STAGING_DIR/share" "$AWESOMUX_SHARE_DIR"
 rm -rf "$GHOSTTY_XCFRAMEWORK.old" "$AWESOMUX_SHARE_DIR.old"
 
-# Stamp the actual submodule HEAD that zig just compiled — not the parent's
-# committed gitlink. Worktrees that symlink this directory compare their own
+# Stamp the commit that zig just compiled, read from the prepared source. The
+# submodule can move during the build, and the parent's gitlink can differ. Worktrees that symlink this directory compare their own
 # HEAD:vendor/ghostty against this stamp to detect drift. See
 # script/ensure_ghostty_artifacts.sh. Best-effort: if there's no git context
 # (tarball, detached build), skip silently — drift detection just won't fire
@@ -391,7 +395,7 @@ rm -rf "$GHOSTTY_XCFRAMEWORK.old" "$AWESOMUX_SHARE_DIR.old"
 # (mid swift-build) can still lose a dir mid-link — that now fails loud
 # instead of linking a mixed tree. Upgrade path: versioned dirs + symlink
 # flip.
-if VENDOR_SHA="$(git -C "$GHOSTTY_DIR" rev-parse HEAD 2>/dev/null)"; then
+if VENDOR_SHA="$(git -C "$GHOSTTY_BUILD_DIR" rev-parse HEAD 2>/dev/null)"; then
   printf '%s\n' "$VENDOR_SHA" > "$ARTIFACT_DIR/.built-from-sha.tmp"
   mv "$ARTIFACT_DIR/.built-from-sha.tmp" "$ARTIFACT_DIR/.built-from-sha"
 fi
@@ -401,6 +405,14 @@ mv "$ARTIFACT_DIR/.built-optimize.tmp" "$ARTIFACT_DIR/.built-optimize"
 mv "$ARTIFACT_DIR/.built-zig-version.tmp" "$ARTIFACT_DIR/.built-zig-version"
 printf '%s\n' "$GHOSTTY_EXTENSION_FINGERPRINT" > "$ARTIFACT_DIR/.built-awesomux-extension.tmp"
 mv "$ARTIFACT_DIR/.built-awesomux-extension.tmp" "$ARTIFACT_DIR/.built-awesomux-extension"
+# Other worktrees copy this build only when the stamp matches their scripts. A
+# checkout during the build can mix versions, so leave the stamp out then. The
+# source directory is named after the fingerprint from before it was prepared.
+if [[ "$(ghostty_build_scripts_digest "$ROOT_DIR")" == "$GHOSTTY_BUILD_SCRIPTS_DIGEST" \
+    && "$GHOSTTY_BUILD_DIR" == *-"$GHOSTTY_EXTENSION_FINGERPRINT" ]]; then
+  printf '%s\n' "$GHOSTTY_BUILD_SCRIPTS_DIGEST" > "$ARTIFACT_DIR/.built-scripts.tmp"
+  mv "$ARTIFACT_DIR/.built-scripts.tmp" "$ARTIFACT_DIR/.built-scripts"
+fi
 
 echo "Built $GHOSTTY_XCFRAMEWORK"
 echo "Staged Ghostty link archives in $GHOSTTY_XCFRAMEWORK:"
