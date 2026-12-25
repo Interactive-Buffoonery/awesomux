@@ -165,9 +165,10 @@ struct SessionDetailView: View {
                 // The scope, not the bar, is what a display-only title write
                 // invalidates (issue #311): it hands the bar a COMPARED
                 // `LiveTitles` value so its `.equatable()` gate can tell an
-                // active-pane title move (which must re-key the resolve — the
-                // only `git checkout` signal, INT-523) from a background pane's
-                // spinner (which must not re-diff this bar's ~30-node tree).
+                // active-pane title move (which re-keys the fallback/display-input
+                // resolve alongside independent local HEAD watching) from a
+                // background pane's spinner (which must not re-diff this bar's
+                // ~30-node tree).
                 // `controlActiveState` and the accent are read out here for the
                 // same reason: an environment read made INSIDE a gated view
                 // stales behind the gate (PR #428).
