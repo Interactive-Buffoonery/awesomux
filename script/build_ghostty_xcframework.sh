@@ -60,6 +60,7 @@ ZIG_BIN=""
 
 # shellcheck source=script/ghostty_link_archives.sh
 source "$ROOT_DIR/script/ghostty_link_archives.sh"
+GHOSTTY_BUILD_SCRIPTS_DIGEST="$(ghostty_build_scripts_digest "$ROOT_DIR")"
 
 find_archive() {
   local name="$1"
@@ -366,7 +367,8 @@ mkdir -p "$STAGING_DIR/share"
 ditto "$GHOSTTY_BUILT_SHARE_DIR" "$STAGING_DIR/share"
 
 rm -f "$ARTIFACT_DIR/.built-from-sha" "$ARTIFACT_DIR/.built-optimize" \
-  "$ARTIFACT_DIR/.built-zig-version" "$ARTIFACT_DIR/.built-awesomux-extension"
+  "$ARTIFACT_DIR/.built-zig-version" "$ARTIFACT_DIR/.built-awesomux-extension" \
+  "$ARTIFACT_DIR/.built-scripts"
 if [[ -e "$GHOSTTY_XCFRAMEWORK" ]]; then
   mv "$GHOSTTY_XCFRAMEWORK" "$GHOSTTY_XCFRAMEWORK.old"
 fi
@@ -401,6 +403,12 @@ mv "$ARTIFACT_DIR/.built-optimize.tmp" "$ARTIFACT_DIR/.built-optimize"
 mv "$ARTIFACT_DIR/.built-zig-version.tmp" "$ARTIFACT_DIR/.built-zig-version"
 printf '%s\n' "$GHOSTTY_EXTENSION_FINGERPRINT" > "$ARTIFACT_DIR/.built-awesomux-extension.tmp"
 mv "$ARTIFACT_DIR/.built-awesomux-extension.tmp" "$ARTIFACT_DIR/.built-awesomux-extension"
+# Other worktrees copy this build only when the stamp matches their scripts. A
+# checkout during the build can mix script versions, so leave the stamp out then.
+if [[ "$(ghostty_build_scripts_digest "$ROOT_DIR")" == "$GHOSTTY_BUILD_SCRIPTS_DIGEST" ]]; then
+  printf '%s\n' "$GHOSTTY_BUILD_SCRIPTS_DIGEST" > "$ARTIFACT_DIR/.built-scripts.tmp"
+  mv "$ARTIFACT_DIR/.built-scripts.tmp" "$ARTIFACT_DIR/.built-scripts"
+fi
 
 echo "Built $GHOSTTY_XCFRAMEWORK"
 echo "Staged Ghostty link archives in $GHOSTTY_XCFRAMEWORK:"

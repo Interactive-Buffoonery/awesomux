@@ -15,7 +15,8 @@ git clone --quiet --shared "$ROOT_DIR" "$TEMP_DIR/main"
 git -C "$TEMP_DIR/main" worktree add --quiet --detach "$TEMP_DIR/built"
 git -C "$TEMP_DIR/main" worktree add --quiet --detach "$TEMP_DIR/fresh"
 for checkout in main built fresh; do
-  cp "$ROOT_DIR/script/ensure_ghostty_artifacts.sh" "$TEMP_DIR/$checkout/script/"
+  cp "$ROOT_DIR"/script/{ensure_ghostty_artifacts,build_ghostty_xcframework,ghostty_link_archives,zig_toolchain}.sh \
+    "$TEMP_DIR/$checkout/script/"
 done
 
 artifacts="$TEMP_DIR/built/.build/ghostty"
@@ -31,6 +32,7 @@ done
 echo 0 > "$artifacts/.built-zig-version"
 echo ReleaseFast > "$artifacts/.built-optimize"
 python3 "$TEMP_DIR/built/script/prepare_ghostty_source.py" --fingerprint > "$artifacts/.built-awesomux-extension"
+ghostty_build_scripts_digest "$TEMP_DIR/built" > "$artifacts/.built-scripts"
 
 # Without a match the script falls through to a rebuild, which stops here because
 # the submodule is not initialized.
@@ -46,20 +48,23 @@ echo 0000000000000000000000000000000000000000 > "$artifacts/.built-from-sha"
 expect_no_reuse "a different Ghostty pin"
 
 git -C "$TEMP_DIR/built" rev-parse HEAD:vendor/ghostty > "$artifacts/.built-from-sha"
-echo "# changed" >> "$TEMP_DIR/built/script/zig_toolchain.sh"
-touch -t 200001010000 "$TEMP_DIR/built/script"/*.sh
+echo stale > "$artifacts/.built-scripts"
 expect_no_reuse "a different build script"
+ghostty_build_scripts_digest "$TEMP_DIR/built" > "$artifacts/.built-scripts"
 
-git -C "$TEMP_DIR/built" checkout --quiet -- script/zig_toolchain.sh
-touch -t 209901010000 "$TEMP_DIR/built/script/zig_toolchain.sh"
-expect_no_reuse "a build script newer than the artifacts"
-
-touch -t 200001010000 "$TEMP_DIR/built/script/zig_toolchain.sh"
 blob="$(git -C "$TEMP_DIR/built" hash-object -w "$artifacts/.built-optimize")"
 git -C "$TEMP_DIR/built" update-index --add --cacheinfo "100644,$blob,.BUILD/ghostty/.built-optimize"
-expect_no_reuse "artifacts committed to its branch"
+expect_no_reuse "artifacts in its index"
 
+# The state that git rm --cached leaves behind: in the last commit, not the index.
+tree="$(git -C "$TEMP_DIR/built" write-tree)"
+committed="$(git -C "$TEMP_DIR/built" commit-tree -p HEAD -m test "$tree")"
 git -C "$TEMP_DIR/built" reset --quiet
+base="$(git -C "$TEMP_DIR/built" rev-parse HEAD)"
+git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$committed"
+expect_no_reuse "artifacts in its last commit"
+
+git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$base"
 "$TEMP_DIR/fresh/script/ensure_ghostty_artifacts.sh"
 if [[ -L "$TEMP_DIR/fresh/.build/ghostty" ]] || ! diff -r "$artifacts" "$TEMP_DIR/fresh/.build/ghostty"; then
   echo "error: exact-pin artifacts were not cloned from the other worktree" >&2

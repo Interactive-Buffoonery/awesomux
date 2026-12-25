@@ -184,8 +184,9 @@ EOF
 # a symlink, because worktrees get deleted. Stamps are published last,
 # so a failed swap leaves a tree that rebuilds.
 _clone_sibling_artifacts() {
-  local sibling candidate staging tracked script stamps generation
+  local sibling candidate staging tracked stamps generation scripts_digest
   local REQUIRE_GHOSTTY_PIN_MATCH=1
+  scripts_digest="$(ghostty_build_scripts_digest "$ROOT_DIR")" || return 1
 
   while IFS= read -r sibling; do
     candidate="$sibling/.build/ghostty"
@@ -193,16 +194,14 @@ _clone_sibling_artifacts() {
     [[ "$sibling" != "$ROOT_DIR" && -d "$candidate" && ! -L "$candidate" ]] || continue
     # A branch can commit files under .build, or .BUILD on a disk that ignores
     # case. Only a local build is trusted.
-    tracked="$(git -C "$sibling" ls-files -- ':(icase).build' 2>/dev/null)" && [[ -z "$tracked" ]] || continue
-    # The stamps do not cover the build scripts. Each must match ours and be older
-    # than the build, because a branch switch can change it after the build.
-    for script in build_ghostty_xcframework ghostty_link_archives zig_toolchain; do
-      cmp -s "$sibling/script/$script.sh" "$ROOT_DIR/script/$script.sh" \
-        && [[ "$candidate/.built-from-sha" -nt "$sibling/script/$script.sh" ]] || continue 2
-    done
+    if ! tracked="$(git -C "$sibling" ls-files 2>/dev/null && git -C "$sibling" ls-tree --name-only HEAD 2>/dev/null)" \
+        || grep -qiE '^\.build(/|$)' <<<"$tracked"; then
+      continue
+    fi
+    [[ "$(cat "$candidate/.built-scripts" 2>/dev/null)" == "$scripts_digest" ]] || continue
     # A rebuild replaces the stamp files, so the same files before and after the
     # copy mean that no rebuild swapped artifacts during it.
-    stamps=("$candidate"/.built-{zig-version,awesomux-extension,optimize,from-sha})
+    stamps=("$candidate"/.built-{zig-version,awesomux-extension,optimize,scripts,from-sha})
     generation="$(stat -f '%i %Fm' "${stamps[@]}" 2>/dev/null)" || continue
     _ghostty_artifacts_present "$candidate" 2>/dev/null || continue
 

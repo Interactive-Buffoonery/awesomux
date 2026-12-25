@@ -25,3 +25,9 @@ ghostty_link_archive_dest_path() {
 
   echo "GhosttyKit.xcframework/macos-arm64/$archive"
 }
+
+# Identifies the scripts that decide how Ghostty is built in the checkout at $1.
+ghostty_build_scripts_digest() {
+  (cd "$1/script" && shasum -a 256 build_ghostty_xcframework.sh ghostty_link_archives.sh zig_toolchain.sh) \
+    | shasum -a 256
+}
