@@ -1,0 +1,51 @@
+name: Ghostty cache
+
+# Builds Ghostty once on main so that release, `/ci` and tint-contrast runs can
+# restore it. GitHub does not share a cache between tags, but every ref can
+# read the caches of the default branch.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "vendor/ghostty"
+      - "native/**"
+      - "script/prepare_ghostty_source.py"
+      - "script/build_ghostty_xcframework.sh"
+      - "Sources/GhosttyKit/AwesoMuxGhostty.h"
+      - ".xcode-version"
+      - ".swift-version-macos"
+      - ".github/actions/prepare-native/action.yml"
+      - ".github/workflows/ghostty-cache.yml"
+  schedule:
+    # GitHub deletes a cache that nothing reads for 7 days. A run that finds
+    # the cache only restores it, which keeps it for 7 more days.
+    - cron: "0 7 */5 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghostty-cache-${{ github.ref }}
+
+jobs:
+  warm:
+    name: Warm Ghostty cache
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.NATIVE_CI_RUNNER || 'xcode-27' }}
+    timeout-minutes: 40
+    env:
+      # Part of the cache key. Keep it the same as in release.yml.
+      AWESOMUX_GHOSTTY_OPTIMIZE: ReleaseFast
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Restore or build Ghostty
+        uses: ./.github/actions/prepare-native
+        with:
+          save-cache: "true"
