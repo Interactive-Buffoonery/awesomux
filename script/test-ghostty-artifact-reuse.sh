@@ -59,7 +59,9 @@ expect_no_reuse "artifacts in its index"
 
 # The state that git rm --cached leaves behind: in the last commit, not the index.
 tree="$(git -C "$TEMP_DIR/built" write-tree)"
-committed="$(git -C "$TEMP_DIR/built" commit-tree -p HEAD -m test "$tree")"
+# Copy the commit instead of making one, which needs a Git identity.
+committed="$(git -C "$TEMP_DIR/built" cat-file commit HEAD | sed "1s/.*/tree $tree/" \
+  | git -C "$TEMP_DIR/built" hash-object -t commit -w --stdin)"
 git -C "$TEMP_DIR/built" reset --quiet
 base="$(git -C "$TEMP_DIR/built" rev-parse HEAD)"
 git -C "$TEMP_DIR/built" update-ref --no-deref HEAD "$committed"
