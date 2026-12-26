@@ -419,7 +419,7 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
     /// hide is checked on the far side. Asserted on the script rather than
     /// through both quoting layers, where it is an unreadable blob.
 
-    @Test(arguments: ["amx", "zmx", "home-app", "system-app", "function", "missing"])
+    @Test(arguments: ["amx", "zmx", "home-app", "system-app", "function", "unexported-prefix", "verified-kill", "missing"])
     func discoveryExecutesBackendFallbacks(scenario: String) throws {
         let directory = try TemporaryDirectory(prefix: "amx-discovery")
         let root = directory.url
@@ -437,29 +437,57 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
         }
         let shell = root.appending(path: "login-shell")
         try executable(shell, "[ \"$1\" = -lc ] || exit 91\nexec /bin/sh -c \"$2\"\n")
-        let marker = "printf '%s:%s' \"$1\" \"$2\"\n"
+        let marker = "printf '%s:%s' \"$0\" \"$*\"\n"
         if scenario == "amx" || scenario == "zmx" { try executable(bin.appending(path: scenario), marker) }
         if scenario == "home-app" { try executable(home.appending(path: "Applications/awesoMux.app/Contents/MacOS/amx"), marker) }
         if scenario == "system-app" { try executable(systemApp, marker) }
-        var script = AmxBackend.remoteBackendDiscoveryCommand(sessionName: Self.sessionName)
-            .replacingOccurrences(of: "/Applications/awesoMux.app/Contents/MacOS/amx", with: systemApp.path)
-        // Only the fixed system fallback is redirected; HOME's lookup remains literal.
-        script = script.replacingOccurrences(of: "$HOME" + root.path, with: "$HOME")
         if scenario == "function" {
             try executable(shell, "[ \"$1\" = -lc ] || exit 91\nexec /bin/sh -c 'amx() { echo wrong; }; '" + "\"$2\"\n")
             try executable(bin.appending(path: "zmx"), marker)
         }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", script]
-        process.environment = ["PATH": bin.path, "HOME": home.path, "SHELL": shell.path]
-        let captured = try captureOutput(of: process)
-        #expect(process.terminationStatus == (scenario == "missing" ? 127 : 0), "\(captured.stderr)")
-        if scenario == "missing" {
-            #expect(captured.stdout.isEmpty)
-            #expect(captured.stderr.contains("no amx or zmx found"))
-        } else {
-            #expect(captured.stdout == "attach:dev")
+        if scenario == "unexported-prefix" {
+            try executable(
+                shell, "exec /bin/sh -c 'unset ZMX_SESSION_PREFIX; ZMX_SESSION_PREFIX=shell-only-; '" + "\"$2\"\n")
+            try executable(bin.appending(path: "zmx"), marker)
+        }
+        if scenario == "verified-kill" {
+            try executable(bin.appending(path: "zmx"), "[ \"$1\" = help ] && echo '--expect-created' && exit\n" + marker)
+        }
+        let session = SSHSessionInventory.Session(name: Self.sessionName, pid: 41, created: 1_700_000_000, clients: 0, cwd: nil)
+        let backend =
+            switch scenario {
+            case "function", "unexported-prefix", "verified-kill": bin.appending(path: "zmx").path
+            case "home-app": home.appending(path: "Applications/awesoMux.app/Contents/MacOS/amx").path
+            case "system-app": systemApp.path
+            default: bin.appending(path: scenario).path
+            }
+        for (command, action, preamble) in [
+            (AmxBackend.remoteBackendDiscoveryCommand(sessionName: Self.sessionName), "attach dev", ""),
+            (
+                AmxBackend.remoteBackendDiscoveryCommand(action: .list), "list",
+                "awesomux-sessions:\(scenario == "unexported-prefix" ? "" : "team-")\n"
+            ),
+            (
+                AmxBackend.remoteBackendDiscoveryCommand(action: .kill(session)),
+                "kill dev" + (scenario == "verified-kill" ? " --expect-pid 41 --expect-created 1700000000" : ""), ""
+            ),
+        ] {
+            let script = command.replacingOccurrences(
+                of: "\"/Applications/awesoMux.app/Contents/MacOS/amx\"",
+                with: "\"\(systemApp.path)\""
+            )
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", script]
+            process.environment = ["PATH": bin.path, "HOME": home.path, "SHELL": shell.path, "ZMX_SESSION_PREFIX": "team-"]
+            let captured = try captureOutput(of: process)
+            #expect(process.terminationStatus == (scenario == "missing" ? 127 : 0), "\(captured.stderr)")
+            if scenario == "missing" {
+                #expect(captured.stdout == preamble)
+                #expect(captured.stderr.contains("no amx or zmx found"))
+            } else {
+                #expect(captured.stdout == "\(preamble)\(backend):\(action)")
+            }
         }
     }
 

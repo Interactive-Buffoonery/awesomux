@@ -369,6 +369,15 @@ enum LocalizedPluralStrings {
         )
     }
 
+    static func sshSessionsSkipped(count: Int, bundle: Bundle = .main) -> String {
+        localizedPlural(
+            key: "ssh.sessionsSkipped",
+            count: count,
+            bundle: bundle,
+            comment: "Number of remote sessions unavailable in the SSH session finder."
+        )
+    }
+
     static func sessionManagerAutoCleanupDays(count: Int, bundle: Bundle = .main) -> String {
         localizedPlural(
             key: sessionManagerAutoCleanupDaysKey,

@@ -1108,7 +1108,22 @@ enum AmxBackend {
     /// Internal rather than private so the tests can read the script itself:
     /// asserted through both quoting layers it is an unreviewable blob.
     static func remoteBackendDiscoveryCommand(sessionName: RemoteSessionName) -> String {
-        let name = sessionName.rawValue
+        remoteBackendDiscoveryCommand(action: .attach(sessionName))
+    }
+
+    enum RemoteBackendAction {
+        case attach(RemoteSessionName)
+        case list
+        case kill(SSHSessionInventory.Session)
+    }
+
+    static func remoteBackendDiscoveryCommand(action: RemoteBackendAction) -> String {
+        let arguments =
+            switch action {
+            case .attach(let name): "attach \(name.rawValue)"
+            case .list: "list"
+            case .kill(let session): "kill \(session.name.rawValue)"
+            }
         // `| grep -q "^/"` is load-bearing, not belt-and-braces. `command -v`
         // reports shell FUNCTIONS and aliases as readily as files, and `exec`
         // resolves neither — it execve's a file found on PATH. A failed `exec`
@@ -1119,11 +1134,25 @@ enum AmxBackend {
         // function or alias, so requiring one keeps a wrapper in the user's
         // profile from swallowing every fallback — and the login shell sourced
         // here is exactly where such a wrapper lives.
-        var clauses = ["amx", "zmx"].map {
-            "command -v \($0) 2>/dev/null | grep -q \"^/\" && exec \($0) attach \(name)"
+        var clauses: [String] = []
+        if case .list = action {
+            // A child shell sees only an exported prefix, just as the backend does.
+            clauses.append(
+                "/bin/sh -c \"printf %s \\\"\(SSHSessionInventory.marker)\\$ZMX_SESSION_PREFIX\\\"; echo\""
+            )
         }
-        clauses += remoteBundledBackendPaths.map {
-            "[ -x \"\($0)\" ] && exec \"\($0)\" attach \(name)"
+        let backends =
+            ["amx", "zmx"].map { (check: "command -v \($0) 2>/dev/null | grep -q \"^/\"", run: $0) }
+            + remoteBundledBackendPaths.map { (check: "[ -x \"\($0)\" ]", run: "\"\($0)\"") }
+        for backend in backends {
+            if case .kill(let session) = action {
+                // Stock zmx and older amx read these flags as more session names.
+                clauses.append(
+                    "\(backend.check) && \(backend.run) help 2>/dev/null | grep -e --expect-created >/dev/null"
+                        + " && exec \(backend.run) \(arguments) --expect-pid \(session.pid) --expect-created \(session.created)"
+                )
+            }
+            clauses.append("\(backend.check) && exec \(backend.run) \(arguments)")
         }
         clauses.append(
             "echo \"awesoMux: no amx or zmx found on this host."
@@ -1741,7 +1770,7 @@ enum AmxBackend {
     }
 
     /// amx's exit status when a verified kill refuses a changed daemon.
-    private static let killIdentityChangedExitStatus: Int32 = 3
+    static let killIdentityChangedExitStatus: Int32 = 3
 
     /// `amx kill <id> --force` with the approved identity: amx checks it and
     /// sends the kill on one daemon connection, so a daemon that replaced or

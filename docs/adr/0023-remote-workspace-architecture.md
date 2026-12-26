@@ -252,3 +252,17 @@ convert the terminal, alter its execution plan, or reuse its SSH options. Each
 read confirms one destination and file; observed SSH evidence can invalidate the
 origin but cannot grant access. Credentials remain in OpenSSH as defined above.
 See ADR-0021 for operation authorization, path selection, and cached-only restore.
+
+## Amendment (2026-12-25): find and end sessions in Connect via SSH
+
+§2 also permits an explicit session lookup and confirmed end from **Connect via
+SSH**. Lookup uses the same remote backend discovery as named attach. It runs
+on request, without credential or host-key prompts. Closing a tab or pane
+still detaches. There is no automatic lookup, polling, or cleanup.
+
+Before ending a session, awesoMux lists again and checks the name, PID, and
+creation time against the confirmed row. It then sends a separate kill and
+lists again to verify the original identity is gone. When the remote backend
+supports verified kill, the backend checks the PID and creation time again on
+the connection that ends the session. Stock zmx and older amx only accept a
+name, so there a session can still be replaced between the check and the kill.
