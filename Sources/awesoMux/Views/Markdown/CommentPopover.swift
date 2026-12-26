@@ -34,12 +34,15 @@ struct FullCommentPopover: View {
     var annotationHandoff: AnnotationHandoffPresentation? = nil
     var onSendToAgent: (() -> Void)? = nil
 
+    private enum DraftField { case edit, reply }
+
     @State private var isEditing = false
     @State private var draft = ""
     @State private var replyDraft = ""
     @State private var submission = AnnotationSubmissionGate()
     @State private var recovery: AnnotationSaveOutcome?
     @State private var recoveryDraft: String?
+    @State private var recoveryField: DraftField?
     @State private var presentationID: UUID?
     @State private var isEditFieldFocused = false
 
@@ -159,7 +162,7 @@ struct FullCommentPopover: View {
             if isEditing {
                 VStack(alignment: .trailing, spacing: 6) {
                     AnnotationNoteTextView(
-                        text: $draft,
+                        text: binding(for: .edit),
                         isFocused: $isEditFieldFocused,
                         placeholder: String(localized: "Note…", comment: "Placeholder for editing an annotation note"),
                         accessibilityLabel: String(
@@ -277,7 +280,7 @@ struct FullCommentPopover: View {
                 Divider()
                     .padding(.horizontal, 12)
                 HStack(spacing: 6) {
-                    AnnotationReplyTextField(text: $replyDraft, onSubmit: submitReply)
+                    AnnotationReplyTextField(text: binding(for: .reply), onSubmit: submitReply)
                     Button(action: submitReply) {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 13))
@@ -318,7 +321,7 @@ struct FullCommentPopover: View {
         let trimmed = draft.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         submit(
-            draftToRecover: draft,
+            field: .edit,
             operation: {
                 await onEdit(trimmed)
             },
@@ -331,7 +334,7 @@ struct FullCommentPopover: View {
         let trimmed = replyDraft.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         submit(
-            draftToRecover: replyDraft,
+            field: .reply,
             operation: {
                 await onReply(trimmed)
             },
@@ -340,8 +343,20 @@ struct FullCommentPopover: View {
             })
     }
 
+    /// Copy Draft must copy what the field shows, including typing after the
+    /// save failed.
+    private func binding(for field: DraftField) -> Binding<String> {
+        let text = field == .edit ? $draft : $replyDraft
+        return Binding(
+            get: { text.wrappedValue },
+            set: {
+                text.wrappedValue = $0
+                if recoveryField == field { recoveryDraft = $0 }
+            })
+    }
+
     private func submit(
-        draftToRecover: String? = nil,
+        field: DraftField? = nil,
         operation: @escaping () async -> AnnotationSaveOutcome,
         onSaved: @escaping () -> Void = {}
     ) {
@@ -354,13 +369,14 @@ struct FullCommentPopover: View {
             submission.finish()
             onSubmissionChanged(false)
             recovery = outcome == .saved ? nil : outcome
-            recoveryDraft = (outcome == .copyOnly || outcome == .oversizeCopyOnly) ? draftToRecover : nil
+            recoveryField = (outcome == .copyOnly || outcome == .oversizeCopyOnly) ? field : nil
+            recoveryDraft = recoveryField.map { binding(for: $0).wrappedValue }
             if outcome == .saved {
                 onSaved()
             }
             AnnotationSaveRecovery.announce(
                 outcome,
-                hasRecoverableDraft: draftToRecover != nil
+                hasRecoverableDraft: field != nil
             )
         }
     }

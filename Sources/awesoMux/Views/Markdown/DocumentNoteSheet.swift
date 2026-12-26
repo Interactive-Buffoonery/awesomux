@@ -109,7 +109,12 @@ struct DocumentNoteSheet: View {
         if isEditing {
             MultilineDocumentNoteEditor(
                 title: note == nil ? "Add document note" : "Edit document note",
-                draft: $draft,
+                draft: Binding(
+                    get: { draft },
+                    set: {
+                        draft = $0
+                        if recoveryDraft != nil { recoveryDraft = $0 }
+                    }),
                 submitTitle: note == nil ? "Add Note" : "Save Changes",
                 onCancel: note == nil
                     ? onClose
