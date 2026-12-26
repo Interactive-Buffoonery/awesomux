@@ -30,27 +30,29 @@
 /// paste/drop-inserted path or URL behave as a single token," not to build an
 /// arbitrary shell command line.
 enum TerminalInsertionEscaping {
-    private static let escapeCharacters = Set("\\ ()[]{}<>\"'`!#$&;|*?\t")
+    private static let escapeCharacters = Set("\\ ()[]{}<>\"'`!#$&;|*?\t".unicodeScalars)
 
     static func escape(_ string: String) -> String {
         var result = ""
         result.reserveCapacity(string.count)
 
-        for character in string {
-            switch character {
+        // The shell reads code points, not grapheme clusters: a CR+LF pair or a
+        // metacharacter followed by a combining mark is one `Character`.
+        for scalar in string.unicodeScalars {
+            switch scalar {
             case "\n":
                 result += "$'\\n'"
             case "\r":
                 result += "$'\\r'"
             default:
-                if escapeCharacters.contains(character) {
-                    result.append("\\")
+                if escapeCharacters.contains(scalar) {
+                    result.unicodeScalars.append("\\")
                 }
-                result.append(character)
+                result.unicodeScalars.append(scalar)
             }
         }
 
-        if result.hasPrefix("-") {
+        if result.unicodeScalars.first == "-" {
             result = "./" + result
         }
 
