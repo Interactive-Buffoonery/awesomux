@@ -529,6 +529,8 @@ struct ShortcutCaptureButton: View {
     let onCapture: (ShortcutBindingConfig) -> Void
     @State private var isCapturing = false
     @State private var monitor: Any?
+    @State private var captureID = UUID()
+    @MainActor private static var activeCapture: (id: UUID, stop: () -> Void)?
 
     var body: some View {
         Button(isCapturing ? "Press Keys" : idleTitle) {
@@ -546,6 +548,8 @@ struct ShortcutCaptureButton: View {
 
     private func startCapture() {
         guard monitor == nil else { return }
+        Self.activeCapture?.stop()
+        Self.activeCapture = (captureID, stopCapture)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard isCapturing else { return event }
             if ShortcutCapture.shouldCancel(event) {
@@ -563,6 +567,7 @@ struct ShortcutCaptureButton: View {
     }
 
     private func stopCapture() {
+        if Self.activeCapture?.id == captureID { Self.activeCapture = nil }
         if let monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
