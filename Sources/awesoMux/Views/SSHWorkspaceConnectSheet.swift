@@ -192,7 +192,8 @@ struct SSHWorkspaceConnectSheet: View {
         .onDisappear { finder.reset() }
         .onChange(of: finder.inventory?.sessions.map(\.id)) { _, names in
             // Connecting with an ended session's name would create a new one.
-            if let names, let chosenSession, !names.contains(chosenSession) { clearChosenSession() }
+            // No list after an unconfirmed end counts as gone; a refresh in progress does not.
+            if let chosenSession, !finder.isBusy, names?.contains(chosenSession) != true { clearChosenSession() }
         }
     }
 

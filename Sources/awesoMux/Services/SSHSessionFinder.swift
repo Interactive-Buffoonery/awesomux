@@ -140,7 +140,10 @@ struct SSHSessionFinder {
         }
         if case .nonZeroExit(AmxBackend.killIdentityChangedExitStatus) = kill { return .changed(after) }
         guard after.canCompare(session, with: before) else { return .unconfirmed(after) }
-        return after.sessions.contains(where: session.matches) ? .stillPresent(after) : .ended(after)
+        if after.sessions.contains(where: session.matches) { return .stillPresent(after) }
+        // A failed kill plus a missing row can mean the host switched socket directories.
+        guard case .success = kill else { return .unconfirmed(after) }
+        return .ended(after)
     }
 
     private func run(_ action: AmxBackend.RemoteBackendAction, destination: String) async throws -> BoundedCommandResult {

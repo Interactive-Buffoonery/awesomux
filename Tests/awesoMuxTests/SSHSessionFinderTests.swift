@@ -48,8 +48,8 @@ struct SSHSessionFinderTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func refusesToEndReplacedSession(replacedAfterCheck: Bool) async throws {
+    @Test(arguments: ["replaced", "replaced-after-check", "missing-after-check"])
+    func refusesToEndReplacedSession(scenario: String) async throws {
         let directory = try TemporaryDirectory(prefix: "ssh-end-session")
         let executable = directory.url.appending(path: "ssh-fixture")
         let killRecord = directory.url.appending(path: "kill-attempt")
@@ -57,9 +57,10 @@ struct SSHSessionFinderTests {
             #!/bin/sh
             for command do :; done
             case "$command" in
-                *" kill dev"*) : > "$KILL_RECORD"; exit 3 ;;
-                *) [ "$REPLACED_AFTER_CHECK" = true ] && [ ! -e "$KILL_RECORD" ] &&
+                *" kill dev"*) : > "$KILL_RECORD"; [ "$SCENARIO" = missing-after-check ] && exit 1; exit 3 ;;
+                *) [ "$SCENARIO" != replaced ] && [ ! -e "$KILL_RECORD" ] &&
                     exec printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=123\\tclients=0\\tcreated=10\\n'
+                    [ "$SCENARIO" = missing-after-check ] && exec printf 'awesomux-sessions:team-\\n'
                     printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=456\\tclients=0\\tcreated=20\\n' ;;
             esac
             """
@@ -68,7 +69,7 @@ struct SSHSessionFinderTests {
         let finder = SSHSessionFinder(
             runner: BoundedCommandRunner(
                 executableCandidates: [executable.path],
-                environment: ["KILL_RECORD": killRecord.path, "REPLACED_AFTER_CHECK": "\(replacedAfterCheck)"]
+                environment: ["KILL_RECORD": killRecord.path, "SCENARIO": scenario]
             )
         )
         let original = try #require(
@@ -77,7 +78,14 @@ struct SSHSessionFinderTests {
             ))
         let session = try #require(original.sessions.first)
         let result = try await finder.end(session, in: original, destination: "fixture")
-        #expect(FileManager.default.fileExists(atPath: killRecord.path) == replacedAfterCheck)
+        #expect(FileManager.default.fileExists(atPath: killRecord.path) == (scenario != "replaced"))
+        if scenario == "missing-after-check" {
+            guard case .unconfirmed = result else {
+                Issue.record("Expected a failed kill not to be reported as ended")
+                return
+            }
+            return
+        }
         guard case .changed(let fresh) = result else {
             Issue.record("Expected the replacement to be reported as changed")
             return
