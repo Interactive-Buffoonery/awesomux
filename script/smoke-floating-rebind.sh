@@ -60,7 +60,9 @@ SUPPORT_DIR=""
 CONFIG_DIR=""
 DEFAULTS_DOMAIN=""
 STATE_BACKUP_DIR=""
-DEFAULTS_HAD_DOMAIN=0
+# Names each of support/config/defaults once its original is safely aside (or
+# was absent). Restore deletes the live copy of these items and no others.
+ISOLATED=""
 
 # Moves this checkout's dev-profile Application Support dir, config dir, and
 # defaults domain aside so the app launches into a disposable, empty-by-
@@ -87,30 +89,42 @@ isolate_profile_state() {
 
     STATE_BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/awesomux-smoke-state.XXXXXX")"
 
-    [[ -e "$SUPPORT_DIR" ]] && mv "$SUPPORT_DIR" "$STATE_BACKUP_DIR/support"
-    [[ -e "$CONFIG_DIR" ]] && mv "$CONFIG_DIR" "$STATE_BACKUP_DIR/config"
+    [[ ! -e "$SUPPORT_DIR" ]] || mv "$SUPPORT_DIR" "$STATE_BACKUP_DIR/support"
+    ISOLATED+=" support"
+    [[ ! -e "$CONFIG_DIR" ]] || mv "$CONFIG_DIR" "$STATE_BACKUP_DIR/config"
+    ISOLATED+=" config"
     if defaults read "$DEFAULTS_DOMAIN" >/dev/null 2>&1; then
-        DEFAULTS_HAD_DOMAIN=1
         defaults export "$DEFAULTS_DOMAIN" "$STATE_BACKUP_DIR/defaults.plist"
         defaults delete "$DEFAULTS_DOMAIN" >/dev/null 2>&1 || true
     fi
+    ISOLATED+=" defaults"
+}
+
+restore_dir() {
+    local backup="$1" target="$2"
+    rm -rf "$target" || return 0
+    [[ ! -e "$backup" ]] || mv "$backup" "$target" || true
 }
 
 # Restores exactly what isolate_profile_state moved aside, run from
 # cleanup() after the launched process is gone. `[[ -n ]]` guards make this a
 # no-op if isolate_profile_state never ran (e.g. the AX probe skipped first).
+# Each restored item leaves the backup dir, so anything left there at the end
+# is unrestored data: keep it and say where it is.
 restore_profile_state() {
     [[ -n "$STATE_BACKUP_DIR" ]] || return 0
-    rm -rf "$SUPPORT_DIR"
-    [[ -e "$STATE_BACKUP_DIR/support" ]] && mv "$STATE_BACKUP_DIR/support" "$SUPPORT_DIR"
-    rm -rf "$CONFIG_DIR"
-    [[ -e "$STATE_BACKUP_DIR/config" ]] && mv "$STATE_BACKUP_DIR/config" "$CONFIG_DIR"
-    if [[ "$DEFAULTS_HAD_DOMAIN" == 1 ]]; then
-        defaults import "$DEFAULTS_DOMAIN" "$STATE_BACKUP_DIR/defaults.plist" 2>/dev/null || true
-    else
-        defaults delete "$DEFAULTS_DOMAIN" >/dev/null 2>&1 || true
+    [[ "$ISOLATED" != *support* ]] || restore_dir "$STATE_BACKUP_DIR/support" "$SUPPORT_DIR"
+    [[ "$ISOLATED" != *config* ]] || restore_dir "$STATE_BACKUP_DIR/config" "$CONFIG_DIR"
+    if [[ "$ISOLATED" == *defaults* ]]; then
+        if [[ -e "$STATE_BACKUP_DIR/defaults.plist" ]]; then
+            defaults import "$DEFAULTS_DOMAIN" "$STATE_BACKUP_DIR/defaults.plist" 2>/dev/null &&
+                rm -f "$STATE_BACKUP_DIR/defaults.plist" || true
+        else
+            defaults delete "$DEFAULTS_DOMAIN" >/dev/null 2>&1 || true
+        fi
     fi
-    rm -rf "$STATE_BACKUP_DIR"
+    rmdir "$STATE_BACKUP_DIR" 2>/dev/null ||
+        echo "WARNING: some dev-profile state was not restored; the backup is in $STATE_BACKUP_DIR" >&2
 }
 
 # Exact-path match, not a bare `pgrep -x`/`pkill -x`: this machine can have
