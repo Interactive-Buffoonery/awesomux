@@ -125,14 +125,17 @@ enum AmxBackend {
     ///
     /// Creation still verifies before trusting (lstat: real dir, not a symlink,
     /// owned by us, no group/world bits) and falls back to the old `mkdtemp`
-    /// primitive on any doubt — degraded-but-safe, exactly the posture the
+    /// primitive on any doubt, or when a long `$HOME` would push the socket
+    /// past the `sockaddr_un` limit — degraded-but-safe, exactly the posture the
     /// mkdtemp design had.
     static func sshControlDirectory() -> String {
         cachedSSHControlDirectory
     }
 
-    private static let cachedSSHControlDirectory: String = {
-        let stable = (NSHomeDirectory() as NSString)
+    private static let cachedSSHControlDirectory = makeSSHControlDirectory(home: NSHomeDirectory())
+
+    static func makeSSHControlDirectory(home: String) -> String {
+        let stable = (home as NSString)
             .appendingPathComponent(".awesomux/" + AppRuntimeProfile.current.sshControlDirectoryName)
         try? FileManager.default.createOwnerOnlyDirectory(
             at: URL(fileURLWithPath: stable, isDirectory: true)
@@ -141,7 +144,8 @@ enum AmxBackend {
         // 0700 or checks what the path IS), so verify before trusting: a real
         // directory, not a symlink, owned by this uid, no group/world access.
         var status = stat()
-        if lstat(stable, &status) == 0,
+        if sshControlSocketLength(in: stable) <= sockaddrUnPathLimit,
+            lstat(stable, &status) == 0,
             (status.st_mode & S_IFMT) == S_IFDIR,
             status.st_uid == geteuid(),
             (status.st_mode & 0o077) == 0
@@ -149,10 +153,11 @@ enum AmxBackend {
             return stable
         }
 
-        // Verification failed (hostile or corrupted `~/.awesomux`): fall back to
-        // the unpredictable per-launch primitive. Bridge forwards won't survive
-        // an app relaunch in this mode (finding #8), but the transport is safe —
-        // which is the priority when $HOME itself can't be trusted.
+        // The path is too long, or verification failed (hostile or corrupted
+        // `~/.awesomux`): fall back to the unpredictable per-launch primitive.
+        // Bridge forwards won't survive an app relaunch in this mode (finding
+        // #8), but the transport is safe — which is the priority when $HOME
+        // itself can't be trusted.
         var template = Array("/tmp/awesomux-ssh-XXXXXX".utf8CString)
         let created = template.withUnsafeMutableBufferPointer { buffer -> String? in
             guard let base = buffer.baseAddress, mkdtemp(base) != nil else { return nil }
@@ -170,7 +175,7 @@ enum AmxBackend {
             at: URL(fileURLWithPath: fallback, isDirectory: true)
         )
         return fallback
-    }()
+    }
 
     /// macOS `sockaddr_un.sun_path` is 104 bytes, NUL-terminated (`<sys/un.h>`).
     /// Past that budget ssh does NOT degrade gracefully: setting up the
@@ -198,22 +203,24 @@ enum AmxBackend {
         environment: [:]
     )
 
+    /// +1 separator, + the pre-rename temp suffix ssh actually binds, +1 NUL.
+    private static func sshControlSocketLength(in directory: String) -> Int {
+        directory.utf8.count + 1 + sshControlPathHashWidth + sshControlPathTempSuffixWidth + 1
+    }
+
     /// ControlMaster socket path for remote panes. `%C` (ssh's 40-char
     /// connection hash) is fixed-length and fits the sockaddr_un budget in the
     /// short dedicated dir above.
     static func sshControlPath() -> String {
         let directory = sshControlDirectory()
-        // +1 separator, + the pre-rename temp suffix ssh actually binds, +1 NUL.
-        let estimatedLength =
-            directory.utf8.count + 1
-            + sshControlPathHashWidth + sshControlPathTempSuffixWidth + 1
+        let estimatedLength = sshControlSocketLength(in: directory)
         if estimatedLength > sockaddrUnPathLimit {
             logger.warning(
                 "ssh ControlPath temp-socket length \(estimatedLength, privacy: .public) exceeds the \(Self.sockaddrUnPathLimit, privacy: .public)-byte sockaddr_un limit; ControlMaster setup will fail and remote panes will not open"
             )
             // deliberate scope: fail loud in dev where it's cheap to notice; never
             // crash a release build — a warning plus the degraded path beats a
-            // crash, and the short /tmp dir keeps this branch unreachable.
+            // crash, and only the last-resort `$TMPDIR` fallback can reach this.
             #if DEBUG
                 assertionFailure("ssh ControlPath is too long for sockaddr_un — shorten sshControlDirectory()")
             #endif

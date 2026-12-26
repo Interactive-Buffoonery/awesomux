@@ -400,6 +400,16 @@ struct AmxBackendSshControlPathTests {
         let directory = AmxBackend.sshControlDirectory()
         #expect(directory.utf8.count + 1 + 40 + 17 + 1 <= 104)
     }
+
+    @Test("a home folder too long for the socket path uses the short fallback directory")
+    func longHomeUsesShortControlDirectory() throws {
+        let home = try TemporaryDirectory(prefix: String(repeating: "h", count: 60))
+        let directory = AmxBackend.makeSSHControlDirectory(home: home.url.path)
+        defer {
+            if directory.hasPrefix("/tmp/awesomux-ssh-") { try? FileManager.default.removeItem(atPath: directory) }
+        }
+        #expect(directory.hasPrefix("/tmp/awesomux-ssh-"))
+    }
 }
 
 // A remote-owned pane's zmx lives on the far host, so its command is assembled

@@ -7,6 +7,13 @@ import Testing
 @Suite("Agent integration installer")
 struct AgentIntegrationInstallerTests {
 
+    @Test("normalizing a setup keeps the additional config folders")
+    @MainActor
+    func normalizedSetupKeepsAdditionalConfigHomes() {
+        let setup = AgentIntegrationSetup(enabled: true, additionalConfigHomes: ["/tmp/work-claude"])
+        #expect(AgentIntegrationSettingsViewModel().normalizedSetup(setup) == setup)
+    }
+
     @Test("re-render leaves an installed record pointing at its installed source")
     func rerenderLeavesInstalledRecordUnchanged() throws {
         try Self.withTemporaryDirectory { supportDirectory in

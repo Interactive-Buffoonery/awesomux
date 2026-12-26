@@ -16,14 +16,19 @@ enum DiagnosticsProcessTree {
         }
         let byPID = Dictionary(capturedRows.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         let children = Dictionary(grouping: capturedRows, by: \.parentPID)
-        let daemonPIDs = Set(daemons.map(\.pid))
+        let snapshot = capturedRows.map { ProcEntry(pid: $0.pid, ppid: $0.parentPID, command: $0.name) }
+        // A listed pid is the session's shell; the daemon is its parent.
+        let resolvedDaemons = daemons.compactMap { daemon in
+            DaemonGCPlan.resolvedDaemonPID(daemon, in: snapshot).map { (daemon: daemon, pid: $0) }
+        }
+        let daemonPIDs = Set(resolvedDaemons.map(\.pid))
 
         var assigned = Set<Int32>()
-        let groups = daemons.compactMap { daemon -> DiagnosticsProcessGroup? in
-            guard let root = byPID[daemon.pid], isDaemonExecutable(root.executablePath) else {
+        let groups = resolvedDaemons.compactMap { daemon, daemonPID -> DiagnosticsProcessGroup? in
+            guard let root = byPID[daemonPID], isDaemonExecutable(root.executablePath) else {
                 return nil
             }
-            let pids = descendants(of: daemon.pid, children: children)
+            let pids = descendants(of: daemonPID, children: children)
             let processes = pids.compactMap { pid in
                 byPID[pid].map { process(from: $0, appPID: appPID, daemonPIDs: daemonPIDs) }
             }.sorted { $0.pid < $1.pid }
