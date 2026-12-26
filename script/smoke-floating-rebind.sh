@@ -154,6 +154,7 @@ exact_path_pids() {
 }
 
 cleanup() {
+    local status=$?
     if [[ -n "$LOG_STREAM_PID" ]]; then
         kill "$LOG_STREAM_PID" 2>/dev/null || true
         wait "$LOG_STREAM_PID" 2>/dev/null || true
@@ -170,7 +171,8 @@ cleanup() {
     # Restore dev-profile state last, after the process this run launched is
     # confirmed gone — restoring underneath a still-running instance would
     # race its own writes back into the real profile.
-    restore_profile_state || exit 1
+    # An earlier failure keeps its own exit status.
+    restore_profile_state || [[ "$status" -ne 0 ]] || exit 1
 }
 
 # `count processes` only needs System Events to be scriptable, which is true
