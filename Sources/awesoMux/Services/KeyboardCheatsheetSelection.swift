@@ -62,11 +62,6 @@ final class KeyboardCheatsheetModel {
         selectedEntry.map(KeyboardCheatsheetCopyText.text)
     }
 
-    func reset() {
-        query = ""
-        selectedEntryID = nil
-    }
-
     func moveSelection(by delta: Int) {
         selectedEntryID = KeyboardCheatsheetSelection.movedSelection(
             currentID: selectedEntryID,

@@ -143,13 +143,10 @@ public struct AwPill: View {
         // here — that token assumes an OPAQUE fill, but this pill's
         // background is a translucent 18%-alpha tint over an arbitrary
         // surface (see `background` below), a different contrast
-        // relationship entirely. Quiet states route through the standard
-        // `onQuiet` token, which adapts with the theme against the
-        // lower-opacity pill tint.
-        guard let state else { return Color.aw.text }
-        return state.isLoud
-            ? Self.loudTintForeground(for: state, over: baseSurface)
-            : Color.aw.status.onQuiet
+        // relationship entirely. The quiet tint is light enough to keep
+        // the theme's text color readable.
+        guard let state, state.isLoud else { return Color.aw.text }
+        return Self.loudTintForeground(for: state, over: baseSurface)
     }
 
     nonisolated static func loudTintForeground(for state: AwState, over baseSurface: Color) -> Color {

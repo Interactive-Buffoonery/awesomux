@@ -128,17 +128,24 @@ struct WorktreeCreateForm: View {
         .interactiveDismissDisabled(isBusy)
         .task { await loadBranches() }
         .onChange(of: mode) { _, _ in
-            suggestPath(); validationMessage = nil
+            suggestPath(); clearSubmissionError()
         }
         .onChange(of: selectedBranch) { _, _ in
-            suggestPath(); validationMessage = nil
+            suggestPath(); clearSubmissionError()
         }
         .onChange(of: newBranchName) { _, _ in
-            suggestPath(); validationMessage = nil
+            suggestPath(); clearSubmissionError()
         }
         // A submission error describes the previous values. Clear it on any
         // edit so the corrected path doesn't appear to have been rejected.
-        .onChange(of: targetPath) { _, _ in validationMessage = nil }
+        .onChange(of: targetPath) { _, _ in clearSubmissionError() }
+    }
+
+    private func clearSubmissionError() {
+        validationMessage = nil
+        if case .result(let result) = model.createSubmissionState, !result.isSuccess {
+            model.resetCreateResult()
+        }
     }
 
     // Updating the visible validation text alone does not alert VoiceOver.

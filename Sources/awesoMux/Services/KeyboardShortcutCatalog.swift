@@ -619,10 +619,6 @@ enum KeyboardShortcutCatalog {
         keySpokenName: "Right Bracket"
     )
 
-    static var settingsSections: [KeyboardShortcutSection] {
-        settingsSections(keyboard: .defaultValue)
-    }
-
     static func settingsSections(keyboard: KeyboardConfig) -> [KeyboardShortcutSection] {
         let reloadGhosttyConfiguration = resolved(Self.reloadGhosttyConfiguration, keyboard: keyboard)
         let newWorkspace = resolved(Self.newWorkspace, keyboard: keyboard)
