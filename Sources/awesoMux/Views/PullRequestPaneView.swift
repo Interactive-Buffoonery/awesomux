@@ -262,7 +262,7 @@ struct PullRequestPaneView: View {
         guard let target = reviewTarget, isCurrentReview(target), let snapshot = publishedReviewSnapshot,
             snapshot.revision.head == head, snapshot.revision.base == target.baseOID.lowercased(),
             snapshot.revision.head == target.headOID.lowercased(), snapshot.comparison == .entire,
-            snapshot.fallback == nil, !snapshot.patch.isTruncated,
+            !snapshot.patch.isTruncated,
             snapshot.credentialGeneration == target.credentialGeneration,
             snapshot.patch.files.contains(where: { $0.row(at: location) != nil })
         else { return }
@@ -276,7 +276,7 @@ struct PullRequestPaneView: View {
     }
 
     private func selectPublishedReviewSnapshot(_ snapshot: PublishedChangesSnapshot) {
-        guard let target = reviewTarget, snapshot.comparison == .entire, snapshot.fallback == nil,
+        guard let target = reviewTarget, snapshot.comparison == .entire,
             !snapshot.patch.isTruncated,
             snapshot.revision.head == target.headOID.lowercased(),
             snapshot.revision.base == target.baseOID.lowercased(),
