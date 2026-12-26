@@ -102,19 +102,21 @@ isolate_profile_state() {
 
 restore_dir() {
     local backup="$1" target="$2"
-    rm -rf "$target" || return 0
-    [[ ! -e "$backup" ]] || mv "$backup" "$target" || true
+    rm -rf "$target" || { echo "WARNING: could not clear smoke state at $target" >&2; return 1; }
+    [[ ! -e "$backup" ]] || mv "$backup" "$target"
 }
 
 # Restores exactly what isolate_profile_state moved aside, run from
 # cleanup() after the launched process is gone. `[[ -n ]]` guards make this a
 # no-op if isolate_profile_state never ran (e.g. the AX probe skipped first).
 # Each restored item leaves the backup dir, so anything left there at the end
-# is unrestored data: keep it and say where it is.
+# is unrestored data: keep it and say where it is. One failed item must not stop
+# the rest, so failures are collected and returned at the end.
 restore_profile_state() {
     [[ -n "$STATE_BACKUP_DIR" ]] || return 0
-    [[ "$ISOLATED" != *support* ]] || restore_dir "$STATE_BACKUP_DIR/support" "$SUPPORT_DIR"
-    [[ "$ISOLATED" != *config* ]] || restore_dir "$STATE_BACKUP_DIR/config" "$CONFIG_DIR"
+    local status=0
+    [[ "$ISOLATED" != *support* ]] || restore_dir "$STATE_BACKUP_DIR/support" "$SUPPORT_DIR" || status=1
+    [[ "$ISOLATED" != *config* ]] || restore_dir "$STATE_BACKUP_DIR/config" "$CONFIG_DIR" || status=1
     if [[ "$ISOLATED" == *defaults* ]]; then
         if [[ -e "$STATE_BACKUP_DIR/defaults.plist" ]]; then
             defaults import "$DEFAULTS_DOMAIN" "$STATE_BACKUP_DIR/defaults.plist" 2>/dev/null &&
@@ -123,8 +125,11 @@ restore_profile_state() {
             defaults delete "$DEFAULTS_DOMAIN" >/dev/null 2>&1 || true
         fi
     fi
-    rmdir "$STATE_BACKUP_DIR" 2>/dev/null ||
+    if ! rmdir "$STATE_BACKUP_DIR" 2>/dev/null; then
         echo "WARNING: some dev-profile state was not restored; the backup is in $STATE_BACKUP_DIR" >&2
+        status=1
+    fi
+    return "$status"
 }
 
 # Exact-path match, not a bare `pgrep -x`/`pkill -x`: this machine can have
@@ -165,7 +170,7 @@ cleanup() {
     # Restore dev-profile state last, after the process this run launched is
     # confirmed gone — restoring underneath a still-running instance would
     # race its own writes back into the real profile.
-    restore_profile_state
+    restore_profile_state || exit 1
 }
 
 # `count processes` only needs System Events to be scriptable, which is true
