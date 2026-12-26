@@ -2722,10 +2722,7 @@
       "comment" : "Settings field label for the CRT scanlines toggle"
     },
     "Current" : {
-      "comment" : "Main worktree indicator."
-    },
-    "current worktree" : {
-      "comment" : "Accessibility state for the main worktree."
+
     },
     "Cursor" : {
       "comment" : "Terminal settings title."
@@ -4234,6 +4231,12 @@
     },
     "macOS will quit awesoMux automatically in a few seconds unless you cancel." : {
       "comment" : "System quit warning body explaining the alert times out and defaults to quitting."
+    },
+    "Main" : {
+      "comment" : "Main worktree indicator."
+    },
+    "main worktree" : {
+      "comment" : "Accessibility state for the main worktree."
     },
     "Make Active Pane Managed…" : {
       "comment" : "Sidebar workspace context-menu and VoiceOver action for converting the selected active ordinary SSH pane"
