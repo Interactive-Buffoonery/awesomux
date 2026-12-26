@@ -76,8 +76,7 @@ embed `SURequireSignedFeed`, `SUVerifyUpdateBeforeExtraction`,
 `SUSignedFeedFailureExpirationInterval = 0`, and the public EdDSA key. Disabling
 Sparkle's signed-feed recovery interval keeps rejection strict instead of
 falling back to same-team Developer ID verification after prolonged feed
-failures. Scheduled nightly builds do not receive that configuration and do
-not contact the stable feed. The workflow generates a signed `appcast.xml`
+failures. The workflow generates a signed `appcast.xml`
 only when it will create a stable draft release, using the exact notarized and
 stapled versioned DMG already published to GitHub and consumed by Homebrew.
 Delta generation is disabled; no second archive or feed hosting lane exists.

@@ -36,7 +36,7 @@ compatibility spike proves otherwise.
   Automatic update checks default to every hour (`SUScheduledCheckInterval =
   3600`), including existing installs without a saved interval override.
   Discovery shows the sidebar reminder; installation remains user initiated.
-  Nightly, development, test, and local-install bundles omit the stable feed
+  Development, test, and local-install bundles omit the stable feed
   configuration.
 - A later TestFlight path needs App Store Connect upload, provisioning, and beta
   review setup.
@@ -52,7 +52,6 @@ compatibility spike proves otherwise.
 | Lane | Audience | Artifact | Signing | Distribution |
 | --- | --- | --- | --- | --- |
 | GitHub Release | Public stable and public prerelease users | `.dmg`, checksum, and stable-only signed `appcast.xml` | Developer ID Application, hardened runtime, notarized and stapled | GitHub Releases |
-| Nightly | Testers tracking `main` | Rolling `awesoMux-nightly.dmg` plus checksum | Same Developer ID signed/notarized artifact | Rolling `nightly` GitHub prerelease |
 | Homebrew cask | Users who install apps from the terminal | Same public GitHub Release `.dmg` | Same Developer ID signed/notarized artifact | org tap first; optional `Homebrew/homebrew-cask` later |
 | TestFlight | Internal and external beta testers | App Store Connect macOS build | App Store distribution signing and provisioning profile | TestFlight |
 
@@ -219,12 +218,10 @@ verbatim via `secrets.<NAME>` — so renaming any of them in the GitHub
 Environment without a matching workflow change breaks the run at the
 signing/notarization step, not at dispatch time.
 
-Stable publication additionally requires the environment variable
-`SPARKLE_PUBLIC_ED_KEY` and secret `SPARKLE_PRIVATE_ED_KEY`. The shared build
-step passes the public key and `--enable-sparkle` only outside the scheduled
-nightly lane. The private key is exposed only to the appcast generation step,
-only for a tag or dispatch that creates a draft GitHub Release, and is piped to
-Sparkle's resolved `generate_appcast` tool through `--ed-key-file -`.
+Tag and manual builds use the environment variable `SPARKLE_PUBLIC_ED_KEY`
+and pass `--enable-sparkle`. When creating a draft GitHub Release, the workflow
+also requires the `SPARKLE_PRIVATE_ED_KEY` secret. It pipes the private key
+to Sparkle's resolved `generate_appcast` tool through `--ed-key-file -`.
 Never print, inspect, persist, or pass that private key in arguments.
 The workflow then pipes the same key to Sparkle's `sign_update --verify` to
 cryptographically verify the signed feed in place. Stable bundles set
@@ -260,56 +257,11 @@ submission's status requires a local `xcrun notarytool store-credentials`
 run with the same three notary secrets (`NOTARY_KEY_P8`, `NOTARY_KEY_ID`,
 `NOTARY_ISSUER_ID`).
 
-### Nightly lane
-
-`release.yml` also runs on a daily `schedule` (09:00 UTC) to publish a rolling
-`nightly` GitHub **prerelease**. It reuses the exact release job — same
-environment, cache, keychain lifecycle, and fail-closed validation — and only
-differs in three places: version resolution, a pre-flight gate, and how the
-artifact is published.
-
-- **Gate (`nightly-gate`).** Runs first, on Ubuntu, and decides `should_build`
-  fail-safe (default: skip). It builds only when main *changed* since the last
-  complete nightly **and** the exact commit passed Cheap guards:
-  - *Skip-if-unchanged* compares `github.sha` to the commit the `nightly` tag
-    ref points at (not `target_commitish`, which reads back as `main` once the
-    tag exists), and also requires the `awesoMux-nightly.dmg` asset to be
-    present so a half-published channel is rebuilt rather than skipped forever.
-  - *Skip-if-main-red* requires a completed, successful push-triggered
-    `Cheap guards` run for that exact SHA. Native CI does not run on main
-    pushes (see `docs/ci.md`), so Cheap guards is the real per-main-push gate.
-  - Any transient `gh` error leaves `should_build` false; the next cron
-    recovers. The gate never signs on uncertainty.
-- **Test gate (`release-tests`).** Once the gate opts in, the complete Swift
-  and zmx suites run on the exact nightly commit before signing. A red suite
-  blocks the nightly publish entirely — nightlies ship only on green tests.
-- **Version.** `CFBundleShortVersionString` is `0.0.<YYYYMMDD>` (numeric X.Y.Z;
-  the string rejects suffixes). `CFBundleVersion` stays the commit count, which
-  is monotonic along main. Because nightlies replace the stable app in place
-  (single bundle id), the build number is monotonic *within* the nightly
-  channel but is not globally ordered against a stable release cut from an older
-  commit.
-- **Publish.** A rolling `nightly` prerelease carries stable-named assets
-  `awesoMux-nightly.dmg` + `.sha256`. Each run deletes the prior release and its
-  tag, then recreates both at the new commit, so the tag always points at the
-  built commit. The Linux bridge helpers are release/tag scope and are not
-  attached to nightlies.
-- **Updater isolation.** Nightlies execute `build_release.sh` without
-  `--enable-sparkle`, receive neither Sparkle key, and never generate or publish
-  an appcast. They remain disconnected from the stable update feed.
-- **Unattended operation.** By default the nightly reuses the reviewer-gated
-  `release` environment, so each cron waits for the same manual approval a real
-  release does. To run nightlies hands-off, create a dedicated environment
-  holding the same five secrets with a main-only deployment rule and **no**
-  required reviewers, then set the repo variable `NIGHTLY_ENVIRONMENT` to its
-  name. That is a deliberate trust-boundary choice: every merged main commit can
-  then reach the signing/notary secrets automatically.
-
 ### Publish the field guide
 
 The website builds the [field guide](guide.md) from the latest stable GitHub
 release with a matching DMG. The launch copy says **Next release** while
-`v0.29.1` is current. Drafts, nightlies, prereleases and merges to `main`
+`v0.29.1` is current. Drafts, prereleases and merges to `main`
 do not change the public guide. Check the guide at the release commit
 before tagging.
 
@@ -341,8 +293,8 @@ for a missing tagged guide.
         workflow (Actions → Release → `version`, optionally
         `create_draft_release: true`) and approve the environment gate.
   - [ ] Emergency only: dispatch with `skip_tests: true` to bypass the
-        `release-tests` gate. Tag pushes and nightlies cannot skip it; keep
-        skipping exceptional and record why in the release notes.
+        `release-tests` gate. Tag pushes always run the tests. Record
+        any manual bypass in the release notes.
   - [ ] Maintainer bypass (a tagged release without the suite): dispatch with
         `version`, `create_draft_release: true`, and `skip_tests: true`, then
         publish the draft. GitHub creates the `v*` tag at publish time, so the

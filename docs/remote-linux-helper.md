@@ -126,7 +126,7 @@ files in a directory other users can access.
 ### The download fails
 
 The app downloads the helper from the GitHub release that matches the version
-shown in **About awesoMux**. Local and nightly builds may not have matching
+shown in **About awesoMux**. Local builds may not have matching
 Linux files. Use a matching CI build or build the helper from the same checkout.
 
 ### The SSH session opens without helper features
