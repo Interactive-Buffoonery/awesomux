@@ -207,7 +207,8 @@ struct AgentIntegrationSettingsViewModel {
         AgentIntegrationSetup(
             enabled: setup.enabled,
             binaryPath: installer.normalizedOptional(setup.binaryPath),
-            configHome: installer.normalizedOptional(setup.configHome)
+            configHome: installer.normalizedOptional(setup.configHome),
+            additionalConfigHomes: setup.additionalConfigHomes.flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 }
