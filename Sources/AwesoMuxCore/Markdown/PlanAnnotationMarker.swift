@@ -144,7 +144,7 @@ extension PlanAnnotationMarker {
                 : String(rest[delimiter.upperBound ..< rest.index(before: rest.endIndex)])
         } else {
             guard !rest.contains(":") else { return nil }
-            keysPart = rest[..<rest.index(before: rest.endIndex)]
+            keysPart = rest.dropLast()
             rawPayload = ""
         }
 
