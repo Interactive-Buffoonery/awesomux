@@ -401,6 +401,7 @@ final class PullRequestFeed {
                     checksCursor = result.value.cursor
                 } else if intent == .automatic && checksLoaded {
                     checks = replacePage(checks, with: result.value.checks)
+                    checksCursor = checksCursor ?? result.value.cursor
                 } else {
                     checks = result.value.checks
                     checksCursor = result.value.cursor
@@ -436,13 +437,19 @@ final class PullRequestFeed {
                     discussion.threads = combine(page.threads, discussion.threads)
                     discussionCursors = result.value.cursors
                 } else if intent == .automatic && discussionLoaded {
+                    let fresh = result.value.cursors
+                    var merged = discussionCursors ?? fresh
+                    if hasGap(discussion.comments, before: page.comments) { merged.comments = fresh.comments }
+                    if hasGap(discussion.reviews, before: page.reviews) { merged.reviews = fresh.reviews }
+                    if hasGap(discussion.threads, before: page.threads) { merged.threads = fresh.threads }
+                    discussionCursors = merged
                     discussion.comments = replacePage(discussion.comments, with: page.comments)
                     discussion.reviews = replacePage(discussion.reviews, with: page.reviews)
                     for thread in page.threads {
                         if let index = discussion.threads.firstIndex(where: { $0.id == thread.id }) {
                             var fresh = thread
                             fresh.comments = replacePage(discussion.threads[index].comments, with: thread.comments)
-                            fresh.commentCursor = discussion.threads[index].commentCursor
+                            fresh.commentCursor = discussion.threads[index].commentCursor ?? thread.commentCursor
                             discussion.threads[index] = fresh
                         } else {
                             discussion.threads.append(thread)
@@ -491,6 +498,12 @@ final class PullRequestFeed {
     private func replacePage<Item: Identifiable>(_ current: [Item], with page: [Item]) -> [Item] {
         let replacements = Dictionary(page.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         return combine(current.map { replacements[$0.id] ?? $0 }, page)
+    }
+
+    /// The newest page shares nothing with what is loaded, so items between
+    /// them may be missing and paging has to restart from that page.
+    private func hasGap<Item: Identifiable>(_ current: [Item], before page: [Item]) -> Bool {
+        !page.isEmpty && Set(current.map(\.id)).isDisjoint(with: page.map(\.id))
     }
 
     private var idleDeadline: Date? {
