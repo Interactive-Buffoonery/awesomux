@@ -497,9 +497,12 @@ final class PullRequestFeed {
         return combine(current.map { replacements[$0.id] ?? $0 }, page)
     }
 
-    /// A thread page carries only the first replies, so keep any loaded beyond them.
+    /// A thread page with a cursor carries only the first replies, so keep any
+    /// loaded beyond them. Without one it is complete and replaces the thread.
     private func keepingLoadedReplies(_ thread: PullRequestReviewThread) -> PullRequestReviewThread {
-        guard let loaded = discussion.threads.first(where: { $0.id == thread.id }) else { return thread }
+        guard thread.commentCursor != nil,
+            let loaded = discussion.threads.first(where: { $0.id == thread.id })
+        else { return thread }
         var fresh = thread
         fresh.comments = replacePage(loaded.comments, with: thread.comments)
         fresh.commentCursor = loaded.commentCursor ?? thread.commentCursor
