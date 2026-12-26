@@ -434,7 +434,7 @@ final class PullRequestFeed {
                 if cursors != nil {
                     discussion.comments = combine(page.comments, discussion.comments)
                     discussion.reviews = combine(page.reviews, discussion.reviews)
-                    discussion.threads = combine(page.threads, discussion.threads)
+                    discussion.threads = combine(page.threads.map(keepingLoadedReplies), discussion.threads)
                     discussionCursors = result.value.cursors
                 } else if intent == .automatic && discussionLoaded {
                     let fresh = result.value.cursors
@@ -447,10 +447,7 @@ final class PullRequestFeed {
                     discussion.reviews = replacePage(discussion.reviews, with: page.reviews)
                     for thread in page.threads {
                         if let index = discussion.threads.firstIndex(where: { $0.id == thread.id }) {
-                            var fresh = thread
-                            fresh.comments = replacePage(discussion.threads[index].comments, with: thread.comments)
-                            fresh.commentCursor = discussion.threads[index].commentCursor ?? thread.commentCursor
-                            discussion.threads[index] = fresh
+                            discussion.threads[index] = keepingLoadedReplies(thread)
                         } else {
                             discussion.threads.append(thread)
                         }
@@ -498,6 +495,15 @@ final class PullRequestFeed {
     private func replacePage<Item: Identifiable>(_ current: [Item], with page: [Item]) -> [Item] {
         let replacements = Dictionary(page.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         return combine(current.map { replacements[$0.id] ?? $0 }, page)
+    }
+
+    /// A thread page carries only the first replies, so keep any loaded beyond them.
+    private func keepingLoadedReplies(_ thread: PullRequestReviewThread) -> PullRequestReviewThread {
+        guard let loaded = discussion.threads.first(where: { $0.id == thread.id }) else { return thread }
+        var fresh = thread
+        fresh.comments = replacePage(loaded.comments, with: thread.comments)
+        fresh.commentCursor = loaded.commentCursor ?? thread.commentCursor
+        return fresh
     }
 
     /// The newest page shares nothing with what is loaded, so items between
