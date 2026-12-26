@@ -11,7 +11,7 @@ final class KeyboardCheatsheetController {
     @ObservationIgnored private var panel: FloatingSwiftUIPanelWindow?
     @ObservationIgnored private var isDismissing = false
     @ObservationIgnored private var model = KeyboardCheatsheetModel(
-        sections: KeyboardShortcutCatalog.settingsSections
+        sections: KeyboardShortcutCatalog.settingsSections(keyboard: .defaultValue)
     )
     @ObservationIgnored private var canRunShortcut: ShortcutRunner?
     @ObservationIgnored private var runShortcut: ShortcutRunner?
@@ -43,8 +43,12 @@ final class KeyboardCheatsheetController {
         canRunShortcut: @escaping ShortcutRunner,
         runShortcut: @escaping ShortcutRunner
     ) {
+        model = KeyboardCheatsheetModel(
+            sections: KeyboardShortcutCatalog.settingsSections(
+                keyboard: appSettingsStore?.keyboard.value ?? .defaultValue
+            )
+        )
         let panel = panel ?? makePanel()
-        model.reset()
         self.canRunShortcut = canRunShortcut
         self.runShortcut = runShortcut
         self.panel = panel
