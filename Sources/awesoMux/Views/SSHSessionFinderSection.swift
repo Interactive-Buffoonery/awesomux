@@ -49,10 +49,13 @@ final class SSHSessionFinderState {
                 switch result {
                 case .changed(let fresh):
                     self.inventory = fresh
-                    finish(String(localized: "This session changed, so it was not ended."))
+                    finish(String(localized: "This session changed or is no longer there. Nothing was ended."))
                 case .ended(let fresh):
                     self.inventory = fresh
-                    finish(String(localized: "Ended “\(session.name.rawValue)”."))
+                    finish(
+                        String(
+                            localized: "Ended “\(session.name.rawValue)”.",
+                            comment: "Result after ending a remote session. The argument is the session name."))
                 case .stillPresent(let fresh):
                     self.inventory = fresh
                     finish(String(localized: "The session is still there."))
@@ -93,7 +96,7 @@ struct SSHSessionFinderSection: View {
     let destination: String?
     let openSessions: [SSHExecution]
     let selectedName: RemoteSessionName?
-    let choose: (RemoteSessionName?) -> Void
+    let choose: (SSHSessionInventory.Session?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -116,10 +119,14 @@ struct SSHSessionFinderSection: View {
             }
             if let inventory = finder.inventory {
                 if !inventory.sessions.isEmpty {
+                    status(
+                        String(
+                            localized: "Select a session to fill in its name, then click Connect.",
+                            comment: "Instruction above the list of remote sessions. Connect is the button in the same sheet."))
                     List(inventory.sessions) { session in
                         row(session)
                     }
-                    .dialogPickerList(rowCount: inventory.sessions.count, rowHeight: 72 * max(1, textScale), maxHeight: 220)
+                    .dialogPickerList(rowCount: inventory.sessions.count, rowHeight: 56 * max(1, textScale), maxHeight: 200)
                     .accessibilityLabel(String(localized: "Remote sessions"))
                 } else if inventory.skipped == 0 {
                     status(String(localized: "No sessions found."))
@@ -153,7 +160,7 @@ struct SSHSessionFinderSection: View {
     private func status(_ message: String) -> some View {
         Text(message)
             .awFont(AwFont.UI.label)
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.aw.railText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -165,19 +172,17 @@ struct SSHSessionFinderSection: View {
         let open = isOpen(session)
         let selected = selectedName == session.name && !open
         return HStack {
+            Image(systemName: "checkmark")
+                .opacity(selected ? 1 : 0)
+                .accessibilityHidden(true)
             if open {
                 rowDetail(session, open: open)
             } else {
                 Button {
-                    choose(session.name)
+                    choose(session)
                 } label: {
-                    HStack {
-                        rowDetail(session, open: open)
-                        if selected {
-                            Image(systemName: "checkmark").accessibilityHidden(true)
-                        }
-                    }
-                    .contentShape(Rectangle())
+                    rowDetail(session, open: open)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -190,7 +195,11 @@ struct SSHSessionFinderSection: View {
             }
             .buttonStyle(.plain)
             .disabled(finder.isBusy)
-            .accessibilityLabel(String(localized: "End session “\(session.name.rawValue)”"))
+            .accessibilityLabel(
+                String(
+                    localized: "End session “\(session.name.rawValue)”",
+                    comment: "Accessibility label for the button that ends a remote session. The argument is the session name.")
+            )
             .help(String(localized: "End Session"))
         }
         .padding(.vertical, 5)
@@ -211,12 +220,15 @@ struct SSHSessionFinderSection: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(session.name.rawValue)
-            Text(verbatim: "\(age) · \(status)")
-            if let cwd = session.cwd {
-                Text(cwd)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(cwd)
+            HStack(spacing: 0) {
+                Text(verbatim: "\(age) · \(status)")
+                    .fixedSize()
+                if let cwd = session.cwd {
+                    Text(verbatim: " · \(cwd)")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(cwd)
+                }
             }
         }
         .awFont(AwFont.UI.meta)
@@ -227,7 +239,8 @@ struct SSHSessionFinderSection: View {
     private func endDetail(_ session: SSHSessionInventory.Session, destination: String) -> String {
         let detail =
             String(
-                localized: "End “\(session.name.rawValue)” on “\(destination)”? The shell and everything running in it will stop."
+                localized: "End “\(session.name.rawValue)” on “\(destination)”? The shell and everything running in it will stop.",
+                comment: "Confirmation before ending a remote session. The arguments are the session name and the SSH destination."
             )
         if isOpen(session) {
             return detail + "\n\n" + String(localized: "This session is open in awesoMux.")

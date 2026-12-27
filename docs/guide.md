@@ -376,7 +376,7 @@ In **Connect via SSH…**, set **Remote session name** to a name such as `pond-b
 
 A new tab or split gets its own name based on the first, such as `pond-build-1a2b3c4d`. Run `printf '%s\n' "$ZMX_SESSION"` in the terminal to see its name. Closing the tab or pane leaves its remote shell running. Run `exit` in that shell to end the session.
 
-To find a session after closing its tab, enter the same SSH destination and click **Find Sessions**. Select a session to fill its name, then click **Connect**. Sessions marked **Open in awesoMux** already have a pane. To stop a session and everything running in it, use its **End Session** button and confirm.
+To find a session after closing its tab, open `⌘K` and choose **Connect via SSH**. Enter the same SSH destination and click **Find Sessions**. Select a session to fill its name, then click **Connect**. Sessions marked **Open in awesoMux** already have a pane. To stop a session and everything running in it, use its **End Session** button and confirm.
 
 ### Read a file over ordinary SSH
 

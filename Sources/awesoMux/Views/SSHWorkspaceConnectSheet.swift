@@ -51,7 +51,7 @@ struct SSHWorkspaceConnectSheet: View {
     @Environment(AppSettingsStore.self) private var appSettingsStore
     @State private var destination: String
     @State private var sessionName = ""
-    @State private var chosenSession: RemoteSessionName?
+    @State private var chosenSession: SSHSessionInventory.Session?
     @State private var finder = SSHSessionFinderState()
     @State private var submission = SSHWorkspaceConnectionSubmission()
     @State private var preferenceErrorMessage: String?
@@ -93,6 +93,18 @@ struct SSHWorkspaceConnectSheet: View {
                 .disabled(finder.isEnding)
                 .accessibilityLabel("SSH destination")
                 .onSubmit { connect(execution) }
+            if initialDestination == nil {
+                SSHSessionFinderSection(
+                    finder: finder,
+                    destination: rememberedDestination,
+                    openSessions: openSessions,
+                    selectedName: execution?.sessionName,
+                    choose: { session in
+                        chosenSession = session
+                        sessionName = session?.name.rawValue ?? ""
+                    }
+                )
+            }
             Text("Remote session name (optional)")
                 .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.text2)
@@ -107,18 +119,6 @@ struct SSHWorkspaceConnectSheet: View {
                     )
                 )
                 .onSubmit { connect(execution) }
-            if initialDestination == nil {
-                SSHSessionFinderSection(
-                    finder: finder,
-                    destination: rememberedDestination,
-                    openSessions: openSessions,
-                    selectedName: chosenSession,
-                    choose: { name in
-                        chosenSession = name
-                        sessionName = name?.rawValue ?? ""
-                    }
-                )
-            }
             // A name is a persistence-owner switch, not a label, and the sheet
             // used to say so only by revealing a path field. Now that the
             // backend resolves itself, this caption is the only disclosure —
@@ -175,7 +175,7 @@ struct SSHWorkspaceConnectSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .awButtonStyle(.primary)
-                .disabled(execution == nil || submission.isConnecting || finder.isEnding)
+                .disabled(execution == nil || submission.isConnecting || isCheckingSession)
                 .accessibilityHint(
                     validationMessage
                         ?? String(
@@ -190,10 +190,14 @@ struct SSHWorkspaceConnectSheet: View {
         .accessibilityLabel(sheetTitle)
         .onAppear { isFocused = true }
         .onDisappear { finder.reset() }
-        .onChange(of: finder.inventory?.sessions.map(\.id)) { _, names in
+        .onChange(of: finder.inventory?.sessions) { _, sessions in
             // Connecting with an ended session's name would create a new one.
-            if let names, let chosenSession, !names.contains(chosenSession) { clearChosenSession() }
+            if let sessions, let chosenSession, !sessions.contains(where: chosenSession.matches) { clearChosenSession() }
         }
+    }
+
+    private var isCheckingSession: Bool {
+        finder.isEnding || (finder.isBusy && chosenSession != nil)
     }
 
     private var destinationField: Binding<String> {
@@ -243,7 +247,7 @@ struct SSHWorkspaceConnectSheet: View {
 
     @discardableResult
     private func connect(_ execution: SSHExecution?) -> Bool {
-        guard !finder.isEnding else { return false }
+        guard !isCheckingSession else { return false }
         preferenceErrorMessage = nil
         return submission.submit(
             execution: execution,

@@ -863,7 +863,7 @@ struct SessionEndIcon: View {
     var body: some View {
         Image(systemName: "trash")
             .font(.system(size: 12))
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.aw.text2)
             .frame(width: 28, height: 28)
     }
 }

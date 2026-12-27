@@ -3169,6 +3169,7 @@
       "comment" : "Accessibility hint for a disabled agent integration toggle."
     },
     "End “%arg” on “%arg”? The shell and everything running in it will stop." : {
+      "comment" : "Confirmation before ending a remote session. The arguments are the session name and the SSH destination.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3188,7 +3189,7 @@
 
     },
     "End session “%arg”" : {
-
+      "comment" : "Accessibility label for the button that ends a remote session. The argument is the session name."
     },
     "End Session?" : {
 
@@ -3200,7 +3201,7 @@
 
     },
     "Ended “%arg”." : {
-
+      "comment" : "Result after ending a remote session. The argument is the session name."
     },
     "Ending session…" : {
 
@@ -6908,6 +6909,9 @@
     "Select a local terminal pane, then try again." : {
       "comment" : "Worktree split destination unavailable or changed."
     },
+    "Select a session to fill in its name, then click Connect." : {
+      "comment" : "Instruction above the list of remote sessions. Connect is the button in the same sheet."
+    },
     "Select a workspace group, then try again." : {
       "comment" : "Worktree Manager open recovery when no workspace group is selected."
     },
@@ -8241,7 +8245,7 @@
     "This session belongs to an open pane. Ending it stops its shell and the running process and discards its scrollback." : {
       "comment" : "End Session warning for a busy open pane."
     },
-    "This session changed, so it was not ended." : {
+    "This session changed or is no longer there. Nothing was ended." : {
 
     },
     "This session is detached but can be restored. Ending it stops the shell and discards its scrollback — relaunch will no longer bring it back." : {
