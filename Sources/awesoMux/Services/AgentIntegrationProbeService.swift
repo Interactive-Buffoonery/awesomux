@@ -132,7 +132,7 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
             let templateExists = installer.fileManager.fileExists(atPath: templateURL.path)
             let renderedExists = installer.fileManager.fileExists(atPath: renderedURL.path)
             let updateState: AgentIntegrationInstaller.UpdateState =
-                templateExists && installedExists
+                templateExists
                 ? installer.updateState(provider: provider, setup: setup, homeDirectory: homeDirectoryURL)
                 : .repair
             return AgentIntegrationProviderProbe(

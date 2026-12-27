@@ -58,23 +58,23 @@ struct AgentIntegrationSettingsViewModel {
             status = .blocked("Bundled template is missing")
         } else if let error = probe.binaryValidation.blockingMessage ?? probe.configHomeValidation.blockingMessage {
             status = .blocked(error)
-        } else if let manifestStatus {
-            status = manifestStatus
-        } else if case .loaded = probe.manifest, probe.installedExists {
-            switch probe.updateState {
-            case .current: status = .installed
-            case .available: status = .updateAvailable
-            case .repair: status = .needsRepair
-            case .unsupportedFolders:
+        } else {
+            switch (probe.updateState, manifestStatus) {
+            // First, because "not installed" and "repair the install record"
+            // both allow an install that would leave the card blocked.
+            case (.unsupportedFolders, _):
                 status = .blocked(
                     String(localized: "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup."))
-            case .modified:
+            case (_, let manifestStatus?):
+                status = manifestStatus
+            case _ where !probe.installedExists:
+                status = probe.renderedExists ? .staged : .notInstalled
+            case (.current, _): status = .installed
+            case (.available, _): status = .updateAvailable
+            case (.repair, _): status = .needsRepair
+            case (.modified, _):
                 status = .blocked(String(localized: "Can’t verify the plugin files. Back them up and move them aside before reinstalling."))
             }
-        } else if probe.renderedExists {
-            status = .staged
-        } else {
-            status = .notInstalled
         }
 
         return AgentIntegrationSettingsCardState(
@@ -207,7 +207,8 @@ struct AgentIntegrationSettingsViewModel {
         AgentIntegrationSetup(
             enabled: setup.enabled,
             binaryPath: installer.normalizedOptional(setup.binaryPath),
-            configHome: installer.normalizedOptional(setup.configHome)
+            configHome: installer.normalizedOptional(setup.configHome),
+            additionalConfigHomes: setup.additionalConfigHomes.flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 }

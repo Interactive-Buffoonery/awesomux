@@ -336,6 +336,9 @@ final class GhosttySurfaceNSView: NSView {
         terminalEventState.lastAccessibilityScrollbar = nil
 
         nativeMouseLink.withLock { $0 = GhosttyNativeLinkState() }
+        // Deinit passes false: dismissing the link peek forms a weak
+        // reference, which traps on a deallocating object.
+        if resetHostedLayer { updateMouseOverLink(nil) }
         guard let surface else {
             lifecycleState.mouseSurfaceIncarnationID = nil
             return
