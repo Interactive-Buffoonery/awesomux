@@ -93,7 +93,7 @@ struct SSHSessionFinderSection: View {
     let destination: String?
     let openSessions: [SSHExecution]
     let selectedName: RemoteSessionName?
-    let choose: (RemoteSessionName) -> Void
+    let choose: (RemoteSessionName?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -136,7 +136,11 @@ struct SSHSessionFinderSection: View {
                     detail: endDetail(session, destination: destination),
                     action: String(localized: "End Session"),
                     cancel: { finder.confirmation = nil },
-                    accept: { finder.end(session, destination: destination) }
+                    accept: {
+                        // A later list can show an unrelated session with this name.
+                        if selectedName == session.name { choose(nil) }
+                        finder.end(session, destination: destination)
+                    }
                 )
             }
         }
