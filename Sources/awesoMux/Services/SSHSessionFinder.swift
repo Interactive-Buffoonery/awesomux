@@ -147,8 +147,8 @@ struct SSHSessionFinder {
         if case .nonZeroExit(AmxBackend.killIdentityChangedExitStatus) = kill { return .changed(after) }
         guard after.canCompare(session, with: before) else { return .unconfirmed(after) }
         if after.sessions.contains(where: session.matches) { return .stillPresent(after) }
-        // A failed kill plus a missing row can mean the host switched socket directories.
-        guard case .success = kill else { return .unconfirmed(after) }
+        // A missing row can also mean the host switched socket directories, and kill can exit 0 without ending anything.
+        guard kill.completeData?.range(of: Data("killed session ".utf8)) != nil else { return .unconfirmed(after) }
         return .ended(after)
     }
 

@@ -54,7 +54,7 @@ struct SSHSessionFinderTests {
         }
     }
 
-    @Test(arguments: ["replaced", "replaced-after-check", "missing-after-check", "ended"])
+    @Test(arguments: ["replaced", "replaced-after-check", "missing-after-check", "unacknowledged", "ended"])
     func reportsEndOutcome(scenario: String) async throws {
         let directory = try TemporaryDirectory(prefix: "ssh-end-session")
         let executable = directory.url.appending(path: "ssh-fixture")
@@ -63,11 +63,12 @@ struct SSHSessionFinderTests {
             #!/bin/sh
             for command do :; done
             case "$command" in
-                *" kill dev"*) : > "$KILL_RECORD"; [ "$SCENARIO" = ended ] && exit 0
+                *" kill dev"*) : > "$KILL_RECORD"; [ "$SCENARIO" = ended ] && exec echo "killed session team-dev"
+                    [ "$SCENARIO" = unacknowledged ] && exit 0
                     [ "$SCENARIO" = missing-after-check ] && exit 1; exit 3 ;;
                 *) [ "$SCENARIO" != replaced ] && [ ! -e "$KILL_RECORD" ] &&
                     exec printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=123\\tclients=0\\tcreated=10\\n'
-                    case "$SCENARIO" in missing-after-check | ended) exec printf 'awesomux-sessions:team-\\n' ;; esac
+                    case "$SCENARIO" in missing-after-check | unacknowledged | ended) exec printf 'awesomux-sessions:team-\\n' ;; esac
                     printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=456\\tclients=0\\tcreated=20\\n' ;;
             esac
             """
@@ -86,9 +87,9 @@ struct SSHSessionFinderTests {
         let session = try #require(original.sessions.first)
         let result = try await finder.end(session, in: original, destination: "fixture")
         #expect(FileManager.default.fileExists(atPath: killRecord.path) == (scenario != "replaced"))
-        if scenario == "missing-after-check" {
+        if ["missing-after-check", "unacknowledged"].contains(scenario) {
             guard case .unconfirmed = result else {
-                Issue.record("Expected a failed kill not to be reported as ended")
+                Issue.record("Expected an unproven kill not to be reported as ended")
                 return
             }
             return
