@@ -190,6 +190,10 @@ struct SSHWorkspaceConnectSheet: View {
         .accessibilityLabel(sheetTitle)
         .onAppear { isFocused = true }
         .onDisappear { finder.reset() }
+        .onChange(of: finder.isEnding) { _, isEnding in
+            // Disabling the field and removing the row both drop keyboard focus.
+            if !isEnding { isFocused = true }
+        }
         .onChange(of: finder.inventory?.sessions) { _, sessions in
             // Connecting with an ended session's name would create a new one.
             if let sessions, let chosenSession, !sessions.contains(where: chosenSession.matches) { clearChosenSession() }
