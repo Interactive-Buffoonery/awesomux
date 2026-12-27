@@ -198,7 +198,7 @@ extension ProcessAgentPluginRunner {
     }
 
     /// Reads the plugin directory Codex registered for our ref via
-    /// `codex plugin list --json` and checks whether its deployed hook config
+    /// a marketplace-scoped plugin list and checks whether its deployed hook config
     /// can still reach the awesoMuxAgentHook helper. Returns repair guidance
     /// when the helper is determinably unreachable, and `nil` whenever the
     /// check cannot be performed (no entry, unreadable list, unreadable file) —
@@ -208,7 +208,7 @@ extension ProcessAgentPluginRunner {
         home: URL,
         ref: AgentPluginMarketplaceRef
     ) async throws -> String? {
-        let args = ["plugin", "list", "--json"]
+        let args = CodexPluginList.arguments(for: ref)
         let result: CommandResult
         do {
             result = try await commandRunner.run(executable: executable, args: args, env: codexEnvironment(home: home), cwd: nil)
@@ -264,7 +264,7 @@ extension ProcessAgentPluginRunner {
         guard let renderedHooksURL else {
             return false
         }
-        let args = ["plugin", "list", "--json"]
+        let args = CodexPluginList.arguments(for: ref)
         let result: CommandResult
         do {
             result = try await commandRunner.run(executable: executable, args: args, env: env, cwd: nil)
@@ -585,7 +585,7 @@ extension ProcessAgentPluginRunner {
         do {
             result = try await commandRunner.run(
                 executable: executable,
-                args: ["plugin", "list", "--json"],
+                args: CodexPluginList.arguments(for: ref),
                 env: env,
                 cwd: nil
             )
@@ -655,6 +655,11 @@ extension ProcessAgentPluginRunner {
 // MARK: - Codex plugin list parsing
 
 enum CodexPluginList {
+    static func arguments(for ref: AgentPluginMarketplaceRef) -> [String] {
+        // An unfiltered list also waits for unrelated remote marketplaces.
+        ["plugin", "list", "--json", "--marketplace", ref.marketplaceName]
+    }
+
     static func parse(_ stdout: String) throws -> [Entry] {
         try JSONDecoder().decode(Response.self, from: Data(stdout.utf8)).installed
     }
