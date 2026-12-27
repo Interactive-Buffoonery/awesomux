@@ -157,6 +157,7 @@ struct SSHSessionFinder {
         let result = await runner.runDetailed(
             arguments: AmxBackend.sshMultiplexingOptions() + [
                 "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "NumberOfPasswordPrompts=0",
+                "-o", "ServerAliveInterval=15",
                 "--", destination, AmxBackend.remoteBackendDiscoveryCommand(action: action),
             ],
             inDirectory: FileManager.default.currentDirectoryPath
