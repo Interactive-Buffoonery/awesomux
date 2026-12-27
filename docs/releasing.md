@@ -296,8 +296,8 @@ for a missing tagged guide.
         `release-tests` gate. Tag pushes always run the tests. Record
         any manual bypass in the release notes.
   - [ ] Maintainer bypass (a tagged release without the suite): dispatch with
-        `version`, `create_draft_release: true`, and `skip_tests: true`, then
-        publish the draft. GitHub creates the `v*` tag at publish time, so the
+        `version`, `create_draft_release: true`, and `skip_tests: true`.
+        GitHub creates the `v*` tag at publish time, so the
         result is a normal tagged release with assets and appcast — nothing in
         the publish path depends on how the tag came to exist. Publishing also
         re-triggers `release.yml` on the tag lane (tests cannot be skipped
@@ -307,8 +307,7 @@ for a missing tagged guide.
   - [ ] Normal path: create and push the annotated tag
         (`git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`); the
         workflow builds, signs, notarizes, and drafts the release
-        automatically. Approve the `release` environment gate when prompted,
-        then review and publish the draft.
+        automatically. Approve the `release` environment gate when prompted.
 - [ ] Wait for the release workflow to produce the draft GitHub Release.
 - [ ] Download the draft artifact on a clean Mac.
 - [ ] Install/open from the downloaded artifact.
@@ -320,8 +319,13 @@ for a missing tagged guide.
       `awesoMux-X.Y.Z.dmg` under the versioned GitHub Release.
 - [ ] Review release notes.
 - [ ] Compare the [guide](guide.md) at the release commit with the release notes.
-- [ ] Publish GitHub Release.
-- [ ] Check **Publish field guide** and the website's **Refresh field guide**.
+- [ ] For a release candidate, select **This is a pre-release** in the GitHub
+      draft. This keeps the build out of stable Sparkle updates and Homebrew.
+- [ ] Click **Publish release**.
+- [ ] For a release candidate, confirm GitHub marks it as a prerelease and
+      the latest release still points to the current stable version.
+- [ ] For a stable release, check **Publish field guide** and the website's
+      **Refresh field guide**.
       Confirm [the guide](https://awesomux.app/docs/) shows the download version.
 - [ ] Announce release in the chosen channels.
 - [ ] Watch early feedback/crashes/issues.
