@@ -60,21 +60,21 @@ struct AgentIntegrationSettingsViewModel {
             status = .blocked(error)
         } else if let manifestStatus {
             status = manifestStatus
-        } else if case .loaded = probe.manifest, probe.installedExists {
+        } else {
             switch probe.updateState {
-            case .current: status = .installed
-            case .available: status = .updateAvailable
-            case .repair: status = .needsRepair
+            // Checked before the install state so a first install can't
+            // succeed and then leave a card that is blocked.
             case .unsupportedFolders:
                 status = .blocked(
                     String(localized: "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup."))
+            case _ where !probe.installedExists:
+                status = probe.renderedExists ? .staged : .notInstalled
+            case .current: status = .installed
+            case .available: status = .updateAvailable
+            case .repair: status = .needsRepair
             case .modified:
                 status = .blocked(String(localized: "Can’t verify the plugin files. Back them up and move them aside before reinstalling."))
             }
-        } else if probe.renderedExists {
-            status = .staged
-        } else {
-            status = .notInstalled
         }
 
         return AgentIntegrationSettingsCardState(

@@ -7,11 +7,22 @@ import Testing
 @Suite("Agent integration installer")
 struct AgentIntegrationInstallerTests {
 
-    @Test("normalizing a setup keeps the additional config folders")
-    @MainActor
-    func normalizedSetupKeepsAdditionalConfigHomes() {
-        let setup = AgentIntegrationSetup(enabled: true, additionalConfigHomes: ["/tmp/work-claude"])
-        #expect(AgentIntegrationSettingsViewModel().normalizedSetup(setup) == setup)
+    @Test("additional config folders are kept and block a first install")
+    func additionalConfigHomesBlockFirstInstall() async throws {
+        try await Self.withTemporaryDirectory { directory in
+            let model = AgentIntegrationSettingsViewModel(homeDirectoryURL: directory)
+            let original = AgentIntegrationSetup(enabled: true, additionalConfigHomes: ["/tmp/work-opencode"])
+            let setup = model.normalizedSetup(original)
+            #expect(setup == original)
+
+            let probe = await AgentIntegrationProbeService(
+                homeDirectoryURL: directory,
+                resourcesDirectoryURL: packageResourcesURL,
+                supportDirectoryURL: directory
+            ).probe(provider: .openCode, setup: setup)
+            #expect(probe.templateExists)
+            #expect(!model.cardState(provider: .openCode, setup: setup, probe: probe).canInstall)
+        }
     }
 
     @Test("re-render leaves an installed record pointing at its installed source")
