@@ -55,7 +55,7 @@ struct SSHSessionInventory: Sendable {
                 continue
             }
             guard seen.insert(name).inserted else { return nil }
-            if fields["err"] != nil {
+            if fields["err"] != nil, fields["pid"] == nil {
                 guard fields["status"] != nil else { return nil }
                 skipped += 1
                 unavailable.insert(name)

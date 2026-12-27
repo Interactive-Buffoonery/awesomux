@@ -25,7 +25,7 @@ struct SSHSessionFinderTests {
         case "raw-text":
             output =
                 marker + "name=other\tpid=9\tclients=0\tcreated=1\tstart_dir=/a\tb\tcmd=one\ntwo\n"
-                + "name=team-dev\tpid=123\tclients=0\tcreated=10\n"
+                + "name=team-dev\tpid=123\tclients=0\tcreated=10\tstart_dir=/a\terr=b\n"
         case "missing":
             output = "name=team-dev\tpid=123\tclients=0\tcreated=10\n"
         default:
