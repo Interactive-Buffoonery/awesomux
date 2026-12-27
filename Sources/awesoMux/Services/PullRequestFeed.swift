@@ -71,6 +71,7 @@ final class PullRequestFeed {
     @ObservationIgnored private var lastChecksRead: Date?
     @ObservationIgnored private var lastDiscussionRead: Date?
     private var checksCursor: String?
+    @ObservationIgnored private var latestCommentPageIDs: Set<String> = []
     private var discussionCursors: PullRequestReader.Cursors?
     private var checksLoaded = false
     private var discussionLoaded = false
@@ -225,7 +226,7 @@ final class PullRequestFeed {
             bodyMarker = nil
         case .comment(let comment):
             discussionTask?.cancel()
-            discussion.comments = replacePage(discussion.comments, with: [comment])
+            applyComment(comment)
             discussionProblem = nil
         case .reply(let threadID, let comment):
             guard let index = discussion.threads.firstIndex(where: { $0.id == threadID }) else { return }
@@ -240,6 +241,10 @@ final class PullRequestFeed {
             discussion.threads[index].viewerCanUnresolve = viewerCanUnresolve
             discussionProblem = nil
         }
+    }
+
+    func applyComment(_ comment: PullRequestComment) {
+        discussion.comments = replacePage(discussion.comments, with: [comment])
     }
 
     private var canReadDetails: Bool {
@@ -430,34 +435,7 @@ final class PullRequestFeed {
             do {
                 let result = try await reader.discussion(id: snapshot.id, cursors: cursors, intent: intent)
                 guard matchesDetail(result.credentialGeneration, generation: generation, summary: snapshot) else { return }
-                let page = result.value.discussion
-                if cursors != nil {
-                    discussion.comments = combine(page.comments, discussion.comments)
-                    discussion.reviews = combine(page.reviews, discussion.reviews)
-                    discussion.threads = combine(page.threads.map(keepingLoadedReplies), discussion.threads)
-                    discussionCursors = result.value.cursors
-                } else if intent == .automatic && discussionLoaded {
-                    let fresh = result.value.cursors
-                    var merged = discussionCursors ?? fresh
-                    if hasGap(discussion.comments, before: page.comments) { merged.comments = fresh.comments }
-                    if hasGap(discussion.reviews, before: page.reviews) { merged.reviews = fresh.reviews }
-                    if hasGap(discussion.threads, before: page.threads) { merged.threads = fresh.threads }
-                    discussionCursors = merged
-                    discussion.comments = replacePage(discussion.comments, with: page.comments)
-                    discussion.reviews = replacePage(discussion.reviews, with: page.reviews)
-                    for thread in page.threads {
-                        if let index = discussion.threads.firstIndex(where: { $0.id == thread.id }) {
-                            discussion.threads[index] = keepingLoadedReplies(thread)
-                        } else {
-                            discussion.threads.append(thread)
-                        }
-                    }
-                    discussion.reviewThreadsAvailable = page.reviewThreadsAvailable
-                } else {
-                    discussion = page
-                    discussionCursors = result.value.cursors
-                }
-                discussionLoaded = true
+                applyDiscussionPage(result.value, loadingMore: cursors != nil, intent: intent)
                 lastDiscussionRead = .now
                 discussionMarker = snapshot.activityMarker
                 discussionProblem = nil
@@ -468,6 +446,41 @@ final class PullRequestFeed {
             }
         }
         Self.coordinator.arm()
+    }
+
+    func applyDiscussionPage(_ result: PullRequestReader.DiscussionPage, loadingMore: Bool, intent: ForgeIntent) {
+        let page = result.discussion
+        if loadingMore {
+            discussion.comments = combine(page.comments, discussion.comments)
+            discussion.reviews = combine(page.reviews, discussion.reviews)
+            discussion.threads = combine(page.threads.map(keepingLoadedReplies), discussion.threads)
+            discussionCursors = result.cursors
+        } else if intent == .automatic && discussionLoaded {
+            let fresh = result.cursors
+            var merged = discussionCursors ?? fresh
+            if !page.comments.isEmpty, latestCommentPageIDs.isDisjoint(with: page.comments.map(\.id)) {
+                merged.comments = fresh.comments
+            }
+            if hasGap(discussion.reviews, before: page.reviews) { merged.reviews = fresh.reviews }
+            if hasGap(discussion.threads, before: page.threads) { merged.threads = fresh.threads }
+            discussionCursors = merged
+            discussion.comments = replacePage(discussion.comments, with: page.comments)
+            discussion.reviews = replacePage(discussion.reviews, with: page.reviews)
+            for thread in page.threads {
+                if let index = discussion.threads.firstIndex(where: { $0.id == thread.id }) {
+                    discussion.threads[index] = keepingLoadedReplies(thread)
+                } else {
+                    discussion.threads.append(thread)
+                }
+            }
+            discussion.reviewThreadsAvailable = page.reviewThreadsAvailable
+        } else {
+            discussion = page
+            discussionCursors = result.cursors
+        }
+        // A locally posted comment can overlap the refresh without connecting the two pages.
+        if !loadingMore { latestCommentPageIDs = Set(page.comments.map(\.id)) }
+        discussionLoaded = true
     }
 
     private func finishDiscussion(generation: UUID) {
@@ -589,6 +602,7 @@ final class PullRequestFeed {
         checksCursor = nil
         discussion = PullRequestDiscussion()
         discussionProblem = nil
+        latestCommentPageIDs.removeAll()
         discussionCursors = nil
         discussionLoaded = false
     }
