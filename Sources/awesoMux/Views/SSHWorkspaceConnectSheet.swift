@@ -56,6 +56,7 @@ struct SSHWorkspaceConnectSheet: View {
     @State private var submission = SSHWorkspaceConnectionSubmission()
     @State private var preferenceErrorMessage: String?
     @FocusState private var isFocused: Bool
+    @FocusState private var isNameFocused: Bool
 
     init(
         groupName: String?,
@@ -111,6 +112,7 @@ struct SSHWorkspaceConnectSheet: View {
             TextField(Self.sessionNamePlaceholder, text: sessionNameField)
                 .dialogField()
                 .autocorrectionDisabled(true)
+                .focused($isNameFocused)
                 .accessibilityLabel("Remote session name")
                 .accessibilityHint(
                     String(
@@ -192,7 +194,7 @@ struct SSHWorkspaceConnectSheet: View {
         .onDisappear { finder.reset() }
         .onChange(of: finder.isEnding) { _, isEnding in
             // Disabling the field and removing the row both drop keyboard focus.
-            if !isEnding { isFocused = true }
+            if !isEnding, !isNameFocused { isFocused = true }
         }
         .onChange(of: finder.inventory?.sessions) { _, sessions in
             // Connecting with an ended session's name would create a new one.
