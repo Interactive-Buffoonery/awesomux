@@ -144,7 +144,9 @@ def main():
     services = ROOT / "Sources/awesoMux/Services"
     backend = (services / "AmxBackend.swift").read_text()
     fetcher = (services / "RemoteMarkdownSnapshotFetcher.swift").read_text()
-    control = re.search(r"    private static let cachedSSHControlDirectory: String = \{.*?\n    }\(\)", backend, re.S).group()
+    control = re.search(r"    private static let cachedSSHControlDirectory = .*", backend)
+    if not control:
+        raise RuntimeError("Missing production property: cachedSSHControlDirectory")
     constants = re.search(r"    enum RemoteReadExit \{.*?\n    }", fetcher, re.S).group()
     cap = re.search(r"static let maxFileSizeBytes[^\n]*", (ROOT / "Sources/AwesoMuxCore/Markdown/DocumentURLValidator.swift").read_text()).group()
     transport = re.search(r"enum RemoteMarkdownTransport.*?\n}", fetcher, re.S).group()
@@ -153,9 +155,9 @@ def main():
     code += runtime_profile.read_text()
     code += (ROOT / "Sources/AwesoMuxConfig/FileManager+OwnerOnly.swift").read_text()
     code += (services / "RemoteMarkdownPath.swift").read_text() + transport
-    code += "\nenum AmxBackend {\n" + control
+    code += "\nenum AmxBackend {\n" + control.group()
     code += '\nstatic let sshControlPathHashWidth = 40\nstatic let sshControlPathTempSuffixWidth = 17\nstatic let sockaddrUnPathLimit = 104\nstatic let logger = Logger(subsystem: "transport-proof", category: "ssh")\n'
-    for name in ["sshControlDirectory", "sshControlPath", "sshMultiplexingOptions"]:
+    for name in ["sshControlDirectory", "makeSSHControlDirectory", "sshControlSocketLength", "sshControlPath", "sshMultiplexingOptions"]:
         code += "\n" + method(backend, name)
     code += "\n}\nenum DocumentURLValidator { " + cap + " }\nenum RemoteMarkdownSnapshotFetcher {\n" + constants
     for name in ["sshArguments", "remoteReadCommand", "shellSingleQuoted"]:
