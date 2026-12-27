@@ -58,21 +58,21 @@ struct AgentIntegrationSettingsViewModel {
             status = .blocked("Bundled template is missing")
         } else if let error = probe.binaryValidation.blockingMessage ?? probe.configHomeValidation.blockingMessage {
             status = .blocked(error)
-        } else if let manifestStatus {
-            status = manifestStatus
         } else {
-            switch probe.updateState {
-            // Checked before the install state so a first install can't
-            // succeed and then leave a card that is blocked.
-            case .unsupportedFolders:
+            switch (probe.updateState, manifestStatus) {
+            // First, because "not installed" and "repair the install record"
+            // both allow an install that would leave the card blocked.
+            case (.unsupportedFolders, _):
                 status = .blocked(
                     String(localized: "OpenCode and Pi support one config folder each. Remove additional_config_homes from this setup."))
+            case (_, let manifestStatus?):
+                status = manifestStatus
             case _ where !probe.installedExists:
                 status = probe.renderedExists ? .staged : .notInstalled
-            case .current: status = .installed
-            case .available: status = .updateAvailable
-            case .repair: status = .needsRepair
-            case .modified:
+            case (.current, _): status = .installed
+            case (.available, _): status = .updateAvailable
+            case (.repair, _): status = .needsRepair
+            case (.modified, _):
                 status = .blocked(String(localized: "Can’t verify the plugin files. Back them up and move them aside before reinstalling."))
             }
         }

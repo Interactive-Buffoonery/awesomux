@@ -7,9 +7,18 @@ import Testing
 @Suite("Agent integration installer")
 struct AgentIntegrationInstallerTests {
 
-    @Test("additional config folders are kept and block a first install")
-    func additionalConfigHomesBlockFirstInstall() async throws {
+    @Test("additional config folders are kept and block an install", arguments: [false, true])
+    func additionalConfigHomesBlockInstall(recordNeedsRepair: Bool) async throws {
         try await Self.withTemporaryDirectory { directory in
+            if recordNeedsRepair {
+                let installer = AgentIntegrationInstaller(resourcesDirectoryURL: packageResourcesURL, supportDirectoryURL: directory)
+                try FileManager.default.createDirectory(
+                    at: installer.manifestURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                let futureVersion = AgentIntegrationInstallManifest.currentVersion + 1
+                try Data(#"{"records":[],"version":\#(futureVersion)}"#.utf8).write(to: installer.manifestURL)
+            }
             let model = AgentIntegrationSettingsViewModel(homeDirectoryURL: directory)
             let original = AgentIntegrationSetup(enabled: true, additionalConfigHomes: ["/tmp/work-opencode"])
             let setup = model.normalizedSetup(original)
@@ -21,6 +30,7 @@ struct AgentIntegrationInstallerTests {
                 supportDirectoryURL: directory
             ).probe(provider: .openCode, setup: setup)
             #expect(probe.templateExists)
+            #expect((probe.manifest != .missing) == recordNeedsRepair)
             #expect(!model.cardState(provider: .openCode, setup: setup, probe: probe).canInstall)
         }
     }
