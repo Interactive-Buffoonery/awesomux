@@ -50,7 +50,7 @@ struct PlanAnnotationMarkerTests {
         "<!-- AMX id=q3k7: missing author -->", "<!-- AMX id=q3k7 by=agent: unknown author -->",
         "<!-- AMX id=q3k7 by=user notakeyvalue: x -->", "<!-- AMX id=Q3K7 by=user: uppercase id -->",
         "<!-- amx id=q3k7 by=user: lowercase prefix -->", "<!-- AMXid=q3k7 by=user: no space after prefix -->",
-        "<!-- USER COMMENT 3: legacy format -->", "<!-- ordinary prose comment -->", "not a comment at all",
+        "<!-- AMX -->", "<!-- USER COMMENT 3: legacy format -->", "<!-- ordinary prose comment -->", "not a comment at all",
         "<!-- AMX id=q3k7 by=user key-2=value: x -->", "<!-- AMX id=q3k7 by=user by=agent: x -->",
         "<!-- AMX id=q3k7 by=user:missing payload separator -->",
         "<!-- AMX id=q3k7 by=user: \(String(repeating: "a", count: PlanAnnotationMarker.maxPayloadBytes + 1)) -->",
