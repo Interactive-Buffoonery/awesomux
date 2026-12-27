@@ -5,9 +5,10 @@ import Foundation
 /// an uncached filesystem walk and git HEAD read. Agent title spinners can
 /// otherwise trigger many walks per second.
 ///
-/// Title changes still need a delayed resolve: an in-place `git checkout` can
-/// leave cwd unchanged and update only the prompt-embedded title. Substantive
-/// cwd, pane, remote, or focus changes resolve immediately.
+/// Local HEAD watching detects checkouts independently of title changes. Keep
+/// title-driven resolves as a fallback (including recovery after a prolonged
+/// missing HEAD) and for display inputs. Substantive cwd, pane, remote, or focus
+/// changes resolve immediately; the local watcher does not replace remote inputs.
 enum TerminalPathBarResolvePolicy {
     /// The inputs that drive the expensive `make()` output. Deliberately excludes
     /// `paneTitle` / `fallbackProject` (display-only churn) so a title-only change
@@ -48,8 +49,8 @@ enum TerminalPathBarResolvePolicy {
     }
 
     /// Debounce window for title-only churn. 500ms collapses a multi-Hz "thinking"
-    /// spinner to at most one walk once the title settles; an in-place checkout's
-    /// branch chip still refreshes within this window (chips aren't latency-critical).
+    /// spinner to at most one walk once the title settles. Local checkouts also
+    /// have independent HEAD watching; this window bounds only the settled-title delay.
     static let titleSettleDelay: Duration = .milliseconds(500)
 
     /// `.immediate` when there is no prior resolve (first paint) or a make()-affecting
