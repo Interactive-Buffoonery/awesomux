@@ -41,22 +41,26 @@ struct SSHSessionInventory: Sendable {
             // Stock zmx prints folders and commands as is, so they can add tabs and lines.
             if index > 0, !row.hasPrefix("name=") { continue }
             var fields: [Substring: Substring] = [:]
+            var keys: [Substring] = []
             for field in row.split(separator: "\t", omittingEmptySubsequences: false) {
                 let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                keys.append(pair[0])
                 guard pair.count == 2 else { continue }
                 // User labels come last and may reuse a core key.
                 if fields[pair[0]] == nil { fields[pair[0]] = pair[1] }
             }
             guard row.hasPrefix("name="), let wireName = fields["name"] else { return nil }
-            guard wireName.utf8.starts(with: prefix.utf8),
+            // Any other column order means the name itself contains a tab.
+            let isUnavailable = keys.starts(with: ["name", "err", "status"])
+            guard isUnavailable || keys.starts(with: ["name", "pid", "clients", "created"]),
+                wireName.utf8.starts(with: prefix.utf8),
                 let name = RemoteSessionName(rawValue: String(decoding: wireName.utf8.dropFirst(prefix.utf8.count), as: UTF8.self))
             else {
                 skipped += 1
                 continue
             }
             guard seen.insert(name).inserted else { return nil }
-            if fields["err"] != nil, fields["pid"] == nil {
-                guard fields["status"] != nil else { return nil }
+            if isUnavailable {
                 skipped += 1
                 unavailable.insert(name)
                 continue

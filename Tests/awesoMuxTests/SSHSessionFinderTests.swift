@@ -5,7 +5,7 @@ import Testing
 @testable import awesoMux
 
 struct SSHSessionFinderTests {
-    @Test(arguments: ["banner", "foreign", "hostile", "error", "ended", "raw-text", "missing", "malformed"])
+    @Test(arguments: ["banner", "foreign", "hostile", "tabbed-name", "error", "ended", "raw-text", "missing", "malformed"])
     func parsesSessionInventory(scenario: String) throws {
         let marker = "awesomux-sessions:team-\n"
         let output: String
@@ -18,6 +18,8 @@ struct SSHSessionFinderTests {
             output = marker + "  name=outside\tpid=123\tclients=0\tcreated=10\n"
         case "hostile":
             output = marker + "name=team-dev*\tpid=123\tclients=0\tcreated=10\n"
+        case "tabbed-name":
+            output = marker + "name=team-dev\terr=notes\tpid=123\tclients=0\tcreated=10\n"
         case "error":
             output = marker + "name=team-dev\terr=Timeout\tstatus=unreachable\n"
         case "ended":
