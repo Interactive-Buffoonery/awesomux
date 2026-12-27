@@ -44,26 +44,32 @@ struct SSHWorkspaceConnectSheet: View {
     let groupName: String?
     let initialDestination: String?
     let origin: SSHWorkspaceConnectOrigin
+    let openSessions: [SSHExecution]
     let onCancel: () -> Void
     let onConnect: (SSHExecution) -> Bool
 
     @Environment(AppSettingsStore.self) private var appSettingsStore
     @State private var destination: String
     @State private var sessionName = ""
+    @State private var chosenSession: SSHSessionInventory.Session?
+    @State private var finder = SSHSessionFinderState()
     @State private var submission = SSHWorkspaceConnectionSubmission()
     @State private var preferenceErrorMessage: String?
     @FocusState private var isFocused: Bool
+    @FocusState private var isNameFocused: Bool
 
     init(
         groupName: String?,
         initialDestination: String? = nil,
         origin: SSHWorkspaceConnectOrigin,
+        openSessions: [SSHExecution],
         onCancel: @escaping () -> Void,
         onConnect: @escaping (SSHExecution) -> Bool
     ) {
         self.groupName = groupName
         self.initialDestination = initialDestination
         self.origin = origin
+        self.openSessions = openSessions
         self.onCancel = onCancel
         self.onConnect = onConnect
         _destination = State(initialValue: initialDestination ?? "")
@@ -81,18 +87,32 @@ struct SSHWorkspaceConnectSheet: View {
             Text("Destination")
                 .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.text2)
-            TextField("my-server", text: $destination)
+            TextField("my-server", text: destinationField)
                 .dialogField()
                 .autocorrectionDisabled(true)
                 .focused($isFocused)
+                .disabled(finder.isEnding)
                 .accessibilityLabel("SSH destination")
                 .onSubmit { connect(execution) }
+            if initialDestination == nil {
+                SSHSessionFinderSection(
+                    finder: finder,
+                    destination: rememberedDestination,
+                    openSessions: openSessions,
+                    selectedName: execution?.sessionName,
+                    choose: { session in
+                        chosenSession = session
+                        sessionName = session?.name.rawValue ?? ""
+                    }
+                )
+            }
             Text("Remote session name (optional)")
                 .awFont(AwFont.UI.label)
                 .foregroundStyle(Color.aw.text2)
-            TextField(Self.sessionNamePlaceholder, text: $sessionName)
+            TextField(Self.sessionNamePlaceholder, text: sessionNameField)
                 .dialogField()
                 .autocorrectionDisabled(true)
+                .focused($isNameFocused)
                 .accessibilityLabel("Remote session name")
                 .accessibilityHint(
                     String(
@@ -157,7 +177,7 @@ struct SSHWorkspaceConnectSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .awButtonStyle(.primary)
-                .disabled(execution == nil || submission.isConnecting)
+                .disabled(execution == nil || submission.isConnecting || isCheckingSession)
                 .accessibilityHint(
                     validationMessage
                         ?? String(
@@ -171,6 +191,45 @@ struct SSHWorkspaceConnectSheet: View {
         .dialogSurface(width: 460)
         .accessibilityLabel(sheetTitle)
         .onAppear { isFocused = true }
+        .onDisappear { finder.reset() }
+        .onChange(of: finder.isEnding) { _, isEnding in
+            // Disabling the field and removing the row both drop keyboard focus.
+            if !isEnding, !isNameFocused { isFocused = true }
+        }
+        .onChange(of: finder.inventory?.sessions) { _, sessions in
+            // Connecting with an ended session's name would create a new one.
+            if let sessions, let chosenSession, !sessions.contains(where: chosenSession.matches) { clearChosenSession() }
+        }
+    }
+
+    private var isCheckingSession: Bool {
+        finder.isEnding || (finder.isBusy && chosenSession != nil)
+    }
+
+    private var destinationField: Binding<String> {
+        Binding(
+            get: { destination },
+            set: { value in
+                guard value != destination else { return }
+                finder.reset()
+                clearChosenSession()
+                destination = value
+            })
+    }
+
+    private var sessionNameField: Binding<String> {
+        Binding(
+            get: { sessionName },
+            set: { value in
+                if value != sessionName { chosenSession = nil }
+                sessionName = value
+            })
+    }
+
+    private func clearChosenSession() {
+        guard chosenSession != nil else { return }
+        chosenSession = nil
+        sessionName = ""
     }
 
     /// Placeholder example, deliberately not localized: a session name is
@@ -194,6 +253,7 @@ struct SSHWorkspaceConnectSheet: View {
 
     @discardableResult
     private func connect(_ execution: SSHExecution?) -> Bool {
+        guard !isCheckingSession else { return false }
         preferenceErrorMessage = nil
         return submission.submit(
             execution: execution,

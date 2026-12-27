@@ -186,6 +186,13 @@ extension View {
             .tint(Color.aw.accent)
     }
 
+    func dialogPickerList(rowCount: Int, rowHeight: CGFloat = 64, maxHeight: CGFloat = 300) -> some View {
+        listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+            .frame(height: min(maxHeight, CGFloat(rowCount) * rowHeight + 12))
+    }
+
     func dialogTitle() -> some View {
         awFont(AwFont.UI.title).foregroundStyle(Color.aw.text)
             .fixedSize(horizontal: false, vertical: true)
@@ -223,10 +230,7 @@ private struct DialogPicker: View {
                     .padding(.vertical, 5)
                     .tag(index)
                 }
-                .listStyle(.inset)
-                .scrollContentBackground(.hidden)
-                .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
-                .frame(height: min(300, CGFloat(rows.count) * 64 + 12))
+                .dialogPickerList(rowCount: rows.count)
                 .accessibilityLabel(title)
                 .focused($focused)
                 .onAppear { focused = true }
