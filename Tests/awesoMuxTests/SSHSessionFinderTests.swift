@@ -5,7 +5,7 @@ import Testing
 @testable import awesoMux
 
 struct SSHSessionFinderTests {
-    @Test(arguments: ["banner", "foreign", "hostile", "error", "ended", "missing", "malformed"])
+    @Test(arguments: ["banner", "foreign", "hostile", "error", "ended", "raw-text", "missing", "malformed"])
     func parsesSessionInventory(scenario: String) throws {
         let marker = "awesomux-sessions:team-\n"
         let output: String
@@ -22,6 +22,10 @@ struct SSHSessionFinderTests {
             output = marker + "name=team-dev\terr=Timeout\tstatus=unreachable\n"
         case "ended":
             output = marker + "name=team-dev\tpid=123\tclients=0\tcreated=10\tended=20\tcwd_b64=L3RtcBsg4oCu\n"
+        case "raw-text":
+            output =
+                marker + "name=other\tpid=9\tclients=0\tcreated=1\tstart_dir=/a\tb\tcmd=one\ntwo\n"
+                + "name=team-dev\tpid=123\tclients=0\tcreated=10\n"
         case "missing":
             output = "name=team-dev\tpid=123\tclients=0\tcreated=10\n"
         default:
@@ -33,7 +37,7 @@ struct SSHSessionFinderTests {
             #expect(inventory == nil)
         } else {
             let inventory = try #require(inventory)
-            if scenario == "banner" || scenario == "ended" {
+            if ["banner", "ended", "raw-text"].contains(scenario) {
                 let row = try #require(inventory.sessions.first)
                 #expect(inventory.sessions.count == 1)
                 #expect(row.name.rawValue == "dev")
@@ -48,8 +52,8 @@ struct SSHSessionFinderTests {
         }
     }
 
-    @Test(arguments: ["replaced", "replaced-after-check", "missing-after-check"])
-    func refusesToEndReplacedSession(scenario: String) async throws {
+    @Test(arguments: ["replaced", "replaced-after-check", "missing-after-check", "ended"])
+    func reportsEndOutcome(scenario: String) async throws {
         let directory = try TemporaryDirectory(prefix: "ssh-end-session")
         let executable = directory.url.appending(path: "ssh-fixture")
         let killRecord = directory.url.appending(path: "kill-attempt")
@@ -57,10 +61,11 @@ struct SSHSessionFinderTests {
             #!/bin/sh
             for command do :; done
             case "$command" in
-                *" kill dev"*) : > "$KILL_RECORD"; [ "$SCENARIO" = missing-after-check ] && exit 1; exit 3 ;;
+                *" kill dev"*) : > "$KILL_RECORD"; [ "$SCENARIO" = ended ] && exit 0
+                    [ "$SCENARIO" = missing-after-check ] && exit 1; exit 3 ;;
                 *) [ "$SCENARIO" != replaced ] && [ ! -e "$KILL_RECORD" ] &&
                     exec printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=123\\tclients=0\\tcreated=10\\n'
-                    [ "$SCENARIO" = missing-after-check ] && exec printf 'awesomux-sessions:team-\\n'
+                    case "$SCENARIO" in missing-after-check | ended) exec printf 'awesomux-sessions:team-\\n' ;; esac
                     printf 'awesomux-sessions:team-\\nname=team-dev\\tpid=456\\tclients=0\\tcreated=20\\n' ;;
             esac
             """
@@ -82,6 +87,13 @@ struct SSHSessionFinderTests {
         if scenario == "missing-after-check" {
             guard case .unconfirmed = result else {
                 Issue.record("Expected a failed kill not to be reported as ended")
+                return
+            }
+            return
+        }
+        if scenario == "ended" {
+            guard case .ended = result else {
+                Issue.record("Expected a successful kill to be reported as ended")
                 return
             }
             return

@@ -4,7 +4,7 @@ import Foundation
 struct SSHSessionInventory: Sendable {
     static let marker = "awesomux-sessions:"
 
-    struct Session: Identifiable, Sendable {
+    struct Session: Identifiable, Equatable, Sendable {
         let name: RemoteSessionName
         let pid: Int
         let created: Int
@@ -35,13 +35,15 @@ struct SSHSessionInventory: Sendable {
         var seen: Set<RemoteSessionName> = []
         var unavailable: Set<RemoteSessionName> = []
         var skipped = 0
-        for bytes in lines.dropFirst(markerIndex + 1).dropLast() {
+        for (index, bytes) in lines.dropFirst(markerIndex + 1).dropLast().enumerated() {
             guard let line = String(bytes: bytes, encoding: .utf8) else { return nil }
             let row = line.hasPrefix("→ ") || line.hasPrefix("  ") ? line.dropFirst(2) : line[...]
+            // Stock zmx prints folders and commands as is, so they can add tabs and lines.
+            if index > 0, !row.hasPrefix("name=") { continue }
             var fields: [Substring: Substring] = [:]
             for field in row.split(separator: "\t", omittingEmptySubsequences: false) {
                 let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                guard pair.count == 2, !pair[0].isEmpty else { return nil }
+                guard pair.count == 2 else { continue }
                 // User labels come last and may reuse a core key.
                 if fields[pair[0]] == nil { fields[pair[0]] = pair[1] }
             }
