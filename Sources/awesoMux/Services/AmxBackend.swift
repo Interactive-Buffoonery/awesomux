@@ -1154,9 +1154,13 @@ enum AmxBackend {
         for backend in backends {
             if case .kill(let session) = action {
                 // Stock zmx and older amx read these flags as more session names.
+                // A verified kill prints nothing, so acknowledge it as the plain one does.
+                let verifiedKill =
+                    "\(backend.run) \(arguments) --expect-pid \(session.pid) --expect-created \(session.created)"
+                    + " && echo \"killed session \(session.name.rawValue)\""
                 clauses.append(
                     "\(backend.check) && \(backend.run) help 2>/dev/null | grep -e --expect-created >/dev/null"
-                        + " && exec \(backend.run) \(arguments) --expect-pid \(session.pid) --expect-created \(session.created)"
+                        + " && exec /bin/sh -c \(shellQuote(verifiedKill))"
                 )
             }
             clauses.append("\(backend.check) && exec \(backend.run) \(arguments)")

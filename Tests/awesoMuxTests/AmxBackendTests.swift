@@ -479,7 +479,7 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
             ),
             (
                 AmxBackend.remoteBackendDiscoveryCommand(action: .kill(session)),
-                "kill dev" + (scenario == "verified-kill" ? " --expect-pid 41 --expect-created 1700000000" : ""), ""
+                "kill dev" + (scenario == "verified-kill" ? " --expect-pid 41 --expect-created 1700000000killed session dev\n" : ""), ""
             ),
         ] {
             let script = command.replacingOccurrences(
