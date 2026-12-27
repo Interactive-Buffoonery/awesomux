@@ -33,8 +33,7 @@ The fast guard job runs independent checks in parallel after setup. The
 formatter fixtures remain sequential because they modify the checkout and Git
 index. Changed-line wait and format checks run in parallel only after
 those fixtures finish and clean up. A new push to a pull request cancels its
-older guard run. Runs on `main` always finish, because the nightly gate reads
-the result for each commit.
+older guard run. Pushes to `main` run independently.
 
 The ruleset does not require a branch to be up to date before merging. Other
 checks, including pull-request sizing and native CI, remain useful but advisory.
@@ -187,33 +186,24 @@ merge, requires a separate reliability and cost review.
 The release pipeline is the one exception to the on-demand policy, and it is
 not advisory: `release.yml` runs the hosted `all` split (zmx plus the `timing`,
 `sidebar`, and `nontiming` shards — not `announcement`) in its `release-tests`
-job on every lane —
-`v*` tag push, manual dispatch, and nightly cron — and blocks the signing job
-until all four legs report success. A failed or cancelled leg blocks signing,
+job on `v*` tag pushes and manual dispatches. Signing requires all four legs
+to report success. A failed or cancelled leg blocks signing,
 including when a runner never picks up the job.
 
-This is safe to run automatically because those
-lanes execute only trusted, maintainer-owned refs: a tag points at a commit
-already on `main`, and the untrusted-pull-request trust boundary (see above)
-does not apply. `release-tests` holds no environment or signing secrets, runs
-before the `release` environment approval prompt, and reuses
+Both triggers use trusted, maintainer-owned refs. The `release-tests` job
+has no environment or signing secrets. It runs before the `release`
+environment approval prompt and reuses
 `.github/actions/prepare-native` with cache writes allowed, matching the
 release job's own cache posture.
-
-The nightly lane still applies `nightly-gate` first: when tonight is skipped as
-unchanged or main-red, `release-tests` and the release job skip along with it.
-A red `release-tests` leg on a nightly run publishes nothing; the next cron
-recovers on its own.
 
 There is exactly one escape hatch: the `skip_tests` input on manual dispatch.
 A maintainer can bypass the gate for an emergency by dispatching with
 `skip_tests: true` (and `create_draft_release: true` to reach a draft). Tag
-pushes and nightlies cannot be skipped — tags carry no inputs, and the
-unattended lane keeps the gate precisely because nobody is watching. Bypassed
+pushes cannot skip tests because they carry no inputs. Bypassed
 runs emit a prominent warning annotation in the signing job's log.
 
 This gate does not change pull-request or merge-time policy. Merged breakage
-that comment-triggered native CI misses is caught at tag/dispatch/nightly time
+that comment-triggered native CI misses is caught at tag or dispatch time
 instead of at merge time — an intentional trade per the policy above.
 
 ## Troubleshooting

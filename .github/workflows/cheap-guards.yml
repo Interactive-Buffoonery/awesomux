@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 # A new push to a pull request replaces its older run. Runs on main never
-# cancel each other, because nightly-gate reads the result for each commit.
+# cancel each other.
 concurrency:
   group: cheap-guards-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
