@@ -388,7 +388,7 @@ struct FullCommentPopover: View {
             Text(recoveryMessage(outcome))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-            if outcome == .copyOnly || outcome == .oversizeCopyOnly, let recoveryDraft {
+            if outcome == .copyOnly || outcome == .oversizeCopyOnly, let recoveryDraft, !recoveryDraft.isEmpty {
                 Button(String(localized: "Copy Draft", comment: "Button to copy an annotation draft after a save conflict")) {
                     AnnotationSaveRecovery.copyDraft(recoveryDraft)
                 }
@@ -407,7 +407,7 @@ struct FullCommentPopover: View {
                 localized: "The document changed and has reloaded. Save again to retry.",
                 comment: "Annotation save recovery message after reloading a changed document")
         case .copyOnly:
-            if recoveryDraft == nil {
+            if recoveryDraft?.isEmpty != false {
                 String(
                     localized: "The annotation changed or was removed.",
                     comment: "Annotation save recovery message when no draft can be recovered")
