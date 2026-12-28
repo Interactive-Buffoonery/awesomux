@@ -128,7 +128,7 @@ public enum AwStateGlyph: Equatable, Sendable {
     public var badgeForeground: Color {
         switch self {
         case .attention, .error, .checkmark, .outputDot, .pause, .play:
-            // Solid glyphs need 3:1 contrast. `onQuiet` gives the play
+            // Solid glyphs need 3:1 contrast. Theme text gives the play
             // triangle only 1.31:1 in Mocha (INT-361).
             Color.aw.status.onLoud
         case .spinner:

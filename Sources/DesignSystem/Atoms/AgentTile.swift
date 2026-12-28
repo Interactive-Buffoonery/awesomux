@@ -237,7 +237,7 @@ private struct AgentStatusBadge: View {
         case .play:
             // `running`'s solid fill (`Color.aw.status.running`) holds the
             // same 3:1 WCAG 1.4.11 non-text floor `onLoud` already
-            // guarantees for every other solid-fill state — `onQuiet`
+            // guarantees for every other solid-fill state — theme text
             // collapsed to 1.31:1 in mocha (functionally invisible). Same
             // fix class as `waiting`'s sky→blue swap, INT-331. See INT-361.
             Image(systemName: "play.fill")

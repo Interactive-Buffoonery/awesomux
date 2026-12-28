@@ -109,7 +109,12 @@ struct DocumentNoteSheet: View {
         if isEditing {
             MultilineDocumentNoteEditor(
                 title: note == nil ? "Add document note" : "Edit document note",
-                draft: $draft,
+                draft: Binding(
+                    get: { draft },
+                    set: {
+                        draft = $0
+                        if recoveryDraft != nil { recoveryDraft = $0 }
+                    }),
                 submitTitle: note == nil ? "Add Note" : "Save Changes",
                 onCancel: note == nil
                     ? onClose
@@ -121,7 +126,7 @@ struct DocumentNoteSheet: View {
                 isSubmitting: submission.isInFlight,
                 canSubmit: canSubmit,
                 recovery: recovery,
-                hasRecoveryDraft: recoveryDraft != nil,
+                hasRecoveryDraft: recoveryDraft?.isEmpty == false,
                 onCopyDraft: copyDraft
             )
         } else if let note {
@@ -237,7 +242,7 @@ struct DocumentNoteSheet: View {
     }
 
     private func copyDraft() {
-        guard let recoveryDraft else { return }
+        guard let recoveryDraft, !recoveryDraft.isEmpty else { return }
         AnnotationSaveRecovery.copyDraft(recoveryDraft)
     }
 
@@ -247,7 +252,7 @@ struct DocumentNoteSheet: View {
             Text(recoveryMessage(outcome))
                 .awFont(AwFont.UI.meta)
                 .foregroundStyle(Color.aw.text2)
-            if outcome == .copyOnly || outcome == .oversizeCopyOnly, recoveryDraft != nil {
+            if outcome == .copyOnly || outcome == .oversizeCopyOnly, recoveryDraft?.isEmpty == false {
                 Button(
                     String(localized: "Copy Draft", comment: "Button to copy a document note draft after a save conflict"),
                     action: copyDraft
@@ -265,7 +270,7 @@ struct DocumentNoteSheet: View {
                 localized: "The document changed and has reloaded. Try the action again.",
                 comment: "Document note recovery message after reloading a changed document")
         case .copyOnly:
-            if recoveryDraft == nil {
+            if recoveryDraft?.isEmpty != false {
                 String(
                     localized: "The document note changed or was removed.",
                     comment: "Document note recovery message when no draft can be recovered")

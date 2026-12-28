@@ -491,19 +491,6 @@ public struct AwColors: Sendable {
             ))
         }
 
-        public var onQuiet: Color {
-            // Readable foreground for AwPill's quiet-state translucent tint
-            // (not an opaque fill). Mirrors the theme `text` token; latteHC
-            // flips to white since the dark latteHC text would collapse
-            // against AwPill's tint.
-            Color(nsColor: NSColor.awDynamic(
-                mocha: Color.aw.mocha.text,
-                latte: Color.aw.latte.text,
-                mochaHC: Color.aw.mochaHC.text,
-                latteHC: "#ffffff"
-            ))
-        }
-
         /// Opaque equivalent of a translucent status tint over its base
         /// surface. This preserves the tint's appearance when Reduce
         /// Transparency is enabled.

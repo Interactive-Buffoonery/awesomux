@@ -277,7 +277,7 @@ struct WorktreeManagerPanel: View {
                         .lineLimit(1)
                     if row.record.isMainWorktree {
                         Label(
-                            String(localized: "Current", comment: "Main worktree indicator."),
+                            String(localized: "Main", comment: "Main worktree indicator."),
                             systemImage: "house"
                         )
                         .foregroundStyle(Color.aw.teal)
@@ -366,7 +366,7 @@ struct WorktreeManagerPanel: View {
             : String(localized: "Branch", comment: "Accessibility state for a branch worktree.")
         let currentState =
             row.record.isMainWorktree
-            ? String(localized: "current worktree", comment: "Accessibility state for the main worktree.")
+            ? String(localized: "main worktree", comment: "Accessibility state for the main worktree.")
             : String(localized: "linked worktree", comment: "Accessibility state for a linked worktree.")
         let openState =
             row.liveMatch == nil
