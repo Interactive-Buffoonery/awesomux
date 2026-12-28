@@ -5734,6 +5734,9 @@
     "Previous Pane" : {
 
     },
+    "Previous shortcut recording canceled. Press keys for %arg." : {
+      "comment" : "VoiceOver announcement when switching between shortcut recorders."
+    },
     "Previous Tab" : {
 
     },

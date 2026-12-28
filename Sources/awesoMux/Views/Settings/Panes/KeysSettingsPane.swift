@@ -548,7 +548,15 @@ struct ShortcutCaptureButton: View {
 
     private func startCapture() {
         guard monitor == nil else { return }
-        Self.activeCapture?.stop()
+        if let previous = Self.activeCapture {
+            previous.stop()
+            TerminalAccessibilityAnnouncer.announce(
+                String(
+                    localized: "Previous shortcut recording canceled. Press keys for \(binding.action).",
+                    comment: "VoiceOver announcement when switching between shortcut recorders."
+                )
+            )
+        }
         Self.activeCapture = (captureID, stopCapture)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard isCapturing else { return event }
