@@ -143,7 +143,7 @@ struct WorktreeCreateForm: View {
 
     private func clearSubmissionError() {
         validationMessage = nil
-        if case .result(let result) = model.createSubmissionState, !result.isSuccess {
+        if case .result(.failed) = model.createSubmissionState {
             model.resetCreateResult()
         }
     }
