@@ -748,7 +748,7 @@ struct AppTitlebarView: View {
         )
         .frame(maxHeight: .infinity)
         .overlay(alignment: sidebarPosition == .left ? .trailing : .leading) {
-            if case .persistent = hostPresentation.mode {
+            if case .persistent = hostPresentation.mode, !isPhysicalLeading || width >= native.leadingInset {
                 Rectangle()
                     .fill(Color(nsColor: .separatorColor))
                     .frame(width: 1)
