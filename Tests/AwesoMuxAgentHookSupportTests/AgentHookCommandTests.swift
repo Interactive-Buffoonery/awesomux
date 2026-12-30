@@ -113,7 +113,7 @@ struct AgentHookCommandTests {
         let status = AgentHookCommand.run(
             arguments: ["--provider", "claude-code"],
             environment: ["AWESOMUX_AGENT_EVENT_FILE": temp.file.path],
-            stdin: Self.postToolUsePayload(toolName: "Write", filePath: filePath)
+            stdin: try Self.postToolUsePayload(toolName: "Write", filePath: filePath)
         )
 
         #expect(status == 0)
@@ -160,7 +160,7 @@ struct AgentHookCommandTests {
         let status = AgentHookCommand.run(
             arguments: ["--provider", "claude-code"],
             environment: ["AWESOMUX_AGENT_EVENT_FILE": temp.file.path],
-            stdin: Self.postToolUsePayload(toolName: "Write", filePath: "/\(longName).md")
+            stdin: try Self.postToolUsePayload(toolName: "Write", filePath: "/\(longName).md")
         )
 
         #expect(status == 0)
@@ -582,13 +582,13 @@ struct AgentHookCommandTests {
         return Data(payload.utf8)
     }
 
-    private static func postToolUsePayload(toolName: String, filePath: String) -> Data {
+    private static func postToolUsePayload(toolName: String, filePath: String) throws -> Data {
         let object: [String: Any] = [
             "hook_event_name": "PostToolUse",
             "tool_name": toolName,
             "tool_input": ["file_path": filePath],
         ]
-        return try! JSONSerialization.data(withJSONObject: object)
+        return try JSONSerialization.data(withJSONObject: object)
     }
 
     private static func temporaryEventFile(createFile: Bool = true) throws -> TemporaryEventFile {

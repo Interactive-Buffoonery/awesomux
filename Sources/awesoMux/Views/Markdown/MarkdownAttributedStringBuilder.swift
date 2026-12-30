@@ -64,7 +64,7 @@ enum MarkdownAttributedStringBuilder {
     /// "+99999 −99999" in the badge font plus padding.
     static let sectionHeadingTrailingReserve: CGFloat = 104
 
-    private static let bareRelativeMarkdownPathRegex: NSRegularExpression = {
+    private static let bareRelativeMarkdownPathRegex: NSRegularExpression? = {
         let escapedExtensions = DocumentURLValidator.allowedExtensions
             .sorted()
             .map(NSRegularExpression.escapedPattern(for:))
@@ -78,7 +78,7 @@ enum MarkdownAttributedStringBuilder {
             + #")*\.("#
             + escapedExtensions
             + #")(?:#[A-Za-z0-9._~!$&'()*+,;=:@/?%-]+)?(?=$|[^A-Za-z0-9_+@%./-]|\.(?=$|\s|[\])}>\"']))"#
-        return try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+        return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     }()
 
     /// Derive a legible body text color from the terminal background color.
@@ -279,7 +279,7 @@ enum MarkdownAttributedStringBuilder {
 
         let nsText = runText as NSString
         let fullRange = NSRange(location: 0, length: nsText.length)
-        bareRelativeMarkdownPathRegex.enumerateMatches(in: runText, range: fullRange) { match, _, _ in
+        bareRelativeMarkdownPathRegex?.enumerateMatches(in: runText, range: fullRange) { match, _, _ in
             guard let match else { return }
             let candidate = nsText.substring(with: match.range)
             let linkURL: URL?
@@ -613,7 +613,7 @@ enum MarkdownAttributedStringBuilder {
         let style = NSMutableParagraphStyle()
         let advance = (" " as NSString).size(withAttributes: [.font: diffLineFont]).width
         style.headIndent = advance * 2
-        return style.copy() as! NSParagraphStyle
+        return style.copy() as? NSParagraphStyle ?? .default
     }()
 
     nonisolated(unsafe) private static let diffLineFont: NSFont = monoFont(bold: false, italic: false)
@@ -626,7 +626,7 @@ enum MarkdownAttributedStringBuilder {
         let style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = sectionHeadingGutter
         style.headIndent = sectionHeadingGutter
-        return style.copy() as! NSParagraphStyle
+        return style.copy() as? NSParagraphStyle ?? .default
     }()
 
     /// The H2 font, exposed for the sticky header, which renders the current
