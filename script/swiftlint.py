@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -38,8 +39,8 @@ def lint(directory):
         path = Path(finding["file"]).resolve()
         if path not in lines:
             lines[path] = path.read_text().split("\n")
-        number = finding["line"]
-        line = lines[path][number - 1].strip()
+        number = finding.get("line") or 0
+        line = lines[path][number - 1].strip() if 1 <= number <= len(lines[path]) else ""
         relative = path.relative_to(directory)
         rule = finding["rule_id"]
         severity = finding["severity"]
@@ -50,12 +51,15 @@ def lint(directory):
 
 def main():
     os.chdir(ROOT)
-    if subprocess.check_output(["swiftlint", "version"], text=True).strip() != VERSION:
+    if not shutil.which("swiftlint") or subprocess.check_output(["swiftlint", "version"], text=True).strip() != VERSION:
         sys.exit(f"Install SwiftLint {VERSION} (see docs/toolchain.md)")
     check_suppressions()
-    base = os.getenv("SWIFTLINT_BASE") or subprocess.check_output(
-        ["git", "merge-base", "origin/main", "HEAD"], text=True
-    ).strip()
+    base = os.getenv("SWIFTLINT_BASE")
+    if not base:
+        result = subprocess.run(["git", "merge-base", "origin/main", "HEAD"], capture_output=True, text=True)
+        if result.returncode:
+            sys.exit("Cannot find a common base. Fetch origin/main or set SWIFTLINT_BASE to a local commit.")
+        base = result.stdout.strip()
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp).resolve()
         archive = directory / "base.tar"
