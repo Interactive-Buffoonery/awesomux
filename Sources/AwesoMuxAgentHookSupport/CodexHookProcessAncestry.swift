@@ -17,7 +17,13 @@ enum CodexHookProcessAncestry {
         return false
     }
 
-    private static func inspect(_ pid: pid_t) -> (executable: String, arguments: [String], parentPID: pid_t)? {
+    private struct Ancestor {
+        let executable: String
+        let arguments: [String]
+        let parentPID: pid_t
+    }
+
+    private static func inspect(_ pid: pid_t) -> Ancestor? {
         var info = proc_bsdinfo()
         let infoSize = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, infoSize) == infoSize else { return nil }
@@ -52,6 +58,6 @@ enum CodexHookProcessAncestry {
             guard let argument = readString() else { return nil }
             arguments.append(argument)
         }
-        return (executable, arguments, pid_t(info.pbi_ppid))
+        return Ancestor(executable: executable, arguments: arguments, parentPID: pid_t(info.pbi_ppid))
     }
 }
