@@ -36,10 +36,37 @@ extension GhosttyRuntime {
         action: ghostty_action_s
     ) -> Bool {
         switch action.tag {
+        case GHOSTTY_ACTION_SECURE_INPUT, GHOSTTY_ACTION_SET_TITLE, GHOSTTY_ACTION_SET_TAB_TITLE, GHOSTTY_ACTION_PWD:
+            return sessionAction(target, action)
+        case GHOSTTY_ACTION_RING_BELL, GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
+            return attentionAction(target, action)
+        case GHOSTTY_ACTION_COMMAND_FINISHED:
+            return commandFinishedAction(target, action)
+        case GHOSTTY_ACTION_MOUSE_OVER_LINK, GHOSTTY_ACTION_MOUSE_SHAPE, GHOSTTY_ACTION_MOUSE_VISIBILITY:
+            return pointerAction(target, action)
+        case GHOSTTY_ACTION_PROGRESS_REPORT, GHOSTTY_ACTION_SHOW_CHILD_EXITED:
+            return processAction(target, action)
+        case GHOSTTY_ACTION_CELL_SIZE, GHOSTTY_ACTION_SCROLLBAR, GHOSTTY_ACTION_SELECTION_CHANGED:
+            return geometryAction(target, action)
+        case GHOSTTY_ACTION_START_SEARCH, GHOSTTY_ACTION_END_SEARCH, GHOSTTY_ACTION_SEARCH_TOTAL, GHOSTTY_ACTION_SEARCH_SELECTED:
+            return searchAction(target, action)
+        case GHOSTTY_ACTION_OPEN_URL:
+            return openURLAction(target, action)
+        case GHOSTTY_ACTION_RENDERER_HEALTH,
+            GHOSTTY_ACTION_SIZE_LIMIT,
+            GHOSTTY_ACTION_QUIT_TIMER:
+            return true
+
+        default:
+            return Self.shouldClaimIgnoredGhosttyApplicationAction(action.tag)
+        }
+    }
+
+    nonisolated private static func sessionAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target) else { return false }
+        switch action.tag {
         case GHOSTTY_ACTION_SECURE_INPUT:
-            guard let view = surfaceView(from: target),
-                let mode = secureInputMode(action.action.secure_input)
-            else {
+            guard let mode = secureInputMode(action.action.secure_input) else {
                 return false
             }
 
@@ -53,10 +80,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_SET_TITLE, GHOSTTY_ACTION_SET_TAB_TITLE:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let title = String(cString: action.action.set_title.title)
             // A `Task` here leaves a gap for `update(session:pane:)` to repoint
             // this view at a different pane before the write lands — same race
@@ -73,10 +96,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_PWD:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let workingDirectory = String(cString: action.action.pwd.pwd)
             // Same pane-recycle race as GHOSTTY_ACTION_SET_TITLE above (INT-608).
             // OSC 7 (pwd) is parsed from PTY output like OSC 9;4 (progress), so
@@ -92,8 +111,15 @@ extension GhosttyRuntime {
             }
             return true
 
+        default:
+            return false
+        }
+    }
+
+    nonisolated private static func attentionAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target), let callbackSurface = target.target.surface else { return false }
+        switch action.tag {
         case GHOSTTY_ACTION_RING_BELL:
-            guard let view = surfaceView(from: target), let callbackSurface = target.target.surface else { return false }
             onMainThreadSynchronously {
                 guard view.surface == callbackSurface, view.currentMouseSurfaceIdentity != nil else { return }
                 let observedAt = ProcessInfo.processInfo.systemUptime
@@ -109,7 +135,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
-            guard let view = surfaceView(from: target), let callbackSurface = target.target.surface else { return false }
             let notification = action.action.desktop_notification
             let title = String(cString: notification.title)
             let body = String(cString: notification.body)
@@ -132,11 +157,32 @@ extension GhosttyRuntime {
             }
             return true
 
-        case GHOSTTY_ACTION_MOUSE_OVER_LINK:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
+        default:
+            return false
+        }
+    }
 
+    nonisolated private static func commandFinishedAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target), let callbackSurface = target.target.surface else { return false }
+        let exitCode = action.action.command_finished.exit_code
+        let durationNanoseconds = action.action.command_finished.duration
+        let finishedAt = Date().timeIntervalSinceReferenceDate
+        onMainThreadSynchronously {
+            guard view.surface == callbackSurface, view.currentMouseSurfaceIdentity != nil else { return }
+            // Drain with bell/desktop callbacks in arrival order, outside the native callback lock.
+            // Completion probes other surfaces, so running it synchronously here is unsafe.
+            view.enqueueTerminalAttentionEvent { view in
+                view.handleCommandFinished(
+                    exitCode: exitCode, durationNanoseconds: durationNanoseconds, finishedAt: finishedAt)
+            }
+        }
+        return true
+    }
+
+    nonisolated private static func pointerAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target) else { return false }
+        switch action.tag {
+        case GHOSTTY_ACTION_MOUSE_OVER_LINK:
             let link = string(
                 pointer: action.action.mouse_over_link.url,
                 length: action.action.mouse_over_link.len
@@ -155,10 +201,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_MOUSE_SHAPE:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let shape = action.action.mouse_shape
             view.nativeMouseLink.withLock { $0.updatePointer(shape == GHOSTTY_MOUSE_SHAPE_POINTER) }
             Task { @MainActor in
@@ -167,10 +209,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_MOUSE_VISIBILITY:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let visibility = action.action.mouse_visibility
             Task { @MainActor in
                 switch visibility {
@@ -184,62 +222,15 @@ extension GhosttyRuntime {
             }
             return true
 
-        case GHOSTTY_ACTION_OPEN_URL:
-            let urlAction = OpenURLAction(action.action.open_url)
-            if let view = surfaceView(from: target) {
-                let wasLocal = onMainThreadSynchronously {
-                    view.surface == target.target.surface
-                        && view.sessionStore.session(id: view.sessionID)?.layout.pane(id: view.paneID)?.isLocalBrowserSource == true
-                }
-                Task { @MainActor in
-                    await openURLAction(urlAction, from: view, localDestination: wasLocal ? nil : .defaultBrowser)
-                }
-                return true
-            }
+        default:
+            return false
+        }
+    }
 
-            // Schemed URLs and absolute schemeless paths resolve synchronously.
-            if let url = urlAction.url {
-                Task { @MainActor in
-                    openURL(url)
-                }
-                return true
-            }
-
-            // Relative markdown candidates: bridge panes
-            // never emit OSC 7, so libghostty's own pwd resolution
-            // (`Surface.resolvePathForOpening`) can't run and it hands us the
-            // raw relative string. Resolve against the pane's cwd — queried
-            // fresh from the amx daemon for bridge panes, since the stored
-            // value is only polled while the pane is selected.
-            //
-            // Claim the action (return true) even when the payload is dropped.
-            // Returning false makes libghostty run its own fallback opener
-            // (`Surface.openUrl` → `internal_os.open` → `open <payload>`),
-            // which bypasses this allowlist entirely — a rejected scheme or
-            // non-markdown path would still launch its handler app.
-            return true
-
-        case GHOSTTY_ACTION_COMMAND_FINISHED:
-            guard let view = surfaceView(from: target), let callbackSurface = target.target.surface else { return false }
-            let exitCode = action.action.command_finished.exit_code
-            let durationNanoseconds = action.action.command_finished.duration
-            let finishedAt = Date().timeIntervalSinceReferenceDate
-            onMainThreadSynchronously {
-                guard view.surface == callbackSurface, view.currentMouseSurfaceIdentity != nil else { return }
-                // Drain with bell/desktop callbacks in arrival order, outside the native callback lock.
-                // Completion probes other surfaces, so running it synchronously here is unsafe.
-                view.enqueueTerminalAttentionEvent { view in
-                    view.handleCommandFinished(
-                        exitCode: exitCode, durationNanoseconds: durationNanoseconds, finishedAt: finishedAt)
-                }
-            }
-            return true
-
+    nonisolated private static func processAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target) else { return false }
+        switch action.tag {
         case GHOSTTY_ACTION_PROGRESS_REPORT:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let progressReport = SurfaceProgressReport(
                 action.action.progress_report
             ).terminalProgressReport
@@ -269,10 +260,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             // Synchronous for the same reason as the progress report above, and
             // safe for the same reason: child-exited reaches `action_cb` only
             // through the surface-message mailbox that `ghostty_app_tick`
@@ -299,11 +286,15 @@ extension GhosttyRuntime {
                 view.handleChildExited()
             }
 
-        case GHOSTTY_ACTION_CELL_SIZE:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
+        default:
+            return false
+        }
+    }
 
+    nonisolated private static func geometryAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target) else { return false }
+        switch action.tag {
+        case GHOSTTY_ACTION_CELL_SIZE:
             let cellSize = action.action.cell_size
             Task { @MainActor in
                 view.updateCellSize(
@@ -314,9 +305,7 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_SCROLLBAR:
-            guard let view = surfaceView(from: target),
-                let callbackSurface = target.target.surface
-            else {
+            guard let callbackSurface = target.target.surface else {
                 return false
             }
 
@@ -332,20 +321,20 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_SELECTION_CHANGED:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             Task { @MainActor in
                 view.scheduleAccessibilitySelectionChangeAnnouncement()
             }
             return true
 
-        case GHOSTTY_ACTION_START_SEARCH:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
+        default:
+            return false
+        }
+    }
 
+    nonisolated private static func searchAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        guard let view = surfaceView(from: target) else { return false }
+        switch action.tag {
+        case GHOSTTY_ACTION_START_SEARCH:
             let needle = String(cString: action.action.start_search.needle)
             assert(
                 Thread.isMainThread,
@@ -357,10 +346,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_END_SEARCH:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             assert(
                 Thread.isMainThread,
                 "GHOSTTY_ACTION_END_SEARCH fired off-main — the " + "end_search binding-action callback assumption no longer holds"
@@ -371,10 +356,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_SEARCH_TOTAL:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let total = Int(action.action.search_total.total)
             assert(
                 Thread.isMainThread,
@@ -386,10 +367,6 @@ extension GhosttyRuntime {
             return true
 
         case GHOSTTY_ACTION_SEARCH_SELECTED:
-            guard let view = surfaceView(from: target) else {
-                return false
-            }
-
             let selected = Int(action.action.search_selected.selected)
             assert(
                 Thread.isMainThread,
@@ -400,14 +377,45 @@ extension GhosttyRuntime {
             }
             return true
 
-        case GHOSTTY_ACTION_RENDERER_HEALTH,
-            GHOSTTY_ACTION_SIZE_LIMIT,
-            GHOSTTY_ACTION_QUIT_TIMER:
-            return true
-
         default:
-            return Self.shouldClaimIgnoredGhosttyApplicationAction(action.tag)
+            return false
         }
+    }
+
+    nonisolated private static func openURLAction(_ target: ghostty_target_s, _ action: ghostty_action_s) -> Bool {
+        let urlAction = OpenURLAction(action.action.open_url)
+        if let view = surfaceView(from: target) {
+            let wasLocal = onMainThreadSynchronously {
+                view.surface == target.target.surface
+                    && view.sessionStore.session(id: view.sessionID)?.layout.pane(id: view.paneID)?.isLocalBrowserSource == true
+            }
+            Task { @MainActor in
+                await openURLAction(urlAction, from: view, localDestination: wasLocal ? nil : .defaultBrowser)
+            }
+            return true
+        }
+
+        // Schemed URLs and absolute schemeless paths resolve synchronously.
+        if let url = urlAction.url {
+            Task { @MainActor in
+                openURL(url)
+            }
+            return true
+        }
+
+        // Relative markdown candidates: bridge panes
+        // never emit OSC 7, so libghostty's own pwd resolution
+        // (`Surface.resolvePathForOpening`) can't run and it hands us the
+        // raw relative string. Resolve against the pane's cwd — queried
+        // fresh from the amx daemon for bridge panes, since the stored
+        // value is only polled while the pane is selected.
+        //
+        // Claim the action (return true) even when the payload is dropped.
+        // Returning false makes libghostty run its own fallback opener
+        // (`Surface.openUrl` → `internal_os.open` → `open <payload>`),
+        // which bypasses this allowlist entirely — a rejected scheme or
+        // non-markdown path would still launch its handler app.
+        return true
     }
 
     nonisolated static func string(
