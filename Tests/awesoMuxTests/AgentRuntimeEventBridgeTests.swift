@@ -6,7 +6,7 @@ import Foundation
 import Testing
 @testable import awesoMux
 
-extension SessionPersistenceSerializationDomainTests {
+extension SessionPersistenceDomainTests {
     @Suite("Agent runtime event bridge")
     struct AgentRuntimeEventBridgeTests {
         enum BufferedLifecycleCase: String, CaseIterable {
