@@ -47,6 +47,22 @@ It generates that configuration under `.build/amx` for the selected SDK,
 without changing vendor sources or the SDK. An explicit `ZIG_LIBC` override
 remains the responsibility of the caller.
 
+## SwiftLint
+
+Install SwiftLint 0.65.1 with `brew install swiftlint` or use the
+[portable release](https://github.com/realm/SwiftLint/releases/tag/0.65.1)
+if Homebrew has moved on. Check `swiftlint version` and run `./script/swiftlint.py`
+before pushing. Both preflight and Cheap guards run the same check.
+
+The check runs the same rules on the merge base with origin/main and on the
+working tree, including new Swift files. CI sets `SWIFTLINT_BASE` to the PR
+base or the previous push. Each existing finding covers one occurrence in
+the same file with the same rule, severity and trimmed source line. File
+length uses only the file, rule and severity. Moving lines is fine. Editing
+a flagged declaration can require fixing it. This catches new warnings and
+errors without keeping an editable list of exceptions. To see all findings,
+run `swiftlint lint --config .swiftlint.yml Package.swift Sources Tests`.
+
 ## Everyday formatting
 
 Format only the first-party Swift files intentionally changed, inspect the

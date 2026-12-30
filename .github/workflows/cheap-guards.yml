@@ -25,7 +25,14 @@ jobs:
         shell: bash
     steps:
       - name: Install guard prerequisites
-        run: apt-get update && apt-get install -y --no-install-recommends git jq python3 ripgrep xxd
+        run: apt-get update && apt-get install -y --no-install-recommends git jq python3 ripgrep xxd curl unzip
+
+      - name: Install SwiftLint
+        run: |
+          curl -fsSL --retry 3 https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip -o /tmp/swiftlint.zip
+          echo 'caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d  /tmp/swiftlint.zip' | sha256sum -c -
+          unzip -p /tmp/swiftlint.zip swiftlint-static > /usr/local/bin/swiftlint
+          chmod +x /usr/local/bin/swiftlint
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +78,11 @@ jobs:
             env:
               TEST_WAIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
             run: ./script/check_test_waits.sh
+
+          - name: SwiftLint
+            env:
+              SWIFTLINT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+            run: ./script/swiftlint.py
 
           - name: Swift format lint
             env:
