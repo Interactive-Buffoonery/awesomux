@@ -101,12 +101,14 @@ struct SettingsFontFamily: Identifiable, Hashable {
             // `NSFont(name:size:)` expects a PostScript name and returns nil
             // for family names, so resolve the family through NSFontManager
             // to get a concrete font whose descriptor carries the traits.
-            guard let font = manager.font(
-                withFamily: family,
-                traits: [],
-                weight: 5,
-                size: 13
-            ) else { return nil }
+            guard
+                let font = manager.font(
+                    withFamily: family,
+                    traits: [],
+                    weight: 5,
+                    size: 13
+                )
+            else { return nil }
 
             let traits = font.fontDescriptor.symbolicTraits
             let isMono = traits.contains(.monoSpace)
@@ -116,7 +118,8 @@ struct SettingsFontFamily: Identifiable, Hashable {
         let result = filtered.sorted().map {
             SettingsFontFamily(name: $0, displayName: $0)
         }
-        let families = monospaced
+        let families =
+            monospaced
             ? Self.includingBundledMonoFont(in: result)
             : Self.includingBundledUIFont(in: result)
         if monospaced {
@@ -166,9 +169,11 @@ struct SettingsFontFamily: Identifiable, Hashable {
         in families: [SettingsFontFamily]
     ) -> [SettingsFontFamily] {
         let bundledName = DesignSystemFonts.geistFamilyName
-        guard let geist = families.first(where: {
-            $0.name.caseInsensitiveCompare(bundledName) == .orderedSame
-        }) else {
+        guard
+            let geist = families.first(where: {
+                $0.name.caseInsensitiveCompare(bundledName) == .orderedSame
+            })
+        else {
             return families
         }
         let remaining = families.filter {

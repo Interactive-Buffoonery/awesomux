@@ -27,10 +27,11 @@ struct PopUpTerminalCornerTabView: View {
         .environment(appSettingsStore)
         .appearanceBridge(appSettingsStore)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityHint(String(
-            localized: "Opens the Terminal Companion",
-            comment: "Accessibility hint on the minimized Terminal Companion corner tab."
-        ))
+        .accessibilityHint(
+            String(
+                localized: "Opens the Terminal Companion",
+                comment: "Accessibility hint on the minimized Terminal Companion corner tab."
+            ))
     }
 
     private var fallbackCommandLabel: String {

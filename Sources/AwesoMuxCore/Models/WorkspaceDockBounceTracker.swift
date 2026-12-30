@@ -28,11 +28,12 @@ public struct WorkspaceDockBounceTracker: Sendable {
                 let currentNeedsAttention = Self.needsAttention(session)
 
                 if currentNeedsAttention,
-                   !previousNeedsAttention,
-                   !isAppActive,
-                   outputMarksNeedsAttention,
-                   allowsDockBounce,
-                   !session.notificationsMuted {
+                    !previousNeedsAttention,
+                    !isAppActive,
+                    outputMarksNeedsAttention,
+                    allowsDockBounce,
+                    !session.notificationsMuted
+                {
                     shouldBounce = true
                 }
 

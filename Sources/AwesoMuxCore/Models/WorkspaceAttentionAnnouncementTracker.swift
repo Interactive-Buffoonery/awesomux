@@ -90,8 +90,9 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
                 lastStateBySessionID[session.id] = newState
 
                 guard Self.isAnnounceWorthy(newState),
-                      newState != previousState,
-                      !Self.isDuplicateOfSpecificAnnouncement(rollup) else {
+                    newState != previousState,
+                    !Self.isDuplicateOfSpecificAnnouncement(rollup)
+                else {
                     continue
                 }
 
@@ -104,12 +105,13 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
                     continue
                 }
 
-                result.append(Announcement(
-                    sessionID: session.id,
-                    title: session.title,
-                    agentKind: rollup.winningAgentKind,
-                    state: newState
-                ))
+                result.append(
+                    Announcement(
+                        sessionID: session.id,
+                        title: session.title,
+                        agentKind: rollup.winningAgentKind,
+                        state: newState
+                    ))
             }
         }
 
@@ -166,7 +168,8 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
             locale: locale,
             comment: "VoiceOver announcement for a batch of workspaces that need attention. Argument is the workspace count."
         )
-        let resolved = format == "accessibility.workspaceAttention.workspacesNeedAttention"
+        let resolved =
+            format == "accessibility.workspaceAttention.workspacesNeedAttention"
             ? "%lld workspaces need attention."
             : format
         return String(format: resolved, locale: locale, arguments: [batch.count])
@@ -178,8 +181,10 @@ public struct WorkspaceAttentionAnnouncementTracker: Sendable {
         locale: Locale = .current
     ) -> String {
         let trimmed = announcement.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let workspace = trimmed.isEmpty
-            ? String(localized: "a workspace", bundle: bundle, locale: locale, comment: "Fallback name in a VoiceOver workspace announcement")
+        let workspace =
+            trimmed.isEmpty
+            ? String(
+                localized: "a workspace", bundle: bundle, locale: locale, comment: "Fallback name in a VoiceOver workspace announcement")
             : trimmed
         let agent = announcement.agentKind.localizedSpokenName(bundle: bundle, locale: locale)
         switch announcement.state {

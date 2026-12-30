@@ -23,7 +23,8 @@ struct TerminalPanelSizeStore {
         // companion's existing "com.awesomux.terminalCompanion.size" key holds
         // exactly that flat array today, so upgrading resets companion size once.
         guard let map = defaults.dictionary(forKey: key) as? [String: [Double]],
-              let stored = map[bucket], stored.count == 2 else {
+            let stored = map[bucket], stored.count == 2
+        else {
             return nil
         }
         let size = CGSize(width: stored[0], height: stored[1])

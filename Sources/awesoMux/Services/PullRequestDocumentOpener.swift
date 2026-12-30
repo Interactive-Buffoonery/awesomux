@@ -191,9 +191,9 @@ private struct PullRequestSelectorSheet: View {
             TextField(mode.placeholder, text: $input)
                 .textFieldStyle(.roundedBorder)
                 .focused($isInputFocused)
-            .onSubmit {
-                if canSubmit { complete(.selection(input)) }
-            }
+                .onSubmit {
+                    if canSubmit { complete(.selection(input)) }
+                }
             HStack {
                 if mode == .checkout {
                     Button(String(localized: "Choose Worktree…")) { complete(.worktree) }
@@ -208,8 +208,8 @@ private struct PullRequestSelectorSheet: View {
                         ? String(localized: "Link PR", comment: "Attach a pull request to the agent card without opening it.")
                         : String(localized: "Open")
                 ) { complete(.selection(input)) }
-                    .keyboardShortcut(.defaultAction)
-                    .awButtonStyle(.primary)
+                .keyboardShortcut(.defaultAction)
+                .awButtonStyle(.primary)
                 .disabled(!canSubmit)
             }
         }

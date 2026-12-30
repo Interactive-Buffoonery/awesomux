@@ -28,21 +28,21 @@ final class NotificationAuthorizationModel {
 
     private(set) var status: DisplayStatus = .unknown
 
-    @ObservationIgnored private let statusProvider:
-        (@escaping @MainActor (UNAuthorizationStatus) -> Void) -> Void
+    @ObservationIgnored private let statusProvider: (@escaping @MainActor (UNAuthorizationStatus) -> Void) -> Void
 
     init(
         statusProvider: (
             (@escaping @MainActor (UNAuthorizationStatus) -> Void) -> Void
         )? = nil
     ) {
-        self.statusProvider = statusProvider ?? { completion in
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                Task { @MainActor in
-                    completion(settings.authorizationStatus)
+        self.statusProvider =
+            statusProvider ?? { completion in
+                UNUserNotificationCenter.current().getNotificationSettings { settings in
+                    Task { @MainActor in
+                        completion(settings.authorizationStatus)
+                    }
                 }
             }
-        }
     }
 
     /// Re-query the system authorization state. Called on pane appear and on
@@ -57,9 +57,11 @@ final class NotificationAuthorizationModel {
     /// Deep link into System Settings → Notifications for this app, so a
     /// denied user can fix the permission without hunting for the pane.
     func openSystemNotificationSettings() {
-        guard let url = Self.systemNotificationSettingsURL(
-            bundleIdentifier: Bundle.main.bundleIdentifier
-        ) else {
+        guard
+            let url = Self.systemNotificationSettingsURL(
+                bundleIdentifier: Bundle.main.bundleIdentifier
+            )
+        else {
             return
         }
         NSWorkspace.shared.open(url)

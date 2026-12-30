@@ -15,7 +15,8 @@ enum GhosttyMouseFocusClickPolicy {
             return (.suppressFocusTransfer, true)
         }
 
-        let shouldReplaySuppressedFocusClick = hasPendingFocusTransferClick
+        let shouldReplaySuppressedFocusClick =
+            hasPendingFocusTransferClick
             && clickCount > 1
             && hasSurface
             && !mouseCaptured

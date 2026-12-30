@@ -32,7 +32,8 @@ struct ShellActivityReducer: Sendable {
         let busyByPaneID = snapshots.reduce(
             into: [TerminalPane.ID: Bool]()
         ) { busy, snapshot in
-            let paneContributesBusy = snapshot.isBusy
+            let paneContributesBusy =
+                snapshot.isBusy
                 && promptSeenPaneIDs.contains(snapshot.paneID)
             busy[snapshot.paneID, default: false] =
                 busy[snapshot.paneID, default: false] || paneContributesBusy
@@ -59,7 +60,8 @@ struct ShellActivityReducer: Sendable {
                         return
                     }
 
-                    let rawActivity: ShellActivity = busyByPaneID[pane.id] == true
+                    let rawActivity: ShellActivity =
+                        busyByPaneID[pane.id] == true
                         ? .busy
                         : .idle
                     targetActivityByPaneID[pane.id] = debouncedShellActivity(
@@ -68,7 +70,8 @@ struct ShellActivityReducer: Sendable {
                         paneID: pane.id,
                         now: now
                     )
-                    hasPendingDebounce = hasPendingDebounce
+                    hasPendingDebounce =
+                        hasPendingDebounce
                         || debounceStateByPaneID[pane.id]?.pendingActivity != nil
                 }
             }
@@ -110,9 +113,11 @@ struct ShellActivityReducer: Sendable {
     }
 
     mutating func prune(livePaneIDs: Set<TerminalPane.ID>) {
-        debounceStateByPaneID = debounceStateByPaneID
+        debounceStateByPaneID =
+            debounceStateByPaneID
             .filter { livePaneIDs.contains($0.key) }
-        promptSeenPaneIDs = promptSeenPaneIDs
+        promptSeenPaneIDs =
+            promptSeenPaneIDs
             .filter { livePaneIDs.contains($0) }
     }
 
@@ -127,7 +132,8 @@ struct ShellActivityReducer: Sendable {
             return current
         }
 
-        let interval = raw == .busy
+        let interval =
+            raw == .busy
             ? SessionStore.shellActivityBusyDebounceInterval
             : SessionStore.shellActivityIdleDebounceInterval
         var state = debounceStateByPaneID[
@@ -142,7 +148,8 @@ struct ShellActivityReducer: Sendable {
         }
 
         guard let pendingSince = state.pendingSince,
-              now.timeIntervalSince(pendingSince) >= interval else {
+            now.timeIntervalSince(pendingSince) >= interval
+        else {
             debounceStateByPaneID[paneID] = state
             return current
         }

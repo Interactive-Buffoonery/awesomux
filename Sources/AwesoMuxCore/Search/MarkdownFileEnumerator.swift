@@ -56,7 +56,8 @@ public enum MarkdownFileEnumerator {
         let rootURL = root.standardizedFileURL
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: rootURL.path, isDirectory: &isDirectory),
-              isDirectory.boolValue else {
+            isDirectory.boolValue
+        else {
             return []
         }
 
@@ -90,11 +91,12 @@ public enum MarkdownFileEnumerator {
             .isSymbolicLinkKey,
             .fileSizeKey,
         ]
-        let children = (try? fileManager.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: Array(resourceKeys),
-            options: []
-        )) ?? []
+        let children =
+            (try? fileManager.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: Array(resourceKeys),
+                options: []
+            )) ?? []
 
         for child in children.sorted(by: compareURLsByPath) {
             guard entries.count < options.maxCount else { return }
@@ -106,7 +108,7 @@ public enum MarkdownFileEnumerator {
 
             if values?.isDirectory == true {
                 guard depth < options.maxDepth,
-                      !options.skippedDirectoryNames.contains(child.lastPathComponent)
+                    !options.skippedDirectoryNames.contains(child.lastPathComponent)
                 else {
                     continue
                 }
@@ -122,7 +124,7 @@ public enum MarkdownFileEnumerator {
             }
 
             guard values?.isRegularFile == true,
-                  DocumentURLValidator.allowedExtensions.contains(child.pathExtension.lowercased())
+                DocumentURLValidator.allowedExtensions.contains(child.pathExtension.lowercased())
             else {
                 continue
             }
@@ -247,7 +249,8 @@ public enum MarkdownDirectoryBrowser {
         for entry in entries {
             let components = entry.relativePath.split(separator: "/").map(String.init)
             guard components.count > directoryComponents.count,
-                  components.starts(with: directoryComponents) else {
+                components.starts(with: directoryComponents)
+            else {
                 continue
             }
 

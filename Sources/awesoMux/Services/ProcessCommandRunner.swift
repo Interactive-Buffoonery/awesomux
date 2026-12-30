@@ -34,7 +34,7 @@ struct ProcessCommandRunner: CommandRunner {
             "/opt/homebrew/bin",
             "/usr/local/bin",
             "/usr/bin",
-            "/bin"
+            "/bin",
         ].joined(separator: ":")
     }
 
@@ -294,11 +294,13 @@ struct ProcessCommandRunner: CommandRunner {
     /// spawns and exits non-zero. Checking here also keeps the pipe-drain tasks
     /// from ever blocking on a child that never started.
     private func resolvedExecutableURL(executable: String, environment: [String: String]) throws -> URL {
-        guard let url = Self.resolveExecutable(
-            executable,
-            searchPath: environment["PATH"] ?? "",
-            homeDirectoryURL: homeDirectoryURL
-        ) else {
+        guard
+            let url = Self.resolveExecutable(
+                executable,
+                searchPath: environment["PATH"] ?? "",
+                homeDirectoryURL: homeDirectoryURL
+            )
+        else {
             throw CommandRunnerError.executableNotFound(executable)
         }
         return url

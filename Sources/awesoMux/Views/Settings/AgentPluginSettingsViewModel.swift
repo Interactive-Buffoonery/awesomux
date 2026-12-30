@@ -192,9 +192,9 @@ final class AgentPluginSettingsViewModel {
     private(set) var renderedSourcePaths: [AgentPluginProvider: String] = [:]
 
     #if DEBUG
-    /// Providers with an injected sample diagnostics payload (see the DEBUG-only
-    /// extension). Compiled out of release builds.
-    private var debugSampleProviders: Set<AgentPluginProvider> = []
+        /// Providers with an injected sample diagnostics payload (see the DEBUG-only
+        /// extension). Compiled out of release builds.
+        private var debugSampleProviders: Set<AgentPluginProvider> = []
     #endif
 
     init(
@@ -294,7 +294,8 @@ final class AgentPluginSettingsViewModel {
         let provider = target.provider
         let helper = helperPathResolver()
         let report = reports[target]
-        let status = setup.enabled
+        let status =
+            setup.enabled
             ? (report?.status ?? .notInstalled)
             : .notConfigured
         // Neutral "Checking" until this folder's first report lands, whether its

@@ -72,9 +72,9 @@ public struct AmxStatusEvent: Equatable {
         return completeLines.compactMap { line -> AmxStatusEvent? in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty,
-                  let data = trimmed.data(using: .utf8),
-                  let event = try? Self.decoder.decode(Wire.self, from: data),
-                  event.token == expectedToken
+                let data = trimmed.data(using: .utf8),
+                let event = try? Self.decoder.decode(Wire.self, from: data),
+                event.token == expectedToken
             else { return nil }
 
             return event.asAmxStatusEvent
@@ -160,9 +160,9 @@ private extension SessionEndReason {
     init(wireString: String) {
         switch wireString {
         case "daemon-died": self = .daemonDied
-        case "detached":    self = .detached
-        case "shell-exit":  self = .shellExit
-        default:            self = .unknown
+        case "detached": self = .detached
+        case "shell-exit": self = .shellExit
+        default: self = .unknown
         }
     }
 }

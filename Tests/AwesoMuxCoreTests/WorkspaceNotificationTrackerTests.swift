@@ -104,8 +104,8 @@ import Testing
                 afterUpdating: removed
                     ? []
                     : [
-                    SessionGroup(name: "awesoMux", sessions: [acknowledgedSession])
-                ],
+                        SessionGroup(name: "awesoMux", sessions: [acknowledgedSession])
+                    ],
                 selectedSessionID: session.id
             ).isEmpty)
 
@@ -140,9 +140,9 @@ import Testing
         // Fire the initial deferred banner via attended → unattended.
         #expect(
             tracker.notificationEvents(
-            afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
-            selectedSessionID: session.id,
-            isAppActive: true
+                afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
+                selectedSessionID: session.id,
+                isAppActive: true
             ).isEmpty)
         let firstFire = tracker.notificationEvents(
             afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
@@ -151,15 +151,15 @@ import Testing
         )
         #expect(
             firstFire == [
-            WorkspaceNotificationEvent(
-                sessionID: session.id,
-                title: "agent",
-                groupName: "awesoMux",
-                workingDirectory: "~",
-                agentKind: .claudeCode,
-                unreadNotificationCount: 1
-            )
-        ])
+                WorkspaceNotificationEvent(
+                    sessionID: session.id,
+                    title: "agent",
+                    groupName: "awesoMux",
+                    workingDirectory: "~",
+                    agentKind: .claudeCode,
+                    unreadNotificationCount: 1
+                )
+            ])
 
         // User comes back, looks away again — same count, baseline now
         // matches current. No new event.
@@ -334,11 +334,12 @@ import Testing
             id: id,
             title: "split",
             workingDirectory: "~",
-            layout: .split(TerminalSplit(
-                orientation: .vertical,
-                first: .pane(first),
-                second: .pane(second)
-            ))
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .pane(first),
+                    second: .pane(second)
+                ))
         )
     }
 
@@ -356,15 +357,16 @@ import Testing
         // pane id, or each makeSession call mints a fresh random pane and the
         // baseline never carries over. Default stays fresh for the common case.
         let layout: TerminalPaneLayout? = paneID.map { paneID in
-            .pane(TerminalPane(
-                id: paneID,
-                title: title,
-                workingDirectory: workingDirectory,
-                agentKind: .claudeCode,
-                agentState: state,
+            .pane(
+                TerminalPane(
+                    id: paneID,
+                    title: title,
+                    workingDirectory: workingDirectory,
+                    agentKind: .claudeCode,
+                    agentState: state,
                     unreadNotificationCount: unreadNotificationCount,
                     executionPlan: .local
-            ))
+                ))
         }
         return TerminalSession(
             id: id,

@@ -775,13 +775,13 @@ package struct AwesoMuxApp: App {
 
             let rootContentAfterAppear =
                 rootContent
-            .onAppear {
+                .onAppear {
                     sessionStore.beforeCompanionReturns = { [documentTabActions] sessionID, tabID in
                         documentTabActions.captureScroll(in: sessionID, tabID: tabID)
                     }
-                commandPaletteController.appSettingsStore = appSettingsStore
-                keyboardCheatsheetController.appSettingsStore = appSettingsStore
-                aboutPanelController.appSettingsStore = appSettingsStore
+                    commandPaletteController.appSettingsStore = appSettingsStore
+                    keyboardCheatsheetController.appSettingsStore = appSettingsStore
+                    aboutPanelController.appSettingsStore = appSettingsStore
                     firstRunTourController.appSettingsStore = appSettingsStore
                     firstRunTourController.browserSettings = terminalBrowserSettings
                     firstRunTourController.onCreateFirstWorkspace = { paletteActions.newWorkspace() }
@@ -791,25 +791,25 @@ package struct AwesoMuxApp: App {
                     firstRunTourController.requestNotificationAuthorization = { completion in
                         appDelegate.notificationBridge.requestAuthorizationFromUser(completion: completion)
                     }
-                sessionManagerController.appSettingsStore = appSettingsStore
+                    sessionManagerController.appSettingsStore = appSettingsStore
                     sessionManagerController.onConfigureAutoCleanup = {
                         openSettingsWindow(section: .terminal)
                     }
-                worktreeManagerController.appSettingsStore = appSettingsStore
-                appDelegate.bind(
-                    sessionStore: sessionStore,
-                    ghosttyRuntime: ghosttyRuntime,
-                    floatingPanelController: floatingPanelController,
-                    popUpTerminalController: popUpTerminalController,
-                    appSettingsStore: appSettingsStore,
-                    terminalAppearancePreferencesCache: terminalAppearancePreferencesCache,
-                    openSettings: { openSettingsWindow() },
+                    worktreeManagerController.appSettingsStore = appSettingsStore
+                    appDelegate.bind(
+                        sessionStore: sessionStore,
+                        ghosttyRuntime: ghosttyRuntime,
+                        floatingPanelController: floatingPanelController,
+                        popUpTerminalController: popUpTerminalController,
+                        appSettingsStore: appSettingsStore,
+                        terminalAppearancePreferencesCache: terminalAppearancePreferencesCache,
+                        openSettings: { openSettingsWindow() },
                         openPrimaryWindow: { openPrimaryWindow() },
                         openTerminalFile: { request in runTerminalFile(request) }
-                )
-                installDisplayOnlyTitleSaveHandler()
-                appDelegate.updateDockBadge(total: sessionStore.unreadNotificationTotal)
-                appDelegate.syncMenuBarMiniStatusItem()
+                    )
+                    installDisplayOnlyTitleSaveHandler()
+                    appDelegate.updateDockBadge(total: sessionStore.unreadNotificationTotal)
+                    appDelegate.syncMenuBarMiniStatusItem()
                     Task {
                         await daemonRecoveryMetadataSynchronizer.synchronize(
                             groups: sessionStore.groups)
@@ -843,7 +843,7 @@ package struct AwesoMuxApp: App {
                     {
                         firstRunTourController.show(initialOnboarding: true)
                     }
-            }
+                }
 
             let rootContentAfterSaveStatus =
                 rootContentAfterAppear
@@ -862,15 +862,15 @@ package struct AwesoMuxApp: App {
                 .onChange(of: sessionStore.groups) { _, _ in
                     saveSessionIfRestoreEnabled()
                     Task { await daemonRecoveryMetadataSynchronizer.synchronize(groups: sessionStore.groups) }
-                floatingPanelController.evictFloatingSlotsForClosedWorkspaces(in: sessionStore)
-                dismissWorkspaceEditorIfTargetClosed()
-                dismissWorkspaceGroupEditorIfTargetClosed()
-                dismissPaneEditorIfTargetClosed()
-                appDelegate.evaluateAndPostNotifications()
+                    floatingPanelController.evictFloatingSlotsForClosedWorkspaces(in: sessionStore)
+                    dismissWorkspaceEditorIfTargetClosed()
+                    dismissWorkspaceGroupEditorIfTargetClosed()
+                    dismissPaneEditorIfTargetClosed()
+                    appDelegate.evaluateAndPostNotifications()
                     appDelegate.requestNotificationAuthorizationIfNeeded(
                         notificationPrimeInputs(isLaunchEvaluation: false))
-                appDelegate.syncMenuBarMiniStatusItem()
-            }
+                    appDelegate.syncMenuBarMiniStatusItem()
+                }
                 .onChange(of: appSettingsStore.notifications.value) { (_: NotificationConfig, _: NotificationConfig) in
                     appDelegate.requestNotificationAuthorizationIfNeeded(
                         notificationPrimeInputs(isLaunchEvaluation: false))
@@ -887,123 +887,123 @@ package struct AwesoMuxApp: App {
                     NotificationCenter.default.post(
                         name: .awEmptyWorkspaceInitialFocusShouldRestore, object: NSApp)
                 }
-            .task(id: worktreeRepositorySelectionID) {
-                await refreshWorktreeRepositoryContext()
-            }
-            // The refresh above intentionally no-ops while the manager is
-            // visible (so it can't swap the hosted model out from under an
-            // open panel). Once it closes, catch up: the selection may have
-            // changed to a different repository while it was skipped, and
-            // nothing else re-triggers the `.task(id:)` above for the SAME
-            // selection ID the panel opened with.
-            .onChange(of: worktreeManagerController.isVisible) { _, isVisible in
-                guard !isVisible else { return }
-                Task { await refreshWorktreeRepositoryContext() }
-            }
+                .task(id: worktreeRepositorySelectionID) {
+                    await refreshWorktreeRepositoryContext()
+                }
+                // The refresh above intentionally no-ops while the manager is
+                // visible (so it can't swap the hosted model out from under an
+                // open panel). Once it closes, catch up: the selection may have
+                // changed to a different repository while it was skipped, and
+                // nothing else re-triggers the `.task(id:)` above for the SAME
+                // selection ID the panel opened with.
+                .onChange(of: worktreeManagerController.isVisible) { _, isVisible in
+                    guard !isVisible else { return }
+                    Task { await refreshWorktreeRepositoryContext() }
+                }
                 .onChange(of: recoveryWarning != nil, initial: true) { _, hasWarning in
                     sessionManagerModel.hasRecoveryWarning = hasWarning
                 }
-            // Pins live outside the group array, so the groups onChange above
-            // never fires for a pin/unpin — persist them on their own signal.
-            .onChange(of: sessionStore.pinnedSessionIDs) { _, _ in
-                saveSessionIfRestoreEnabled()
-            }
-            .onChange(of: sessionStore.selectedSessionID) { _, _ in
-                saveSessionIfRestoreEnabled()
-                // Per-workspace floating panel: show the new workspace's
-                // panel if it's open, hide otherwise (without tearing the
-                // previous workspace's slot down).
-                floatingPanelController.activeWorkspaceDidChange(
-                    relativeTo: NSApp.mainWindow ?? NSApp.keyWindow,
-                    sessionStore: sessionStore,
-                    ghosttyRuntime: ghosttyRuntime,
-                    appSettingsStore: appSettingsStore
-                )
-            }
-            .onChange(of: sessionStore.unreadNotificationTotal) { _, total in
-                appDelegate.updateDockBadge(total: total)
-            }
+                // Pins live outside the group array, so the groups onChange above
+                // never fires for a pin/unpin — persist them on their own signal.
+                .onChange(of: sessionStore.pinnedSessionIDs) { _, _ in
+                    saveSessionIfRestoreEnabled()
+                }
+                .onChange(of: sessionStore.selectedSessionID) { _, _ in
+                    saveSessionIfRestoreEnabled()
+                    // Per-workspace floating panel: show the new workspace's
+                    // panel if it's open, hide otherwise (without tearing the
+                    // previous workspace's slot down).
+                    floatingPanelController.activeWorkspaceDidChange(
+                        relativeTo: NSApp.mainWindow ?? NSApp.keyWindow,
+                        sessionStore: sessionStore,
+                        ghosttyRuntime: ghosttyRuntime,
+                        appSettingsStore: appSettingsStore
+                    )
+                }
+                .onChange(of: sessionStore.unreadNotificationTotal) { _, total in
+                    appDelegate.updateDockBadge(total: total)
+                }
                 .onChange(of: sessionStore.unansweredTurnPaneIDs) { _, _ in
                     appDelegate.syncMenuBarMiniStatusItem()
                 }
-            // Both general-config reactions share one modifier: this chain is
-            // already at the type-checker's limit and one more tips it over.
-            .onChange(of: appSettingsStore.general.value) { previous, current in
+                // Both general-config reactions share one modifier: this chain is
+                // already at the type-checker's limit and one more tips it over.
+                .onChange(of: appSettingsStore.general.value) { previous, current in
                     if previous.menuBarVisibility != current.menuBarVisibility {
-                    appDelegate.syncMenuBarMiniStatusItem()
+                        appDelegate.syncMenuBarMiniStatusItem()
+                    }
+                    if previous.restoreWorkspaces != current.restoreWorkspaces {
+                        restoreWorkspacesSettingDidChange(isEnabled: current.restoreWorkspaces)
+                    }
                 }
-                if previous.restoreWorkspaces != current.restoreWorkspaces {
-                    restoreWorkspacesSettingDidChange(isEnabled: current.restoreWorkspaces)
+                .onChange(of: appSettingsStore.workspaces.value.outputMarksNeedsAttention) { _, _ in
+                    appDelegate.evaluateAndPostNotifications()
                 }
-            }
-            .onChange(of: appSettingsStore.workspaces.value.outputMarksNeedsAttention) { _, _ in
-                appDelegate.evaluateAndPostNotifications()
-            }
 
             rootContentAfterGroupsWatch
                 .onChange(of: sessionStore.selectedSessionID) { _, _ in
                     documentTabActions.clearFileBrowserRequest()
                 }
-            .onChange(of: appSettingsStore.keyboard.value, initial: true) { _, keyboard in
-                CurrentKeyboardShortcuts.keyboard = keyboard
-            }
-            .onChange(of: appSettingsStore.terminal.value.clipboardWritePolicy) { _, _ in
-                ghosttyRuntime.applyTerminalSettings()
-            }
-            .onChange(of: appSettingsStore.terminal.value.confirmClipboardRead) { _, _ in
-                ghosttyRuntime.applyTerminalSettings()
-            }
-            .onChange(of: appSettingsStore.terminal.value.copyOnSelect) { _, _ in
-                ghosttyRuntime.applyTerminalSettings()
-            }
-            .onChange(of: appSettingsStore.appearance.value.accent, initial: true) { _, newAccent in
-                AwAccentRuntime.current = AwAccent(configAccent: newAccent)
-                    appDelegate.menuBarAccentDidChange()
-            }
-            .terminalAppearanceSync(
-                appSettingsStore: appSettingsStore,
-                ghosttyRuntime: ghosttyRuntime,
-                preferencesCache: terminalAppearancePreferencesCache
-            )
-            .onReceive(
-                NotificationCenter.default.publisher(
-                    for: NSApplication.didBecomeActiveNotification
-                )
-            ) { _ in
-                scheduleSheetWedgeReconciliation()
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
-            ) { _ in
-                scheduleSheetWedgeReconciliation()
-            }
-            .onReceive(
-                NSWorkspace.shared.notificationCenter.publisher(
-                    for: NSWorkspace.didWakeNotification
-                )
-                // Workspace notifications deliver on the posting thread;
-                // the reconciler reads AppKit and SwiftUI state.
-                .receive(on: DispatchQueue.main)
-            ) { _ in
-                scheduleSheetWedgeReconciliation()
-            }
-            // Arm on intent transitions too: a wedge that forms with no
-            // later activation signal (e.g. a view-state task setting a
-            // request) would otherwise wait for a keypress on a gated
-            // command. A legitimate mount attaches its sheet well inside
-            // the beat and vetoes itself at recheck.
-            .onChange(of: isAnySheetPresented) { wasPresented, isPresented in
-                if !wasPresented, isPresented {
-                    scheduleSheetWedgeReconciliation(trigger: "intentTransition")
+                .onChange(of: appSettingsStore.keyboard.value, initial: true) { _, keyboard in
+                    CurrentKeyboardShortcuts.keyboard = keyboard
                 }
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(
-                    for: .awesoMuxManagedSSHOfferReplayRequested
+                .onChange(of: appSettingsStore.terminal.value.clipboardWritePolicy) { _, _ in
+                    ghosttyRuntime.applyTerminalSettings()
+                }
+                .onChange(of: appSettingsStore.terminal.value.confirmClipboardRead) { _, _ in
+                    ghosttyRuntime.applyTerminalSettings()
+                }
+                .onChange(of: appSettingsStore.terminal.value.copyOnSelect) { _, _ in
+                    ghosttyRuntime.applyTerminalSettings()
+                }
+                .onChange(of: appSettingsStore.appearance.value.accent, initial: true) { _, newAccent in
+                    AwAccentRuntime.current = AwAccent(configAccent: newAccent)
+                    appDelegate.menuBarAccentDidChange()
+                }
+                .terminalAppearanceSync(
+                    appSettingsStore: appSettingsStore,
+                    ghosttyRuntime: ghosttyRuntime,
+                    preferencesCache: terminalAppearancePreferencesCache
                 )
-            ) { _ in
-                replayQueuedManagedSSHOffer()
-            }
+                .onReceive(
+                    NotificationCenter.default.publisher(
+                        for: NSApplication.didBecomeActiveNotification
+                    )
+                ) { _ in
+                    scheduleSheetWedgeReconciliation()
+                }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
+                ) { _ in
+                    scheduleSheetWedgeReconciliation()
+                }
+                .onReceive(
+                    NSWorkspace.shared.notificationCenter.publisher(
+                        for: NSWorkspace.didWakeNotification
+                    )
+                    // Workspace notifications deliver on the posting thread;
+                    // the reconciler reads AppKit and SwiftUI state.
+                    .receive(on: DispatchQueue.main)
+                ) { _ in
+                    scheduleSheetWedgeReconciliation()
+                }
+                // Arm on intent transitions too: a wedge that forms with no
+                // later activation signal (e.g. a view-state task setting a
+                // request) would otherwise wait for a keypress on a gated
+                // command. A legitimate mount attaches its sheet well inside
+                // the beat and vetoes itself at recheck.
+                .onChange(of: isAnySheetPresented) { wasPresented, isPresented in
+                    if !wasPresented, isPresented {
+                        scheduleSheetWedgeReconciliation(trigger: "intentTransition")
+                    }
+                }
+                .onReceive(
+                    NotificationCenter.default.publisher(
+                        for: .awesoMuxManagedSSHOfferReplayRequested
+                    )
+                ) { _ in
+                    replayQueuedManagedSSHOffer()
+                }
                 .onReceive(NotificationCenter.default.publisher(for: .openLivePullRequest)) { notification in
                     guard let pinned = notification.object as? PullRequestBadgeOpenRequest else { return }
                     openPullRequestForActivePane(pinned: pinned)
@@ -1011,53 +1011,53 @@ package struct AwesoMuxApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .openSourceControlSettings)) { notification in
                     openSettingsWindow(section: .sourceControl, host: notification.object as? String)
                 }
-            .onReceive(NotificationCenter.default.publisher(for: .awesoMuxFocusSidebarRequested)) { _ in
-                requestSidebarFocus()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .awesoMuxToggleSidebarWidthRequested)) { _ in
-                requestSidebarWidthToggle()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .awesoMuxToggleSidebarVisibilityRequested)) { _ in
-                requestSidebarVisibilityToggle()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .awesoMuxKeyboardCheatsheetRequested)) { _ in
-                toggleKeyboardCheatsheet()
-            }
-            .overlay(alignment: .topTrailing) {
-                VStack(alignment: .trailing, spacing: 8) {
-                    if let quickRunToast {
-                        QuickRunToastView(toast: quickRunToast)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                    if documentTabActions.noticeID != nil {
-                        Text(DocumentComposeGuard.tabActionBlockedMessage)
-                            .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(
-                                Color.aw.surface.elevated,
-                                in: RoundedRectangle(cornerRadius: 7)
-                            )
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 7)
-                                    .stroke(Color.aw.border, lineWidth: 0.5)
-                            }
-                            .accessibilityHidden(true)
-                            .transition(.opacity)
-                    }
+                .onReceive(NotificationCenter.default.publisher(for: .awesoMuxFocusSidebarRequested)) { _ in
+                    requestSidebarFocus()
                 }
-                .padding(.top, 18)
-                .padding(.trailing, 18)
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: quickRunToast)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: documentTabActions.noticeID)
-            .preferredColorScheme(preferredScheme)
+                .onReceive(NotificationCenter.default.publisher(for: .awesoMuxToggleSidebarWidthRequested)) { _ in
+                    requestSidebarWidthToggle()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .awesoMuxToggleSidebarVisibilityRequested)) { _ in
+                    requestSidebarVisibilityToggle()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .awesoMuxKeyboardCheatsheetRequested)) { _ in
+                    toggleKeyboardCheatsheet()
+                }
+                .overlay(alignment: .topTrailing) {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if let quickRunToast {
+                            QuickRunToastView(toast: quickRunToast)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+                        if documentTabActions.noticeID != nil {
+                            Text(DocumentComposeGuard.tabActionBlockedMessage)
+                                .awFont(AwFont.Mono.meta)
+                                .foregroundStyle(Color.aw.text)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(
+                                    Color.aw.surface.elevated,
+                                    in: RoundedRectangle(cornerRadius: 7)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .stroke(Color.aw.border, lineWidth: 0.5)
+                                }
+                                .accessibilityHidden(true)
+                                .transition(.opacity)
+                        }
+                    }
+                    .padding(.top, 18)
+                    .padding(.trailing, 18)
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: quickRunToast)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: documentTabActions.noticeID)
+                .preferredColorScheme(preferredScheme)
                 .modifier(AgentPluginUpdateChecks())
-            .environment(appSettingsStore)
+                .environment(appSettingsStore)
                 .environment(agentPlugins)
-            .environment(updateController)
-            .environment(documentTabActions)
+                .environment(updateController)
+                .environment(documentTabActions)
                 .environment(
                     \.workspaceTabActions,
                     WorkspaceTabActions(
@@ -1103,7 +1103,7 @@ package struct AwesoMuxApp: App {
                     }
                 )
                 .environment(firstRunTourController)
-            .appearanceBridge(appSettingsStore)
+                .appearanceBridge(appSettingsStore)
                 .modifier(
                     CaptureOpenWindowAction(action: $openWindowAction) { openWindow in
                         let sectionRequest = settingsSectionRequest
@@ -1793,12 +1793,12 @@ package struct AwesoMuxApp: App {
                 .environment(terminalBrowserSettings)
                 .environment(agentPlugins)
                 .environment(appSettingsStore)
-            .environment(localAPIAccessStore)
-            .environment(ghosttyRuntime)
+                .environment(localAPIAccessStore)
+                .environment(ghosttyRuntime)
                 .environment(settingsSectionRequest)
                 // Keys pane manages custom command shortcuts.
                 .environment(customCommandStore)
-            .environment(agentSetupStore)
+                .environment(agentSetupStore)
                 // Notifications pane reads/writes per-workspace mute.
                 .environment(sessionStore)
                 .environment(diagnosticsModel)
@@ -2326,12 +2326,12 @@ package struct AwesoMuxApp: App {
     private func showGroupCloseStateChanged() {
         AppDialog.notice(
             String(
-            localized: "Group locations changed",
-            comment: "Title of the notice shown when a group changes while its close confirmation is open."
+                localized: "Group locations changed",
+                comment: "Title of the notice shown when a group changes while its close confirmation is open."
             ),
             String(
-            localized: "Review the group's current local and remote panes, then close it again.",
-            comment: "Body of the notice shown when a group changes while its close confirmation is open."
+                localized: "Review the group's current local and remote panes, then close it again.",
+                comment: "Body of the notice shown when a group changes while its close confirmation is open."
             ))
     }
 
@@ -4334,12 +4334,12 @@ package struct AwesoMuxApp: App {
             } else {
                 AppDialog.notice(
                     String(
-                    localized: "No Project Directory",
-                    comment: "Alert title when project transcripts have no local directory to inspect"
+                        localized: "No Project Directory",
+                        comment: "Alert title when project transcripts have no local directory to inspect"
                     ),
                     String(
-                    localized: "Choose a local terminal with a reported working directory, then try again.",
-                    comment: "Explanation when project transcript browsing has no local directory"
+                        localized: "Choose a local terminal with a reported working directory, then try again.",
+                        comment: "Explanation when project transcript browsing has no local directory"
                     ))
             }
             return
@@ -4901,7 +4901,7 @@ package struct AwesoMuxApp: App {
     private func showBranchChangesFailureAlert(_ failure: BranchChangesFailure) {
         AppDialog.notice(
             String(
-            localized: "Can't Show Branch Changes",
+                localized: "Can't Show Branch Changes",
                 comment: "Alert title shown when awesoMux cannot open a pane's branch diff."),
             BranchChangesOpener.failureDescription(for: failure))
     }
@@ -4969,7 +4969,7 @@ package struct AwesoMuxApp: App {
     ) {
         AppDialog.notice(
             String(
-            localized: "Can't Resume This Session",
+                localized: "Can't Resume This Session",
                 comment: "Alert title shown when a transcript's resume command cannot be staged."),
             DocumentPaneSendBar.resumeUnavailableDescription(for: reason))
     }
@@ -4977,7 +4977,7 @@ package struct AwesoMuxApp: App {
     private func showAgentTranscriptFailureAlert(_ failure: AgentTranscriptOpenFailure) {
         AppDialog.notice(
             String(
-            localized: "No Agent Transcript",
+                localized: "No Agent Transcript",
                 comment: "Alert title shown when awesoMux cannot open a pane's agent transcript."),
             AgentTranscriptOpener.unavailableDescription(for: failure))
     }
@@ -5448,8 +5448,8 @@ package struct AwesoMuxApp: App {
             AppDialog.notice(
                 String(localized: "Could not run terminal file"),
                 String(
-                localized:
-                    "Opening executable files requires confirm-close-surface = true in Ghostty settings so awesoMux can wait for the shell prompt."
+                    localized:
+                        "Opening executable files requires confirm-close-surface = true in Ghostty settings so awesoMux can wait for the shell prompt."
                 ))
             return
         }
@@ -5490,8 +5490,8 @@ package struct AwesoMuxApp: App {
                 AppDialog.notice(
                     String(localized: "Could not run terminal file"),
                     String(
-                    localized:
-                        "The shell was not ready. Use sh, bash, zsh, dash, ksh, or fish with shell integration enabled, then open the file again."
+                        localized:
+                            "The shell was not ready. Use sh, bash, zsh, dash, ksh, or fish with shell integration enabled, then open the file again."
                     ))
                 return
             }

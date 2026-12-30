@@ -97,24 +97,26 @@ private struct Context {
     // MARK: Leaf emission
 
     mutating func emitFrontMatter(_ text: String) {
-        runs.append(RenderedRun(
-            text: text,
-            style: .frontMatter,
-            sourceRange: nil,
-            enclosingRange: nil,
-            preciseMapping: false
-        ))
+        runs.append(
+            RenderedRun(
+                text: text,
+                style: .frontMatter,
+                sourceRange: nil,
+                enclosingRange: nil,
+                preciseMapping: false
+            ))
     }
 
     mutating func emitSeparator() {
         pendingMarkRunIndices = []
-        runs.append(RenderedRun(
-            text: "\n\n",
-            style: .blockSeparator,
-            sourceRange: nil,
-            enclosingRange: nil,
-            preciseMapping: false
-        ))
+        runs.append(
+            RenderedRun(
+                text: "\n\n",
+                style: .blockSeparator,
+                sourceRange: nil,
+                enclosingRange: nil,
+                preciseMapping: false
+            ))
     }
 
     /// Emit a leaf run. `source` is the byte range of the node itself; `enclosing` is
@@ -151,7 +153,7 @@ private struct Context {
         if isMarkOpen {
             let idx = runs.count
             openMarkRunIndices.append(idx)
-            run.markID = nil    // will be stamped when comment arrives
+            run.markID = nil  // will be stamped when comment arrives
         }
         runs.append(run)
     }
@@ -198,13 +200,14 @@ private struct Context {
         } else if let (n, note) = Self.parseCommentMarker(trimmed) {
             // Legacy markers have numeric IDs and no author field. Assume
             // user authorship when importing them.
-            recordAnnotation(PlanAnnotation(
-                id: String(n),
-                author: .user,
-                payload: note,
-                anchor: pendingMarkRunIndices.isEmpty ? .document : .span,
-                isLegacy: true
-            ))
+            recordAnnotation(
+                PlanAnnotation(
+                    id: String(n),
+                    author: .user,
+                    payload: note,
+                    anchor: pendingMarkRunIndices.isEmpty ? .document : .span,
+                    isLegacy: true
+                ))
         }
     }
 
@@ -219,17 +222,19 @@ private struct Context {
             let anchor = forcedAnchor ?? (pendingMarkRunIndices.isEmpty ? .document : .span)
             // Span intents cannot target the whole document; demote rather
             // than guess a target (contract).
-            let intent: PlanAnnotationIntent = anchor == .document && a.intent != .comment
+            let intent: PlanAnnotationIntent =
+                anchor == .document && a.intent != .comment
                 ? .comment
                 : a.intent
-            recordAnnotation(PlanAnnotation(
-                id: a.id,
-                author: a.author,
-                intent: intent,
-                status: a.status,
-                payload: a.payload,
-                anchor: anchor
-            ))
+            recordAnnotation(
+                PlanAnnotation(
+                    id: a.id,
+                    author: a.author,
+                    intent: intent,
+                    status: a.status,
+                    payload: a.payload,
+                    anchor: anchor
+                ))
         case .note(let n):
             threadNotes.append((n.annotationID, PlanAnnotation.Note(author: n.author, payload: n.payload)))
         }
@@ -286,8 +291,8 @@ private struct Context {
         guard inner.uppercased().hasPrefix("USER COMMENT") else { return nil }
         let after = inner.dropFirst("USER COMMENT".count).trimmingCharacters(in: .whitespaces)
         guard let colon = after.firstIndex(of: ":"),
-              let n = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
-              n > 0   // IDs are positive; reject "0"/"-3" so markID/comments keys stay sane.
+            let n = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
+            n > 0  // IDs are positive; reject "0"/"-3" so markID/comments keys stay sane.
         else { return nil }
         // CommentMarkerWriter escapes pipes as `\|` so a marker inside a table row
         // can't split the row. Inside a table GFM strips the escape before this
@@ -393,13 +398,14 @@ private struct Context {
                 case nil:
                     bullet = "•\u{00A0}"
                 }
-                runs.append(RenderedRun(
-                    text: bullet,
-                    style: .listBullet,
-                    sourceRange: nil,
-                    enclosingRange: nil,
-                    preciseMapping: false
-                ))
+                runs.append(
+                    RenderedRun(
+                        text: bullet,
+                        style: .listBullet,
+                        sourceRange: nil,
+                        enclosingRange: nil,
+                        preciseMapping: false
+                    ))
                 var firstChild = true
                 for child in item.children {
                     if !firstChild { emitSeparator() }
@@ -415,13 +421,14 @@ private struct Context {
                 if !firstItem { emitSeparator() }
                 firstItem = false
                 let label = "\(n).\u{00A0}"
-                runs.append(RenderedRun(
-                    text: label,
-                    style: .listNumber("\(n)."),
-                    sourceRange: nil,
-                    enclosingRange: nil,
-                    preciseMapping: false
-                ))
+                runs.append(
+                    RenderedRun(
+                        text: label,
+                        style: .listNumber("\(n)."),
+                        sourceRange: nil,
+                        enclosingRange: nil,
+                        preciseMapping: false
+                    ))
                 var firstChild = true
                 for child in item.children {
                     if !firstChild { emitSeparator() }
@@ -473,13 +480,15 @@ private struct Context {
         // A Table's children are [Head, Body]; a Head is itself the header row.
         for section in table.children {
             if section is Table.Head {
-                emitTableRow(section, table: serial, row: row, isHeader: true,
-                             firstRow: &firstRow, alignment: alignment)
+                emitTableRow(
+                    section, table: serial, row: row, isHeader: true,
+                    firstRow: &firstRow, alignment: alignment)
                 row += 1
             } else if section is Table.Body {
                 for bodyRow in section.children {
-                    emitTableRow(bodyRow, table: serial, row: row, isHeader: false,
-                                 firstRow: &firstRow, alignment: alignment)
+                    emitTableRow(
+                        bodyRow, table: serial, row: row, isHeader: false,
+                        firstRow: &firstRow, alignment: alignment)
                     row += 1
                 }
             }
@@ -499,10 +508,11 @@ private struct Context {
     ) {
         if !firstRow {
             // Terminate the previous row's paragraph. Synthetic: no source range.
-            runs.append(RenderedRun(
-                text: "\n", style: .blockSeparator,
-                sourceRange: nil, enclosingRange: nil, preciseMapping: false
-            ))
+            runs.append(
+                RenderedRun(
+                    text: "\n", style: .blockSeparator,
+                    sourceRange: nil, enclosingRange: nil, preciseMapping: false
+                ))
         }
         firstRow = false
 
@@ -511,12 +521,14 @@ private struct Context {
             if column > 0 {
                 // Column break inside the row. Synthetic tab; the row's tab-stop
                 // paragraph style turns it into the next column.
-                runs.append(RenderedRun(
-                    text: "\t", style: .blockSeparator,
-                    sourceRange: nil, enclosingRange: nil, preciseMapping: false
-                ))
+                runs.append(
+                    RenderedRun(
+                        text: "\t", style: .blockSeparator,
+                        sourceRange: nil, enclosingRange: nil, preciseMapping: false
+                    ))
             }
-            let style: RunStyle = isHeader
+            let style: RunStyle =
+                isHeader
                 ? .tableHeader(table: table, row: row, column: column, alignment: alignment(column))
                 : .tableCell(table: table, row: row, column: column, alignment: alignment(column))
             emitTableCell(cell, style: style)
@@ -644,22 +656,24 @@ private struct Context {
             }
 
         case is SoftBreak:
-            runs.append(RenderedRun(
-                text: " ",
-                style: .blockSeparator,
-                sourceRange: nil,
-                enclosingRange: nil,
-                preciseMapping: false
-            ))
+            runs.append(
+                RenderedRun(
+                    text: " ",
+                    style: .blockSeparator,
+                    sourceRange: nil,
+                    enclosingRange: nil,
+                    preciseMapping: false
+                ))
 
         case is LineBreak:
-            runs.append(RenderedRun(
-                text: "\n",
-                style: .blockSeparator,
-                sourceRange: nil,
-                enclosingRange: nil,
-                preciseMapping: false
-            ))
+            runs.append(
+                RenderedRun(
+                    text: "\n",
+                    style: .blockSeparator,
+                    sourceRange: nil,
+                    enclosingRange: nil,
+                    preciseMapping: false
+                ))
 
         case let html as InlineHTML:
             handleInlineHTML(html.rawHTML)

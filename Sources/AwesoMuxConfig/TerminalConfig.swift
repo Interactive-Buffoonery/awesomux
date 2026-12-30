@@ -161,7 +161,7 @@ public extension TerminalConfig {
             // bracketed-paste-aware programs (shells, TUIs) as safe, so the
             // confirm dialog only fires where a newline could actually execute
             // mid-paste. Forcing it false prompted on every multiline paste.
-            "clipboard-paste-protection = true"
+            "clipboard-paste-protection = true",
         ]
         switch copyOnSelect {
         case .inherit:

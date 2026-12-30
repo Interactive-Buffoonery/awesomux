@@ -49,7 +49,8 @@ public enum QuitAlertPresentationPolicy {
         }
 
         if mainWindow?.blocksFocusedSheetPresentation == true
-            || keyWindow?.blocksFocusedSheetPresentation == true {
+            || keyWindow?.blocksFocusedSheetPresentation == true
+        {
             return .appModal
         }
 

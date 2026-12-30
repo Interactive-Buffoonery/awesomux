@@ -152,7 +152,8 @@ public struct AgentActivityRoster: Equatable, Sendable {
                 }
         }
         let byState = Dictionary(grouping: rows, by: \.state)
-        let groups = byState
+        let groups =
+            byState
             .sorted { $0.key.priority < $1.key.priority }
             .map { Group(state: $0.key, rows: $0.value) }
         return AgentActivityRoster(

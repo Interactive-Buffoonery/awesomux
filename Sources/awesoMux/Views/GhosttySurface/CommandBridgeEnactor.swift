@@ -509,7 +509,8 @@ final class CommandBridgeEnactor {
     func clearStateForLocalShellFallback() {
         cancelCleanExitWatchDrain()
         runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)
-        let recoverySessionID = recoveryRecord?.terminalSessionID
+        let recoverySessionID =
+            recoveryRecord?.terminalSessionID
             ?? sessionID
         tearDownBridgeGeneration(for: recoverySessionID)
         // A pane falling back from a bridge session to a local shell must not
@@ -633,7 +634,7 @@ final class CommandBridgeEnactor {
         // authoritative here; clean shell exits clear it before re-entering the
         // normal close path.
         guard !processAlive,
-              let currentPane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
+            let currentPane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
             (runtime.isCommandBridgeEnabled
                 && currentPane.terminalBackendMetadata == AmxBackend.establishedSessionMetadata)
                 || currentPane.terminalBackendMetadata == .amxRemoteCarrier
@@ -837,8 +838,9 @@ final class CommandBridgeEnactor {
                 // makes the status path authoritative (it's read before the
                 // exitCode branch in supervision).
                 if !exitProbeInFlight,
-                   !exitResolutionPending,
-                   statusWatcher?.isArmed == true {
+                    !exitResolutionPending,
+                    statusWatcher?.isArmed == true
+                {
                     beginExitSupervision(exitCode: nil)
                 }
             }
@@ -945,10 +947,11 @@ final class CommandBridgeEnactor {
         // "Reconnect Remote Pane" command is a second caller: it must no-op on a
         // pane that isn't showing the disconnected overlay.
         guard errorLatched,
-              !exitProbeInFlight,
-              !exitResolutionPending,
-              sessionStore.session(id: hostSessionID)?
-                  .layout.pane(id: paneID)?.remoteReconnect != nil else {
+            !exitProbeInFlight,
+            !exitResolutionPending,
+            sessionStore.session(id: hostSessionID)?
+                .layout.pane(id: paneID)?.remoteReconnect != nil
+        else {
             return
         }
         // An explicit user retry earns a full crash budget; otherwise a
@@ -974,7 +977,8 @@ final class CommandBridgeEnactor {
     func beginExitSupervision(exitCode: Int16?) {
         exitResolutionPending = false
         guard let sessionID,
-              !exitProbeInFlight else {
+            !exitProbeInFlight
+        else {
             return
         }
 
@@ -1085,15 +1089,17 @@ final class CommandBridgeEnactor {
                 return
             }
             guard self.hostSessionID == hostSessionID,
-                  self.paneID == paneID,
-                  self.sessionID == sessionID else {
+                self.paneID == paneID,
+                self.sessionID == sessionID
+            else {
                 self.exitProbeInFlight = false
                 return
             }
 
             self.exitProbeInFlight = false
             guard let currentPane = self.sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
-                  currentPane.terminalSessionID == sessionID else {
+                currentPane.terminalSessionID == sessionID
+            else {
                 return
             }
 
@@ -1110,11 +1116,13 @@ final class CommandBridgeEnactor {
 
             self.errorLatched = false
             self.host.shellCommandFinishedIdleLatched = false
-            guard let recovery = self.sessionStore.healCommandBridgePaneInPlace(
-                sessionID: hostSessionID,
-                paneID: paneID,
-                metadata: AmxBackend.establishedSessionMetadata
-            ) else {
+            guard
+                let recovery = self.sessionStore.healCommandBridgePaneInPlace(
+                    sessionID: hostSessionID,
+                    paneID: paneID,
+                    metadata: AmxBackend.establishedSessionMetadata
+                )
+            else {
                 return
             }
             self.host.pane = recovery.pane
@@ -1197,10 +1205,11 @@ final class CommandBridgeEnactor {
             }
             guard let currentPane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
                 let recovery = sessionStore.healCommandBridgePaneInPlace(
-                sessionID: hostSessionID,
-                paneID: paneID,
+                    sessionID: hostSessionID,
+                    paneID: paneID,
                     metadata: currentPane.terminalBackendMetadata
-            ) else {
+                )
+            else {
                 return
             }
             host.pane = recovery.pane
@@ -1239,7 +1248,8 @@ final class CommandBridgeEnactor {
                 return
             }
             guard self.hostSessionID == hostSessionID,
-                  self.paneID == paneID else {
+                self.paneID == paneID
+            else {
                 self.exitResolutionPending = false
                 return
             }
@@ -1278,7 +1288,8 @@ final class CommandBridgeEnactor {
     func handleSessionRepoint() {
         cancelCleanExitWatchDrain()
         runtime.clearSessionRestartNotice(for: paneID, afterLayout: true)
-        let oldRecoverySessionID = recoveryRecord?.terminalSessionID
+        let oldRecoverySessionID =
+            recoveryRecord?.terminalSessionID
             ?? sessionID
         legacyExitProbeGeneration &+= 1
         tearDownBridgeGeneration(for: oldRecoverySessionID)
@@ -1363,7 +1374,8 @@ final class CommandBridgeEnactor {
         // fires its own "Disconnected from <host>. Reconnect available."
         // announcement — the single voice for that transition. Suppress the
         // generic "Session error." here so VoiceOver doesn't speak both.
-        let latchedRemoteReconnect = sessionStore.session(id: hostSessionID)?
+        let latchedRemoteReconnect =
+            sessionStore.session(id: hostSessionID)?
             .layout.pane(id: paneID)?.remoteReconnect != nil
         if !latchedRemoteReconnect {
             announceErrorEntered()

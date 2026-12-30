@@ -73,9 +73,11 @@ public struct WorkspaceNotificationTracker: Sendable {
                     // unless the focused sub-option is on, fires only for a
                     // workspace you are not currently looking at — the in-app
                     // chrome already carries a focused turn-end.
-                    let turnDoneFocusOK = focusContext != .selectedWorkspaceActive
+                    let turnDoneFocusOK =
+                        focusContext != .selectedWorkspaceActive
                         || turnDoneAlertsWhenFocused
-                    let waitingTurnCompletionCanNotify = notifyOnTurnDone
+                    let waitingTurnCompletionCanNotify =
+                        notifyOnTurnDone
                         && pane.agentExecutionState == .waiting
                         && pane.attentionReason == nil
                         && outputMarksNeedsAttention
@@ -105,7 +107,8 @@ public struct WorkspaceNotificationTracker: Sendable {
                         && focusContext != .selectedWorkspaceActive
                         && notifyOnNeedsAttention
                     if (needsAttentionCanNotify || waitingTurnCompletionCanNotify),
-                       currentCount > previousCount {
+                        currentCount > previousCount
+                    {
                         // Codex fires PermissionRequest before automatic review as
                         // well as human approval. Give short-lived requests time to
                         // resolve, without guessing which reviewer will handle them.
@@ -131,9 +134,10 @@ public struct WorkspaceNotificationTracker: Sendable {
                                 needsAttentionCanNotify ? .needsAttention : .turnDone
                             pendingEmissions.append((session, group.name, kind))
                         } else if needsAttentionCanNotify,
-                                  let index = pendingEmissions.firstIndex(where: {
-                                      $0.session.id == session.id
-                                  }) {
+                            let index = pendingEmissions.firstIndex(where: {
+                                $0.session.id == session.id
+                            })
+                        {
                             // A louder sibling crossed after the first pane already
                             // seeded a quieter turn-done kind for this workspace.
                             // Upgrade so "needs-attention wins" holds regardless of

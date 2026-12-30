@@ -9,44 +9,50 @@ struct VisibleTextAgentStateReducerTests {
 
     @Test("visible-text guard preserves semantic waiting")
     func visibleTextGuardPreservesSemanticWaiting() {
-        #expect(!reducer.shouldApplyVisibleTextState(
-            detectedState: .waiting,
-            liveAgentKind: .shell,
-            liveExecutionState: .running,
-            liveDisplayState: .running
-        ))
-        #expect(!reducer.shouldApplyVisibleTextState(
-            detectedState: .idle,
-            liveAgentKind: .shell,
-            liveExecutionState: .waiting,
-            liveDisplayState: .waiting
-        ))
-        #expect(!reducer.shouldApplyVisibleTextState(
-            detectedState: .running,
-            liveAgentKind: .shell,
-            liveExecutionState: .waiting,
-            liveDisplayState: .waiting
-        ))
-        #expect(!reducer.shouldApplyVisibleTextState(
-            detectedState: .idle,
-            liveAgentKind: .shell,
-            liveExecutionState: .waiting,
-            liveDisplayState: .needsAttention
-        ))
-        #expect(!reducer.shouldApplyVisibleTextState(
-            detectedState: .running,
-            liveAgentKind: .shell,
-            liveExecutionState: .waiting,
-            liveDisplayState: .needsAttention
-        ))
-
-        for state in [AgentState.thinking, .output, .needsAttention, .done, .error] {
-            #expect(reducer.shouldApplyVisibleTextState(
-                detectedState: state,
+        #expect(
+            !reducer.shouldApplyVisibleTextState(
+                detectedState: .waiting,
+                liveAgentKind: .shell,
+                liveExecutionState: .running,
+                liveDisplayState: .running
+            ))
+        #expect(
+            !reducer.shouldApplyVisibleTextState(
+                detectedState: .idle,
                 liveAgentKind: .shell,
                 liveExecutionState: .waiting,
                 liveDisplayState: .waiting
             ))
+        #expect(
+            !reducer.shouldApplyVisibleTextState(
+                detectedState: .running,
+                liveAgentKind: .shell,
+                liveExecutionState: .waiting,
+                liveDisplayState: .waiting
+            ))
+        #expect(
+            !reducer.shouldApplyVisibleTextState(
+                detectedState: .idle,
+                liveAgentKind: .shell,
+                liveExecutionState: .waiting,
+                liveDisplayState: .needsAttention
+            ))
+        #expect(
+            !reducer.shouldApplyVisibleTextState(
+                detectedState: .running,
+                liveAgentKind: .shell,
+                liveExecutionState: .waiting,
+                liveDisplayState: .needsAttention
+            ))
+
+        for state in [AgentState.thinking, .output, .needsAttention, .done, .error] {
+            #expect(
+                reducer.shouldApplyVisibleTextState(
+                    detectedState: state,
+                    liveAgentKind: .shell,
+                    liveExecutionState: .waiting,
+                    liveDisplayState: .waiting
+                ))
         }
     }
 
@@ -56,29 +62,32 @@ struct VisibleTextAgentStateReducerTests {
         // still-working parent Claude/Codex to .done. The hook stream owns the
         // real turn-end (.waiting).
         for hookKind in [AgentKind.claudeCode, .codex, .openCode, .pi, .grok] {
-            #expect(!reducer.shouldApplyVisibleTextState(
+            #expect(
+                !reducer.shouldApplyVisibleTextState(
+                    detectedState: .done,
+                    liveAgentKind: hookKind,
+                    liveExecutionState: .thinking,
+                    liveDisplayState: .thinking
+                ))
+        }
+
+        #expect(
+            reducer.shouldApplyVisibleTextState(
                 detectedState: .done,
-                liveAgentKind: hookKind,
+                liveAgentKind: .shell,
                 liveExecutionState: .thinking,
                 liveDisplayState: .thinking
             ))
-        }
-
-        #expect(reducer.shouldApplyVisibleTextState(
-            detectedState: .done,
-            liveAgentKind: .shell,
-            liveExecutionState: .thinking,
-            liveDisplayState: .thinking
-        ))
 
         // The gate is scoped to .done and .needsAttention — other scraped
         // states still apply to hook agents (e.g. thinking).
-        #expect(reducer.shouldApplyVisibleTextState(
-            detectedState: .thinking,
-            liveAgentKind: .claudeCode,
-            liveExecutionState: .waiting,
-            liveDisplayState: .waiting
-        ))
+        #expect(
+            reducer.shouldApplyVisibleTextState(
+                detectedState: .thinking,
+                liveAgentKind: .claudeCode,
+                liveExecutionState: .waiting,
+                liveDisplayState: .waiting
+            ))
     }
 
     @Test("scraped needs-attention never overrides a hook agent, still applies to non-hook kinds")
@@ -88,32 +97,35 @@ struct VisibleTextAgentStateReducerTests {
         // agent is still driving. Real permission prompts for these providers
         // arrive through their installed attention hooks.
         for hookKind in [AgentKind.claudeCode, .codex, .openCode] {
-            #expect(!reducer.shouldApplyVisibleTextState(
-                detectedState: .needsAttention,
-                liveAgentKind: hookKind,
-                liveExecutionState: .thinking,
-                liveDisplayState: .thinking
-            ))
+            #expect(
+                !reducer.shouldApplyVisibleTextState(
+                    detectedState: .needsAttention,
+                    liveAgentKind: hookKind,
+                    liveExecutionState: .thinking,
+                    liveDisplayState: .thinking
+                ))
         }
 
         // Pi reports lifecycle only; Grok 0.2.x never fires Permission hooks —
         // both keep scraped attention as their fallback.
         for fallbackKind in [AgentKind.pi, .grok, .generic, .shell] {
-            #expect(reducer.shouldApplyVisibleTextState(
-                detectedState: .needsAttention,
-                liveAgentKind: fallbackKind,
-                liveExecutionState: .thinking,
-                liveDisplayState: .thinking
-            ))
+            #expect(
+                reducer.shouldApplyVisibleTextState(
+                    detectedState: .needsAttention,
+                    liveAgentKind: fallbackKind,
+                    liveExecutionState: .thinking,
+                    liveDisplayState: .thinking
+                ))
         }
 
         // An exit-nonzero .error still applies to hook agents.
-        #expect(reducer.shouldApplyVisibleTextState(
-            detectedState: .error,
-            liveAgentKind: .claudeCode,
-            liveExecutionState: .thinking,
-            liveDisplayState: .thinking
-        ))
+        #expect(
+            reducer.shouldApplyVisibleTextState(
+                detectedState: .error,
+                liveAgentKind: .claudeCode,
+                liveExecutionState: .thinking,
+                liveDisplayState: .thinking
+            ))
     }
 
     @Test("codex pane without delivered hooks keeps the visible-text fallback")
@@ -229,29 +241,34 @@ struct VisibleTextAgentStateReducerTests {
 
     @Test("entering waiting announces once and only on the transition")
     func enteringWaitingAnnouncesOnceOnTransition() {
-        #expect(reducer.announcementIntent(
-            priorDisplayState: .running,
-            newDisplayState: .waiting
-        ) == .waitingEntered)
-        #expect(reducer.announcementIntent(
-            priorDisplayState: .idle,
-            newDisplayState: .waiting
-        ) == .waitingEntered)
+        #expect(
+            reducer.announcementIntent(
+                priorDisplayState: .running,
+                newDisplayState: .waiting
+            ) == .waitingEntered)
+        #expect(
+            reducer.announcementIntent(
+                priorDisplayState: .idle,
+                newDisplayState: .waiting
+            ) == .waitingEntered)
         // First event ever seen for a pane (no prior state) still announces.
-        #expect(reducer.announcementIntent(
-            priorDisplayState: nil,
-            newDisplayState: .waiting
-        ) == .waitingEntered)
+        #expect(
+            reducer.announcementIntent(
+                priorDisplayState: nil,
+                newDisplayState: .waiting
+            ) == .waitingEntered)
         // Consecutive waiting events dedupe to silence.
-        #expect(reducer.announcementIntent(
-            priorDisplayState: .waiting,
-            newDisplayState: .waiting
-        ) == .none)
+        #expect(
+            reducer.announcementIntent(
+                priorDisplayState: .waiting,
+                newDisplayState: .waiting
+            ) == .none)
         // Leaving waiting is silent.
-        #expect(reducer.announcementIntent(
-            priorDisplayState: .waiting,
-            newDisplayState: .thinking
-        ) == .none)
+        #expect(
+            reducer.announcementIntent(
+                priorDisplayState: .waiting,
+                newDisplayState: .thinking
+            ) == .none)
     }
 
     @Test(arguments: [

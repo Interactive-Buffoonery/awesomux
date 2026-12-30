@@ -57,14 +57,14 @@ public enum AwAccent: String, CaseIterable, Sendable {
     /// no longer produces a visible seam.
     func dividerHex(focused: Bool) -> (mocha: String, latte: String) {
         switch (self, focused) {
-        case (.peach, false):    ("#8c674f", "#a97b61")
-        case (.peach, true):     ("#a1765b", "#966b51")
-        case (.mauve, false):    ("#7f62a1", "#937bb1")
-        case (.mauve, true):     ("#8e74ac", "#8369a6")
+        case (.peach, false): ("#8c674f", "#a97b61")
+        case (.peach, true): ("#a1765b", "#966b51")
+        case (.mauve, false): ("#7f62a1", "#937bb1")
+        case (.mauve, true): ("#8e74ac", "#8369a6")
         case (.sapphire, false): ("#527483", "#618c94")
-        case (.sapphire, true):  ("#5e8596", "#547b81")
-        case (.green, false):    ("#587755", "#6c8e64")
-        case (.green, true):     ("#658862", "#5e7c58")
+        case (.sapphire, true): ("#5e8596", "#547b81")
+        case (.green, false): ("#587755", "#6c8e64")
+        case (.green, true): ("#658862", "#5e7c58")
         }
     }
 
@@ -83,10 +83,10 @@ public enum AwAccent: String, CaseIterable, Sendable {
     /// See the divider-token rationale (INT-299) for the same asymmetry.
     func focusHex() -> (mocha: String, latte: String) {
         switch self {
-        case .peach:    ("#fab387", "#b84200")
-        case .mauve:    ("#cba6f7", "#8839ef")
+        case .peach: ("#fab387", "#b84200")
+        case .mauve: ("#cba6f7", "#8839ef")
         case .sapphire: ("#74c7ec", "#0b6f9e")
-        case .green:    ("#a6e3a1", "#2a7d1c")
+        case .green: ("#a6e3a1", "#2a7d1c")
         }
     }
 
@@ -95,10 +95,10 @@ public enum AwAccent: String, CaseIterable, Sendable {
     /// 1.4.3's 4.5:1 normal-text floor on chrome surfaces.
     func chromeTextHex() -> (mocha: String, latte: String, mochaHC: String, latteHC: String) {
         switch self {
-        case .peach:    ("#fab387", "#a43d05", "#ffc8a3", "#9b3d07")
-        case .mauve:    ("#cba6f7", "#7929e0", "#dcc2ff", "#6f20d1")
+        case .peach: ("#fab387", "#a43d05", "#ffc8a3", "#9b3d07")
+        case .mauve: ("#cba6f7", "#7929e0", "#dcc2ff", "#6f20d1")
         case .sapphire: ("#74c7ec", "#086982", "#9ee4ff", "#00627d")
-        case .green:    ("#a6e3a1", "#2b6c1e", "#c2f5bd", "#29661c")
+        case .green: ("#a6e3a1", "#2b6c1e", "#c2f5bd", "#29661c")
         }
     }
 }

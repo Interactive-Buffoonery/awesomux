@@ -388,19 +388,19 @@ struct PaneTitleBarView: View {
                 to:
                     base
                     .accessibilityAction(named: Text(PaneTitleBarStrings.resetToTerminalTitle)) {
-                    sessionStore.resetPaneTitle(sessionID: session.id, paneID: pane.id)
-                }
-                .accessibilityActions {
-                    colorAccessibilityActions()
-                }
+                        sessionStore.resetPaneTitle(sessionID: session.id, paneID: pane.id)
+                    }
+                    .accessibilityActions {
+                        colorAccessibilityActions()
+                    }
             )
         } else {
             moveAccessibilityAction(
                 to:
                     base
-                .accessibilityActions {
-                    colorAccessibilityActions()
-                }
+                    .accessibilityActions {
+                        colorAccessibilityActions()
+                    }
             )
         }
     }

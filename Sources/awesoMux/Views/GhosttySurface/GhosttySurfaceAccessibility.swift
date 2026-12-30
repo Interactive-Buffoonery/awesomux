@@ -85,7 +85,8 @@ extension GhosttySurfaceNSView {
     /// ceiling until core grows that API.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
         guard let surface,
-              let plainString = accessibilityString(for: range) else {
+            let plainString = accessibilityString(for: range)
+        else {
             return nil
         }
 

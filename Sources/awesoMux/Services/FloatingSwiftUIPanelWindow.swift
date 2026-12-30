@@ -7,7 +7,7 @@ final class FloatingSwiftUIPanelWindow: NSPanel {
         .titled,
         .resizable,
         .closable,
-        .fullSizeContentView
+        .fullSizeContentView,
     ]
 
     override var canBecomeKey: Bool { true }
@@ -100,8 +100,9 @@ final class FloatingSwiftUIPanelWindow: NSPanel {
         }
 
         if !isKeyWindow,
-           FloatingPanelEventPolicy.isReclickActivation(type: event.type),
-           !hasModalInputOwner {
+            FloatingPanelEventPolicy.isReclickActivation(type: event.type),
+            !hasModalInputOwner
+        {
             makeKeyForPointerEventIfNeeded()
         }
 

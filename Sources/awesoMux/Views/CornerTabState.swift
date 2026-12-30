@@ -25,7 +25,8 @@ enum CornerTabState: Equatable {
         if session.activeAgentKind != .shell {
             command = session.activeAgentKind.shortName
         } else if let title = session.activePane?.title.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !title.isEmpty {
+            !title.isEmpty
+        {
             command = title
         } else {
             command = fallbackCommand

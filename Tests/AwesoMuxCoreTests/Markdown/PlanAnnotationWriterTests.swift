@@ -143,9 +143,10 @@ struct PlanAnnotationWriterTests {
     @Test("insertingAnnotation wraps the span and round-trips through the builder")
     func insertSpan() throws {
         let src = "see this ok"
-        let (out, id) = try #require(PlanAnnotationWriter.insertingAnnotation(
-            in: src, span: 4 ..< 8, author: .user, intent: .replace, payload: "that"
-        ))
+        let (out, id) = try #require(
+            PlanAnnotationWriter.insertingAnnotation(
+                in: src, span: 4..<8, author: .user, intent: .replace, payload: "that"
+            ))
         let doc = AttributedMarkdownBuilder.build(out)
         let annotation = try #require(doc.annotation(id: id))
         #expect(annotation.intent == .replace)
@@ -161,9 +162,10 @@ struct PlanAnnotationWriterTests {
         // content made the marker read as inline and glued the reply onto the
         // same line, where the combined text no longer parsed as two markers.
         let src = "text\r\n\r\n<!-- AMX id=w8p2 by=user: doc note -->\r\n"
-        let out = try #require(PlanAnnotationWriter.appendingNote(
-            to: "w8p2", in: src, author: .codex, payload: "ack"
-        ))
+        let out = try #require(
+            PlanAnnotationWriter.appendingNote(
+                to: "w8p2", in: src, author: .codex, payload: "ack"
+            ))
         #expect(out.contains(" -->\n<!-- AMX re=w8p2"))
         let annotation = try #require(AttributedMarkdownBuilder.build(out).annotation(id: "w8p2"))
         #expect(annotation.notes == [.init(author: .codex, payload: "ack")])
@@ -181,12 +183,12 @@ struct PlanAnnotationWriterTests {
     @Test("marker-shaped text inside a code fence is never a write target")
     func fencedExampleTextIsImmune() {
         let src = """
-        Real note <mark>a</mark><!-- AMX id=q3k7 by=user: real -->
+            Real note <mark>a</mark><!-- AMX id=q3k7 by=user: real -->
 
-        ```
-        <!-- AMX id=fake by=user: example text in docs -->
-        ```
-        """
+            ```
+            <!-- AMX id=fake by=user: example text in docs -->
+            ```
+            """
         #expect(PlanAnnotationWriter.existingIDs(in: src + "\n\n<mark>b</mark><!-- USER COMMENT 2: y -->") == ["q3k7", "2"])
         #expect(PlanAnnotationWriter.removingAnnotation(id: "fake", in: src) == nil)
         #expect(PlanAnnotationWriter.updatingAnnotation(id: "fake", in: src) { _ in } == nil)

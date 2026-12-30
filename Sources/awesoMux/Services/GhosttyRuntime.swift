@@ -988,7 +988,7 @@ final class GhosttyRuntime {
     func discardSurfacesNotIn(_ retainedPaneIDs: Set<TerminalPane.ID>) {
         let stalePaneIDs = Set(surfaceViews.keys).union(commandRetryTasks.keys).union(restartedSessionNotices.keys)
             .union(interactiveSplitSources.keys).subtracting(
-            retainedPaneIDs)
+                retainedPaneIDs)
         guard !stalePaneIDs.isEmpty else {
             return
         }

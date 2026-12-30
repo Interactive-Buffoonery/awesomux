@@ -38,7 +38,8 @@ public enum AgentRuntimeEventLineSplitter {
         // `combined` costs nothing. The remainder is stored on the watch and
         // outlives the call, and a slice would pin the whole burst buffer behind
         // a few trailing bytes — compact that one.
-        let remainder = lineStart == combined.endIndex
+        let remainder =
+            lineStart == combined.endIndex
             ? Data()
             : Data(combined[lineStart..<combined.endIndex])
 

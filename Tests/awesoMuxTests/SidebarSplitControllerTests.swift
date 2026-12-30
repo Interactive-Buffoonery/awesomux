@@ -596,7 +596,6 @@ struct SidebarSplitControllerTests {
         #expect(sidebar.view.frame.width == (expanded ? 420 : SidebarWidthPolicy.collapsedWidth))
     }
 
-
 }
 
 @Suite("SidebarSplitController reclamp action")

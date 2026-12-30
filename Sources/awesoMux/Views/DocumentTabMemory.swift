@@ -196,7 +196,7 @@ struct DocumentTabMemory {
 
     private func entry(for tab: DocumentPane) -> Entry? {
         guard let entry = entries[tab.id],
-              entry.sourcePath == tab.fileURL.standardizedFileURL.path
+            entry.sourcePath == tab.fileURL.standardizedFileURL.path
         else {
             return nil
         }

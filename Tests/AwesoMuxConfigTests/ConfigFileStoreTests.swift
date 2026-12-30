@@ -44,9 +44,9 @@ struct ConfigFileStoreTests {
         let fixture = try TemporaryConfigFixture()
         defer { fixture.cleanUp() }
         let invalidTOML = """
-        [appearance]
-        theme =
-        """
+            [appearance]
+            theme =
+            """
         try fixture.writeConfig(invalidTOML)
 
         let result = try fixture.store.bootstrap()

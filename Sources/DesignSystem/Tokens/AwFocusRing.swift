@@ -16,11 +16,12 @@ public extension View {
         cornerRadius: CGFloat,
         inset: CGFloat = 1
     ) -> some View {
-        modifier(AwFocusRingModifier(
-            isFocused: isFocused,
-            cornerRadius: cornerRadius,
-            inset: inset
-        ))
+        modifier(
+            AwFocusRingModifier(
+                isFocused: isFocused,
+                cornerRadius: cornerRadius,
+                inset: inset
+            ))
     }
 }
 

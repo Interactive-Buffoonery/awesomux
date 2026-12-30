@@ -56,7 +56,8 @@ struct SessionRestoreReducer: Sendable {
             // rejection, not an unusable value: quarantine the group under the
             // canonical default name so its sessions survive, and count it as
             // an adjustment — never a drop.
-            let restoredName = UnicodeHygiene.hasSuspiciousScriptMixing(group.name)
+            let restoredName =
+                UnicodeHygiene.hasSuspiciousScriptMixing(group.name)
                 ? SessionStoreText.canonicalDefaultGroupName
                 : SessionStoreText.sanitizedGroupName(group.name)
             guard !restoredName.isEmpty else {
@@ -253,10 +254,12 @@ struct SessionRestoreReducer: Sendable {
             attentionReason: activeAttentionReason
         )
         let sanitizedSessionTitle = SessionStoreText.sanitizedTitle(session.title)
-        let fallbackSyntheticTitle = sanitizedSessionTitle.isEmpty
+        let fallbackSyntheticTitle =
+            sanitizedSessionTitle.isEmpty
             ? SyntheticSessionTitle(agentKind: activeAgentKind, index: fallbackIndex)
             : session.syntheticTitle
-        let fallbackTitle = fallbackSyntheticTitle?.localizedTitle()
+        let fallbackTitle =
+            fallbackSyntheticTitle?.localizedTitle()
             ?? SessionStoreText.restoredTitle(
                 session.title,
                 fallbackForAgent: activeAgentKind,
@@ -444,7 +447,8 @@ struct SessionRestoreReducer: Sendable {
         let restoredTitle: String
         if !session.isTitleUserEdited,
             layout.paneCount == 1,
-           resolvedActivePane.isTitleUserEdited {
+            resolvedActivePane.isTitleUserEdited
+        {
             restoredTitle = resolvedActivePane.title
         } else {
             restoredTitle = fallbackTitle

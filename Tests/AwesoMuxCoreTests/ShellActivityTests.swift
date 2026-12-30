@@ -43,10 +43,11 @@ struct ShellActivityTests {
 
         // The idle reading in this batch seeds the pane's prompt-seen trust, so
         // the busy reading in the same batch is honored.
-        let pendingBusy = store.updateShellActivity([
-            .active(shell, isBusy: false),
-            .active(shell, isBusy: true),
-        ], now: t0)
+        let pendingBusy = store.updateShellActivity(
+            [
+                .active(shell, isBusy: false),
+                .active(shell, isBusy: true),
+            ], now: t0)
         #expect(pendingBusy)
         #expect(store.session(id: shell.id)?.shellActivity == .idle)
 
@@ -89,11 +90,12 @@ struct ShellActivityTests {
         let shell = TerminalSession(
             title: "shell",
             workingDirectory: "~",
-            layout: .split(TerminalSplit(
-                orientation: .vertical,
-                first: .pane(paneAObj),
-                second: .pane(paneBObj)
-            )),
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .pane(paneAObj),
+                    second: .pane(paneBObj)
+                )),
             activePaneID: paneAObj.id
         )
         let paneA = paneAObj.id
@@ -106,29 +108,34 @@ struct ShellActivityTests {
         // (e.g. missing shell integration) and is permanently busy. The per-pane
         // trust gate must keep B idle no matter how long it stays busy — a sibling
         // reaching a prompt cannot authorize B.
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneA, isBusy: false),
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true),
-        ], now: t0)
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneA, isBusy: false),
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true),
-        ], now: t0.addingTimeInterval(SessionStore.shellActivityBusyDebounceInterval * 2))
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneA, isBusy: false),
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true),
+            ], now: t0)
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneA, isBusy: false),
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true),
+            ], now: t0.addingTimeInterval(SessionStore.shellActivityBusyDebounceInterval * 2))
 
         #expect(store.session(id: shell.id)?.layout.pane(id: paneB)?.shellActivity == .idle)
         #expect(store.session(id: shell.id)?.effectiveChromeState == .idle)
 
         // Once pane B finally reaches a prompt, its later busy marker is trusted.
         let seenAt = t0.addingTimeInterval(1.0)
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: false)
-        ], now: seenAt)
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true)
-        ], now: seenAt.addingTimeInterval(0.01))
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true)
-        ], now: seenAt.addingTimeInterval(0.01 + SessionStore.shellActivityBusyDebounceInterval))
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: false)
+            ], now: seenAt)
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true)
+            ], now: seenAt.addingTimeInterval(0.01))
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true)
+            ], now: seenAt.addingTimeInterval(0.01 + SessionStore.shellActivityBusyDebounceInterval))
 
         #expect(store.session(id: shell.id)?.layout.pane(id: paneB)?.shellActivity == .busy)
         #expect(store.session(id: shell.id)?.layout.pane(id: paneA)?.shellActivity == .idle)
@@ -150,9 +157,10 @@ struct ShellActivityTests {
         ])
 
         // Original pane earns trust at a prompt.
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: originalPane, isBusy: false)
-        ], now: t0)
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: originalPane, isBusy: false)
+            ], now: t0)
 
         store.recycleActivePane(in: shell.id)
         let freshPane = try #require(store.session(id: shell.id)?.activePaneID)
@@ -161,12 +169,14 @@ struct ShellActivityTests {
         // The fresh pane reports busy without ever reaching a prompt — recycle
         // dropped the old pane's trust and the new pane hasn't earned it, so it
         // must stay idle.
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: freshPane, isBusy: true)
-        ], now: t0.addingTimeInterval(0.01))
-        store.updateShellActivity([
-            ShellActivitySnapshot(sessionID: shell.id, paneID: freshPane, isBusy: true)
-        ], now: t0.addingTimeInterval(0.01 + SessionStore.shellActivityBusyDebounceInterval * 2))
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: freshPane, isBusy: true)
+            ], now: t0.addingTimeInterval(0.01))
+        store.updateShellActivity(
+            [
+                ShellActivitySnapshot(sessionID: shell.id, paneID: freshPane, isBusy: true)
+            ], now: t0.addingTimeInterval(0.01 + SessionStore.shellActivityBusyDebounceInterval * 2))
         #expect(store.session(id: shell.id)?.shellActivity == .idle)
     }
 

@@ -48,9 +48,11 @@ public struct GhosttyConfigEnvironment: Equatable, Sendable {
             home: resolvedHome
         )
 
-        let xdgConfigDirectory = resolvedXDG
+        let xdgConfigDirectory =
+            resolvedXDG
             .appendingPathComponent("ghostty", isDirectory: true)
-        let appSupportConfigDirectory = resolvedHome
+        let appSupportConfigDirectory =
+            resolvedHome
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
             .appendingPathComponent("com.mitchellh.ghostty", isDirectory: true)
@@ -106,7 +108,7 @@ public struct GhosttyConfigEnvironment: Equatable, Sendable {
         [
             "default_scrollback_limit_bytes=\(defaultScrollbackLimitBytes)",
             "user_xdg_config_exists=\(userXDGConfigExists)",
-            "user_app_support_config_exists=\(userAppSupportConfigExists)"
+            "user_app_support_config_exists=\(userAppSupportConfigExists)",
         ].joined(separator: " ")
     }
 }

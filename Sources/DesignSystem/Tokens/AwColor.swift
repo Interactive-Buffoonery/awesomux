@@ -138,12 +138,13 @@ public struct AwColors: Sendable {
     public func accent(_ accent: AwAccent) -> Color { dynamic(accent.paletteKey) }
     public func accentOnChrome(_ accent: AwAccent) -> Color {
         let hex = accent.chromeTextHex()
-        return Color(nsColor: NSColor.awDynamic(
-            mocha: hex.mocha,
-            latte: hex.latte,
-            mochaHC: hex.mochaHC,
-            latteHC: hex.latteHC
-        ))
+        return Color(
+            nsColor: NSColor.awDynamic(
+                mocha: hex.mocha,
+                latte: hex.latte,
+                mochaHC: hex.mochaHC,
+                latteHC: hex.latteHC
+            ))
     }
     public func accentSoft(_ accent: AwAccent) -> Color { dynamic(accent.paletteKey).opacity(0.22) }
     public func accentGlow(_ accent: AwAccent) -> Color { dynamic(accent.paletteKey).opacity(0.60) }
@@ -176,12 +177,13 @@ public struct AwColors: Sendable {
     /// (`AwButtonStyle.ghost`).
     /// See INT-480.
     public var railText: Color {
-        Color(nsColor: NSColor.awDynamic(
-            mocha: mocha.subtext0,
-            latte: latte.subtext1,
-            mochaHC: mochaHC.subtext0,
-            latteHC: latteHC.subtext0
-        ))
+        Color(
+            nsColor: NSColor.awDynamic(
+                mocha: mocha.subtext0,
+                latte: latte.subtext1,
+                mochaHC: mochaHC.subtext0,
+                latteHC: latteHC.subtext0
+            ))
     }
 
     /// Keycap label on `surface.elevated`. Stock `text2` (subtext0) is only
@@ -228,29 +230,32 @@ public struct AwColors: Sendable {
 
     /// Divider on hover / drag. Targets ~4:1 (Mocha 4.44, Latte 4.18).
     public var dividerHover: Color {
-        Color(nsColor: NSColor.awDynamic(
-            mocha: "#7f849c",
-            latte: "#6f7288",
-            mochaHC: "#a6adc8",
-            latteHC: "#5c5f77"
-        ))
+        Color(
+            nsColor: NSColor.awDynamic(
+                mocha: "#7f849c",
+                latte: "#6f7288",
+                mochaHC: "#a6adc8",
+                latteHC: "#5c5f77"
+            ))
     }
 
     /// Divider at rest under "Increase Contrast". Must stay equal to
     /// the standard divider floor.
     public var dividerRestHC: Color {
-        Color(nsColor: NSColor.awDynamic(
-            mocha: "#9399b2", latte: "#6c6f85",
-            mochaHC: "#9399b2", latteHC: "#6c6f85"
-        ))
+        Color(
+            nsColor: NSColor.awDynamic(
+                mocha: "#9399b2", latte: "#6c6f85",
+                mochaHC: "#9399b2", latteHC: "#6c6f85"
+            ))
     }
 
     /// Divider on hover / drag when the OS "Increase Contrast" setting is on.
     public var dividerHoverHC: Color {
-        Color(nsColor: NSColor.awDynamic(
-            mocha: "#a6adc8", latte: "#5c5f77",
-            mochaHC: "#a6adc8", latteHC: "#5c5f77"
-        ))
+        Color(
+            nsColor: NSColor.awDynamic(
+                mocha: "#a6adc8", latte: "#5c5f77",
+                mochaHC: "#a6adc8", latteHC: "#5c5f77"
+            ))
     }
 
     /// Workspace tint for the selected-row hairline border. Mocha keeps the
@@ -282,12 +287,13 @@ public struct AwColors: Sendable {
     /// contrast without leaving a translucent layer in the render tree.
     public func paneTitleBand(_ accent: AwTintAccent) -> Color {
         let hex = accent.paneTitleBandHex
-        return Color(nsColor: NSColor.awDynamic(
-            mocha: hex.mocha,
-            latte: hex.latte,
-            mochaHC: hex.mochaHC,
-            latteHC: hex.latteHC
-        ))
+        return Color(
+            nsColor: NSColor.awDynamic(
+                mocha: hex.mocha,
+                latte: hex.latte,
+                mochaHC: hex.mochaHC,
+                latteHC: hex.latteHC
+            ))
     }
 
     /// Muted accent divider for split panes. Holds the same 1.4.11 floor as
@@ -309,7 +315,8 @@ public struct AwColors: Sendable {
         let hex = accent.focusHex()
         let bright = NSColor.awHex(hex.mocha)
         let tuned = NSColor.awHex(hex.latte)
-        let background = NSColor(terminalBackground).usingColorSpace(.sRGB)
+        let background =
+            NSColor(terminalBackground).usingColorSpace(.sRGB)
             ?? NSColor.awHex("#1e1e2e")
         let brightContrast = awContrastRatio(bright, background)
         let tunedContrast = awContrastRatio(tuned, background)
@@ -374,7 +381,8 @@ public struct AwColors: Sendable {
     /// tuned `AwAccent` variant (e.g. the INT-223 drop-zone reject tint).
     public func contrastTuned(_ color: Color, terminalBackground: Color) -> Color {
         let foreground = NSColor(color).usingColorSpace(.sRGB) ?? NSColor.awHex("#000000")
-        let background = NSColor(terminalBackground).usingColorSpace(.sRGB)
+        let background =
+            NSColor(terminalBackground).usingColorSpace(.sRGB)
             ?? NSColor.awHex("#1e1e2e")
         if awContrastRatio(foreground, background) >= 3 {
             return color
@@ -390,9 +398,11 @@ public struct AwColors: Sendable {
     /// surface. Used when a caller needs the exact painted color as an opaque
     /// input for a second contrast or Reduce Transparency decision.
     public func composited(_ overlay: Color, over background: Color) -> Color {
-        let overlay = NSColor(overlay).usingColorSpace(.sRGB)
+        let overlay =
+            NSColor(overlay).usingColorSpace(.sRGB)
             ?? NSColor.awHex("#000000")
-        let background = NSColor(background).usingColorSpace(.sRGB)
+        let background =
+            NSColor(background).usingColorSpace(.sRGB)
             ?? NSColor.awHex("#1e1e2e")
         return Color(nsColor: overlay.awComposited(over: background))
     }
@@ -416,19 +426,21 @@ public struct AwColors: Sendable {
         // 1.4.11's 3:1 floor as a StatusDot against sidebar chrome. See
         // INT-361.
         public var needs: Color {
-            Color(nsColor: NSColor.awDynamic(
-                mocha: "#fab387", latte: "#ad4001",
-                mochaHC: "#ffc8a3", latteHC: "#9b3d07"
-            ))
+            Color(
+                nsColor: NSColor.awDynamic(
+                    mocha: "#fab387", latte: "#ad4001",
+                    mochaHC: "#ffc8a3", latteHC: "#9b3d07"
+                ))
         }
 
         // Latte darkened from stock green — same 1.4.11 failure class as
         // `needs`. See INT-361.
         public var output: Color {
-            Color(nsColor: NSColor.awDynamic(
-                mocha: "#a6e3a1", latte: "#2d711f",
-                mochaHC: "#c2f5bd", latteHC: "#29661c"
-            ))
+            Color(
+                nsColor: NSColor.awDynamic(
+                    mocha: "#a6e3a1", latte: "#2d711f",
+                    mochaHC: "#c2f5bd", latteHC: "#29661c"
+                ))
         }
 
         // MUST be paired with the pause glyph (INT-599): blue sits next to
@@ -440,10 +452,11 @@ public struct AwColors: Sendable {
         // `needs`/`output`. Live via `AgentStatusBadge`'s full style. See
         // INT-361.
         public var running: Color {
-            Color(nsColor: NSColor.awDynamic(
-                mocha: "#74c7ec", latte: "#0a6d86",
-                mochaHC: "#9ee4ff", latteHC: "#00627d"
-            ))
+            Color(
+                nsColor: NSColor.awDynamic(
+                    mocha: "#74c7ec", latte: "#0a6d86",
+                    mochaHC: "#9ee4ff", latteHC: "#00627d"
+                ))
         }
 
         // Deliberately faint — low contrast IS the idle signal. Latte fails
@@ -456,10 +469,11 @@ public struct AwColors: Sendable {
         // Latte darkened from stock teal — same 1.4.11 failure class as
         // `needs`/`output`. See INT-361.
         public var done: Color {
-            Color(nsColor: NSColor.awDynamic(
-                mocha: "#94e2d5", latte: "#116e74",
-                mochaHC: "#b0f4ea", latteHC: "#00685c"
-            ))
+            Color(
+                nsColor: NSColor.awDynamic(
+                    mocha: "#94e2d5", latte: "#116e74",
+                    mochaHC: "#b0f4ea", latteHC: "#00685c"
+                ))
         }
 
         /// Backgrounded floating-panel work indicator on a sidebar session
@@ -470,10 +484,11 @@ public struct AwColors: Sendable {
         /// sits at 2.43:1; Latte is darkened to the same value as `done`
         /// (shared teal-on-elevated failure class). See INT-480.
         public var floatingWork: Color {
-            Color(nsColor: NSColor.awDynamic(
-                mocha: "#94e2d5", latte: "#116e74",
-                mochaHC: "#b0f4ea", latteHC: "#00685c"
-            ))
+            Color(
+                nsColor: NSColor.awDynamic(
+                    mocha: "#94e2d5", latte: "#116e74",
+                    mochaHC: "#b0f4ea", latteHC: "#00685c"
+                ))
         }
 
         public var onLoud: Color {
@@ -485,10 +500,11 @@ public struct AwColors: Sendable {
             // AwPill's loud-state tint does NOT use this token — its
             // translucent background is a different contrast relationship.
             // See `AwPill.loudTintForeground` in `StatusDot.swift`.
-            Color(nsColor: NSColor.awDynamic(
-                mocha: "#12121c", latte: "#ffffff",
-                mochaHC: "#12121c", latteHC: "#ffffff"
-            ))
+            Color(
+                nsColor: NSColor.awDynamic(
+                    mocha: "#12121c", latte: "#ffffff",
+                    mochaHC: "#12121c", latteHC: "#ffffff"
+                ))
         }
 
         /// Opaque equivalent of a translucent status tint over its base
@@ -499,11 +515,14 @@ public struct AwColors: Sendable {
             over baseSurface: Color,
             opacity: Double = Self.tintOpacity
         ) -> Color {
-            let fill = NSColor(state.color).usingColorSpace(.sRGB)
+            let fill =
+                NSColor(state.color).usingColorSpace(.sRGB)
                 ?? NSColor.awHex("#000000")
-            let base = NSColor(baseSurface).usingColorSpace(.sRGB)
+            let base =
+                NSColor(baseSurface).usingColorSpace(.sRGB)
                 ?? NSColor.awHex("#1e1e2e")
-            let composited = fill
+            let composited =
+                fill
                 .withAlphaComponent(CGFloat(opacity))
                 .awComposited(over: base)
             return Color(nsColor: composited)
@@ -517,12 +536,16 @@ public struct AwColors: Sendable {
             over baseSurface: Color,
             opacity: Double = Self.tintOpacity
         ) -> Color {
-            let background = NSColor(tintBackground(
-                for: state,
-                over: baseSurface,
-                opacity: opacity
-            )).usingColorSpace(.sRGB) ?? NSColor.awHex("#1e1e2e")
-            let preferred = NSColor(Color.aw.text).usingColorSpace(.sRGB)
+            let background =
+                NSColor(
+                    tintBackground(
+                        for: state,
+                        over: baseSurface,
+                        opacity: opacity
+                    )
+                ).usingColorSpace(.sRGB) ?? NSColor.awHex("#1e1e2e")
+            let preferred =
+                NSColor(Color.aw.text).usingColorSpace(.sRGB)
                 ?? NSColor.awHex("#ffffff")
 
             if awContrastRatio(preferred, background) >= 4.5 {
@@ -556,12 +579,13 @@ public struct AwColors: Sendable {
     }
 
     private func dynamic(_ keyPath: KeyPath<AwPalette, String>) -> Color {
-        Color(nsColor: NSColor.awDynamic(
-            mocha: mocha[keyPath: keyPath],
-            latte: latte[keyPath: keyPath],
-            mochaHC: mochaHC[keyPath: keyPath],
-            latteHC: latteHC[keyPath: keyPath]
-        ))
+        Color(
+            nsColor: NSColor.awDynamic(
+                mocha: mocha[keyPath: keyPath],
+                latte: latte[keyPath: keyPath],
+                mochaHC: mochaHC[keyPath: keyPath],
+                latteHC: latteHC[keyPath: keyPath]
+            ))
     }
 
     /// Light/dark only — the config-regeneration wiring tracks the effective
@@ -808,7 +832,8 @@ extension NSColor {
     static func awHex(_ hex: String) -> NSColor {
         let trimmed = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard trimmed.count == 6,
-              let value = UInt32(trimmed, radix: 16) else {
+            let value = UInt32(trimmed, radix: 16)
+        else {
             assertionFailure("AwColor: invalid hex string '\(hex)'")
             return .systemPink
         }

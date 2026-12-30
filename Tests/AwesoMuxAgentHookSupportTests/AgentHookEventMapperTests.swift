@@ -9,10 +9,11 @@ struct AgentHookEventMapperTests {
 
     @Test("Stop is turn-end waiting without attention overlay")
     func claudeCodeStopMapsDirectlyToWaiting() throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .claudeCode,
-            hookEventName: "Stop"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .claudeCode,
+                hookEventName: "Stop"
+            ))
 
         #expect(event.executionState == .waiting)
         #expect(event.attentionReason == nil)
@@ -31,18 +32,19 @@ struct AgentHookEventMapperTests {
         ("PermissionRequest", Optional<String>.none, AttentionReason.permissionPrompt),
         ("Notification", Optional("permission_prompt"), AttentionReason.permissionPrompt),
         ("Notification", Optional<String>.none, AttentionReason.userInputRequired),
-        ("Notification", Optional("unknown_type"), AttentionReason.userInputRequired)
+        ("Notification", Optional("unknown_type"), AttentionReason.userInputRequired),
     ])
     func claudeCodeAttentionEventsOmitExecution(
         hookEventName: String,
         notificationType: String?,
         attentionReason: AttentionReason
     ) throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .claudeCode,
-            hookEventName: hookEventName,
-            notificationType: notificationType
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .claudeCode,
+                hookEventName: hookEventName,
+                notificationType: notificationType
+            ))
 
         #expect(event.source == .claudeCode)
         #expect(event.kind == .claudeCode)
@@ -53,11 +55,12 @@ struct AgentHookEventMapperTests {
 
     @Test
     func claudeCodeIdlePromptNotificationMapsToWaiting() throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .claudeCode,
-            hookEventName: "Notification",
-            notificationType: "idle_prompt"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .claudeCode,
+                hookEventName: "Notification",
+                notificationType: "idle_prompt"
+            ))
 
         #expect(event.executionState == .waiting)
         #expect(event.attentionReason == nil)
@@ -77,10 +80,11 @@ struct AgentHookEventMapperTests {
 
     @Test
     func codexPermissionRequestMapsToPermissionPromptWithoutExecution() throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .codex,
-            hookEventName: "PermissionRequest"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .codex,
+                hookEventName: "PermissionRequest"
+            ))
 
         #expect(event.executionState == nil)
         #expect(event.attentionReason == .permissionPrompt)
@@ -112,7 +116,7 @@ struct AgentHookEventMapperTests {
         ("permission_denied", .error, nil, .notification),
         ("notification", nil, .userInputRequired, .notification),
         ("session_end", .idle, nil, .sessionEnd),
-        ("stop_failure", .error, nil, .stop)
+        ("stop_failure", .error, nil, .stop),
     ])
     func legacyGrokSnakeCaseEventsRemainAccepted(
         hookEventName: String,
@@ -120,11 +124,12 @@ struct AgentHookEventMapperTests {
         attentionReason: AttentionReason?,
         phase: AgentRuntimePhase
     ) throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .grok,
-            hookEventName: hookEventName,
-            providerSessionID: "grok-parent"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .grok,
+                hookEventName: hookEventName,
+                providerSessionID: "grok-parent"
+            ))
 
         #expect(event.executionState == executionState)
         #expect(event.attentionReason == attentionReason)
@@ -138,17 +143,18 @@ struct AgentHookEventMapperTests {
         (" cancel ", .error),
         ("error", .error),
         ("failed", .error),
-        ("future_reason", .error)
+        ("future_reason", .error),
     ])
     func grokStopReasonSplitsTurnEndFromErrors(
         reason: String,
         executionState: AgentExecutionState
     ) throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .grok,
-            hookEventName: "stop",
-            reason: reason
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .grok,
+                hookEventName: "stop",
+                reason: reason
+            ))
 
         #expect(event.executionState == executionState)
         #expect(event.attentionReason == nil)
@@ -157,10 +163,11 @@ struct AgentHookEventMapperTests {
 
     @Test("current Grok Stop without reason maps to waiting")
     func currentGrokStopWithoutReasonMapsToWaiting() throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .grok,
-            hookEventName: "Stop"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .grok,
+                hookEventName: "Stop"
+            ))
 
         #expect(event.executionState == .waiting)
         #expect(event.attentionReason == nil)
@@ -169,10 +176,11 @@ struct AgentHookEventMapperTests {
 
     @Test("legacy Grok stop without reason keeps error behavior")
     func legacyGrokStopWithoutReasonKeepsErrorBehavior() throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: .grok,
-            hookEventName: "stop"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: .grok,
+                hookEventName: "stop"
+            ))
 
         #expect(event.executionState == .error)
         #expect(event.attentionReason == nil)
@@ -181,14 +189,15 @@ struct AgentHookEventMapperTests {
 
     @Test(arguments: [
         AgentHookProvider.openCode,
-        .pi
+        .pi,
     ])
     func localAgentNotificationsIgnoreNotificationType(provider: AgentHookProvider) throws {
-        let event = try #require(AgentHookEventMapper.event(
-            provider: provider,
-            hookEventName: "Notification",
-            notificationType: "permission_prompt"
-        ))
+        let event = try #require(
+            AgentHookEventMapper.event(
+                provider: provider,
+                hookEventName: "Notification",
+                notificationType: "permission_prompt"
+            ))
 
         #expect(event.executionState == nil)
         #expect(event.attentionReason == .userInputRequired)

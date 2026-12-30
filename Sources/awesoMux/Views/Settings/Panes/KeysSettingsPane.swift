@@ -150,29 +150,35 @@ struct KeysSettingsPane: View {
                     isFirst: index == 0
                 ) {
                     HStack(spacing: 8) {
-                        Button(String(
-                            localized: "Edit…",
-                            comment: "Button that opens the editor for an existing custom command"
-                        )) {
+                        Button(
+                            String(
+                                localized: "Edit…",
+                                comment: "Button that opens the editor for an existing custom command"
+                            )
+                        ) {
                             editorRequest = CustomCommandEditorRequest(command: command)
                         }
                         .buttonStyle(.bordered)
-                        .accessibilityLabel(String(
-                            localized: "Edit \(command.name)",
-                            comment: "Accessibility label for the edit button of a named custom command"
-                        ))
+                        .accessibilityLabel(
+                            String(
+                                localized: "Edit \(command.name)",
+                                comment: "Accessibility label for the edit button of a named custom command"
+                            ))
 
-                        Button(String(
-                            localized: "Remove",
-                            comment: "Button that deletes a custom command"
-                        ), role: .destructive) {
+                        Button(
+                            String(
+                                localized: "Remove",
+                                comment: "Button that deletes a custom command"
+                            ), role: .destructive
+                        ) {
                             removalRequest = command
                         }
                         .buttonStyle(.bordered)
-                        .accessibilityLabel(String(
-                            localized: "Remove \(command.name)",
-                            comment: "Accessibility label for the remove button of a named custom command"
-                        ))
+                        .accessibilityLabel(
+                            String(
+                                localized: "Remove \(command.name)",
+                                comment: "Accessibility label for the remove button of a named custom command"
+                            ))
                     }
                 }
             }
@@ -188,10 +194,12 @@ struct KeysSettingsPane: View {
                 ),
                 isFirst: customCommandStore.commands.isEmpty
             ) {
-                Button(String(
-                    localized: "Add Command…",
-                    comment: "Button that opens the editor to create a custom command"
-                )) {
+                Button(
+                    String(
+                        localized: "Add Command…",
+                        comment: "Button that opens the editor to create a custom command"
+                    )
+                ) {
                     editorRequest = CustomCommandEditorRequest(command: nil)
                 }
                 .buttonStyle(.bordered)
@@ -428,10 +436,11 @@ private struct CustomCommandEditorSheet: View {
                 // Conditional hint on one stable button identity — an
                 // if/else over two button copies resets focus mid-edit.
                 .accessibilityHint(
-                    validation ?? String(
-                        localized: "Enter a name and a command to enable Save",
-                        comment: "Fallback accessibility hint on the disabled custom-command Save button"
-                    ),
+                    validation
+                        ?? String(
+                            localized: "Enter a name and a command to enable Save",
+                            comment: "Fallback accessibility hint on the disabled custom-command Save button"
+                        ),
                     isEnabled: !canSave
                 )
             }
@@ -484,7 +493,8 @@ private struct CustomCommandEditorSheet: View {
         if CustomCommandStore.commandHasDisallowedScalar(draftCommand) {
             return String(
                 localized: "Commands can't contain control or invisible characters.",
-                comment: "Validation message when the custom command text contains control, bidirectional-override, or other invisible characters"
+                comment:
+                    "Validation message when the custom command text contains control, bidirectional-override, or other invisible characters"
             )
         }
 
@@ -610,7 +620,7 @@ private extension NSEvent.ModifierFlags {
             contains(.control) ? .control : nil,
             contains(.option) ? .option : nil,
             contains(.shift) ? .shift : nil,
-            contains(.command) ? .command : nil
+            contains(.command) ? .command : nil,
         ].compactMap { $0 }
     }
 }

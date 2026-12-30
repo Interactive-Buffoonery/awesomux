@@ -11,7 +11,7 @@ import SwiftUI
 /// so the surface stays legible under colour-blindness and Increase Contrast.
 enum DaemonLifecyclePresentation {
     static let groupOrder: [DaemonLifecycle] = [
-        .owned, .detachedRestorable, .abandoned, .expired, .inUseElsewhere
+        .owned, .detachedRestorable, .abandoned, .expired, .inUseElsewhere,
     ]
 
     static func label(_ lifecycle: DaemonLifecycle) -> String {
@@ -135,11 +135,9 @@ struct ShortID: View {
     let id: TerminalSessionID
 
     var body: some View {
-        (
-            Text("amx:").foregroundStyle(Color.aw.textFaint)
-                + Text(SessionManagerPanel.shortIDSuffix(id)).foregroundStyle(Color.aw.text2)
-        )
-        .awFont(AwFont.Mono.meta)
+        (Text("amx:").foregroundStyle(Color.aw.textFaint)
+            + Text(SessionManagerPanel.shortIDSuffix(id)).foregroundStyle(Color.aw.text2))
+            .awFont(AwFont.Mono.meta)
     }
 }
 
@@ -413,10 +411,12 @@ struct SessionManagerPanel: View {
                     .lineLimit(1).truncationMode(.middle)
                     .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.text2)
                     .frame(width: 180, alignment: .leading)
-                Text(RelativeAge.string(
-                    sinceEpoch: row.createdEpoch,
-                    now: Int(Date().timeIntervalSince1970)
-                ))
+                Text(
+                    RelativeAge.string(
+                        sinceEpoch: row.createdEpoch,
+                        now: Int(Date().timeIntervalSince1970)
+                    )
+                )
                 .awFont(AwFont.Mono.meta)
                 .foregroundStyle(row.lifecycle == .expired ? Color.aw.red : Color.aw.text2)
                 .frame(width: 44, alignment: .trailing)
@@ -463,7 +463,8 @@ struct SessionManagerPanel: View {
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.panel)
                 .stroke(
-                    isConfirming ? Color.aw.peach.opacity(0.45)
+                    isConfirming
+                        ? Color.aw.peach.opacity(0.45)
                         : (row.pinned ? Color.aw.accent.opacity(0.22) : Color.clear),
                     lineWidth: 0.5
                 )
@@ -563,7 +564,7 @@ struct SessionManagerPanel: View {
                     comment: "Session Manager row description when the session directory is unknown"
                 ),
             "\(RelativeAge.string(sinceEpoch: row.createdEpoch, now: Int(Date().timeIntervalSince1970))) old",
-            LocalizedPluralStrings.sessionManagerClients(count: row.clients)
+            LocalizedPluralStrings.sessionManagerClients(count: row.clients),
         ]
         if row.pinned { parts.append("pinned") }
         parts.append(row.shortID)
@@ -645,10 +646,10 @@ struct SessionManagerPanel: View {
                 Text(
                     "Every session is attached to an open pane. When you quit with a session running, it keeps the shell and scrollback alive — and shows up here to pin or end."
                 )
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
+                .awFont(AwFont.UI.meta)
+                .foregroundStyle(Color.aw.text2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
             }
             HStack(spacing: 7) {
                 Circle().fill(Color.aw.green).frame(width: 6, height: 6)

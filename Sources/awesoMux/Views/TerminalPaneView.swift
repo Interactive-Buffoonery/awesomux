@@ -311,77 +311,77 @@ struct TerminalPaneLayoutView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.aw.surface.chrome)
                     } else {
-                    GeometryReader { surfaceProxy in
-                        GhosttySurfaceRepresentable(
-                            session: session,
-                            pane: pane,
-                            sessionStore: sessionStore,
-                            runtime: runtime,
-                            enabledAgentRuntimeFileDropSources: AgentRuntimeConsent.enabledFileDropSources(
-                                from: appSettingsStore.agentIntegrations.value
-                            ),
-                            grokIconEnabled: appSettingsStore.agentIntegrations.value.grok.enabled,
-                            contentSize: surfaceProxy.size,
-                            // Reading the @Observable revision here subscribes
-                            // this pane subtree to orphan-rescue nudges — see
-                            // GhosttyRuntime.noteOrphanedSurfaceView (INT-600).
-                            remountNudge: runtime.surfaceRemountNudgeRevision
-                        )
-                        .overlay {
-                            if appSettingsStore.appearance.value.crtScanlines {
-                                CRTScanlinesOverlay()
+                        GeometryReader { surfaceProxy in
+                            GhosttySurfaceRepresentable(
+                                session: session,
+                                pane: pane,
+                                sessionStore: sessionStore,
+                                runtime: runtime,
+                                enabledAgentRuntimeFileDropSources: AgentRuntimeConsent.enabledFileDropSources(
+                                    from: appSettingsStore.agentIntegrations.value
+                                ),
+                                grokIconEnabled: appSettingsStore.agentIntegrations.value.grok.enabled,
+                                contentSize: surfaceProxy.size,
+                                // Reading the @Observable revision here subscribes
+                                // this pane subtree to orphan-rescue nudges — see
+                                // GhosttyRuntime.noteOrphanedSurfaceView (INT-600).
+                                remountNudge: runtime.surfaceRemountNudgeRevision
+                            )
+                            .overlay {
+                                if appSettingsStore.appearance.value.crtScanlines {
+                                    CRTScanlinesOverlay()
+                                }
                             }
-                        }
-                        .overlay {
-                            // Keep the scrim mounted across focus changes so
-                            // both panes can animate the handoff together.
-                            if showsPaneTitleBar {
-                                InactivePaneScrim(isInactive: session.activePaneID != pane.id)
+                            .overlay {
+                                // Keep the scrim mounted across focus changes so
+                                // both panes can animate the handoff together.
+                                if showsPaneTitleBar {
+                                    InactivePaneScrim(isInactive: session.activePaneID != pane.id)
+                                }
                             }
-                        }
-                        .overlay(alignment: .bottom) {
-                            if let progressReport = pane.progressReport,
-                                progressReport.isVisible
-                            {
-                                // Accent passed by value so it participates in
-                                // the bar's `==` — see SurfaceProgressBar.accent.
-                                SurfaceProgressBar(
-                                    report: progressReport,
-                                    accent: accentResolver.accent
-                                )
-                                // Skip re-render when the report is
-                                // unchanged — same reasoning as
-                                // `PaneTitleBarView.equatable()` above:
-                                // a sibling pane's update shouldn't
-                                // re-evaluate this one.
-                                .equatable()
-                            }
-                        }
-                        .overlay(alignment: .topTrailing) {
-                            SurfaceSearchOverlay(runtime: runtime, paneID: pane.id)
-                        }
-                        // Opaque cover for a remote pane whose bridge died
-                        // (INT-697). Gated on `remoteReconnect != nil` alone —
-                        // NOT a live `remoteTarget` lookup — so a latched pane
-                        // moved to a different (or local) group keeps its
-                        // overlay instead of reverting to the blank surface
-                        // `errorLatched` still blocks from recreating.
-                        .overlay {
-                            if let remoteReconnect = pane.remoteReconnect {
-                                RemotePaneDisconnectedView(
-                                    state: remoteReconnect,
-                                    liveTarget: pane.executionPlan.remoteTarget,
-                                    isRemoteOwned: pane.executionPlan.remoteOwnedExecution != nil,
-                                    runtime: runtime,
-                                    paneID: pane.id,
-                                    paneDescriptor: TerminalAccessibilityAnnouncer.paneDescriptor(
-                                        for: pane.id,
-                                        in: session
+                            .overlay(alignment: .bottom) {
+                                if let progressReport = pane.progressReport,
+                                    progressReport.isVisible
+                                {
+                                    // Accent passed by value so it participates in
+                                    // the bar's `==` — see SurfaceProgressBar.accent.
+                                    SurfaceProgressBar(
+                                        report: progressReport,
+                                        accent: accentResolver.accent
                                     )
-                                )
+                                    // Skip re-render when the report is
+                                    // unchanged — same reasoning as
+                                    // `PaneTitleBarView.equatable()` above:
+                                    // a sibling pane's update shouldn't
+                                    // re-evaluate this one.
+                                    .equatable()
+                                }
+                            }
+                            .overlay(alignment: .topTrailing) {
+                                SurfaceSearchOverlay(runtime: runtime, paneID: pane.id)
+                            }
+                            // Opaque cover for a remote pane whose bridge died
+                            // (INT-697). Gated on `remoteReconnect != nil` alone —
+                            // NOT a live `remoteTarget` lookup — so a latched pane
+                            // moved to a different (or local) group keeps its
+                            // overlay instead of reverting to the blank surface
+                            // `errorLatched` still blocks from recreating.
+                            .overlay {
+                                if let remoteReconnect = pane.remoteReconnect {
+                                    RemotePaneDisconnectedView(
+                                        state: remoteReconnect,
+                                        liveTarget: pane.executionPlan.remoteTarget,
+                                        isRemoteOwned: pane.executionPlan.remoteOwnedExecution != nil,
+                                        runtime: runtime,
+                                        paneID: pane.id,
+                                        paneDescriptor: TerminalAccessibilityAnnouncer.paneDescriptor(
+                                            for: pane.id,
+                                            in: session
+                                        )
+                                    )
+                                }
                             }
                         }
-                    }
                     }
                 }
                 // The accent rail rides ON TOP of the whole pane stack rather

@@ -17,12 +17,13 @@ final class TerminalAppearancePreferencesCache {
         // so a macOS Light/Dark flip while `Theme=System` must invalidate
         // the cache or new-spawned surfaces get a stale background.
         if let current,
-           current.effectiveTheme == fallbackEffectiveTheme,
-           current.monoFont == appearance.monoFont,
-           current.fontSize == appearance.fontSize,
-           current.terminalBackgroundMode == appearance.terminalBackgroundMode,
-           current.terminalBackgroundColor == AppearanceConfig.normalizedTerminalBackgroundColor(appearance.terminalBackgroundColor),
-           current.terminalThemeID == appearance.terminalThemeID {
+            current.effectiveTheme == fallbackEffectiveTheme,
+            current.monoFont == appearance.monoFont,
+            current.fontSize == appearance.fontSize,
+            current.terminalBackgroundMode == appearance.terminalBackgroundMode,
+            current.terminalBackgroundColor == AppearanceConfig.normalizedTerminalBackgroundColor(appearance.terminalBackgroundColor),
+            current.terminalThemeID == appearance.terminalThemeID
+        {
             return current
         }
 

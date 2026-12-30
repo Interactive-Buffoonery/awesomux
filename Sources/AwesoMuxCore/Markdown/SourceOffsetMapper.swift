@@ -35,7 +35,8 @@ public struct SourceOffsetMapper: Sendable {
         // recorded), add +1 to accept swift-markdown's exclusive upper-bound convention
         // where an end column == lineLength + 1 is valid.
         let lineStart = lineStartOffsets[line - 1]
-        let maxColumn = line < lineStartOffsets.count
+        let maxColumn =
+            line < lineStartOffsets.count
             ? lineStartOffsets[line] - lineStart
             : byteCount - lineStart + 1
         guard column <= maxColumn else { return nil }

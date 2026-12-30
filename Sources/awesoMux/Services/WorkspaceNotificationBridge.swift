@@ -103,8 +103,7 @@ final class WorkspaceNotificationBridge {
         // otherwise never see the explanation, then get a cold system dialog
         // mid-session on their first turn-end — spent once, then gone.
         let preferences = preferencesProvider()
-        guard preferences.shouldDeliverNeedsAttention()
-            || preferences.shouldDeliverTurnDone() else {
+        guard preferences.shouldDeliverNeedsAttention() || preferences.shouldDeliverTurnDone() else {
             return
         }
 
@@ -428,7 +427,8 @@ final class WorkspaceNotificationBridge {
         case .needsAttention:
             content.title = String(
                 localized: "\(event.agentKind.shortName) needs attention",
-                comment: "Notification title shown when a background agent workspace transitions to needs-attention. Argument is the agent product name (e.g. Claude, Codex, Shell)."
+                comment:
+                    "Notification title shown when a background agent workspace transitions to needs-attention. Argument is the agent product name (e.g. Claude, Codex, Shell)."
             )
             content.body = String(
                 localized: "A background workspace is waiting for you.",
@@ -437,7 +437,8 @@ final class WorkspaceNotificationBridge {
         case .turnDone:
             content.title = String(
                 localized: "\(event.agentKind.shortName) finished your turn",
-                comment: "Notification title shown when a background agent finishes its turn and is waiting for the user's next message. Argument is the agent product name (e.g. Claude, Codex)."
+                comment:
+                    "Notification title shown when a background agent finishes its turn and is waiting for the user's next message. Argument is the agent product name (e.g. Claude, Codex)."
             )
             content.body = String(
                 localized: "It's your turn — \(event.agentKind.shortName) is waiting for your next message.",
@@ -447,10 +448,11 @@ final class WorkspaceNotificationBridge {
         content.subtitle = notificationSubtitle(for: event, preferences: preferences)
         content.categoryIdentifier = Category.workspaceNeedsAttention
         content.interruptionLevel = preferences.needsAttentionInterruptionLevel.userNotificationLevel
-        let playsSound: Bool = switch event.kind {
-        case .needsAttention: preferences.shouldPlaySoundForNeedsAttention()
-        case .turnDone: preferences.shouldDeliverTurnDone() && preferences.sound
-        }
+        let playsSound: Bool =
+            switch event.kind {
+            case .needsAttention: preferences.shouldPlaySoundForNeedsAttention()
+            case .turnDone: preferences.shouldDeliverTurnDone() && preferences.sound
+            }
         content.sound = playsSound ? .default : nil
         content.threadIdentifier = event.sessionID.uuidString
         var userInfo: [String: String] = [

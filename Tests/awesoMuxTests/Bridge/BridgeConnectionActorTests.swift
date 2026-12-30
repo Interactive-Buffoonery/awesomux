@@ -51,8 +51,8 @@ struct BridgeConnectionActorTests {
         if bogusHello {
             try squatter.write(
                 try BridgeHandshake.hello(
-                proto: "awesomux-bridge-v1", token: "bogus", session: "session", ts: 1, helper: "test"
-            ).encodedLine())
+                    proto: "awesomux-bridge-v1", token: "bogus", session: "session", ts: 1, helper: "test"
+                ).encodedLine())
             _ = try await nextFrame(from: actor.frames)
         }
         #expect(await squatter.waitForEOF(timeoutMilliseconds: 10_000))

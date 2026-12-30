@@ -106,23 +106,29 @@ struct AdvancedSettingsPane: View {
                         .foregroundStyle(Color.aw.text2)
                 }
 
-                SettingsField(label: String(
-                    localized: "Bundled UI font",
-                    comment: "About settings field label for the bundled interface font attribution"
-                )) {
+                SettingsField(
+                    label: String(
+                        localized: "Bundled UI font",
+                        comment: "About settings field label for the bundled interface font attribution"
+                    )
+                ) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(String(
-                            localized: "Geist Sans — Copyright 2024 The Geist Project Authors. SIL Open Font License 1.1.",
-                            comment: "About settings attribution for the bundled Geist Sans interface font"
-                        ))
-                            .awFont(AwFont.UI.label)
-                            .foregroundStyle(Color.aw.text2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(
+                            String(
+                                localized: "Geist Sans — Copyright 2024 The Geist Project Authors. SIL Open Font License 1.1.",
+                                comment: "About settings attribution for the bundled Geist Sans interface font"
+                            )
+                        )
+                        .awFont(AwFont.UI.label)
+                        .foregroundStyle(Color.aw.text2)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                        Button(String(
-                            localized: "View license",
-                            comment: "Button that opens the bundled Geist Sans license"
-                        )) {
+                        Button(
+                            String(
+                                localized: "View license",
+                                comment: "Button that opens the bundled Geist Sans license"
+                            )
+                        ) {
                             openGeistLicense()
                         }
                         .buttonStyle(.link)

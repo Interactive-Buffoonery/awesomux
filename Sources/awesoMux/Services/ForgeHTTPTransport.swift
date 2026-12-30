@@ -90,9 +90,9 @@ enum ForgeHTTPTransport {
                 scheme == "socks5"
                 ? ProxyConfiguration(socksv5Proxy: .hostPort(host: NWEndpoint.Host(host), port: port))
                 : ProxyConfiguration(
-                httpCONNECTProxy: .hostPort(host: NWEndpoint.Host(host), port: port),
-                tlsOptions: scheme == "https" ? NWProtocolTLS.Options() : nil
-            )
+                    httpCONNECTProxy: .hostPort(host: NWEndpoint.Host(host), port: port),
+                    tlsOptions: scheme == "https" ? NWProtocolTLS.Options() : nil
+                )
             configuration.allowFailover = false
             config.proxyConfigurations = [configuration]
         } else {

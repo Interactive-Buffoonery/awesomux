@@ -99,9 +99,9 @@ struct AppSettingsStoreTests {
         let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
         store.bootstrap()
         let invalidTOML = """
-        [appearance]
-        theme =
-        """
+            [appearance]
+            theme =
+            """
         try fixture.writeConfig(invalidTOML)
 
         store.reloadFromDisk()
@@ -207,9 +207,9 @@ struct AppSettingsStoreTests {
         let fixture = try TemporaryAppSettingsFixture()
         defer { fixture.cleanUp() }
         let invalidTOML = """
-        [appearance]
-        theme =
-        """
+            [appearance]
+            theme =
+            """
         try fixture.writeConfig(invalidTOML)
         let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
 

@@ -164,7 +164,8 @@ final class KeyboardCheatsheetController {
 
     private func runSelectedShortcut() {
         guard let selectedEntryID = model.selectedEntryID,
-              runShortcut(id: selectedEntryID) else {
+            runShortcut(id: selectedEntryID)
+        else {
             return
         }
     }

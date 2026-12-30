@@ -19,12 +19,13 @@ import Testing
         let terminal = TerminalPane(title: "zsh", workingDirectory: "/tmp", executionPlan: .local)
         let tab = makeTab("a.md")
         let group = singleTabGroup(tab)
-        let layout = TerminalPaneLayout.split(TerminalSplit(
-            orientation: .vertical,
-            first: .pane(terminal),
-            second: .documentGroup(group),
-            firstFraction: 0.6
-        ))
+        let layout = TerminalPaneLayout.split(
+            TerminalSplit(
+                orientation: .vertical,
+                first: .pane(terminal),
+                second: .documentGroup(group),
+                firstFraction: 0.6
+            ))
 
         let migrated = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: layout)
 
@@ -54,15 +55,18 @@ import Testing
         let tabB = makeTab("b.md")
         let groupA = singleTabGroup(tabA)
         let groupB = singleTabGroup(tabB)
-        let layout = TerminalPaneLayout.split(TerminalSplit(
-            orientation: .horizontal,
-            first: .split(TerminalSplit(
-                orientation: .vertical, first: .pane(t1), second: .documentGroup(groupA)
-            )),
-            second: .split(TerminalSplit(
-                orientation: .vertical, first: .pane(t2), second: .documentGroup(groupB)
+        let layout = TerminalPaneLayout.split(
+            TerminalSplit(
+                orientation: .horizontal,
+                first: .split(
+                    TerminalSplit(
+                        orientation: .vertical, first: .pane(t1), second: .documentGroup(groupA)
+                    )),
+                second: .split(
+                    TerminalSplit(
+                        orientation: .vertical, first: .pane(t2), second: .documentGroup(groupB)
+                    ))
             ))
-        ))
 
         let migrated = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: layout)
 
@@ -87,11 +91,12 @@ import Testing
         let recordedID = TerminalPane.ID()
         var tab = makeTab("a.md")
         tab.associatedTerminalPaneID = recordedID
-        let layout = TerminalPaneLayout.split(TerminalSplit(
-            orientation: .vertical,
-            first: .pane(terminal),
-            second: .documentGroup(singleTabGroup(tab))
-        ))
+        let layout = TerminalPaneLayout.split(
+            TerminalSplit(
+                orientation: .vertical,
+                first: .pane(terminal),
+                second: .documentGroup(singleTabGroup(tab))
+            ))
 
         let migrated = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: layout)
 

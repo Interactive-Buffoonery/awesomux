@@ -754,12 +754,6 @@ struct AgentIntegrationInstallerTests {
         }
     }
 
-
-
-
-
-
-
     private static func withTemporaryDirectory(_ operation: (URL) throws -> Void) throws {
         let directory = FileManager.default.temporaryDirectory
             .appending(path: "awesomux-agent-integration-installer-\(UUID().uuidString)", directoryHint: .isDirectory)

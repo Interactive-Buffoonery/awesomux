@@ -56,19 +56,19 @@ struct KeyboardCheatsheetView: View {
                     onDismiss: onDismiss,
                     onFocusChanged: { isSearchFocused = $0 }
                 )
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
-                    .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6)
-                            // Snapshot-only: this bare NSHostingController panel root reads the live accent mailbox at each per-summon rebind.
-                            .stroke(Color.aw.accent, lineWidth: isSearchFocused ? 0.75 : 0.5)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(Color.aw.accentSoft, lineWidth: isSearchFocused ? 2 : 0)
-                    }
-                    .accessibilityLabel("Search shortcuts")
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        // Snapshot-only: this bare NSHostingController panel root reads the live accent mailbox at each per-summon rebind.
+                        .stroke(Color.aw.accent, lineWidth: isSearchFocused ? 0.75 : 0.5)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.aw.accentSoft, lineWidth: isSearchFocused ? 2 : 0)
+                }
+                .accessibilityLabel("Search shortcuts")
 
                 Text(visibleShortcutCountText)
                     .awFont(AwFont.Mono.kbd)
@@ -156,7 +156,9 @@ struct KeyboardCheatsheetView: View {
                 .frame(height: 0.5)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Question mark opens shortcuts when text is not focused. Command slash opens shortcuts anywhere. Up and down arrows select a shortcut. Return runs the selected shortcut. Command C copies the selected shortcut. Escape closes.")
+        .accessibilityLabel(
+            "Question mark opens shortcuts when text is not focused. Command slash opens shortcuts anywhere. Up and down arrows select a shortcut. Return runs the selected shortcut. Command C copies the selected shortcut. Escape closes."
+        )
     }
 
     private func footerHint(symbol: String, title: String) -> some View {
@@ -193,7 +195,7 @@ struct KeyboardCheatsheetView: View {
                 colors: [
                     Color.aw.accent.opacity(0.08),
                     Color.clear,
-                    Color.aw.teal.opacity(0.05)
+                    Color.aw.teal.opacity(0.05),
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing

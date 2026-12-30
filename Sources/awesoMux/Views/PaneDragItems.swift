@@ -49,8 +49,9 @@ func decodePaneDragItem(
     provider.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, _ in
         let item: PaneDragItem? = {
             guard let data,
-                  let decoded = try? JSONDecoder().decode(PaneDragItem.self, from: data),
-                  decoded.kind == .pane else { return nil }
+                let decoded = try? JSONDecoder().decode(PaneDragItem.self, from: data),
+                decoded.kind == .pane
+            else { return nil }
             return decoded
         }()
         Task { @MainActor in completion(item) }

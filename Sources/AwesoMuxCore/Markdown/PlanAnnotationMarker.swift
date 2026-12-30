@@ -138,10 +138,11 @@ extension PlanAnnotationMarker {
         let keysPart: Substring
         let rawPayload: String
         if let delimiter = rest.range(of: ": ") {
-            keysPart = rest[rest.startIndex ..< delimiter.lowerBound]
-            rawPayload = delimiter.upperBound == rest.endIndex
+            keysPart = rest[rest.startIndex..<delimiter.lowerBound]
+            rawPayload =
+                delimiter.upperBound == rest.endIndex
                 ? ""
-                : String(rest[delimiter.upperBound ..< rest.index(before: rest.endIndex)])
+                : String(rest[delimiter.upperBound..<rest.index(before: rest.endIndex)])
         } else {
             guard !rest.contains(":") else { return nil }
             keysPart = rest.dropLast()
@@ -162,7 +163,7 @@ extension PlanAnnotationMarker {
 
         for token in keysPart.split(whereSeparator: { $0 == " " || $0 == "\t" }) {
             guard let eq = token.firstIndex(of: "=") else { return nil }
-            let key = String(token[token.startIndex ..< eq])
+            let key = String(token[token.startIndex..<eq])
             let value = String(token[token.index(after: eq)...])
             guard Self.isKey(key), Self.isToken(value) else { return nil }
             // For KNOWN keys the first occurrence wins, matching the render
@@ -170,10 +171,12 @@ extension PlanAnnotationMarker {
             // — including duplicates — so a future schema's repeated field
             // survives a rewrite through this build.
             switch key {
-            case "id": if id == nil {
+            case "id":
+                if id == nil {
                     id = value
                 }
-            case "re": if re == nil {
+            case "re":
+                if re == nil {
                     re = value
                 }
             case "by":
@@ -181,13 +184,15 @@ extension PlanAnnotationMarker {
                 if author == nil {
                     author = PlanAnnotationAuthor(rawValue: value)
                 }
-            case "intent": if intent == nil {
+            case "intent":
+                if intent == nil {
                     // Unknown values degrade for display but keep the raw text
                     // so a rewrite re-emits them (rewrite-compatibility).
                     intent = PlanAnnotationIntent(rawValue: value) ?? .comment
                     if PlanAnnotationIntent(rawValue: value) == nil { rawIntent = value }
                 }
-            case "status": if status == nil {
+            case "status":
+                if status == nil {
                     status = PlanAnnotationStatus(rawValue: value) ?? .open
                     if PlanAnnotationStatus(rawValue: value) == nil { rawStatus = value }
                 }
@@ -210,16 +215,17 @@ extension PlanAnnotationMarker {
         case (nil, let re?):
             return .note(Note(annotationID: re, author: author, payload: payload, extraKeys: extras))
         case (let id?, nil):
-            return .annotation(Annotation(
-                id: id,
-                author: author,
-                intent: resolvedIntent,
-                status: resolvedStatus,
-                payload: payload,
-                extraKeys: extras,
-                rawIntent: rawIntent,
-                rawStatus: rawStatus
-            ))
+            return .annotation(
+                Annotation(
+                    id: id,
+                    author: author,
+                    intent: resolvedIntent,
+                    status: resolvedStatus,
+                    payload: payload,
+                    extraKeys: extras,
+                    rawIntent: rawIntent,
+                    rawStatus: rawStatus
+                ))
         default:
             // Neither id nor re, or both: malformed.
             return nil
@@ -233,11 +239,12 @@ extension PlanAnnotationMarker {
 
     /// Values and ids share one constrained alphabet: nonempty `[a-z0-9-]`.
     static func isToken(_ s: String) -> Bool {
-        !s.isEmpty && s.utf8.allSatisfy {
-            ($0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z"))
-                || ($0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9"))
-                || $0 == UInt8(ascii: "-")
-        }
+        !s.isEmpty
+            && s.utf8.allSatisfy {
+                ($0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z"))
+                    || ($0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9"))
+                    || $0 == UInt8(ascii: "-")
+            }
     }
 
     /// Reverse of the sanitizer's escapes. Table pipes: GFM strips `\|` inside
@@ -245,7 +252,8 @@ extension PlanAnnotationMarker {
     /// The `-->` zero-width-space split is reversed too, so the user gets back
     /// the exact bytes they typed.
     private static func desanitize(_ payload: String, usesLineEncoding: Bool) -> String {
-        let tableSafe = payload
+        let tableSafe =
+            payload
             .replacingOccurrences(of: "--\u{200B}>", with: "-->")
             .replacingOccurrences(of: "\\|", with: "|")
         guard usesLineEncoding else { return tableSafe }
@@ -318,7 +326,8 @@ extension PlanAnnotationMarker {
         // `contains` sees neither "\n" nor "\r" in it — the payload would skip
         // line encoding and sanitizeNote would collapse the break to a space.
         // Same grapheme trap as parseColumnAlignments.
-        let needsLineEncoding = alreadyLineEncoded
+        let needsLineEncoding =
+            alreadyLineEncoded
             || payload.unicodeScalars.contains("\n")
             || payload.unicodeScalars.contains("\r")
         keys.append(contentsOf: extras.map { "\($0.key)=\($0.value)" })
@@ -359,7 +368,7 @@ public extension PlanAnnotationMarker {
     ) -> String {
         let alphabet = Array("abcdefghijklmnopqrstuvwxyz0123456789")
         while true {
-            let candidate = String((0 ..< 4).map { _ in alphabet.randomElement(using: &rng)! })
+            let candidate = String((0..<4).map { _ in alphabet.randomElement(using: &rng)! })
             let hasLetter = candidate.utf8.contains { $0 >= UInt8(ascii: "a") }
             if hasLetter, !existing.contains(candidate) {
                 return candidate

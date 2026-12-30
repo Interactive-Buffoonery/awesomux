@@ -61,9 +61,9 @@ struct ScrollbackDumpSheet: View {
             Button("Close") {
                 if !findTarget.hide(for: revision) { onDismiss() }
             }
-                .keyboardShortcut(.cancelAction)
-                .hidden()
-                .accessibilityHidden(true)
+            .keyboardShortcut(.cancelAction)
+            .hidden()
+            .accessibilityHidden(true)
         }
     }
 
@@ -194,7 +194,7 @@ struct ScrollbackDumpSheet: View {
         NSPasteboard.general.clearContents()
         guard NSPasteboard.general.setString(text, forType: .string) else {
             let failureAnnouncement = String(
-                    localized: "Could not copy the scrollback.",
+                localized: "Could not copy the scrollback.",
                 comment: "VoiceOver announcement when the scrollback sheet's Copy button failed to write to the clipboard"
             )
             TerminalAccessibilityAnnouncer.announce(
@@ -203,8 +203,8 @@ struct ScrollbackDumpSheet: View {
             return
         }
         let announcement = String(
-                localized: "Scrollback copied.",
-                comment: "VoiceOver announcement confirming the scrollback sheet's Copy button wrote to the clipboard"
+            localized: "Scrollback copied.",
+            comment: "VoiceOver announcement confirming the scrollback sheet's Copy button wrote to the clipboard"
         )
         TerminalAccessibilityAnnouncer.announce(announcement)
     }

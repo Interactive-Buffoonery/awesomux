@@ -92,12 +92,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = entry
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
         #expect(recentlyClosed.isEmpty)
         #expect(transient == nil)
         #expect(groups[0].sessions.first?.id == entry.sessionID)
@@ -145,11 +146,7 @@ struct RecentlyClosedWorkspaceReducerTests {
             title: "twin",
             isTitleUserEdited: false,
             agentKind: .shell,
-            layout: .split(TerminalSplit(
-                orientation: .vertical,
-                first: .pane(first),
-                second: .pane(second)
-            )),
+            layout: .split(TerminalSplit(orientation: .vertical, first: .pane(first), second: .pane(second))),
             activePaneID: first.id,
             groupID: groupID,
             groupName: "main",
@@ -161,12 +158,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = entry
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
         let restoredLayout = try #require(groups[0].sessions.first?.layout)
         var restoredPanes: [TerminalPane] = []
         restoredLayout.forEachPane { restoredPanes.append($0) }
@@ -222,12 +220,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = entry
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
         let reopenedSession = try #require(groups[0].sessions.last)
         let reopenedPane = try #require(reopenedSession.activePane)
         #expect(reopenedPane.terminalSessionID != sharedID)
@@ -280,12 +279,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = entry
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
         let reopenedPane = try #require(groups[0].sessions.last?.activePane)
         #expect(reopenedPane.id != sharedPaneID)
         // The live pane keeps its id untouched.
@@ -355,12 +355,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = nil
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
 
         let recreated = try #require(groups.first { $0.id == entry.groupID })
         #expect(recreated.remote == target)
@@ -390,12 +391,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = nil
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
 
         #expect(groups[0].remote == nil)
     }
@@ -427,12 +429,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var recentlyClosed = [entry]
         var transient: RecentlyClosedWorkspace? = nil
 
-        _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-            in: &groups,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &transient,
-            now: Date(timeIntervalSince1970: 11)
-        ))
+        _ = try #require(
+            RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                in: &groups,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &transient,
+                now: Date(timeIntervalSince1970: 11)
+            ))
 
         let recreated = try #require(groups.first { $0.id == entry.groupID })
         #expect(recreated.name == "staging 2")
@@ -475,12 +478,13 @@ struct RecentlyClosedWorkspaceReducerTests {
         var transient: RecentlyClosedWorkspace? = nil
 
         for _ in 0..<2 {
-            _ = try #require(RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
-                in: &groups,
-                recentlyClosed: &recentlyClosed,
-                lastClosedTransient: &transient,
-                now: Date(timeIntervalSince1970: 30)
-            ))
+            _ = try #require(
+                RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
+                    in: &groups,
+                    recentlyClosed: &recentlyClosed,
+                    lastClosedTransient: &transient,
+                    now: Date(timeIntervalSince1970: 30)
+                ))
         }
 
         #expect(groups.count == 2)
@@ -510,11 +514,12 @@ struct RecentlyClosedWorkspaceReducerTests {
         guard depth > 1 else {
             return .pane(TerminalPane(title: "leaf", workingDirectory: "~", executionPlan: .local))
         }
-        return .split(TerminalSplit(
-            orientation: .vertical,
-            first: deepLayout(depth: depth - 1),
+        return .split(
+            TerminalSplit(
+                orientation: .vertical,
+                first: deepLayout(depth: depth - 1),
                 second: .pane(TerminalPane(title: "leaf", workingDirectory: "~", executionPlan: .local))
-        ))
+            ))
     }
 
     @Test("reopen retains unknown generated document ownership")

@@ -221,7 +221,7 @@ struct BridgePermissionPromptView: View {
             LinearGradient(
                 colors: [
                     Color.aw.status.needs.opacity(0.22),
-                    Color.aw.status.needs.opacity(0.08)
+                    Color.aw.status.needs.opacity(0.08),
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
@@ -296,10 +296,12 @@ struct BridgePermissionPromptView: View {
             parts.append(summary)
         }
         if hasSuspiciousText(tool: tool, target: target, summary: summary) {
-            parts.append(String(
-                localized: "Warning: this request mixes character scripts and may be disguised.",
-                comment: "Accessibility warning appended to the remote permission banner when the request text mixes writing systems (a homograph-spoof signal)"
-            ))
+            parts.append(
+                String(
+                    localized: "Warning: this request mixes character scripts and may be disguised.",
+                    comment:
+                        "Accessibility warning appended to the remote permission banner when the request text mixes writing systems (a homograph-spoof signal)"
+                ))
         }
         if queuedCount > 0 {
             parts.append(LocalizedPluralStrings.bridgePermissionQueuedCount(count: queuedCount))
@@ -339,7 +341,7 @@ enum BridgePermissionPromptKey {
         switch keyCode {
         case 53 where focused:  // Escape — focused only
             return .deny
-        case 36 where focused && modifierFlags.contains(.command): // ⌘Return, focused only
+        case 36 where focused && modifierFlags.contains(.command):  // ⌘Return, focused only
             return .allow
         case 0 where focused && modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty:
             // The physical A-position key (keyCode, not character), focused
@@ -406,12 +408,12 @@ final class BridgePermissionKeyMonitor {
             ) {
             case .deny:
                 coordinator.denyActive()
-                return nil // consume Escape so it doesn't also reach the terminal
+                return nil  // consume Escape so it doesn't also reach the terminal
             case .allow:
                 coordinator.allowActive()
-                return nil // consume ⌘⏎/A so it doesn't also reach the terminal
+                return nil  // consume ⌘⏎/A so it doesn't also reach the terminal
             case nil:
-                return event // pass everything else through untouched
+                return event  // pass everything else through untouched
             }
         }
     }

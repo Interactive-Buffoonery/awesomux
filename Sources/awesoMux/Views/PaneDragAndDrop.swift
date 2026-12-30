@@ -259,7 +259,8 @@ struct PaneDragSource: NSViewRepresentable {
         private static func dragImage(glyphName: String) -> NSImage {
             let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
             if let symbol = NSImage(systemSymbolName: glyphName, accessibilityDescription: nil)?
-                .withSymbolConfiguration(config) {
+                .withSymbolConfiguration(config)
+            {
                 return symbol
             }
             logger.debug("SF Symbol \(glyphName, privacy: .public) unavailable; using blank drag image")
@@ -357,10 +358,12 @@ enum PaneDropZoneResolver {
         // Corner overlap: pick the edge whose strip the point penetrates deeper,
         // measured as distance past the strip boundary normalized by pane size so
         // a wide-but-short pane doesn't bias toward the horizontal edges.
-        let horizontalDepth: CGFloat = point.x < left
+        let horizontalDepth: CGFloat =
+            point.x < left
             ? (left - point.x) / size.width
             : (point.x > right ? (point.x - right) / size.width : -1)
-        let verticalDepth: CGFloat = point.y < top
+        let verticalDepth: CGFloat =
+            point.y < top
             ? (top - point.y) / size.height
             : (point.y > bottom ? (point.y - bottom) / size.height : -1)
 
@@ -486,8 +489,9 @@ struct PaneDropDelegate: DropDelegate {
             coordinator.end()
         }
         guard validateDrop(info: info),
-              let draggedPaneID = coordinator.draggedPaneID,
-              let provider = info.itemProviders(for: [UTType.utf8PlainText]).first else {
+            let draggedPaneID = coordinator.draggedPaneID,
+            let provider = info.itemProviders(for: [UTType.utf8PlainText]).first
+        else {
             return false
         }
 
@@ -508,8 +512,9 @@ struct PaneDropDelegate: DropDelegate {
             // disagrees with the coordinator's live drag, or one that crossed
             // workspaces (the target pane lives in `sessionID`).
             guard item.dragID == expectedDragID,
-                  item.paneID == draggedPaneID,
-                  item.sessionID == sessionID else {
+                item.paneID == draggedPaneID,
+                item.sessionID == sessionID
+            else {
                 NSSound.beep()
                 return
             }
@@ -625,7 +630,8 @@ struct PaneDropZonesOverlay: View {
         // accent/red can fall below the WCAG floor. The dashed border (below)
         // carries the valid/invalid distinction; the tint only has to stay
         // legible.
-        let tint = valid
+        let tint =
+            valid
             ? Color.aw.focusAccent(accentResolver.accent, terminalBackground: terminalBackground)
             : Color.aw.contrastTuned(Color.aw.red, terminalBackground: terminalBackground)
         let frame = zoneFrame(zone, in: size)
@@ -676,7 +682,8 @@ struct PaneDropZonesOverlay: View {
     /// through the closure it's handed, so cursor + highlight share one source.
     private func isZoneValid(_ zone: PaneDropZone) -> Bool {
         guard let draggedPaneID = coordinator.draggedPaneID,
-              let dragID = coordinator.dragID else { return false }
+            let dragID = coordinator.dragID
+        else { return false }
 
         let validity: PaneDropZoneValidity
         if let cachedValidity, cachedDragID == dragID {

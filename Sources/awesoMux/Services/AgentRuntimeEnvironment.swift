@@ -102,7 +102,7 @@ struct AgentRuntimeEnvironment {
             AgentRuntimeEnvironmentKey.paneID: paneID.uuidString,
             AgentRuntimeEnvironmentKey.eventFile: eventFileURL.path,
             AgentRuntimeEnvironmentKey.enabledSources: AgentRuntimeConsent.environmentValue(for: enabledFileDropSources),
-            AgentRuntimeEnvironmentKey.profile: profileValue
+            AgentRuntimeEnvironmentKey.profile: profileValue,
         ]
         if let agentHookURL {
             values[AgentRuntimeEnvironmentKey.agentHook] = agentHookURL.path

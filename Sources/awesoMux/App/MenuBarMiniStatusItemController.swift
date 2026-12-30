@@ -39,10 +39,12 @@ final class MenuBarMiniStatusItemController: NSObject {
         visibility: GeneralConfig.MenuBarVisibility,
         hasWorkspaceNeedingInput: Bool
     ) {
-        guard MenuBarMiniStatusPresentation.shouldShow(
+        guard
+            MenuBarMiniStatusPresentation.shouldShow(
                 visibility: visibility,
-            hasWorkspaceNeedingInput: hasWorkspaceNeedingInput
-        ) else {
+                hasWorkspaceNeedingInput: hasWorkspaceNeedingInput
+            )
+        else {
             removeStatusItem()
             return
         }

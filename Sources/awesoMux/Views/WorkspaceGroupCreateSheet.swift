@@ -33,13 +33,13 @@ struct WorkspaceGroupCreateSheet: View {
                 )
             )
             .dialogField()
-                .autocorrectionDisabled(true)
-                .focused($isNameFocused)
-                .accessibilityLabel("Workspace group name")
-                .onSubmit { submit(nameDraft) }
-                .onChange(of: draftName) { _, _ in
-                    adjustmentAnnouncementGate.editingChanged()
-                }
+            .autocorrectionDisabled(true)
+            .focused($isNameFocused)
+            .accessibilityLabel("Workspace group name")
+            .onSubmit { submit(nameDraft) }
+            .onChange(of: draftName) { _, _ in
+                adjustmentAnnouncementGate.editingChanged()
+            }
 
             WorkspaceGroupNameFeedback(draft: nameDraft)
 

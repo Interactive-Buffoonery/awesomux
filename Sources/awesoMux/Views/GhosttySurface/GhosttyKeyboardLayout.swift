@@ -7,7 +7,8 @@ import Carbon
 enum GhosttyKeyboardLayout {
     static var id: String? {
         guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-              let sourceIdPointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else {
+            let sourceIdPointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID)
+        else {
             return nil
         }
 

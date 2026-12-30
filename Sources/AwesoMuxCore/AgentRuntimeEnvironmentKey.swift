@@ -28,6 +28,6 @@ public enum AgentRuntimeEnvironmentKey {
         eventProtocol,
         sessionID,
         paneID,
-        eventFile
+        eventFile,
     ]
 }

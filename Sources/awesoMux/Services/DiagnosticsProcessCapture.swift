@@ -10,10 +10,11 @@ enum DiagnosticsProcessCapture {
         at date: Date,
         purpose: DiagnosticsCapturePurpose
     ) async -> DiagnosticsCaptureResult? {
-        let needsDaemonList: Bool = switch purpose {
-        case let .sample(_, rediscoverDaemons, _): rediscoverDaemons
-        case .refresh: true
-        }
+        let needsDaemonList: Bool =
+            switch purpose {
+            case let .sample(_, rediscoverDaemons, _): rediscoverDaemons
+            case .refresh: true
+            }
 
         let processRows: [DiagnosticsRawProcess]
         let listResult: [LiveDaemon]?

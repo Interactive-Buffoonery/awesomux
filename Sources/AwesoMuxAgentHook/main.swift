@@ -5,7 +5,8 @@ import AwesoMuxAgentHookSupport
 signal(SIGPIPE, SIG_IGN)
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-let input = AgentHookCommand.shouldReadStandardInput(arguments: arguments)
+let input =
+    AgentHookCommand.shouldReadStandardInput(arguments: arguments)
     ? AgentHookInputReader.read(
         fileDescriptor: STDIN_FILENO,
         maximumByteCount: AgentHookCommand.maximumInputByteCount,

@@ -86,11 +86,11 @@ struct WorkspaceSettingsPane: View {
                         "Confirm before closing workspaces with activity",
                         isOn: appSettingsStore.workspaces.binding(\.confirmCloseWithRunningAgent)
                     )
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .accessibilityHint(
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .accessibilityHint(
                         "Asks before Command-Shift-W, the sidebar close button, or Command-W on a workspace's last pane closes a workspace whose agent or shell is active. Skipped when nothing is at risk. Command-Q (app quit) has its own prompt. Command-W on any other pane uses the pane-confirmation toggle below."
-                        )
+                    )
                 }
 
                 SettingsField(
@@ -106,11 +106,11 @@ struct WorkspaceSettingsPane: View {
                         "Confirm before closing panes with activity",
                         isOn: appSettingsStore.workspaces.binding(\.confirmDestructivePaneActionWithRunningAgent)
                     )
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .accessibilityHint(
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .accessibilityHint(
                         "Asks before Command-W closes a pane whose agent or shell is active. Skipped when nothing is at risk. Command-W on a workspace's last pane closes the workspace; this toggle also gates that workspace-close prompt, in addition to the toggle above."
-                        )
+                    )
                 }
             }
 
@@ -762,8 +762,9 @@ struct WorkspaceSettingsPane: View {
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
         panel.prompt = String(localized: "Add", comment: "Confirm button for the Add Editor file picker.")
         guard panel.runModal() == .OK,
-              let url = panel.url,
-              let bundleID = Bundle(url: url)?.bundleIdentifier else {
+            let url = panel.url,
+            let bundleID = Bundle(url: url)?.bundleIdentifier
+        else {
             return
         }
         // Append to the end of the explicit order, then let discovery pick the

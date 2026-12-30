@@ -38,9 +38,9 @@ enum GhosttySurfaceIMEPolicy {
         modifierFlags: NSEvent.ModifierFlags
     ) -> Bool {
         switch keyCode {
-        case 0x7D, 0x7C, 0x7E: // kVK_DownArrow, kVK_RightArrow, kVK_UpArrow
+        case 0x7D, 0x7C, 0x7E:  // kVK_DownArrow, kVK_RightArrow, kVK_UpArrow
             true
-        case 0x7B: // kVK_LeftArrow
+        case 0x7B:  // kVK_LeftArrow
             !modifierFlags.isDisjoint(with: [.shift, .control, .option, .command])
         default:
             false
@@ -59,7 +59,8 @@ enum GhosttySurfaceIMEPolicy {
         guard composing, let text else { return false }
         let scalars = text.unicodeScalars
         guard let scalar = scalars.first,
-              scalars.index(after: scalars.startIndex) == scalars.endIndex else {
+            scalars.index(after: scalars.startIndex) == scalars.endIndex
+        else {
             return false
         }
         return scalar.value < 0x20

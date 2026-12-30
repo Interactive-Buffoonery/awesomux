@@ -113,7 +113,7 @@ struct AgentHookHealthCheckTests {
             "AWESOMUX_AGENT_EVENT_PROTOCOL": AgentRuntimeEvent.protocolName,
             "AWESOMUX_SESSION_ID": sessionID.uuidString,
             "AWESOMUX_PANE_ID": paneID.uuidString,
-            "AWESOMUX_AGENT_EVENT_FILE": eventFile.path
+            "AWESOMUX_AGENT_EVENT_FILE": eventFile.path,
         ]
     }
 

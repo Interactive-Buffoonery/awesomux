@@ -222,8 +222,8 @@ struct DocumentTabStripView: View {
                 ? String(localized: "Tab below the terminal")
                 : String(
                     localized: "Tabs",
-                comment: "Accessibility label for the document viewer's tab strip"
-            ))
+                    comment: "Accessibility label for the document viewer's tab strip"
+                ))
     }
 
     private func menuLabel(_ title: String, icon: String, isOpen: Bool) -> some View {

@@ -43,7 +43,7 @@ enum InstalledIDEDiscovery {
         KnownIDE(displayName: "RustRover", bundleIdentifier: "com.jetbrains.rustrover"),
         KnownIDE(displayName: "PhpStorm", bundleIdentifier: "com.jetbrains.PhpStorm"),
         KnownIDE(displayName: "RubyMine", bundleIdentifier: "com.jetbrains.RubyMine"),
-        KnownIDE(displayName: "DataSpell", bundleIdentifier: "com.jetbrains.dataspell")
+        KnownIDE(displayName: "DataSpell", bundleIdentifier: "com.jetbrains.dataspell"),
     ]
 
     /// Known editors plus any user-added `extraBundleIdentifiers` that still
@@ -59,15 +59,18 @@ enum InstalledIDEDiscovery {
             knownIDEs.map { ($0.bundleIdentifier, $0.displayName) },
             uniquingKeysWith: { first, _ in first }
         )
-        let orderedIDs = knownIDEs.map(\.bundleIdentifier)
+        let orderedIDs =
+            knownIDEs.map(\.bundleIdentifier)
             + extraBundleIdentifiers.filter { knownByID[$0] == nil }
         var seen = Set<String>()
         return orderedIDs.compactMap { bundleID in
             guard seen.insert(bundleID).inserted,
-                  let applicationURL = resolveApplicationURL(bundleID) else {
+                let applicationURL = resolveApplicationURL(bundleID)
+            else {
                 return nil
             }
-            let name = knownByID[bundleID]
+            let name =
+                knownByID[bundleID]
                 ?? displayName(applicationURL)
                 ?? applicationURL.deletingPathExtension().lastPathComponent
             return InstalledIDE(
@@ -158,8 +161,10 @@ enum IDEOpenTarget {
             homeDirectory: homeDirectory
         )
         if let validatedRepoRootPath = model.validatedRepoRootPath {
-            guard activePath == validatedRepoRootPath
-                    || activePath.hasPrefix(validatedRepoRootPath + "/") else {
+            guard
+                activePath == validatedRepoRootPath
+                    || activePath.hasPrefix(validatedRepoRootPath + "/")
+            else {
                 return nil
             }
             return targetURL(path: validatedRepoRootPath)
@@ -179,7 +184,8 @@ enum IDEOpenTarget {
         if activeWorkingDirectory == "~" {
             expanded = homeDirectory.path
         } else if activeWorkingDirectory.hasPrefix("~/") {
-            expanded = homeDirectory
+            expanded =
+                homeDirectory
                 .appending(path: String(activeWorkingDirectory.dropFirst(2)))
                 .path
         } else {
@@ -204,7 +210,8 @@ enum IDEOpenTarget {
         }
 
         return await Task.detached(priority: .utility) {
-            let activeWorkingDirectory = session.activePane?.workingDirectory
+            let activeWorkingDirectory =
+                session.activePane?.workingDirectory
                 ?? session.workingDirectory
             let model = TerminalPathBarModel.make(
                 session: session,

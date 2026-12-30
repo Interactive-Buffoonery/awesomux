@@ -206,15 +206,17 @@ struct SessionStoreRestoreSanitizationSummaryTests {
     private static func layout(depth: Int, leaf: TerminalPane) -> TerminalPaneLayout {
         var layout = TerminalPaneLayout.pane(leaf)
         for index in 0..<depth {
-            layout = .split(TerminalSplit(
-                orientation: index.isMultiple(of: 2) ? .horizontal : .vertical,
-                first: layout,
-                second: .pane(TerminalPane(
-                    title: "sibling \(index)",
+            layout = .split(
+                TerminalSplit(
+                    orientation: index.isMultiple(of: 2) ? .horizontal : .vertical,
+                    first: layout,
+                    second: .pane(
+                        TerminalPane(
+                            title: "sibling \(index)",
                             workingDirectory: "~",
                             executionPlan: .local
+                        ))
                 ))
-            ))
         }
         return layout
     }

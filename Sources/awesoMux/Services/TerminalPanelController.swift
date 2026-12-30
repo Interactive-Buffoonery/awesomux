@@ -6,7 +6,7 @@ import DesignSystem
 import Observation
 import SwiftUI
 #if DEBUG
-import os
+    import os
 #endif
 
 @MainActor
@@ -36,11 +36,11 @@ final class TerminalPanelController {
     @ObservationIgnored private let mode: TerminalPanelMode
 
     #if DEBUG
-    // Dedicated smoke-test subsystem, separate from the app's normal
-    // logging, so `script/smoke-floating-rebind.sh` can assert the
-    // per-workspace rebind fired without filtering on process id or the
-    // dev/prod bundle id (INT-799).
-    private static let smokeRebindLogger = Logger(subsystem: "com.awesomux.smoke", category: "terminal-panel")
+        // Dedicated smoke-test subsystem, separate from the app's normal
+        // logging, so `script/smoke-floating-rebind.sh` can assert the
+        // per-workspace rebind fired without filtering on process id or the
+        // dev/prod bundle id (INT-799).
+        private static let smokeRebindLogger = Logger(subsystem: "com.awesomux.smoke", category: "terminal-panel")
     #endif
 
     // MARK: - Floating-mode state
@@ -74,10 +74,12 @@ final class TerminalPanelController {
         // Companion owns one app-wide store; floating keeps one slot per
         // workspace via the book.
         self.slots = mode.persistsAcrossWorkspaces ? nil : FloatingSlotBook()
-        self.sizeStore = sizeStore ?? TerminalPanelSizeStore(
-            key: mode.sizeStoreKey,
-            minimumSize: mode.minimumSize
-        )
+        self.sizeStore =
+            sizeStore
+            ?? TerminalPanelSizeStore(
+                key: mode.sizeStoreKey,
+                minimumSize: mode.minimumSize
+            )
         // Per-display size is resolved when the panel is first built (screen
         // known); seed with the mode default until then.
         preferredExpandedSize = mode.defaultSize
@@ -101,9 +103,10 @@ final class TerminalPanelController {
             // reference/screen are non-nil by construction).
             return FloatingPanelLayout.origin(
                 panelSize: size, referenceFrame: reference, screenFrame: screen
-            ) ?? PopUpTerminalLayout.origin(
-                for: size, referenceFrame: reference, screenFrame: screen, bottomInset: bottomInset
             )
+                ?? PopUpTerminalLayout.origin(
+                    for: size, referenceFrame: reference, screenFrame: screen, bottomInset: bottomInset
+                )
         }
     }
 
@@ -125,9 +128,9 @@ final class TerminalPanelController {
     /// the new screen) at the destination's remembered size; an anchored panel
     /// re-anchors as usual.
     enum DisplayChangeResize: Equatable {
-        case skip                    // live resize in flight; leave size/frame
+        case skip  // live resize in flight; leave size/frame
         case reanchor(size: CGSize)  // anchored; reanchorWindows applies the size
-        case applyFrame(CGRect)      // user-positioned; new size at kept origin
+        case applyFrame(CGRect)  // user-positioned; new size at kept origin
     }
 
     nonisolated static func displayChangeResize(
@@ -141,17 +144,19 @@ final class TerminalPanelController {
         guard !isResizing else { return .skip }
         let size = storedSize ?? defaultSize
         guard userPositioned else { return .reanchor(size: size) }
-        return .applyFrame(CGRect(
-            origin: clampedToScreen(origin: currentOrigin, size: size, screen: newScreenVisibleFrame),
-            size: size
-        ))
+        return .applyFrame(
+            CGRect(
+                origin: clampedToScreen(origin: currentOrigin, size: size, screen: newScreenVisibleFrame),
+                size: size
+            ))
     }
 
     private func currentSizeBucket(preferredScreen: NSScreen? = nil) -> String {
         // Floating never sets `parentWindow`, so the panel's own screen is the
         // only live display reference once it exists; `preferredScreen` covers
         // the floating pre-panel load where the parent window is the reference.
-        let screenSize = preferredScreen?.frame.size
+        let screenSize =
+            preferredScreen?.frame.size
             ?? panel?.screen?.frame.size
             ?? parentWindow?.screen?.frame.size
             ?? NSScreen.main?.frame.size
@@ -189,11 +194,12 @@ final class TerminalPanelController {
 
     var retainedPaneIDs: Set<TerminalPane.ID> {
         let stores = slots?.allStores ?? [store].compactMap { $0 }
-        return Set(stores.flatMap { store in
-            store.groups.flatMap { group in
-                group.sessions.flatMap(\.layout.paneIDs)
-            }
-        })
+        return Set(
+            stores.flatMap { store in
+                store.groups.flatMap { group in
+                    group.sessions.flatMap(\.layout.paneIDs)
+                }
+            })
     }
 
     /// Standalone entry point: samples via `runtime` internally, unless there
@@ -227,9 +233,10 @@ final class TerminalPanelController {
             // Preserve the dismiss-confirmation auto-reset + recompute the
             // former floating panel controller ran here.
             if dismissConfirmation.isPending,
-               let id = slots.activeWorkspaceID,
-               let store = slots.store(for: id),
-               store.sessionsAtRiskOnClose().isEmpty {
+                let id = slots.activeWorkspaceID,
+                let store = slots.store(for: id),
+                store.sessionsAtRiskOnClose().isEmpty
+            {
                 // Close-scoped to match the dismiss gate: a bridged pane away
                 // from its prompt is quit-safe but close-risky, so the pending
                 // confirmation must survive until the close risk clears too.
@@ -347,10 +354,11 @@ final class TerminalPanelController {
         pendingFocusWork = nil
         presentation = .minimized
         transition(from: panel, to: cornerTab)
-        postAnnouncement(String(
-            localized: "Terminal Companion minimized. Running work remains active.",
-            comment: "VoiceOver announcement after minimizing the app-wide Terminal Companion."
-        ))
+        postAnnouncement(
+            String(
+                localized: "Terminal Companion minimized. Running work remains active.",
+                comment: "VoiceOver announcement after minimizing the app-wide Terminal Companion."
+            ))
     }
 
     func restore() {
@@ -365,10 +373,11 @@ final class TerminalPanelController {
         transition(from: cornerTab, to: panel)
         panel?.makeKeyAndOrderFront(nil)
         if let panel { focusTerminalSurface(in: panel) }
-        postAnnouncement(String(
-            localized: "Terminal Companion restored and focused.",
-            comment: "VoiceOver announcement after restoring the app-wide Terminal Companion."
-        ))
+        postAnnouncement(
+            String(
+                localized: "Terminal Companion restored and focused.",
+                comment: "VoiceOver announcement after restoring the app-wide Terminal Companion."
+            ))
     }
 
     func close() {
@@ -487,7 +496,8 @@ final class TerminalPanelController {
     private func ensureWindows() {
         guard let store, let runtime, let settingsStore else { return }
         if panel == nil {
-            preferredExpandedSize = sizeStore.load(bucket: currentSizeBucket())
+            preferredExpandedSize =
+                sizeStore.load(bucket: currentSizeBucket())
                 ?? PopUpTerminalLayout.defaultExpandedSize
             panel = makeExpandedPanel(store: store, runtime: runtime, settingsStore: settingsStore)
         }
@@ -538,12 +548,14 @@ final class TerminalPanelController {
             // Companion keeps this flag-only; floating posts an external re-key
             // announcement on a later runloop turn (never mid-sendEvent).
             guard self.slots != nil else { return }
-            guard Self.shouldAnnounceExternalReKey(
-                wasKey: wasKey,
-                isKey: isKey,
-                isVisible: self.isVisible,
-                isPresentingShow: self.isPresentingShow
-            ) else { return }
+            guard
+                Self.shouldAnnounceExternalReKey(
+                    wasKey: wasKey,
+                    isKey: isKey,
+                    isVisible: self.isVisible,
+                    isPresentingShow: self.isPresentingShow
+                )
+            else { return }
             let parentWorkspaceTitle = self.lastParentWorkspaceTitle
             DispatchQueue.main.async { [weak self] in
                 self?.handleExternalReKeyReaction(parentWorkspaceTitle: parentWorkspaceTitle)
@@ -557,89 +569,95 @@ final class TerminalPanelController {
         }
         // ADR-0030: only floating mode arms Escape smart-dismiss. Companion
         // leaves this nil so TerminalPanelWindow delivers Escape to the TUI.
-        panel.onEscapeDismiss = mode.interceptsBareEscape
+        panel.onEscapeDismiss =
+            mode.interceptsBareEscape
             ? { [weak self] in self?.performEscapeDismiss() }
             : nil
         panel.title = mode.windowTitle
         panel.setAccessibilityLabel(mode.windowTitle)
         let center = NotificationCenter.default
-        panelObservers.append(center.addObserver(
-            forName: NSWindow.willStartLiveResizeNotification,
-            object: panel,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.liveResizeCapture.start() }
-        })
-        panelObservers.append(center.addObserver(
-            forName: NSWindow.didEndLiveResizeNotification,
-            object: panel,
-            queue: .main
-        ) { [weak self, weak panel] _ in
-            MainActor.assumeIsolated {
-                guard let self,
-                      let panel,
-                      let size = self.liveResizeCapture.finish(with: panel.frame.size) else { return }
-                self.preferredExpandedSize = size
-                self.sizeStore.save(size, bucket: self.currentSizeBucket())
-                self.reanchorWindows()
-            }
-        })
+        panelObservers.append(
+            center.addObserver(
+                forName: NSWindow.willStartLiveResizeNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.liveResizeCapture.start() }
+            })
+        panelObservers.append(
+            center.addObserver(
+                forName: NSWindow.didEndLiveResizeNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self, weak panel] _ in
+                MainActor.assumeIsolated {
+                    guard let self,
+                        let panel,
+                        let size = self.liveResizeCapture.finish(with: panel.frame.size)
+                    else { return }
+                    self.preferredExpandedSize = size
+                    self.sizeStore.save(size, bucket: self.currentSizeBucket())
+                    self.reanchorWindows()
+                }
+            })
         // willMove fires for interactive drags only (not setFrame/setFrameOrigin,
         // not parent-driven child moves), so it cleanly marks "the user put the
         // panel somewhere" without a reanchor-suppression flag.
-        panelObservers.append(center.addObserver(
-            forName: NSWindow.willMoveNotification,
-            object: panel,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.panelUserPositioned = true }
-        })
-        panelObservers.append(center.addObserver(
-            forName: NSWindow.didChangeScreenNotification,
-            object: panel,
-            queue: .main
-        ) { [weak self] _ in
-            // Reclamp when the panel's OWN screen changes, not only the parent's —
-            // a mid-run display unplug can strand the panel off-screen even if the
-            // parent stays put. Also recall the new display's remembered size
-            // unless a live resize is mid-flight (that would clobber the drag).
-            // INT-799: a drag to another monitor sets panelUserPositioned before
-            // this fires, so the reload can NOT gate on it — a dragged panel gets
-            // the destination display's remembered SIZE at its dragged ORIGIN
-            // (clamped to the new screen); an anchored panel re-anchors.
-            MainActor.assumeIsolated {
-                guard let self, let panel = self.panel else { return }
-                // currentSizeBucket resolves panel.screen first, which AppKit has
-                // already updated to the destination display by the time this fires.
-                let decision = Self.displayChangeResize(
-                    isResizing: self.liveResizeCapture.isResizing,
-                    userPositioned: self.panelUserPositioned,
-                    storedSize: self.sizeStore.load(bucket: self.currentSizeBucket()),
-                    defaultSize: self.mode.defaultSize,
-                    currentOrigin: panel.frame.origin,
-                    newScreenVisibleFrame: panel.screen?.visibleFrame
-                        ?? NSScreen.main?.visibleFrame ?? panel.frame
-                )
-                switch decision {
-                case .skip:
-                    // INT-799: a live resize is in flight — the user is actively
-                    // dragging this panel's edge. reanchorWindows() would call
-                    // beginProgrammaticMutation(), clearing the live-resize
-                    // capture's isActive so didEndLiveResize returns nil and the
-                    // drag is never saved. Reanchoring mid-resize was never
-                    // meaningful, so bail out entirely and leave the drag alone.
-                    return
-                case .reanchor(let size):
-                    self.preferredExpandedSize = size
-                case .applyFrame(let frame):
-                    self.preferredExpandedSize = frame.size
-                    self.liveResizeCapture.beginProgrammaticMutation()
-                    panel.setFrame(frame, display: panel.isVisible)
-                    self.liveResizeCapture.endProgrammaticMutation()
+        panelObservers.append(
+            center.addObserver(
+                forName: NSWindow.willMoveNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.panelUserPositioned = true }
+            })
+        panelObservers.append(
+            center.addObserver(
+                forName: NSWindow.didChangeScreenNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self] _ in
+                // Reclamp when the panel's OWN screen changes, not only the parent's —
+                // a mid-run display unplug can strand the panel off-screen even if the
+                // parent stays put. Also recall the new display's remembered size
+                // unless a live resize is mid-flight (that would clobber the drag).
+                // INT-799: a drag to another monitor sets panelUserPositioned before
+                // this fires, so the reload can NOT gate on it — a dragged panel gets
+                // the destination display's remembered SIZE at its dragged ORIGIN
+                // (clamped to the new screen); an anchored panel re-anchors.
+                MainActor.assumeIsolated {
+                    guard let self, let panel = self.panel else { return }
+                    // currentSizeBucket resolves panel.screen first, which AppKit has
+                    // already updated to the destination display by the time this fires.
+                    let decision = Self.displayChangeResize(
+                        isResizing: self.liveResizeCapture.isResizing,
+                        userPositioned: self.panelUserPositioned,
+                        storedSize: self.sizeStore.load(bucket: self.currentSizeBucket()),
+                        defaultSize: self.mode.defaultSize,
+                        currentOrigin: panel.frame.origin,
+                        newScreenVisibleFrame: panel.screen?.visibleFrame
+                            ?? NSScreen.main?.visibleFrame ?? panel.frame
+                    )
+                    switch decision {
+                    case .skip:
+                        // INT-799: a live resize is in flight — the user is actively
+                        // dragging this panel's edge. reanchorWindows() would call
+                        // beginProgrammaticMutation(), clearing the live-resize
+                        // capture's isActive so didEndLiveResize returns nil and the
+                        // drag is never saved. Reanchoring mid-resize was never
+                        // meaningful, so bail out entirely and leave the drag alone.
+                        return
+                    case .reanchor(let size):
+                        self.preferredExpandedSize = size
+                    case .applyFrame(let frame):
+                        self.preferredExpandedSize = frame.size
+                        self.liveResizeCapture.beginProgrammaticMutation()
+                        panel.setFrame(frame, display: panel.isVisible)
+                        self.liveResizeCapture.endProgrammaticMutation()
+                    }
+                    self.reanchorWindows()
                 }
-                self.reanchorWindows()
-            }
-        })
+            })
         return panel
     }
 
@@ -666,27 +684,30 @@ final class TerminalPanelController {
             localized: "Minimized Terminal Companion",
             comment: "AppKit window title for the minimized Terminal Companion corner tab."
         )
-        tab.setAccessibilityLabel(String(
-            localized: "Minimized Terminal Companion",
-            comment: "Accessibility label for the minimized Terminal Companion corner tab window."
-        ))
+        tab.setAccessibilityLabel(
+            String(
+                localized: "Minimized Terminal Companion",
+                comment: "Accessibility label for the minimized Terminal Companion corner tab window."
+            ))
         // willMove fires for interactive drags only (not setFrameOrigin, not
         // parent-driven child moves), so it cleanly marks "the user put the
         // tab somewhere" without a reanchor-suppression flag.
-        panelObservers.append(NotificationCenter.default.addObserver(
-            forName: NSWindow.willMoveNotification,
-            object: tab,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.cornerTabUserPositioned = true }
-        })
-        panelObservers.append(NotificationCenter.default.addObserver(
-            forName: NSWindow.didChangeScreenNotification,
-            object: tab,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reanchorWindows() }
-        })
+        panelObservers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willMoveNotification,
+                object: tab,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.cornerTabUserPositioned = true }
+            })
+        panelObservers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeScreenNotification,
+                object: tab,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reanchorWindows() }
+            })
         return tab
     }
 
@@ -770,12 +791,14 @@ final class TerminalPanelController {
 
     private func reanchorWindows() {
         guard !isConfirmingClose else { return }
-        guard let reference = parentWindow?.frame
-            ?? NSScreen.main?.visibleFrame
-            ?? NSScreen.screens.first?.visibleFrame,
-              let screen = parentWindow?.screen?.visibleFrame
-            ?? NSScreen.main?.visibleFrame
-            ?? NSScreen.screens.first?.visibleFrame else { return }
+        guard
+            let reference = parentWindow?.frame
+                ?? NSScreen.main?.visibleFrame
+                ?? NSScreen.screens.first?.visibleFrame,
+            let screen = parentWindow?.screen?.visibleFrame
+                ?? NSScreen.main?.visibleFrame
+                ?? NSScreen.screens.first?.visibleFrame
+        else { return }
         if let panel {
             liveResizeCapture.beginProgrammaticMutation()
             defer { liveResizeCapture.endProgrammaticMutation() }
@@ -880,15 +903,17 @@ final class TerminalPanelController {
             NSWindow.didResizeNotification,
             NSWindow.didEndLiveResizeNotification,
             NSWindow.didChangeScreenNotification,
-            NSWindow.didDeminiaturizeNotification
+            NSWindow.didDeminiaturizeNotification,
         ] {
-            parentObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.reanchorWindows() }
-            })
+            parentObservers.append(
+                center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.reanchorWindows() }
+                })
         }
-        parentObservers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tearDown() }
-        })
+        parentObservers.append(
+            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tearDown() }
+            })
     }
 
     private func removeParentObservers() {
@@ -918,9 +943,10 @@ final class TerminalPanelController {
 
     private func makeWorkspace() {
         guard let store,
-              let session = store.selectedSession,
-              let mainSessionStore,
-              let settingsStore else { return }
+            let session = store.selectedSession,
+            let mainSessionStore,
+            let settingsStore
+        else { return }
         mainSessionStore.insertSession(
             session,
             groupName: settingsStore.workspaces.value.defaultGroup,
@@ -930,10 +956,11 @@ final class TerminalPanelController {
         // live target and is silently dropped.
         let announcementTarget = parentWindow ?? NSApp.awesoMuxPrimaryContentWindow
         close(discardSurfaces: false)
-        postAnnouncement(String(
-            localized: "Moved Terminal Companion to workspace.",
-            comment: "VoiceOver announcement after promoting the Terminal Companion into the workspace list."
-        ), on: announcementTarget)
+        postAnnouncement(
+            String(
+                localized: "Moved Terminal Companion to workspace.",
+                comment: "VoiceOver announcement after promoting the Terminal Companion into the workspace list."
+            ), on: announcementTarget)
     }
 
     private func close(discardSurfaces: Bool) {
@@ -966,10 +993,11 @@ final class TerminalPanelController {
         cornerTabUserPositioned = false
         panelUserPositioned = false
         if discardSurfaces {
-            postAnnouncement(String(
-                localized: "Terminal Companion closed.",
-                comment: "VoiceOver announcement after explicitly closing the Terminal Companion."
-            ), on: announcementTarget)
+            postAnnouncement(
+                String(
+                    localized: "Terminal Companion closed.",
+                    comment: "VoiceOver announcement after explicitly closing the Terminal Companion."
+                ), on: announcementTarget)
         }
     }
 
@@ -998,7 +1026,8 @@ final class TerminalPanelController {
 
     private func focusTerminalSurface(in panel: NSPanel, attempt: Int = 0) {
         if let surface = panel.contentView?.awFirstSubview(of: GhosttySurfaceNSView.self),
-           panel.makeFirstResponder(surface) {
+            panel.makeFirstResponder(surface)
+        {
             return
         }
         guard attempt < Self.focusRetryAttemptCap else { return }
@@ -1012,15 +1041,17 @@ final class TerminalPanelController {
     }
 
     private func postAnnouncement(_ message: String, on explicitTarget: NSWindow? = nil) {
-        guard let element = explicitTarget
-            ?? (presentation == .minimized ? cornerTab : panel)
-            ?? parentWindow else { return }
+        guard
+            let element = explicitTarget
+                ?? (presentation == .minimized ? cornerTab : panel)
+                ?? parentWindow
+        else { return }
         NSAccessibility.post(
             element: element,
             notification: .announcementRequested,
             userInfo: [
                 .announcement: message,
-                .priority: NSAccessibilityPriorityLevel.high.rawValue
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )
     }
@@ -1176,7 +1207,7 @@ final class TerminalPanelController {
     ) {
         guard let slots else { return }
         #if DEBUG
-        assert(panel?.isInsidePointerRekey != true, "show during pointer re-key")
+            assert(panel?.isInsidePointerRekey != true, "show during pointer re-key")
         #endif
         isPresentingShow = true
         defer { isPresentingShow = false }
@@ -1199,9 +1230,10 @@ final class TerminalPanelController {
         }
 
         if panel == nil {
-            preferredExpandedSize = sizeStore.load(
-                bucket: currentSizeBucket(preferredScreen: parentWindow?.screen)
-            ) ?? mode.defaultSize
+            preferredExpandedSize =
+                sizeStore.load(
+                    bucket: currentSizeBucket(preferredScreen: parentWindow?.screen)
+                ) ?? mode.defaultSize
             panel = makeExpandedPanel(
                 store: floatingStore,
                 runtime: ghosttyRuntime,
@@ -1237,9 +1269,9 @@ final class TerminalPanelController {
             ).ignoresSafeArea()
         )
         #if DEBUG
-        Self.smokeRebindLogger.debug(
-            "floating-rebind workspace=\(String(describing: workspaceID), privacy: .public) session=\(String(describing: floatingStore.selectedSession?.id), privacy: .public)"
-        )
+            Self.smokeRebindLogger.debug(
+                "floating-rebind workspace=\(String(describing: workspaceID), privacy: .public) session=\(String(describing: floatingStore.selectedSession?.id), privacy: .public)"
+            )
         #endif
 
         if !NSApp.isActive {
@@ -1287,7 +1319,8 @@ final class TerminalPanelController {
     /// (ADR-0024 records this deliberate shift from the old fixed screen-relative
     /// size).
     private func positionFloatingPanel(_ panel: NSPanel, relativeTo parentWindow: NSWindow?) {
-        let screenFrame = parentWindow?.screen?.visibleFrame
+        let screenFrame =
+            parentWindow?.screen?.visibleFrame
             ?? NSScreen.main?.visibleFrame
             ?? NSScreen.screens.first?.visibleFrame
             ?? .zero
@@ -1296,10 +1329,11 @@ final class TerminalPanelController {
             // INT-799: a panel dragged to monitor B keeps its own screen; clamp
             // against it, not the parent-window-derived screenFrame (monitor A),
             // or re-showing snaps it back. Matches reanchorWindows' pattern.
-            panel.setFrameOrigin(Self.clampedToScreen(
-                origin: panel.frame.origin, size: panel.frame.size,
-                screen: panel.screen?.visibleFrame ?? screenFrame
-            ))
+            panel.setFrameOrigin(
+                Self.clampedToScreen(
+                    origin: panel.frame.origin, size: panel.frame.size,
+                    screen: panel.screen?.visibleFrame ?? screenFrame
+                ))
         } else {
             let size = PopUpTerminalLayout.expandedSize(
                 preferred: preferredExpandedSize,
@@ -1308,10 +1342,11 @@ final class TerminalPanelController {
                 bottomInset: 0
             )
             panel.setFrame(
-                NSRect(origin: Self.expandedOrigin(
-                    mode: .center, size: size, reference: referenceFrame,
-                    screen: screenFrame, bottomInset: 0
-                ), size: size),
+                NSRect(
+                    origin: Self.expandedOrigin(
+                        mode: .center, size: size, reference: referenceFrame,
+                        screen: screenFrame, bottomInset: 0
+                    ), size: size),
                 display: panel.isVisible
             )
         }
@@ -1373,7 +1408,7 @@ final class TerminalPanelController {
     func dismiss(source: DismissSource = .programmatic) {
         guard let slots else { return }
         #if DEBUG
-        assert(panel?.isInsidePointerRekey != true, "dismiss during pointer re-key")
+            assert(panel?.isInsidePointerRekey != true, "dismiss during pointer re-key")
         #endif
         let decision = dismissalDecision(source: source)
         if decision == .needsConfirmation {
@@ -1400,7 +1435,8 @@ final class TerminalPanelController {
         }
 
         guard let workspaceID = slots.activeWorkspaceID,
-              slots.store(for: workspaceID) != nil else {
+            slots.store(for: workspaceID) != nil
+        else {
             return
         }
 
@@ -1423,7 +1459,7 @@ final class TerminalPanelController {
     func evictFloatingSlot(for workspaceID: TerminalSession.ID) {
         guard let slots else { return }
         #if DEBUG
-        assert(panel?.isInsidePointerRekey != true, "evict during pointer re-key")
+            assert(panel?.isInsidePointerRekey != true, "evict during pointer re-key")
         #endif
         let evictsActiveSlot = slots.activeWorkspaceID == workspaceID
         if evictsActiveSlot {
@@ -1476,7 +1512,8 @@ final class TerminalPanelController {
     ) -> FloatingPanelDismissConfirmationState.Decision {
         let hasDiscardRisk: Bool
         if let workspaceID = slots?.activeWorkspaceID,
-           let store = slots?.store(for: workspaceID) {
+            let store = slots?.store(for: workspaceID)
+        {
             lastSeenRuntime?.refreshTerminalQuitConfirmationRisks(in: store)
             // Close-scoped, not quit-scoped: dismiss discards the slot's
             // surfaces and kills the daemon, so a bridged pane away from its
@@ -1524,8 +1561,9 @@ final class TerminalPanelController {
             return
         }
         guard let workspaceID = slots.activeWorkspaceID,
-              let floatingStore = slots.store(for: workspaceID),
-              let promotedSession = floatingStore.selectedSession else {
+            let floatingStore = slots.store(for: workspaceID),
+            let promotedSession = floatingStore.selectedSession
+        else {
             return
         }
 
@@ -1559,7 +1597,8 @@ final class TerminalPanelController {
 
             await self.sleep(motion.tabInsertionDelay - motion.compressDelay)
             guard !Task.isCancelled else { return }
-            let tabAnimation: Animation? = motion.tabInsertionDuration == 0
+            let tabAnimation: Animation? =
+                motion.tabInsertionDuration == 0
                 ? nil
                 : .easeOut(duration: motion.tabInsertionDuration)
             withAnimation(tabAnimation) {
@@ -1596,8 +1635,9 @@ final class TerminalPanelController {
             // this promotion still owned the panel, no floating slot has since
             // become active, and the main-store selection is still untouched.
             if ownsVisiblePanel,
-               self.slots?.activeWorkspaceID == nil,
-               sessionStore.selectedSessionID == selectionAtDetach {
+                self.slots?.activeWorkspaceID == nil,
+                sessionStore.selectedSessionID == selectionAtDetach
+            {
                 sessionStore.selectedSessionID = promotedSessionID
                 self.promotionPulseSessionID = promotedSessionID
                 self.focusPromotedSession(sessionID: promotedSessionID, paneID: promotedPaneID)
@@ -1727,8 +1767,9 @@ final class TerminalPanelController {
             return nil
         }
         if let surface = view as? GhosttySurfaceNSView,
-           surface.sessionID == sessionID,
-           surface.paneID == paneID {
+            surface.sessionID == sessionID,
+            surface.paneID == paneID
+        {
             return surface
         }
         for subview in view.subviews {
@@ -1751,7 +1792,7 @@ final class TerminalPanelController {
             notification: .announcementRequested,
             userInfo: [
                 .announcement: "Moved floating terminal to workspace.",
-                .priority: NSAccessibilityPriorityLevel.high.rawValue
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )
     }
@@ -1763,7 +1804,7 @@ final class TerminalPanelController {
             notification: .announcementRequested,
             userInfo: [
                 .announcement: "Running work. Press Escape again to discard.",
-                .priority: NSAccessibilityPriorityLevel.high.rawValue
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )
     }
@@ -1793,7 +1834,7 @@ final class TerminalPanelController {
             notification: .announcementRequested,
             userInfo: [
                 .announcement: message,
-                .priority: NSAccessibilityPriorityLevel.high.rawValue
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )
     }
@@ -1808,7 +1849,8 @@ final class TerminalPanelController {
         }
         // Workspace-switch restores use the concise variant; explicit summons
         // include the dismiss/hide chords.
-        let message = concise
+        let message =
+            concise
             ? "Floating terminal panel \(context)."
             : "Floating terminal panel \(context). Press Escape to dismiss, Command-W to hide."
         NSAccessibility.post(
@@ -1816,7 +1858,7 @@ final class TerminalPanelController {
             notification: .announcementRequested,
             userInfo: [
                 .announcement: message,
-                .priority: NSAccessibilityPriorityLevel.high.rawValue
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )
     }

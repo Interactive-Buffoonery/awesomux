@@ -93,20 +93,20 @@ struct AgentRuntimeEventKindProvenanceTests {
         var reducer = AgentRuntimeEventReducer()
 
         if parentTurnApplied {
-        // The guessed provider's own prompt proves the pane is genuinely
-        // mid-turn, so a nested child of another provider must not reclaim it.
-        let parentTurn = reducer.decision(
-            for: claudeCodeEvent(
-                phase: .promptSubmit,
-                eventID: "parent-turn",
-                timestamp: Date(timeIntervalSince1970: 10)
-            ),
-            currentSession: session,
-            paneID: paneID,
-            terminalIsFocused: false,
-            now: Date(timeIntervalSince1970: 11)
-        )
-        _ = try #require(parentTurn)
+            // The guessed provider's own prompt proves the pane is genuinely
+            // mid-turn, so a nested child of another provider must not reclaim it.
+            let parentTurn = reducer.decision(
+                for: claudeCodeEvent(
+                    phase: .promptSubmit,
+                    eventID: "parent-turn",
+                    timestamp: Date(timeIntervalSince1970: 10)
+                ),
+                currentSession: session,
+                paneID: paneID,
+                terminalIsFocused: false,
+                now: Date(timeIntervalSince1970: 11)
+            )
+            _ = try #require(parentTurn)
 
         }
 

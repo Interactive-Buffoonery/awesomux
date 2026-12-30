@@ -36,7 +36,8 @@ enum SurfaceResizeUpdatePolicy {
         }
 
         if lastApplied.geometry.scale != next.geometry.scale
-            || lastApplied.isVisible != next.isVisible {
+            || lastApplied.isVisible != next.isVisible
+        {
             return .applyImmediately
         }
 

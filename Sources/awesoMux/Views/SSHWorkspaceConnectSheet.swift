@@ -313,7 +313,7 @@ struct SSHWorkspaceConnectSheet: View {
                                 comment: "Accessibility hint on the disabled always-manage-this-destination menu item")
                         : nil
                 ) {
-                alwaysManageThisDestination(execution: execution)
+                    alwaysManageThisDestination(execution: execution)
                 },
                 AppDropdownItem(
                     title: String(localized: "Always Manage Any Destination"), isEnabled: execution != nil,
@@ -324,7 +324,7 @@ struct SSHWorkspaceConnectSheet: View {
                                 comment: "Accessibility hint on the disabled always-manage-any-destination menu item")
                         : nil
                 ) {
-                alwaysManageAnyDestination(execution: execution)
+                    alwaysManageAnyDestination(execution: execution)
                 },
                 .separator,
                 AppDropdownItem(
@@ -336,7 +336,7 @@ struct SSHWorkspaceConnectSheet: View {
                                 comment: "Accessibility hint on the disabled never-ask-for-this-destination menu item")
                         : nil
                 ) {
-                neverAskForThisDestination()
+                    neverAskForThisDestination()
                 },
                 AppDropdownItem(title: String(localized: "Never Ask for Any Destination"), action: neverAskForAnyDestination),
                 .separator,

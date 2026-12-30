@@ -40,7 +40,8 @@ public struct SyntheticSessionTitle: Codable, Hashable, Sendable {
     }
 
     static func inferred(from title: String, preferredAgentKind: AgentKind) -> Self? {
-        let candidateKinds = [preferredAgentKind]
+        let candidateKinds =
+            [preferredAgentKind]
             + AgentKind.allCases.filter { $0 != preferredAgentKind }
         return candidateKinds.compactMap { inferred(from: title, agentKind: $0) }.first
     }
@@ -49,8 +50,9 @@ public struct SyntheticSessionTitle: Codable, Hashable, Sendable {
         let prefix = agentKind == .shell ? "shell" : agentKind.shortName
         let expectedPrefix = prefix + " "
         guard title.hasPrefix(expectedPrefix),
-              let index = Int(title.dropFirst(expectedPrefix.count)),
-              index > 0 else {
+            let index = Int(title.dropFirst(expectedPrefix.count)),
+            index > 0
+        else {
             return nil
         }
         let candidate = Self(agentKind: agentKind, index: index)

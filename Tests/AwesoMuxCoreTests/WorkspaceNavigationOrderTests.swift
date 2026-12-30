@@ -10,7 +10,7 @@ import Testing
         let d = TerminalSession(title: "d", workingDirectory: "~")
         let groups = [
             SessionGroup(name: "One", sessions: [a, b]),
-            SessionGroup(name: "Two", sessions: [c, d])
+            SessionGroup(name: "Two", sessions: [c, d]),
         ]
         return (groups, a, b, c, d)
     }

@@ -12,14 +12,16 @@ struct PaneTitleFreezeRuleTests {
     func resetClearsFlagAndReadoptsLiveTitle() throws {
         var s = session()
         let paneID = s.activePaneID
-        s = try #require(PaneLayoutReducer.updatePane(
-            in: s, paneID: paneID, title: "claude", workingDirectory: nil, localHostnames: []
-        ))
+        s = try #require(
+            PaneLayoutReducer.updatePane(
+                in: s, paneID: paneID, title: "claude", workingDirectory: nil, localHostnames: []
+            ))
         s = try #require(PaneLayoutReducer.renamePane(in: s, paneID: paneID, title: "My Backend"))
         // While frozen the live title keeps being cached.
-        s = try #require(PaneLayoutReducer.updatePane(
-            in: s, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
-        ))
+        s = try #require(
+            PaneLayoutReducer.updatePane(
+                in: s, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
+            ))
         s = try #require(PaneLayoutReducer.resetPaneTitle(in: s, paneID: paneID))
         #expect(s.layout.pane(id: paneID)?.isTitleUserEdited == false)
         #expect(s.layout.pane(id: paneID)?.title == "zsh")
@@ -40,9 +42,10 @@ struct PaneTitleFreezeRuleTests {
         s = try #require(PaneLayoutReducer.renamePane(in: s, paneID: paneID, title: "My Backend"))
         // A later OSC title keeps being cached for reset, but must not clobber
         // the pinned workspace title while the pane stays lone + pinned.
-        s = try #require(PaneLayoutReducer.updatePane(
-            in: s, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
-        ))
+        s = try #require(
+            PaneLayoutReducer.updatePane(
+                in: s, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
+            ))
         #expect(s.title == "My Backend")
         #expect(s.layout.pane(id: paneID)?.title == "My Backend")
         #expect(s.layout.pane(id: paneID)?.isTitleUserEdited == true)

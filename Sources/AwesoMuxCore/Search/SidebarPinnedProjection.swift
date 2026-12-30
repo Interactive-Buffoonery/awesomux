@@ -113,7 +113,8 @@ enum SidebarLiftedPartition {
 
         let lifted = orderedSessionIDs.compactMap { liftedByID[$0] }
         // Lifted rows render above the remaining groups.
-        let topMatch = isFiltering
+        let topMatch =
+            isFiltering
             ? (lifted.first?.entry.session.id ?? searchTopMatch)
             : nil
         return Output(lifted: lifted, entries: remaining, topMatch: topMatch)

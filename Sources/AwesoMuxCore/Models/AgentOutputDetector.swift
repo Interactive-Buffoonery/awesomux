@@ -134,7 +134,8 @@ public struct AgentOutputDetector: Sendable {
         // locale-sensitive fold breaks matching outright (Turkish İ/ı turns
         // "THINKING" into "thınkıng"). Case-insensitive folding already
         // lowercases, so no second .lowercased() pass over the viewport.
-        let normalized = visibleText
+        let normalized =
+            visibleText
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         let lines = normalized.split(separator: "\n", omittingEmptySubsequences: false)
 
@@ -165,12 +166,14 @@ public struct AgentOutputDetector: Sendable {
             allowsPromptLaunch: true
         )
         let treatAsHermes = hasStrongHermesIdentity || liveAgentKind == .hermes
-        let canEvaluateStateCues = hasStatefulAgentContext
+        let canEvaluateStateCues =
+            hasStatefulAgentContext
             || liveKindIsCodex
             || (assumingAgentContext
                 && !hasGrokIdentity
                 && !hasStrongHermesIdentity)
-        let canEvaluateAttentionCues = hasStatefulAgentContext
+        let canEvaluateAttentionCues =
+            hasStatefulAgentContext
             || liveKindIsCodex
             || assumingAgentContext
             || hasGrokIdentity

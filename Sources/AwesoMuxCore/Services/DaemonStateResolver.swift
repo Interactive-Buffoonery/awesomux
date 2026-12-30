@@ -143,10 +143,11 @@ public enum DaemonStateResolver {
                     }
                     return workspaceTitle
                 } ?? metadata?.paneTitle
-            rows.append(DaemonRow(
+            rows.append(
+                DaemonRow(
                     id: daemon.id, pid: daemon.pid, daemonPID: daemon.daemonPID,
                     createdEpoch: daemon.createdEpoch,
-                clients: daemon.clients, lifecycle: lifecycle, activity: activity,
+                    clients: daemon.clients, lifecycle: lifecycle, activity: activity,
                     pinned: pinned,
                     owner: live?.owner ?? snapshot?.owner ?? inputs.owners[daemon.id],
                     label: live?.label ?? snapshot?.label ?? metadataLabel ?? daemon.id.rawValue,
@@ -154,7 +155,7 @@ public enum DaemonStateResolver {
                     groupName: live?.groupName ?? snapshot?.groupName ?? metadata?.groupName,
                     agentKind: live?.agentKind ?? snapshot?.agentKind ?? metadata?.agentKind,
                     isRemoteCarrier: metadata?.isRemoteCarrier == true
-            ))
+                ))
         }
         return rows
     }

@@ -16,7 +16,7 @@ final class TerminalPanelWindow: NSPanel {
     var onResignKey: (() -> Void)?
 
     #if DEBUG
-    private(set) var isInsidePointerRekey = false
+        private(set) var isInsidePointerRekey = false
     #endif
 
     override func becomeKey() {
@@ -40,27 +40,30 @@ final class TerminalPanelWindow: NSPanel {
             !isKeyWindow,
             FloatingPanelEventPolicy.isReclickActivation(type: event.type)
         {
-            let hasModalSession = NSApp.modalWindow != nil
+            let hasModalSession =
+                NSApp.modalWindow != nil
                 || NSApp.windows.contains { $0.attachedSheet != nil }
             if !hasModalSession {
                 if !NSApp.isActive {
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 #if DEBUG
-                isInsidePointerRekey = true
-                defer { isInsidePointerRekey = false }
+                    isInsidePointerRekey = true
+                    defer { isInsidePointerRekey = false }
                 #endif
                 makeKey()
             }
         }
 
         if let onEscapeDismiss,
-           event.type == .keyDown, FloatingPanelEventPolicy.isDismissChord(
-            type: event.type,
-            keyCode: event.keyCode,
-            isARepeat: event.isARepeat,
-            modifiers: event.modifierFlags
-        ) {
+            event.type == .keyDown,
+            FloatingPanelEventPolicy.isDismissChord(
+                type: event.type,
+                keyCode: event.keyCode,
+                isARepeat: event.isARepeat,
+                modifiers: event.modifierFlags
+            )
+        {
             onEscapeDismiss()
             return
         }

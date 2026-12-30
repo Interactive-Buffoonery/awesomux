@@ -96,7 +96,8 @@ enum KeyboardCheatsheetSelection {
         }
 
         guard let currentID,
-              let currentIndex = visibleIDs.firstIndex(of: currentID) else {
+            let currentIndex = visibleIDs.firstIndex(of: currentID)
+        else {
             return delta < 0 ? visibleIDs.last : visibleIDs.first
         }
 
@@ -119,10 +120,11 @@ enum KeyboardCheatsheetSelection {
 enum KeyboardCheatsheetCopyCommand {
     static func matches(_ event: NSEvent, firstResponder: NSResponder?) -> Bool {
         guard event.type == .keyDown,
-              !event.isARepeat,
-              normalizedModifiers(event.modifierFlags) == [.command],
-              let characters = event.charactersIgnoringModifiers,
-              characters.caseInsensitiveCompare("c") == .orderedSame else {
+            !event.isARepeat,
+            normalizedModifiers(event.modifierFlags) == [.command],
+            let characters = event.charactersIgnoringModifiers,
+            characters.caseInsensitiveCompare("c") == .orderedSame
+        else {
             return false
         }
 
@@ -135,7 +137,8 @@ enum KeyboardCheatsheetCopyCommand {
         }
 
         if let textField = firstResponder as? NSTextField,
-           let editor = textField.currentEditor() {
+            let editor = textField.currentEditor()
+        {
             return editor.selectedRange.length > 0
         }
 
@@ -163,7 +166,7 @@ enum KeyboardCheatsheetSearchCommand: Equatable {
         case #selector(NSResponder.moveUp(_:)):
             .move(-1)
         case #selector(NSResponder.insertNewline(_:)),
-             #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
+            #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
             .runSelected
         case #selector(NSResponder.cancelOperation(_:)):
             .dismiss
@@ -190,9 +193,10 @@ enum KeyboardCheatsheetSearchCommand: Equatable {
     @MainActor
     static func command(for event: NSEvent, firstResponder: NSResponder?) -> KeyboardCheatsheetSearchCommand? {
         guard event.type == .keyDown,
-              !event.isARepeat,
-              normalizedModifiers(event.modifierFlags).isDisjoint(with: [.command, .option]),
-              !hasMarkedText(firstResponder) else {
+            !event.isARepeat,
+            normalizedModifiers(event.modifierFlags).isDisjoint(with: [.command, .option]),
+            !hasMarkedText(firstResponder)
+        else {
             return nil
         }
 
@@ -206,7 +210,8 @@ enum KeyboardCheatsheetSearchCommand: Equatable {
         }
 
         if let textField = responder as? NSTextField,
-           let editor = textField.currentEditor() as? NSTextView {
+            let editor = textField.currentEditor() as? NSTextView
+        {
             return editor.hasMarkedText()
         }
 

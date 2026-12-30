@@ -140,7 +140,6 @@ struct SessionStoreLiveTitleChannelTests {
         #expect(box.coarseWorkspaceTitle == "three")
     }
 
-
     enum Writer: CaseIterable, Sendable {
         case renameSession, renamePane, reset, publishingReport, publishingInactivePane, split, closePane, restore
     }

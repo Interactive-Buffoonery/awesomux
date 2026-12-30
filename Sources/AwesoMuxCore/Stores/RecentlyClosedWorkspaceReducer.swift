@@ -184,11 +184,13 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         guard let reopenedID = insertReopened(entry: entry, into: &candidateGroups) else {
             return nil
         }
-        guard drain(
-            entry: entry,
-            recentlyClosed: &recentlyClosed,
-            lastClosedTransient: &lastClosedTransient
-        ) else {
+        guard
+            drain(
+                entry: entry,
+                recentlyClosed: &recentlyClosed,
+                lastClosedTransient: &lastClosedTransient
+            )
+        else {
             return nil
         }
         groups = candidateGroups
@@ -257,8 +259,10 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         entry: RecentlyClosedWorkspace,
         into groups: inout [SessionGroup]
     ) -> TerminalSession.ID? {
-        guard SessionRestoreReducer.layoutDepth(entry.layout)
-            <= SessionRestoreReducer.maxRestoredLayoutDepth else {
+        guard
+            SessionRestoreReducer.layoutDepth(entry.layout)
+                <= SessionRestoreReducer.maxRestoredLayoutDepth
+        else {
             return nil
         }
         guard let persistentLayout = entry.layout.removingBrowserOnlyGroups(),
@@ -274,7 +278,8 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         let liveGroupIndex = groups.firstIndex(where: { $0.id == entry.groupID })
         let groupIndex = liveGroupIndex ?? groups.count
         let destinationCount = liveGroupIndex.map { groups[$0].sessions.count } ?? 0
-        let insertionIndex = liveGroupIndex != nil
+        let insertionIndex =
+            liveGroupIndex != nil
             ? max(0, min(entry.indexInGroup, destinationCount))
             : destinationCount
 
@@ -329,7 +334,8 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // terminal pane. If the restored layout has no terminal pane at all
         // (a doc-only entry that should never have been persisted), bail
         // rather than trapping in `firstPaneID`.
-        guard let restoredActivePaneID = paneIDRemap[entry.activePaneID]
+        guard
+            let restoredActivePaneID = paneIDRemap[entry.activePaneID]
                 ?? restoredLayout.firstWorkspaceTerminal?.id
         else {
             return nil
@@ -337,7 +343,8 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
         // Recently closed entries come from live sessions we already trusted;
         // avoid synchronous cwd validation on reopen so remote or unmounted
         // paths are preserved for the terminal to handle.
-        let activeCwd = restoredLayout.pane(id: restoredActivePaneID)?.workingDirectory
+        let activeCwd =
+            restoredLayout.pane(id: restoredActivePaneID)?.workingDirectory
             ?? restoredLayout.firstPane?.workingDirectory
             ?? "~"
         let resolvedEntryTitle = RecentlyClosedWorkspaceTitleResolver.resolvedTitle(
@@ -401,7 +408,8 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             // could change where the session runs, and duplicate names break
             // routing in `addSession` and `insertSession`.
             let lookupName = SessionStoreText.groupLookupKey(entry.groupName)
-            let groupName = WorkspaceTreeReducer.containsGroup(in: groups, named: lookupName)
+            let groupName =
+                WorkspaceTreeReducer.containsGroup(in: groups, named: lookupName)
                 ? SessionRestoreReducer.disambiguatedName(
                     for: lookupName,
                     reserved: groups.map(\.name)
@@ -411,12 +419,13 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
             // workspace cannot silently reopen locally. The first reopen sets
             // the target. Later entries use the live group even if it was
             // retargeted between closes.
-            groups.append(SessionGroup(
-                id: groupID,
-                name: groupName,
-                remote: entry.groupRemote,
-                sessions: []
-            ))
+            groups.append(
+                SessionGroup(
+                    id: groupID,
+                    name: groupName,
+                    remote: entry.groupRemote,
+                    sessions: []
+                ))
         }
         groups[groupIndex].sessions.insert(restored, at: insertionIndex)
         return restored.id
@@ -474,7 +483,7 @@ struct RecentlyClosedWorkspaceReducer: Sendable {
                 reidentifiedPane(
                     pane, indexHint: indexHint, legacyExecutionPlan: legacyExecutionPlan,
                     seenTerminalSessionIDs: &seenTerminalSessionIDs, seenPaneIDs: &seenPaneIDs
-            ))
+                ))
         case .split(let split):
             let first = reidentifiedLayout(
                 split.first,

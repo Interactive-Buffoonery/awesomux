@@ -66,13 +66,13 @@ struct WorkspaceGroupRenameSheet: View {
                 )
             )
             .dialogField()
-                .autocorrectionDisabled(true)
-                .focused($isNameFocused)
-                .accessibilityLabel("Workspace group name")
-                .onSubmit { save(nameDraft) }
-                .onChange(of: draftName) { _, _ in
-                    adjustmentAnnouncementGate.editingChanged()
-                }
+            .autocorrectionDisabled(true)
+            .focused($isNameFocused)
+            .accessibilityLabel("Workspace group name")
+            .onSubmit { save(nameDraft) }
+            .onChange(of: draftName) { _, _ in
+                adjustmentAnnouncementGate.editingChanged()
+            }
 
             WorkspaceGroupNameFeedback(draft: nameDraft)
 

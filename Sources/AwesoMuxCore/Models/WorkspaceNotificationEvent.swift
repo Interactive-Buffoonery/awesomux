@@ -71,7 +71,8 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
         self.title = Self.sanitizedTitle(title) ?? ""
         self.groupName = Self.sanitizedGroupName(groupName)
         self.workingDirectory = workingDirectory
-        self.displayContext = Self.sanitizedContext(displayContext)
+        self.displayContext =
+            Self.sanitizedContext(displayContext)
             ?? Self.defaultDisplayContext(
                 groupName: groupName,
                 workingDirectory: workingDirectory
@@ -156,7 +157,8 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
                 guard let context = resolved[source.sessionID] else { continue }
                 let collidingIDs = idsByContext[context] ?? []
                 guard collidingIDs.count > 1,
-                      let ordinal = collidingIDs.firstIndex(of: source.sessionID) else {
+                    let ordinal = collidingIDs.firstIndex(of: source.sessionID)
+                else {
                     result[source.sessionID] = context
                     continue
                 }
@@ -210,7 +212,8 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
             relativePath = path
         }
 
-        return relativePath
+        return
+            relativePath
             .split(separator: "/", omittingEmptySubsequences: true)
             .compactMap { sanitizedContextComponent(String($0)) }
     }
@@ -266,7 +269,8 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
 
     private static func nonEmpty(_ rawValue: String?) -> String? {
         guard let value = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !value.isEmpty else {
+            !value.isEmpty
+        else {
             return nil
         }
 

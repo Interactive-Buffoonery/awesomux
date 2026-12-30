@@ -44,8 +44,10 @@ struct SessionManagerReapSheet: View {
                 ShortID(id: row.id)
                 HStack(spacing: 14) {
                     OwnerCell(owner: row.owner)
-                    Text("\(RelativeAge.string(sinceEpoch: row.createdEpoch, now: Int(Date().timeIntervalSince1970))) · \(LocalizedPluralStrings.sessionManagerClients(count: row.clients))")
-                        .awFont(AwFont.Mono.kbd)
+                    Text(
+                        "\(RelativeAge.string(sinceEpoch: row.createdEpoch, now: Int(Date().timeIntervalSince1970))) · \(LocalizedPluralStrings.sessionManagerClients(count: row.clients))"
+                    )
+                    .awFont(AwFont.Mono.kbd)
                     .foregroundStyle(Color.aw.kbdText)
                 }
             }

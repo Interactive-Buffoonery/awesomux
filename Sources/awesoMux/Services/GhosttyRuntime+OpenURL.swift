@@ -440,12 +440,12 @@ extension GhosttyRuntime {
     private static func presentRemoteMarkdownRoutingFailure(from view: NSView?) {
         AppDialog.notice(
             String(
-            localized: "Cannot Open Remote Markdown",
-            comment: "Title for a remote Markdown path that cannot be resolved safely"
+                localized: "Cannot Open Remote Markdown",
+                comment: "Title for a remote Markdown path that cannot be resolved safely"
             ),
             String(
-            localized: "awesoMux could not establish a trusted remote path for this link.",
-            comment: "Explanation for rejecting an unsafe or unresolved remote Markdown path"
+                localized: "awesoMux could not establish a trusted remote path for this link.",
+                comment: "Explanation for rejecting an unsafe or unresolved remote Markdown path"
             ), in: view?.window)
     }
 
@@ -456,13 +456,13 @@ extension GhosttyRuntime {
     private static func presentRemoteMarkdownFetchFailure(from view: NSView?) {
         AppDialog.notice(
             String(
-            localized: "Couldn’t Open Remote Markdown",
-            comment: "Title when a remote Markdown fetch completed but nothing could be saved to show"
+                localized: "Couldn’t Open Remote Markdown",
+                comment: "Title when a remote Markdown fetch completed but nothing could be saved to show"
             ),
             String(
-            localized:
-                "awesoMux fetched the file but could not save it locally. Check available disk space and permissions, then try again.",
-            comment: "Explanation for a remote Markdown cache write failure"
+                localized:
+                    "awesoMux fetched the file but could not save it locally. Check available disk space and permissions, then try again.",
+                comment: "Explanation for a remote Markdown cache write failure"
             ), in: view?.window)
     }
 
@@ -470,13 +470,13 @@ extension GhosttyRuntime {
     private static func presentTerminalLinkOpenFailure(from view: NSView?) {
         AppDialog.notice(
             String(
-            localized: "Cannot Open This Terminal Link",
-            comment: "Title for a terminal link that awesoMux rejected or could not resolve"
+                localized: "Cannot Open This Terminal Link",
+                comment: "Title for a terminal link that awesoMux rejected or could not resolve"
             ),
             String(
-            localized:
-                "From terminal output, awesoMux opens safe web and email links plus existing Markdown files. Other local files and unsafe links stay blocked.",
-            comment: "Explanation of the terminal link-opening security boundary"
+                localized:
+                    "From terminal output, awesoMux opens safe web and email links plus existing Markdown files. Other local files and unsafe links stay blocked.",
+                comment: "Explanation of the terminal link-opening security boundary"
             ), in: view?.window)
     }
 }
