@@ -41,6 +41,9 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 
 - Narrow changes, no shims for nonexistent paths. Format only changed Swift
   files: `./script/format.sh path/to/File.swift`.
+- Before pushing Swift changes, run `./script/format.sh --lint` and
+  `./script/swiftlint.py`. Report both results. Fix new findings. Do not add
+  suppressions, relax rules or change the comparison base to pass a check.
 - Update the [field guide](docs/guide.md) in the same PR as a new feature or
   changed instructions. See [contributing](CONTRIBUTING.md#field-guide).
 - UI copy: literal-as-key `String(localized: "Text")`; counts via `LocalizedPluralStrings`.

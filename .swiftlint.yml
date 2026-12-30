@@ -1,0 +1,11 @@
+# swift format owns wrapping, whitespace, braces and collection commas.
+disabled_rules:
+  - line_length
+  - trailing_comma
+  - opening_brace
+  - statement_position
+  - closure_parameter_position
+  - vertical_parameter_alignment
+  - vertical_whitespace
+  - trailing_newline
+  - switch_case_alignment
