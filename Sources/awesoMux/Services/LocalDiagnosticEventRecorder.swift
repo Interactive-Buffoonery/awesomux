@@ -14,14 +14,15 @@ final class LocalDiagnosticEventRecorder {
 
     func record(_ input: LocalDiagnosticEventInput, at timestamp: Date = Date()) {
         let presentation = Self.presentation(for: input)
-        events.append(LocalDiagnosticEvent(
-            id: UUID(),
-            timestamp: timestamp,
-            severity: presentation.severity,
-            category: presentation.category,
-            summary: presentation.summary,
-            isMalformedOrDropped: presentation.isMalformedOrDropped
-        ))
+        events.append(
+            LocalDiagnosticEvent(
+                id: UUID(),
+                timestamp: timestamp,
+                severity: presentation.severity,
+                category: presentation.category,
+                summary: presentation.summary,
+                isMalformedOrDropped: presentation.isMalformedOrDropped
+            ))
         prune(now: timestamp)
     }
 
@@ -37,7 +38,8 @@ final class LocalDiagnosticEventRecorder {
     private func prune(now: Date) {
         let cutoff = now.addingTimeInterval(-retention)
         while firstRetainedIndex < events.count,
-              events[firstRetainedIndex].timestamp < cutoff {
+            events[firstRetainedIndex].timestamp < cutoff
+        {
             firstRetainedIndex += 1
         }
         let retainedCount = events.count - firstRetainedIndex
@@ -45,7 +47,8 @@ final class LocalDiagnosticEventRecorder {
             firstRetainedIndex += retainedCount - maximumEntries
         }
         if firstRetainedIndex >= 256,
-           firstRetainedIndex * 2 >= events.count {
+            firstRetainedIndex * 2 >= events.count
+        {
             events.removeFirst(firstRetainedIndex)
             firstRetainedIndex = 0
         }
@@ -56,43 +59,52 @@ final class LocalDiagnosticEventRecorder {
     ) -> (severity: LocalDiagnosticSeverity, category: LocalDiagnosticCategory, summary: String, isMalformedOrDropped: Bool) {
         switch input {
         case .runtimeEventRejected:
-            return (.warning, .runtime, String(localized: "Malformed runtime event was ignored", comment: "Diagnostics event summary"), true)
+            let summary = String(localized: "Malformed runtime event was ignored", comment: "Diagnostics event summary")
+            return (.warning, .runtime, summary, true)
         case .runtimeEventsDropped:
-            return (.warning, .runtime, String(localized: "Oversized runtime event data was dropped", comment: "Diagnostics event summary"), true)
+            let summary = String(localized: "Oversized runtime event data was dropped", comment: "Diagnostics event summary")
+            return (.warning, .runtime, summary, true)
         case .runtimeEventFileUnavailable:
-            return (.error, .runtime, String(localized: "Runtime event file could not be read safely", comment: "Diagnostics event summary"), false)
-        case let .configurationReloaded(trigger):
-            let summary: String = switch trigger {
-            case .manual:
-                String(localized: "Manual configuration reload succeeded", comment: "Diagnostics event summary")
-            case .watcher:
-                String(localized: "File watcher configuration reload succeeded", comment: "Diagnostics event summary")
-            }
+            let summary = String(localized: "Runtime event file could not be read safely", comment: "Diagnostics event summary")
+            return (.error, .runtime, summary, false)
+        case .configurationReloaded(.manual):
+            let summary = String(localized: "Manual configuration reload succeeded", comment: "Diagnostics event summary")
             return (.info, .configuration, summary, false)
-        case let .configurationRejected(trigger):
-            let summary: String = switch trigger {
-            case .manual:
-                String(localized: "Manual configuration reload was rejected", comment: "Diagnostics event summary")
-            case .watcher:
-                String(localized: "File watcher configuration reload was rejected", comment: "Diagnostics event summary")
-            }
+        case .configurationReloaded(.watcher):
+            let summary = String(localized: "File watcher configuration reload succeeded", comment: "Diagnostics event summary")
+            return (.info, .configuration, summary, false)
+        case .configurationRejected(.manual):
+            let summary = String(localized: "Manual configuration reload was rejected", comment: "Diagnostics event summary")
+            return (.error, .configuration, summary, false)
+        case .configurationRejected(.watcher):
+            let summary = String(localized: "File watcher configuration reload was rejected", comment: "Diagnostics event summary")
             return (.error, .configuration, summary, false)
         case .configurationReset:
-            return (.warning, .configuration, String(localized: "Configuration was reset after the file was removed", comment: "Diagnostics event summary"), false)
+            let summary = String(localized: "Configuration was reset after the file was removed", comment: "Diagnostics event summary")
+            return (.warning, .configuration, summary, false)
         case .configurationResetRejected:
-            return (.error, .configuration, String(localized: "Configuration could not be reset after the file was removed", comment: "Diagnostics event summary"), false)
+            let summary = String(
+                localized: "Configuration could not be reset after the file was removed", comment: "Diagnostics event summary")
+            return (.error, .configuration, summary, false)
         case .restoreArchived:
-            return (.error, .restore, String(localized: "Saved workspaces could not be decoded; the original snapshot was archived", comment: "Diagnostics event summary"), false)
+            let summary = String(
+                localized: "Saved workspaces could not be decoded; the original snapshot was archived", comment: "Diagnostics event summary"
+            )
+            return (.error, .restore, summary, false)
         case .restoreSanitized:
-            return (.warning, .restore, String(localized: "Unsafe saved workspace fields were sanitized during restore", comment: "Diagnostics event summary"), false)
+            let summary = String(
+                localized: "Unsafe saved workspace fields were sanitized during restore", comment: "Diagnostics event summary")
+            return (.warning, .restore, summary, false)
         case .terminalReady:
             return (.info, .terminal, String(localized: "Terminal runtime initialized", comment: "Diagnostics event summary"), false)
         case .terminalReloaded:
             return (.info, .terminal, String(localized: "Terminal runtime reloaded", comment: "Diagnostics event summary"), false)
         case .terminalFailed:
-            return (.error, .terminal, String(localized: "Terminal runtime failed to initialize", comment: "Diagnostics event summary"), false)
+            let summary = String(localized: "Terminal runtime failed to initialize", comment: "Diagnostics event summary")
+            return (.error, .terminal, summary, false)
         case .processSamplingFailed:
-            return (.warning, .runtime, String(localized: "Process resource sample was unavailable", comment: "Diagnostics event summary"), false)
+            let summary = String(localized: "Process resource sample was unavailable", comment: "Diagnostics event summary")
+            return (.warning, .runtime, summary, false)
         }
     }
 
