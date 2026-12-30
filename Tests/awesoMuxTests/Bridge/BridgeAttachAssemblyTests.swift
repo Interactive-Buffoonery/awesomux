@@ -125,6 +125,27 @@ struct BridgeAttachAssemblyTests {
                 remoteSocketPath: channel.remoteSocketPath
             ),
         ]
+        try checkExecOptions(execCommands)
+        checkControlCommands(channel)
+    }
+
+    private func checkControlCommands(_ channel: BridgeChannel) {
+        let controlCommands: [String] = [
+            AmxBackend.bridgeReverseForwardCommand(
+                controlPath: "/tmp/c/%C", remote: Self.remote, channel: channel
+            ),
+            AmxBackend.bridgeReverseForwardCancelCommand(
+                controlPath: "/tmp/c/%C", remote: Self.remote,
+                remoteSocketPath: channel.remoteSocketPath,
+                localSocketPath: channel.localSocketPath
+            ),
+        ]
+        for command in controlCommands {
+            #expect(!command.contains("ControlMaster"), "-O command must not claim master establishment: \(command)")
+        }
+    }
+
+    private func checkExecOptions(_ execCommands: [String]) throws {
         for command in execCommands {
             // Options must sit in ssh's option region — BEFORE the `--` that
             // ends option parsing. A match after `--` would be inert text
@@ -145,19 +166,6 @@ struct BridgeAttachAssemblyTests {
                 !command.contains("ForwardAgent"),
                 "the user's SSH config must control agent forwarding: \(command)"
             )
-        }
-        let controlCommands: [String] = [
-            AmxBackend.bridgeReverseForwardCommand(
-                controlPath: "/tmp/c/%C", remote: Self.remote, channel: channel
-            ),
-            AmxBackend.bridgeReverseForwardCancelCommand(
-                controlPath: "/tmp/c/%C", remote: Self.remote,
-                remoteSocketPath: channel.remoteSocketPath,
-                localSocketPath: channel.localSocketPath
-            ),
-        ]
-        for command in controlCommands {
-            #expect(!command.contains("ControlMaster"), "-O command must not claim master establishment: \(command)")
         }
     }
 
