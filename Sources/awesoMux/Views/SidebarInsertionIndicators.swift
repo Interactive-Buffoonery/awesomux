@@ -97,15 +97,18 @@ enum SidebarInsertionResolver {
         spacing: CGFloat
     ) -> CGFloat? {
         guard !orderedIDs.isEmpty,
-              !frames.isEmpty else {
+            !frames.isEmpty
+        else {
             return nil
         }
 
         let clampedIndex = max(0, min(index, orderedIDs.count))
-        let previousFrame = clampedIndex > 0
+        let previousFrame =
+            clampedIndex > 0
             ? frames[orderedIDs[clampedIndex - 1]]
             : nil
-        let nextFrame = clampedIndex < orderedIDs.count
+        let nextFrame =
+            clampedIndex < orderedIDs.count
             ? frames[orderedIDs[clampedIndex]]
             : nil
 
@@ -129,7 +132,8 @@ enum SidebarInsertionResolver {
     ) -> Int? {
         let clampedIndex = max(0, min(candidateIndex, orderedIDs.count))
         guard let sourceID,
-              let sourceIndex = orderedIDs.firstIndex(of: sourceID) else {
+            let sourceIndex = orderedIDs.firstIndex(of: sourceID)
+        else {
             return clampedIndex
         }
 
@@ -152,7 +156,8 @@ enum SidebarInsertionResolver {
         frames: [ID: CGRect]
     ) -> Int? {
         if let sourceFrame = frames[sourceID],
-           sourceFrame.contains(dropPoint) {
+            sourceFrame.contains(dropPoint)
+        {
             return nil
         }
 

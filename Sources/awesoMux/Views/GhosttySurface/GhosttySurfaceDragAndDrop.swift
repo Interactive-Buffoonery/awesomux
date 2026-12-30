@@ -60,7 +60,7 @@ extension GhosttySurfaceNSView {
     static let dropTypes: Set<NSPasteboard.PasteboardType> = [
         .string,
         .fileURL,
-        .URL
+        .URL,
     ]
 
     static func isInternalMoveSource(_ source: Any?) -> Bool {

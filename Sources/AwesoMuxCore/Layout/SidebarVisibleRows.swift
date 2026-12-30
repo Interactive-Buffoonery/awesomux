@@ -69,29 +69,29 @@ public enum SidebarVisibleRows {
         }
         return liftedRows
             + entries.flatMap { entry -> [SidebarVisibleRow] in
-            var rows = [
-                SidebarVisibleRow(
-                    target: .group(entry.group.id),
-                    label: entry.group.name
-                )
-            ]
+                var rows = [
+                    SidebarVisibleRow(
+                        target: .group(entry.group.id),
+                        label: entry.group.name
+                    )
+                ]
 
-            let hidesSessions = !isFiltering && collapsedGroupIDs.contains(entry.group.id)
-            guard !hidesSessions else {
+                let hidesSessions = !isFiltering && collapsedGroupIDs.contains(entry.group.id)
+                guard !hidesSessions else {
+                    return rows
+                }
+
+                rows.append(
+                    contentsOf: entry.sessions.map { sessionEntry in
+                        SidebarVisibleRow(
+                            target: .session(sessionEntry.session.id),
+                            label: titles[sessionEntry.session.id] ?? sessionEntry.session.title,
+                            sessionID: sessionEntry.session.id
+                        )
+                    }
+                )
                 return rows
             }
-
-            rows.append(
-                contentsOf: entry.sessions.map { sessionEntry in
-                    SidebarVisibleRow(
-                        target: .session(sessionEntry.session.id),
-                            label: titles[sessionEntry.session.id] ?? sessionEntry.session.title,
-                        sessionID: sessionEntry.session.id
-                    )
-                }
-            )
-            return rows
-        }
     }
 
     /// Rotor entries over the flattened post-filter session list. No
@@ -116,16 +116,16 @@ public enum SidebarVisibleRows {
             + pinned.map { rotorEntry(for: $0, liftedBecause: .pinned, titles: titles) }
         return liftedEntries
             + entries.flatMap { entry in
-            entry.sessions.map { sessionEntry in
-                SidebarWorkspaceRotorEntry(
-                    id: sessionEntry.session.id,
+                entry.sessions.map { sessionEntry in
+                    SidebarWorkspaceRotorEntry(
+                        id: sessionEntry.session.id,
                         label: rotorLabel(
                             for: sessionEntry.session,
                             title: titles[sessionEntry.session.id]
                         )
-                )
+                    )
+                }
             }
-        }
     }
 
     private static func rotorEntry(
@@ -263,7 +263,8 @@ public enum SidebarVisibleRows {
         }
 
         guard let currentTarget,
-              let currentIndex = rows.firstIndex(where: { $0.target == currentTarget }) else {
+            let currentIndex = rows.firstIndex(where: { $0.target == currentTarget })
+        else {
             return offset < 0 ? rows.last?.target : rows.first?.target
         }
 

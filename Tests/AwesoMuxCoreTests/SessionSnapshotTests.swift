@@ -27,7 +27,6 @@ final class SessionSnapshotTests: XCTestCase {
         XCTAssertTrue(TerminalSessionID.isValid(decoded.terminalSessionID.rawValue))
     }
 
-
     func testRejectsFutureSchemaVersionReportsVersions() {
         let json = #"{"schemaVersion":\#(SessionSnapshot.currentSchemaVersion + 1),"groups":[]}"#
         XCTAssertThrowsError(try SessionSnapshot.decode(from: Data(json.utf8))) { error in

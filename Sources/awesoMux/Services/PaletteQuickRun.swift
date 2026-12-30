@@ -48,14 +48,15 @@ enum PaletteQuickRunDetector {
     ) -> PaletteQuickRunResult? {
         let command = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = command.first,
-              !reservedPrefixes.contains(first),
-              let token = leadingToken(in: command),
-              isShellyToken(token),
-              let executableURL = ProcessCommandRunner.resolveExecutable(
+            !reservedPrefixes.contains(first),
+            let token = leadingToken(in: command),
+            isShellyToken(token),
+            let executableURL = ProcessCommandRunner.resolveExecutable(
                 token,
                 searchPath: searchPath,
                 homeDirectoryURL: homeDirectoryURL
-              ) else {
+            )
+        else {
             return nil
         }
 

@@ -1287,11 +1287,11 @@ struct CommandBridgeEnactorTests {
 
         let event = try #require(
             Self.sessionEndEvent(
-            token: channel.token,
-            terminalSessionID: fixture.sessionID,
-            reason: reason,
-            code: code
-        ))
+                token: channel.token,
+                terminalSessionID: fixture.sessionID,
+                reason: reason,
+                code: code
+            ))
         enactor.handleStatusEvents([event])
     }
 
@@ -1320,8 +1320,8 @@ struct CommandBridgeEnactorTests {
         code: Int = 0
     ) -> AmxStatusEvent? {
         let line = """
-        {"event":"session-end","token":"\(token)","reason":"\(statusReason(reason))","code":\(code),"session":"\(terminalSessionID.rawValue)","ts":1700000001}
-        """
+            {"event":"session-end","token":"\(token)","reason":"\(statusReason(reason))","code":\(code),"session":"\(terminalSessionID.rawValue)","ts":1700000001}
+            """
         return AmxStatusEvent.parseLines(line + "\n", expectedToken: token).first
     }
 
@@ -1352,8 +1352,8 @@ struct CommandBridgeEnactorTests {
     private func makeFixture() throws -> Fixture {
         let sessionID = try #require(
             TerminalSessionID(
-            rawValue: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        ))
+                rawValue: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            ))
         let pane = TerminalPane(
             terminalSessionID: sessionID,
             terminalBackendMetadata: establishedMetadata,
@@ -1365,8 +1365,8 @@ struct CommandBridgeEnactorTests {
     private func makeAgentFixture() throws -> Fixture {
         let sessionID = try #require(
             TerminalSessionID(
-            rawValue: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-        ))
+                rawValue: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+            ))
         let pane = TerminalPane(
             terminalSessionID: sessionID,
             terminalBackendMetadata: establishedMetadata,
@@ -1386,8 +1386,8 @@ struct CommandBridgeEnactorTests {
     private func makeRemoteFixture(bridgeEnabled: Bool = true) throws -> Fixture {
         let sessionID = try #require(
             TerminalSessionID(
-            rawValue: "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-        ))
+                rawValue: "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+            ))
         let pane = TerminalPane(
             terminalSessionID: sessionID,
             title: "remote",
@@ -1405,9 +1405,9 @@ struct CommandBridgeEnactorTests {
         let store = SessionStore(
             groups: [
                 SessionGroup(
-                name: "remote group",
+                    name: "remote group",
                     remote: RemoteTarget(user: "ed", host: "example.invalid")!,
-                sessions: [session]
+                    sessions: [session]
                 )
             ],
             selectedSessionID: session.id

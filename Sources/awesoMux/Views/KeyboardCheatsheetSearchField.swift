@@ -36,7 +36,8 @@ struct KeyboardCheatsheetSearchField: NSViewRepresentable {
         nsView.onFocusChanged = onFocusChanged
 
         guard !context.coordinator.hasAutoFocused,
-              nsView.currentEditor() == nil else {
+            nsView.currentEditor() == nil
+        else {
             return
         }
         DispatchQueue.main.async { [weak nsView] in
@@ -77,7 +78,8 @@ struct KeyboardCheatsheetSearchField: NSViewRepresentable {
             doCommandBy commandSelector: Selector
         ) -> Bool {
             guard let field = control as? KeyboardCheatsheetSearchTextField,
-                  let command = KeyboardCheatsheetSearchCommand.command(for: commandSelector) else {
+                let command = KeyboardCheatsheetSearchCommand.command(for: commandSelector)
+            else {
                 return false
             }
             field.perform(command)
@@ -109,10 +111,12 @@ final class KeyboardCheatsheetSearchTextField: NSTextField {
     }
 
     override func keyDown(with event: NSEvent) {
-        guard let command = KeyboardCheatsheetSearchCommand.command(
-            for: event,
-            firstResponder: currentEditor() ?? self
-        ) else {
+        guard
+            let command = KeyboardCheatsheetSearchCommand.command(
+                for: event,
+                firstResponder: currentEditor() ?? self
+            )
+        else {
             super.keyDown(with: event)
             return
         }

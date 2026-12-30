@@ -22,7 +22,7 @@ public struct CatppuccinThemeProvider: TerminalThemeProvider {
             ("Latte Base", latte.background),
             ("Latte Mantle", "#e6e9ef"),
             ("Latte Crust", "#dce0e8"),
-            ("Latte Surface 0", "#ccd0da")
+            ("Latte Surface 0", "#ccd0da"),
         ]
     }
 
@@ -65,7 +65,7 @@ public struct CatppuccinThemeProvider: TerminalThemeProvider {
             "#456eff",
             "#fe85d8",
             "#2d9fa8",
-            "#bcc0cc"
+            "#bcc0cc",
         ],
         cursorColor: "#dc8a78",
         cursorText: "#eff1f5",
@@ -92,7 +92,7 @@ public struct CatppuccinThemeProvider: TerminalThemeProvider {
             "#74a8fc",
             "#f2aede",
             "#6bd7ca",
-            "#bac2de"
+            "#bac2de",
         ],
         cursorColor: "#f5e0dc",
         cursorText: "#1e1e2e",

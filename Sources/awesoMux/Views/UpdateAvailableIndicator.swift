@@ -47,16 +47,16 @@ struct UpdateAvailableIndicator: View {
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(String(localized: "Opens update options", comment: "Accessibility hint for the available app update menu"))
         .help(accessibilityLabel)
-            .frame(
-                width: displayMode == .collapsed ? 40 : nil,
-                height: displayMode == .collapsed ? 40 : nil
-            )
-            .frame(
-                minHeight: displayMode == .collapsed ? nil : 32
-            )
-            .frame(maxWidth: displayMode == .collapsed ? .infinity : nil, alignment: .center)
-            .padding(.horizontal, displayMode == .collapsed ? 10 : 12)
-            .padding(.vertical, 6)
+        .frame(
+            width: displayMode == .collapsed ? 40 : nil,
+            height: displayMode == .collapsed ? 40 : nil
+        )
+        .frame(
+            minHeight: displayMode == .collapsed ? nil : 32
+        )
+        .frame(maxWidth: displayMode == .collapsed ? .infinity : nil, alignment: .center)
+        .padding(.horizontal, displayMode == .collapsed ? 10 : 12)
+        .padding(.vertical, 6)
     }
 
     @ViewBuilder
@@ -73,15 +73,15 @@ struct UpdateAvailableIndicator: View {
                 )
         } else {
             Label(title, systemImage: icon)
-            .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Self.foregroundColor(for: displayMode, accent: accentResolver.accent))
-            .padding(.horizontal, 8)
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-            .background(
-                Self.backgroundColor(for: displayMode, accent: accentResolver.accent),
-                in: RoundedRectangle(cornerRadius: AwRadius.pill)
-            )
+                .awFont(AwFont.Mono.meta)
+                .foregroundStyle(Self.foregroundColor(for: displayMode, accent: accentResolver.accent))
+                .padding(.horizontal, 8)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+                .background(
+                    Self.backgroundColor(for: displayMode, accent: accentResolver.accent),
+                    in: RoundedRectangle(cornerRadius: AwRadius.pill)
+                )
         }
     }
 

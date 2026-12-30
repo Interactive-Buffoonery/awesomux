@@ -56,7 +56,8 @@ struct SidebarGroupReorderDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         defer { onDropEnded() }
         guard validateDrop(info: info),
-              let provider = info.itemProviders(for: [UTType.utf8PlainText]).first else {
+            let provider = info.itemProviders(for: [UTType.utf8PlainText]).first
+        else {
             return false
         }
 
@@ -145,7 +146,8 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         defer { onDropEnded() }
         guard validateDrop(info: info),
-              let provider = info.itemProviders(for: [UTType.utf8PlainText]).first else {
+            let provider = info.itemProviders(for: [UTType.utf8PlainText]).first
+        else {
             return false
         }
 
@@ -252,11 +254,12 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
         // pinned order — same reason the group delegates reject while
         // filtering.
         guard !isFiltering,
-              activeDragKind == .workspace,
-              activeDragID != nil,
-              let sourceID = activeWorkspaceDragSourceID,
-              pinnedSessionIDs.contains(sourceID),
-              info.hasItemsConforming(to: [UTType.utf8PlainText]) else {
+            activeDragKind == .workspace,
+            activeDragID != nil,
+            let sourceID = activeWorkspaceDragSourceID,
+            pinnedSessionIDs.contains(sourceID),
+            info.hasItemsConforming(to: [UTType.utf8PlainText])
+        else {
             return false
         }
         return true
@@ -281,7 +284,8 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         defer { onDropEnded() }
         guard validateDrop(info: info),
-              let provider = info.itemProviders(for: [UTType.utf8PlainText]).first else {
+            let provider = info.itemProviders(for: [UTType.utf8PlainText]).first
+        else {
             return false
         }
 
@@ -303,13 +307,15 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
             }
             // Convert the pre-removal insertion point to the final index the
             // element occupies after it's pulled out (nil = dropped on itself).
-            guard let targetIndex = SidebarInsertionResolver.workspacePostRemovalTargetIndex(
-                sourceID: item.sessionID,
-                dropPoint: dropPoint,
-                preRemovalIndex: preRemovalIndex,
-                orderedIDs: capturedPinnedIDs,
-                frames: capturedRowFrames
-            ) else {
+            guard
+                let targetIndex = SidebarInsertionResolver.workspacePostRemovalTargetIndex(
+                    sourceID: item.sessionID,
+                    dropPoint: dropPoint,
+                    preRemovalIndex: preRemovalIndex,
+                    orderedIDs: capturedPinnedIDs,
+                    frames: capturedRowFrames
+                )
+            else {
                 return
             }
             onMovePinned(fromIndex, targetIndex)

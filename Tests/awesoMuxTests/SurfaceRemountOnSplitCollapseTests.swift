@@ -335,12 +335,13 @@ struct SurfaceRemountOnSplitCollapseTests {
             workingDirectory: "/tmp/survivor",
             executionPlan: .local
         )
-        let layout = TerminalPaneLayout.split(TerminalSplit(
-            orientation: .vertical,
-            first: .pane(deadPane),
-            second: .pane(siblingPane),
-            firstFraction: 0.5
-        ))
+        let layout = TerminalPaneLayout.split(
+            TerminalSplit(
+                orientation: .vertical,
+                first: .pane(deadPane),
+                second: .pane(siblingPane),
+                firstFraction: 0.5
+            ))
         let session = TerminalSession(
             title: "split",
             workingDirectory: "/tmp/dead",

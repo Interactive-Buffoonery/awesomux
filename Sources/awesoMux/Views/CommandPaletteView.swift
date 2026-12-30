@@ -231,7 +231,8 @@ struct CommandPaletteView: View {
             quickRunHint(symbol: "⌘⇧↵", title: "tab", surface: .newTab)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Quick run shortcuts. Return runs as toast. Command Return runs in the floating panel. Command Shift Return runs in a new tab.")
+        .accessibilityLabel(
+            "Quick run shortcuts. Return runs as toast. Command Return runs in the floating panel. Command Shift Return runs in a new tab.")
     }
 
     private func quickRunHint(
@@ -479,10 +480,11 @@ private struct CommandPaletteSearchField: NSViewRepresentable {
             doCommandBy commandSelector: Selector
         ) -> Bool {
             guard let field = control as? PaletteSearchField,
-                  let command = CommandPaletteSearchCommand.command(
-                      for: commandSelector,
-                      modifiers: field.currentModifierFlags
-                  ) else {
+                let command = CommandPaletteSearchCommand.command(
+                    for: commandSelector,
+                    modifiers: field.currentModifierFlags
+                )
+            else {
                 return false
             }
 
@@ -544,7 +546,7 @@ enum CommandPaletteSearchCommand: Equatable {
         case #selector(NSResponder.moveUp(_:)):
             .move(-1)
         case #selector(NSResponder.insertNewline(_:)),
-             #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
+            #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
             .submit(CommandPaletteFocusState.quickRunCommitSurface(for: modifiers))
         case #selector(NSResponder.cancelOperation(_:)):
             .dismiss

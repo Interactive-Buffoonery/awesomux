@@ -58,7 +58,7 @@ public struct TerminalDiagnosticEnvironmentSnapshot: Equatable, Sendable {
             "moshi_session=\(moshiSession)",
             "ssh_connection=\(sshConnection)",
             "ssh_client=\(sshClient)",
-            "ssh_tty=\(sshTTY)"
+            "ssh_tty=\(sshTTY)",
         ].joined(separator: " ")
     }
 
@@ -94,9 +94,9 @@ public struct TerminalDiagnosticEnvironmentSnapshot: Equatable, Sendable {
         sanitized.reserveCapacity(min(value.count, 80))
         for scalar in value.unicodeScalars {
             switch scalar.value {
-            case 0x30 ... 0x39,
-                 0x41 ... 0x5A,
-                 0x61 ... 0x7A:
+            case 0x30...0x39,
+                0x41...0x5A,
+                0x61...0x7A:
                 sanitized.unicodeScalars.append(scalar)
             case 0x2B, 0x2D, 0x2E, 0x3A, 0x3B, 0x5F:
                 sanitized.unicodeScalars.append(scalar)
@@ -156,7 +156,7 @@ public struct TerminalAppearanceDiagnosticSummary: Equatable, Sendable {
             "foreground=\(foreground)",
             "palette0=\(palette0)",
             "palette15=\(palette15)",
-            "faint_opacity=\(faintOpacity)"
+            "faint_opacity=\(faintOpacity)",
         ].joined(separator: " ")
     }
 }

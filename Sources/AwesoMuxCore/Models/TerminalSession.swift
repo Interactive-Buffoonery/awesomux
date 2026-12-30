@@ -80,21 +80,21 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
         } else {
             resolvedLayout = .pane(
                 TerminalPane(
-                title: syntheticTitle?.localizedTitle() ?? title,
-                workingDirectory: workingDirectory,
-                agentKind: agentKind ?? .shell,
+                    title: syntheticTitle?.localizedTitle() ?? title,
+                    workingDirectory: workingDirectory,
+                    agentKind: agentKind ?? .shell,
                     // Session-level kinds are persisted state (see the legacy fold
                     // below), so they keep the strict cross-kind guard.
                     agentKindIsRuntimeEstablished: agentKind != nil,
-                agentState: agentState,
-                agentExecutionState: agentExecutionState,
-                attentionReason: attentionReason,
-                lastAgentStateChangeAt: lastAgentStateChangeAt ?? Date(),
-                shellActivity: shellActivity,
-                needsTerminalQuitConfirmation: needsTerminalQuitConfirmation,
+                    agentState: agentState,
+                    agentExecutionState: agentExecutionState,
+                    attentionReason: attentionReason,
+                    lastAgentStateChangeAt: lastAgentStateChangeAt ?? Date(),
+                    shellActivity: shellActivity,
+                    needsTerminalQuitConfirmation: needsTerminalQuitConfirmation,
                     unreadNotificationCount: unreadNotificationCount,
                     executionPlan: executionPlan
-            ))
+                ))
         }
 
         // A session layout must contain at least one terminal pane. A document-only
@@ -121,15 +121,16 @@ public struct TerminalSession: Identifiable, Hashable, Sendable {
         // Fold it into the active pane without disturbing siblings. Passing
         // nil for `agentKind` preserves the kind already stored on the pane.
         if layout != nil,
-           Self.hasSessionLevelAgentParams(
-               agentKind: agentKind,
-               agentState: agentState,
-               agentExecutionState: agentExecutionState,
-               attentionReason: attentionReason,
-               needsTerminalQuitConfirmation: needsTerminalQuitConfirmation,
-               shellActivity: shellActivity,
-               unreadNotificationCount: unreadNotificationCount
-           ) {
+            Self.hasSessionLevelAgentParams(
+                agentKind: agentKind,
+                agentState: agentState,
+                agentExecutionState: agentExecutionState,
+                attentionReason: attentionReason,
+                needsTerminalQuitConfirmation: needsTerminalQuitConfirmation,
+                shellActivity: shellActivity,
+                unreadNotificationCount: unreadNotificationCount
+            )
+        {
             resolvedLayout = resolvedLayout.mappingPanes { pane in
                 guard pane.id == resolvedActivePaneID else { return pane }
                 var folded = pane
@@ -348,7 +349,8 @@ extension TerminalSession: Codable {
         // with the current schema would replay it on every subsequent bump.
         // From v2 on, per-pane state wins even if stale session keys remain.
         // A bare decode has no snapshot envelope and defaults to v1.
-        let schemaVersion = (decoder.userInfo[.snapshotSchemaVersion] as? Int)
+        let schemaVersion =
+            (decoder.userInfo[.snapshotSchemaVersion] as? Int)
             ?? SessionSnapshot.assumedLegacyVersionWhenAbsent
         let foldsLegacyAgentState = schemaVersion < 2
 
@@ -359,26 +361,31 @@ extension TerminalSession: Codable {
             layout = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: decoded)
         }
 
-        let legacyAgentState = foldsLegacyAgentState
+        let legacyAgentState =
+            foldsLegacyAgentState
             ? try container.decodeIfPresent(AgentState.self, forKey: .agentState)
             : nil
 
         let rawTitle = try container.decode(String.self, forKey: .title)
-        let isTitleUserEdited = try container.decodeIfPresent(
-            Bool.self,
-            forKey: .isTitleUserEdited
-        ) ?? false
+        let isTitleUserEdited =
+            try container.decodeIfPresent(
+                Bool.self,
+                forKey: .isTitleUserEdited
+            ) ?? false
         let activePaneID = try container.decodeIfPresent(UUID.self, forKey: .activePaneID)
-        let decodedAgentKind = foldsLegacyAgentState
+        let decodedAgentKind =
+            foldsLegacyAgentState
             ? try container.decodeIfPresent(AgentKind.self, forKey: .agentKind)
             : nil
-        let activeAgentKind = activePaneID.flatMap { layout?.pane(id: $0)?.agentKind }
+        let activeAgentKind =
+            activePaneID.flatMap { layout?.pane(id: $0)?.agentKind }
             ?? layout?.firstPane?.agentKind
             ?? decodedAgentKind
             ?? .shell
         let syntheticTitle: SyntheticSessionTitle?
         if schemaVersion < 6 {
-            syntheticTitle = isTitleUserEdited
+            syntheticTitle =
+                isTitleUserEdited
                 ? nil
                 : SyntheticSessionTitle.inferred(
                     from: rawTitle,

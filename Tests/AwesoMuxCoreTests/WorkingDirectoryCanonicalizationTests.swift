@@ -30,7 +30,8 @@ import Testing
         // derived by canonicalizing the symlink-form home. Before INT-498 the
         // home side stayed raw, the prefix strip failed, and the absolute home
         // path surfaced in displayContext.
-        let physicalProject = WorkingDirectoryValidator.canonicalizedPath(realHome.path)
+        let physicalProject =
+            WorkingDirectoryValidator.canonicalizedPath(realHome.path)
             + "/project"
         let storedCwd = try #require(
             WorkingDirectoryValidator.validatedReportedDirectory(physicalProject)
@@ -54,7 +55,7 @@ import Testing
         let contexts = WorkspaceNotificationEvent.displayContextsBySessionID(
             in: [
                 SessionGroup(name: "Work", sessions: [first]),
-                SessionGroup(name: "Scratch", sessions: [second])
+                SessionGroup(name: "Scratch", sessions: [second]),
             ],
             homeDirectory: homeConstant
         )

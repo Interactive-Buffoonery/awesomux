@@ -53,7 +53,8 @@ import Testing
         let restoredDirectory = try makeTemporaryHomeDirectory()
         defer { try? FileManager.default.removeItem(at: restoredDirectory) }
         let restoredRelativePath = "~/\(restoredDirectory.lastPathComponent)/ProjectCase"
-        let restoredAbsolutePath = restoredDirectory
+        let restoredAbsolutePath =
+            restoredDirectory
             .appendingPathComponent("ProjectCase", isDirectory: true)
             .path
         try FileManager.default.createDirectory(

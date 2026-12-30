@@ -378,7 +378,7 @@ struct SessionRestoreReducerTests {
         let snapshot = SessionSnapshot(
             groups: [
                 SessionGroup(name: "scratch", sessions: [dirty]),
-                SessionGroup(name: "scratch\u{200B}", sessions: [duplicate])
+                SessionGroup(name: "scratch\u{200B}", sessions: [duplicate]),
             ],
             selectedSessionID: sharedSessionID
         )
@@ -434,19 +434,22 @@ struct SessionRestoreReducerTests {
         let session = TerminalSession(
             title: "",
             workingDirectory: "~",
-            layout: .split(TerminalSplit(
-                orientation: .vertical,
-                first: .split(TerminalSplit(
-                    orientation: .horizontal,
-                    first: .pane(staleRunning),
-                    second: .pane(staleAttention)
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .split(
+                        TerminalSplit(
+                            orientation: .horizontal,
+                            first: .pane(staleRunning),
+                            second: .pane(staleAttention)
+                        )),
+                    second: .split(
+                        TerminalSplit(
+                            orientation: .horizontal,
+                            first: .pane(waiting),
+                            second: .pane(livePrompt)
+                        ))
                 )),
-                second: .split(TerminalSplit(
-                    orientation: .horizontal,
-                    first: .pane(waiting),
-                    second: .pane(livePrompt)
-                ))
-            )),
             activePaneID: staleRunning.id
         )
         let snapshot = SessionSnapshot(
@@ -508,7 +511,7 @@ struct SessionRestoreReducerTests {
                     color: .teal,
                     remote: target,
                     sessions: [second]
-                )
+                ),
             ],
             selectedSessionID: nil
         )
@@ -575,7 +578,7 @@ struct SessionRestoreReducerTests {
             groups: [
                 SessionGroup(name: "name", sessions: [localSession]),
                 SessionGroup(name: "name", remote: target, sessions: [remoteSession]),
-                SessionGroup(name: "name 2", remote: target, sessions: [preexisting])
+                SessionGroup(name: "name 2", remote: target, sessions: [preexisting]),
             ],
             selectedSessionID: nil
         )
@@ -588,9 +591,10 @@ struct SessionRestoreReducerTests {
         // The renamed remote group must skip "name 2" — that name already
         // belongs to a real group later in the snapshot.
         #expect(restored.groups.map(\.name) == ["name", "name 3", "name 2"])
-        #expect(restored.groups.map { $0.sessions.map(\.title) } == [
-            ["local"], ["remote"], ["always-two"]
-        ])
+        #expect(
+            restored.groups.map { $0.sessions.map(\.title) } == [
+                ["local"], ["remote"], ["always-two"],
+            ])
         #expect(restored.sanitizationSummary.mergedGroups == 0)
     }
 
@@ -602,7 +606,7 @@ struct SessionRestoreReducerTests {
         let snapshot = SessionSnapshot(
             groups: [
                 SessionGroup(name: "box", remote: target, sessions: [first]),
-                SessionGroup(name: "Box", remote: target, sessions: [second])
+                SessionGroup(name: "Box", remote: target, sessions: [second]),
             ],
             selectedSessionID: nil
         )

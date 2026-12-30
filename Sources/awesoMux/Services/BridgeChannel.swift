@@ -37,8 +37,8 @@ struct BridgeChannel: Sendable, Equatable {
         remoteHome: String
     ) -> BridgeChannel? {
         guard remoteHome.hasPrefix("/"),
-              !remoteHome.contains("\0"),
-              !MarkdownLinkIntercept.containsUnsafePathScalars(remoteHome)
+            !remoteHome.contains("\0"),
+            !MarkdownLinkIntercept.containsUnsafePathScalars(remoteHome)
         else {
             return nil
         }

@@ -25,7 +25,8 @@ struct PalettePositionStore {
     /// (so the caller centers it).
     func load() -> CGPoint? {
         guard let stored = defaults.array(forKey: key) as? [Double],
-              stored.count == 2 else {
+            stored.count == 2
+        else {
             return nil
         }
         return CGPoint(x: stored[0], y: stored[1])

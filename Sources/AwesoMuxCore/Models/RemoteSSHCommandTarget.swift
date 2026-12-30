@@ -46,7 +46,7 @@ public enum RemoteSSHCommandTarget {
 
     private static let optionsTakingValues: Set<String> = [
         "-B", "-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L",
-        "-l", "-m", "-O", "-o", "-p", "-Q", "-R", "-S", "-W", "-w"
+        "-l", "-m", "-O", "-o", "-p", "-Q", "-R", "-S", "-W", "-w",
     ]
 
     private static func tokenize(_ command: String) -> [String] {

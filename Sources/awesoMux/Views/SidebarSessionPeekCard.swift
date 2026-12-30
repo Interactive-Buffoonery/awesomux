@@ -135,9 +135,9 @@ struct SidebarSessionPeekCard: View {
                     Image(systemName: "terminal")
                 }
             }
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.aw.text2)
-                .frame(width: 12)
+            .font(.system(size: 9, weight: .bold, design: .monospaced))
+            .foregroundStyle(Color.aw.text2)
+            .frame(width: 12)
 
             AgentTile(agent: item.agent, state: item.state, size: 20)
 

@@ -182,7 +182,7 @@ struct RuntimeProfileScriptTests {
         var environment = [
             "AWESOMUX_AMX": fakeAmx.path,
             "HOME": temporaryDirectory.path,
-            "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
+            "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin",
         ]
         environment["AWESOMUX_PROFILE"] = inheritedProfile
         if insidePane {

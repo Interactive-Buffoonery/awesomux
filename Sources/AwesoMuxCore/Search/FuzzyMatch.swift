@@ -86,7 +86,8 @@ public enum FuzzyMatcher {
         var ranges: [Range<String.Index>] = []
         var score = 0
         var previousMatchEnd: String.Index?
-        var previousHaystackChar: Character? = startIndex > haystack.startIndex
+        var previousHaystackChar: Character? =
+            startIndex > haystack.startIndex
             ? haystack[haystack.index(before: startIndex)]
             : nil
         var contiguousRun = 0

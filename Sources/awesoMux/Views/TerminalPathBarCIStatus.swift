@@ -41,8 +41,8 @@ struct CIStatusInfo: Equatable, Sendable {
         let speechSafe = TerminalAccessibilityPathFormatter.sanitizedForSpeech(raw)
         let filtered = speechSafe.unicodeScalars.filter { scalar in
             switch scalar.value {
-            case 0x202A...0x202E, // LRE RLE PDF LRO RLO
-                 0x2066...0x2069: // LRI RLI FSI PDI
+            case 0x202A...0x202E,  // LRE RLE PDF LRO RLO
+                0x2066...0x2069:  // LRI RLI FSI PDI
                 false
             default:
                 true

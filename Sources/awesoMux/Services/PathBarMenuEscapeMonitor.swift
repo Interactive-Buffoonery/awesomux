@@ -21,9 +21,9 @@ final class PathBarMenuEscapeMonitor {
         // keyDown local monitors fire on the main thread, so calling the
         // main-actor `onEscape` from the handler is safe.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.keyCode == 53 else { return event } // 53 = Escape
+            guard event.keyCode == 53 else { return event }  // 53 = Escape
             onEscape()
-            return nil // consume: don't also send Esc to the terminal
+            return nil  // consume: don't also send Esc to the terminal
         }
     }
 

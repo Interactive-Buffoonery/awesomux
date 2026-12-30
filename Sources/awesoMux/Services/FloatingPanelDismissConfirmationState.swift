@@ -52,7 +52,8 @@ struct FloatingPanelDismissConfirmationState: Equatable {
 
     mutating func expirePendingConfirmation(now: Date = Date()) {
         guard let pendingArmedAt,
-              now.timeIntervalSince(pendingArmedAt) >= Self.pendingConfirmationTimeout else {
+            now.timeIntervalSince(pendingArmedAt) >= Self.pendingConfirmationTimeout
+        else {
             return
         }
         reset()

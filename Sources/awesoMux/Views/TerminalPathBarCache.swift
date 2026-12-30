@@ -30,7 +30,7 @@ actor CachedAsyncResolver<Key: Hashable & Sendable, Value: Sendable> {
     private let now: @Sendable () -> Date
 
     private var cache: [Key: Entry] = [:]
-    private var lru: [Key] = [] // least-recent first, most-recent last
+    private var lru: [Key] = []  // least-recent first, most-recent last
 
     init(
         cacheCap: Int = 64,
@@ -79,7 +79,7 @@ actor CachedAsyncResolver<Key: Hashable & Sendable, Value: Sendable> {
 
     private func isExpired(_ entry: Entry) -> Bool {
         guard let resolved = entry.resolved else {
-            return false // in flight — reuse it
+            return false  // in flight — reuse it
         }
         return now().timeIntervalSince(resolved.at) > ttl(resolved.value)
     }

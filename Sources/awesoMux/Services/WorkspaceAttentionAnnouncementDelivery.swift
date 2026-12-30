@@ -15,7 +15,7 @@ enum WorkspaceAttentionAnnouncementDelivery {
                 notification: .announcementRequested,
                 userInfo: [
                     .announcement: message,
-                    .priority: NSAccessibilityPriorityLevel.medium.rawValue
+                    .priority: NSAccessibilityPriorityLevel.medium.rawValue,
                 ]
             )
         }
@@ -28,11 +28,13 @@ enum WorkspaceAttentionAnnouncementDelivery {
         locale: Locale,
         post: (String) -> Void
     ) -> String? {
-        guard let message = WorkspaceAttentionAnnouncementTracker.spokenAnnouncement(
-            for: announcements,
-            bundle: bundle,
-            locale: locale
-        ) else {
+        guard
+            let message = WorkspaceAttentionAnnouncementTracker.spokenAnnouncement(
+                for: announcements,
+                bundle: bundle,
+                locale: locale
+            )
+        else {
             return nil
         }
         post(message)

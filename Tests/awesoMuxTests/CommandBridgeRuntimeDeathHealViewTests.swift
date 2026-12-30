@@ -285,11 +285,12 @@ struct CommandBridgeRuntimeDeathHealViewTests {
         view.beginCommandBridgeStatusWatch(channel: channel)
         #expect(view.commandBridgeStatusWatcher?.isArmed == true)
 
-        let event = try #require(Self.sessionEndEvent(
-            token: channel.token,
-            terminalSessionID: terminalSessionID,
-            reason: reason
-        ))
+        let event = try #require(
+            Self.sessionEndEvent(
+                token: channel.token,
+                terminalSessionID: terminalSessionID,
+                reason: reason
+            ))
         view.handleCommandBridgeStatusEvents([event])
         return view.ignoresProcessExitAfterCommandBridgeHeal
     }
@@ -300,8 +301,8 @@ struct CommandBridgeRuntimeDeathHealViewTests {
         reason: SessionEndReason
     ) -> AmxStatusEvent? {
         let line = """
-        {"event":"session-end","token":"\(token)","reason":"\(statusReason(reason))","code":0,"session":"\(terminalSessionID.rawValue)","ts":1700000001}
-        """
+            {"event":"session-end","token":"\(token)","reason":"\(statusReason(reason))","code":0,"session":"\(terminalSessionID.rawValue)","ts":1700000001}
+            """
         return AmxStatusEvent.parseLines(line + "\n", expectedToken: token).first
     }
 
@@ -313,8 +314,8 @@ struct CommandBridgeRuntimeDeathHealViewTests {
         daemonCreatedAt: Int
     ) -> AmxStatusEvent? {
         let line = """
-        {"event":"attached","token":"\(token)","created":\(created),"daemon_pid":\(daemonPid),"daemon_created_at":\(daemonCreatedAt),"session":"\(terminalSessionID.rawValue)","ts":1700000001}
-        """
+            {"event":"attached","token":"\(token)","created":\(created),"daemon_pid":\(daemonPid),"daemon_created_at":\(daemonCreatedAt),"session":"\(terminalSessionID.rawValue)","ts":1700000001}
+            """
         return AmxStatusEvent.parseLines(line + "\n", expectedToken: token).first
     }
 
@@ -324,8 +325,8 @@ struct CommandBridgeRuntimeDeathHealViewTests {
         reason: SessionEndReason
     ) throws {
         let line = """
-        {"event":"session-end","token":"\(channel.token)","reason":"\(Self.statusReason(reason))","code":0,"session":"\(terminalSessionID.rawValue)","ts":1700000001}
-        """
+            {"event":"session-end","token":"\(channel.token)","reason":"\(Self.statusReason(reason))","code":0,"session":"\(terminalSessionID.rawValue)","ts":1700000001}
+            """
         try (line + "\n").write(to: channel.fileURL, atomically: false, encoding: .utf8)
     }
 
@@ -339,12 +340,14 @@ struct CommandBridgeRuntimeDeathHealViewTests {
     }
 
     private func makeSplitFixture() throws -> SplitFixture {
-        let deadSessionID = try #require(TerminalSessionID(
-            rawValue: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
-        ))
-        let siblingSessionID = try #require(TerminalSessionID(
-            rawValue: "ffffffff-ffff-4fff-8fff-ffffffffffff"
-        ))
+        let deadSessionID = try #require(
+            TerminalSessionID(
+                rawValue: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+            ))
+        let siblingSessionID = try #require(
+            TerminalSessionID(
+                rawValue: "ffffffff-ffff-4fff-8fff-ffffffffffff"
+            ))
         let deadPane = TerminalPane(
             terminalSessionID: deadSessionID,
             terminalBackendMetadata: establishedMetadata,
@@ -359,12 +362,13 @@ struct CommandBridgeRuntimeDeathHealViewTests {
             workingDirectory: "/tmp/sibling",
             executionPlan: .local
         )
-        let layout = TerminalPaneLayout.split(TerminalSplit(
-            orientation: .vertical,
-            first: .pane(deadPane),
-            second: .pane(siblingPane),
-            firstFraction: 0.37
-        ))
+        let layout = TerminalPaneLayout.split(
+            TerminalSplit(
+                orientation: .vertical,
+                first: .pane(deadPane),
+                second: .pane(siblingPane),
+                firstFraction: 0.37
+            ))
         let session = TerminalSession(
             title: "split",
             workingDirectory: "/tmp/dead",
@@ -386,9 +390,10 @@ struct CommandBridgeRuntimeDeathHealViewTests {
     }
 
     private func makeAgentFixture() throws -> AgentFixture {
-        let agentSessionID = try #require(TerminalSessionID(
-            rawValue: "11111111-1111-4111-8111-111111111111"
-        ))
+        let agentSessionID = try #require(
+            TerminalSessionID(
+                rawValue: "11111111-1111-4111-8111-111111111111"
+            ))
         let agentPane = TerminalPane(
             terminalSessionID: agentSessionID,
             terminalBackendMetadata: establishedMetadata,

@@ -140,8 +140,9 @@ final class GhosttySurfaceContainerView: NSView {
             options: .alignAllEdgesNearest
         ).size
         if alignedSize.width > 0,
-           alignedSize.height > 0,
-           frame.size != alignedSize {
+            alignedSize.height > 0,
+            frame.size != alignedSize
+        {
             setFrameSize(alignedSize)
         }
 
@@ -151,7 +152,8 @@ final class GhosttySurfaceContainerView: NSView {
         // adopt the surface container1 just took, and a later container1 pass
         // would otherwise see `mountedSurfaceView === surfaceView`, short-circuit,
         // and leave the surface detached → permanently blank pane.
-        let alreadyMounted = mountedSurfaceView === surfaceView
+        let alreadyMounted =
+            mountedSurfaceView === surfaceView
             && surfaceView.superview === documentView
 
         if !alreadyMounted {
@@ -161,8 +163,9 @@ final class GhosttySurfaceContainerView: NSView {
             // `previous.scrollContainer !== self`, and detaching it would rip the
             // surface back out of the container that now legitimately owns it.
             if let previous = mountedSurfaceView,
-               previous !== surfaceView,
-               previous.scrollContainer === self {
+                previous !== surfaceView,
+                previous.scrollContainer === self
+            {
                 previous.scrollContainer = nil
                 previous.removeFromSuperview()
             }
@@ -188,7 +191,8 @@ final class GhosttySurfaceContainerView: NSView {
         // so re-running it on every mount is idempotent — and a collapse can
         // leave the vacancy on a mount where the old edge gate would have
         // skipped it.
-        let needsFocus = isActive
+        let needsFocus =
+            isActive
             && surfaceView.window?.firstResponder !== surfaceView
         if Self.terminalDiagnosticsEnabled {
             // Logged after the mount work so `window_attached` and `responder`
@@ -319,7 +323,8 @@ final class GhosttySurfaceContainerView: NSView {
     /// view someone else now owns.
     private var ownedSurfaceView: GhosttySurfaceNSView? {
         guard let mountedSurfaceView,
-              mountedSurfaceView.scrollContainer === self else {
+            mountedSurfaceView.scrollContainer === self
+        else {
             return nil
         }
         return mountedSurfaceView
@@ -400,10 +405,12 @@ final class GhosttySurfaceContainerView: NSView {
         documentView.frame.size.height = documentHeight()
 
         if !isLiveScrolling,
-           let surfaceView = ownedSurfaceView,
-           surfaceView.cellSize.height > 0,
-           let scrollbar = surfaceView.scrollbar {
-            let offsetY = CGFloat(scrollbar.rowsBelowVisibleStart)
+            let surfaceView = ownedSurfaceView,
+            surfaceView.cellSize.height > 0,
+            let scrollbar = surfaceView.scrollbar
+        {
+            let offsetY =
+                CGFloat(scrollbar.rowsBelowVisibleStart)
                 * surfaceView.cellSize.height
             scrollView.contentView.scroll(to: CGPoint(x: 0, y: offsetY))
             lastSentScrollRow = scrollbar.visibleStartRow
@@ -414,16 +421,18 @@ final class GhosttySurfaceContainerView: NSView {
 
     private func handleLiveScroll() {
         guard let surfaceView = ownedSurfaceView,
-              surfaceView.cellSize.height > 0 else {
+            surfaceView.cellSize.height > 0
+        else {
             return
         }
 
         let visibleRect = scrollView.contentView.documentVisibleRect
         let scrollOffset = documentView.frame.height - visibleRect.origin.y - visibleRect.height
         let requestedRow = max(0, Int(scrollOffset / surfaceView.cellSize.height))
-        let row = surfaceView.scrollbar.map {
-            min(requestedRow, $0.maximumVisibleStartRow)
-        } ?? requestedRow
+        let row =
+            surfaceView.scrollbar.map {
+                min(requestedRow, $0.maximumVisibleStartRow)
+            } ?? requestedRow
         guard row != lastSentScrollRow else {
             return
         }
@@ -435,8 +444,9 @@ final class GhosttySurfaceContainerView: NSView {
     private func documentHeight() -> CGFloat {
         let contentHeight = scrollView.contentSize.height
         guard let surfaceView = ownedSurfaceView,
-              surfaceView.cellSize.height > 0,
-              let scrollbar = surfaceView.scrollbar else {
+            surfaceView.cellSize.height > 0,
+            let scrollbar = surfaceView.scrollbar
+        else {
             return contentHeight
         }
 

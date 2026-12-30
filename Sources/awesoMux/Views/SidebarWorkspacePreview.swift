@@ -52,9 +52,9 @@ struct SidebarWorkspacePreview: View {
                                                         Image(systemName: "terminal")
                                                     }
                                                 }
-                                                    .foregroundStyle(Color.aw.railText)
-                                                    .frame(minWidth: 12)
-                                                    .accessibilityHidden(true)
+                                                .foregroundStyle(Color.aw.railText)
+                                                .frame(minWidth: 12)
+                                                .accessibilityHidden(true)
                                                 AgentTile(agent: item.agent, state: item.state, size: 20)
                                                     .accessibilityHidden(true)
                                                 VStack(alignment: .leading, spacing: 2) {

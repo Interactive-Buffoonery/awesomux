@@ -15,8 +15,8 @@ public enum AwAgentIcon: Sendable, Equatable, Hashable {
 
 public struct AgentTile: View, Equatable {
     public enum BadgeStyle: Sendable, Equatable {
-        case full      // glyph-per-state except idle, which has no badge
-        case collapsed // dot-only except needs/error; no badge when idle
+        case full  // glyph-per-state except idle, which has no badge
+        case collapsed  // dot-only except needs/error; no badge when idle
     }
 
     private let agent: AwAgentIcon
@@ -405,10 +405,11 @@ private struct GrokGlyph: Shape {
                 x: center.x + offset * CGFloat(cos(angle * .pi / 180)),
                 y: center.y + offset * CGFloat(sin(angle * .pi / 180))
             )
-            path.addEllipse(in: CGRect(
-                x: ringCenter.x - radius, y: ringCenter.y - radius,
-                width: radius * 2, height: radius * 2
-            ))
+            path.addEllipse(
+                in: CGRect(
+                    x: ringCenter.x - radius, y: ringCenter.y - radius,
+                    width: radius * 2, height: radius * 2
+                ))
         }
         return path
     }

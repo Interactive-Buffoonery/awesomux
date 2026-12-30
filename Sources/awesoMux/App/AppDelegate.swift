@@ -76,13 +76,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// reason codes. `NSApp.currentEvent` cannot tell these apart.
     private var isSystemInitiatedQuit: Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent,
-              let reasonDescriptor = event.attributeDescriptor(forKeyword: kAEQuitReason)
+            let reasonDescriptor = event.attributeDescriptor(forKeyword: kAEQuitReason)
         else {
             return false
         }
         switch reasonDescriptor.enumCodeValue {
         case kAELogOut, kAEReallyLogOut, kAEShowRestartDialog,
-             kAEShowShutdownDialog, kAERestart, kAEShutDown:
+            kAEShowShutdownDialog, kAERestart, kAEShutDown:
             return true
         default:
             return false
@@ -185,7 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: ""
         )
         floatingPanel.target = self
-        floatingPanel.isEnabled = sessionStore != nil
+        floatingPanel.isEnabled =
+            sessionStore != nil
             && ghosttyRuntime != nil
             && appSettingsStore != nil
             && floatingPanelController != nil
@@ -201,7 +202,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: ""
         )
         popUpTerminal.target = self
-        popUpTerminal.isEnabled = sessionStore != nil
+        popUpTerminal.isEnabled =
+            sessionStore != nil
             && ghosttyRuntime != nil
             && appSettingsStore != nil
             && popUpTerminalController != nil
@@ -331,7 +333,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc
     private func dockReopenRecentWorkspace(_ sender: NSMenuItem) {
         guard let sessionStore,
-              let token = sender.representedObject as? DockRecentWorkspaceToken else {
+            let token = sender.representedObject as? DockRecentWorkspaceToken
+        else {
             NSSound.beep()
             return
         }
@@ -348,7 +351,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc
     private func dockSelectOpenWorkspace(_ sender: NSMenuItem) {
         guard let sessionStore,
-              let token = sender.representedObject as? DockOpenWorkspaceToken else {
+            let token = sender.representedObject as? DockOpenWorkspaceToken
+        else {
             NSSound.beep()
             return
         }
@@ -369,9 +373,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc
     private func dockShowFloatingPanel() {
         guard let sessionStore,
-              let ghosttyRuntime,
-              let appSettingsStore,
-              let floatingPanelController else {
+            let ghosttyRuntime,
+            let appSettingsStore,
+            let floatingPanelController
+        else {
             NSSound.beep()
             return
         }
@@ -386,9 +391,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc
     private func dockShowPopUpTerminal() {
         guard let sessionStore,
-              let ghosttyRuntime,
-              let appSettingsStore,
-              let popUpTerminalController else {
+            let ghosttyRuntime,
+            let appSettingsStore,
+            let popUpTerminalController
+        else {
             NSSound.beep()
             return
         }
@@ -455,7 +461,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         line: UInt = #line
     ) {
         if let window = NSApp.windows.first(where: { $0.isAwesoMuxPrimaryContentWindow }),
-           window.isVisible, !window.isMiniaturized {
+            window.isVisible, !window.isMiniaturized
+        {
             WindowOrderDiagnostics.logSurfacePrimaryWindow(
                 event: "surface-primary-window-skipped-visible",
                 caller: caller,
@@ -537,9 +544,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         #if DEBUG
             MenuTreeDiagnostics.startIfRequested()
-        if !(NSApp is AwesoMuxApplication) {
-            assertionFailure("Expected NSApp to be AwesoMuxApplication for app-level shortcuts.")
-        }
+            if !(NSApp is AwesoMuxApplication) {
+                assertionFailure("Expected NSApp to be AwesoMuxApplication for app-level shortcuts.")
+            }
         #endif
 
         // Without a delegate, macOS silently files foreground notifications
@@ -636,7 +643,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in [
             NSWindow.didResizeNotification,
             NSWindow.didMoveNotification,
-            NSWindow.didEndLiveResizeNotification
+            NSWindow.didEndLiveResizeNotification,
         ] {
             center.addObserver(
                 self,
@@ -667,8 +674,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingPrimaryWindowFrameSave?.cancel()
         pendingPrimaryWindowFrameSave = nil
         guard !window.styleMask.contains(.fullScreen),
-              !window.isZoomed,
-              !window.isMiniaturized else {
+            !window.isZoomed,
+            !window.isMiniaturized
+        else {
             return
         }
         // Save the closing window's frame directly — `persistPrimaryWindowFrame`
@@ -707,7 +715,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let window = windowForPrimaryFramePersistence(),
             !window.styleMask.contains(.fullScreen),
             !window.isZoomed,
-            !window.isMiniaturized else {
+            !window.isMiniaturized
+        else {
             return
         }
         PrimaryWindowFramePersistence.save(window.frame)
@@ -760,7 +769,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             floatingPanelController?.applyTerminalQuitConfirmationSnapshots(snapshots)
             popUpTerminalController?.applyTerminalQuitConfirmationSnapshots(snapshots)
         }
-        let riskySessions = (sessionStore?.sessionsAtRiskOnQuit ?? [])
+        let riskySessions =
+            (sessionStore?.sessionsAtRiskOnQuit ?? [])
             + (floatingPanelController?.sessionsAtRiskOnQuit ?? [])
             + (popUpTerminalController?.sessionsAtRiskOnQuit ?? [])
         logger.info(
@@ -809,7 +819,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ghosttyRuntime?.terminalBrowserSettings?.stop()
         localAPIService?.stop()
         windowOrderDiagnostics.stop()
-        let riskySessionCount = (sessionStore?.sessionsAtRiskOnQuitCount ?? 0)
+        let riskySessionCount =
+            (sessionStore?.sessionsAtRiskOnQuitCount ?? 0)
             + (floatingPanelController?.sessionsAtRiskOnQuit.count ?? 0)
             + (popUpTerminalController?.sessionsAtRiskOnQuit.count ?? 0)
         logger.info(
@@ -866,7 +877,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWindow.didResizeNotification,
             NSWindow.didMoveNotification,
             NSWindow.didEndLiveResizeNotification,
-            NSWindow.willCloseNotification
+            NSWindow.willCloseNotification,
         ] {
             NotificationCenter.default.removeObserver(self, name: name, object: nil)
         }
@@ -1112,8 +1123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     localized: "Quit will be canceled unless you confirm.",
                     comment: "Quit warning with unsent pull request drafts and no timeout")
                 : String(
-                localized: "macOS will quit awesoMux automatically in a few seconds unless you cancel.",
-                comment: "System quit warning body explaining the alert times out and defaults to quitting."
+                    localized: "macOS will quit awesoMux automatically in a few seconds unless you cancel.",
+                    comment: "System quit warning body explaining the alert times out and defaults to quitting."
                 ))
 
         // Cancel added first → NSAlert auto-makes it the Return-key default,
@@ -1121,14 +1132,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Return must not destroy work). The timeout below — not the
         // keyboard default — is what makes this dialog resolve to quit if
         // the user doesn't respond in time.
-        alert.addButton(withTitle: String(
-            localized: "Cancel",
-            comment: "Default button on the system quit warning dialog. Cancels the system-initiated quit."
-        ))
-        let quitButton = alert.addButton(withTitle: String(
-            localized: "Quit Anyway",
-            comment: "Destructive button on the system quit warning dialog. Quits the app despite running activity."
-        ))
+        alert.addButton(
+            withTitle: String(
+                localized: "Cancel",
+                comment: "Default button on the system quit warning dialog. Cancels the system-initiated quit."
+            ))
+        let quitButton = alert.addButton(
+            withTitle: String(
+                localized: "Quit Anyway",
+                comment: "Destructive button on the system quit warning dialog. Quits the app despite running activity."
+            ))
         quitButton.hasDestructiveAction = true
 
         var didResolve = false
@@ -1214,19 +1227,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // button — accidental Return on this dialog must NOT destroy work.
         // The destructive button is marked so VoiceOver announces it as
         // such and macOS renders it accordingly.
-        alert.addButton(withTitle: String(
-            localized: "Cancel",
-            comment: "Default button on the quit confirmation dialog. Cancels the quit."
-        ))
-        let quitButton = alert.addButton(withTitle: String(
-            localized: "Quit Anyway",
-            comment: "Destructive button on the quit confirmation dialog. Quits the app despite running activity."
-        ))
+        alert.addButton(
+            withTitle: String(
+                localized: "Cancel",
+                comment: "Default button on the quit confirmation dialog. Cancels the quit."
+            ))
+        let quitButton = alert.addButton(
+            withTitle: String(
+                localized: "Quit Anyway",
+                comment: "Destructive button on the quit confirmation dialog. Quits the app despite running activity."
+            ))
         quitButton.hasDestructiveAction = true
-        alert.informativeText += "\n\n" + String(
-            localized: "Press ⌘Return to quit anyway. Esc cancels.",
-            comment: "Keyboard hint line on the quit confirmation dialog."
-        )
+        alert.informativeText +=
+            "\n\n"
+            + String(
+                localized: "Press ⌘Return to quit anyway. Esc cancels.",
+                comment: "Keyboard hint line on the quit confirmation dialog."
+            )
 
         let reply: (NSApplication.ModalResponse) -> Void = { [weak self, weak alert] response in
             self?.isQuitRiskAlertPresented = false
@@ -1294,9 +1311,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         switch target {
         case .sheet(let id):
-            guard let window = (focusedWindows + orderedWindows).first(where: {
-                ObjectIdentifier($0) == id
-            }) else {
+            guard
+                let window = (focusedWindows + orderedWindows).first(where: {
+                    ObjectIdentifier($0) == id
+                })
+            else {
                 return .appModal
             }
             return .sheet(window)
@@ -1309,7 +1328,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let titlePreview = sessions.prefix(3)
             .map { "“\(AwesoMuxApp.sanitizedAlertTitle($0.title))”" }
             .joined(separator: ", ")
-        let extra = sessions.count > 3
+        let extra =
+            sessions.count > 3
             ? LocalizedPluralStrings.quitOverflowSuffix(count: sessions.count - 3)
             : ""
         // Tailor the noun to the actual cause. "Agent activity"
@@ -1375,7 +1395,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let isAppActive = isAppActiveOverride ?? NSApp.isActive
-        let outputMarksNeedsAttention = appSettingsStore?
+        let outputMarksNeedsAttention =
+            appSettingsStore?
             .config
             .workspaces
             .outputMarksNeedsAttention ?? true
@@ -1470,7 +1491,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             let rollup = session.agentRollup()
             guard WorkspaceAttentionAnnouncementTracker.isAnnounceWorthy(rollup.state),
-                  !WorkspaceAttentionAnnouncementTracker.isDuplicateOfSpecificAnnouncement(rollup) else {
+                !WorkspaceAttentionAnnouncementTracker.isDuplicateOfSpecificAnnouncement(rollup)
+            else {
                 return nil
             }
             return WorkspaceAttentionAnnouncementTracker.Announcement(
@@ -1586,7 +1608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notification: .announcementRequested,
                 userInfo: [
                     .announcement: dockBadgeAnnouncement(total: total),
-                    .priority: NSAccessibilityPriorityLevel.medium.rawValue
+                    .priority: NSAccessibilityPriorityLevel.medium.rawValue,
                 ]
             )
         }
@@ -1616,9 +1638,10 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         // away case; let the foreground path stay quiet save for the
         // already-firing visibleState channels.
         let isActive = MainActor.assumeIsolated { NSApp.isActive }
-        let isTurnDone = notification.request.content.userInfo[
-            WorkspaceNotificationUserInfoKey.kind
-        ] as? String == WorkspaceNotificationUserInfoKey.turnDoneKindValue
+        let isTurnDone =
+            notification.request.content.userInfo[
+                WorkspaceNotificationUserInfoKey.kind
+            ] as? String == WorkspaceNotificationUserInfoKey.turnDoneKindValue
         let options = MainActor.assumeIsolated {
             notificationBridge.foregroundPresentationOptions(
                 isAppActive: isActive,

@@ -246,7 +246,8 @@ final class SessionManagerController {
         _ panel: FloatingSwiftUIPanelWindow,
         relativeTo anchorWindow: NSWindow?
     ) {
-        let screenFrame = anchorWindow?.screen?.visibleFrame
+        let screenFrame =
+            anchorWindow?.screen?.visibleFrame
             ?? NSScreen.main?.visibleFrame
             ?? NSScreen.screens.first?.visibleFrame
         guard let screenFrame else {
@@ -267,10 +268,11 @@ final class SessionManagerController {
         let maxX = max(minX, screenFrame.maxX - size.width - inset)
         let minY = screenFrame.minY + inset
         let maxY = max(minY, screenFrame.maxY - size.height - inset)
-        panel.setFrameOrigin(CGPoint(
-            x: min(max(unclampedX, minX), maxX),
-            y: min(max(unclampedY, minY), maxY)
-        ))
+        panel.setFrameOrigin(
+            CGPoint(
+                x: min(max(unclampedX, minX), maxX),
+                y: min(max(unclampedY, minY), maxY)
+            ))
         panel.invalidateShadow()
     }
 }

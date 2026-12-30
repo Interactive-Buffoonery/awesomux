@@ -155,12 +155,12 @@ struct RichInputComposerSheet: View {
                             localized: "Write a prompt to send to this document's terminal…",
                             comment: "Placeholder in the composer that stages a prompt into the document's associated terminal")
                 )
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.aw.text2)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 10)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                .font(.system(size: 13))
+                .foregroundStyle(Color.aw.text2)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 10)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             RichInputTextView(
                 text: $draft,
@@ -193,8 +193,8 @@ struct RichInputComposerSheet: View {
                         comment: "Keyboard and manual paste instructions in the Codex copy composer")
                     : String(localized: "Return pastes into the terminal · ⇧Return or ⌥Return for a new line")
             )
-                .font(.system(size: 11))
-                .foregroundStyle(Color.aw.text2)
+            .font(.system(size: 11))
+            .foregroundStyle(Color.aw.text2)
             Spacer()
             Button(String(localized: "Cancel", comment: "Button to dismiss the rich-input composer"), action: onClose)
                 .buttonStyle(.plain)
@@ -205,9 +205,9 @@ struct RichInputComposerSheet: View {
                     ? String(localized: "Copy", comment: "Button to copy the composed Codex prompt")
                     : String(localized: "Send", comment: "Button to stage the composed prompt into the terminal"), action: send
             )
-                .buttonStyle(.borderedProminent)
-                .tint(Color.aw.mauve)
-                .disabled(!canSend)
+            .buttonStyle(.borderedProminent)
+            .tint(Color.aw.mauve)
+            .disabled(!canSend)
         }
         .padding(16)
     }
@@ -285,9 +285,9 @@ private struct RichInputTextView: NSViewRepresentable {
                     localized: "Return copies the prompt. Paste into Codex when ready. Shift-Return or Option-Return inserts a new line.",
                     comment: "Accessibility help for the copy composer's Return key")
                 : String(
-                localized: "Return pastes into the terminal. Shift-Return or Option-Return inserts a new line.",
-                comment: "Accessibility help describing the composer's Return-key behavior"
-            )
+                    localized: "Return pastes into the terminal. Shift-Return or Option-Return inserts a new line.",
+                    comment: "Accessibility help describing the composer's Return-key behavior"
+                )
         )
 
         scrollView.documentView = textView

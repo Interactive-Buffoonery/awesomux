@@ -577,7 +577,7 @@ extension ProcessAgentPluginRunner {
                 MutationStep(["plugin", "uninstall", ref.pluginRef, "--scope", "user"])
             } + [
                 MutationStep(["plugin", "marketplace", "remove", preferredRef.marketplaceName, "--scope", "user"])
-        ]
+            ]
         if let failure = await runMutationSteps(
             executable: executable,
             steps: steps,
@@ -616,9 +616,9 @@ extension ProcessAgentPluginRunner {
                 + targetRefs.filter { $0 != ref }.map {
                     "claude plugin uninstall \($0.pluginRef) --scope user (only when the legacy install is present)"
                 } + [
-                "claude plugin marketplace add [generated awesoMux marketplace path]",
-                "claude plugin install \(ref.pluginRef) --scope user",
-            ]
+                    "claude plugin marketplace add [generated awesoMux marketplace path]",
+                    "claude plugin install \(ref.pluginRef) --scope user",
+                ]
         case .disable:
             return targetRefs.map {
                 "claude plugin disable \($0.pluginRef) (only when installed and enabled)"
@@ -627,7 +627,7 @@ extension ProcessAgentPluginRunner {
             return targetRefs.map {
                 "claude plugin uninstall \($0.pluginRef) --scope user (only when installed)"
             } + [
-                "claude plugin marketplace remove \(ref.marketplaceName) --scope user",
+                "claude plugin marketplace remove \(ref.marketplaceName) --scope user"
             ]
         }
     }

@@ -200,7 +200,6 @@ struct SessionStoreTerminalBackendMetadataTests {
         #expect(store.selectedSessionID == existing.id)
     }
 
-
     @Test(
         "amx metadata fails closed for unknown payloads",
         arguments: [

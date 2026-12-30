@@ -5,7 +5,7 @@ enum FloatingPanelEventPolicy {
     private static let escapeKeyCode = UInt16(kVK_Escape)
     private static let returnKeyCodes = Set<UInt16>([
         UInt16(kVK_Return),
-        UInt16(kVK_ANSI_KeypadEnter)
+        UInt16(kVK_ANSI_KeypadEnter),
     ])
 
     /// Matches pointer events that should re-key a non-key panel.
@@ -35,9 +35,10 @@ enum FloatingPanelEventPolicy {
 
     static func isCloseChord(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown,
-              !event.isARepeat,
-              normalizedModifiers(event.modifierFlags) == [.command],
-              let characters = event.charactersIgnoringModifiers else {
+            !event.isARepeat,
+            normalizedModifiers(event.modifierFlags) == [.command],
+            let characters = event.charactersIgnoringModifiers
+        else {
             return false
         }
 
@@ -66,9 +67,10 @@ enum FloatingPanelEventPolicy {
 
     static func isGlobalWorkspaceJumpChord(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown,
-              !event.isARepeat,
-              normalizedModifiers(event.modifierFlags) == [.command],
-              let characters = event.charactersIgnoringModifiers else {
+            !event.isARepeat,
+            normalizedModifiers(event.modifierFlags) == [.command],
+            let characters = event.charactersIgnoringModifiers
+        else {
             return false
         }
 

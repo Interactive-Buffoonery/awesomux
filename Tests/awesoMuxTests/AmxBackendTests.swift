@@ -13,7 +13,6 @@ import Testing
 @Suite("AmxBackend attach-command assembly")
 struct AmxBackendAttachCommandTests {
 
-
     @Test("existing-only attach cannot create or mutate labels")
     func existingOnlyAttach() throws {
         let id = try #require(TerminalSessionID(rawValue: "abc123-existing"))
@@ -423,7 +422,6 @@ struct AmxBackendRemoteOwnedAttachCommandTests {
     private static let sessionName = RemoteSessionName(rawValue: "dev")!
 
     private static let exitStatusFile = URL(fileURLWithPath: "/tmp/amx-test/session.exit")
-
 
     /// The whole of #235: nothing is asked for, and every place the backend can
     /// hide is checked on the far side. Asserted on the script rather than

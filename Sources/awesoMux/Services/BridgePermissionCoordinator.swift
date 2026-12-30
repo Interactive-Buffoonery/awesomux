@@ -58,10 +58,8 @@ final class BridgePermissionCoordinator {
     /// Fire-and-forget decision write. Synchronous by design so a write stays
     /// inside this MainActor's atomic section (the async hop into the connection
     /// actor lives in the production closure, not here). Generation-tagged per connection.
-    @ObservationIgnored private let sendDecision:
-        @MainActor @Sendable (BridgeEnvelope, BridgeConnectionActor.Generation) -> Void
-    @ObservationIgnored private let announce:
-        @MainActor @Sendable (String, NSAccessibilityPriorityLevel) -> Void
+    @ObservationIgnored private let sendDecision: @MainActor @Sendable (BridgeEnvelope, BridgeConnectionActor.Generation) -> Void
+    @ObservationIgnored private let announce: @MainActor @Sendable (String, NSAccessibilityPriorityLevel) -> Void
     /// Consent can change after attach. Recheck it for each request and
     /// before allowing a prompt that was already visible when consent changed.
     @ObservationIgnored private let permissionEnabled: @MainActor @Sendable () -> Bool
@@ -121,8 +119,9 @@ final class BridgePermissionCoordinator {
         paneDescriptor: @escaping @MainActor @Sendable () -> String? = { nil },
         now: @escaping @Sendable () -> Date = Date.init,
         sendDecision: @escaping @MainActor @Sendable (BridgeEnvelope, BridgeConnectionActor.Generation) -> Void,
-        announce: @escaping @MainActor @Sendable (String, NSAccessibilityPriorityLevel) -> Void
-            = { TerminalAccessibilityAnnouncer.announce($0, priority: $1) },
+        announce: @escaping @MainActor @Sendable (String, NSAccessibilityPriorityLevel) -> Void = {
+            TerminalAccessibilityAnnouncer.announce($0, priority: $1)
+        },
         permissionEnabled: @escaping @MainActor @Sendable () -> Bool = { true },
         pendingCountChanged: @escaping @MainActor @Sendable (Int, Int) -> Void = { _, _ in },
         sleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
@@ -240,7 +239,8 @@ final class BridgePermissionCoordinator {
         // admitted). A near-miss ({tool, other-target} / {other-tool, target})
         // does not match either and falls through to the prompt.
         if deadline > nowDate,
-           sessionGrants.contains(SessionGrant(tool: request.tool, target: request.target, generation: generation)) {
+            sessionGrants.contains(SessionGrant(tool: request.tool, target: request.target, generation: generation))
+        {
             writeDecision(inReplyTo: id, decision: .allow, scope: .session, target: request.target, generation: generation)
             return
         }
@@ -257,7 +257,8 @@ final class BridgePermissionCoordinator {
             order.append(id)
             publish()
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptArrivedAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptArrivedAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .high
             )
             rescheduleExpiry()
@@ -436,7 +437,8 @@ final class BridgePermissionCoordinator {
                 writeDecision(inReplyTo: id, decision: .deny, scope: .once, target: entry.target, generation: generation)
             }
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptTimedOutAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptTimedOutAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .medium
             )
         case .decisionApplied:
@@ -479,7 +481,8 @@ final class BridgePermissionCoordinator {
                 writeDecision(inReplyTo: entry.id, decision: .deny, scope: .once, target: entry.target, generation: generation)
             }
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptTimedOutAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptTimedOutAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .medium
             )
         }
@@ -502,13 +505,15 @@ final class BridgePermissionCoordinator {
         // handoff for a prompt that leaves the stage still focused.
         if hadActive {
             let nowDate = now()
-            let debounced = lastConnectionLostAnnouncedAt.map {
-                nowDate.timeIntervalSince($0) < Self.connectionLostAnnouncementDebounce
-            } ?? false
+            let debounced =
+                lastConnectionLostAnnouncedAt.map {
+                    nowDate.timeIntervalSince($0) < Self.connectionLostAnnouncementDebounce
+                } ?? false
             if !debounced {
                 lastConnectionLostAnnouncedAt = nowDate
                 announcePermission(
-                    TerminalAccessibilityAnnouncer.permissionPromptCancelledAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                    TerminalAccessibilityAnnouncer.permissionPromptCancelledAnnouncement(
+                        sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                     priority: .medium
                 )
             }
@@ -543,12 +548,14 @@ final class BridgePermissionCoordinator {
         switch effective {
         case .expired:
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptTimedOutAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptTimedOutAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .medium
             )
         case .cancelled, .connectionLost, .decisionApplied:
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptCancelledAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptCancelledAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .medium
             )
         }
@@ -561,7 +568,8 @@ final class BridgePermissionCoordinator {
         publish()
         if let newHead = order.first, newHead != previousHead {
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptAdvancedAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptAdvancedAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .medium
             )
         }
@@ -637,7 +645,8 @@ final class BridgePermissionCoordinator {
                 clearBookkeeping(id: id)
             }
             announcePermission(
-                TerminalAccessibilityAnnouncer.permissionPromptCancelledAnnouncement(sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
+                TerminalAccessibilityAnnouncer.permissionPromptCancelledAnnouncement(
+                    sessionTitle: paneTitle(), paneDescriptor: paneDescriptor()),
                 priority: .medium
             )
             finishResolution(previousHead: previousHead)

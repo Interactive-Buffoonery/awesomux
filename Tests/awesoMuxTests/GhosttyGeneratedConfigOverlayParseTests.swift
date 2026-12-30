@@ -21,12 +21,13 @@ struct GhosttyGeneratedConfigOverlayParseTests {
                 terminalAppearance: .defaultValue
             )
 
-            #expect(manager.loadConfigContents(
-                overlay.contents,
-                into: config,
-                filePrefix: overlay.filePrefix,
-                failureMode: .failRuntime
-            ), "Expected \(overlay.name) to parse cleanly")
+            #expect(
+                manager.loadConfigContents(
+                    overlay.contents,
+                    into: config,
+                    filePrefix: overlay.filePrefix,
+                    failureMode: .failRuntime
+                ), "Expected \(overlay.name) to parse cleanly")
             #expect(
                 ghostty_config_diagnostics_count(config) == 0,
                 "Expected \(overlay.name) to produce no libghostty diagnostics"
@@ -51,21 +52,23 @@ struct GhosttyGeneratedConfigOverlayParseTests {
                         confirmClipboardRead: confirmClipboardRead,
                         copyOnSelect: copyOnSelect
                     )
-                    overlays.append((
-                        name: "terminal \(clipboardWritePolicy.rawValue) read=\(confirmClipboardRead) copy=\(copyOnSelect.rawValue)",
-                        filePrefix: "test-awesomux-terminal",
-                        contents: terminalConfig.ghosttyOverrideConfigContents
-                    ))
+                    overlays.append(
+                        (
+                            name: "terminal \(clipboardWritePolicy.rawValue) read=\(confirmClipboardRead) copy=\(copyOnSelect.rawValue)",
+                            filePrefix: "test-awesomux-terminal",
+                            contents: terminalConfig.ghosttyOverrideConfigContents
+                        ))
                 }
             }
         }
 
         for appearance in terminalAppearances {
-            overlays.append((
-                name: appearance.name,
-                filePrefix: "test-awesomux-appearance",
-                contents: appearance.preferences.ghosttyOverrideConfigContents
-            ))
+            overlays.append(
+                (
+                    name: appearance.name,
+                    filePrefix: "test-awesomux-appearance",
+                    contents: appearance.preferences.ghosttyOverrideConfigContents
+                ))
         }
 
         return overlays
@@ -132,7 +135,7 @@ struct GhosttyGeneratedConfigOverlayParseTests {
                     monoFont: #"Fancy "Mono" \ Nerd"#,
                     terminalBackgroundMode: .ghostty
                 )
-            )
+            ),
         ]
     }
 }

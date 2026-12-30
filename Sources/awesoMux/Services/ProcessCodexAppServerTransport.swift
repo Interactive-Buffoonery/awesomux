@@ -10,8 +10,8 @@ import Foundation
 /// Owns the process lifetime: closed explicitly or on `deinit`.
 final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked Sendable {
     private let process: CodexAppServerProcess
-    private let inputPipe = Pipe() // our writes → child stdin
-    private let outputPipe = Pipe() // child stdout → our reads
+    private let inputPipe = Pipe()  // our writes → child stdin
+    private let outputPipe = Pipe()  // child stdout → our reads
 
     private let lock = NSLock()
     private let writeQueue = DispatchQueue(label: "app.awesomux.codex-stdin", qos: .userInitiated)
@@ -55,11 +55,13 @@ final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked 
         // the CLI spawn path in ProcessCommandRunner. An absolute/relative path is
         // tilde-expanded and checked directly. No PATH resolution here would fail
         // every machine that installs codex outside the hard-coded default.
-        guard let url = ProcessCommandRunner.resolveExecutable(
-            executable,
-            searchPath: defaultPath,
-            homeDirectoryURL: FileManager.default.homeDirectoryForCurrentUser
-        ) else {
+        guard
+            let url = ProcessCommandRunner.resolveExecutable(
+                executable,
+                searchPath: defaultPath,
+                homeDirectoryURL: FileManager.default.homeDirectoryForCurrentUser
+            )
+        else {
             throw CodexAppServerError.appServerUnavailable(
                 reason: "codex executable not found at \(executable)"
             )

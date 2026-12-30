@@ -54,7 +54,9 @@ import Testing
     /// near-cap recursion aborting the whole process on a shallow pool thread.
     private func runOnLargeStack(_ body: @escaping @Sendable () -> Void) -> Bool {
         let done = DispatchSemaphore(value: 0)
-        let thread = Thread { body(); done.signal() }
+        let thread = Thread {
+            body(); done.signal()
+        }
         thread.stackSize = 8 * 1024 * 1024
         thread.start()
         let completed = done.wait(timeout: .now() + 30) == .success
@@ -102,9 +104,10 @@ import Testing
 
     @Test func sessionShapedOverCapThrows() {
         let result = decodeSnapshot(
-            snapshotJSON(wrapping: nestedLayoutJSON(
-                splitCount: TerminalSplit.maxDecodedSplitDepth + 1, branch: .first
-            ))
+            snapshotJSON(
+                wrapping: nestedLayoutJSON(
+                    splitCount: TerminalSplit.maxDecodedSplitDepth + 1, branch: .first
+                ))
         )
         #expect(throws: DecodingError.self) { try result.get() }
     }

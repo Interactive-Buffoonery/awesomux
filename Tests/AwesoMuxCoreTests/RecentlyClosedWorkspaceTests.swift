@@ -75,7 +75,6 @@ struct RecentlyClosedWorkspaceTests {
         #expect(entries.first?.title == "fresh")
     }
 
-
     @Test("transient recovery never reaches the persisted file")
     func transientNotPersisted() throws {
         let shell = TerminalSession(

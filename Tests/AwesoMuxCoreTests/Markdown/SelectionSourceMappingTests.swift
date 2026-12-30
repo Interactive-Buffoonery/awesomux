@@ -79,10 +79,10 @@ struct SelectionSourceMappingTests {
         let src = "see <mark>this</mark><!-- USER COMMENT 1: x --> ok"
         let doc = AttributedMarkdownBuilder.build(src)
         // "this" occupies source bytes 10..<14 (after "see <mark>").
-        #expect(SelectionSourceMapping.spanTouchesExistingMark(4 ..< 10, in: doc) == false)
-        #expect(SelectionSourceMapping.spanTouchesExistingMark(14 ..< 18, in: doc) == false)
+        #expect(SelectionSourceMapping.spanTouchesExistingMark(4..<10, in: doc) == false)
+        #expect(SelectionSourceMapping.spanTouchesExistingMark(14..<18, in: doc) == false)
         // One byte of overlap on either edge trips it.
-        #expect(SelectionSourceMapping.spanTouchesExistingMark(9 ..< 11, in: doc) == true)
-        #expect(SelectionSourceMapping.spanTouchesExistingMark(13 ..< 15, in: doc) == true)
+        #expect(SelectionSourceMapping.spanTouchesExistingMark(9..<11, in: doc) == true)
+        #expect(SelectionSourceMapping.spanTouchesExistingMark(13..<15, in: doc) == true)
     }
 }

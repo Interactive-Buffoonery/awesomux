@@ -97,7 +97,8 @@ enum DiagnosticsProcessTree {
         } else if ShellRecognition.isRecognizedShell(row.executablePath) {
             kind = .shell
         } else if AgentProcessRecognition.agentKind(forCommand: row.executablePath) != nil
-                    || basename == "claude" || basename.hasPrefix("claude-") {
+            || basename == "claude" || basename.hasPrefix("claude-")
+        {
             kind = .agent
         } else if basename == "amx" || basename == "zmx" {
             kind = .bridge

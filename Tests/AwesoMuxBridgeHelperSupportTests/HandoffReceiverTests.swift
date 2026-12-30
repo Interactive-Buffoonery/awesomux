@@ -105,7 +105,7 @@ struct HandoffReceiverTests {
     @Test(
         "extra bytes leave no temporary or final file",
         arguments: [
-            (Data("abcde".utf8), 4),
+            (Data("abcde".utf8), 4)
         ])
     func rejectsWrongByteCount(payload: Data, expectedBytes: Int) throws {
         let home = try TemporaryDirectory(prefix: "handoff-home")

@@ -42,10 +42,11 @@ enum DockRecentWorkspaceMenu {
         bundle: Bundle = .main,
         locale: Locale = .current
     ) -> String {
-        displayTitle(forWorkspaceTitle: workspace.localizedTitle(
-            bundle: bundle,
-            locale: locale
-        ))
+        displayTitle(
+            forWorkspaceTitle: workspace.localizedTitle(
+                bundle: bundle,
+                locale: locale
+            ))
     }
 
     /// A live workspace as it appears in the Dock menu's open-workspaces

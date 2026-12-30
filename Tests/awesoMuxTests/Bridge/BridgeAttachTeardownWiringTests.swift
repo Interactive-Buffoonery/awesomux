@@ -26,9 +26,10 @@ struct BridgeAttachTeardownWiringTests {
     }
 
     private func makeFixture() throws -> Fixture {
-        let terminalSessionID = try #require(TerminalSessionID(
-            rawValue: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-        ))
+        let terminalSessionID = try #require(
+            TerminalSessionID(
+                rawValue: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+            ))
         let pane = TerminalPane(
             terminalSessionID: terminalSessionID,
             title: "bridge",
@@ -69,12 +70,13 @@ struct BridgeAttachTeardownWiringTests {
             syncExec: { _ in }
         )
         fixture.runtime.bridgeGenerationRegistry = registry
-        let channel = try #require(BridgeChannel.mint(
-            session: fixture.terminalSessionID,
-            previousGeneration: 0,
-            localSocketPath: "/tmp/l.sock",
-            remoteHome: "/Users/example"
-        ))
+        let channel = try #require(
+            BridgeChannel.mint(
+                session: fixture.terminalSessionID,
+                previousGeneration: 0,
+                localSocketPath: "/tmp/l.sock",
+                remoteHome: "/Users/example"
+            ))
         registry.register(
             BridgeGenerationRegistry.Generation(
                 controlPath: "/tmp/ctl",
@@ -174,12 +176,13 @@ struct BridgeAttachTeardownWiringTests {
             syncExec: { _ in }
         )
         fixture.runtime.bridgeGenerationRegistry = registry
-        let channel = try #require(BridgeChannel.mint(
-            session: fixture.terminalSessionID,
-            previousGeneration: 0,
-            localSocketPath: "/tmp/l.sock",
-            remoteHome: "/Users/example"
-        ))
+        let channel = try #require(
+            BridgeChannel.mint(
+                session: fixture.terminalSessionID,
+                previousGeneration: 0,
+                localSocketPath: "/tmp/l.sock",
+                remoteHome: "/Users/example"
+            ))
         registry.register(
             BridgeGenerationRegistry.Generation(
                 controlPath: "/tmp/ctl",

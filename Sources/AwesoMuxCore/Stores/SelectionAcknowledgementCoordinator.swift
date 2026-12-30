@@ -39,10 +39,11 @@ final class SelectionAcknowledgementCoordinator {
     func schedule(
         selectedSessionID: TerminalSession.ID?,
         baseline: SelectionAcknowledgementBaseline?,
-        acknowledgeIfCurrent: @escaping @MainActor @Sendable (
-            _ selectedSessionID: TerminalSession.ID,
-            _ baseline: SelectionAcknowledgementBaseline
-        ) -> Void
+        acknowledgeIfCurrent:
+            @escaping @MainActor @Sendable (
+                _ selectedSessionID: TerminalSession.ID,
+                _ baseline: SelectionAcknowledgementBaseline
+            ) -> Void
     ) {
         cancel()
 

@@ -205,32 +205,32 @@ struct RemotePaneDisconnectedView: View {
                 .fill(Color.aw.surface.terminal)
 
             ScrollView(.vertical) {
-            VStack(spacing: 18) {
-                ContentUnavailableView {
-                    Label(content.title, systemImage: "wifi.slash")
-                } description: {
-                    Text(content.description)
-                }
-                .foregroundStyle(.secondary)
-
-                RemoteReconnectButton(
-                    title: content.buttonLabel,
-                    isEnabled: content.buttonEnabled,
-                    accent: accentResolver.accent
-                ) {
-                    if liveTarget != nil, !isRemoteOwned,
-                        !appSettingsStore.terminal.value.commandBridgeEnabled
-                    {
-                        appSettingsStore.terminal.update { $0.commandBridgeEnabled = true }
-                        guard appSettingsStore.terminal.value.commandBridgeEnabled else {
-                            TerminalAccessibilityAnnouncer.announceSettingsError(settingsErrorMessage)
-                            return
-                        }
+                VStack(spacing: 18) {
+                    ContentUnavailableView {
+                        Label(content.title, systemImage: "wifi.slash")
+                    } description: {
+                        Text(content.description)
                     }
-                    runtime.reconnectRemotePane(in: paneID)
-                }
-                .frame(height: 30)
-                .fixedSize()
+                    .foregroundStyle(.secondary)
+
+                    RemoteReconnectButton(
+                        title: content.buttonLabel,
+                        isEnabled: content.buttonEnabled,
+                        accent: accentResolver.accent
+                    ) {
+                        if liveTarget != nil, !isRemoteOwned,
+                            !appSettingsStore.terminal.value.commandBridgeEnabled
+                        {
+                            appSettingsStore.terminal.update { $0.commandBridgeEnabled = true }
+                            guard appSettingsStore.terminal.value.commandBridgeEnabled else {
+                                TerminalAccessibilityAnnouncer.announceSettingsError(settingsErrorMessage)
+                                return
+                            }
+                        }
+                        runtime.reconnectRemotePane(in: paneID)
+                    }
+                    .frame(height: 30)
+                    .fixedSize()
                     .layoutPriority(1)
 
                     if isDisconnected, let diagnostic = state.context.diagnosticText {
@@ -267,14 +267,14 @@ struct RemotePaneDisconnectedView: View {
                         }
                     }
 
-                if let settingsErrorMessage {
-                    Text(settingsErrorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let settingsErrorMessage {
+                        Text(settingsErrorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            }
-            .padding(32)
+                .padding(32)
                 .frame(maxWidth: .infinity)
             }
         }

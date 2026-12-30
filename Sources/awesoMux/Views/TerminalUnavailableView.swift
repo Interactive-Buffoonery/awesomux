@@ -79,7 +79,7 @@ struct RuntimeUnavailableView: View {
             notification: .announcementRequested,
             userInfo: [
                 .announcement: announcement,
-                .priority: NSAccessibilityPriorityLevel.medium.rawValue
+                .priority: NSAccessibilityPriorityLevel.medium.rawValue,
             ]
         )
     }

@@ -102,7 +102,8 @@ public struct RecentlyClosedWorkspace: Codable, Hashable, Sendable {
 
         // Recently closed entries store raw layouts, so legacy document leaves
         // need the same v5 migration as TerminalSession snapshots.
-        let schemaVersion = (decoder.userInfo[.snapshotSchemaVersion] as? Int)
+        let schemaVersion =
+            (decoder.userInfo[.snapshotSchemaVersion] as? Int)
             ?? SessionSnapshot.assumedLegacyVersionWhenAbsent
         if schemaVersion < 5 {
             layout = DocumentGroupMigration.migratingLegacyDocumentLeaves(in: layout)
@@ -113,7 +114,8 @@ public struct RecentlyClosedWorkspace: Codable, Hashable, Sendable {
         let agentKind = try container.decode(AgentKind.self, forKey: .agentKind)
         let syntheticTitle: SyntheticSessionTitle?
         if schemaVersion < 6 {
-            syntheticTitle = isTitleUserEdited
+            syntheticTitle =
+                isTitleUserEdited
                 ? nil
                 : SyntheticSessionTitle.inferred(
                     from: title,

@@ -23,11 +23,12 @@ struct DiagnosticsHistory: Equatable, Sendable {
     }
 
     mutating func append(_ snapshot: DiagnosticsProcessSnapshot) {
-        append(DiagnosticsHistorySample(
-            timestamp: snapshot.collectedAt,
-            cpuPercent: snapshot.aggregateCPUPercent,
-            residentBytes: snapshot.aggregateResidentBytes
-        ))
+        append(
+            DiagnosticsHistorySample(
+                timestamp: snapshot.collectedAt,
+                cpuPercent: snapshot.aggregateCPUPercent,
+                residentBytes: snapshot.aggregateResidentBytes
+            ))
     }
 
     func projection(

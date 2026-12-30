@@ -295,11 +295,12 @@ struct WorkspaceAttentionReducerTests {
         var session = TerminalSession(
             title: "split",
             workingDirectory: "~",
-            layout: .split(TerminalSplit(
-                orientation: .vertical,
-                first: .pane(needy),
-                second: .pane(sibling)
-            )),
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .pane(needy),
+                    second: .pane(sibling)
+                )),
             activePaneID: needy.id
         )
 
@@ -404,11 +405,12 @@ struct WorkspaceAttentionReducerTests {
         var session = TerminalSession(
             title: "split",
             workingDirectory: "~",
-            layout: .split(TerminalSplit(
-                orientation: .vertical,
-                first: .pane(a),
-                second: .pane(b)
-            )),
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .pane(a),
+                    second: .pane(b)
+                )),
             activePaneID: a.id
         )
 

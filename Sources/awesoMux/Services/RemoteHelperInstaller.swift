@@ -970,12 +970,12 @@ enum RemoteHelperInstaller {
     }
 
     private static func platformName(_ platform: Platform) -> String {
-            switch platform {
-            case .macOSArm64:
-                "macOS · arm64"
-            case .linux(let architecture):
-                "Linux · \(architecture.rawValue)"
-            }
+        switch platform {
+        case .macOSArm64:
+            "macOS · arm64"
+        case .linux(let architecture):
+            "Linux · \(architecture.rawValue)"
+        }
     }
 
     @MainActor

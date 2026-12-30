@@ -20,7 +20,7 @@ struct TerminalDiagnosticsTests {
             "SSH_CLIENT": "",
             "SSH_TTY": "",
             "AWESOMUX_AGENT_EVENT_FILE": "/Users/example/.private/event.jsonl",
-            "HOME": "/Users/example"
+            "HOME": "/Users/example",
         ])
 
         #expect(snapshot.logFields.contains("term=xterm-ghostty"))
@@ -45,7 +45,7 @@ struct TerminalDiagnosticsTests {
             "COLORFGBG": "15;0",
             "NO_COLOR": "please-disable",
             "FORCE_COLOR": "/tmp/secret",
-            "TERM_PROGRAM": #"Bad\Program"#
+            "TERM_PROGRAM": #"Bad\Program"#,
         ])
 
         #expect(snapshot.term == "redacted")

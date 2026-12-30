@@ -17,8 +17,8 @@ public extension LegacySettingsSnapshot {
 
     init?(persistedUserDefaults defaults: UserDefaults, domainName: String? = Bundle.main.bundleIdentifier) {
         guard let domainName,
-              let domain = defaults.persistentDomain(forName: domainName),
-              domain.keys.contains(where: LegacySettingsKey.allKeys.contains)
+            let domain = defaults.persistentDomain(forName: domainName),
+            domain.keys.contains(where: LegacySettingsKey.allKeys.contains)
         else {
             return nil
         }
@@ -93,6 +93,6 @@ private enum LegacySettingsKey {
         respectDoNotDisturb,
         rememberToolTrust,
         defaultWorkspaceGroup,
-        outputMarksNeedsAttention
+        outputMarksNeedsAttention,
     ]
 }

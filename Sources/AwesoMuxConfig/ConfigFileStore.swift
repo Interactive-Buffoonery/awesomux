@@ -258,9 +258,11 @@ public struct ConfigFileStore: Sendable {
     /// the path is not a symlink, doesn't exist, or the destination can't
     /// be read.
     func resolvedConfigURL() -> URL {
-        guard let destination = try? FileManager.default.destinationOfSymbolicLink(
-            atPath: configURL.path
-        ) else {
+        guard
+            let destination = try? FileManager.default.destinationOfSymbolicLink(
+                atPath: configURL.path
+            )
+        else {
             return configURL
         }
 
@@ -268,7 +270,8 @@ public struct ConfigFileStore: Sendable {
             return URL(fileURLWithPath: destination)
         }
 
-        return configURL
+        return
+            configURL
             .deletingLastPathComponent()
             .appendingPathComponent(destination)
             .standardizedFileURL

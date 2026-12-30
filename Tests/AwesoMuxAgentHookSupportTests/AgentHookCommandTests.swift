@@ -321,25 +321,25 @@ struct AgentHookCommandTests {
 
     private static let invalidInvocations: [([String], Data)] =
         [
-        Data("{".utf8),
-        Data("{}".utf8),
-        Data(#"{"hook_event_name":"UnknownEvent"}"#.utf8),
-        Data(#"{"hook_event_name":"PreCompact"}"#.utf8),
-        Data(#"{"hook_event_name":"PostCompact"}"#.utf8),
+            Data("{".utf8),
+            Data("{}".utf8),
+            Data(#"{"hook_event_name":"UnknownEvent"}"#.utf8),
+            Data(#"{"hook_event_name":"PreCompact"}"#.utf8),
+            Data(#"{"hook_event_name":"PostCompact"}"#.utf8),
         ].map { (["--provider", "codex"], $0) }
         + [
-        [],
-        ["--provider"],
-        ["--provider", "gemini"],
-        ["--source", "codex"],
-        ["--provider", "codex", "--phase", "toolStart"],
+            [],
+            ["--provider"],
+            ["--provider", "gemini"],
+            ["--source", "codex"],
+            ["--provider", "codex", "--phase", "toolStart"],
         ].map { ($0, hookPayload("SessionStart")) }
         + [
-        ["open-document"],
-        ["open-document", "--provider", "gemini", "/tmp/notes.md"],
-        ["open-document", "--source", "codex", "/tmp/notes.md"],
-        ["open-document", "--provider", "codex"],
-        ["open-document", "--provider", "codex", "/tmp/notes.md", "extra"],
+            ["open-document"],
+            ["open-document", "--provider", "gemini", "/tmp/notes.md"],
+            ["open-document", "--source", "codex", "/tmp/notes.md"],
+            ["open-document", "--provider", "codex"],
+            ["open-document", "--provider", "codex", "/tmp/notes.md", "extra"],
         ].map { ($0, Data()) }
         + [
             "notes.md",

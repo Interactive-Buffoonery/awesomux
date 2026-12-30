@@ -201,7 +201,7 @@ public final class HelperConnection {
             }
             let timeoutMilliseconds = Int32(min(pollInterval * 1_000, Double(Int32.max)).rounded(.up))
             #if canImport(Darwin)
-            let pollResult = Darwin.poll(&descriptor, 1, timeoutMilliseconds)
+                let pollResult = Darwin.poll(&descriptor, 1, timeoutMilliseconds)
             #elseif canImport(Glibc)
                 let pollResult = Glibc.poll(&descriptor, 1, timeoutMilliseconds)
             #elseif canImport(Musl)

@@ -58,7 +58,8 @@ struct AgentPluginDiagnostics: Equatable, Sendable {
 
         var searchStart = result.startIndex
         while searchStart < result.endIndex,
-              let range = result.range(of: home, range: searchStart ..< result.endIndex) {
+            let range = result.range(of: home, range: searchStart..<result.endIndex)
+        {
             let afterHome = range.upperBound
             let isBoundary: Bool
             if afterHome == result.endIndex {
@@ -74,11 +75,12 @@ struct AgentPluginDiagnostics: Equatable, Sendable {
             if isBoundary {
                 let lowerBoundOffset = result.distance(from: result.startIndex, to: range.lowerBound)
                 result.replaceSubrange(range, with: "~")
-                searchStart = result.index(
-                    result.startIndex,
-                    offsetBy: lowerBoundOffset + 1,
-                    limitedBy: result.endIndex
-                ) ?? result.endIndex
+                searchStart =
+                    result.index(
+                        result.startIndex,
+                        offsetBy: lowerBoundOffset + 1,
+                        limitedBy: result.endIndex
+                    ) ?? result.endIndex
             } else {
                 searchStart = range.upperBound
             }

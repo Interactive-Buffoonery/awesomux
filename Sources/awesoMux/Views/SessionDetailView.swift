@@ -916,17 +916,17 @@ private struct AgentAttentionBar: View {
         }
     }
     @ViewBuilder private var actions: some View {
-                Button(
-                    row.attentionReason == .permissionPrompt
-                        ? String(localized: "Go to waiting pane", comment: "Navigate without approving or answering")
-                        : String(localized: "Go to pane", comment: "Navigate to the pane with attention"), action: onNavigate)
-                if row.canMarkSeen {
-                    Button(String(localized: "Mark as seen", comment: "Clear notification without approving a request"), action: onMarkSeen)
-                        .accessibilityHint(
-                            String(
-                                localized: "Clears the notification; permission approval remains separate",
-                                comment: "Mark seen boundary hint"))
-                }
+        Button(
+            row.attentionReason == .permissionPrompt
+                ? String(localized: "Go to waiting pane", comment: "Navigate without approving or answering")
+                : String(localized: "Go to pane", comment: "Navigate to the pane with attention"), action: onNavigate)
+        if row.canMarkSeen {
+            Button(String(localized: "Mark as seen", comment: "Clear notification without approving a request"), action: onMarkSeen)
+                .accessibilityHint(
+                    String(
+                        localized: "Clears the notification; permission approval remains separate",
+                        comment: "Mark seen boundary hint"))
+        }
     }
 
 }

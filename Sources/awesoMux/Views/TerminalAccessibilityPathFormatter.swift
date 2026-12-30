@@ -17,9 +17,11 @@ enum TerminalAccessibilityPathFormatter {
     /// handling is intentionally omitted to match the `compactTitle` house
     /// decision in AwesoMuxApp — isolates add spoken artifacts, not clarity.
     static func sanitizedForSpeech(_ value: String) -> String {
-        String(String.UnicodeScalarView(value.unicodeScalars.map { scalar in
-            (scalar.value < 0x20 || scalar.value == 0x7F) ? " " : scalar
-        }))
+        String(
+            String.UnicodeScalarView(
+                value.unicodeScalars.map { scalar in
+                    (scalar.value < 0x20 || scalar.value == 0x7F) ? " " : scalar
+                }))
     }
 
     static func format(_ path: String) -> String {
@@ -38,7 +40,8 @@ enum TerminalAccessibilityPathFormatter {
     }
 
     private static func compactDeepPath(_ path: String) -> String {
-        let components = path
+        let components =
+            path
             .split(separator: "/", omittingEmptySubsequences: true)
             .map(String.init)
         guard components.count > 3 else {

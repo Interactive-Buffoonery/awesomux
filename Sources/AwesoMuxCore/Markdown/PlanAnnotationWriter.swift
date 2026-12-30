@@ -51,13 +51,15 @@ public enum PlanAnnotationWriter {
             guard let r = block.range else { return }
             for lineNumber in r.lowerBound.line...r.upperBound.line {
                 guard let lineStart = mapper.utf8Offset(forLine: lineNumber, column: 1) else { continue }
-                let lineEnd = mapper.utf8Offset(forLine: lineNumber + 1, column: 1).map { $0 - 1 }
+                let lineEnd =
+                    mapper.utf8Offset(forLine: lineNumber + 1, column: 1).map { $0 - 1 }
                     ?? sourceByteCount
                 if sourceBytes == nil { sourceBytes = Array(source.utf8) }
                 let lineText = String(decoding: sourceBytes![lineStart..<lineEnd], as: UTF8.self)
                 guard let lo = lineText.range(of: "<!--"),
-                      let hi = lineText.range(of: "-->", options: .backwards),
-                      lo.lowerBound < hi.upperBound else { continue }
+                    let hi = lineText.range(of: "-->", options: .backwards),
+                    lo.lowerBound < hi.upperBound
+                else { continue }
                 let comment = String(lineText[lo.lowerBound..<hi.upperBound])
                 let start = lineStart + lineText[..<lo.lowerBound].utf8.count
                 record(text: comment, range: start..<(start + comment.utf8.count))
@@ -124,14 +126,17 @@ public enum PlanAnnotationWriter {
         let existing = existingIDs(in: source)
         let newID = id ?? PlanAnnotationMarker.generateID(existing: existing)
         guard PlanAnnotationMarker.isToken(newID), !existing.contains(newID),
-              let marker = PlanAnnotationMarker.annotation(.init(
-                  id: newID, author: author, intent: intent, payload: payload
-              )).serialized()
+            let marker = PlanAnnotationMarker.annotation(
+                .init(
+                    id: newID, author: author, intent: intent, payload: payload
+                )
+            ).serialized()
         else { return nil }
         let bytes = Array(source.utf8)
         let before = String(decoding: bytes[..<span.lowerBound], as: UTF8.self)
         let inner = String(decoding: bytes[span], as: UTF8.self)
-        let after = span.upperBound == bytes.count
+        let after =
+            span.upperBound == bytes.count
             ? ""
             : String(decoding: bytes[span.upperBound...], as: UTF8.self)
         return (before + "<mark>\(inner)</mark>" + marker + after, newID)
@@ -151,9 +156,11 @@ public enum PlanAnnotationWriter {
         let newID = id ?? PlanAnnotationMarker.generateID(existing: existing)
         // Document-level intents are comment-only (span intents demote anyway).
         guard PlanAnnotationMarker.isToken(newID), !existing.contains(newID),
-              let marker = PlanAnnotationMarker.annotation(.init(
-                  id: newID, author: author, payload: payload
-              )).serialized()
+            let marker = PlanAnnotationMarker.annotation(
+                .init(
+                    id: newID, author: author, payload: payload
+                )
+            ).serialized()
         else { return nil }
         return (appendingOwnLine(marker, to: source), newID)
     }
@@ -198,9 +205,13 @@ public enum PlanAnnotationWriter {
         payload: String
     ) -> String? {
         let markers = locatedMarkers(in: source)
-        guard let noteMarker = PlanAnnotationMarker.note(.init(
-            annotationID: id, author: author, payload: payload
-        )).serialized() else { return nil }
+        guard
+            let noteMarker = PlanAnnotationMarker.note(
+                .init(
+                    annotationID: id, author: author, payload: payload
+                )
+            ).serialized()
+        else { return nil }
         let occurrences = annotationOccurrences(id: id, in: markers)
         guard let target = occurrences.first else {
             return appendingOwnLine(noteMarker, to: source)
@@ -307,8 +318,9 @@ public enum PlanAnnotationWriter {
         guard inner.uppercased().hasPrefix("USER COMMENT") else { return nil }
         let after = inner.dropFirst("USER COMMENT".count).trimmingCharacters(in: .whitespaces)
         guard let colon = after.firstIndex(of: ":"),
-              let n = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
-              n > 0 else { return nil }
+            let n = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
+            n > 0
+        else { return nil }
         let note = after[after.index(after: colon)...]
             .trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: "\\|", with: "|")
@@ -336,7 +348,8 @@ public enum PlanAnnotationWriter {
     ) -> String {
         let bytes = Array(source.utf8)
         let before = String(decoding: bytes[..<range.lowerBound], as: UTF8.self)
-        let after = range.upperBound == bytes.count
+        let after =
+            range.upperBound == bytes.count
             ? ""
             : String(decoding: bytes[range.upperBound...], as: UTF8.self)
         return before + replacement + after
@@ -380,7 +393,7 @@ public enum PlanAnnotationWriter {
         let openTag = Array("<mark>".utf8)
         let closeEnd = markerRange.lowerBound
         guard closeEnd >= closeTag.count,
-              bytes[(closeEnd - closeTag.count)..<closeEnd].elementsEqual(closeTag)
+            bytes[(closeEnd - closeTag.count)..<closeEnd].elementsEqual(closeTag)
         else { return nil }
         let closeStart = closeEnd - closeTag.count
 
@@ -391,7 +404,8 @@ public enum PlanAnnotationWriter {
                 return (i..<markerRange.upperBound, inner)
             }
             if i + closeTag.count <= closeStart,
-               bytes[i..<(i + closeTag.count)].elementsEqual(closeTag) {
+                bytes[i..<(i + closeTag.count)].elementsEqual(closeTag)
+            {
                 return nil
             }
             i -= 1

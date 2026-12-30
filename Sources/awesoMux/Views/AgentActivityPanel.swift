@@ -443,7 +443,7 @@ struct AgentActivityPanel: View {
                     }
                     if !compact && !item.workspaceText.isEmpty {
                         Text(verbatim: item.workspaceText)
-                                .awFont(AwFont.Mono.meta)
+                            .awFont(AwFont.Mono.meta)
                             .foregroundStyle(Color.aw.railText)
                             .lineLimit(2)
                     }

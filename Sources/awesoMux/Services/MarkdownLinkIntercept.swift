@@ -23,7 +23,8 @@ enum MarkdownLinkIntercept {
             parsesInlineFragment: false
         )
         guard DocumentURLValidator.allowedExtensions.contains((payload.path as NSString).pathExtension.lowercased()),
-              !containsUnsafePathScalars(payload.path) else {
+            !containsUnsafePathScalars(payload.path)
+        else {
             return nil
         }
         return fileURL(for: payload)
@@ -67,7 +68,8 @@ enum MarkdownLinkIntercept {
         // rejected by INT-622's tests; joining it literally under the cwd
         // would silently widen that scope.
         guard !payload.path.hasPrefix("~"),
-              let baseDirectory, baseDirectory.hasPrefix("/") else {
+            let baseDirectory, baseDirectory.hasPrefix("/")
+        else {
             return nil
         }
         // The join below is lexical: with a nonexistent base (deleted
@@ -79,7 +81,8 @@ enum MarkdownLinkIntercept {
         // canonicalize ordering.
         var baseIsDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: baseDirectory, isDirectory: &baseIsDirectory),
-              baseIsDirectory.boolValue else {
+            baseIsDirectory.boolValue
+        else {
             return nil
         }
         var resolvedPayload = payload
@@ -87,8 +90,9 @@ enum MarkdownLinkIntercept {
         let fileURL = fileURL(for: resolvedPayload)
         var isDirectory: ObjCBool = false
         guard shouldOpenAsDocument(fileURL),
-              FileManager.default.fileExists(atPath: resolvedPayload.path, isDirectory: &isDirectory),
-              !isDirectory.boolValue else {
+            FileManager.default.fileExists(atPath: resolvedPayload.path, isDirectory: &isDirectory),
+            !isDirectory.boolValue
+        else {
             return nil
         }
         return fileURL
@@ -410,17 +414,19 @@ enum MarkdownLinkIntercept {
     ) -> (range: Range<String.Index>, line: Int, column: Int?)? {
         let nameStart = path.lastIndex(of: "/").map { path.index(after: $0) } ?? path.startIndex
         guard let lastColon = path.lastIndex(of: ":"),
-              lastColon >= nameStart,
-              lastColon < path.index(before: path.endIndex),
-              let lastNumber = Int(path[path.index(after: lastColon)...]) else {
+            lastColon >= nameStart,
+            lastColon < path.index(before: path.endIndex),
+            let lastNumber = Int(path[path.index(after: lastColon)...])
+        else {
             return nil
         }
 
         let beforeLastColon = path[..<lastColon]
         guard let previousColon = beforeLastColon.lastIndex(of: ":"),
-              previousColon >= nameStart,
-              previousColon < beforeLastColon.index(before: beforeLastColon.endIndex),
-              let line = Int(beforeLastColon[beforeLastColon.index(after: previousColon)...]) else {
+            previousColon >= nameStart,
+            previousColon < beforeLastColon.index(before: beforeLastColon.endIndex),
+            let line = Int(beforeLastColon[beforeLastColon.index(after: previousColon)...])
+        else {
             return (lastColon..<path.endIndex, lastNumber, nil)
         }
         return (previousColon..<path.endIndex, line, lastNumber)
@@ -429,8 +435,9 @@ enum MarkdownLinkIntercept {
     private static func fileURL(for payload: DocumentPathPayload) -> URL {
         let fileURL = URL(fileURLWithPath: payload.path)
         guard let fragment = payload.fragment,
-              !fragment.isEmpty,
-              var components = URLComponents(url: fileURL, resolvingAgainstBaseURL: false) else {
+            !fragment.isEmpty,
+            var components = URLComponents(url: fileURL, resolvingAgainstBaseURL: false)
+        else {
             return fileURL
         }
         components.percentEncodedFragment = fragment.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed)

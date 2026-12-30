@@ -122,7 +122,8 @@ final class CustomCommandStore {
     @discardableResult
     func update(id: UUID, name: String, command: String) -> Bool {
         guard let index = commands.firstIndex(where: { $0.id == id }),
-              let validated = Self.validated(name: name, command: command) else {
+            let validated = Self.validated(name: name, command: command)
+        else {
             return false
         }
         commands[index].name = validated.name
@@ -148,10 +149,11 @@ final class CustomCommandStore {
         let name = sanitizedName(name)
         let command = trimmedCommand(command)
         guard !name.isEmpty,
-              !command.isEmpty,
-              !command.contains(where: \.isNewline),
-              !commandHasDisallowedScalar(command),
-              !commandExceedsLengthCap(command) else {
+            !command.isEmpty,
+            !command.contains(where: \.isNewline),
+            !commandHasDisallowedScalar(command),
+            !commandExceedsLengthCap(command)
+        else {
             return nil
         }
         return (name, command)
@@ -159,7 +161,8 @@ final class CustomCommandStore {
 
     private static func load(from defaults: UserDefaults) -> [CustomCommand] {
         guard let data = defaults.data(forKey: defaultsKey),
-              let decoded = try? JSONDecoder().decode([CustomCommand].self, from: data) else {
+            let decoded = try? JSONDecoder().decode([CustomCommand].self, from: data)
+        else {
             return []
         }
         // The payload is plaintext-editable (`defaults write`), so entries are
@@ -171,7 +174,8 @@ final class CustomCommandStore {
         var seenIDs = Set<UUID>()
         return decoded.compactMap { entry in
             guard let validated = validated(name: entry.name, command: entry.command),
-                  seenIDs.insert(entry.id).inserted else {
+                seenIDs.insert(entry.id).inserted
+            else {
                 return nil
             }
             return CustomCommand(id: entry.id, name: validated.name, command: validated.command)

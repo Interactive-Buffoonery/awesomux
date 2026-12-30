@@ -61,7 +61,8 @@ struct SidebarWidthPreferenceStore {
 
     private func key(_ base: String, windowID: String?) -> String {
         guard let windowID,
-              !windowID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            !windowID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
             return base
         }
         return "\(base).\(windowID)"

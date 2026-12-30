@@ -185,7 +185,8 @@ actor ProcessCodexAppServerClient: CodexAppServerClient {
                 throw CodexAppServerError.connectionClosed
             }
             guard let response = try? decoder.decode(ResponseEnvelope.self, from: line),
-                  response.id == id else {
+                response.id == id
+            else {
                 continue
             }
             if let error = response.error {

@@ -42,12 +42,12 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                 )
             )
             .dialogField()
-                .autocorrectionDisabled(true)
-                .accessibilityLabel("Workspace group name")
-                .onSubmit { submit(nameDraft: nameDraft, target: target) }
-                .onChange(of: draftName) { _, _ in
-                    adjustmentAnnouncementGate.editingChanged()
-                }
+            .autocorrectionDisabled(true)
+            .accessibilityLabel("Workspace group name")
+            .onSubmit { submit(nameDraft: nameDraft, target: target) }
+            .onChange(of: draftName) { _, _ in
+                adjustmentAnnouncementGate.editingChanged()
+            }
 
             WorkspaceGroupNameFeedback(draft: nameDraft)
 

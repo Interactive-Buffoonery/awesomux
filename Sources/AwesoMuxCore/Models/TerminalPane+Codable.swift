@@ -72,8 +72,8 @@ extension TerminalPane {
             executionPlan: isBrowser
                 ? .local
                 : try container.decodeIfPresent(
-                PaneExecutionPlan.self,
-                forKey: .executionPlan
+                    PaneExecutionPlan.self,
+                    forKey: .executionPlan
                 ) ?? .local,
             isBrowser: isBrowser,
             browserOrigin: isBrowser ? try? container.decodeIfPresent(String.self, forKey: .browserOrigin) : nil

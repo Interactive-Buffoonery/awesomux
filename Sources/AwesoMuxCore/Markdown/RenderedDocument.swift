@@ -77,8 +77,8 @@ public enum RunStyle: Equatable, Sendable {
     /// line's newline, which follows as a `.blockSeparator`.
     case diffLine(DiffLineKind)
     case listBullet
-    case listNumber(String)     // e.g. "1.", "2."
-    case blockSeparator         // "\n\n" between blocks, " " for soft breaks, "\n" for hard breaks
+    case listNumber(String)  // e.g. "1.", "2."
+    case blockSeparator  // "\n\n" between blocks, " " for soft breaks, "\n" for hard breaks
 
     /// A header-row cell. `table` is a per-document serial grouping every run of
     /// one table; `row`/`column` are the cell's block position; `alignment` is the
@@ -93,7 +93,7 @@ public enum RunStyle: Equatable, Sendable {
     public var tableCellPosition: (table: Int, row: Int, column: Int)? {
         switch self {
         case let .tableHeader(table, row, column, _),
-             let .tableCell(table, row, column, _):
+            let .tableCell(table, row, column, _):
             return (table, row, column)
         default:
             return nil

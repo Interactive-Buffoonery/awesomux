@@ -123,8 +123,7 @@ final class SecureInputCoordinator {
     }
 
     private func reconcile() {
-        let shouldEnable = isApplicationActive &&
-            !requestingPaneIDs.isDisjoint(with: focusedPaneIDs)
+        let shouldEnable = isApplicationActive && !requestingPaneIDs.isDisjoint(with: focusedPaneIDs)
         guard shouldEnable != isSystemEnabled else { return }
 
         let status = shouldEnable ? systemCalls.enable() : systemCalls.disable()

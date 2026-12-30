@@ -118,8 +118,10 @@ struct TerminalAppearanceSync: ViewModifier {
             // ghostty config writer emits %.2f — a hand-edited 13.333
             // applies as 13.33, and the announcement must match.
             return String(
-                localized: "Font size updated to \(applied.formatted(.number.precision(.fractionLength(0...2)))) points. Open terminal panes refreshed.",
-                comment: "VoiceOver announcement after a fractional terminal font size change from a hand-edited config. Argument is the applied point size, e.g. 13.5."
+                localized:
+                    "Font size updated to \(applied.formatted(.number.precision(.fractionLength(0...2)))) points. Open terminal panes refreshed.",
+                comment:
+                    "VoiceOver announcement after a fractional terminal font size change from a hand-edited config. Argument is the applied point size, e.g. 13.5."
             )
         }
         if old.ghosttyFontFamily != new.ghosttyFontFamily {
@@ -192,10 +194,11 @@ extension View {
         ghosttyRuntime: GhosttyRuntime,
         preferencesCache: TerminalAppearancePreferencesCache
     ) -> some View {
-        modifier(TerminalAppearanceSync(
-            appSettingsStore: appSettingsStore,
-            ghosttyRuntime: ghosttyRuntime,
-            preferencesCache: preferencesCache
-        ))
+        modifier(
+            TerminalAppearanceSync(
+                appSettingsStore: appSettingsStore,
+                ghosttyRuntime: ghosttyRuntime,
+                preferencesCache: preferencesCache
+            ))
     }
 }

@@ -4,11 +4,11 @@ import Foundation
 /// Lifecycle of a command-bridge daemon as surfaced in the session manager.
 /// Orthogonal to `DaemonActivity` and the pin flag (see `DaemonStateResolver`).
 public enum DaemonLifecycle: String, Sendable, Equatable {
-    case owned                // reachable from a live workspace pane
-    case detachedRestorable   // reachable only from a reopen / recently-closed entry
-    case abandoned            // orphan: no pane, no reopen entry; UUID-shaped, clients == 0
-    case expired              // abandoned AND idle AND past the opt-in cap AND unpinned
-    case inUseElsewhere       // clients > 0 but not in our reachable set (another client) — non-reapable
+    case owned  // reachable from a live workspace pane
+    case detachedRestorable  // reachable only from a reopen / recently-closed entry
+    case abandoned  // orphan: no pane, no reopen entry; UUID-shaped, clients == 0
+    case expired  // abandoned AND idle AND past the opt-in cap AND unpinned
+    case inUseElsewhere  // clients > 0 but not in our reachable set (another client) — non-reapable
 }
 
 public enum DaemonActivity: String, Sendable, Equatable {
@@ -27,7 +27,7 @@ public struct DaemonRow: Identifiable, Equatable, Sendable {
     public let lifecycle: DaemonLifecycle
     public let activity: DaemonActivity
     public var pinned: Bool
-    public let owner: String?   // "workspace · pane", or nil for no owner
+    public let owner: String?  // "workspace · pane", or nil for no owner
     public let label: String
     public let directory: String?
     public let groupName: String?

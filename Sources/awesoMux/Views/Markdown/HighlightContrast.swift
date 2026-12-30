@@ -32,9 +32,11 @@ enum HighlightContrast {
     static func color(forTerminalBackground bg: NSColor) -> NSColor {
         // Normalize to sRGB — parity with AwColor's awRelativeLuminance so a
         // pattern/catalog color doesn't throw on component access.
-        let srgb = bg.usingColorSpace(.sRGB) ?? NSColor(
-            srgbRed: 0x1e / 255, green: 0x1e / 255, blue: 0x2e / 255, alpha: 1
-        )
+        let srgb =
+            bg.usingColorSpace(.sRGB)
+            ?? NSColor(
+                srgbRed: 0x1e / 255, green: 0x1e / 255, blue: 0x2e / 255, alpha: 1
+            )
         let luminance = relativeLuminance(srgb)
 
         if luminance < 0.18 {
@@ -64,7 +66,7 @@ enum HighlightContrast {
             return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * linearize(color.redComponent)
-             + 0.7152 * linearize(color.greenComponent)
-             + 0.0722 * linearize(color.blueComponent)
+            + 0.7152 * linearize(color.greenComponent)
+            + 0.0722 * linearize(color.blueComponent)
     }
 }

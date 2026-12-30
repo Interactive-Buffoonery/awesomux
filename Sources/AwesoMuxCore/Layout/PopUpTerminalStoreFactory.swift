@@ -8,9 +8,10 @@ public enum PopUpTerminalStoreFactory {
         selectedWorkspace: TerminalSession?,
         fallbackHome: String
     ) -> SessionStore {
-        let workingDirectory = selectedWorkspace.flatMap {
-            WorkingDirectoryValidator.validatedStartupDirectory($0.workingDirectory)
-        } ?? WorkingDirectoryValidator.validatedStartupDirectory(fallbackHome)
+        let workingDirectory =
+            selectedWorkspace.flatMap {
+                WorkingDirectoryValidator.validatedStartupDirectory($0.workingDirectory)
+            } ?? WorkingDirectoryValidator.validatedStartupDirectory(fallbackHome)
             ?? WorkingDirectoryValidator.canonicalHomeDirectory
         let session = TerminalSession(
             title: sessionTitle,

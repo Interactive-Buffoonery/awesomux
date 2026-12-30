@@ -143,15 +143,15 @@ struct SidebarSessionTile: View {
             .overlay {
                 SidebarWorkspaceDragSource(
                     activate: {
-                    isKeyboardNavigating = false
-                    // INT-652: the mouseDown parked focus on this row (click-to-
-                    // focus). `onSelect` hands first responder to the terminal
-                    // directly, so the row won't keep KEYBOARD focus — but the
-                    // SwiftUI focus target would go stale (next arrow-key nav
-                    // resuming from this row while a different workspace is
-                    // selected). A click is a pointer-modality signal: clear it.
-                    focusedRowTarget.wrappedValue = nil
-                    onSelect()
+                        isKeyboardNavigating = false
+                        // INT-652: the mouseDown parked focus on this row (click-to-
+                        // focus). `onSelect` hands first responder to the terminal
+                        // directly, so the row won't keep KEYBOARD focus — but the
+                        // SwiftUI focus target would go stale (next arrow-key nav
+                        // resuming from this row while a different workspace is
+                        // selected). A click is a pointer-modality signal: clear it.
+                        focusedRowTarget.wrappedValue = nil
+                        onSelect()
                     },
                     begin: {
                         let dragID = onDragStarted()

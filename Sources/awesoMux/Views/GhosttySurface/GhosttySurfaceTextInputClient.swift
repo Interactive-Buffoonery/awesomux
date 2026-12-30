@@ -209,8 +209,9 @@ extension GhosttySurfaceNSView: @preconcurrency NSTextInputClient {
             // (see `GhosttyKeyEquivalentPolicy`'s `.redispatch` case), not
             // here, so we don't touch it in this branch either.
             if let lastPerformKeyEvent = inputState.lastPerformKeyEvent,
-               let current = NSApp.currentEvent,
-               lastPerformKeyEvent == current.timestamp {
+                let current = NSApp.currentEvent,
+                lastPerformKeyEvent == current.timestamp
+            {
                 NSApp.sendEvent(current)
             }
         }

@@ -119,7 +119,8 @@ final class PalettePresenter {
 
     var selectedResult: PaletteResult? {
         guard let selectedIndex,
-              flattenedResults.indices.contains(selectedIndex) else {
+            flattenedResults.indices.contains(selectedIndex)
+        else {
             return nil
         }
         return flattenedResults[selectedIndex]
@@ -190,7 +191,7 @@ final class PalettePresenter {
         case .session(let session):
             var parts = [
                 "Workspace: \(session.title)",
-                "Group: \(session.groupName)"
+                "Group: \(session.groupName)",
             ]
             if let subtitle = session.subtitle {
                 parts.append("Directory: \(subtitle)")

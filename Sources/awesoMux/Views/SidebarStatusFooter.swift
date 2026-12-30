@@ -204,11 +204,17 @@ struct SidebarStatusFooter: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.aw.railText)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(LocalizedPluralStrings.footerAgentsInState(
-                        count: count,
-                        stateLabel: state.label.lowercased()
-                    ))
-                    .accessibilityHint(String(localized: "Jumps to the next matching agent", comment: "Accessibility hint for a collapsed-rail footer chip that jumps to the next agent pane in that state"))
+                    .accessibilityLabel(
+                        LocalizedPluralStrings.footerAgentsInState(
+                            count: count,
+                            stateLabel: state.label.lowercased()
+                        )
+                    )
+                    .accessibilityHint(
+                        String(
+                            localized: "Jumps to the next matching agent",
+                            comment: "Accessibility hint for a collapsed-rail footer chip that jumps to the next agent pane in that state")
+                    )
                     .help("\(state.label) — Jump to Next Agent")
                 }
             }
@@ -307,7 +313,6 @@ struct SidebarStatusFooter: View {
     private func openFeedbackForm() {
         openURL(Self.feedbackURL)
     }
-
 
 }
 

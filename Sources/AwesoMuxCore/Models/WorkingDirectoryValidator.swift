@@ -44,7 +44,8 @@ public enum WorkingDirectoryValidator {
         fileManager: FileManager = .default
     ) -> String? {
         guard let path = localPath(from: rawValue),
-              path.hasPrefix("/") else {
+            path.hasPrefix("/")
+        else {
             return nil
         }
 
@@ -108,8 +109,10 @@ public enum WorkingDirectoryValidator {
 
         let standardizedPath = canonicalizedPath(expandedPath)
         let standardizedHome = canonicalizedPath(home)
-        guard standardizedPath == standardizedHome
-                || standardizedPath.hasPrefix(standardizedHome + "/") else {
+        guard
+            standardizedPath == standardizedHome
+                || standardizedPath.hasPrefix(standardizedHome + "/")
+        else {
             return "~"
         }
 
@@ -143,7 +146,8 @@ public enum WorkingDirectoryValidator {
 
     private static func localPath(from rawValue: String) -> String? {
         guard !rawValue.isEmpty,
-              !containsControlCharacter(rawValue) else {
+            !containsControlCharacter(rawValue)
+        else {
             return nil
         }
 
@@ -152,8 +156,9 @@ public enum WorkingDirectoryValidator {
         }
 
         guard let url = URL(string: rawValue),
-              url.scheme?.lowercased() == "file",
-              isLocalHost(url.host(percentEncoded: false)) else {
+            url.scheme?.lowercased() == "file",
+            isLocalHost(url.host(percentEncoded: false))
+        else {
             return nil
         }
 
@@ -172,7 +177,8 @@ public enum WorkingDirectoryValidator {
     ) -> String? {
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory),
-              isDirectory.boolValue else {
+            isDirectory.boolValue
+        else {
             return nil
         }
 
@@ -189,7 +195,8 @@ public enum WorkingDirectoryValidator {
         // into system directories the user can `cd` into but doesn't own.
         if requireUserOwnership {
             guard let ownerAccountID = try? fileManager.attributesOfItem(atPath: canonicalPath)[.ownerAccountID] as? NSNumber,
-                  ownerAccountID.uint32Value == getuid() else {
+                ownerAccountID.uint32Value == getuid()
+            else {
                 return nil
             }
         }
@@ -209,7 +216,7 @@ public enum WorkingDirectoryValidator {
             "127.0.0.1",
             "::1",
             processHostName,
-            processHostName + ".local"
+            processHostName + ".local",
         ]
 
         return localHosts.contains(lowercasedHost)

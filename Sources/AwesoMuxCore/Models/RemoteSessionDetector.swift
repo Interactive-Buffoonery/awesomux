@@ -43,9 +43,7 @@ public enum RemoteSessionDetector {
         while let first = scanner.first, first == " " || first == "\t" {
             scanner = scanner.dropFirst()
         }
-        guard let atIndex = scanner.firstIndex(of: "@") else {
-            return .indeterminate
-        }
+        guard let atIndex = scanner.firstIndex(of: "@") else { return .indeterminate }
         let user = scanner[scanner.startIndex..<atIndex]
         guard !user.isEmpty, user.allSatisfy(isUsernameCharacter) else {
             // The user must look like a shell username — this rejects whitespace
@@ -70,7 +68,8 @@ public enum RemoteSessionDetector {
         } else {
             host = afterAt.prefix { character in
                 guard let scalar = character.unicodeScalars.first,
-                      character.unicodeScalars.count == 1, scalar.isASCII else {
+                    character.unicodeScalars.count == 1, scalar.isASCII
+                else {
                     return false
                 }
                 return character.isLetter || character.isNumber
@@ -117,7 +116,8 @@ public enum RemoteSessionDetector {
 
     private static func isUsernameCharacter(_ character: Character) -> Bool {
         guard character.unicodeScalars.count == 1,
-              let scalar = character.unicodeScalars.first, scalar.isASCII else {
+            let scalar = character.unicodeScalars.first, scalar.isASCII
+        else {
             return false
         }
         return character.isLetter || character.isNumber
@@ -146,7 +146,7 @@ public enum RemoteSessionDetector {
             index = rest.index(after: index)
         }
         if index == rest.endIndex {
-            return true // only whitespace (and/or a consumed port) remains
+            return true  // only whitespace (and/or a consumed port) remains
         }
         return rest[index] == "/" || rest[index] == "~"
     }
@@ -196,7 +196,8 @@ public enum RemoteSessionDetector {
         guard !labels.isEmpty else { return false }
         return labels.allSatisfy { label in
             guard !label.isEmpty, label.count <= 63,
-                  label.first != "-", label.last != "-" else {
+                label.first != "-", label.last != "-"
+            else {
                 return false
             }
             // Underscores aren't strict-RFC, but they're common in SSH aliases and
@@ -223,7 +224,7 @@ public enum LocalHostnames {
         var names: Set<String> = []
         var buffer = [CChar](repeating: 0, count: 256)
         if gethostname(&buffer, buffer.count) == 0 {
-            buffer[buffer.count - 1] = 0 // guarantee NUL termination on a 256-byte name
+            buffer[buffer.count - 1] = 0  // guarantee NUL termination on a 256-byte name
             let hostnameBytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
             insert(String(decoding: hostnameBytes, as: UTF8.self), into: &names)
         }

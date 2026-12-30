@@ -16,10 +16,12 @@ struct BridgeListenerDirectory: Sendable {
         directoryTemplate: String = "/tmp/awesomux-bridge-XXXXXX"
     ) throws -> BridgeListenerDirectory {
         var template = Array(directoryTemplate.utf8CString)
-        guard let directoryPath = template.withUnsafeMutableBufferPointer({ buffer -> String? in
-            guard let base = buffer.baseAddress, mkdtemp(base) != nil else { return nil }
-            return String(cString: base)
-        }) else {
+        guard
+            let directoryPath = template.withUnsafeMutableBufferPointer({ buffer -> String? in
+                guard let base = buffer.baseAddress, mkdtemp(base) != nil else { return nil }
+                return String(cString: base)
+            })
+        else {
             throw DirectoryError.creationFailed
         }
 
@@ -32,8 +34,8 @@ struct BridgeListenerDirectory: Sendable {
             let address = sockaddr_un()
             let pathCapacity = MemoryLayout.size(ofValue: address.sun_path)
             guard !socketName.isEmpty,
-                  !socketName.contains("/"),
-                  socketPath.utf8.count < pathCapacity
+                !socketName.contains("/"),
+                socketPath.utf8.count < pathCapacity
             else {
                 throw DirectoryError.socketPathTooLong
             }

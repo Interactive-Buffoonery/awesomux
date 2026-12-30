@@ -88,15 +88,15 @@ struct GhosttyConfigManager {
         category: "GhosttyConfigLoad"
     )
 
-#if DEBUG
-    // Category intentionally kept as the pre-extraction "GhosttyRuntimeMemory"
-    // so finalized-config diagnostic lines stay on the same log stream they
-    // shipped on; renaming it would silently split historical captures.
-    nonisolated private static let diagnosticsLogger = Logger(
-        subsystem: "com.interactivebuffoonery.awesomux",
-        category: "GhosttyRuntimeMemory"
-    )
-#endif
+    #if DEBUG
+        // Category intentionally kept as the pre-extraction "GhosttyRuntimeMemory"
+        // so finalized-config diagnostic lines stay on the same log stream they
+        // shipped on; renaming it would silently split historical captures.
+        nonisolated private static let diagnosticsLogger = Logger(
+            subsystem: "com.interactivebuffoonery.awesomux",
+            category: "GhosttyRuntimeMemory"
+        )
+    #endif
 
     let clipboardWritePolicy: TerminalConfig.ClipboardWritePolicy
     let confirmClipboardRead: Bool
@@ -139,10 +139,11 @@ struct GhosttyConfigManager {
         let requiredFailureMode: ConfigLoadFailureMode = reportFailures ? .failRuntime : .ignore
         var overlays: [(contents: String, prefix: String)] = []
         if let contents = Self.shellIntegrationConfigContentsDisablingUnsupportedSSHHelpers(from: config) {
-            overlays.append((
-                contents: contents,
-                prefix: "awesomux-ghostty-shell-integration"
-            ))
+            overlays.append(
+                (
+                    contents: contents,
+                    prefix: "awesomux-ghostty-shell-integration"
+                ))
         }
         overlays.append(contentsOf: [
             (
@@ -156,7 +157,7 @@ struct GhosttyConfigManager {
             (
                 contents: Self.searchHighlightConfigContents(for: terminalAppearance.effectiveTheme),
                 prefix: "awesomux-ghostty-search"
-            )
+            ),
         ])
         for overlay in overlays {
             switch loadOverlay(
@@ -212,7 +213,8 @@ struct GhosttyConfigManager {
         disablingUnsupportedSSHHelpersFrom rawFeatures: UInt32
     ) -> String {
         let values = ShellIntegrationFeature.allCases.map { feature in
-            let enabled = feature.isUnsupportedSSHHelper
+            let enabled =
+                feature.isUnsupportedSSHHelper
                 ? false
                 : feature.isEnabled(in: rawFeatures)
             return enabled ? feature.configName : "no-\(feature.configName)"
@@ -236,12 +238,12 @@ struct GhosttyConfigManager {
         let hex = Color.aw.searchHighlightHex(theme: colorScheme)
 
         return """
-        search-foreground = \(candidateForeground)
-        search-background = \(hex.background)
-        search-selected-foreground = #12121c
-        search-selected-background = \(hex.selectedBackground)
+            search-foreground = \(candidateForeground)
+            search-background = \(hex.background)
+            search-selected-foreground = #12121c
+            search-selected-background = \(hex.selectedBackground)
 
-        """
+            """
     }
 
     /// Read the resolved `background` color out of the finalized config so the
@@ -277,18 +279,18 @@ struct GhosttyConfigManager {
     }
 
     #if DEBUG
-    private func logConfigDiagnostics(_ config: ghostty_config_t) {
-        let count = ghostty_config_diagnostics_count(config)
-        guard count > 0 else { return }
-        for index in 0..<count {
-            let diag = ghostty_config_get_diagnostic(config, index)
+        private func logConfigDiagnostics(_ config: ghostty_config_t) {
+            let count = ghostty_config_diagnostics_count(config)
+            guard count > 0 else { return }
+            for index in 0..<count {
+                let diag = ghostty_config_get_diagnostic(config, index)
                 let message = String(cString: diag.message)
                 Self.diagnosticsLogger.debug("ghostty config diagnostic: \(message, privacy: .public)")
+            }
         }
-    }
-#else
-    private func logConfigDiagnostics(_ config: ghostty_config_t) {}
-#endif
+    #else
+        private func logConfigDiagnostics(_ config: ghostty_config_t) {}
+    #endif
 
     /// Outcome of loading one overlay: it applied, it was abandoned silently
     /// (required overlay on a re-apply), or it failed with the verbatim message

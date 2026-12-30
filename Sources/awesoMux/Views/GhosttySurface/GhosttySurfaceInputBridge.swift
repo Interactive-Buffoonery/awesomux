@@ -167,7 +167,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         }
 
         if searchState.isPresented,
-           (event.keyCode == 0x35 || event.charactersIgnoringModifiers == "\u{1b}") {
+            (event.keyCode == 0x35 || event.charactersIgnoringModifiers == "\u{1b}")
+        {
             endSearch()
             return
         }
@@ -185,22 +186,23 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
                 GhosttyInputMapper.modifiers(event.modifierFlags)
             )
         )
-        let translationEvent: NSEvent = if translatedModifierFlags == event.modifierFlags {
-            event
-        } else {
-            NSEvent.keyEvent(
-                with: event.type,
-                location: event.locationInWindow,
-                modifierFlags: translatedModifierFlags,
-                timestamp: event.timestamp,
-                windowNumber: event.windowNumber,
-                context: nil,
-                characters: event.characters(byApplyingModifiers: translatedModifierFlags) ?? "",
-                charactersIgnoringModifiers: event.charactersIgnoringModifiers ?? "",
-                isARepeat: event.isARepeat,
-                keyCode: event.keyCode
-            ) ?? event
-        }
+        let translationEvent: NSEvent =
+            if translatedModifierFlags == event.modifierFlags {
+                event
+            } else {
+                NSEvent.keyEvent(
+                    with: event.type,
+                    location: event.locationInWindow,
+                    modifierFlags: translatedModifierFlags,
+                    timestamp: event.timestamp,
+                    windowNumber: event.windowNumber,
+                    context: nil,
+                    characters: event.characters(byApplyingModifiers: translatedModifierFlags) ?? "",
+                    charactersIgnoringModifiers: event.charactersIgnoringModifiers ?? "",
+                    isARepeat: event.isARepeat,
+                    keyCode: event.keyCode
+                ) ?? event
+            }
         let markedTextBefore = hasMarkedText()
 
         // Some IMEs swap the active keyboard layout mid-keystroke (e.g.
@@ -315,11 +317,13 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     override func keyUp(with event: NSEvent) {
         guard !inputState.surfaceInputDiscarded else { return }
         if deferKeyEventUntilSurfaceCreation(event) { return }
-        guard Self.terminalKeyUpDispatchValidation(
-            hasSurface: surface != nil,
-            isFirstResponder: window?.firstResponder === self
-        ),
-        let surface else {
+        guard
+            Self.terminalKeyUpDispatchValidation(
+                hasSurface: surface != nil,
+                isFirstResponder: window?.firstResponder === self
+            ),
+            let surface
+        else {
             return
         }
 
@@ -344,10 +348,12 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return
         }
 
-        guard let action = GhosttyInputMapper.flagsChangedAction(
-            keyCode: event.keyCode,
-            modifierFlags: event.modifierFlags
-        ) else {
+        guard
+            let action = GhosttyInputMapper.flagsChangedAction(
+                keyCode: event.keyCode,
+                modifierFlags: event.modifierFlags
+            )
+        else {
             return
         }
 
@@ -372,9 +378,10 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // stream (`hasNoMouseButtonHeld`, the same invariant every other
         // non-drag position sender holds).
         if GhosttyInputMapper.isCommandKeyCode(event.keyCode),
-           hasNoMouseButtonHeld,
-           ghostty_surface_mouse_captured(surface),
-           let pos = currentMousePositionInView() {
+            hasNoMouseButtonHeld,
+            ghostty_surface_mouse_captured(surface),
+            let pos = currentMousePositionInView()
+        {
             nativeMouseLink.withLock { $0.beginPositionUpdate() }
             ghostty_surface_mouse_pos(
                 surface,
@@ -406,7 +413,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         }
 
         if Self.isApplicationCommandShortcut(event),
-           NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
+            NSApp.mainMenu?.performKeyEquivalent(with: event) == true
+        {
             return true
         }
 
@@ -417,8 +425,9 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         }
 
         guard event.type == .keyDown,
-              window?.firstResponder === self,
-              let surface else {
+            window?.firstResponder === self,
+            let surface
+        else {
             return false
         }
 
@@ -497,18 +506,20 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     /// translation/IME-aware encode path rather than duplicating it here.
     /// Mirrors Ghostty's `finalEvent` construction in `performKeyEquivalent`.
     func dispatchKeyEquivalent(_ equivalent: String, from event: NSEvent) -> Bool {
-        guard let finalEvent = NSEvent.keyEvent(
-            with: .keyDown,
-            location: event.locationInWindow,
-            modifierFlags: event.modifierFlags,
-            timestamp: event.timestamp,
-            windowNumber: event.windowNumber,
-            context: nil,
-            characters: equivalent,
-            charactersIgnoringModifiers: equivalent,
-            isARepeat: event.isARepeat,
-            keyCode: event.keyCode
-        ) else {
+        guard
+            let finalEvent = NSEvent.keyEvent(
+                with: .keyDown,
+                location: event.locationInWindow,
+                modifierFlags: event.modifierFlags,
+                timestamp: event.timestamp,
+                windowNumber: event.windowNumber,
+                context: nil,
+                characters: equivalent,
+                charactersIgnoringModifiers: equivalent,
+                isARepeat: event.isARepeat,
+                keyCode: event.keyCode
+            )
+        else {
             return false
         }
 
@@ -612,14 +623,16 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         // cannot reach the newly focused pane's mouse-mode TUI.
         let wasFocusOnlyClick = inputState.mouseButtonPolicy.isFocusOnlyLeftClickArmed
         let currentSurface = surface
-        let shouldCheckMouseCapture = !wasFocusOnlyClick
+        let shouldCheckMouseCapture =
+            !wasFocusOnlyClick
             && inputState.hasPendingFocusTransferClick
             && event.clickCount > 1
-        let mouseCaptured = if shouldCheckMouseCapture, let currentSurface {
-            ghostty_surface_mouse_captured(currentSurface)
-        } else {
-            false
-        }
+        let mouseCaptured =
+            if shouldCheckMouseCapture, let currentSurface {
+                ghostty_surface_mouse_captured(currentSurface)
+            } else {
+                false
+            }
         let leftMouseDownDecision = GhosttyMouseFocusClickPolicy.decideLeftMouseDown(
             isFocusOnlyClick: wasFocusOnlyClick,
             hasPendingFocusTransferClick: inputState.hasPendingFocusTransferClick,
@@ -648,7 +661,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             return
         case let .sendPress(replaySuppressedFocusClick):
             if replaySuppressedFocusClick,
-               sendMouseButton(.press, button: GHOSTTY_MOUSE_LEFT, event: event) {
+                sendMouseButton(.press, button: GHOSTTY_MOUSE_LEFT, event: event)
+            {
                 sendMouseButton(.release, button: GHOSTTY_MOUSE_LEFT, event: event)
             }
         }
@@ -749,8 +763,9 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     // so overlay clicks never reach this method.
     func localEventLeftMouseDown(_ event: NSEvent) -> NSEvent? {
         guard let window,
-              event.window != nil,
-              window == event.window else {
+            event.window != nil,
+            window == event.window
+        else {
             return event
         }
 
@@ -972,12 +987,13 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach { removeTrackingArea($0) }
-        addTrackingArea(NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .mouseMoved, .inVisibleRect, .activeAlways],
-            owner: self,
-            userInfo: nil
-        ))
+        addTrackingArea(
+            NSTrackingArea(
+                rect: bounds,
+                options: [.mouseEnteredAndExited, .mouseMoved, .inVisibleRect, .activeAlways],
+                owner: self,
+                userInfo: nil
+            ))
     }
 
     override func resetCursorRects() {
@@ -1134,7 +1150,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     ) -> Bool? {
         switch action {
         case #selector(GhosttySurfaceNSView.copy(_:)),
-             #selector(GhosttySurfaceNSView.selectionForFind(_:)):
+            #selector(GhosttySurfaceNSView.selectionForFind(_:)):
             return hasSurface && isFirstResponder && hasSelection()
         case #selector(GhosttySurfaceNSView.paste(_:)),
             #selector(GhosttySurfaceNSView.pasteAsPlainText(_:)):
@@ -1304,7 +1320,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
             event: event,
             text: text
         )
-        let isCommandSubmit = action == GHOSTTY_ACTION_PRESS
+        let isCommandSubmit =
+            action == GHOSTTY_ACTION_PRESS
             && Self.isCommandSubmitKey(event, text: text)
         let submittedAtObservedShellPrompt =
             isCommandSubmit
@@ -1515,7 +1532,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         shouldRefreshShellActivity: Bool
     ) {
         guard handled,
-              shouldRefreshShellActivity else {
+            shouldRefreshShellActivity
+        else {
             return
         }
 
@@ -1542,7 +1560,8 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         }
 
         if characters.count == 1,
-           let scalar = characters.unicodeScalars.first {
+            let scalar = characters.unicodeScalars.first
+        {
             if scalar.value < 0x20 {
                 return event.characters(
                     byApplyingModifiers: event.modifierFlags.subtracting(.control)
@@ -1559,8 +1578,9 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
 
     func unshiftedCodepoint(for event: NSEvent) -> UInt32 {
         guard event.type == .keyDown || event.type == .keyUp,
-              let characters = event.characters(byApplyingModifiers: []),
-              let scalar = characters.unicodeScalars.first else {
+            let characters = event.characters(byApplyingModifiers: []),
+            let scalar = characters.unicodeScalars.first
+        else {
             return 0
         }
 

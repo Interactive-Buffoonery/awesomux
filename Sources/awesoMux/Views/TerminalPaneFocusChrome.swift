@@ -73,7 +73,8 @@ struct PaneFocusAccent: View {
         let thickness = isNeeds ? baseThickness + 3 : baseThickness
         // OFF means actually off — radius 0 disables the halo. `.needs` keeps a
         // fixed escalation halo regardless of the decorative cursor-glow toggle.
-        let glowRadius: CGFloat = isNeeds
+        let glowRadius: CGFloat =
+            isNeeds
             ? PaneFocusStyle.needsGlowRadius
             : (isCursorGlowEnabled
                 ? PaneFocusStyle.baseGlowRadius * PaneFocusStyle.cursorGlowMultiplier

@@ -759,14 +759,14 @@ struct TerminalPathBarView: View {
                 }.awFont(AwFont.UI.body)
             }
             HStack(spacing: 8) {
-            if let remoteHost = model.remoteHost {
-                // Remote (SSH) session: the local cwd/git affordances would point
-                // at the wrong machine, so show the remote host and reported path.
-                remoteIndicator(host: remoteHost)
-                Spacer(minLength: 8)
-            } else {
-                localContent
-            }
+                if let remoteHost = model.remoteHost {
+                    // Remote (SSH) session: the local cwd/git affordances would point
+                    // at the wrong machine, so show the remote host and reported path.
+                    remoteIndicator(host: remoteHost)
+                    Spacer(minLength: 8)
+                } else {
+                    localContent
+                }
             }
         }
         .padding(.horizontal, 12)

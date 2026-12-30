@@ -6,7 +6,7 @@ public enum ShellRecognition {
     /// is running (the user `exec`'d a command, or an agent process is live).
     public static let recognizedShells: Set<String> = [
         "zsh", "bash", "fish", "sh", "dash", "ksh", "csh", "tcsh", "nu",
-        "pwsh", "xonsh", "elvish"
+        "pwsh", "xonsh", "elvish",
     ]
 
     /// Reduce a `comm`/argv0/path to a bare shell name: strip the directory and

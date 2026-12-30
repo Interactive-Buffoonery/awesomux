@@ -52,9 +52,10 @@ final class FloatingSlotBook {
     /// recompute the backgrounded-work set with the runtime it holds.
     func migrateUnattached(to id: TerminalSession.ID) -> SessionStore? {
         guard activeWorkspaceID == Self.unattachedWorkspaceID,
-              id != Self.unattachedWorkspaceID,
-              floatingStores[id] == nil,
-              let migrated = floatingStores.removeValue(forKey: Self.unattachedWorkspaceID) else {
+            id != Self.unattachedWorkspaceID,
+            floatingStores[id] == nil,
+            let migrated = floatingStores.removeValue(forKey: Self.unattachedWorkspaceID)
+        else {
             return nil
         }
         floatingStores[id] = migrated

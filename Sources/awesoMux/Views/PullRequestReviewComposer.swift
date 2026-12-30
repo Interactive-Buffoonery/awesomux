@@ -272,8 +272,8 @@ struct PullRequestReviewComposer: View {
             PullRequestDraftEditor(
                 text: binding(\.body), placeholder: String(localized: "Write a review…"), initiallyFocused: initialLine == nil
             )
-                .accessibilityLabel("Review summary")
-                .disabled(!isEditing)
+            .accessibilityLabel("Review summary")
+            .disabled(!isEditing)
             ForEach(draft.lines) { line in
                 HStack(alignment: .top) {
                     lineLabel(line.location)

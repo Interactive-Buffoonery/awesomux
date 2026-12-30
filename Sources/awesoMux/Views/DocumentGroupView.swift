@@ -581,7 +581,7 @@ struct DocumentGroupView: View {
             let followChrome =
                 issueReaderFocused
                 || DocumentFocusHandoff.isDocumentChrome(
-                NSApp.keyWindow?.firstResponder)
+                    NSApp.keyWindow?.firstResponder)
             let hasSheetFocusIntent = documentTabActions.selectionHasSheetFocusIntent(
                 for: newGroup.selectedTabID, in: session.id
             )
@@ -1019,9 +1019,9 @@ struct DocumentGroupView: View {
                 title: target.agentKind == .codex
                     ? String(localized: "Copy for Codex", comment: "Annotation handoff action for Codex")
                     : String(
-                    localized: "Send to \(provider.displayName)",
-                    comment: "Annotation handoff button naming the verified target provider"
-                ),
+                        localized: "Send to \(provider.displayName)",
+                        comment: "Annotation handoff button naming the verified target provider"
+                    ),
                 isEnabled: true,
                 unavailableDescription: nil
             )
@@ -1031,9 +1031,9 @@ struct DocumentGroupView: View {
                 title: isCodexCopy
                     ? String(localized: "Copy for Codex", comment: "Unavailable Codex annotation handoff action")
                     : String(
-                    localized: "Send to Agent",
-                    comment: "Disabled annotation handoff button when no verified provider is available"
-                ),
+                        localized: "Send to Agent",
+                        comment: "Disabled annotation handoff button when no verified provider is available"
+                    ),
                 isEnabled: false,
                 unavailableDescription: DocumentPaneSendBar.unavailableDescription(for: reason, forCodexCopy: isCodexCopy)
             )
@@ -1085,9 +1085,9 @@ struct DocumentGroupView: View {
             title: target.agentKind == .codex
                 ? String(localized: "Copy for Codex", comment: "Title of the Codex clipboard prompt composer")
                 : String(
-                localized: "Send to \(target.agentKind.displayName)",
-                comment: "Title of the multiline provider handoff composer"
-            ),
+                    localized: "Send to \(target.agentKind.displayName)",
+                    comment: "Title of the multiline provider handoff composer"
+                ),
             seed: NudgeComposer.text(
                 AnnotationHandoffInput(
                     provider: provider,
@@ -1187,10 +1187,10 @@ struct DocumentGroupView: View {
                         "Couldn't copy — the reviewed document changed or is no longer editable. Close this composer and reopen Copy for Codex.",
                     comment: "Copy refusal when the pinned document changed")
                 : String(
-                localized:
-                    "Couldn't send — the reviewed document changed or is no longer editable. Close this composer and reopen Send to Agent.",
-                comment: "Composer refusal when the captured local document identity changed"
-            )
+                    localized:
+                        "Couldn't send — the reviewed document changed or is no longer editable. Close this composer and reopen Send to Agent.",
+                    comment: "Composer refusal when the captured local document identity changed"
+                )
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
         }
@@ -1202,10 +1202,10 @@ struct DocumentGroupView: View {
                         "Couldn't copy — this file path contains control or direction-formatting characters. Your draft is preserved.",
                     comment: "Copy refusal when the exact document path is unsafe")
                 : String(
-                localized:
-                    "Couldn't send — this file path contains control or direction-formatting characters that cannot be pasted exactly. Your draft is preserved.",
-                comment: "Composer refusal when path sanitization would name a different file"
-            )
+                    localized:
+                        "Couldn't send — this file path contains control or direction-formatting characters that cannot be pasted exactly. Your draft is preserved.",
+                    comment: "Composer refusal when path sanitization would name a different file"
+                )
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
         }
@@ -1221,9 +1221,9 @@ struct DocumentGroupView: View {
                         localized: "Couldn't copy — this document's terminal isn't available",
                         comment: "Copy refusal when the associated terminal is unavailable")
                     : String(
-                    localized: "Couldn't send — this document's terminal isn't available",
-                    comment: "Composer failure when a document has no eligible send target"
-                )
+                        localized: "Couldn't send — this document's terminal isn't available",
+                        comment: "Composer failure when a document has no eligible send target"
+                    )
             }
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
@@ -1235,9 +1235,9 @@ struct DocumentGroupView: View {
                     localized: "Couldn't copy — this document's agent changed. Close this composer and reopen the handoff action.",
                     comment: "Copy refusal when the pinned provider changed")
                 : String(
-                localized: "Couldn't send — the receiving terminal's agent changed. Close this composer and reopen Send to Agent.",
-                comment: "Composer refusal when the pinned pane now has a different provider"
-            )
+                    localized: "Couldn't send — the receiving terminal's agent changed. Close this composer and reopen Send to Agent.",
+                    comment: "Composer refusal when the pinned pane now has a different provider"
+                )
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
         }
@@ -1247,9 +1247,9 @@ struct DocumentGroupView: View {
                 context.providerKind == .codex
                 ? String(localized: "Nothing to copy", comment: "Copy refusal for an empty sanitized prompt")
                 : String(
-                localized: "Nothing to send",
-                comment: "Composer failure when the draft is empty after sanitizing"
-            )
+                    localized: "Nothing to send",
+                    comment: "Composer failure when the draft is empty after sanitizing"
+                )
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
         }

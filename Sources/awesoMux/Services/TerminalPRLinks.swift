@@ -432,7 +432,7 @@ private struct TerminalPRChooser: View {
                     localized: "Remember for issues and pull requests on \(host)",
                     comment: "Remember where to open GitHub links on a particular host"), isOn: $remember
             )
-                .awFont(AwFont.UI.label)
+            .awFont(AwFont.UI.label)
             ViewThatFits(in: .horizontal) {
                 HStack { buttons }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .trailing, spacing: 8) { buttons }

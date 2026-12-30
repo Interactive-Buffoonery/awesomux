@@ -14,7 +14,7 @@ public enum DesignSystemFonts {
         "Geist-Regular",
         "Geist-Medium",
         "Geist-SemiBold",
-        "Geist-Bold"
+        "Geist-Bold",
     ]
     private static let registration = OSAllocatedUnfairLock<RegistrationResult?>(initialState: nil)
     private static let logger = Logger(
@@ -56,7 +56,8 @@ public enum DesignSystemFonts {
             } else if fontIsAvailable(postScriptName: fontName) {
                 registeredPostScriptNames.append(fontName)
             } else {
-                let message = error?.takeRetainedValue().localizedDescription
+                let message =
+                    error?.takeRetainedValue().localizedDescription
                     ?? "Core Text returned no error"
                 failures.append("\(fontName).ttf: \(message)")
             }

@@ -50,8 +50,9 @@ final class SessionManagerModel {
     /// Posts a spoken string to VoiceOver — injected so it's testable / panel-scoped.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
 
-    init(store: SessionStore, settings: AppSettingsStore,
-         policy: DaemonPolicyStore = DaemonPolicyStore(),
+    init(
+        store: SessionStore, settings: AppSettingsStore,
+        policy: DaemonPolicyStore = DaemonPolicyStore(),
         pollIntervalNanos: UInt64 = 4_000_000_000,
         endConfirmClock: any Clock<Duration> = ContinuousClock()
     ) {
@@ -483,11 +484,11 @@ final class SessionManagerModel {
 
     private func groupOrder(_ life: DaemonLifecycle) -> Int {
         switch life {
-        case .owned:               return 0
-        case .detachedRestorable:  return 1
-        case .abandoned:           return 2
-        case .expired:             return 3
-        case .inUseElsewhere:      return 4
+        case .owned: return 0
+        case .detachedRestorable: return 1
+        case .abandoned: return 2
+        case .expired: return 3
+        case .inUseElsewhere: return 4
         }
     }
 }

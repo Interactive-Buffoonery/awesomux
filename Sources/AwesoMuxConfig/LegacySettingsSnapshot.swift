@@ -49,7 +49,8 @@ public struct LegacySettingsSnapshot: Equatable, Sendable {
         config.notifications.respectDoNotDisturb = respectDoNotDisturb ?? defaults.notifications.respectDoNotDisturb
         config.agents.rememberToolTrust = rememberToolTrust ?? defaults.agents.rememberToolTrust
         config.workspaces.defaultGroup = defaultWorkspaceGroup ?? defaults.workspaces.defaultGroup
-        config.workspaces.outputMarksNeedsAttention = outputMarksNeedsAttention
+        config.workspaces.outputMarksNeedsAttention =
+            outputMarksNeedsAttention
             ?? defaults.workspaces.outputMarksNeedsAttention
 
         return config
@@ -86,7 +87,7 @@ public struct LegacySettingsSnapshot: Equatable, Sendable {
 
     private func migratedGlowStrength(_ defaultValue: Double) -> Double {
         guard let glowStrength else { return defaultValue }
-        guard (0.0 ... 1.0).contains(glowStrength) else {
+        guard (0.0...1.0).contains(glowStrength) else {
             legacyMigrationLogger.notice(
                 "Legacy glow_strength \(glowStrength, privacy: .public) is outside 0.0...1.0; falling back to default."
             )

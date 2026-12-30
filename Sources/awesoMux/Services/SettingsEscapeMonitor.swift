@@ -45,12 +45,14 @@ final class SettingsEscapeMonitor {
     }
 
     private func handle(_ event: NSEvent) -> NSEvent? {
-        guard FloatingPanelEventPolicy.isDismissChord(
-            type: event.type,
-            keyCode: event.keyCode,
-            isARepeat: event.isARepeat,
-            modifiers: event.modifierFlags
-        ) else {
+        guard
+            FloatingPanelEventPolicy.isDismissChord(
+                type: event.type,
+                keyCode: event.keyCode,
+                isARepeat: event.isARepeat,
+                modifiers: event.modifierFlags
+            )
+        else {
             return event
         }
 
@@ -58,8 +60,8 @@ final class SettingsEscapeMonitor {
         // editor (the sidebar search) consume Escape first so it clears its
         // text rather than closing the window.
         guard let window,
-              event.window === window,
-              !(window.firstResponder is NSText)
+            event.window === window,
+            !(window.firstResponder is NSText)
         else {
             return event
         }

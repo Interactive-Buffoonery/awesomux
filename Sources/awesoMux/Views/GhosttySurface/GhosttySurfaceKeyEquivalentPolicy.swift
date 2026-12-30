@@ -50,7 +50,8 @@ enum GhosttyKeyEquivalentPolicy {
         case "/":
             // Treat C-/ as C-_ — macOS beeps on plain C-/ otherwise.
             guard modifierFlags.contains(.control),
-                  modifierFlags.isDisjoint(with: [.shift, .command, .option]) else {
+                modifierFlags.isDisjoint(with: [.shift, .command, .option])
+            else {
                 return (.ignore, lastPerformKeyEvent)
             }
             return (.encode(equivalent: "_"), lastPerformKeyEvent)

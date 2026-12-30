@@ -87,8 +87,9 @@ func decodeWorkspaceDragItem(
     }
     provider.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, _ in
         guard let data,
-              let item = try? JSONDecoder().decode(WorkspaceDragItem.self, from: data),
-              item.kind == .workspace else { return }
+            let item = try? JSONDecoder().decode(WorkspaceDragItem.self, from: data),
+            item.kind == .workspace
+        else { return }
         Task { @MainActor in completion(item) }
     }
 }
@@ -99,9 +100,9 @@ func decodeWorkspaceGroupDragItem(
 ) {
     provider.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, _ in
         guard let data,
-              let item = try? JSONDecoder().decode(WorkspaceGroupDragItem.self, from: data),
-              item.kind == .group else { return }
+            let item = try? JSONDecoder().decode(WorkspaceGroupDragItem.self, from: data),
+            item.kind == .group
+        else { return }
         Task { @MainActor in completion(item) }
     }
 }
-

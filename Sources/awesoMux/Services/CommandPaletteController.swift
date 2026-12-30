@@ -322,7 +322,8 @@ final class CommandPaletteController {
         switch command {
         case .submit(let surface):
             guard let result = presenter.selectedResult,
-                  presenter.canPerform(result) else {
+                presenter.canPerform(result)
+            else {
                 return false
             }
             dismiss()
@@ -356,7 +357,8 @@ final class CommandPaletteController {
         relativeTo anchorWindow: NSWindow?,
         useRememberedOrigin: Bool
     ) {
-        let screenFrame = anchorWindow?.screen?.visibleFrame
+        let screenFrame =
+            anchorWindow?.screen?.visibleFrame
             ?? NSScreen.main?.visibleFrame
             ?? NSScreen.screens.first?.visibleFrame
         let referenceFrame = anchorWindow?.frame ?? screenFrame
@@ -395,7 +397,8 @@ final class CommandPaletteController {
         _ panel: FloatingSwiftUIPanelWindow,
         relativeTo anchorWindow: NSWindow?
     ) {
-        let screenFrame = anchorWindow?.screen?.visibleFrame
+        let screenFrame =
+            anchorWindow?.screen?.visibleFrame
             ?? NSScreen.main?.visibleFrame
             ?? NSScreen.screens.first?.visibleFrame
         let size = UtilityPanelLayout.commandPalette.resolvedSize(screenFrame: screenFrame)
@@ -424,7 +427,8 @@ final class CommandPaletteFocusState {
     }
 
     nonisolated static func quickRunCommitSurface(for flags: NSEvent.ModifierFlags) -> PaletteQuickRunCommitSurface {
-        let normalized = flags
+        let normalized =
+            flags
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.capsLock, .function])
         if normalized.contains(.command), normalized.contains(.shift) {

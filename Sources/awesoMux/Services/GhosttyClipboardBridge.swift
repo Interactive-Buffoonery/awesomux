@@ -385,20 +385,22 @@ extension GhosttyRuntime {
     }
 
     @MainActor
-    static var clipboardReadConfirmationProvider: @MainActor (
-        _ paneTitle: String,
-        _ parentWindow: NSWindow?
-    ) async -> ClipboardConfirmationDecision = {
-        await presentClipboardReadConfirmation(paneTitle: $0, parentWindow: $1)
-    }
+    static var clipboardReadConfirmationProvider:
+        @MainActor (
+            _ paneTitle: String,
+            _ parentWindow: NSWindow?
+        ) async -> ClipboardConfirmationDecision = {
+            await presentClipboardReadConfirmation(paneTitle: $0, parentWindow: $1)
+        }
 
     @MainActor
-    static var unsafePasteConfirmationProvider: @MainActor (
-        _ data: String,
-        _ parentWindow: NSWindow?
-    ) async -> ClipboardConfirmationDecision = {
-        await presentUnsafePasteConfirmation(data: $0, parentWindow: $1)
-    }
+    static var unsafePasteConfirmationProvider:
+        @MainActor (
+            _ data: String,
+            _ parentWindow: NSWindow?
+        ) async -> ClipboardConfirmationDecision = {
+            await presentUnsafePasteConfirmation(data: $0, parentWindow: $1)
+        }
 
     // Both flags below are intentionally global (app-wide), not per-pane:
     // awesoMux allows only one clipboard confirmation dialog on screen at a
@@ -587,7 +589,8 @@ extension GhosttyRuntime {
     static func unsafePasteConfirmationBody(for text: String) -> String {
         String(
             localized: "Preview: \(sanitizedClipboardPreview(text))",
-            comment: "Preview line in the unsafe-paste confirmation dialog. Argument is a sanitized single-line preview of the pending paste content."
+            comment:
+                "Preview line in the unsafe-paste confirmation dialog. Argument is a sanitized single-line preview of the pending paste content."
         )
     }
 
@@ -605,7 +608,8 @@ extension GhosttyRuntime {
     }
 
     private static func compactTitle(_ raw: String) -> String {
-        let oneLine = raw
+        let oneLine =
+            raw
             .replacingOccurrences(of: "\n", with: " ")
             .replacingOccurrences(of: "\r", with: " ")
         return oneLine.count > 60
@@ -633,34 +637,40 @@ extension GhosttyRuntime {
 
     @MainActor
     private static func announceClipboardReadAllowed(paneTitle: String) {
-        TerminalAccessibilityAnnouncer.announce(String(
-            localized: "Allowed clipboard read for \(sanitizedAlertTitle(paneTitle))",
-            comment: "VoiceOver announcement after the user allows a terminal program to read the clipboard. Argument is the bidi-isolated pane title."
-        ))
+        TerminalAccessibilityAnnouncer.announce(
+            String(
+                localized: "Allowed clipboard read for \(sanitizedAlertTitle(paneTitle))",
+                comment:
+                    "VoiceOver announcement after the user allows a terminal program to read the clipboard. Argument is the bidi-isolated pane title."
+            ))
     }
 
     @MainActor
     private static func announceClipboardReadCancelled(paneTitle: String) {
-        TerminalAccessibilityAnnouncer.announce(String(
-            localized: "Clipboard read cancelled for \(sanitizedAlertTitle(paneTitle))",
-            comment: "VoiceOver announcement after the user cancels a terminal clipboard read. Argument is the bidi-isolated pane title."
-        ))
+        TerminalAccessibilityAnnouncer.announce(
+            String(
+                localized: "Clipboard read cancelled for \(sanitizedAlertTitle(paneTitle))",
+                comment:
+                    "VoiceOver announcement after the user cancels a terminal clipboard read. Argument is the bidi-isolated pane title."
+            ))
     }
 
     @MainActor
     private static func announceUnsafePasteAllowed() {
-        TerminalAccessibilityAnnouncer.announce(String(
-            localized: "Paste allowed.",
-            comment: "VoiceOver announcement after the user allows an unsafe paste."
-        ))
+        TerminalAccessibilityAnnouncer.announce(
+            String(
+                localized: "Paste allowed.",
+                comment: "VoiceOver announcement after the user allows an unsafe paste."
+            ))
     }
 
     @MainActor
     private static func announceUnsafePasteCancelled() {
-        TerminalAccessibilityAnnouncer.announce(String(
-            localized: "Paste cancelled.",
-            comment: "VoiceOver announcement after the user cancels an unsafe paste."
-        ))
+        TerminalAccessibilityAnnouncer.announce(
+            String(
+                localized: "Paste cancelled.",
+                comment: "VoiceOver announcement after the user cancels an unsafe paste."
+            ))
     }
 
     nonisolated static func writeClipboard(
@@ -671,9 +681,8 @@ extension GhosttyRuntime {
         confirm: Bool
     ) {
         guard location == GHOSTTY_CLIPBOARD_STANDARD || location == GHOSTTY_CLIPBOARD_SELECTION,
-              let userdata,
-              let content,
-              len > 0 else {
+            let userdata, let content, len > 0
+        else {
             return
         }
 
@@ -724,7 +733,8 @@ extension GhosttyRuntime {
                 // No text/plain item, or a confirmed write past the hostile-
                 // input backstop. Either way nothing reaches the clipboard and
                 // no dialog shows; log so the silent drop is diagnosable.
-                clipboardWriteLog.debug("OSC 52 clipboard write dropped: no usable text/plain payload or exceeded \(maximumConfirmedClipboardWriteBytes) bytes")
+                clipboardWriteLog.debug(
+                    "OSC 52 clipboard write dropped: no usable text/plain payload or exceeded \(maximumConfirmedClipboardWriteBytes) bytes")
                 return
             }
 
@@ -822,7 +832,8 @@ extension GhosttyRuntime {
                 }
                 if let superseded = pendingClipboardWrite {
                     pendingClipboardWrite = nil
-                    clipboardWriteLog.debug("OSC 52 clipboard write dropped: superseded by a newer write while a confirmation dialog is open")
+                    clipboardWriteLog.debug(
+                        "OSC 52 clipboard write dropped: superseded by a newer write while a confirmation dialog is open")
                     superseded.continuation.resume(returning: false)
                 }
                 let mayPresent = await withCheckedContinuation { continuation in
@@ -932,21 +943,26 @@ extension GhosttyRuntime {
         let characterCount = text.count
         var body = String(
             localized: """
-            Terminal output wants to replace the macOS clipboard with \
-            \(characterCount) characters (\(byteCount) bytes).
-            """,
+                Terminal output wants to replace the macOS clipboard with \
+                \(characterCount) characters (\(byteCount) bytes).
+                """,
             comment: "Body of the OSC 52 clipboard write confirmation dialog. Arguments are character count and byte count."
         )
         if let sourceDescription, !sourceDescription.isEmpty {
-            body += "\n\n" + String(
-                localized: "Source: \(sanitizedClipboardPreview(sourceDescription))",
-                comment: "Source line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized workspace or pane description."
-            )
+            body +=
+                "\n\n"
+                + String(
+                    localized: "Source: \(sanitizedClipboardPreview(sourceDescription))",
+                    comment:
+                        "Source line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized workspace or pane description."
+                )
         }
-        body += "\n\n" + String(
-            localized: "Preview: \(sanitizedClipboardPreview(text))",
-            comment: "Preview line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized single-line preview."
-        )
+        body +=
+            "\n\n"
+            + String(
+                localized: "Preview: \(sanitizedClipboardPreview(text))",
+                comment: "Preview line in the OSC 52 clipboard write confirmation dialog. Argument is a sanitized single-line preview."
+            )
         return body
     }
 

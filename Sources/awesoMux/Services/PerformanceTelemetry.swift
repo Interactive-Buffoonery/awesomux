@@ -23,10 +23,12 @@ final class PerformanceSampler {
         guard task == nil else {
             return
         }
-        guard let interval = PerformanceSamplingConfiguration.requestedInterval(
-            environment: environment,
-            userDefaults: userDefaults
-        ) else {
+        guard
+            let interval = PerformanceSamplingConfiguration.requestedInterval(
+                environment: environment,
+                userDefaults: userDefaults
+            )
+        else {
             return
         }
         let sampleMachPorts = PerformanceSamplingConfiguration.shouldSamplePorts(
@@ -87,8 +89,9 @@ enum PerformanceSamplingConfiguration {
         userDefaults: UserDefaults = .standard
     ) -> Duration? {
         if let rawValue = environment[environmentKey],
-           let seconds = Double(rawValue),
-           let interval = interval(seconds: seconds) {
+            let seconds = Double(rawValue),
+            let interval = interval(seconds: seconds)
+        {
             return interval
         }
 

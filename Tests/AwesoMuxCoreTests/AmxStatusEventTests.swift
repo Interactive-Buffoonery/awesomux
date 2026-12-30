@@ -7,12 +7,12 @@ struct AmxStatusEventTests {
     // MARK: - Wire fixtures
 
     let attachedLine = """
-    {"event":"attached","token":"tok-abc","created":true,"daemon_pid":1234,"daemon_created_at":1700000000,"session":"ses-1","ts":1700000001}
-    """
+        {"event":"attached","token":"tok-abc","created":true,"daemon_pid":1234,"daemon_created_at":1700000000,"session":"ses-1","ts":1700000001}
+        """
 
     let sessionEndLine = """
-    {"event":"session-end","token":"tok-abc","reason":"shell-exit","code":0,"session":"ses-1","ts":1700000010}
-    """
+        {"event":"session-end","token":"tok-abc","reason":"shell-exit","code":0,"session":"ses-1","ts":1700000010}
+        """
 
     // MARK: - Test 1: 2-line buffer (attached + session-end, correct token, trailing newline)
 
@@ -52,8 +52,8 @@ struct AmxStatusEventTests {
     @Test("drops lines with wrong token")
     func wrongTokenDropped() {
         let wrongToken = """
-        {"event":"attached","token":"WRONG","created":false,"daemon_pid":9999,"daemon_created_at":1700000000,"session":"ses-x","ts":1700000001}
-        """
+            {"event":"attached","token":"WRONG","created":false,"daemon_pid":9999,"daemon_created_at":1700000000,"session":"ses-x","ts":1700000001}
+            """
         let buffer = wrongToken + "\n" + attachedLine + "\n"
         let events = AmxStatusEvent.parseLines(buffer, expectedToken: "tok-abc")
 
@@ -70,8 +70,8 @@ struct AmxStatusEventTests {
         // the end policy read a code-less remote exit as clean and close the pane
         // instead of erroring (INT-769 safe default). The nil must survive decode.
         let line = """
-        {"event":"session-end","token":"tok-abc","reason":"shell-exit","session":"ses-3","ts":1700000030}
-        """
+            {"event":"session-end","token":"tok-abc","reason":"shell-exit","session":"ses-3","ts":1700000030}
+            """
         let events = AmxStatusEvent.parseLines(line + "\n", expectedToken: "tok-abc")
 
         #expect(events.count == 1)
