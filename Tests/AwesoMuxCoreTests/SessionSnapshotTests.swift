@@ -46,7 +46,7 @@ final class SessionSnapshotTests: XCTestCase {
         let sessionID = UUID()
         let documentID = UUID()
         let groupID = UUID()
-        let terminalJSON = String(decoding: try JSONEncoder().encode(terminal), as: UTF8.self)
+        let terminalJSON = try XCTUnwrap(String(data: JSONEncoder().encode(terminal), encoding: .utf8))
         let json = """
             {
               "schemaVersion": 7,

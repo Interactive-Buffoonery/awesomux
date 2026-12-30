@@ -19,8 +19,8 @@ struct CompanionTabSnapshotTests {
         let (snapshot, expected) = fixture(terminal: false)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let json = String(decoding: try encoder.encode(snapshot), as: UTF8.self)
-        let companion = String(decoding: try encoder.encode(expected), as: UTF8.self)
+        let json = try #require(String(data: encoder.encode(snapshot), encoding: .utf8))
+        let companion = try #require(String(data: encoder.encode(expected), encoding: .utf8))
         let invalid =
             problem == "missing anchor"
             ? companion.replacingOccurrences(of: expected.anchorPaneID.uuidString, with: UUID().uuidString)

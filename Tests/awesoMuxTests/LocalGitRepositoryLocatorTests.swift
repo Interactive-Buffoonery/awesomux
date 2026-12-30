@@ -120,7 +120,7 @@ struct LocalGitRepositoryLocatorTests {
             Issue.record("scrubbed git failed: \(result)")
             return
         }
-        let discovered = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let discovered = try #require(String(data: data, encoding: .utf8)).trimmingCharacters(in: .whitespacesAndNewlines)
         let actual = try FileManager.default.attributesOfItem(atPath: discovered)
         let expected = try FileManager.default.attributesOfItem(atPath: fixture.repository.path)
         #expect(actual[.systemFileNumber] as? NSNumber == expected[.systemFileNumber] as? NSNumber)

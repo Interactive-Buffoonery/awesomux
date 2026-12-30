@@ -316,7 +316,7 @@ struct TerminalPaneRemoteHostPersistenceTests {
             executionPlan: .local
         )
         let data = try JSONEncoder().encode(pane)
-        let json = String(decoding: data, as: UTF8.self)
+        let json = try #require(String(data: data, encoding: .utf8))
         #expect(!json.contains("remoteHost"))
         #expect(!json.contains("remoteSSHTarget"))
         #expect(!json.contains("hasConsumedManagedSSHWorkspaceOffer"))

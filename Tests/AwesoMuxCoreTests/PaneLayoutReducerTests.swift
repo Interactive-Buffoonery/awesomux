@@ -176,7 +176,7 @@ struct PaneLayoutReducerTests {
         let snapshot = SessionSnapshot(groups: [SessionGroup(name: "work", sessions: [session])], selectedSessionID: session.id)
         let bytes = try JSONEncoder().encode(snapshot)
         #expect(snapshot.schemaVersion == 8)
-        let saved = String(decoding: bytes, as: UTF8.self)
+        let saved = try #require(String(data: bytes, encoding: .utf8))
         #expect(!saved.contains("secret"))
         #expect(!saved.contains("amx:v1:established"))
         let restored = SessionStore(restoring: try SessionSnapshot.decode(from: bytes))

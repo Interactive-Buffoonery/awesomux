@@ -31,7 +31,7 @@ import Testing
         let badDocument =
             #"{"id":"11111111-1111-1111-1111-111111111111","fileURL":"file:///tmp/bad.md","title":"bad.md","remoteSnapshotOrigin":"bad"}"#
         let terminal = TerminalPane(title: "hidden", workingDirectory: "~", executionPlan: .local)
-        let terminalJSON = String(decoding: try JSONEncoder().encode(terminal), as: UTF8.self)
+        let terminalJSON = try #require(String(data: JSONEncoder().encode(terminal), encoding: .utf8))
         let tabs =
             version == 8
             ? [#"{"terminal":false}"#, validDocument, #"{"terminal":\#(terminalJSON)}"#]

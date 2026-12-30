@@ -39,7 +39,8 @@ import Testing
     /// refuses to construct them in memory.
     private func encodePreset(_ node: WorkspaceLayoutIntent.Node) throws -> Data {
         let layoutData = try JSONEncoder().encode(WorkspaceLayoutIntent(root: node))
-        let text = "{\"version\":1,\"layout\":" + String(decoding: layoutData, as: UTF8.self) + "}"
+        let encodedText = try #require(String(data: layoutData, encoding: .utf8))
+        let text = "{\"version\":1,\"layout\":" + encodedText + "}"
         return Data(text.utf8)
     }
 
@@ -68,7 +69,7 @@ import Testing
             let data = try JSONEncoder().encode(WorkspaceLayoutIntent(root: chainedSplits(depth: TerminalSplit.maxDecodedSplitDepth + 4)))
             #expect(throws: DecodingError.self) { try JSONDecoder().decode(WorkspaceLayoutIntent.self, from: data) }
         case .version:
-            let text = String(decoding: try encodePreset(terminalNode()), as: UTF8.self).replacingOccurrences(
+            let text = try #require(String(data: encodePreset(terminalNode()), encoding: .utf8)).replacingOccurrences(
                 of: "\"version\":1", with: "\"version\":99")
             #expect(throws: WorkspaceLayoutPresetError.unsupportedVersion(99)) { try decodePreset(Data(text.utf8)) }
         }
