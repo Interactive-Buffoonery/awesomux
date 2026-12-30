@@ -79,7 +79,7 @@ struct BridgeAttachAssemblyTests {
     // MARK: - $HOME resolution — one-time exec channel
 
     @Test("exec-channel commands establish the master; -O control commands require it")
-    func execCommandsEstablishMasterControlCommandsDoNot() throws {
+    func onlyExecCommandsEstablishControlSocket() throws {
         // Live-smoke gate-9 regression: an attach that begins with NO live
         // master (reconnect after master death) must not permanently degrade.
         // Exec commands carry ControlMaster=auto so the first of them (the
