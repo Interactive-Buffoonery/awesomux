@@ -125,7 +125,9 @@ struct AgentRuntimeEventKindProvenanceTests {
             "a foreign prompt submit mid-turn must stay rejected over a text-guessed kind"
         )
     }
+}
 
+extension AgentRuntimeEventKindProvenanceTests {
     // MARK: - Session-id proof over a retagged pane
 
     private static let parentSessionID = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"

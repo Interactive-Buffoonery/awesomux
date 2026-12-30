@@ -127,6 +127,10 @@ struct SurfaceRemountOnSplitCollapseTests {
         #expect(surfaceView.layer?.contentsScale == window.backingScaleFactor)
     }
 
+    private let paneSize = CGSize(width: 640, height: 480)
+}
+
+extension SurfaceRemountOnSplitCollapseTests {
     @Test("collapse hands focus from the closed pane's view to the survivor")
     func collapseLeavesNoVacantFirstResponder() throws {
         // The user closes the pane they're focused in — the reported INT-600
@@ -288,7 +292,6 @@ struct SurfaceRemountOnSplitCollapseTests {
 
     // MARK: - Fixture
 
-    private let paneSize = CGSize(width: 640, height: 480)
 
     private func makeWindow() -> NSWindow {
         // Never ordered front: the window stays occlusion-invisible, so

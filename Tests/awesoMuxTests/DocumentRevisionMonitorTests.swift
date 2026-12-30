@@ -87,7 +87,9 @@ struct DocumentRevisionMonitorTests {
         guard case let .exact(diff) = indicator?.revision else { return nil }
         return diff
     }
+}
 
+extension DocumentRevisionMonitorTests {
     // MARK: - Background detection
 
     @Test("successive background edits diff from the baseline, not edit-to-edit")

@@ -155,7 +155,9 @@ struct LocalPermissionIntegrationTests {
         view.update(sessionStore: store, session: session, pane: pane, enabledAgentRuntimeFileDropSources: [], grokIconEnabled: false)
         #expect(!FileManager.default.fileExists(atPath: LocalPermissionEndpoint.environmentFile(for: launch.eventFileURL).path))
     }
+}
 
+extension LocalPermissionIntegrationTests {
     @Test("announcement context resolves current workspace and pane position, or suppresses")
     func liveAnnouncementContext() throws {
         let session = TerminalSession(title: "Original", workingDirectory: "/tmp")

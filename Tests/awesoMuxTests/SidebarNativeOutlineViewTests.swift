@@ -161,7 +161,9 @@ struct SidebarNativeOutlineViewTests {
             #expect((outline.rect(ofRow: 0).height > 0) == (scenario != "new drag"))
         }
     }
+}
 
+extension SidebarNativeOutlineViewTests {
     @Test func hostedHeaderCollapseActuallyRemovesNativeChildRows() {
         _ = NSApplication.shared
         let group = UUID(), workspace = UUID()
