@@ -255,6 +255,9 @@ public final class LocalAPIServer: @unchecked Sendable {
         }
     }
 
+}
+
+extension LocalAPIServer {
     private func reserveCapture(watch: Bool) -> Bool {
         lock.withLock {
             guard !stopped else { return false }
