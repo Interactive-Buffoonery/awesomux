@@ -145,7 +145,8 @@ while IFS=$'\t' read -r file line content; do
     check_unbounded_wait "$file" "$line" "$content"
     check_unbounded_shell_wait "$file" "$line" "$content"
 done < <(
-    git diff --src-prefix=a/ --dst-prefix=b/ --unified=0 --no-ext-diff \
+    # Reindenting an existing wait does not introduce a new call.
+    git diff --ignore-space-change --src-prefix=a/ --dst-prefix=b/ --unified=0 --no-ext-diff \
         --diff-filter=ACMR "$base_ref" -- \
         ':(glob)Sources/**/*.swift' ':(glob)Tests/**/*.swift' \
         | awk '
