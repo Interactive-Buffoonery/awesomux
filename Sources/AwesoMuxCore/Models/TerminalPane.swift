@@ -70,7 +70,7 @@ public struct TerminalPane: Identifiable, Codable, Hashable, Sendable {
     /// remote prompt.
     public var remoteSSHTarget: String?
     /// Explicit runtime-only context for independent, confirmed file reads.
-    public var remoteFileContext: RemoteFileContext? = nil
+    public var remoteFileContext: RemoteFileContext?
     /// Runtime-only one-shot state for the automatic managed-workspace offer.
     /// The safely observed target remains available for an explicit conversion.
     public var hasConsumedManagedSSHWorkspaceOffer: Bool
@@ -206,7 +206,7 @@ public struct TerminalPane: Identifiable, Codable, Hashable, Sendable {
     /// normal attach path runs and re-derives this fresh if the host is
     /// genuinely still down, so a persisted flag would have no reliable clear
     /// path for a re-attach to an existing daemon (see `CodingKeys`).
-    public var remoteReconnect: RemoteReconnectState? = nil
+    public var remoteReconnect: RemoteReconnectState?
     /// Runtime-only links observed under the pointer in this pane. Deliberately
     /// excluded from Codable/equality/hash so high-frequency hover updates do
     /// not become persisted workspace state or unrelated render identity.

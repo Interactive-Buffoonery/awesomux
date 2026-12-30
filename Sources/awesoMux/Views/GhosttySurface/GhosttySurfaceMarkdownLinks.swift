@@ -14,7 +14,7 @@ extension GhosttySurfaceNSView {
             let origin = RemoteMarkdownReadRouting.origin(sessionID: sessionID, paneID: paneID, store: sessionStore),
             let pane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID),
             RemoteMarkdownReadRouting.isRemoteFileContext(pane),
-            event.modifierFlags.intersection([.control, .option, .shift]).isEmpty
+            event.modifierFlags.isDisjoint(with: [.control, .option, .shift])
         else { return nil }
 
         guard

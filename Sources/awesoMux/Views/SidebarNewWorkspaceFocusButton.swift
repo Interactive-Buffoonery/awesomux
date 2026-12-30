@@ -115,7 +115,7 @@ final class SidebarNewWorkspaceFocusButton: NSButton {
             return super.performKeyEquivalent(with: event)
         }
         if event.isARepeat
-            || !event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+            || !event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
         {
             return true
         }
@@ -132,7 +132,7 @@ final class SidebarNewWorkspaceFocusButton: NSButton {
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 49 {
             if !event.isARepeat,
-                event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+                event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
             {
                 _ = performActivation()
             }

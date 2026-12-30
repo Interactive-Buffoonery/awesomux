@@ -41,7 +41,7 @@ struct ConsentScrollView<Content: View>: View {
         }
         .focusable()
         .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .home, .end]) { press in
-            guard press.modifiers.intersection([.command, .option, .control]).isEmpty,
+            guard press.modifiers.isDisjoint(with: [.command, .option, .control]),
                 let offset = ConsentScrollNavigation.offset(
                     for: press.key,
                     current: contentOffset,

@@ -314,9 +314,9 @@ struct PaneContextMenuItem {
     let isEnabled: Bool
     var action: @MainActor () -> Void = {}
     /// Non-nil → this item is a submenu parent and `action` is ignored.
-    var children: [PaneContextMenuItem]? = nil
+    var children: [PaneContextMenuItem]?
     /// A leading color swatch (e.g. a palette dot). Nil → no image.
-    var swatch: NSColor? = nil
+    var swatch: NSColor?
     /// Renders a checkmark (the current selection in a single-choice submenu).
     var isChecked: Bool = false
 }

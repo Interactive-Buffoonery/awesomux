@@ -211,7 +211,7 @@ enum BoundedProcessRunner {
 
         init(executableURL: URL, arguments: [String], delay: Delay?) throws {
             self.delay = delay
-            var fileActions: posix_spawn_file_actions_t? = nil
+            var fileActions: posix_spawn_file_actions_t?
             guard posix_spawn_file_actions_init(&fileActions) == 0 else {
                 throw ExecError.spawnFailed
             }
@@ -233,7 +233,7 @@ enum BoundedProcessRunner {
                 throw ExecError.spawnFailed
             }
 
-            var attributes: posix_spawnattr_t? = nil
+            var attributes: posix_spawnattr_t?
             guard posix_spawnattr_init(&attributes) == 0 else {
                 throw ExecError.spawnFailed
             }

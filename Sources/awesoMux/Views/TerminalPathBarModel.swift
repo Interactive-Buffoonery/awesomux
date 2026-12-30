@@ -21,7 +21,7 @@ struct TerminalPathBarModel: Equatable, Sendable {
     /// from the display `branch`, which may be shortened or a short SHA.
     var gitBranch: String?
     /// Validated per-worktree HEAD, also used by the local vnode watcher.
-    var gitHeadURL: URL? = nil
+    var gitHeadURL: URL?
     /// The open PR for `gitBranch`, filled in by a second async pass after the
     /// fast local resolution (see `TerminalPathBarView`). Nil until resolved.
     var pullRequest: PullRequestInfo?

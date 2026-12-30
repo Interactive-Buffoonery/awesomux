@@ -7,14 +7,14 @@ import Testing
 struct DaemonStateResolverTests {
     private struct LifecycleCase: Sendable {
         var clients = 0
-        var idle: Bool? = nil
+        var idle: Bool?
         var owned = false
         var restorable = false
         var pinned = false
-        var cap: Int? = nil
+        var cap: Int?
         var now = 1000
         let lifecycle: DaemonLifecycle
-        var owner: String? = nil
+        var owner: String?
     }
 
     @Test(arguments: [

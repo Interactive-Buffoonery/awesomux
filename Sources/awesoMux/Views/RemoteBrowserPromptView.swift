@@ -15,7 +15,7 @@ struct RemoteBrowserPromptView: View {
     let warning: String?
     @Bindable var choice: RemoteBrowserPromptChoice
     let canRemember: Bool
-    var rememberUnavailableReason: String? = nil
+    var rememberUnavailableReason: String?
 
     var body: some View {
         ScrollView {

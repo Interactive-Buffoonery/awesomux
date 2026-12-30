@@ -5,7 +5,7 @@ import SwiftUI
 struct PullRequestReviewThreadCard: View {
     let context: PullRequestConversationContext
     let threadID: String
-    var onJumpToChange: (() -> Void)? = nil
+    var onJumpToChange: (() -> Void)?
 
     @Environment(\.openURL) private var openURL
     @Environment(\.pullRequestAgentHandoff) private var handoff

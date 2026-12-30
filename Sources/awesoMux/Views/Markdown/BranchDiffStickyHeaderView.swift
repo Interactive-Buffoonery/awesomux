@@ -48,7 +48,7 @@ final class BranchDiffStickyHeaderView: NSView {
         func pinPoint(_ row: (minY: CGFloat, maxY: CGFloat)) -> CGFloat {
             max(row.minY, row.maxY - headerHeight)
         }
-        var pinned: Int? = nil
+        var pinned: Int?
         for (offset, row) in rows.enumerated() {
             guard pinPoint(row) <= visibleTop else { break }
             pinned = offset
@@ -93,7 +93,7 @@ final class BranchDiffStickyHeaderView: NSView {
     var isAccessibilityFocusedForTesting: Bool?
 
     /// Click, or the test seam, resolved to the pinned section's key.
-    var onActivate: ((String) -> Void)? = nil
+    var onActivate: ((String) -> Void)?
 
     var backgroundColor: NSColor = .windowBackgroundColor {
         didSet { if oldValue != backgroundColor { applyBackground() } }

@@ -7,8 +7,8 @@ struct AgentIntegrationDisclosureRow<Status: View, EnableToggle: View, Content: 
     let subtitle: String
     let needsAttention: Bool
     let enabledSetupCount: Int
-    var headerNote: AnyView? = nil
-    var introduction: AnyView? = nil
+    var headerNote: AnyView?
+    var introduction: AnyView?
     @ViewBuilder var status: Status
     @ViewBuilder var toggle: EnableToggle
     @ViewBuilder var content: Content

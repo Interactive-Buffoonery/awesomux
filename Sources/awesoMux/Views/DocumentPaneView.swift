@@ -27,7 +27,7 @@ struct DocumentPaneSendBar: View {
     /// draft survives the bar being torn down and rebuilt when the target pane's
     /// shell activity flips.
     let onCompose: () -> Void
-    var handoffStatus: String? = nil
+    var handoffStatus: String?
 
     /// Branch-diff file-section keys in document order, and this tab's folded
     /// set — the footer's Collapse All / Expand All writes the whole set back
@@ -1030,7 +1030,7 @@ private struct SendToAgentButton: NSViewRepresentable {
     /// The typed reason the last attempt failed, when the caller has one.
     /// Without it a failure speaks the generic "terminal isn't running", which
     /// is the wrong sentence for most Resume denials.
-    var failureDescription: String? = nil
+    var failureDescription: String?
     /// An attempt is in flight. Disables the button so a second click cannot
     /// stage the payload twice while the first is still probing.
     var isBusy: Bool = false
@@ -1230,10 +1230,10 @@ struct DocumentPaneView: View {
     @MainActor static var selfWriteRegistry = MarkdownSelfWriteRegistry()
 
     let pane: DocumentPane
-    var onTextViewAvailable: ((NSTextView) -> Void)? = nil
+    var onTextViewAvailable: ((NSTextView) -> Void)?
     /// Drops a pending keyboard/VoiceOver handoff when this tab has no text
     /// view to receive it (rejected or unreadable load).
-    var onDocumentUnavailable: (() -> Void)? = nil
+    var onDocumentUnavailable: (() -> Void)?
     /// Reports the document's comment count on every (re)load so the send bar can
     /// surface the all-comments-resolved notice on the `> 0 -> 0` transition
     /// (INT-683). Defaulted so existing call sites and previews stay unchanged.
@@ -1286,12 +1286,12 @@ struct DocumentPaneView: View {
     /// contrast is measured against the actual painted surface, not the app chrome.
     @Environment(\.terminalBackgroundColor) private var terminalBackgroundColor
 
-    @State private var loadResult: DocumentLoader.LoadResult? = nil
-    @State private var renderedDoc: RenderedDocument? = nil
+    @State private var loadResult: DocumentLoader.LoadResult?
+    @State private var renderedDoc: RenderedDocument?
     /// Drives fold state; declared here since it comes from
     /// the same render pass as `renderedDoc`. `nil` on branch-changes tabs
     /// whose load rejected or errored, and always nil off that pane kind.
-    @State private var localSectionIndex: BranchDiffSectionIndex? = nil
+    @State private var localSectionIndex: BranchDiffSectionIndex?
     /// True while the file on disk is over the size cap and the last whole
     /// render is being held on screen behind `DocumentOversizeBanner`.
     ///
@@ -1308,7 +1308,7 @@ struct DocumentPaneView: View {
     /// only written when the payload fits. Sharing one flag would have the
     /// first reload erase the banner.
     @State private var remoteStaleBannerKind: DocumentOversizeBanner.Kind?
-    @State private var selectedSourceSpan: Range<Int>? = nil
+    @State private var selectedSourceSpan: Range<Int>?
     // INT-580 annotation surface state is per-pane and deliberately unpersisted.
     @State private var hideResolved = false
     /// A copy-friendly presentation for documents whose review is complete.
@@ -1319,25 +1319,25 @@ struct DocumentPaneView: View {
     /// (like the popovers capture `doc`): the sheet edits against this
     /// snapshot, so an external change trips the stale-source guard instead of
     /// refreshed closures silently accepting a stale draft. Non-nil = shown.
-    @State private var documentNoteSheetDoc: RenderedDocument? = nil
-    @State private var documentNoteSheetSnapshot: MarkdownDocumentSnapshot? = nil
+    @State private var documentNoteSheetDoc: RenderedDocument?
+    @State private var documentNoteSheetSnapshot: MarkdownDocumentSnapshot?
     @State private var reloadGeneration: Int = 0
-    @State private var reloadSource: ReloadSource? = nil
+    @State private var reloadSource: ReloadSource?
     @State private var reloadCompletion = DocumentReloadCompletion()
-    @State private var renderTask: Task<(DocumentLoader.LoadResult, RenderedDocument?)?, Never>? = nil
+    @State private var renderTask: Task<(DocumentLoader.LoadResult, RenderedDocument?)?, Never>?
 
-    @State private var nsPopover: NSPopover? = nil
-    @State private var markdownNSTextView: NSTextView? = nil
+    @State private var nsPopover: NSPopover?
+    @State private var markdownNSTextView: NSTextView?
     @State private var documentSearch = DocumentSearch()
 
-    @State private var watcher: DocumentFileWatcher? = nil
-    @State private var watcherReloadTask: Task<Void, Never>? = nil
+    @State private var watcher: DocumentFileWatcher?
+    @State private var watcherReloadTask: Task<Void, Never>?
     @State private var watcherReloadGeneration = 0
     @State private var transcriptReloadSelectionDeferral = TranscriptReloadSelectionDeferral()
     // Written during MarkdownTextView's update pass — safe ONLY while no
     // `body` ever reads it; keep reads inside event closures.
-    @State private var scrollAnchorCapture: (@MainActor () -> Int?)? = nil
-    @State private var pendingScrollAnchor: Int? = nil
+    @State private var scrollAnchorCapture: (@MainActor () -> Int?)?
+    @State private var pendingScrollAnchor: Int?
     @State private var fragmentLandingGeneration = 0
     /// Latches the one live-refresh announcement this mount is allowed (#494).
     /// `@State` behind the parent's remount identity (file URL for local tabs;

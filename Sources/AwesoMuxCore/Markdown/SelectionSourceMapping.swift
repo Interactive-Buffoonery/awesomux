@@ -143,7 +143,7 @@ public enum SelectionSourceMapping {
     public static func renderedUTF16Offset(forSourceOffset target: Int, in doc: RenderedDocument) -> Int? {
         guard target >= 0 else { return nil }
         var cursor = 0
-        var preceding: (upper: Int, renderedEnd: Int)? = nil
+        var preceding: (upper: Int, renderedEnd: Int)?
         for run in doc.runs {
             let start = cursor
             let len = run.text.utf16.count

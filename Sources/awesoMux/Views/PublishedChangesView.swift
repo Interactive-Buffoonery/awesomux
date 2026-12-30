@@ -25,19 +25,19 @@ struct PublishedChangesView: View {
 
     let identity: PullRequestIdentity
     let feed: PullRequestFeed
-    var localWorkspace: TerminalSession? = nil
+    var localWorkspace: TerminalSession?
     var isVisible = true
     var findRequest: Int = 0
-    var reviewJump: ReviewJump? = nil
-    var onReviewLine: ((String, UnifiedPatch.Location) -> Void)? = nil
-    var onReviewSnapshot: ((PublishedChangesSnapshot) -> Void)? = nil
-    var onFocusableView: ((UnifiedPatchFindResponder) -> Void)? = nil
-    var activation: Activation? = nil
+    var reviewJump: ReviewJump?
+    var onReviewLine: ((String, UnifiedPatch.Location) -> Void)?
+    var onReviewSnapshot: ((PublishedChangesSnapshot) -> Void)?
+    var onFocusableView: ((UnifiedPatchFindResponder) -> Void)?
+    var activation: Activation?
     var onActivationConsumed: (Activation) -> Void = { _ in }
-    var reviewedRevision: PublishedChangesRevision? = nil
+    var reviewedRevision: PublishedChangesRevision?
     var initialViewport: Viewport?
     var onViewportChanged: ((Viewport) -> Void)?
-    var onLoadLatestRevision: ((PublishedChangesSnapshot) -> Void)? = nil
+    var onLoadLatestRevision: ((PublishedChangesSnapshot) -> Void)?
 
     private struct Request: Equatable {
         let id = UUID()

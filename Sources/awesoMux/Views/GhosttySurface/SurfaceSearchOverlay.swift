@@ -88,9 +88,9 @@ struct PaneSearchBar: View {
     let updateNeedle: (String) -> Void
     let navigate: (SurfaceSearchNavigationDirection) -> Void
     let close: () -> Void
-    var scope: String? = nil
+    var scope: String?
     var fieldFocusChanged: (Bool) -> Void = { _ in }
-    var compact: Bool? = nil
+    var compact: Bool?
 
     @State private var matchAnnouncementWorkItem: DispatchWorkItem?
     @Environment(\.awAccent) private var accentResolver

@@ -1204,8 +1204,8 @@ extension GhosttySurfaceNSView {
         // about to run; this includes Codex panes without delivered hooks.
         var applyState = decision.shouldApplyState ? detection.state : nil
         if applyState == .waiting,
-            (liveAgentKind.usesIdentityWaitingToClearThinking || !hooksDelivered),
-            (liveExecutionState == .thinking || liveDisplayState == .thinking),
+            liveAgentKind.usesIdentityWaitingToClearThinking || !hooksDelivered,
+            liveExecutionState == .thinking || liveDisplayState == .thinking,
             livePane?.shellActivity == .busy
         {
             applyState = nil

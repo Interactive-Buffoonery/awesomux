@@ -100,8 +100,8 @@ struct SidebarGroupView: View {
         return allGroups[resolvedGroupIndex + 1]
     }
 
-    var nativeRow: SidebarNativeOutlineView.Key? = nil
-    var nativeWorkspaceOffset: Int? = nil
+    var nativeRow: SidebarNativeOutlineView.Key?
+    var nativeWorkspaceOffset: Int?
 
     @ViewBuilder
     var body: some View {

@@ -353,7 +353,7 @@ struct RecentlyClosedWorkspaceReducerTests {
         // (previously it came back silently local, INT-773).
         var groups = [SessionGroup(name: "other", sessions: [])]
         var recentlyClosed = [entry]
-        var transient: RecentlyClosedWorkspace? = nil
+        var transient: RecentlyClosedWorkspace?
 
         _ = try #require(
             RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
@@ -389,7 +389,7 @@ struct RecentlyClosedWorkspaceReducerTests {
         )
         var groups = [SessionGroup(id: groupID, name: "group", remote: nil, sessions: [])]
         var recentlyClosed = [entry]
-        var transient: RecentlyClosedWorkspace? = nil
+        var transient: RecentlyClosedWorkspace?
 
         _ = try #require(
             RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
@@ -427,7 +427,7 @@ struct RecentlyClosedWorkspaceReducerTests {
         let localStaging = SessionGroup(name: "staging", sessions: [])
         var groups = [localStaging]
         var recentlyClosed = [entry]
-        var transient: RecentlyClosedWorkspace? = nil
+        var transient: RecentlyClosedWorkspace?
 
         _ = try #require(
             RecentlyClosedWorkspaceReducer.reopenMostRecentlyClosed(
@@ -475,7 +475,7 @@ struct RecentlyClosedWorkspaceReducerTests {
         }
         var groups = [SessionGroup(name: "staging", sessions: [])]
         var recentlyClosed = [entry("newer", closedAt: 20), entry("older", closedAt: 10)]
-        var transient: RecentlyClosedWorkspace? = nil
+        var transient: RecentlyClosedWorkspace?
 
         for _ in 0..<2 {
             _ = try #require(

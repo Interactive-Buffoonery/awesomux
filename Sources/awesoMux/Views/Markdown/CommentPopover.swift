@@ -31,8 +31,8 @@ struct FullCommentPopover: View {
     var onSubmissionChanged: (Bool) -> Void = { _ in }
     /// The action uses the existing composer; this popover supplies only the
     /// selected annotation id and never stages bytes itself.
-    var annotationHandoff: AnnotationHandoffPresentation? = nil
-    var onSendToAgent: (() -> Void)? = nil
+    var annotationHandoff: AnnotationHandoffPresentation?
+    var onSendToAgent: (() -> Void)?
 
     private enum DraftField { case edit, reply }
 

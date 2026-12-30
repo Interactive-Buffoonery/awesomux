@@ -5480,7 +5480,7 @@ package struct AwesoMuxApp: App {
                 foreground: foreground,
                 promptIsAway: ghosttyRuntime.cachedSurfaceView(for: paneID)?.promptMarkerIsAwayFromPrompt()
             )
-        if .now < deadline, (!waitsForPrompt || setupShellIsReady), ghosttyRuntime.submitCommand(command, toPane: paneID) {
+        if .now < deadline, !waitsForPrompt || setupShellIsReady, ghosttyRuntime.submitCommand(command, toPane: paneID) {
             announceQuickRun("Running \(command).")
             return
         }

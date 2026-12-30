@@ -316,7 +316,7 @@ final class AgentRuntimeEventBridge {
 
     private func scheduleSourceRetry(for paneID: TerminalPane.ID) {
         guard let watch = watches[paneID],
-            (watch.source == nil || watch.needsDrainRetry),
+            watch.source == nil || watch.needsDrainRetry,
             sourceRetryTask == nil
         else {
             return

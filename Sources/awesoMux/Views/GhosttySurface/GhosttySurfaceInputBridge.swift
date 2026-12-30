@@ -90,7 +90,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
     /// to this view. The queue belongs to one uninterrupted focus interval.
     private func deferKeyEventUntilSurfaceCreation(_ event: NSEvent) -> Bool {
         guard surface == nil,
-            (lifecycleState.pendingSurfaceCreationWorkItem != nil || lifecycleState.bridgePreflightTask != nil),
+            lifecycleState.pendingSurfaceCreationWorkItem != nil || lifecycleState.bridgePreflightTask != nil,
             terminalIsFocused,
             sessionStore.selectedSessionID == sessionID,
             sessionStore.session(id: sessionID)?.layout.pane(id: paneID) != nil
@@ -167,7 +167,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         }
 
         if searchState.isPresented,
-            (event.keyCode == 0x35 || event.charactersIgnoringModifiers == "\u{1b}")
+            event.keyCode == 0x35 || event.charactersIgnoringModifiers == "\u{1b}"
         {
             endSearch()
             return
@@ -674,7 +674,7 @@ extension GhosttySurfaceNSView: NSUserInterfaceValidations {
         let linkPane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)
         let hasRemoteFileContext =
             linkPane.map { RemoteMarkdownReadRouting.isRemoteFileContext($0) } == true
-            && event.modifierFlags.intersection([.control, .option, .shift]).isEmpty
+            && event.modifierFlags.isDisjoint(with: [.control, .option, .shift])
         if let markdown = markdownClick(at: event) {
             inputState.appOwnedMarkdownClickActive = true
             if event.clickCount == 1 { inputState.armedMarkdownClick = markdown }

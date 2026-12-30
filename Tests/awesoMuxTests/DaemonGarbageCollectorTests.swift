@@ -303,10 +303,10 @@ struct DaemonGarbageCollectorTests {
             listSessionsRawOutput: {
                 "name=\(Self.orphanUUID)\tpid=\(freshShellPID)\tcreated=1\tclients=1"
             },
-            processSnapshot: { pids in
+            processSnapshot: { _ in
                 return [ProcEntry(pid: freshShellPID, ppid: isDaemonParent ? candidatePID : 99, command: "-zsh")]
             },
-            attachProcessSamples: { pids in
+            attachProcessSamples: { _ in
                 return [
                     DaemonGCPlan.AttachProcessSample(
                         pid: candidatePID, ppid: 1, etimeSeconds: 3_600,

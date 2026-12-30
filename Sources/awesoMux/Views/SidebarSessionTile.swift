@@ -62,7 +62,7 @@ struct SidebarSessionTile: View {
     /// each section names its own reason for lifting the row alongside the
     /// origin group. `nil` (the default) for in-group tiles, which have no
     /// separate origin to announce (INT-737).
-    var originGroupPhrase: String? = nil
+    var originGroupPhrase: String?
     let onDragStarted: () -> UUID
     let onDragEnded: () -> Void
     let focusedRowTarget: FocusState<SidebarVisibleRowTarget?>.Binding

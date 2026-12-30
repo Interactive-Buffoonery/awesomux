@@ -7,7 +7,7 @@ enum PublishedChangesHistory {
     struct Record: Codable {
         let firstSeen: PublishedChangesRevision
         var reviewed: PublishedChangesRevision?
-        var lastObserved: Date? = nil
+        var lastObserved: Date?
 
         var mostRecentActivity: Date {
             max(lastObserved ?? firstSeen.seenAt, reviewed?.seenAt ?? firstSeen.seenAt)
