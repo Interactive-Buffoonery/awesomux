@@ -2,17 +2,6 @@ import Foundation
 
 enum PullRequestMergeProvider {
     struct Envelope<Value: Decodable>: Decodable {
-        struct Failure: Decodable {
-            struct Extensions: Decodable { let code: String? }
-
-            let type: String?
-            let extensions: Extensions?
-
-            var unsupportedField: Bool {
-                ["undefinedField", "undefinedType", "argumentNotAccepted"].contains(extensions?.code ?? "")
-            }
-        }
-
         let data: Value?
         let errors: [Failure]?
 
@@ -25,65 +14,11 @@ enum PullRequestMergeProvider {
     }
 
     struct Query: Decodable {
-        struct Viewer: Decodable { let login: String }
         let viewer: Viewer
         let node: Snapshot?
     }
 
     struct Snapshot: Decodable {
-        enum CodingKeys: String, CodingKey {
-            case title, body, headRefName, baseRefName, headRepositoryOwner, isDraft, merged, mergeCommit
-            case mergeable, mergeStateStatus, reviewDecision, canBeRebased, isMergeQueueEnabled, isInMergeQueue
-            case mergeQueue, mergeQueueEntry, repository, baseRef, commits, latestOpinionatedReviews
-        }
-
-        struct HeadOwner: Decodable { let login: String }
-        struct Ref: Decodable {
-            struct Rule: Decodable { let requiresLinearHistory: Bool }
-            struct Rules: Decodable {
-                struct Node: Decodable { let type: String }
-                struct PageInfo: Decodable { let hasNextPage: Bool }
-
-                let nodes: [Node?]?
-                let pageInfo: PageInfo
-
-                var blocksMergeCommit: Bool {
-                    pageInfo.hasNextPage || nodes?.contains { $0?.type == "REQUIRED_LINEAR_HISTORY" } == true
-                }
-            }
-
-            let branchProtectionRule: Rule?
-            let rules: Rules?
-        }
-        struct Commit: Decodable {
-            struct Checks: Decodable { let state: String }
-            let oid: String
-            let messageHeadline: String?
-            let messageBody: String?
-            let statusCheckRollup: Checks?
-        }
-        struct Commits: Decodable {
-            struct Node: Decodable { let commit: Commit }
-            let totalCount: Int
-            let nodes: [Node?]?
-        }
-        struct Reviews: Decodable {
-            struct Node: Decodable, Equatable {
-                let id: String
-                let state: String
-                let submittedAt: String?
-                let commit: CommitID?
-            }
-            struct PageInfo: Decodable { let hasNextPage: Bool }
-            let nodes: [Node?]?
-            let pageInfo: PageInfo
-        }
-        struct Queue: Decodable, Equatable {
-            struct Configuration: Decodable, Equatable { let mergeMethod: String? }
-            let id: String
-            let configuration: Configuration?
-        }
-
         let target: ProviderPullRequestTarget
         let title: String
         let body: String
@@ -108,27 +43,27 @@ enum PullRequestMergeProvider {
 
         init(from decoder: Decoder) throws {
             target = try ProviderPullRequestTarget(from: decoder)
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            title = try c.decode(String.self, forKey: .title)
-            body = try c.decode(String.self, forKey: .body)
-            headRefName = try c.decode(String.self, forKey: .headRefName)
-            baseRefName = try c.decode(String.self, forKey: .baseRefName)
-            headRepositoryOwner = try c.decodeIfPresent(HeadOwner.self, forKey: .headRepositoryOwner)
-            isDraft = try c.decode(Bool.self, forKey: .isDraft)
-            merged = try c.decode(Bool.self, forKey: .merged)
-            mergeCommit = try c.decodeIfPresent(CommitID.self, forKey: .mergeCommit)
-            mergeable = try c.decode(String.self, forKey: .mergeable)
-            mergeStateStatus = try c.decode(String.self, forKey: .mergeStateStatus)
-            reviewDecision = try c.decodeIfPresent(String.self, forKey: .reviewDecision)
-            canBeRebased = try c.decode(Bool.self, forKey: .canBeRebased)
-            isMergeQueueEnabled = try c.decode(Bool.self, forKey: .isMergeQueueEnabled)
-            isInMergeQueue = try c.decode(Bool.self, forKey: .isInMergeQueue)
-            mergeQueue = try c.decodeIfPresent(Queue.self, forKey: .mergeQueue)
-            mergeQueueEntry = try c.decodeIfPresent(QueueEntry.self, forKey: .mergeQueueEntry)
-            repository = try c.decode(Repository.self, forKey: .repository)
-            baseRef = try c.decodeIfPresent(Ref.self, forKey: .baseRef)
-            commits = try c.decode(Commits.self, forKey: .commits)
-            latestOpinionatedReviews = try c.decodeIfPresent(Reviews.self, forKey: .latestOpinionatedReviews)
+            let container = try decoder.container(keyedBy: SnapshotKeys.self)
+            title = try container.decode(String.self, forKey: .title)
+            body = try container.decode(String.self, forKey: .body)
+            headRefName = try container.decode(String.self, forKey: .headRefName)
+            baseRefName = try container.decode(String.self, forKey: .baseRefName)
+            headRepositoryOwner = try container.decodeIfPresent(HeadOwner.self, forKey: .headRepositoryOwner)
+            isDraft = try container.decode(Bool.self, forKey: .isDraft)
+            merged = try container.decode(Bool.self, forKey: .merged)
+            mergeCommit = try container.decodeIfPresent(CommitID.self, forKey: .mergeCommit)
+            mergeable = try container.decode(String.self, forKey: .mergeable)
+            mergeStateStatus = try container.decode(String.self, forKey: .mergeStateStatus)
+            reviewDecision = try container.decodeIfPresent(String.self, forKey: .reviewDecision)
+            canBeRebased = try container.decode(Bool.self, forKey: .canBeRebased)
+            isMergeQueueEnabled = try container.decode(Bool.self, forKey: .isMergeQueueEnabled)
+            isInMergeQueue = try container.decode(Bool.self, forKey: .isInMergeQueue)
+            mergeQueue = try container.decodeIfPresent(Queue.self, forKey: .mergeQueue)
+            mergeQueueEntry = try container.decodeIfPresent(QueueEntry.self, forKey: .mergeQueueEntry)
+            repository = try container.decode(Repository.self, forKey: .repository)
+            baseRef = try container.decodeIfPresent(Ref.self, forKey: .baseRef)
+            commits = try container.decode(Commits.self, forKey: .commits)
+            latestOpinionatedReviews = try container.decodeIfPresent(Reviews.self, forKey: .latestOpinionatedReviews)
         }
 
         var headCommit: Commit? {
@@ -142,7 +77,7 @@ enum PullRequestMergeProvider {
                 checks: headCommit?.statusCheckRollup?.state)
         }
 
-        var completeReviewDecisions: [Reviews.Node]? {
+        var completeReviewDecisions: [ReviewDecision]? {
             guard let reviews = latestOpinionatedReviews, !reviews.pageInfo.hasNextPage,
                 let nodes = reviews.nodes
             else { return nil }
@@ -216,12 +151,6 @@ enum PullRequestMergeProvider {
     }
 
     struct Receipt: Decodable {
-        struct Mutation: Decodable {
-            let clientMutationId: String?
-            let pullRequest: Pull?
-            let mergeQueueEntry: QueueEntry?
-        }
-
         let mergePullRequest: Mutation?
         let enqueuePullRequest: Mutation?
     }
@@ -232,14 +161,12 @@ enum PullRequestMergeProvider {
         let mergeCommit: CommitID?
         let baseRefName: String
 
-        private enum CodingKeys: String, CodingKey { case merged, mergeCommit, baseRefName }
-
         init(from decoder: Decoder) throws {
             target = try ProviderPullRequestTarget(from: decoder)
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            baseRefName = try c.decode(String.self, forKey: .baseRefName)
-            merged = try c.decode(Bool.self, forKey: .merged)
-            mergeCommit = try c.decodeIfPresent(CommitID.self, forKey: .mergeCommit)
+            let container = try decoder.container(keyedBy: PullKeys.self)
+            baseRefName = try container.decode(String.self, forKey: .baseRefName)
+            merged = try container.decode(Bool.self, forKey: .merged)
+            mergeCommit = try container.decodeIfPresent(CommitID.self, forKey: .mergeCommit)
         }
     }
 
@@ -254,7 +181,95 @@ enum PullRequestMergeProvider {
             PullRequestQueuePosition(entryID: id, state: state, position: position > 0 ? position : nil)
         }
     }
+}
 
+extension PullRequestMergeProvider {
+    struct Extensions: Decodable { let code: String? }
+
+    struct Failure: Decodable {
+        let type: String?
+        let extensions: Extensions?
+
+        var unsupportedField: Bool {
+            ["undefinedField", "undefinedType", "argumentNotAccepted"].contains(extensions?.code ?? "")
+        }
+    }
+
+    struct Viewer: Decodable { let login: String }
+
+    struct HeadOwner: Decodable { let login: String }
+
+    struct Rule: Decodable { let requiresLinearHistory: Bool }
+
+    struct RuleNode: Decodable { let type: String }
+
+    struct PageInfo: Decodable { let hasNextPage: Bool }
+
+    struct Rules: Decodable {
+        let nodes: [RuleNode?]?
+        let pageInfo: PageInfo
+
+        var blocksMergeCommit: Bool {
+            pageInfo.hasNextPage || nodes?.contains { $0?.type == "REQUIRED_LINEAR_HISTORY" } == true
+        }
+    }
+
+    struct Ref: Decodable {
+        let branchProtectionRule: Rule?
+        let rules: Rules?
+    }
+
+    struct Checks: Decodable { let state: String }
+
+    struct Commit: Decodable {
+        let oid: String
+        let messageHeadline: String?
+        let messageBody: String?
+        let statusCheckRollup: Checks?
+    }
+
+    struct CommitNode: Decodable { let commit: Commit }
+
+    struct Commits: Decodable {
+        let totalCount: Int
+        let nodes: [CommitNode?]?
+    }
+
+    struct ReviewDecision: Decodable, Equatable {
+        let id: String
+        let state: String
+        let submittedAt: String?
+        let commit: CommitID?
+    }
+
+    struct Reviews: Decodable {
+        let nodes: [ReviewDecision?]?
+        let pageInfo: PageInfo
+    }
+
+    struct Configuration: Decodable, Equatable { let mergeMethod: String? }
+
+    struct Queue: Decodable, Equatable {
+        let id: String
+        let configuration: Configuration?
+    }
+
+    struct Mutation: Decodable {
+        let clientMutationId: String?
+        let pullRequest: Pull?
+        let mergeQueueEntry: QueueEntry?
+    }
+
+    private enum SnapshotKeys: String, CodingKey {
+        case title, body, headRefName, baseRefName, headRepositoryOwner, isDraft, merged, mergeCommit
+        case mergeable, mergeStateStatus, reviewDecision, canBeRebased, isMergeQueueEnabled, isInMergeQueue
+        case mergeQueue, mergeQueueEntry, repository, baseRef, commits, latestOpinionatedReviews
+    }
+
+    private enum PullKeys: String, CodingKey { case merged, mergeCommit, baseRefName }
+}
+
+extension PullRequestMergeProvider {
     static let targetFields = """
         id number url state headRefOid baseRefOid
         """

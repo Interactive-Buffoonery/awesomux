@@ -26,21 +26,7 @@ actor PullRequestVerdictWriter {
         defer { active.remove(key) }
 
         let preflight = try await read(target, forReconciliation: false)
-        guard preflight.record.state == "OPEN" && target.state == .open else {
-            throw PullRequestWriteError.revisionChanged
-        }
-        let selfReview =
-            preflight.viewerDidAuthor
-            || preflight.author?.login.caseInsensitiveCompare(target.identity.accountLogin) == .orderedSame
-        guard !selfReview || confirmation.verdict == .comment else {
-            throw PullRequestWriteError.permission
-        }
-        guard let pendingCount = preflight.pending?.totalCount else { throw PullRequestWriteError.unsupported }
-        guard pendingCount == 0 else { throw PullRequestReviewSubmissionError.providerReviewPending }
-        guard let previous = preflight.recent else { throw PullRequestWriteError.unsupported }
-        guard confirmation.expiresAt > .now else { throw PullRequestWriteError.expiredConfirmation }
-        try Task.checkCancellation()
-
+        let previous = try validateSubmission(confirmation, preflight: preflight)
         let attempt = Attempt(confirmation: confirmation, priorReviewIDs: Set(previous.reviews.map(\.id)))
         let input = MutationInput(
             clientMutationId: confirmation.id.uuidString, pullRequestId: target.pullRequestID,
@@ -72,6 +58,25 @@ actor PullRequestVerdictWriter {
             }
             throw PullRequestReviewSubmissionError.outcomeUnknown
         }
+    }
+
+    private func validateSubmission(_ confirmation: PullRequestReviewConfirmation, preflight: Preflight) throws -> ReviewConnection {
+        let target = confirmation.target
+        guard preflight.record.state == "OPEN" && target.state == .open else {
+            throw PullRequestWriteError.revisionChanged
+        }
+        let selfReview =
+            preflight.viewerDidAuthor
+            || preflight.author?.login.caseInsensitiveCompare(target.identity.accountLogin) == .orderedSame
+        guard !selfReview || confirmation.verdict == .comment else {
+            throw PullRequestWriteError.permission
+        }
+        guard let pendingCount = preflight.pending?.totalCount else { throw PullRequestWriteError.unsupported }
+        guard pendingCount == 0 else { throw PullRequestReviewSubmissionError.providerReviewPending }
+        guard let previous = preflight.recent else { throw PullRequestWriteError.unsupported }
+        guard confirmation.expiresAt > .now else { throw PullRequestWriteError.expiredConfirmation }
+        try Task.checkCancellation()
+        return previous
     }
 
     func reconcile(target: PullRequestWriteTarget) async throws -> PullRequestReviewReceipt? {
@@ -197,42 +202,6 @@ actor PullRequestVerdictWriter {
         guard let end = value.lastIndex(where: { !$0.isWhitespace }) else { return "" }
         return String(value[...end])
     }
-
-    private static let reviewFields = """
-        id body state author { login } commit { oid }
-        pullRequest { id }
-        comments(first: 1) { totalCount }
-        """
-
-    private static let preflight = """
-        query ReviewPreflight($id: ID!, $login: String!, $reconcile: Boolean!) {
-            rateLimit { cost }
-            viewer { databaseId login }
-            node(id: $id) {
-                ... on PullRequest {
-                    id number url state baseRefOid headRefOid viewerDidAuthor author { login }
-                    repository { id nameWithOwner viewerPermission }
-                    pending: reviews(first: 1, author: $login, states: [PENDING]) { totalCount }
-                    recent: reviews(last: 10, author: $login) { nodes { \(reviewFields) } }
-                    reviewThreads(last: 40) @include(if: $reconcile) {
-                        nodes {
-                            path diffSide startDiffSide line originalLine startLine originalStartLine
-                            comments(first: 1) { nodes { body pullRequestReview { id } } }
-                        }
-                    }
-                }
-            }
-        }
-        """
-
-    private static let mutation = """
-        mutation SubmitReview($input: AddPullRequestReviewInput!) {
-            addPullRequestReview(input: $input) {
-                clientMutationId
-                pullRequestReview { \(reviewFields) }
-            }
-        }
-        """
 }
 
 private extension PullRequestVerdictWriter {
@@ -255,10 +224,62 @@ private extension PullRequestVerdictWriter {
         let threads: [PullRequestReviewConfirmation.Thread]?
     }
 
+    struct Commit: Decodable { let oid: String }
+
+    struct Author: Decodable { let login: String }
+
+    struct Target: Decodable { let id: String }
+
+    struct ReviewID: Decodable { let id: String }
+
+    struct Root: Decodable {
+        let body: String
+        let pullRequestReview: ReviewID?
+    }
+
+    struct Comments: Decodable {
+        let nodes: [Root?]?
+    }
+
+    struct Repository: Decodable {
+        let id: String
+        let nameWithOwner: String
+        let viewerPermission: String?
+    }
+
+    struct Viewer: Decodable {
+        let databaseId: Int?
+        let login: String
+    }
+
+    struct Payload: Decodable {
+        let clientMutationId: String?
+        let pullRequestReview: Review?
+    }
+
+    struct Extensions: Decodable { let code: String? }
+
+    struct Failure: Decodable {
+        let type: String?
+        let path: [PathComponent]?
+        let extensions: Extensions?
+    }
+
+    enum PathComponent: Decodable, Equatable {
+        case field(String)
+        case index(Int)
+
+        init(from decoder: any Decoder) throws {
+            let single = try decoder.singleValueContainer()
+            if let field = try? single.decode(String.self) {
+                self = .field(field)
+            } else {
+                self = .index(try single.decode(Int.self))
+            }
+        }
+    }
+
     struct Review: Decodable {
-        struct Commit: Decodable { let oid: String }
-        struct Author: Decodable { let login: String }
-        struct Target: Decodable { let id: String }
         let id: String
         let body: String
         let state: String
@@ -274,16 +295,6 @@ private extension PullRequestVerdictWriter {
     }
 
     struct Thread: Decodable {
-        struct Root: Decodable {
-            struct ReviewID: Decodable { let id: String }
-            let body: String
-            let pullRequestReview: ReviewID?
-        }
-
-        struct Comments: Decodable {
-            let nodes: [Root?]?
-        }
-
         let path: String
         let diffSide: String
         let startDiffSide: String?
@@ -312,12 +323,6 @@ private extension PullRequestVerdictWriter {
     struct Count: Decodable { let totalCount: Int }
 
     struct Preflight: Decodable {
-        struct Repository: Decodable {
-            let id: String
-            let nameWithOwner: String
-            let viewerPermission: String?
-        }
-
         let id: String
         let number: Int
         let url: String
@@ -326,7 +331,7 @@ private extension PullRequestVerdictWriter {
         let baseRefOid: String
         let state: String
         let viewerDidAuthor: Bool
-        let author: Review.Author?
+        let author: Author?
         let pending: Count?
         let recent: ReviewConnection?
         let reviewThreads: ThreadConnection?
@@ -341,44 +346,15 @@ private extension PullRequestVerdictWriter {
     }
 
     struct PreflightResult: Decodable {
-        struct Viewer: Decodable {
-            let databaseId: Int?
-            let login: String
-        }
         let viewer: Viewer
         let node: Preflight?
     }
 
     struct MutationResult: Decodable {
-        struct Payload: Decodable {
-            let clientMutationId: String?
-            let pullRequestReview: Review?
-        }
         let addPullRequestReview: Payload?
     }
 
     struct Envelope<Value: Decodable>: Decodable {
-        struct Failure: Decodable {
-            struct Extensions: Decodable { let code: String? }
-            let type: String?
-            let path: [PathComponent]?
-            let extensions: Extensions?
-        }
-
-        enum PathComponent: Decodable, Equatable {
-            case field(String)
-            case index(Int)
-
-            init(from decoder: any Decoder) throws {
-                let single = try decoder.singleValueContainer()
-                if let field = try? single.decode(String.self) {
-                    self = .field(field)
-                } else {
-                    self = .index(try single.decode(Int.self))
-                }
-            }
-        }
-
         let data: Value?
         let errors: [Failure]?
 
