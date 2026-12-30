@@ -23,8 +23,8 @@ struct SettingsSegmented<Value: Hashable>: View {
         let value: Value
         let label: String
         var systemImage: String?
-        var accessibilityLabel: String? = nil
-        var accessibilityHint: String? = nil
+        var accessibilityLabel: String?
+        var accessibilityHint: String?
 
         var id: Value { value }
     }

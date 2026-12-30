@@ -61,10 +61,10 @@ struct SessionGroupExecutionSummaryTests {
         case .emptyRemote: plans = []; defaultTarget = alpha; expected = .empty
         case .staleDefault: plans = [.local]; defaultTarget = alpha; expected = .localOnly
         case .oneRemote:
-            plans = [.ssh(SSHExecution(target: alpha)), .ssh(SSHExecution(target: alpha))]; defaultTarget = nil;
+            plans = [.ssh(SSHExecution(target: alpha)), .ssh(SSHExecution(target: alpha))]; defaultTarget = nil
             expected = .singleRemote(alpha)
         case .localAndRemote:
-            plans = [.local, .ssh(SSHExecution(target: alpha))]; defaultTarget = nil;
+            plans = [.local, .ssh(SSHExecution(target: alpha))]; defaultTarget = nil
             expected = .mixed(remoteTargets: [alpha], includesLocal: true)
         case .multipleRemote:
             plans = [.ssh(SSHExecution(target: zeta)), .ssh(SSHExecution(target: bob)), .ssh(SSHExecution(target: alpha))]

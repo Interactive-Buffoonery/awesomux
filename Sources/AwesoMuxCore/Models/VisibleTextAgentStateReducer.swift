@@ -268,7 +268,7 @@ public struct VisibleTextAgentStateReducer: Sendable {
             // wipe. Allow identity-only waiting to clear sticky thinking. The same
             // applies to a Codex pane whose hooks never arrive.
             if liveAgentKind.usesIdentityWaitingToClearThinking || !hooksAreAuthoritative,
-                (liveDisplayState == .thinking || liveExecutionState == .thinking)
+                liveDisplayState == .thinking || liveExecutionState == .thinking
             {
                 return liveDisplayState != .waiting
             }

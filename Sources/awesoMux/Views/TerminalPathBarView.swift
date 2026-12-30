@@ -13,7 +13,7 @@ struct TerminalPathBarView: View {
     /// Supplied by `SessionDetailView` so the bridge-cwd poll can write back
     /// fresh paths. Defaults to nil so existing callers (tests, previews) compile
     /// unchanged.
-    var sessionStore: SessionStore? = nil
+    var sessionStore: SessionStore?
     /// Mirrors `appSettingsStore.terminal.value.commandBridgeEnabled` at the call
     /// site. Passed explicitly so this view stays environment-free and testable.
     var isCommandBridgeEnabled: Bool = false

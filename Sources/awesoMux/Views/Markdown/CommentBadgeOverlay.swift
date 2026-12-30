@@ -77,7 +77,7 @@ final class CommentBadgeOverlay: NSView {
     }
 
     /// Inputs for the section chrome. Set before `updateBadges`; nil disables it.
-    var sectionCounts: [String: (added: Int, removed: Int)]? = nil
+    var sectionCounts: [String: (added: Int, removed: Int)]?
     var sectionTitles: [String: String] = [:]
     var foldableKeys: Set<String> = []
     var collapsedSections: Set<String> = []
@@ -86,14 +86,14 @@ final class CommentBadgeOverlay: NSView {
     /// `MarkdownTextView`. `hunkRuleColor` nil ⇒ no hairline drawn.
     var addedCountColor: NSColor = .systemGreen
     var removedCountColor: NSColor = .systemRed
-    var hunkRuleColor: NSColor? = nil {
+    var hunkRuleColor: NSColor? {
         didSet { if oldValue != hunkRuleColor { needsDisplay = true } }
     }
     /// Full-alpha terminal text color for the fold chevron. The chevron is an
     /// affordance, not a hairline, so it does not share the border's dimming —
     /// and the sticky header draws its own chevron at full alpha, so a dimmed
     /// one here made the same glyph change weight as it pinned.
-    var chevronColor: NSColor? = nil {
+    var chevronColor: NSColor? {
         didSet { if oldValue != chevronColor { needsDisplay = true } }
     }
 
@@ -135,7 +135,7 @@ final class CommentBadgeOverlay: NSView {
 
     /// Stroke color for table cell borders. Set by `MarkdownTextView.updateNSView`
     /// from the adaptive text color. Nil ⇒ no borders drawn.
-    var tableBorderColor: NSColor? = nil {
+    var tableBorderColor: NSColor? {
         didSet { if oldValue != tableBorderColor { needsDisplay = true } }
     }
 
@@ -143,18 +143,18 @@ final class CommentBadgeOverlay: NSView {
 
     /// Called when a numbered pill is clicked. Arguments: annotation id, pill rect in
     /// overlay coordinates, the overlay view itself (for NSPopover anchoring).
-    var onPillClicked: ((String, NSRect, NSView) -> Void)? = nil
+    var onPillClicked: ((String, NSRect, NSView) -> Void)?
 
     /// Called when the "add" pill is clicked.
-    var onAddPillClicked: ((NSRect, NSView) -> Void)? = nil
+    var onAddPillClicked: ((NSRect, NSView) -> Void)?
 
     /// Called when a file section's heading row is clicked or its accessibility
     /// button is pressed. The argument is the section key.
-    var onSectionToggled: ((String) -> Void)? = nil
+    var onSectionToggled: ((String) -> Void)?
 
     /// Called when the computed section chrome changes (new geometry, new fold
     /// state, or none at all). The sticky header reads `sectionChrome` from here.
-    var onSectionChromeChanged: (() -> Void)? = nil
+    var onSectionChromeChanged: (() -> Void)?
 
     /// Whether snapshot-backed annotation actions can run. Existing pills stay
     /// visible while disabled because they still identify commented text.
@@ -407,7 +407,7 @@ final class CommentBadgeOverlay: NSView {
         for grid in grids {
             var rowRects = [NSRect?](repeating: nil, count: grid.rowCount)
             var columnRects = [NSRect?](repeating: nil, count: grid.columnCount)
-            var tableRect: NSRect? = nil
+            var tableRect: NSRect?
             for r in 0..<grid.rowCount {
                 for c in 0..<grid.columnCount {
                     guard let cell = grid.cells[r][c] else { continue }
@@ -1208,7 +1208,7 @@ final class CommentBadgeOverlay: NSView {
         else { return nil }
 
         let inset = textView.textContainerInset
-        var union: NSRect? = nil
+        var union: NSRect?
         // "Segments" = DISTINCT line-fragment Y origins, not raw callbacks:
         // enumerateTextSegments can emit duplicate callbacks with identical
         // frames for one visual segment (observed with tab-stop table rows

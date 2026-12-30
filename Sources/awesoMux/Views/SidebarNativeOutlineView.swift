@@ -45,13 +45,13 @@ struct SidebarNativeOutlineView: NSViewRepresentable {
     let moveWorkspace: (UUID, UUID, Int) -> Void
     let moveGroup: (UUID, Int) -> Void
     var keyboardSelect: (UUID) -> Void = { _ in }
-    var keyboardFocusedKey: Key? = nil
-    var incomingWorkspace: WorkspaceDragItem? = nil
+    var keyboardFocusedKey: Key?
+    var incomingWorkspace: WorkspaceDragItem?
     var dragActivityChanged: (SidebarDragKind?) -> Void = { _ in }
     var activateGroup: (UUID) -> Void = { _ in }
     var createWorkspace: (UUID) -> Void = { _ in }
     var rowSpacing: CGFloat = 5
-    var content: (@MainActor (Key) -> AnyView)? = nil
+    var content: (@MainActor (Key) -> AnyView)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSScrollView {

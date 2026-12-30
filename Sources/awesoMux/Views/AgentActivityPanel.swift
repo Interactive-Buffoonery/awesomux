@@ -205,7 +205,7 @@ struct AgentActivityPanel: View {
         .onKeyPress(keys: [.leftArrow, .rightArrow, .space, .return], phases: .down) { press in
             // Arrow events carry the intrinsic function flag on macOS. Only
             // intentional shortcut modifiers should bypass section commands.
-            guard press.modifiers.intersection([.command, .control, .option, .shift]).isEmpty else { return .ignored }
+            guard press.modifiers.isDisjoint(with: [.command, .control, .option, .shift]) else { return .ignored }
             let collapse = press.key == .leftArrow || (press.key != .rightArrow && !collapsedSections.contains(section))
             if collapse { collapsedSections.insert(section) } else { collapsedSections.remove(section) }
             return .handled

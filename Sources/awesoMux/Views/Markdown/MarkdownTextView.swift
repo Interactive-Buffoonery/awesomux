@@ -22,7 +22,7 @@ import SwiftUI
 @MainActor
 final class SelectionAwareTextView: NSTextView {
     /// Called after mouseDown's tracking loop finalizes the selection. Args: the text view.
-    var onSelectionFinished: ((NSTextView) -> Void)? = nil
+    var onSelectionFinished: ((NSTextView) -> Void)?
     var onWindowAttachment: (() -> Void)?
     weak var documentSearch: DocumentSearch?
     /// Copy Mode publishes only what is visibly selected, without rich-text
@@ -185,15 +185,15 @@ struct MarkdownTextView: NSViewRepresentable {
 
     var highlightColor: NSColor = .systemYellow.withAlphaComponent(0.3)
     /// Adaptive text color derived from the terminal background.
-    var textColor: NSColor? = nil
+    var textColor: NSColor?
     /// The terminal background itself, for hues that must be tuned against the
     /// surface rather than the app appearance (diff line colors).
-    var terminalBackground: NSColor? = nil
+    var terminalBackground: NSColor?
     /// Directory used to resolve schemeless relative Markdown links in document panes.
-    var relativeLinkBaseURL: URL? = nil
+    var relativeLinkBaseURL: URL?
     /// When set, schemeless Markdown destinations resolve against this remote
     /// snapshot identity instead of the local cache directory.
-    var remoteDocumentLinkIdentity: ResourceIdentity? = nil
+    var remoteDocumentLinkIdentity: ResourceIdentity?
     /// Remote snapshots keep document links actionable for Md→Md navigation;
     /// generated read-only documents still render them as plain text.
     var allowsDocumentLinks = true
@@ -206,13 +206,13 @@ struct MarkdownTextView: NSViewRepresentable {
 
     // Annotation callbacks
     /// Called when a comment pill is clicked. Args: markID, pill rect in overlay coords, overlay view.
-    var onPillClicked: ((String, NSRect, NSView) -> Void)? = nil
+    var onPillClicked: ((String, NSRect, NSView) -> Void)?
     /// Called when the add pill is clicked. Args: pill rect in overlay coords, overlay view.
-    var onAddPillClicked: ((NSRect, NSView) -> Void)? = nil
+    var onAddPillClicked: ((NSRect, NSView) -> Void)?
     /// When true, suppress the add pill (selection overlaps an existing mark).
     var selectionTouchesMark: Bool = false
     /// Called once with the NSTextView reference so the parent can anchor NSPopovers.
-    var onTextViewAvailable: ((NSTextView) -> Void)? = nil
+    var onTextViewAvailable: ((NSTextView) -> Void)?
     /// VoiceOver label for the document text. Empty documents override the
     /// generic default so tab-selection handoff still has a named target.
     var textAccessibilityLabel: String = String(
@@ -223,30 +223,30 @@ struct MarkdownTextView: NSViewRepresentable {
     /// not touch an existing mark. Args: source span, trailing
     /// glyph rect in text-view coords, the text view itself (for NSPopover anchoring).
     /// The parent uses this to auto-present the compose popover without a pill-click step.
-    var onSelectionFinalized: ((Range<Int>, NSRect, NSTextView) -> Void)? = nil
+    var onSelectionFinalized: ((Range<Int>, NSRect, NSTextView) -> Void)?
 
     /// Reports whether the text view has any selected characters. Unlike
     /// `selectedSourceSpan`, this also covers selections that cross Markdown
     /// blocks and cannot map to one annotation span, but are still valid copy
     /// selections that a live transcript reload must not discard.
-    var onSelectionChanged: ((Bool) -> Void)? = nil
+    var onSelectionChanged: ((Bool) -> Void)?
 
     /// Transcript source updates preserve an unchanged selected substring. If
     /// the selected characters changed, the replacement is deferred instead
     /// of destroying the user's selection.
     var protectsSelectionDuringSourceUpdates = false
-    var onSourceUpdateDeferred: (() -> Void)? = nil
+    var onSourceUpdateDeferred: (() -> Void)?
 
-    var scrollAnchorOffset: Int? = nil
+    var scrollAnchorOffset: Int?
 
     /// Called from `makeNSView`/`updateNSView` with closures that read and set
     /// the coordinator's source-anchored scroll position.
-    var onRegisterScrollAnchorCapture: ((@escaping @MainActor () -> Int?, @escaping @MainActor (Int) -> Bool) -> Void)? = nil
+    var onRegisterScrollAnchorCapture: ((@escaping @MainActor () -> Int?, @escaping @MainActor (Int) -> Bool) -> Void)?
 
     /// Routes a clicked local-markdown link so the opened tab
     /// inherits this document's terminal association. External links are
     /// unaffected; when nil, document links fall back to `GhosttyRuntime.openURL`.
-    var onOpenDocumentLink: ((URL) -> Void)? = nil
+    var onOpenDocumentLink: ((URL) -> Void)?
 
     /// Annotation ids whose highlight and pill are suppressed (the pane's
     /// hide-resolved filter).
@@ -254,12 +254,12 @@ struct MarkdownTextView: NSViewRepresentable {
 
     /// Branch-changes file sections. Nil on every other document kind, which
     /// disables folding and the heading chrome wholesale.
-    var sectionIndex: BranchDiffSectionIndex? = nil
+    var sectionIndex: BranchDiffSectionIndex?
     /// Section keys whose body is hidden. Owned by `DocumentTabMemory`.
     var collapsedSections: Set<String> = []
     /// A heading row was clicked (or its VoiceOver button pressed).
-    var onSectionToggled: ((String) -> Void)? = nil
-    var documentSearch: DocumentSearch? = nil
+    var onSectionToggled: ((String) -> Void)?
+    var documentSearch: DocumentSearch?
 
     // MARK: - Folding
 
@@ -365,14 +365,14 @@ struct MarkdownTextView: NSViewRepresentable {
 
         var oldOffset = 0  // walks the string the selection was taken from
         var newOffset = 0  // walks the string that replaces it
-        var lower: Int? = nil
-        var upper: Int? = nil
+        var lower: Int?
+        var upper: Int?
         /// Where the selection first met text this pass removes. Non-nil means
         /// the selection cannot survive as a range.
-        var collapsePoint: Int? = nil
+        var collapsePoint: Int?
         /// Old-string start of the first run this pass removes, so a selection
         /// that resolved nothing can be placed on the correct side of the fold.
-        var firstRemovedStart: Int? = nil
+        var firstRemovedStart: Int?
 
         for (runIndex, run) in doc.runs.enumerated() {
             let length = (run.text as NSString).length
@@ -631,7 +631,7 @@ struct MarkdownTextView: NSViewRepresentable {
         var didIncrementallyEditFoldStorage = false
         var didUpdateAnnotationVisibility = false
         var didDeferSourceUpdate = false
-        var foldViewportAnchor: Int? = nil
+        var foldViewportAnchor: Int?
         if sourceChanged {
             // What is actually laid out. `doc` stays the identity/annotation
             // source: folding changes neither `source` nor the annotation set.
@@ -1050,38 +1050,38 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     @Binding var selectedSourceSpan: Range<Int>?
 
     /// Cache to avoid rebuilding the attributed string on every SwiftUI pass.
-    var lastSource: String? = nil
-    var lastDoc: RenderedDocument? = nil
-    var lastHighlightColor: NSColor? = nil
+    var lastSource: String?
+    var lastDoc: RenderedDocument?
+    var lastHighlightColor: NSColor?
     var lastHiddenAnnotationIDs: Set<String> = []
-    var lastTextColor: NSColor? = nil
-    var lastTerminalBackground: NSColor? = nil
-    var lastRelativeLinkBaseURL: URL? = nil
-    var lastRemoteDocumentLinkIdentity: ResourceIdentity? = nil
-    var lastAllowsDocumentLinks: Bool? = nil
-    var currentAttr: NSMutableAttributedString? = nil
+    var lastTextColor: NSColor?
+    var lastTerminalBackground: NSColor?
+    var lastRelativeLinkBaseURL: URL?
+    var lastRemoteDocumentLinkIdentity: ResourceIdentity?
+    var lastAllowsDocumentLinks: Bool?
+    var currentAttr: NSMutableAttributedString?
     private var textStorageRevision = 0
-    private var adoptedAttributeRevision: Int? = nil
+    private var adoptedAttributeRevision: Int?
 
     // Rendered-text view and badge overlay.
-    weak var textView: NSTextView? = nil
-    weak var badgeOverlay: CommentBadgeOverlay? = nil
+    weak var textView: NSTextView?
+    weak var badgeOverlay: CommentBadgeOverlay?
 
-    var onSelectionFinalized: ((Range<Int>, NSRect, NSTextView) -> Void)? = nil
-    var onSelectionChanged: ((Bool) -> Void)? = nil
-    var onSourceUpdateDeferred: (() -> Void)? = nil
+    var onSelectionFinalized: ((Range<Int>, NSRect, NSTextView) -> Void)?
+    var onSelectionChanged: ((Bool) -> Void)?
+    var onSourceUpdateDeferred: (() -> Void)?
     var selectionTouchesMark: Bool = false
     var annotationsInteractive = true
 
     // Document links inherit the host tab's terminal association.
-    var onOpenDocumentLink: ((URL) -> Void)? = nil
+    var onOpenDocumentLink: ((URL) -> Void)?
 
     // Branch-changes folding.
     var lastCollapsedSections: Set<String> = []
-    var lastSectionIndex: BranchDiffSectionIndex? = nil
-    var onSectionToggled: ((String) -> Void)? = nil
+    var lastSectionIndex: BranchDiffSectionIndex?
+    var onSectionToggled: ((String) -> Void)?
     /// Set at click time, consumed by the rebuild the toggle triggers.
-    var pendingSectionReanchor: (key: String, offsetFromTop: CGFloat)? = nil
+    var pendingSectionReanchor: (key: String, offsetFromTop: CGFloat)?
 
     func handleSectionToggle(_ key: String) {
         if let textView, let overlay = badgeOverlay,
@@ -1094,7 +1094,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     }
 
     // Sticky section header.
-    weak var stickyHeader: BranchDiffStickyHeaderView? = nil
+    weak var stickyHeader: BranchDiffStickyHeaderView?
 
     /// Built on the first update pass that carries a section index, not in
     /// `makeNSView`: plain Markdown panes need no header or clipping.
@@ -1287,15 +1287,15 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
     /// Wrap width last applied to prose paragraphs. Nil forces a full pass —
     /// set whenever the text storage is replaced, because a fresh storage's
     /// paragraph styles carry no `tailIndent`.
-    private var lastProseWrapWidth: CGFloat? = nil
+    private var lastProseWrapWidth: CGFloat?
     private var geometryPassScheduled = false
     private var nextResizeReflowTime: TimeInterval = 0
 
     private var isReplacingTextStorage = false
     private var hasPublishedDeferredSourceUpdate = false
-    private var pendingSelectionPublication: (sourceSpan: Range<Int>?, hasSelection: Bool)? = nil
+    private var pendingSelectionPublication: (sourceSpan: Range<Int>?, hasSelection: Bool)?
     private var selectionPublicationScheduled = false
-    private var lastPublishedSelectionState: Bool? = nil
+    private var lastPublishedSelectionState: Bool?
 
     func replaceTextStorage(
         _ replacement: NSAttributedString,
@@ -1816,7 +1816,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         let inset = textView.textContainerInset
         let topInContainer = topY - inset.height
 
-        var foundUTF16: Int? = nil
+        var foundUTF16: Int?
         // Start at the visible paragraph even deep into a transcript. A
         // point in paragraph spacing can miss, so keep the full walk as a fallback.
         let first = layoutManager.textLayoutFragment(for: CGPoint(x: 0, y: max(0, topInContainer)))
@@ -1891,7 +1891,7 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         // precise the byte offset is. Descend to the text LINE fragment that
         // contains the mapped index — the mirror of the capture-side line walk
         // in scrollAnchorSourceOffset().
-        var targetY: CGFloat? = nil
+        var targetY: CGFloat?
         layoutManager.enumerateTextLayoutFragments(
             from: location,
             options: [.ensuresLayout]

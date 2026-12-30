@@ -22,9 +22,9 @@ struct UnifiedPatchView: View {
     var onFocusableView: ((UnifiedPatchFindResponder) -> Void)?
     var initialViewport: Viewport?
     var onViewportChanged: ((Viewport) -> Void)?
-    var toolbarLeading: AnyView? = nil
-    var toolbarTrailing: AnyView? = nil
-    var footerStatus: Date? = nil
+    var toolbarLeading: AnyView?
+    var toolbarTrailing: AnyView?
+    var footerStatus: Date?
 
     @Environment(\.awTextScale) private var scale
     @Environment(\.awAccent) private var accent

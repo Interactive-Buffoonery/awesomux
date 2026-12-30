@@ -12,7 +12,7 @@ struct WorkspaceMutationEffect: Equatable, Sendable {
     var needsFullRebuild: Bool = false
 
     /// Patch unread total (ignored when `needsFullRebuild` is true).
-    var unreadChange: WorkspaceAttentionReducer.UnreadChange? = nil
+    var unreadChange: WorkspaceAttentionReducer.UnreadChange?
 
     /// Sessions whose quit-risk membership must be reclassified (ignored when
     /// full rebuild).

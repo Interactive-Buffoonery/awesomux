@@ -106,7 +106,7 @@ public struct WorkspaceNotificationTracker: Sendable {
                         attentionEligible
                         && focusContext != .selectedWorkspaceActive
                         && notifyOnNeedsAttention
-                    if (needsAttentionCanNotify || waitingTurnCompletionCanNotify),
+                    if needsAttentionCanNotify || waitingTurnCompletionCanNotify,
                         currentCount > previousCount
                     {
                         // Codex fires PermissionRequest before automatic review as

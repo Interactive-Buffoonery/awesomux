@@ -446,7 +446,7 @@ struct PaneLayoutReducer: Sendable {
                 group.entries.append(.document(tab))
             }
             group.browserSourcePaneID = nil
-            if (selectingNewTab || group.selectedTabID == nil), group.companion?.tabID != tab.id {
+            if selectingNewTab || group.selectedTabID == nil, group.companion?.tabID != tab.id {
                 group.selectedTabID = tab.id
             }
             guard let layout = session.layout.replacingDocumentGroup(id: group.id, with: group) else { return nil }

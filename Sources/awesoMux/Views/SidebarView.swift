@@ -1962,7 +1962,7 @@ struct SidebarActivityInvalidationKey: Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         let comparePaneTitles = lhs.activityPanelDisplayedTitles != nil || rhs.activityPanelDisplayedTitles != nil
-        guard (!comparePaneTitles || lhs.groups.map(\.name) == rhs.groups.map(\.name)),
+        guard !comparePaneTitles || lhs.groups.map(\.name) == rhs.groups.map(\.name),
             (!comparePaneTitles
                 || lhs.groups.enumerated().map { $0.element.resolvedColor(at: $0.offset) }
                     == rhs.groups.enumerated().map { $0.element.resolvedColor(at: $0.offset) }),
@@ -1997,7 +1997,7 @@ struct SidebarActivityInvalidationKey: Equatable {
                 let lhsSession = lhsSessions[sessionIndex]
                 let rhsSession = rhsSessions[sessionIndex]
                 guard lhsSession.id == rhsSession.id,
-                    (!comparePaneTitles || lhsSession.title == rhsSession.title),
+                    !comparePaneTitles || lhsSession.title == rhsSession.title,
                     lhsSession.activePaneID == rhsSession.activePaneID,
                     activityLayoutsEqual(
                         lhsSession.layout,

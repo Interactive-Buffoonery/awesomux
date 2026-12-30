@@ -147,8 +147,8 @@ struct PullRequestReviewComposer: View {
     let isAuthor: Bool
     let onSuccess: () -> Void
     let onClose: () -> Void
-    var reconciliationTarget: PullRequestWriteTarget? = nil
-    var initialLine: UUID? = nil
+    var reconciliationTarget: PullRequestWriteTarget?
+    var initialLine: UUID?
 
     @State private var store = PullRequestReviewDraftStore.shared
     @State private var confirmDiscard = false

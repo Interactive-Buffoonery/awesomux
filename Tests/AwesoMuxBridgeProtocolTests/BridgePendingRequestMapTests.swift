@@ -92,7 +92,7 @@ struct BridgePendingRequestMapTests {
         var map = BridgePendingRequestMap()
         let deadline: TimeInterval =
             switch resolution {
-            case .sweep: 60;
+            case .sweep: 60
             default: 120
             }
         _ = Self.admit(&map, id: "req", expiresAt: Self.epoch.addingTimeInterval(deadline))

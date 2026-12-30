@@ -499,7 +499,7 @@ struct SourceControlProfileEditor: View {
     struct Selection: Identifiable {
         let id = UUID()
         let original: SourceControlProfile?
-        var host: String? = nil
+        var host: String?
     }
 
     let selection: Selection

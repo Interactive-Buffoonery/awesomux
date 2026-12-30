@@ -343,7 +343,7 @@ enum BridgePermissionPromptKey {
             return .deny
         case 36 where focused && modifierFlags.contains(.command):  // ⌘Return, focused only
             return .allow
-        case 0 where focused && modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty:
+        case 0 where focused && modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]):
             // The physical A-position key (keyCode, not character), focused
             // only. Deliberately position-based, not `charactersIgnoringModifiers
             // == "a"`: a keyCode is present on every layout, so this secondary

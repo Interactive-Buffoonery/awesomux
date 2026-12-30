@@ -64,7 +64,7 @@ private struct InlineStyle {
     var bold: Bool = false
     var italic: Bool = false
     var strike: Bool = false
-    var link: String? = nil
+    var link: String?
 }
 
 // MARK: - Build context

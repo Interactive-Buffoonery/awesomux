@@ -87,7 +87,7 @@ struct TOMLConfigCodecTests {
                     note = "kept outside awesoMux schema"
                     """
             cases.append(
-                RoundTripCase(name: "unknownTopLevelTableSurvivesLoadAndSave", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "unknownTopLevelTableSurvivesLoadAndSave", source: toml) { _, reEncoded, reDecoded in
                     #expect(reEncoded.contains("[external_tool]"))
                     #expect(reEncoded.contains("enabled = true"))
                     #expect(reEncoded.contains("kept outside awesoMux schema"))
@@ -231,7 +231,7 @@ struct TOMLConfigCodecTests {
                 )
             cases.append(
                 RoundTripCase(name: "headerShapedLineInsideMultilineExtraDoesNotCorruptLaterSectionSplice", source: toml) {
-                    decoded, reEncoded, reDecoded in
+                    _, reEncoded, reDecoded in
                     #expect(
                         reEncoded.contains(
                             """
@@ -256,7 +256,7 @@ struct TOMLConfigCodecTests {
                 )
                 .replacing("\n", with: "\r\n")
             cases.append(
-                RoundTripCase(name: "crlfInputPreservesUnknownSectionKeys", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "crlfInputPreservesUnknownSectionKeys", source: toml) { decoded, reEncoded, _ in
                     #expect(decoded.unknownAppearanceTableLines.contains("font_ligatures = true"))
                     #expect(!decoded.unknownAppearanceTableLines.contains("\r"))
                     #expect(reEncoded.contains("font_ligatures = true"))
@@ -271,7 +271,7 @@ struct TOMLConfigCodecTests {
                     """
             )
             cases.append(
-                RoundTripCase(name: "quotedOwnedTerminalKeysDoNotReEncodeAsUnknownLines", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "quotedOwnedTerminalKeysDoNotReEncodeAsUnknownLines", source: toml) { decoded, reEncoded, _ in
                     #expect(decoded.terminal.clipboardWritePolicy == .allow)
                     #expect(decoded.terminal.copyOnSelect == .on)
                     #expect(reEncoded.contains(#"clipboard_write_policy = "allow""#))
@@ -311,7 +311,7 @@ struct TOMLConfigCodecTests {
                     """
             )
             cases.append(
-                RoundTripCase(name: "escapedBasicStringOwnedTerminalKeysReload", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "escapedBasicStringOwnedTerminalKeysReload", source: toml) { decoded, reEncoded, _ in
                     #expect(decoded.terminal.copyOnSelect == .on)
                     #expect(reEncoded.components(separatedBy: "copy_on_select").count - 1 == 1)
                     #expect(throws: Never.self) { try codec.decode(reEncoded) }
@@ -326,7 +326,7 @@ struct TOMLConfigCodecTests {
                     """
             )
             cases.append(
-                RoundTripCase(name: "unicodeEscapedUnknownKeysRoundTrip", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "unicodeEscapedUnknownKeysRoundTrip", source: toml) { decoded, reEncoded, _ in
                     #expect(decoded.terminal.clipboardWritePolicy == .ask)
                     #expect(throws: Never.self) { try codec.decode(reEncoded) }
                 })
@@ -337,7 +337,7 @@ struct TOMLConfigCodecTests {
                 with: #"["terminal"]"#
             )
             cases.append(
-                RoundTripCase(name: "quotedTerminalHeaderReload", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "quotedTerminalHeaderReload", source: toml) { decoded, reEncoded, _ in
                     #expect(decoded.terminal.clipboardWritePolicy == .ask)
                     #expect(reEncoded.components(separatedBy: "[terminal]").count - 1 == 1)
                     #expect(!reEncoded.contains(#"["terminal"]"#))
@@ -364,7 +364,7 @@ struct TOMLConfigCodecTests {
             )
 
             cases.append(
-                RoundTripCase(name: "leading terminal lines", source: toml) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "leading terminal lines", source: toml) { _, reEncoded, reDecoded in
                     let thirdEncoded = try codec.encodeString(reDecoded)
                     let thirdDecoded = try codec.decode(thirdEncoded)
                     let fourthEncoded = try codec.encodeString(thirdDecoded)
@@ -397,7 +397,7 @@ struct TOMLConfigCodecTests {
                 with: appearanceReplacement
             )
             cases.append(
-                RoundTripCase(name: "leading appearance lines", source: appearanceTOML) { decoded, reEncoded, reDecoded in
+                RoundTripCase(name: "leading appearance lines", source: appearanceTOML) { _, reEncoded, reDecoded in
 
                     #expect(
                         reEncoded.contains(
@@ -474,7 +474,7 @@ struct TOMLConfigCodecTests {
                     """
             )
             cases.append(
-                InvalidValueCase(source: toml) { path, message in
+                InvalidValueCase(source: toml) { path, _ in
                     #expect(path.contains("copy_on_select"))
                 })
         }
@@ -484,7 +484,7 @@ struct TOMLConfigCodecTests {
                 with: #"clipboard_write_policy = "sometimes""#
             )
             cases.append(
-                InvalidValueCase(source: toml) { path, message in
+                InvalidValueCase(source: toml) { path, _ in
                     #expect(path.contains("terminal"))
                     #expect(path.contains("clipboard_write_policy"))
 
@@ -496,7 +496,7 @@ struct TOMLConfigCodecTests {
                 with: #"confirm_close_with_running_agent = "not a bool""#
             )
             cases.append(
-                InvalidValueCase(source: toml) { path, message in
+                InvalidValueCase(source: toml) { path, _ in
                     #expect(path.contains("confirm_close_with_running_agent"))
 
                 })
@@ -569,7 +569,7 @@ struct TOMLConfigCodecTests {
                 with: #"terminal_background_mode = "catppuccin""#
             )
             cases.append(
-                InvalidValueCase(source: toml) { path, message in
+                InvalidValueCase(source: toml) { path, _ in
                     #expect(path.contains("appearance"))
                     #expect(path.contains("terminal_background_mode"))
 

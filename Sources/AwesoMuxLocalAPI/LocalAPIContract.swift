@@ -116,8 +116,8 @@ public struct LocalAPIRequest: Codable, Sendable {
             valid = paneID == nil && targetName == nil && targetVersion == nil && name == nil && direction == nil
         }
         guard valid, targetName?.isEmpty != true, limit == nil, source == nil, cursor == nil, includeCommandEvents == nil,
-            (operation == .paste ? text?.isEmpty == false : text == nil),
-            (operation == .key ? key?.isEmpty == false : key == nil)
+            operation == .paste ? text?.isEmpty == false : text == nil,
+            operation == .key ? key?.isEmpty == false : key == nil
         else {
             throw LocalAPIError.invalidRequest
         }

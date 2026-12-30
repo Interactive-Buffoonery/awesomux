@@ -1412,7 +1412,7 @@ extension SessionStore {
 
         if pane.pendingRemoteSSHTarget != nil,
             !pane.hasObservedPendingRemoteSSHProcess,
-            (liveness == .liveCommand || liveness == .bridgedBusy),
+            liveness == .liveCommand || liveness == .bridgedBusy,
             ShellRecognition.normalizedCommandName(foregroundCommand ?? "") == "ssh"
         {
             let changed = mutatePane(sessionID: sessionID, paneID: paneID) {

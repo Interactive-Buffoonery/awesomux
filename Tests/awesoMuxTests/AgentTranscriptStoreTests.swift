@@ -303,7 +303,7 @@ extension SessionPersistenceSerializationDomainTests {
         func pruneAuthoredAndForeignFiles(_ scenario: PruneAuthoredAndForeignFilesCase) throws {
             switch scenario {
             case .pruneKeepsTranscriptWrittenAfterKeepSetCapture:
-                try Self.withCacheDirectory { store, cacheDirectory in
+                try Self.withCacheDirectory { store, _ in
                     // The scheduled prune's keep-set is captured before the render
                     // lands (an empty set stands in for "captured before this write
                     // existed"), and the cache lock alone cannot refresh it: the prune

@@ -9,7 +9,7 @@ struct SettingsSection<Content: View>: View {
     let index: Int?
     let title: String
     var subtitle: String?
-    var badge: String? = nil
+    var badge: String?
     @ViewBuilder let content: Content
 
     var body: some View {
