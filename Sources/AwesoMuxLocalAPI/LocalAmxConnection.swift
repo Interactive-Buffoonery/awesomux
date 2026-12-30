@@ -24,18 +24,18 @@ package enum LocalAmxConnection {
     }
 
     package static func managedMode(socketPath: String, pid: pid_t, createdAt: Int) throws -> Bool {
-        let io = LocalAPIIO(deadline: ContinuousClock.now.advanced(by: .seconds(1)), cancelled: { false })
-        let daemon = try open(socketPath) { try io.wait($0, events: Int16(POLLOUT)) }
+        let transport = LocalAPIIO(deadline: ContinuousClock.now.advanced(by: .seconds(1)), cancelled: { false })
+        let daemon = try open(socketPath) { try transport.wait($0, events: Int16(POLLOUT)) }
         defer { close(daemon) }
         return try queryManagedMode(
             daemon, pid: pid, createdAt: createdAt,
             write: { data in
                 var offset = 0
                 while offset < data.count {
-                    try io.wait(daemon, events: Int16(POLLOUT))
+                    try transport.wait(daemon, events: Int16(POLLOUT))
                     offset += try LocalAPIIO.writeNonblockingChunk(daemon, frame: data, offset: offset)
                 }
-            }, read: { try io.read(daemon, count: $0) })
+            }, read: { try transport.read(daemon, count: $0) })
     }
 
     static func queryManagedMode(
