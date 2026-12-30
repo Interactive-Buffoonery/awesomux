@@ -264,7 +264,7 @@ struct AgentRuntimeEventProviderSessionIDTests {
 
     // MARK: - Helpers
 
-    private static func line(source: String = "claude-code", providerSessionID: Any) -> Data {
+    private static func line(source: String = "claude-code", providerSessionID: Any) throws -> Data {
         let payload: [String: Any] = [
             "v": AgentRuntimeEvent.supportedVersion,
             "source": source,
@@ -273,7 +273,7 @@ struct AgentRuntimeEventProviderSessionIDTests {
             "eventID": "e1",
             "providerSessionID": providerSessionID,
         ]
-        return try! JSONSerialization.data(withJSONObject: payload)
+        return try JSONSerialization.data(withJSONObject: payload)
     }
 
     /// A pane whose lifecycle is superseded-but-not-stopped: session A started,
