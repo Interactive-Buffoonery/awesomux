@@ -67,11 +67,11 @@ final class TerminalBrowserBridge {
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: false,
             attributes: [.posixPermissions: 0o700])
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         var ready = false
         defer {
             if !ready {
-                if fd >= 0 { close(fd) }
+                if socketDescriptor >= 0 { close(socketDescriptor) }
                 try? FileManager.default.removeItem(at: directory)
             }
         }
@@ -79,24 +79,24 @@ final class TerminalBrowserBridge {
         address.sun_family = sa_family_t(AF_UNIX)
         address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
         let path = socketPath.utf8CString
-        guard fd >= 0, path.count <= MemoryLayout.size(ofValue: address.sun_path),
-            fcntl(fd, F_SETFD, FD_CLOEXEC) == 0,
-            fcntl(fd, F_SETFL, O_NONBLOCK) == 0
+        guard socketDescriptor >= 0, path.count <= MemoryLayout.size(ofValue: address.sun_path),
+            fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC) == 0,
+            fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0
         else { throw POSIXError(.EIO) }
         withUnsafeMutableBytes(of: &address.sun_path) { destination in
             path.withUnsafeBytes { destination.copyBytes(from: $0) }
         }
         let bound = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                bind(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        guard bound == 0, listen(fd, 8) == 0 else { throw POSIXError(.EIO) }
+        guard bound == 0, listen(socketDescriptor, 8) == 0 else { throw POSIXError(.EIO) }
         let queue = DispatchQueue(label: "awesomux.terminal-browser", qos: .utility)
         let clients = DispatchSemaphore(value: 4)
-        listener = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        listener = DispatchSource.makeReadSource(fileDescriptor: socketDescriptor, queue: queue)
         listener.setEventHandler(handler: { @Sendable in
-            let client = accept(fd, nil, nil)
+            let client = accept(socketDescriptor, nil, nil)
             guard client >= 0 else { return }
             guard fcntl(client, F_SETFD, FD_CLOEXEC) == 0, clients.wait(timeout: .now()) == .success else {
                 close(client)
@@ -114,7 +114,7 @@ final class TerminalBrowserBridge {
             }
         })
         listener.setCancelHandler(handler: { @Sendable in
-            close(fd)
+            close(socketDescriptor)
             try? FileManager.default.removeItem(at: directory)
         })
         ready = true
@@ -225,22 +225,22 @@ final class TerminalBrowserBridge {
     }
 
     private nonisolated static func serveRequest(
-        _ fd: Int32,
+        _ socketDescriptor: Int32,
         approvedExecutable: String,
         configuredExecutable: String,
         handle: @escaping @MainActor @Sendable (Request, SplitPreparation?, ContinuousClock.Instant) async -> [String: Any]
     ) {
-        defer { close(fd) }
+        defer { close(socketDescriptor) }
 
         var uid: uid_t = 0
         var gid: gid_t = 0
         var peer: pid_t = 0
         var size = socklen_t(MemoryLayout<pid_t>.size)
         var noSignal: Int32 = 1
-        guard getpeereid(fd, &uid, &gid) == 0, uid == geteuid(),
-            getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &peer, &size) == 0, peer > 0,
-            fcntl(fd, F_SETFL, O_NONBLOCK) == 0,
-            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size)) == 0
+        guard getpeereid(socketDescriptor, &uid, &gid) == 0, uid == geteuid(),
+            getsockopt(socketDescriptor, SOL_LOCAL, LOCAL_PEERPID, &peer, &size) == 0, peer > 0,
+            fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0,
+            setsockopt(socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size)) == 0
         else { return }
 
         let waitDeadline = DispatchTime.now() + 3
@@ -249,8 +249,8 @@ final class TerminalBrowserBridge {
         var buffer = Data()
         var bytes = [UInt8](repeating: 0, count: 4096)
         while buffer.count <= 32_768 {
-            guard (try? io.wait(fd, events: Int16(POLLIN))) != nil else { return }
-            let count = bytes.withUnsafeMutableBytes { recv(fd, $0.baseAddress, $0.count, 0) }
+            guard (try? io.wait(socketDescriptor, events: Int16(POLLIN))) != nil else { return }
+            let count = bytes.withUnsafeMutableBytes { recv(socketDescriptor, $0.baseAddress, $0.count, 0) }
             if count < 0, errno == EAGAIN || errno == EINTR { continue }
             guard count > 0 else { return }
             buffer.append(contentsOf: bytes.prefix(count))
@@ -285,8 +285,8 @@ final class TerminalBrowserBridge {
             else { return }
             var offset = 0
             while offset < data.count {
-                guard (try? io.wait(fd, events: Int16(POLLOUT))) != nil else { return }
-                let written = data.withUnsafeBytes { send(fd, $0.baseAddress!.advanced(by: offset), data.count - offset, 0) }
+                guard (try? io.wait(socketDescriptor, events: Int16(POLLOUT))) != nil else { return }
+                let written = data.withUnsafeBytes { send(socketDescriptor, $0.baseAddress!.advanced(by: offset), data.count - offset, 0) }
                 if written < 0, errno == EAGAIN || errno == EINTR { continue }
                 guard written > 0 else { return }
                 offset += written

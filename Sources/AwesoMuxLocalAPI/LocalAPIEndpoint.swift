@@ -34,7 +34,7 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
             }
             throw Self.isSecureDirectory(named) ? LocalAPIError.socketAccessDenied : LocalAPIError.insecureEndpoint
         }
-        do { try Self.validateDirectory(fd: opened, path: directoryPath) } catch {
+        do { try Self.validateDirectory(fileDescriptor: opened, path: directoryPath) } catch {
             close(opened)
             throw error
         }
@@ -47,17 +47,17 @@ public final class LocalAPIEndpoint: @unchecked Sendable {
     }
 
     func validateDirectory() throws {
-        try Self.validateDirectory(fd: directoryFD, path: directoryPath)
+        try Self.validateDirectory(fileDescriptor: directoryFD, path: directoryPath)
     }
 
     private static func isSecureDirectory(_ info: stat) -> Bool {
         info.st_uid == geteuid() && info.st_mode & S_IFMT == S_IFDIR && info.st_mode & 0o777 == 0o700
     }
 
-    private static func validateDirectory(fd: Int32, path: String) throws {
+    private static func validateDirectory(fileDescriptor: Int32, path: String) throws {
         var held = stat()
         var named = stat()
-        guard fstat(fd, &held) == 0 else { throw LocalAPIError.insecureEndpoint }
+        guard fstat(fileDescriptor, &held) == 0 else { throw LocalAPIError.insecureEndpoint }
         guard lstat(path, &named) == 0 else { throw LocalAPIIO.socketAccessError(errno, fallback: .insecureEndpoint) }
         guard held.st_dev == named.st_dev, held.st_ino == named.st_ino, isSecureDirectory(held)
         else { throw LocalAPIError.insecureEndpoint }

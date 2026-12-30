@@ -100,11 +100,11 @@ struct AgentRuntimeEventFileTests {
     }
 
     private static func inode(at url: URL) throws -> ino_t {
-        var st = stat()
-        guard lstat(url.path, &st) == 0 else {
+        var fileStatus = stat()
+        guard lstat(url.path, &fileStatus) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        return st.st_ino
+        return fileStatus.st_ino
     }
 
     private static func withTemporaryDirectory(_ operation: (URL) throws -> Void) throws {
@@ -116,24 +116,24 @@ struct AgentRuntimeEventFileTests {
     }
 
     private static func fileInfo(at url: URL) throws -> FileInfo {
-        var st = stat()
-        guard lstat(url.path, &st) == 0 else {
+        var fileStatus = stat()
+        guard lstat(url.path, &fileStatus) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         return FileInfo(
-            permissions: st.st_mode & 0o777,
-            ownerUID: st.st_uid,
-            isRegularFile: (st.st_mode & S_IFMT) == S_IFREG,
-            isDirectory: (st.st_mode & S_IFMT) == S_IFDIR
+            permissions: fileStatus.st_mode & 0o777,
+            ownerUID: fileStatus.st_uid,
+            isRegularFile: (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            isDirectory: (fileStatus.st_mode & S_IFMT) == S_IFDIR
         )
     }
 
     private static func isSymbolicLink(_ url: URL) -> Bool {
-        var st = stat()
-        guard lstat(url.path, &st) == 0 else {
+        var fileStatus = stat()
+        guard lstat(url.path, &fileStatus) == 0 else {
             return false
         }
-        return (st.st_mode & S_IFMT) == S_IFLNK
+        return (fileStatus.st_mode & S_IFMT) == S_IFLNK
     }
 
     private struct FileInfo {

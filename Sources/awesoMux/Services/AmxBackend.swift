@@ -1057,21 +1057,21 @@ enum AmxBackend {
     /// between mint and read.
     static func consumeRemoteOwnedExitStatus(at url: URL) -> Int16? {
         defer { try? FileManager.default.removeItem(at: url) }
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { return nil }
-        defer { close(fd) }
+        let fileDescriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fileDescriptor >= 0 else { return nil }
+        defer { close(fileDescriptor) }
 
-        var st = stat()
-        guard fstat(fd, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFREG,
-            st.st_uid == geteuid()
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            fileStatus.st_uid == geteuid()
         else {
             return nil
         }
 
         // A shell status is at most three digits; anything longer is not ours.
         var buffer = [UInt8](repeating: 0, count: 8)
-        let count = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, 8) }
+        let count = buffer.withUnsafeMutableBytes { read(fileDescriptor, $0.baseAddress, 8) }
         guard count > 0,
             let text = String(bytes: buffer.prefix(count), encoding: .utf8)
         else {

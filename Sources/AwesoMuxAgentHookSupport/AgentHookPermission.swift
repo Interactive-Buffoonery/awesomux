@@ -112,23 +112,25 @@ enum AgentHookPermission {
         deadline: ContinuousClock.Instant, output: (String) -> Bool
     ) -> Bool {
         guard let path = endpoint.socket, var address = LocalPermissionFiles.address(path) else { return false }
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { return false }
-        defer { close(fd) }
+        let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard socketDescriptor >= 0 else { return false }
+        defer { close(socketDescriptor) }
         var noSignal: Int32 = 1
-        _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+        _ = setsockopt(socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
         var timeout = timeval(tv_sec: 1, tv_usec: 0)
-        _ = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        _ = setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        guard fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else { return false }
+        _ = setsockopt(socketDescriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        _ = setsockopt(socketDescriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        guard fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0 else { return false }
         let connected = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
         }
         if connected != 0 {
             guard errno == EINPROGRESS || errno == EAGAIN || errno == EWOULDBLOCK else { return false }
             // The source owns a duplicate so asynchronous cancellation cannot
             // race closure/reuse of the connection descriptor on return.
-            let readinessFD = dup(fd)
+            let readinessFD = dup(socketDescriptor)
             guard readinessFD >= 0 else { return false }
             guard fcntl(readinessFD, F_SETFD, FD_CLOEXEC) == 0 else { close(readinessFD); return false }
             let writable = DispatchSemaphore(value: 0)
@@ -144,13 +146,13 @@ enum AgentHookPermission {
             guard ready == .success else { return false }
             var socketError: Int32 = 0
             var size = socklen_t(MemoryLayout<Int32>.size)
-            guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &size) == 0, socketError == 0 else { return false }
+            guard getsockopt(socketDescriptor, SOL_SOCKET, SO_ERROR, &socketError, &size) == 0, socketError == 0 else { return false }
         }
-        guard fcntl(fd, F_SETFL, 0) == 0, send(request, fd: fd) else { return false }
+        guard fcntl(socketDescriptor, F_SETFL, 0) == 0, send(request, socketDescriptor: socketDescriptor) else { return false }
         var accumulated = Data()
         var bytes = [UInt8](repeating: 0, count: 2048)
         while ContinuousClock.now < deadline, Date() < request.expiresAt {
-            let count = recv(fd, &bytes, bytes.count, 0)
+            let count = recv(socketDescriptor, &bytes, bytes.count, 0)
             if count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) { continue }
             guard count > 0 else { return false }
             accumulated.append(contentsOf: bytes.prefix(count))
@@ -161,16 +163,16 @@ enum AgentHookPermission {
                 return consumeResponse(
                     outcome, request: request, deadline: deadline, output: output,
                     acknowledge: {
-                        _ = send(request.identity, fd: fd)
+                        _ = send(request.identity, socketDescriptor: socketDescriptor)
                     })
             }
         }
         return true
     }
 
-    private static func send<T: Encodable>(_ value: T, fd: Int32) -> Bool {
+    private static func send<T: Encodable>(_ value: T, socketDescriptor: Int32) -> Bool {
         guard var data = try? JSONEncoder().encode(value) else { return false }
         data.append(10)
-        return data.withUnsafeBytes { Darwin.send(fd, $0.baseAddress, $0.count, 0) } == data.count
+        return data.withUnsafeBytes { Darwin.send(socketDescriptor, $0.baseAddress, $0.count, 0) } == data.count
     }
 }

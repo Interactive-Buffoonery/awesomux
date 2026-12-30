@@ -19,7 +19,7 @@ public final class HelperConnection {
         case busy
     }
 
-    private let fd: Int32
+    private let socketDescriptor: Int32
     private let token: String
     private let session: String
     private var tail = BridgeFrameReader.PendingTail.empty
@@ -58,19 +58,19 @@ public final class HelperConnection {
         session: String,
         monotonicNow: @escaping () -> Date = MonotonicClock.now
     ) {
-        fd = fileDescriptor
+        socketDescriptor = fileDescriptor
         self.token = token
         self.session = session
         self.monotonicNow = monotonicNow
-        _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC)
         #if canImport(Darwin)
             var noSignal: Int32 = 1
-            _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout.size(ofValue: noSignal)))
+            _ = setsockopt(socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout.size(ofValue: noSignal)))
         #endif
     }
 
     deinit {
-        close(fd)
+        close(socketDescriptor)
     }
 
     public static func connect(
@@ -81,30 +81,30 @@ public final class HelperConnection {
         // Glibc's overlay imports SOCK_STREAM as the enum __socket_type, not
         // Int32; musl's imports it as a plain Int32. Normalize per-platform.
         #if canImport(Darwin)
-            let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+            let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         #elseif canImport(Glibc)
-            let fd = socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
+            let socketDescriptor = socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
         #elseif canImport(Musl)
-            let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+            let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         #endif
-        guard fd >= 0 else { throw ConnectionError.connectFailed }
+        guard socketDescriptor >= 0 else { throw ConnectionError.connectFailed }
 
         do {
             #if canImport(Darwin)
                 var noSignal: Int32 = 1
                 guard
                     setsockopt(
-                        fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
+                        socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
                         socklen_t(MemoryLayout.size(ofValue: noSignal))
                     ) == 0
                 else {
                     throw ConnectionError.connectFailed
                 }
             #endif
-            try connect(fd: fd, path: state.socket)
-            return HelperConnection(fileDescriptor: fd, token: state.token, session: session, monotonicNow: monotonicNow)
+            try connect(socketDescriptor: socketDescriptor, path: state.socket)
+            return HelperConnection(fileDescriptor: socketDescriptor, token: state.token, session: session, monotonicNow: monotonicNow)
         } catch {
-            close(fd)
+            close(socketDescriptor)
             throw error
         }
     }
@@ -186,7 +186,7 @@ public final class HelperConnection {
 
             let remaining = deadline.timeIntervalSince(monotonicNow())
             guard remaining > 0 else { throw ConnectionError.timedOut }
-            var descriptor = pollfd(fd: fd, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0)
+            var descriptor = pollfd(fd: socketDescriptor, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0)
             let pollInterval: TimeInterval
             if let tailStartedAt = tail.startedAt {
                 // An idle connection can sleep until its real request deadline;
@@ -221,7 +221,7 @@ public final class HelperConnection {
                 continue
             }
 
-            let byteCount = read(fd, &readBuffer, readBuffer.count)
+            let byteCount = read(socketDescriptor, &readBuffer, readBuffer.count)
             if byteCount < 0 {
                 if errno == EINTR { continue }
                 throw ConnectionError.closed
@@ -264,11 +264,13 @@ public final class HelperConnection {
             var offset = 0
             while offset < rawBuffer.count {
                 #if canImport(Darwin)
-                    let count = Darwin.write(fd, rawBuffer.baseAddress!.advanced(by: offset), rawBuffer.count - offset)
+                    let count = Darwin.write(socketDescriptor, rawBuffer.baseAddress!.advanced(by: offset), rawBuffer.count - offset)
                 #elseif canImport(Glibc)
-                    let count = Glibc.send(fd, rawBuffer.baseAddress!.advanced(by: offset), rawBuffer.count - offset, Int32(MSG_NOSIGNAL))
+                    let count = Glibc.send(
+                        socketDescriptor, rawBuffer.baseAddress!.advanced(by: offset), rawBuffer.count - offset, Int32(MSG_NOSIGNAL))
                 #elseif canImport(Musl)
-                    let count = Musl.send(fd, rawBuffer.baseAddress!.advanced(by: offset), rawBuffer.count - offset, Int32(MSG_NOSIGNAL))
+                    let count = Musl.send(
+                        socketDescriptor, rawBuffer.baseAddress!.advanced(by: offset), rawBuffer.count - offset, Int32(MSG_NOSIGNAL))
                 #endif
                 if count < 0 {
                     if errno == EINTR { continue }
@@ -280,7 +282,7 @@ public final class HelperConnection {
         }
     }
 
-    private static func connect(fd: Int32, path: String) throws {
+    private static func connect(socketDescriptor: Int32, path: String) throws {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         let pathBytes = Array(path.utf8)
@@ -297,11 +299,11 @@ public final class HelperConnection {
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
                 while true {
                     #if canImport(Darwin)
-                        let result = Darwin.connect(fd, socketAddress, length)
+                        let result = Darwin.connect(socketDescriptor, socketAddress, length)
                     #elseif canImport(Glibc)
-                        let result = Glibc.connect(fd, socketAddress, length)
+                        let result = Glibc.connect(socketDescriptor, socketAddress, length)
                     #elseif canImport(Musl)
-                        let result = Musl.connect(fd, socketAddress, length)
+                        let result = Musl.connect(socketDescriptor, socketAddress, length)
                     #endif
                     if result == 0 || errno != EINTR { return result }
                 }

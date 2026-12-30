@@ -12,14 +12,14 @@ enum AgentHookEventFileAppender {
         to path: String,
         effectiveUID: uid_t = geteuid()
     ) throws {
-        let fd = open(path, O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else {
+        let fileDescriptor = open(path, O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC)
+        guard fileDescriptor >= 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        defer { close(fd) }
+        defer { close(fileDescriptor) }
 
-        try validate(fileInfo: try fileInfo(for: fd), effectiveUID: effectiveUID)
-        try writeAll(data, to: fd)
+        try validate(fileInfo: try fileInfo(for: fileDescriptor), effectiveUID: effectiveUID)
+        try writeAll(data, to: fileDescriptor)
     }
 
     static func validate(fileInfo: FileInfo, effectiveUID: uid_t) throws {
@@ -32,14 +32,14 @@ enum AgentHookEventFileAppender {
     }
 
     private static func fileInfo(for fileDescriptor: Int32) throws -> FileInfo {
-        var st = stat()
-        guard fstat(fileDescriptor, &st) == 0 else {
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
 
         return FileInfo(
-            isRegularFile: (st.st_mode & S_IFMT) == S_IFREG,
-            ownerUID: st.st_uid
+            isRegularFile: (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            ownerUID: fileStatus.st_uid
         )
     }
 

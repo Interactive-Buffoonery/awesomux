@@ -541,19 +541,19 @@ public final class LocalAPIAccessStore {
 
     private static func acquireAuthorityLock(in directoryURL: URL) -> Int32? {
         let lockURL = directoryURL.appending(path: "authority.lock")
-        let fd = open(lockURL.path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { return nil }
+        let fileDescriptor = open(lockURL.path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fileDescriptor >= 0 else { return nil }
         var status = stat()
-        guard fstat(fd, &status) == 0,
+        guard fstat(fileDescriptor, &status) == 0,
             status.st_uid == geteuid(),
             status.st_mode & S_IFMT == S_IFREG,
             status.st_mode & 0o777 == 0o600,
             status.st_nlink == 1,
-            flock(fd, LOCK_EX | LOCK_NB) == 0
+            flock(fileDescriptor, LOCK_EX | LOCK_NB) == 0
         else {
-            close(fd)
+            close(fileDescriptor)
             return nil
         }
-        return fd
+        return fileDescriptor
     }
 }

@@ -137,27 +137,27 @@ final class DocumentFileWatcher {
                     guard !Task.isCancelled else { return (Int32(-1), false) }
                     return Self.openRegularFile(path)
                 }
-                let (fd, missing) = await withTaskCancellationHandler {
+                let (fileDescriptor, missing) = await withTaskCancellationHandler {
                     await opener.value
                 } onCancel: {
                     opener.cancel()
                 }
                 guard let self, !self.stopped, !Task.isCancelled else {
-                    if fd != -1 { Darwin.close(fd) }
+                    if fileDescriptor != -1 { Darwin.close(fileDescriptor) }
                     return
                 }
                 self.secureOpenTask = nil
-                self.installOrRetry(fd, retryBudget: missing ? retryBudget : 0, notifyOnCompletion: notifyOnCompletion)
+                self.installOrRetry(fileDescriptor, retryBudget: missing ? retryBudget : 0, notifyOnCompletion: notifyOnCompletion)
             }
             return
         }
 
-        let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC)
-        installOrRetry(fd, retryBudget: retryBudget, notifyOnCompletion: notifyOnCompletion)
+        let fileDescriptor = Darwin.open(path, O_EVTONLY | O_CLOEXEC)
+        installOrRetry(fileDescriptor, retryBudget: retryBudget, notifyOnCompletion: notifyOnCompletion)
     }
 
-    private func installOrRetry(_ fd: Int32, retryBudget: Int, notifyOnCompletion: Bool) {
-        guard fd != -1 else {
+    private func installOrRetry(_ fileDescriptor: Int32, retryBudget: Int, notifyOnCompletion: Bool) {
+        guard fileDescriptor != -1 else {
             guard retryBudget > 0 else {
                 if notifyOnCompletion {
                     scheduleOnChange()
@@ -176,27 +176,27 @@ final class DocumentFileWatcher {
             return
         }
 
-        installSource(fd, notifyOnCompletion: notifyOnCompletion)
+        installSource(fileDescriptor, notifyOnCompletion: notifyOnCompletion)
     }
 
-    private nonisolated static func openRegularFile(_ path: String) -> (fd: Int32, missing: Bool) {
-        let fd = Darwin.open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW_ANY | O_NONBLOCK)
-        guard fd != -1 else { return (-1, errno == ENOENT) }
+    private nonisolated static func openRegularFile(_ path: String) -> (fileDescriptor: Int32, missing: Bool) {
+        let fileDescriptor = Darwin.open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW_ANY | O_NONBLOCK)
+        guard fileDescriptor != -1 else { return (-1, errno == ENOENT) }
         var info = stat()
-        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1 else {
-            Darwin.close(fd)
+        guard fstat(fileDescriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_nlink == 1 else {
+            Darwin.close(fileDescriptor)
             return (-1, false)
         }
-        return (fd, false)
+        return (fileDescriptor, false)
     }
 
-    private func installSource(_ fd: Int32, notifyOnCompletion: Bool) {
+    private func installSource(_ fileDescriptor: Int32, notifyOnCompletion: Bool) {
         // Use DispatchQueue.main as the target queue so the event handler runs on
         // the main actor without any isolation crossing. This matches the pattern
         // used by AgentRuntimeEventBridge and avoids the vnode-source-on-background-
         // queue crash that occurs in the test environment.
         let newSource = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd,
+            fileDescriptor: fileDescriptor,
             eventMask: [.write, .delete, .rename, .extend],
             queue: .main
         )
@@ -204,7 +204,7 @@ final class DocumentFileWatcher {
         // The cancel handler runs on the main queue after cancel(). It closes the fd.
         // `fd` is captured by value (Int32 is Sendable) — no shared mutable state.
         newSource.setCancelHandler {
-            Darwin.close(fd)
+            Darwin.close(fileDescriptor)
         }
 
         // The event handler fires on the main queue. Use assumeIsolated so we can
