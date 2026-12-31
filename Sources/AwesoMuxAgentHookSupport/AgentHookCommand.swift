@@ -65,107 +65,9 @@ public enum AgentHookCommand {
             return 0
         }
 
-        let event: AgentRuntimeEvent
-        let eventName: String?
-        switch invocation {
-        case .hookPayload(let provider, let cliEventName):
-            // Claude Code marks commands launched from its child session. Its
-            // environment reaches nested `codex exec`, whose lifecycle hooks
-            // would otherwise claim the enclosing Claude pane's JSONL stream.
-            guard !(provider == .codex && environment["CLAUDE_CODE_CHILD_SESSION"] == "1") else {
-                log(provider: provider, eventName: nil, category: "nested-child-session")
-                return 0
-            }
-            guard stdin.count <= maximumInputByteCount else {
-                log(provider: provider, eventName: nil, category: "oversized-input")
-                return 0
-            }
-
-            guard let payload = try? decoder.decode(AgentHookPayload.self, from: stdin) else {
-                log(provider: provider, eventName: nil, category: "invalid-json")
-                return 0
-            }
-
-            if provider == .antigravity,
-                let parentID = payload.parentConversationID?.trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                ),
-                !parentID.isEmpty
-            {
-                log(provider: provider, eventName: cliEventName, category: "nested-child-session")
-                return 0
-            }
-
-            guard let hookEventName = payload.hookEventName(for: provider) ?? cliEventName else {
-                log(provider: provider, eventName: nil, category: "invalid-json")
-                return 0
-            }
-
-            guard
-                let mappedEvent = AgentHookEventMapper.event(
-                    provider: provider,
-                    hookEventName: hookEventName,
-                    notificationType: payload.notificationType,
-                    // Validated here, at the write end, not only where it is
-                    // read: an unbounded id would push the whole line past the
-                    // JSONL cap below and drop the lifecycle transition with it.
-                    providerSessionID: provider.source.validatedProviderSessionID(
-                        payload.providerSessionID
-                    ),
-                    reason: payload.reason,
-                    toolName: payload.toolName,
-                    toolFilePath: payload.toolFilePath,
-                    // Tool-related hooks share this native id. Keep it as the
-                    // event id so the reducer can correlate the matching
-                    // start, permission request, and end; timestamps still
-                    // distinguish the individual events for dedupe.
-                    eventID: payload.toolUseID ?? UUID().uuidString
-                )
-            else {
-                log(provider: provider, eventName: hookEventName, category: "unknown-event")
-                return 0
-            }
-            event = mappedEvent
-            eventName = hookEventName
-
-        case .openDocument(let provider, let documentPath):
-            guard let eventDocumentPath = AgentRuntimeEvent.validatedDocumentPath(documentPath) else {
-                log(provider: provider, eventName: "open-document", category: "invalid-document-path")
-                return 0
-            }
-            event = AgentRuntimeEvent(
-                source: provider.source,
-                kind: provider.kind,
-                phase: .openDocument,
-                eventID: UUID().uuidString,
-                documentPath: eventDocumentPath,
-                timestamp: Date()
-            )
-            eventName = "open-document"
-        }
-
-        do {
-            var line = try event.hookJSONLineData()
-            // A very long touched path can push the line past the JSONL cap. The
-            // path is the droppable extra here; the lifecycle transition is not.
-            // Re-encode without it so an oversized path degrades to "no link",
-            // never to a lost `.toolEnd` (issue #175). `documentPath` is not
-            // retried: an open-document event with no path has nothing to do.
-            if line.count > AgentRuntimeEvent.maximumLineByteCount,
-                event.touchedPath != nil
-            {
-                var trimmed = event
-                trimmed.touchedPath = nil
-                line = try trimmed.hookJSONLineData()
-            }
-            guard line.count <= AgentRuntimeEvent.maximumLineByteCount else {
-                log(provider: provider, eventName: eventName, category: "oversized-payload")
-                return 0
-            }
-            try AgentHookEventFileAppender.append(line, to: eventFilePath)
-        } catch {
-            log(provider: provider, eventName: eventName, category: "append-failed")
-        }
+        guard let (event, eventName) = makeEvent(invocation, environment: environment, stdin: stdin),
+            appendEvent(event, named: eventName, provider: provider, to: eventFilePath)
+        else { return 0 }
 
         if provider == .claudeCode,
             case .hookPayload = invocation,
@@ -183,6 +85,119 @@ public enum AgentHookCommand {
                 })
         }
         return 0
+    }
+
+    private static func makeEvent(
+        _ invocation: Invocation, environment: [String: String], stdin: Data
+    ) -> (AgentRuntimeEvent, String)? {
+        switch invocation {
+        case .hookPayload(let provider, let cliEventName):
+            return hookEvent(provider, cliEventName: cliEventName, environment: environment, stdin: stdin)
+        case .openDocument(let provider, let documentPath):
+            guard let eventDocumentPath = AgentRuntimeEvent.validatedDocumentPath(documentPath) else {
+                log(provider: provider, eventName: "open-document", category: "invalid-document-path")
+                return nil
+            }
+            let event = AgentRuntimeEvent(
+                source: provider.source,
+                kind: provider.kind,
+                phase: .openDocument,
+                eventID: UUID().uuidString,
+                documentPath: eventDocumentPath,
+                timestamp: Date()
+            )
+            return (event, "open-document")
+        }
+    }
+
+    private static func hookEvent(
+        _ provider: AgentHookProvider, cliEventName: String?, environment: [String: String], stdin: Data
+    ) -> (AgentRuntimeEvent, String)? {
+        // Claude Code marks commands launched from its child session. Its
+        // environment reaches nested `codex exec`, whose lifecycle hooks
+        // would otherwise claim the enclosing Claude pane's JSONL stream.
+        guard !(provider == .codex && environment["CLAUDE_CODE_CHILD_SESSION"] == "1") else {
+            log(provider: provider, eventName: nil, category: "nested-child-session")
+            return nil
+        }
+        guard stdin.count <= maximumInputByteCount else {
+            log(provider: provider, eventName: nil, category: "oversized-input")
+            return nil
+        }
+
+        guard let payload = try? decoder.decode(AgentHookPayload.self, from: stdin) else {
+            log(provider: provider, eventName: nil, category: "invalid-json")
+            return nil
+        }
+
+        if provider == .antigravity,
+            let parentID = payload.parentConversationID?.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ),
+            !parentID.isEmpty
+        {
+            log(provider: provider, eventName: cliEventName, category: "nested-child-session")
+            return nil
+        }
+
+        guard let hookEventName = payload.hookEventName(for: provider) ?? cliEventName else {
+            log(provider: provider, eventName: nil, category: "invalid-json")
+            return nil
+        }
+
+        guard
+            let mappedEvent = AgentHookEventMapper.event(
+                provider: provider,
+                hookEventName: hookEventName,
+                notificationType: payload.notificationType,
+                // Validated here, at the write end, not only where it is
+                // read: an unbounded id would push the whole line past the
+                // JSONL cap below and drop the lifecycle transition with it.
+                providerSessionID: provider.source.validatedProviderSessionID(
+                    payload.providerSessionID
+                ),
+                reason: payload.reason,
+                toolName: payload.toolName,
+                toolFilePath: payload.toolFilePath,
+                // Tool-related hooks share this native id. Keep it as the
+                // event id so the reducer can correlate the matching
+                // start, permission request, and end; timestamps still
+                // distinguish the individual events for dedupe.
+                eventID: payload.toolUseID ?? UUID().uuidString
+            )
+        else {
+            log(provider: provider, eventName: hookEventName, category: "unknown-event")
+            return nil
+        }
+        return (mappedEvent, hookEventName)
+    }
+
+    private static func appendEvent(
+        _ event: AgentRuntimeEvent, named eventName: String, provider: AgentHookProvider, to eventFilePath: String
+    ) -> Bool {
+        do {
+            var line = try event.hookJSONLineData()
+            // A very long touched path can push the line past the JSONL cap. The
+            // path is the droppable extra here; the lifecycle transition is not.
+            // Re-encode without it so an oversized path degrades to "no link",
+            // never to a lost `.toolEnd` (issue #175). `documentPath` is not
+            // retried: an open-document event with no path has nothing to do.
+            if line.count > AgentRuntimeEvent.maximumLineByteCount,
+                event.touchedPath != nil
+            {
+                var trimmed = event
+                trimmed.touchedPath = nil
+                line = try trimmed.hookJSONLineData()
+            }
+            guard line.count <= AgentRuntimeEvent.maximumLineByteCount else {
+                log(provider: provider, eventName: eventName, category: "oversized-payload")
+                return false
+            }
+            try AgentHookEventFileAppender.append(line, to: eventFilePath)
+        } catch {
+            log(provider: provider, eventName: eventName, category: "append-failed")
+        }
+        return true
     }
 
     private static func parseInvocation(arguments: [String]) -> Invocation? {
