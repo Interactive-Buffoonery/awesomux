@@ -37,7 +37,6 @@ services = [
     'ProcessCodexAppServerTransport', 'CodexAppServerClient', 'CodexHookEntry', 'JSONValue', 'OneShotFlag',
 ]
 base_modules = {
-    'SecureFileIO': ['Sources/SecureFileIO/SecureFileReader.swift'],
     'AwesoMuxBridgeProtocol': ['Sources/AwesoMuxBridgeProtocol/AgentKind.swift',
                                'Sources/AwesoMuxBridgeProtocol/MonotonicClock.swift'],
     'AwesoMuxConfig': ['Sources/AwesoMuxConfig/AgentIntegrationsConfig.swift',
@@ -84,7 +83,7 @@ def compile_driver(ref, name):
                 filename.startswith(prefixes) and filename.endswith('.swift')):
             app_files.append(path)
     app_paths = [materialize(f) for f in app_files]
-    modules = dict(base_modules)
+    modules = {'SecureFileIO': [f for f in swift_files('Sources/SecureFileIO') if f.endswith('.swift')], **base_modules}
     if any('import UnicodeHygiene' in path.read_text() for path in app_paths):
         modules['UnicodeHygiene'] = [f for f in swift_files('Sources/UnicodeHygiene') if f.endswith('.swift')]
 
