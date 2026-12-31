@@ -329,11 +329,11 @@ private extension BridgeEnvelopeWire {
 
     /// Apply the path-safety checks to free text too. The frame byte cap
     /// bounds fields without a tighter limit of their own.
-    fileprivate static func validatedFreeText(_ raw: String) -> String? {
+    static func validatedFreeText(_ raw: String) -> String? {
         UnicodeHygiene.containsUnsafePathScalars(raw) ? nil : raw
     }
 
-    fileprivate static func validatedFreeText(_ raw: String, maxLength: Int) -> String? {
+    static func validatedFreeText(_ raw: String, maxLength: Int) -> String? {
         guard raw.utf8.count <= maxLength, let validated = validatedFreeText(raw) else {
             return nil
         }
@@ -343,7 +343,7 @@ private extension BridgeEnvelopeWire {
     /// `path` gets the free-text checks above plus the "plausible absolute
     /// path" fence from `AmxBackend.parseCwdOutput`: an absolute prefix,
     /// since a relative path is meaningless without the remote's cwd.
-    fileprivate static func validatedRemotePath(_ raw: String) -> String? {
+    static func validatedRemotePath(_ raw: String) -> String? {
         guard raw.hasPrefix("/"), let validated = validatedFreeText(raw, maxLength: BridgeMessage.FieldLimit.path) else {
             return nil
         }

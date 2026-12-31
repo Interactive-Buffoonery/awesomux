@@ -216,6 +216,7 @@ struct AgentActivityPanel: View {
 
 extension AgentActivityPanel {
 
+    @ViewBuilder
     var body: some View {
         let placed = placedItems
         let sections = Dictionary(grouping: placed) { heldSections[$0.id] ?? $0.row.section }

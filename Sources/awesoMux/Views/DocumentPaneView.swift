@@ -1490,6 +1490,7 @@ struct DocumentPaneView: View {
 
 extension DocumentPaneView {
 
+    @ViewBuilder
     var body: some View {
         let reloadTaskID = ReloadTaskID(
             fileURL: pane.fileURL,

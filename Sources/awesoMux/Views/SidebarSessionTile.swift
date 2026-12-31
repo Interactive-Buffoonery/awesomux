@@ -250,6 +250,7 @@ struct SidebarSessionTile: View {
 
 extension SidebarSessionTile {
 
+    @ViewBuilder
     var body: some View {
         let location = session.sidebarLocation
         // One rollup walk per render: the icon, chrome state, border, and
