@@ -44,6 +44,11 @@ build that the tests compiled. On a headless Mac,
 `./script/preflight.sh --checks-only` skips the final
 `./script/build_and_run.sh --verify-debug` step. Report that gap separately.
 
+Both preflight modes and GitHub Actions builds treat Swift compiler warnings
+in this package's targets as errors. The Linux helper workflow compiles the
+portable targets. Native CI and local preflight compile the macOS targets.
+The required fast guards do not build the macOS app.
+
 Preflight does not compile the release configuration. Run
 `./script/build_and_run.sh --verify` as well when a change touches `#if DEBUG`
 code, `Package.swift` build settings, or code that depends on optimization. `/ci`

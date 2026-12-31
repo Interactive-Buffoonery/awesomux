@@ -30,15 +30,17 @@ import PackageDescription
             .target(
                 name: "AwesoMuxTestSupport",
                 path: "Tests/AwesoMuxTestSupport",
-                // Source-curated rather than whole-directory, because some of
-                // the directory cannot build here at all: DomainTestSupport.swift
-                // imports AwesoMuxCore, UnixSocketClient.swift imports Darwin,
-                // and neither is in this graph. For everything
-                // else the rule is add-on-demand — a portable file earns a line
-                // only when a Linux-lane test target actually needs it, never
-                // merely because it would compile. Portable but deliberately
-                // absent today: ProcessBoundedWait.swift, ProcessOutputCapture.swift,
-                // RealSpawnTimeout.swift, ShellWait.swift.
+                // DomainTestSupport needs AwesoMuxCore and UnixSocketClient needs Darwin.
+                // Move other helpers into sources only when a Linux test needs them.
+                exclude: [
+                    "DomainTestSupport.swift",
+                    "PackageRoot.swift",
+                    "ProcessBoundedWait.swift",
+                    "ProcessOutputCapture.swift",
+                    "RealSpawnTimeout.swift",
+                    "ShellWait.swift",
+                    "UnixSocketClient.swift",
+                ],
                 sources: [
                     "AsyncGate.swift",
                     "BoundedSignal.swift",
@@ -275,3 +277,10 @@ import PackageDescription
         ]
     )
 #endif
+
+// Keep dependency diagnostics at their original severity on both platforms.
+if Context.environment["CI"] == "true" || Context.environment["AWESOMUX_WARNINGS_AS_ERRORS"] == "1" {
+    for target in package.targets where [.regular, .executable, .test].contains(target.type) {
+        target.swiftSettings = (target.swiftSettings ?? []) + [.treatAllWarnings(as: .error)]
+    }
+}
