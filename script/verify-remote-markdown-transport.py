@@ -142,8 +142,12 @@ def main():
     if run(["hostname", "-s"]).stdout.strip().lower() == args.host.lower():
         parser.error("already on the target host")
     services = ROOT / "Sources/awesoMux/Services"
-    backend = (services / "AmxBackend.swift").read_text()
-    fetcher = (services / "RemoteMarkdownSnapshotFetcher.swift").read_text()
+    backend_paths = [services / "AmxBackend.swift", services / "AmxBackend+ShellIntegration.swift"]
+    fetcher_paths = [services / "RemoteMarkdownSnapshotFetcher.swift",
+                     services / "RemoteMarkdownSnapshotFetcher+Cache.swift",
+                     services / "RemoteMarkdownReference.swift"]
+    backend = "\n".join(path.read_text() for path in backend_paths)
+    fetcher = "\n".join(path.read_text() for path in fetcher_paths)
     control = re.search(r"    private static let cachedSSHControlDirectory = .*", backend)
     if not control:
         raise RuntimeError("Missing production property: cachedSSHControlDirectory")
@@ -192,7 +196,7 @@ print(String(data: try JSONSerialization.data(withJSONObject: value, options: [.
     report["sourceRevision"] = run(["git", "-C", str(ROOT), "rev-parse", "HEAD"]).stdout.strip()
     report["sourceSHA256"] = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in [services / "AmxBackend.swift", services / "RemoteMarkdownSnapshotFetcher.swift",
+        for path in [*backend_paths, *fetcher_paths,
                      services / "RemoteMarkdownPath.swift", runtime_profile]
     }
     remote_fixture = None
