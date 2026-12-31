@@ -251,7 +251,6 @@ struct SidebarGroupHeaderRow: View {
 
 extension SidebarGroupHeaderRow {
 
-    @ViewBuilder
     var body: some View {
         let isHighContrast = contrast == .increased
         let groupTintMarkerSize: CGFloat = isHighContrast ? 8 : 6
