@@ -29,7 +29,8 @@ struct IssueIdentityTests {
         )
         #expect(snapshot.schemaVersion == 8)
         let data = try JSONEncoder().encode(snapshot)
-        #expect(!String(decoding: data, as: UTF8.self).contains(tab.title))
+        let encodedText = try #require(String(data: data, encoding: .utf8))
+        #expect(!encodedText.contains(tab.title))
         let restored = try SessionSnapshot.decode(from: data).groups.first?.sessions.first?.layout.firstDocumentGroup?.selectedTab
         #expect(restored?.issueIdentity == issue)
         #expect(restored?.issueViewPosition == IssueViewPosition(offset: 240, discussionPage: 2))

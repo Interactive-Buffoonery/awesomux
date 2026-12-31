@@ -92,7 +92,12 @@ enum ForgeDiscovery {
             intent: intent
         )
         try await validate(source, credentialGeneration: response.credentialGeneration)
-        let discovery = try JSONDecoder().decode(DiscoveryResponse.self, from: response.data)
+        return try matchPullRequest(in: response.data, source: source, credentialGeneration: response.credentialGeneration)
+    }
+
+    private static func matchPullRequest(in data: Data, source: Source, credentialGeneration: UUID) throws -> ForgePullRequestMatch? {
+        let targets = source.targets
+        let discovery = try JSONDecoder().decode(DiscoveryResponse.self, from: data)
         guard discovery.errors?.isEmpty != false, let repositories = discovery.data else {
             throw ForgeDiscoveryError.invalidResponse
         }
@@ -124,7 +129,7 @@ enum ForgeDiscovery {
                     ForgePullRequestMatch(
                         target: target, head: source.head, headBranch: source.branch,
                         info: PullRequestInfo(number: pull.number, url: url, state: state),
-                        credentialGeneration: response.credentialGeneration
+                        credentialGeneration: credentialGeneration
                     ))
             }
         }
@@ -150,7 +155,7 @@ enum ForgeDiscovery {
             intent: intent
         )
         try await validate(source, credentialGeneration: response.credentialGeneration)
-        let workflows = try JSONDecoder().decode(WorkflowResponse.self, from: response.data)
+        let workflows = try JSONDecoder().decode(ForgeWorkflowResponse.self, from: response.data)
         guard let run = workflows.workflowRuns.first, run.id > 0,
             run.headBranch?.utf8.elementsEqual(source.branch.utf8) == true,
             run.headRepository?.fullName.caseInsensitiveCompare(target.slug) == .orderedSame,

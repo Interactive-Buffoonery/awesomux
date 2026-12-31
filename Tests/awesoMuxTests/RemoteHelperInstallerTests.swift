@@ -315,8 +315,9 @@ struct RemoteHelperInstallerTests {
             maximumOutputByteCount: 1024,
             timeout: realSpawnTimeout
         )
-        #expect(String(decoding: version, as: UTF8.self).contains("awesomux-bridge-v1"))
-        #expect(String(decoding: version, as: UTF8.self).contains("awesomux-handoff-v1"))
+        let versionOutput = try #require(String(data: version, encoding: .utf8))
+        #expect(versionOutput.contains("awesomux-bridge-v1"))
+        #expect(versionOutput.contains("awesomux-handoff-v1"))
     }
 
     @Test(

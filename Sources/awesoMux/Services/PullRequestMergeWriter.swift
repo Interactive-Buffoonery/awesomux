@@ -6,22 +6,22 @@ actor PullRequestMergeWriter {
 
     private struct Prepared {
         let confirmation: PullRequestMergeConfirmation
-        let decisions: [PullRequestMergeProvider.Snapshot.Reviews.Node]
+        let decisions: [PullRequestMergeProvider.ReviewDecision]
         let repository: PullRequestMergeProvider.Repository
-        let queue: PullRequestMergeProvider.Snapshot.Queue?
+        let queue: PullRequestMergeProvider.Queue?
         let expiresAt: ContinuousClock.Instant
     }
 
-    private struct Outstanding {
-        enum State {
-            case accepted
-            case queued(PullRequestQueuePosition?)
-            case ambiguous
-        }
+    private enum SubmissionState {
+        case accepted
+        case queued(PullRequestQueuePosition?)
+        case ambiguous
+    }
 
+    private struct Outstanding {
         let target: PullRequestWriteTarget
         let baseRef: String
-        var state: State
+        var state: SubmissionState
 
         func matches(_ current: PullRequestWriteTarget) -> Bool {
             matchesRecoveryTarget(current)
@@ -112,17 +112,7 @@ actor PullRequestMergeWriter {
         if let outcome = observeConfirmedState(before, target: target, baseRef: accepted.baseRef) {
             return outcome
         }
-        try target.verifyPullRequest(before.target, requireRevision: true)
-        guard before.baseRefName == accepted.baseRef, before.headRefName == accepted.headRef,
-            before.title == accepted.title, before.observations == accepted.observations,
-            before.repository == saved.repository, before.completeReviewDecisions == saved.decisions,
-            before.mergeQueue == saved.queue,
-            before.isMergeQueueEnabled == (accepted.kind == .queue),
-            before.isMergeQueueEnabled || before.allowedOptions == accepted.options
-        else { throw PullRequestWriteError.revisionChanged }
-        guard unavailability(before) == nil else { throw PullRequestWriteError.revisionChanged }
-        guard saved.expiresAt > .now else { throw PullRequestWriteError.expiredConfirmation }
-
+        try validateSubmission(before, against: saved)
         try Task.checkCancellation()
         let outcome: PullRequestMergeOutcome
         do {
@@ -151,6 +141,29 @@ actor PullRequestMergeWriter {
             await invalidateReader(target)
             return recovered
         }
+        return await finishSubmission(outcome, confirmation: accepted)
+    }
+
+    private func validateSubmission(_ before: PullRequestMergeProvider.Snapshot, against saved: Prepared) throws {
+        let accepted = saved.confirmation
+        let target = accepted.target
+        try target.verifyPullRequest(before.target, requireRevision: true)
+        guard before.baseRefName == accepted.baseRef, before.headRefName == accepted.headRef,
+            before.title == accepted.title, before.observations == accepted.observations,
+            before.repository == saved.repository, before.completeReviewDecisions == saved.decisions,
+            before.mergeQueue == saved.queue,
+            before.isMergeQueueEnabled == (accepted.kind == .queue),
+            before.isMergeQueueEnabled || before.allowedOptions == accepted.options
+        else { throw PullRequestWriteError.revisionChanged }
+        guard unavailability(before) == nil else { throw PullRequestWriteError.revisionChanged }
+        guard saved.expiresAt > .now else { throw PullRequestWriteError.expiredConfirmation }
+    }
+
+    private func finishSubmission(_ outcome: PullRequestMergeOutcome, confirmation accepted: PullRequestMergeConfirmation) async
+        -> PullRequestMergeOutcome
+    {
+        let target = accepted.target
+        let key = target.collisionKey
         switch outcome {
         case .pending:
             outstanding[key] = Outstanding(target: target, baseRef: accepted.baseRef, state: .accepted)
@@ -197,7 +210,9 @@ actor PullRequestMergeWriter {
     private func begin(_ key: PullRequestWriteCollisionKey) throws {
         guard working.insert(key).inserted else { throw PullRequestWriteError.alreadySubmitting }
     }
+}
 
+extension PullRequestMergeWriter {
     private func read(_ target: PullRequestWriteTarget, purpose: String) async throws -> PullRequestMergeProvider.Snapshot {
         let variables = try JSONEncoder().encode(["id": target.pullRequestID])
         let document =
@@ -244,59 +259,6 @@ actor PullRequestMergeWriter {
         guard snapshot.baseRef != nil, snapshot.headCommit != nil else { return .providerUndetermined }
         if !snapshot.isMergeQueueEnabled && snapshot.allowedOptions.isEmpty { return .unsupported }
         return nil
-    }
-
-    private func mutation(_ confirmation: PullRequestMergeConfirmation, action: PullRequestMergeAction) throws -> ForgeRequest {
-        struct Variables: Encodable {
-            let input: Input
-        }
-        struct Input: Encodable {
-            let clientMutationId: String
-            let pullRequestId: String
-            let expectedHeadOid: String
-            let mergeMethod: String?
-            let commitHeadline: String?
-            let commitBody: String?
-            let jump: Bool?
-        }
-        let target = confirmation.target
-        let method: String?
-        let headline: String?
-        let body: String?
-        let jump: Bool?
-        let document: String
-        switch (confirmation.kind, action) {
-        case (.merge, .merge(let choice, let title, let message)):
-            guard confirmation.options.contains(where: { $0.method == choice }) else {
-                throw PullRequestWriteError.unsupported
-            }
-            guard choice != .rebase || (title == nil && message == nil),
-                title.map({ !$0.trimmingCharacters(in: .whitespaces).isEmpty && $0.utf8.count <= 512 && !$0.contains(where: \.isNewline) })
-                    ?? true,
-                message.map({ $0.utf8.count <= 50_000 && !$0.utf8.contains(0) }) ?? true,
-                title.map({ !$0.utf8.contains(0) }) ?? true
-            else { throw PullRequestWriteError.invalidDraft }
-            method = choice.rawValue
-            headline = title
-            body = message
-            jump = nil
-            document = PullRequestMergeProvider.mergeDocument
-        case (.queue, .joinQueue):
-            method = nil
-            headline = nil
-            body = nil
-            jump = false
-            document = PullRequestMergeProvider.queueDocument
-        default:
-            throw PullRequestWriteError.unsupported
-        }
-        let input = Input(
-            clientMutationId: confirmation.id.uuidString, pullRequestId: target.pullRequestID,
-            expectedHeadOid: target.headOID, mergeMethod: method, commitHeadline: headline, commitBody: body, jump: jump
-        )
-        return .graphQL(
-            document: document, variables: try JSONEncoder().encode(Variables(input: input)),
-            mutation: true, resourceKey: target.resource + "/merge-action")
     }
 
     private func responseOutcome(_ data: Data, confirmation: PullRequestMergeConfirmation) -> PullRequestMergeOutcome {

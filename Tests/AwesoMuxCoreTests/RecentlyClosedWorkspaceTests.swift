@@ -92,7 +92,8 @@ struct RecentlyClosedWorkspaceTests {
         let json = try #require(JSONSerialization.jsonObject(with: persisted) as? [String: Any])
         #expect(json["lastClosedTransient"] == nil)
         #expect((json["recentlyClosed"] as? [Any] ?? []).isEmpty)
-        #expect(!String(decoding: persisted, as: UTF8.self).contains(shell.id.uuidString))
+        let encodedText = try #require(String(data: persisted, encoding: .utf8))
+        #expect(!encodedText.contains(shell.id.uuidString))
         let restored = SessionStore(restoring: try SessionSnapshot.decode(from: persisted))
         #expect(!restored.canReopenClosedWorkspace)
     }
@@ -115,13 +116,14 @@ struct RecentlyClosedWorkspaceTests {
             closedAt: Date()
         )
         let validData = try JSONEncoder().encode([valid])
-        let validJSONFragment = String(data: validData, encoding: .utf8)!
+        let validJSONFragment = try #require(String(data: validData, encoding: .utf8))
             .trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
 
         // Build a snapshot with one valid entry and one structurally-broken
         // entry (a string where an object is expected). The tolerant decoder
         // should keep the valid entry.
-        let json = """
+        let json = Data(
+            """
             {
               "schemaVersion": 1,
               "groups": [
@@ -133,7 +135,7 @@ struct RecentlyClosedWorkspaceTests {
               ],
               "recentlyClosed": ["this should be an object, not a string", \(validJSONFragment)]
             }
-            """.data(using: .utf8)!
+            """.utf8)
 
         let snapshot = try SessionSnapshot.decode(from: json)
         #expect(snapshot.recentlyClosed.count == 1)

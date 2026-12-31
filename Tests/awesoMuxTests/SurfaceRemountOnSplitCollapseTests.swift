@@ -292,7 +292,6 @@ extension SurfaceRemountOnSplitCollapseTests {
 
     // MARK: - Fixture
 
-
     private func makeWindow() -> NSWindow {
         // Never ordered front: the window stays occlusion-invisible, so
         // mounting defers native surface creation (no shell spawns in tests)

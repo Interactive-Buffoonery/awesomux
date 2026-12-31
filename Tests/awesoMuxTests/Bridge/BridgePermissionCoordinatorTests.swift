@@ -21,8 +21,8 @@ struct BridgePermissionCoordinatorTests {
     // MARK: - Harness
 
     /// Fixed epoch so deadline math is exact. All offsets are relative to this.
-    private static let t0 = Date(timeIntervalSince1970: 1_790_000_000)
-    private final class DecisionSpy: @unchecked Sendable {
+    static let epoch = Date(timeIntervalSince1970: 1_790_000_000)
+    final class DecisionSpy: @unchecked Sendable {
         var writes: [(envelope: BridgeEnvelope, generation: BridgeConnectionActor.Generation)] = []
         var decisions: [PermissionDecision] {
             writes.compactMap {
@@ -32,11 +32,11 @@ struct BridgePermissionCoordinatorTests {
         }
     }
 
-    private final class AnnounceSpy: @unchecked Sendable {
+    final class AnnounceSpy: @unchecked Sendable {
         var messages: [String] = []
     }
 
-    private struct Harness {
+    struct Harness {
         let coordinator: BridgePermissionCoordinator
         let clock: TestClock
         let decisions: DecisionSpy
@@ -46,10 +46,10 @@ struct BridgePermissionCoordinatorTests {
     private static let token = "tok-abc"
     private static let session = "sess-uuid"
 
-    private func makeHarness(
+    func makeHarness(
         permissionEnabled: @escaping @MainActor @Sendable () -> Bool = { true }
     ) -> Harness {
-        let clock = TestClock(Self.t0)
+        let clock = TestClock(Self.epoch)
         let decisions = DecisionSpy()
         let announcements = AnnounceSpy()
         let coordinator = BridgePermissionCoordinator(
@@ -67,7 +67,7 @@ struct BridgePermissionCoordinatorTests {
         return Harness(coordinator: coordinator, clock: clock, decisions: decisions, announcements: announcements)
     }
 
-    private func request(
+    func request(
         id: String,
         tool: String = "Bash",
         target: String = "rm -rf ./build",
@@ -78,93 +78,93 @@ struct BridgePermissionCoordinatorTests {
             token: Self.token,
             session: Self.session,
             id: id,
-            ts: Self.t0.timeIntervalSince1970,
+            ts: Self.epoch.timeIntervalSince1970,
             message: .permissionRequest(
                 PermissionRequest(
                     tool: tool,
                     target: target,
                     summary: summary,
-                    expiresAt: Self.t0.addingTimeInterval(expiresAtOffset).timeIntervalSince1970
+                    expiresAt: Self.epoch.addingTimeInterval(expiresAtOffset).timeIntervalSince1970
                 )
             )
         )
     }
 
-    private func gen(_ raw: UInt64) -> BridgeConnectionActor.Generation {
+    func gen(_ raw: UInt64) -> BridgeConnectionActor.Generation {
         BridgeConnectionActor.makeGenerationForTesting(raw)
     }
 
-    private func deliver(_ envelope: BridgeEnvelope, generation: BridgeConnectionActor.Generation, to h: Harness) async {
-        await h.coordinator.frameSink(envelope, generation)
+    func deliver(_ envelope: BridgeEnvelope, generation: BridgeConnectionActor.Generation, to harness: Harness) async {
+        await harness.coordinator.frameSink(envelope, generation)
     }
 
     // MARK: - App-side cap
 
     @Test("consent field focus preserves deliberate prompt shortcuts until focus leaves")
     func consentFieldFocusPreservesPromptGrant() async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: h)
+        let harness = makeHarness()
+        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: harness)
         let monitor = BridgePermissionKeyMonitor()
         defer { monitor.stop() }
-        h.coordinator.requestFocus()
+        harness.coordinator.requestFocus()
 
         for region: BridgePermissionPromptFocusRegion in [.banner, .tool, .target, .tool, .banner] {
-            monitor.updateFocus(region, coordinator: h.coordinator)
+            monitor.updateFocus(region, coordinator: harness.coordinator)
             #expect(monitor.isMonitoring)
-            #expect(h.coordinator.promptFocused)
-            #expect(BridgePermissionPromptKey.action(forKeyCode: 53, focused: h.coordinator.promptFocused) == .deny)
-            #expect(BridgePermissionPromptKey.action(forKeyCode: 36, focused: h.coordinator.promptFocused) == nil)
+            #expect(harness.coordinator.promptFocused)
+            #expect(BridgePermissionPromptKey.action(forKeyCode: 53, focused: harness.coordinator.promptFocused) == .deny)
+            #expect(BridgePermissionPromptKey.action(forKeyCode: 36, focused: harness.coordinator.promptFocused) == nil)
             #expect(
                 BridgePermissionPromptKey.action(
-                    forKeyCode: 36, modifierFlags: .command, focused: h.coordinator.promptFocused
+                    forKeyCode: 36, modifierFlags: .command, focused: harness.coordinator.promptFocused
                 ) == .allow)
         }
 
-        monitor.updateFocus(nil, coordinator: h.coordinator)
+        monitor.updateFocus(nil, coordinator: harness.coordinator)
         #expect(!monitor.isMonitoring)
-        #expect(!h.coordinator.promptFocused)
-        monitor.updateFocus(.target, coordinator: h.coordinator)
-        #expect(!h.coordinator.promptFocused)
-        #expect(BridgePermissionPromptKey.action(forKeyCode: 0, focused: h.coordinator.promptFocused) == nil)
-        #expect(h.decisions.writes.isEmpty)
+        #expect(!harness.coordinator.promptFocused)
+        monitor.updateFocus(.target, coordinator: harness.coordinator)
+        #expect(!harness.coordinator.promptFocused)
+        #expect(BridgePermissionPromptKey.action(forKeyCode: 0, focused: harness.coordinator.promptFocused) == nil)
+        #expect(harness.decisions.writes.isEmpty)
     }
 
     @Test("entering a consent field without a deliberate grant cannot allow the prompt")
     func consentFieldFocusDoesNotCreatePromptGrant() async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: h)
+        let harness = makeHarness()
+        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: harness)
         let monitor = BridgePermissionKeyMonitor()
         defer { monitor.stop() }
-        monitor.updateFocus(.target, coordinator: h.coordinator)
-        #expect(!h.coordinator.promptFocused)
+        monitor.updateFocus(.target, coordinator: harness.coordinator)
+        #expect(!harness.coordinator.promptFocused)
         #expect(
             BridgePermissionPromptKey.action(
-                forKeyCode: 36, modifierFlags: .command, focused: h.coordinator.promptFocused
+                forKeyCode: 36, modifierFlags: .command, focused: harness.coordinator.promptFocused
             ) == nil)
-        #expect(h.decisions.writes.isEmpty)
-        #expect(h.coordinator.activePrompt?.id == "r1")
+        #expect(harness.decisions.writes.isEmpty)
+        #expect(harness.coordinator.activePrompt?.id == "r1")
     }
 
     @Test("app-twin cap denies the 5th request with an immediate deny frame and never enqueues it")
     func appTwinCapDeniesFifth() async {
-        let h = makeHarness()
-        let g = gen(1)
+        let harness = makeHarness()
+        let generation = gen(1)
         for index in 1...4 {
-            await deliver(request(id: "r\(index)", target: "t\(index)", expiresAtOffset: 1000), generation: g, to: h)
+            await deliver(request(id: "r\(index)", target: "t\(index)", expiresAtOffset: 1000), generation: generation, to: harness)
         }
-        #expect(h.decisions.writes.isEmpty)  // four admitted, none answered
-        #expect(h.coordinator.activePrompt?.id == "r1")
-        #expect(h.coordinator.queuedCount == 3)
+        #expect(harness.decisions.writes.isEmpty)  // four admitted, none answered
+        #expect(harness.coordinator.activePrompt?.id == "r1")
+        #expect(harness.coordinator.queuedCount == 3)
 
-        await deliver(request(id: "r5", target: "t5", expiresAtOffset: 1000), generation: g, to: h)
+        await deliver(request(id: "r5", target: "t5", expiresAtOffset: 1000), generation: generation, to: harness)
 
         // The 5th is denied immediately and never enqueued.
-        #expect(h.decisions.writes.count == 1)
-        #expect(h.decisions.decisions.first?.decision == .deny)
-        #expect(h.decisions.decisions.first?.inReplyTo == "r5")
-        #expect(h.coordinator.activePrompt?.id == "r1")
-        #expect(h.coordinator.queuedCount == 3)  // still four pending, UI untouched
-        #expect(!h.announcements.messages.isEmpty)
+        #expect(harness.decisions.writes.count == 1)
+        #expect(harness.decisions.decisions.first?.decision == .deny)
+        #expect(harness.decisions.decisions.first?.inReplyTo == "r5")
+        #expect(harness.coordinator.activePrompt?.id == "r1")
+        #expect(harness.coordinator.queuedCount == 3)  // still four pending, UI untouched
+        #expect(!harness.announcements.messages.isEmpty)
     }
 
     // MARK: - Local deadline clamp
@@ -175,64 +175,64 @@ struct BridgePermissionCoordinatorTests {
             (1000.0, BridgeTunables.permissionTimeoutClamp), (30.0, 30.0),
         ])
     func permissionDeadline(helperDeadline: TimeInterval, deadline: TimeInterval) async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", expiresAtOffset: helperDeadline), generation: gen(1), to: h)
-        #expect(h.coordinator.activePrompt?.id == "r1")
-        h.clock.set(Self.t0.addingTimeInterval(deadline - 1))
-        h.coordinator.processExpirations()
-        #expect(h.coordinator.activePrompt?.id == "r1")
-        #expect(h.decisions.writes.isEmpty)
-        h.clock.set(Self.t0.addingTimeInterval(deadline))
-        h.coordinator.processExpirations()
-        #expect(h.coordinator.activePrompt == nil)
-        #expect(h.decisions.decisions.count == 1)
-        #expect(h.decisions.decisions.first?.decision == .deny)
-        #expect(!h.announcements.messages.isEmpty)
+        let harness = makeHarness()
+        await deliver(request(id: "r1", expiresAtOffset: helperDeadline), generation: gen(1), to: harness)
+        #expect(harness.coordinator.activePrompt?.id == "r1")
+        harness.clock.set(Self.epoch.addingTimeInterval(deadline - 1))
+        harness.coordinator.processExpirations()
+        #expect(harness.coordinator.activePrompt?.id == "r1")
+        #expect(harness.decisions.writes.isEmpty)
+        harness.clock.set(Self.epoch.addingTimeInterval(deadline))
+        harness.coordinator.processExpirations()
+        #expect(harness.coordinator.activePrompt == nil)
+        #expect(harness.decisions.decisions.count == 1)
+        #expect(harness.decisions.decisions.first?.decision == .deny)
+        #expect(!harness.announcements.messages.isEmpty)
     }
 
     // MARK: - FIFO
 
     @Test("a queued request can expire before it ever presents; the FIFO advances and announces")
     func queuedRequestExpiresBeforePresentation() async {
-        let h = makeHarness()
-        let g = gen(1)
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: g, to: h)  // active, far deadline
-        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 30), generation: g, to: h)  // queued, short deadline
-        #expect(h.coordinator.activePrompt?.id == "r1")
-        #expect(h.coordinator.queuedCount == 1)
+        let harness = makeHarness()
+        let generation = gen(1)
+        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: generation, to: harness)  // active, far deadline
+        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 30), generation: generation, to: harness)  // queued, short deadline
+        #expect(harness.coordinator.activePrompt?.id == "r1")
+        #expect(harness.coordinator.queuedCount == 1)
 
         // r2 (still queued, never presented) expires.
-        h.clock.set(Self.t0.addingTimeInterval(30))
-        h.coordinator.processExpirations()
+        harness.clock.set(Self.epoch.addingTimeInterval(30))
+        harness.coordinator.processExpirations()
 
-        #expect(h.coordinator.activePrompt?.id == "r1")  // r1 keeps presenting
-        #expect(h.coordinator.queuedCount == 0)
-        #expect(h.decisions.decisions.contains { $0.inReplyTo == "r2" && $0.decision == .deny })
-        #expect(!h.announcements.messages.isEmpty)
+        #expect(harness.coordinator.activePrompt?.id == "r1")  // r1 keeps presenting
+        #expect(harness.coordinator.queuedCount == 0)
+        #expect(harness.decisions.decisions.contains { $0.inReplyTo == "r2" && $0.decision == .deny })
+        #expect(!harness.announcements.messages.isEmpty)
     }
 
-    @Test("the master switch off fail-closed denies a request with no UI")
-    func masterSwitchOffDeniesWithoutUI() async {
-        let h = makeHarness(permissionEnabled: { false })
-        let g = gen(1)
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: g, to: h)
+    @Test("the permission switch off fail-closed denies a request with no UI")
+    func permissionsOffDeniesWithoutUI() async {
+        let harness = makeHarness(permissionEnabled: { false })
+        let generation = gen(1)
+        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: generation, to: harness)
         // Fail-closed deny frame so the agent unblocks; nothing enqueued in UI.
-        #expect(h.coordinator.activePrompt == nil)
-        #expect(h.decisions.decisions.contains { $0.inReplyTo == "r1" && $0.decision == .deny })
-        #expect(h.coordinator.queuedCount == 0)
+        #expect(harness.coordinator.activePrompt == nil)
+        #expect(harness.decisions.decisions.contains { $0.inReplyTo == "r1" && $0.decision == .deny })
+        #expect(harness.coordinator.queuedCount == 0)
     }
 
-    @Test("turning the master switch off makes an already-visible Allow fail closed")
+    @Test("turning the permission switch off makes an already-visible Allow fail closed")
     func liveSwitchOffDeniesExistingPrompt() async {
         let gate = PermissionGate()
-        let h = makeHarness(permissionEnabled: { gate.enabled })
-        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: h)
+        let harness = makeHarness(permissionEnabled: { gate.enabled })
+        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: harness)
         gate.enabled = false
 
-        h.coordinator.allowActive()
+        harness.coordinator.allowActive()
 
-        #expect(h.decisions.decisions.first?.decision == .deny)
-        #expect(h.coordinator.activePrompt == nil)
+        #expect(harness.decisions.decisions.first?.decision == .deny)
+        #expect(harness.coordinator.activePrompt == nil)
     }
 
     @Test("an id-bound decision is authoritative only for the prompt it was shown against")
@@ -240,314 +240,71 @@ struct BridgePermissionCoordinatorTests {
         // Adversarial-review finding (convergent): a second click delivered as
         // the banner re-renders in place must NOT resolve the promoted next
         // prompt the user never saw.
-        let h = makeHarness()
-        let g = gen(1)
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: g, to: h)
-        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: g, to: h)
+        let harness = makeHarness()
+        let generation = gen(1)
+        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: generation, to: harness)
+        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: generation, to: harness)
 
         // First click resolves the shown prompt (r1); r2 promotes into place.
-        h.coordinator.allow(id: "r1")
-        #expect(h.coordinator.activePrompt?.id == "r2")
+        harness.coordinator.allow(id: "r1")
+        #expect(harness.coordinator.activePrompt?.id == "r2")
 
         // A second click still carrying r1's id (the rendered prompt) is now
         // stale — it must NOT resolve r2.
-        h.coordinator.allow(id: "r1")
-        #expect(h.coordinator.activePrompt?.id == "r2")
-        #expect(!h.decisions.decisions.contains { $0.inReplyTo == "r2" })
+        harness.coordinator.allow(id: "r1")
+        #expect(harness.coordinator.activePrompt?.id == "r2")
+        #expect(!harness.decisions.decisions.contains { $0.inReplyTo == "r2" })
 
         // Immediate correctly-bound click for r2 is also blocked by the
         // post-advance arm delay (double-click protection).
-        h.coordinator.allow(id: "r2")
-        #expect(!h.decisions.decisions.contains { $0.inReplyTo == "r2" })
+        harness.coordinator.allow(id: "r2")
+        #expect(!harness.decisions.decisions.contains { $0.inReplyTo == "r2" })
 
         // After the arm delay, the correctly-bound click for r2 works.
-        h.clock.advance(by: BridgeTunables.permissionDecisionArmDelay)
-        h.coordinator.allow(id: "r2")
-        #expect(h.decisions.decisions.contains { $0.inReplyTo == "r2" && $0.decision == .allow })
-        #expect(h.coordinator.activePrompt == nil)
+        harness.clock.advance(by: BridgeTunables.permissionDecisionArmDelay)
+        harness.coordinator.allow(id: "r2")
+        #expect(harness.decisions.decisions.contains { $0.inReplyTo == "r2" && $0.decision == .allow })
+        #expect(harness.coordinator.activePrompt == nil)
     }
 
     @Test("keyboard allow binds to the focused prompt id, not a successor head")
     func keyboardAllowBindsToFocusedPromptID() async {
-        let h = makeHarness()
-        let g = gen(1)
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: g, to: h)
-        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: g, to: h)
-        h.coordinator.requestFocus()
-        #expect(h.coordinator.promptFocused)
+        let harness = makeHarness()
+        let generation = gen(1)
+        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: generation, to: harness)
+        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: generation, to: harness)
+        harness.coordinator.requestFocus()
+        #expect(harness.coordinator.promptFocused)
 
-        h.coordinator.allowActive()
-        #expect(h.decisions.decisions.contains { $0.inReplyTo == "r1" && $0.decision == .allow })
+        harness.coordinator.allowActive()
+        #expect(harness.decisions.decisions.contains { $0.inReplyTo == "r1" && $0.decision == .allow })
         // Focus does not carry to r2; arm delay also applies.
-        #expect(h.coordinator.promptFocused == false)
-        #expect(h.coordinator.activePrompt?.id == "r2")
-        h.coordinator.allowActive()
-        #expect(!h.decisions.decisions.contains { $0.inReplyTo == "r2" })
+        #expect(harness.coordinator.promptFocused == false)
+        #expect(harness.coordinator.activePrompt?.id == "r2")
+        harness.coordinator.allowActive()
+        #expect(!harness.decisions.decisions.contains { $0.inReplyTo == "r2" })
     }
 
-    @Test("master switch off mid-banner drains live prompts with deny frames")
-    func masterSwitchOffDrainsLiveQueue() async {
+    @Test("permission switch off mid-banner drains live prompts with deny frames")
+    func permissionsOffDrainsLiveQueue() async {
         let gate = PermissionGate()
-        let h = makeHarness(permissionEnabled: { gate.enabled })
-        let g = gen(1)
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: g, to: h)
-        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: g, to: h)
-        #expect(h.coordinator.activePrompt?.id == "r1")
+        let harness = makeHarness(permissionEnabled: { gate.enabled })
+        let generation = gen(1)
+        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: generation, to: harness)
+        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: generation, to: harness)
+        #expect(harness.coordinator.activePrompt?.id == "r1")
 
         gate.enabled = false
         // Next admit drains the live queue and denies the new request.
-        await deliver(request(id: "r3", target: "t3", expiresAtOffset: 1000), generation: g, to: h)
-        #expect(h.coordinator.activePrompt == nil)
-        #expect(h.decisions.decisions.count == 3)
-        #expect(Set(h.decisions.decisions.map(\.inReplyTo)) == ["r1", "r2", "r3"])
-        #expect(h.decisions.decisions.allSatisfy { $0.decision == .deny })
+        await deliver(request(id: "r3", target: "t3", expiresAtOffset: 1000), generation: generation, to: harness)
+        #expect(harness.coordinator.activePrompt == nil)
+        #expect(harness.decisions.decisions.count == 3)
+        #expect(Set(harness.decisions.decisions.map(\.inReplyTo)) == ["r1", "r2", "r3"])
+        #expect(harness.decisions.decisions.allSatisfy { $0.decision == .deny })
     }
-
-    // MARK: - Session grants
-
-    @Test("a session grant answers an exact {tool,target} match immediately; near-misses do not")
-    func sessionGrantExactMatchOnlyAnswersWithoutUI() async {
-        let h = makeHarness()
-        let g = gen(1)
-        // Establish a session grant via a user allow(session).
-        await deliver(request(id: "r1", tool: "Bash", target: "rm -rf ./build", expiresAtOffset: 1000), generation: g, to: h)
-        h.coordinator.allowActive(scope: .session)
-        #expect(h.coordinator.activePrompt == nil)
-        let baselineWrites = h.decisions.writes.count  // the allow(session) for r1
-
-        // Exact pair + same generation → answered immediately, no UI.
-        await deliver(request(id: "r2", tool: "Bash", target: "rm -rf ./build", expiresAtOffset: 1000), generation: g, to: h)
-        #expect(h.coordinator.activePrompt == nil)
-        #expect(h.decisions.writes.count == baselineWrites + 1)
-        #expect(h.decisions.decisions.last?.decision == .allow)
-        #expect(h.decisions.decisions.last?.inReplyTo == "r2")
-
-        // Near-miss on target → NOT matched, enqueued for the user.
-        await deliver(request(id: "r3", tool: "Bash", target: "rm -rf ./other", expiresAtOffset: 1000), generation: g, to: h)
-        #expect(h.coordinator.activePrompt?.id == "r3")
-
-        h.coordinator.denyActive()  // clear r3
-
-        // Near-miss on tool → NOT matched, enqueued.
-        await deliver(request(id: "r4", tool: "Other", target: "rm -rf ./build", expiresAtOffset: 1000), generation: g, to: h)
-        #expect(h.coordinator.activePrompt?.id == "r4")
-    }
-
-    @Test("a request already past its deadline on arrival is never auto-allowed by a grant")
-    func expiredOnArrivalNotAutoAllowedByGrant() async {
-        let h = makeHarness()
-        let g = gen(1)
-        await deliver(request(id: "r1", tool: "Bash", target: "rm -rf ./build", expiresAtOffset: 1000), generation: g, to: h)
-        h.coordinator.allowActive(scope: .session)
-        let baseline = h.decisions.writes.count
-
-        // A matching request whose helper deadline is already in the past.
-        h.clock.set(Self.t0.addingTimeInterval(500))
-        await deliver(request(id: "r2", tool: "Bash", target: "rm -rf ./build", expiresAtOffset: 100), generation: g, to: h)
-
-        // The grant did NOT shortcut it to allow (deadline wins) — it entered the
-        // normal path instead, where it will be denied on the next sweep.
-        #expect(h.decisions.writes.count == baseline)
-        #expect(h.coordinator.activePrompt?.id == "r2")
-    }
-
-    // MARK: - Generation transition drains stale pendings
-
-    @Test("a generation change retires the previous generation's pendings locally, no frames to the dead fd")
-    func generationChangeDrainsStalePendings() async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: gen(1), to: h)
-        #expect(h.coordinator.activePrompt?.id == "r1")
-
-        // A new-generation request (re-mint) arrives before any connection-loss
-        // callback. r1 (old generation) must be retired without a frame.
-        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: gen(2), to: h)
-
-        #expect(h.coordinator.activePrompt?.id == "r2")
-        #expect(h.coordinator.queuedCount == 0)
-        #expect(h.decisions.writes.isEmpty)  // nothing written for retired r1
-        #expect(!h.announcements.messages.isEmpty)
-    }
-
-    @Test("a generation bump kills session grants — a re-mint requires a fresh decision")
-    func generationBumpKillsGrants() async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", tool: "Bash", target: "rm -rf ./build", expiresAtOffset: 1000), generation: gen(1), to: h)
-        h.coordinator.allowActive(scope: .session)
-        #expect(h.coordinator.activePrompt == nil)
-
-        // Same {tool,target} but a NEW generation — the grant must not carry over.
-        await deliver(request(id: "r2", tool: "Bash", target: "rm -rf ./build", expiresAtOffset: 1000), generation: gen(2), to: h)
-        #expect(h.coordinator.activePrompt?.id == "r2")  // enqueued, not auto-allowed
-    }
-
-    // MARK: - Return-never-Allow contract
-
-    nonisolated private static let keyCases: [(UInt16, NSEvent.ModifierFlags, Bool, BridgePermissionPromptKey.Action?)] = [
-        (UInt16(53), NSEvent.ModifierFlags(), false, BridgePermissionPromptKey.Action?.none),
-        (53, [], true, .deny), (36, [], false, nil), (76, [], false, nil), (49, [], false, nil),
-        (36, .command, false, nil), (0, [], false, nil),
-        (36, .command, true, .allow), (0, [], true, .allow),
-        (0, .command, true, nil), (0, .control, true, nil), (0, .option, true, nil),
-        (0, .shift, true, nil), (0, [.control, .option], true, nil),
-        (36, [], true, nil), (76, [], true, nil),
-    ]
-
-    @Test("only deliberate focused shortcuts allow permission", arguments: keyCases)
-    func permissionKeyMap(key: UInt16, modifiers: NSEvent.ModifierFlags, focused: Bool, expected: BridgePermissionPromptKey.Action?) {
-        #expect(BridgePermissionPromptKey.action(forKeyCode: key, modifierFlags: modifiers, focused: focused) == expected)
-    }
-
-    // MARK: - Never-send-after-resolved
-
-    @Test("a decision that lands after the deadline denies (deadline wins) and never double-writes")
-    func lateDecisionAfterDeadlineDeniesAndNeverDoubleWrites() async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", expiresAtOffset: 30), generation: gen(1), to: h)
-
-        // Move past the deadline WITHOUT firing the timer, then the user clicks
-        // Allow: A4's deadline-wins relabel forces a deny + timeout announce.
-        h.clock.set(Self.t0.addingTimeInterval(40))
-        h.coordinator.allowActive()
-
-        #expect(h.decisions.decisions.count == 1)
-        #expect(h.decisions.decisions.first?.decision == .deny)  // NOT allow
-        #expect(!h.announcements.messages.isEmpty)
-        #expect(h.coordinator.activePrompt == nil)
-
-        // A second decision (or a late timer sweep) writes nothing more.
-        h.coordinator.allowActive()
-        h.coordinator.processExpirations()
-        #expect(h.decisions.decisions.count == 1)
-    }
-
-    // MARK: - Connection loss
-
-    @Test("connection loss default-denies pendings locally with no frames to the dead connection")
-    func connectionLossDefaultDeniesWithoutWriting() async {
-        let h = makeHarness()
-        let g = gen(1)
-        await deliver(request(id: "r1", target: "t1", expiresAtOffset: 1000), generation: g, to: h)
-        await deliver(request(id: "r2", target: "t2", expiresAtOffset: 1000), generation: g, to: h)
-        #expect(h.coordinator.queuedCount == 1)
-
-        h.coordinator.handleConnectionLost()
-
-        #expect(h.decisions.writes.isEmpty)  // nothing sent to the dead fd
-        #expect(h.coordinator.activePrompt == nil)
-        #expect(h.coordinator.queuedCount == 0)
-        #expect(!h.announcements.messages.isEmpty)
-    }
-
-    // MARK: - Generation tagging
-
-    @Test("a decision is written with the request's own connection generation")
-    func decisionCarriesRequestGeneration() async {
-        let h = makeHarness()
-        let g = gen(7)
-        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: g, to: h)
-        h.coordinator.denyActive()
-        #expect(h.decisions.writes.first?.generation == g)
-    }
-
-    // MARK: - UI-level accessibility
-
-    @Test("the banner accessibility label carries the full target even when display would elide it")
-    func accessibilityLabelCarriesFullTarget() {
-        let longTarget = String(repeating: "rm -rf /very/long/path/segment ", count: 8)
-        let label = BridgePermissionPromptView.accessibilityLabel(
-            tool: "Bash",
-            target: longTarget,
-            summary: "Delete build directory",
-            queuedCount: 2
-        )
-        #expect(label.contains(longTarget))  // full, untruncated
-        #expect(label.contains("Bash"))
-        #expect(label.contains("Delete build directory"))
-    }
-
-    @Test(
-        "spoof detection and accessible warning agree",
-        arguments: [
-            ("rm -rf ./build", "Delete build directory", false),
-            ("кот", nil, false), ("cat /etc/pаsswd", nil, true), ("ls", "Reаd files", true),
-            ("rm -rf ./build", nil, false),
-        ])
-    func spoofWarning(target: String, summary: String?, suspicious: Bool) {
-        #expect(BridgePermissionPromptView.hasSuspiciousText(tool: "Bash", target: target, summary: summary) == suspicious)
-        let label = BridgePermissionPromptView.accessibilityLabel(tool: "Bash", target: target, summary: summary, queuedCount: 0)
-        #expect(label.contains("disguised") == suspicious)
-    }
-
-    @Test("prompt disappearance clears focus and restores the terminal responder")
-    func promptDisappearanceRestoresTerminalResponder() async {
-        let h = makeHarness()
-        await deliver(request(id: "r1", expiresAtOffset: 1000), generation: gen(1), to: h)
-        await deliver(request(id: "r2", expiresAtOffset: 1000), generation: gen(1), to: h)
-
-        let frame = CGRect(x: 0, y: 0, width: 640, height: 360)
-        let terminal = PermissionPromptTestResponder(frame: frame)
-        let window = NSWindow(
-            contentRect: frame,
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        let root = NSView(frame: frame)
-        root.addSubview(terminal)
-        var handoffCount = 0
-        let host = NSHostingController(
-            rootView: BridgePermissionPromptView(coordinator: h.coordinator) {
-                handoffCount += 1
-                window.makeFirstResponder(terminal)
-            }
-        )
-        host.view.frame = root.bounds
-        root.addSubview(host.view)
-        window.contentView = root
-
-        #expect(window.makeFirstResponder(terminal))
-        #expect(
-            await waitUntil {
-                window.layoutIfNeeded()
-                return host.view.window === window
-            })
-        h.coordinator.requestFocus()
-        h.coordinator.denyActive()
-        #expect(
-            await waitUntil {
-                window.layoutIfNeeded()
-                return handoffCount == 1
-            })
-
-        #expect(h.coordinator.activePrompt?.id == "r2")
-        #expect(!h.coordinator.promptFocused)
-        #expect(handoffCount == 1)
-        #expect(window.firstResponder === terminal)
-
-        h.clock.advance(by: BridgeTunables.permissionDecisionArmDelay)
-        h.coordinator.denyActive()
-        #expect(
-            await waitUntil {
-                window.layoutIfNeeded()
-                return h.coordinator.activePrompt == nil
-            })
-        window.layoutIfNeeded()
-        // r2's banner never owned focus, so its resolution must NOT hand off a
-        // second time — and must not steal the responder from the terminal.
-        #expect(handoffCount == 1)
-        #expect(h.coordinator.activePrompt == nil)
-        #expect(window.firstResponder === terminal)
-    }
-
 }
 
 @MainActor
 private final class PermissionGate {
     var enabled = true
-}
-
-@MainActor
-private final class PermissionPromptTestResponder: NSView {
-    override var acceptsFirstResponder: Bool { true }
 }

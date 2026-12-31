@@ -79,7 +79,7 @@ struct BridgeAttachAssemblyTests {
     // MARK: - $HOME resolution — one-time exec channel
 
     @Test("exec-channel commands establish the master; -O control commands require it")
-    func execCommandsEstablishMasterControlCommandsDoNot() throws {
+    func onlyExecCommandsEstablishControlSocket() throws {
         // Live-smoke gate-9 regression: an attach that begins with NO live
         // master (reconnect after master death) must not permanently degrade.
         // Exec commands carry ControlMaster=auto so the first of them (the
@@ -125,6 +125,27 @@ struct BridgeAttachAssemblyTests {
                 remoteSocketPath: channel.remoteSocketPath
             ),
         ]
+        try checkExecOptions(execCommands)
+        checkControlCommands(channel)
+    }
+
+    private func checkControlCommands(_ channel: BridgeChannel) {
+        let controlCommands: [String] = [
+            AmxBackend.bridgeReverseForwardCommand(
+                controlPath: "/tmp/c/%C", remote: Self.remote, channel: channel
+            ),
+            AmxBackend.bridgeReverseForwardCancelCommand(
+                controlPath: "/tmp/c/%C", remote: Self.remote,
+                remoteSocketPath: channel.remoteSocketPath,
+                localSocketPath: channel.localSocketPath
+            ),
+        ]
+        for command in controlCommands {
+            #expect(!command.contains("ControlMaster"), "-O command must not claim master establishment: \(command)")
+        }
+    }
+
+    private func checkExecOptions(_ execCommands: [String]) throws {
         for command in execCommands {
             // Options must sit in ssh's option region — BEFORE the `--` that
             // ends option parsing. A match after `--` would be inert text
@@ -145,19 +166,6 @@ struct BridgeAttachAssemblyTests {
                 !command.contains("ForwardAgent"),
                 "the user's SSH config must control agent forwarding: \(command)"
             )
-        }
-        let controlCommands: [String] = [
-            AmxBackend.bridgeReverseForwardCommand(
-                controlPath: "/tmp/c/%C", remote: Self.remote, channel: channel
-            ),
-            AmxBackend.bridgeReverseForwardCancelCommand(
-                controlPath: "/tmp/c/%C", remote: Self.remote,
-                remoteSocketPath: channel.remoteSocketPath,
-                localSocketPath: channel.localSocketPath
-            ),
-        ]
-        for command in controlCommands {
-            #expect(!command.contains("ControlMaster"), "-O command must not claim master establishment: \(command)")
         }
     }
 

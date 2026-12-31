@@ -8,7 +8,7 @@ struct SessionSnapshotMigrationTests {
     @Test("v1 session state migrates onto its active pane", arguments: [false, true])
     func migratesLegacySessionStateOntoActivePane(legacyDisplayState: Bool) throws {
         let fixture = try Self.legacyFixture(version: 1)
-        let json = String(decoding: fixture, as: UTF8.self)
+        let json = try #require(String(data: fixture, encoding: .utf8))
         let data =
             legacyDisplayState
             ? Data(
@@ -34,7 +34,7 @@ struct SessionSnapshotMigrationTests {
     @MainActor
     @Test("v1 session-level prompt remains badged after restore")
     func v1SessionLevelPromptRestoresBadged() throws {
-        let json = String(decoding: try Self.legacyFixture(version: 1), as: UTF8.self)
+        let json = try #require(String(data: Self.legacyFixture(version: 1), encoding: .utf8))
         let decoded = try SessionSnapshot.decode(
             from: Data(json.replacingOccurrences(of: "permissionPrompt", with: "userInputRequired").utf8))
         let store = SessionStore(restoring: decoded)
@@ -54,7 +54,7 @@ struct SessionSnapshotMigrationTests {
             activePaneID: inactive ? shell.id : codex.id
         )
         let snapshot = SessionSnapshot(groups: [SessionGroup(name: "main", sessions: [session])], selectedSessionID: session.id)
-        let json = String(decoding: try JSONEncoder().encode(snapshot), as: UTF8.self)
+        let json = try #require(String(data: JSONEncoder().encode(snapshot), encoding: .utf8))
         let corrupted = json.replacingOccurrences(of: "\"thinking\"", with: inactive ? "\"corrupted-by-hand\"" : "\"wat-is-this\"")
         let decoded = try SessionSnapshot.decode(from: Data(corrupted.utf8))
         let restored = try #require(decoded.groups.first?.sessions.first)

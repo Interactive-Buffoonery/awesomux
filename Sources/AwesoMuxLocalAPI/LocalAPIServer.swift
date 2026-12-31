@@ -53,32 +53,32 @@ public final class LocalAPIServer: @unchecked Sendable {
             }
         }
         try endpoint.takeOwnership()
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw LocalAPIError.transportFailure }
+        let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard socketDescriptor >= 0 else { throw LocalAPIError.transportFailure }
         do {
-            try LocalAPIIO.configure(fd)
+            try LocalAPIIO.configure(socketDescriptor)
             var address = try endpoint.address()
             let bound = withUnsafePointer(to: &address) { pointer in
                 pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                    bind(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
                 }
             }
             guard bound == 0 else { throw LocalAPIError.transportFailure }
             // The enclosing directory is private before the socket becomes visible.
             try endpoint.recordSocket()
-            guard listen(fd, Int32(LocalAPIContract.maximumClients)) == 0 else { throw LocalAPIError.transportFailure }
+            guard listen(socketDescriptor, Int32(LocalAPIContract.maximumClients)) == 0 else { throw LocalAPIError.transportFailure }
         } catch {
-            close(fd)
+            close(socketDescriptor)
             throw error
         }
-        listener = fd
+        listener = socketDescriptor
         let queue = DispatchQueue(label: "awesomux.local-api.accept", qos: .utility)
-        acceptSource = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        acceptSource = DispatchSource.makeReadSource(fileDescriptor: socketDescriptor, queue: queue)
         acceptSource.setEventHandler { [weak self] in self?.acceptClients() }
         let group = workers
         acceptSource.setCancelHandler {
             group.wait()
-            close(fd)
+            close(socketDescriptor)
         }
         initialized = true
     }
@@ -101,7 +101,7 @@ public final class LocalAPIServer: @unchecked Sendable {
             stopped = true
             endpoint.cleanup()
             endpoint.releaseOwnership()
-            for fd in clients.keys { shutdown(fd, SHUT_RDWR) }
+            for socketDescriptor in clients.keys { shutdown(socketDescriptor, SHUT_RDWR) }
             if !started {
                 started = true
                 return true
@@ -114,8 +114,8 @@ public final class LocalAPIServer: @unchecked Sendable {
 
     public func invalidate(connectionID: UUID? = nil) {
         lock.withLock {
-            for (fd, state) in clients where connectionID == nil || state.connectionID == connectionID {
-                shutdown(fd, SHUT_RDWR)
+            for (socketDescriptor, state) in clients where connectionID == nil || state.connectionID == connectionID {
+                shutdown(socketDescriptor, SHUT_RDWR)
             }
         }
     }
@@ -127,133 +127,54 @@ public final class LocalAPIServer: @unchecked Sendable {
         // and other work are not starved by a flood of immediately-ready peers.
         for _ in 0..<16 {
             guard !isStopped else { return }
-            let fd = accept(listener, nil, nil)
-            guard fd >= 0 else { return }
+            let socketDescriptor = accept(listener, nil, nil)
+            guard socketDescriptor >= 0 else { return }
             do {
-                try LocalAPIIO.configure(fd)
-                try LocalAPIIO.validatePeer(fd)
+                try LocalAPIIO.configure(socketDescriptor)
+                try LocalAPIIO.validatePeer(socketDescriptor)
             } catch {
-                close(fd)
+                close(socketDescriptor)
                 continue
             }
             let admitted = lock.withLock {
                 guard !stopped, clients.values.count(where: { !$0.watching }) < LocalAPIContract.maximumClients else { return false }
-                clients[fd] = ClientState()
+                clients[socketDescriptor] = ClientState()
                 return true
             }
             guard admitted else {
-                close(fd)
+                close(socketDescriptor)
                 continue
             }
             workers.enter()
             DispatchQueue.global(qos: .utility).async { [self] in
                 defer {
                     lock.withLock {
-                        clients.removeValue(forKey: fd)
-                        close(fd)
+                        clients.removeValue(forKey: socketDescriptor)
+                        close(socketDescriptor)
                     }
                     workers.leave()
                 }
-                serve(fd)
+                serve(socketDescriptor)
             }
         }
     }
 
-    private func serve(_ fd: Int32) {
+    private func serve(_ socketDescriptor: Int32) {
         let deadline = ContinuousClock.now.advanced(by: .seconds(LocalAPIContract.timeout))
-        let io = LocalAPIIO(deadline: deadline, cancelled: { [self] in isStopped })
+        let transport = LocalAPIIO(deadline: deadline, cancelled: { [self] in isStopped })
         var requestID: UUID?
         var responseStarted = false
         do {
-            let data = try io.readFrame(fd, maximum: LocalAPIContract.maximumRequestBytes, oversized: .requestTooLarge)
-            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                Set(object.keys).isSubset(of: [
-                    "schemaVersion", "requestID", "profile", "operation", "connectionID", "credential", "paneID", "targetVersion", "limit",
-                    "source", "cursor", "includeCommandEvents", "targetName", "name", "direction", "text", "key",
-                ]),
-                let request = try? LocalAPIContract.decoder().decode(LocalAPIRequest.self, from: data)
-            else { throw LocalAPIError.invalidRequest }
-            requestID = request.requestID
-            guard request.schemaVersion == LocalAPIContract.version else { throw LocalAPIError.unsupportedVersion }
-            guard request.profile == endpoint.profile else { throw LocalAPIError.profileMismatch }
-            guard let operation = LocalAPIOperation(rawValue: request.operation) else { throw LocalAPIError.unsupportedOperation }
-            guard operation == .attentionEvents || object["includeCommandEvents"] == nil else {
-                throw LocalAPIError.invalidRequest
-            }
-            if !operation.isPaneIO {
-                guard object["text"] == nil, object["key"] == nil else { throw LocalAPIError.invalidRequest }
-            }
-            if !operation.isLayout && !operation.isPaneIO && operation != .watch {
-                guard object["targetName"] == nil, object["name"] == nil, object["direction"] == nil else {
-                    throw LocalAPIError.invalidRequest
-                }
-            }
-            switch operation {
-            case .agentContext:
-                guard request.paneID != nil, request.targetVersion != nil,
-                    request.source != nil, request.cursor == nil, let limit = request.limit, limit > 0
-                else { throw LocalAPIError.invalidRequest }
-            case .attentionEvents:
-                guard request.paneID == nil, request.targetVersion == nil, request.source == nil,
-                    let limit = request.limit, limit > 0,
-                    request.cursor.map({ !$0.isEmpty && $0.utf8.count <= 2048 }) ?? true
-                else { throw LocalAPIError.invalidRequest }
-            case .connectionStatus, .capabilities, .listAgents:
-                guard request.paneID == nil, request.targetVersion == nil,
-                    request.source == nil, request.limit == nil, request.cursor == nil
-                else { throw LocalAPIError.invalidRequest }
-            case .list, .create, .split, .focus, .close, .read, .watch, .paste, .key:
-                try request.validatePaneArguments(for: operation)
-            }
+            let data = try transport.readFrame(socketDescriptor, maximum: LocalAPIContract.maximumRequestBytes, oversized: .requestTooLarge)
+            let (request, operation) = try LocalAPIRequestDecoder(profile: endpoint.profile).decode(data, requestID: &requestID)
             let lease = try authorization.authorize(request).get()
-            lock.withLock { clients[fd]?.connectionID = lease.connectionID }
+            lock.withLock { clients[socketDescriptor]?.connectionID = lease.connectionID }
             _ = try authorization.authorize(request, matching: lease).get()
             if operation == .watch {
-                guard let prepareWatch else { throw LocalAPIError.unsupportedOperation }
-                let reserved = lock.withLock {
-                    guard !stopped, clients.values.count(where: { $0.watching }) < LocalAPIContract.maximumWatches else { return false }
-                    clients[fd]?.watching = true
-                    return true
-                }
-                guard reserved else { throw LocalAPIError.endpointBusy }
-                let target = try captureOnMain(fd, deadline: deadline, watch: true) {
-                    _ = try self.authorization.authorize(request, matching: lease).get()
-                    return try await prepareWatch(request, lease, deadline)
-                }
-                let relay = LocalAPIWatchRelay(client: fd, target: target) { [authorization] in
-                    _ = try authorization.commit(request, lease: lease) { 0 }
-                }
-                try DispatchQueue.main.sync {
-                    try MainActor.assumeIsolated {
-                        guard !self.isStopped else { throw LocalAPIError.cancelled }
-                        try relay.checkLease()
-                        try target.validate()
-                        target.setRelayActive(true)
-                    }
-                }
-                defer { DispatchQueue.main.async { target.setRelayActive(false) } }
-                let response = LocalAPIResponse(
-                    requestID: request.requestID, profile: request.profile, appInstanceID: instanceID, capturedAt: Date(), pane: target.pane
-                )
-                try relay.relay(handshakeDeadline: deadline, response: response) { data, deadline in
-                    try writeAuthorizedFrame(data, started: &responseStarted) {
-                        try relay.wait(fd, events: Int16(POLLOUT), deadline: deadline)
-                    } commit: { frame, offset in
-                        // Target mutations and the nonblocking write share one main-actor turn.
-                        try DispatchQueue.main.sync {
-                            try MainActor.assumeIsolated {
-                                guard ContinuousClock.now < deadline else { throw LocalAPIError.timeout }
-                                try target.validate()
-                                return try self.authorization.commit(request, lease: lease) {
-                                    try LocalAPIIO.writeNonblockingChunk(fd, frame: frame, offset: offset)
-                                }
-                            }
-                        }
-                    }
-                }
+                try serveWatch(socketDescriptor, request: request, lease: lease, deadline: deadline, responseStarted: &responseStarted)
                 return
             }
-            let response = try captureOnMain(fd, deadline: deadline) {
+            let response = try captureOnMain(socketDescriptor, deadline: deadline) {
                 switch self.authorization.authorize(request, matching: lease) {
                 case .failure(let denied):
                     LocalAPIResponse(requestID: request.requestID, error: denied)
@@ -267,10 +188,10 @@ public final class LocalAPIServer: @unchecked Sendable {
                 encoded = try LocalAPIContract.encoder().encode(LocalAPIResponse(requestID: requestID, error: .responseTooLarge))
             }
             try writeAuthorizedFrame(encoded, started: &responseStarted) {
-                try io.wait(fd, events: Int16(POLLOUT))
+                try transport.wait(socketDescriptor, events: Int16(POLLOUT))
             } commit: { frame, offset in
                 try authorization.commit(request, lease: lease) {
-                    try LocalAPIIO.writeNonblockingChunk(fd, frame: frame, offset: offset)
+                    try LocalAPIIO.writeNonblockingChunk(socketDescriptor, frame: frame, offset: offset)
                 }
             }
         } catch {
@@ -282,21 +203,63 @@ public final class LocalAPIServer: @unchecked Sendable {
             // A fresh short deadline allows a typed timeout reply without extending
             // a stalled client's original admission indefinitely.
             let replyIO = LocalAPIIO(deadline: .now.advanced(by: .milliseconds(100)), cancelled: { [self] in isStopped })
-            try? replyIO.writeFrame(fd, data: data)
+            try? replyIO.writeFrame(socketDescriptor, data: data)
         }
     }
 
-    private func captureOnMain<Value: Sendable>(
-        _ fd: Int32, deadline: ContinuousClock.Instant, watch: Bool = false,
-        capture: @escaping @MainActor @Sendable () async throws -> Value
-    ) throws -> Value {
-        let peerFD = dup(fd)
-        guard peerFD >= 0 else { throw LocalAPIError.transportFailure }
-        guard fcntl(peerFD, F_SETFD, FD_CLOEXEC) == 0 else {
-            close(peerFD)
-            throw LocalAPIError.transportFailure
-        }
+    private func serveWatch(
+        _ socketDescriptor: Int32, request: LocalAPIRequest, lease: LocalAPIAuthorizationLease,
+        deadline: ContinuousClock.Instant, responseStarted: inout Bool
+    ) throws {
+        guard let prepareWatch else { throw LocalAPIError.unsupportedOperation }
         let reserved = lock.withLock {
+            guard !stopped, clients.values.count(where: { $0.watching }) < LocalAPIContract.maximumWatches else { return false }
+            clients[socketDescriptor]?.watching = true
+            return true
+        }
+        guard reserved else { throw LocalAPIError.endpointBusy }
+        let target = try captureOnMain(socketDescriptor, deadline: deadline, watch: true) {
+            _ = try self.authorization.authorize(request, matching: lease).get()
+            return try await prepareWatch(request, lease, deadline)
+        }
+        let relay = LocalAPIWatchRelay(client: socketDescriptor, target: target) { [authorization] in
+            _ = try authorization.commit(request, lease: lease) { 0 }
+        }
+        try DispatchQueue.main.sync {
+            try MainActor.assumeIsolated {
+                guard !self.isStopped else { throw LocalAPIError.cancelled }
+                try relay.checkLease()
+                try target.validate()
+                target.setRelayActive(true)
+            }
+        }
+        defer { DispatchQueue.main.async { target.setRelayActive(false) } }
+        let response = LocalAPIResponse(
+            requestID: request.requestID, profile: request.profile, appInstanceID: instanceID, capturedAt: Date(), pane: target.pane
+        )
+        try relay.relay(handshakeDeadline: deadline, response: response) { data, deadline in
+            try writeAuthorizedFrame(data, started: &responseStarted) {
+                try relay.wait(socketDescriptor, events: Int16(POLLOUT), deadline: deadline)
+            } commit: { frame, offset in
+                // Target mutations and the nonblocking write share one main-actor turn.
+                try DispatchQueue.main.sync {
+                    try MainActor.assumeIsolated {
+                        guard ContinuousClock.now < deadline else { throw LocalAPIError.timeout }
+                        try target.validate()
+                        return try self.authorization.commit(request, lease: lease) {
+                            try LocalAPIIO.writeNonblockingChunk(socketDescriptor, frame: frame, offset: offset)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+extension LocalAPIServer {
+    private func reserveCapture(watch: Bool) -> Bool {
+        lock.withLock {
             guard !stopped else { return false }
             if watch {
                 guard pendingWatchPreparations < LocalAPIContract.maximumWatches else { return false }
@@ -307,7 +270,19 @@ public final class LocalAPIServer: @unchecked Sendable {
             }
             return true
         }
-        guard reserved else {
+    }
+
+    private func captureOnMain<Value: Sendable>(
+        _ socketDescriptor: Int32, deadline: ContinuousClock.Instant, watch: Bool = false,
+        capture: @escaping @MainActor @Sendable () async throws -> Value
+    ) throws -> Value {
+        let peerFD = dup(socketDescriptor)
+        guard peerFD >= 0 else { throw LocalAPIError.transportFailure }
+        guard fcntl(peerFD, F_SETFD, FD_CLOEXEC) == 0 else {
+            close(peerFD)
+            throw LocalAPIError.transportFailure
+        }
+        guard reserveCapture(watch: watch) else {
             close(peerFD)
             throw LocalAPIError.endpointBusy
         }

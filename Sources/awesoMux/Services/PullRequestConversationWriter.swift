@@ -139,6 +139,20 @@ actor PullRequestConversationWriter {
         try Task.checkCancellation()
         let startedAt = Date()
 
+        let outcome = try await dispatch(request, prepared: prepared, before: before, startedAt: startedAt)
+        await invalidateReader(target, action: action)
+        guard (try? await target.verifyCurrentCredential()) != nil else {
+            uncertain[key] = target
+            return .unconfirmed
+        }
+        return outcome
+    }
+
+    private func dispatch(
+        _ request: ForgeRequest, prepared: PreparedPullRequestConversationWrite, before: Inspection, startedAt: Date
+    ) async throws -> PullRequestConversationOutcome {
+        let target = prepared.target
+        let key = target.collisionKey
         let outcome: PullRequestConversationOutcome
         do {
             let response = try await ForgeClient.shared.requestWithIdentity(
@@ -164,12 +178,6 @@ actor PullRequestConversationWriter {
             uncertain[key] = target
             outcome = await reconcile(prepared, before: before, startedAt: startedAt)
             if case .applied = outcome { uncertain.removeValue(forKey: key) }
-        }
-
-        await invalidateReader(target, action: action)
-        guard (try? await target.verifyCurrentCredential()) != nil else {
-            uncertain[key] = target
-            return .unconfirmed
         }
         return outcome
     }
@@ -210,37 +218,9 @@ actor PullRequestConversationWriter {
         }
         return result
     }
+}
 
-    private func checkAdmission(
-        _ action: PullRequestConversationAction, before: Inspection
-    ) throws -> PullRequestConversationOutcome? {
-        switch action {
-        case .editDescription(let original, let replacement):
-            guard before.pull.viewerCanUpdate else { throw PullRequestWriteError.permission }
-            guard let body = before.pull.body else { throw PullRequestWriteError.verificationFailed }
-            guard body.utf8.elementsEqual(original.utf8) else {
-                return .bodyConflict(current: body, draft: replacement)
-            }
-            if body.utf8.elementsEqual(replacement.utf8) { return .applied(.description(body)) }
-        case .comment:
-            // Locked conversations require capabilities that this provider does not expose.
-            guard !before.pull.locked else { throw PullRequestWriteError.permission }
-        case .reply(let thread, _):
-            guard before.thread?.viewerCanReply == true else { throw PullRequestWriteError.permission }
-            guard let parent = thread.comments.first, parent.replyToID == nil,
-                before.thread?.root?.nodes.first?.id == parent.id
-            else { throw PullRequestWriteError.targetChanged }
-        case .setThreadResolved(let thread, let resolved):
-            guard let checked = before.thread else { throw PullRequestWriteError.targetChanged }
-            if checked.isResolved == resolved { return .applied(checked.update) }
-            guard checked.isResolved == thread.isResolved else { throw PullRequestWriteError.revisionChanged }
-            guard resolved ? checked.viewerCanResolve : checked.viewerCanUnresolve else {
-                throw PullRequestWriteError.permission
-            }
-        }
-        return nil
-    }
-
+extension PullRequestConversationWriter {
     private func mutation(for prepared: PreparedPullRequestConversationWrite) throws -> ForgeRequest {
         let id = prepared.id.uuidString
         let pullID = prepared.target.pullRequestID
@@ -411,149 +391,4 @@ actor PullRequestConversationWriter {
 
 extension PullRequestConversationWriter {
     private enum AmbiguousMutation: Error { case outcome }
-
-    private struct Envelope<Value: Decodable>: Decodable {
-        struct GraphError: Decodable {
-            struct Extensions: Decodable { let code: String? }
-            let type: String?
-            let extensions: Extensions?
-        }
-
-        let data: Value?
-        let errors: [GraphError]?
-    }
-
-    private struct Node: Decodable {
-        let id: String
-    }
-
-    private struct CommentConnection: Decodable {
-        private enum CodingKeys: String, CodingKey { case nodes }
-        let nodes: [CommentRecord]
-
-        init(from decoder: Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            nodes = try values.decode([CommentRecord?].self, forKey: .nodes).compactMap { $0 }
-        }
-    }
-
-    private struct CommentRecord: Decodable {
-        struct Author: Decodable {
-            let databaseId: Int?
-            let login: String
-        }
-
-        let id: String
-        let databaseId: Int?
-        let author: Author?
-        let body: String
-        let url: String?
-        let createdAt: String
-        let viewerCanUpdate: Bool?
-        let pullRequest: Node?
-        let replyTo: Node?
-
-        func readerComment(target: PullRequestWriteTarget) -> PullRequestComment {
-            PullRequestComment(
-                id: id, databaseID: databaseId, author: author?.login, body: body,
-                url: target.commentURL(url), createdAt: createdAt,
-                viewerCanUpdate: viewerCanUpdate, replyToID: replyTo?.id
-            )
-        }
-    }
-
-    private struct Inspection: Decodable {
-        struct PullRequest: Decodable {
-            private enum CodingKeys: String, CodingKey {
-                case body, locked, viewerCanUpdate, comments
-            }
-
-            let target: ProviderPullRequestTarget
-            let body: String?
-            let locked: Bool
-            let viewerCanUpdate: Bool
-            let comments: CommentConnection?
-
-            init(from decoder: Decoder) throws {
-                target = try ProviderPullRequestTarget(from: decoder)
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                body = try container.decodeIfPresent(String.self, forKey: .body)
-                locked = try container.decode(Bool.self, forKey: .locked)
-                viewerCanUpdate = try container.decode(Bool.self, forKey: .viewerCanUpdate)
-                comments = try container.decodeIfPresent(CommentConnection.self, forKey: .comments)
-            }
-        }
-
-        let pull: PullRequest
-        let thread: InspectedThread?
-    }
-
-    private struct InspectedThread: Decodable {
-        let id: String
-        let pullRequest: Node
-        let isResolved: Bool
-        let viewerCanReply: Bool?
-        let viewerCanResolve: Bool
-        let viewerCanUnresolve: Bool
-        let root: CommentConnection?
-        let recent: CommentConnection?
-
-        var update: PullRequestConversationUpdate {
-            .thread(
-                threadID: id, resolved: isResolved,
-                viewerCanResolve: viewerCanResolve, viewerCanUnresolve: viewerCanUnresolve
-            )
-        }
-    }
-
-    private struct MutationResult: Decodable {
-        struct Payload: Decodable {
-            struct UpdatedDescription: Decodable {
-                let id: String
-                let body: String
-            }
-
-            struct CommentEdge: Decodable {
-                let node: CommentRecord?
-            }
-
-            let clientMutationId: String?
-            let pullRequest: UpdatedDescription?
-            let subject: Node?
-            let commentEdge: CommentEdge?
-            let comment: CommentRecord?
-            let thread: InspectedThread?
-        }
-
-        let result: Payload?
-    }
-
-    private static let commentFields = """
-        id databaseId body url createdAt viewerCanUpdate author { login ... on User { databaseId } }
-        """
-    private static let reviewCommentFields = "\(commentFields) pullRequest { id } replyTo { id }"
-
-    private static let inspectionQuery = """
-        query PullRequestActionState(
-          $pullID: ID!, $threadID: ID!, $includeThread: Boolean!,
-          $includeBody: Boolean!, $includeRoot: Boolean!, $generalComments: Boolean!, $threadReplies: Boolean!
-        ) {
-          pull: node(id: $pullID) {
-            ... on PullRequest {
-              id number url headRefOid baseRefOid state
-              repository { id nameWithOwner }
-              locked viewerCanUpdate
-              body @include(if: $includeBody)
-              comments(last: 15) @include(if: $generalComments) { nodes { \(commentFields) } }
-            }
-          }
-          thread: node(id: $threadID) @include(if: $includeThread) {
-            ... on PullRequestReviewThread {
-              id pullRequest { id } isResolved viewerCanReply viewerCanResolve viewerCanUnresolve
-              root: comments(first: 1) @include(if: $includeRoot) { nodes { \(reviewCommentFields) } }
-              recent: comments(last: 15) @include(if: $threadReplies) { nodes { \(reviewCommentFields) } }
-            }
-          }
-        }
-        """
 }

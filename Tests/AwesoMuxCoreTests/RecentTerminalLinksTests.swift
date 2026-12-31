@@ -22,7 +22,8 @@ struct RecentTerminalLinksTests {
         let data = try JSONEncoder().encode(pane)
         let decoded = try JSONDecoder().decode(TerminalPane.self, from: data)
         #expect(decoded.recentLinks.values.isEmpty)
-        #expect(!String(decoding: data, as: UTF8.self).contains("token=secret"))
+        let encodedText = try #require(String(data: data, encoding: .utf8))
+        #expect(!encodedText.contains("token=secret"))
     }
 
     private func makePane(title: String) -> TerminalPane {
