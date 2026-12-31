@@ -61,6 +61,16 @@ extension GhosttySurfaceNSView {
             return
         }
 
+        applyVisibleDecision(decision, detection: detection, livePane: livePane, hooksDelivered: hooksDelivered, attentionCue: attentionCue)
+    }
+    private func applyVisibleDecision(
+        _ decision: VisibleTextAgentStateReducer.Decision, detection: AgentOutputDetection, livePane: TerminalPane?, hooksDelivered: Bool,
+        attentionCue: String?
+    ) {
+        let liveAgentKind = livePane?.agentKind ?? .shell
+        let liveDisplayState = livePane?.agentState ?? .idle
+        let liveExecutionState = livePane?.agentExecutionState ?? .idle
+
         // Identity-only waiting can clear sticky thinking only when the shell
         // is quiet. Mid-turn inference may drop live cues while tools are still
         // about to run; this includes Codex panes without delivered hooks.
@@ -167,42 +177,7 @@ extension GhosttySurfaceNSView {
             in: sessionStore, at: PaneStoreWriteKey(sessionID: sessionID, paneID: paneID),
             previousAttentionReason: priorPane?.attentionReason, sessionEnded: event.phase == .sessionEnd)
 
-        // Session end returns the pane to plain shell, so drop the agent-
-        // context latch too: with it armed, an ordinary shell command's
-        // nonzero exit would flow through stateForCommandFinished(agentWasActive:
-        // true) and paint agent done/error chrome on a pane that no longer
-        // hosts an agent. Leftover on-screen agent markers can
-        // legitimately re-arm the latch via observesAgentContext; that is the
-        // visible-text heuristic's own scope, not suppressed here.
-        if event.phase == .sessionEnd {
-            terminalEventState.hasObservedAgentActivity = false
-            terminalEventState.codexHooksDelivered = nil
-            terminalEventState.codexQuestion = nil
-        } else if event.source == .codex, event.phase != .rename,
-            let incarnation = documentNudgeForegroundGeneration()
-        {
-            terminalEventState.codexHooksDelivered = (
-                PaneStoreWriteKey(sessionID: sessionID, paneID: paneID), incarnation
-            )
-        }
-
-        // Only state-bearing events suppress the visible-text detector,
-        // and only after the store actually accepted the event — a
-        // rejected dedupe/stale event shouldn't mute the fallback.
-        let suppressionDecision =
-            terminalEventState.visibleTextAgentStateReducer
-            .runtimeEventSuppressionDecision(
-                state: event.state,
-                executionState: event.executionState,
-                attentionReason: event.attentionReason
-            )
-        if suppressionDecision.shouldRecordStateEvent {
-            let appliedAt = CACurrentMediaTime()
-            terminalEventState.lastRuntimeEventAppliedAt = appliedAt
-            if suppressionDecision.shouldRecordAttentionEvent {
-                terminalEventState.lastRuntimeAttentionEventAppliedAt = appliedAt
-            }
-        }
+        recordRuntimeActivity(event)
 
         // Mirror the detector-path accessibility announcements for error
         // transitions so VoiceOver users hear the same signal regardless
@@ -240,6 +215,46 @@ extension GhosttySurfaceNSView {
             clearStaleErrorState()
         }
         announce(announcementIntent)
+    }
+
+    private func recordRuntimeActivity(_ event: AgentRuntimeEvent) {
+
+        // Session end returns the pane to plain shell, so drop the agent-
+        // context latch too: with it armed, an ordinary shell command's
+        // nonzero exit would flow through stateForCommandFinished(agentWasActive:
+        // true) and paint agent done/error chrome on a pane that no longer
+        // hosts an agent. Leftover on-screen agent markers can
+        // legitimately re-arm the latch via observesAgentContext; that is the
+        // visible-text heuristic's own scope, not suppressed here.
+        if event.phase == .sessionEnd {
+            terminalEventState.hasObservedAgentActivity = false
+            terminalEventState.codexHooksDelivered = nil
+            terminalEventState.codexQuestion = nil
+        } else if event.source == .codex, event.phase != .rename,
+            let incarnation = documentNudgeForegroundGeneration()
+        {
+            terminalEventState.codexHooksDelivered = (
+                PaneStoreWriteKey(sessionID: sessionID, paneID: paneID), incarnation
+            )
+        }
+
+        // Only state-bearing events suppress the visible-text detector,
+        // and only after the store actually accepted the event — a
+        // rejected dedupe/stale event shouldn't mute the fallback.
+        let suppressionDecision =
+            terminalEventState.visibleTextAgentStateReducer
+            .runtimeEventSuppressionDecision(
+                state: event.state,
+                executionState: event.executionState,
+                attentionReason: event.attentionReason
+            )
+        if suppressionDecision.shouldRecordStateEvent {
+            let appliedAt = CACurrentMediaTime()
+            terminalEventState.lastRuntimeEventAppliedAt = appliedAt
+            if suppressionDecision.shouldRecordAttentionEvent {
+                terminalEventState.lastRuntimeAttentionEventAppliedAt = appliedAt
+            }
+        }
     }
 
     func invalidateObservedCodexQuestion(

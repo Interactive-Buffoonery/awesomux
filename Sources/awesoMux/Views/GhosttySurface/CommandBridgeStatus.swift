@@ -84,83 +84,8 @@ extension CommandBridgeEnactor {
                     confirmRemoteOwnedAttach()
                     continue
                 }
-                let incarnation = AmxDaemonIncarnation(pid: daemonPid, createdAt: daemonCreatedAt)
-                let outcome = respawnLedger.recordAttach(incarnation)
-                // `created` on a first attach means amx launched a new daemon
-                // (prior one gone), so any restored `.waiting` is dead. Safe
-                // versus a live reattach: `created` == brand-new session, no
-                // running agent.
-                let didPresentRestart =
-                    outcome == .fresh
-                    || (created && outcome == .firstAttach && recoveryRecord?.hadEstablishedSessionAtFirstAttach == true)
-                // Record the exact target transition caused by clearing restored agent chrome.
-                let targetBeforeReset = created && outcome == .firstAttach && !daemonAttachWaiters.isEmpty ? localAPIPane() : nil
-                if didPresentRestart {
-                    GhosttySurfaceNSView.terminalDiagnosticsLogger.notice(
-                        "persistent-session recreated pane=\(self.paneID.uuidString, privacy: .public) outcome=\(String(describing: outcome), privacy: .public) created=\(created, privacy: .public) saved=\(self.recoveryRecord?.hadEstablishedSessionAtFirstAttach == true, privacy: .public)"
-                    )
-                }
-                if outcome == .fresh || didPresentRestart {
-                    onFreshDaemonIncarnation(presentRestartNotice: didPresentRestart)
-                } else if outcome == .firstAttach && created {
-                    sessionStore.resetPaneAgentChromeToShell(
-                        sessionID: hostSessionID,
-                        paneID: paneID
-                    )
-                }
-                // Arm an uptime-gated budget refill, but NOT on a `.reconnect`.
-                // A reconnect re-attaches to the SAME live daemon and spends no
-                // budget; rescheduling here would cancel a still-pending refill
-                // clock armed for a prior `.fresh` incarnation (the scheduler
-                // cancels the existing work item first), so that fresh daemon —
-                // if it then crashes — never got its budget refilled. Only a
-                // fresh (or first) attach starts a new grace window. We still do
-                // NOT refill on attach alone — a crash-looping daemon attaches on
-                // every respawn, so an attach-time reset would make the `.error`
-                // cap unreachable. The refill fires only if this incarnation
-                // survives the grace window; a `session-end` before then cancels
-                // it, keeping the budget draining toward `.error`.
-                if outcome != .reconnect {
-                    scheduleBudgetRefill()
-                }
-                let targetChange = targetBeforeReset.flatMap { before in localAPIPane().map { (before, $0) } }
-                finishDaemonAttachWaits(targetChange: targetChange)
 
-                // Confirm a pending manual remote reconnect. The
-                // `attached` event is the same recovery signal the heal path
-                // already trusts, so we key off it for all outcomes. On the
-                // first attach after `beginManualReconnect` this nils the
-                // overlay state and un-sticks a bridge-death `.error` — a
-                // same-incarnation `.reconnect` never routes through
-                // `resetPaneAgentChromeToShell`, so without this the sidebar
-                // would stay `.error` forever after a successful reconnect. It
-                // no-ops (returns false) for every ordinary attach, so this is
-                // inert outside a reconnect.
-                //
-                // Read the reconnect payload BEFORE confirm clears it, so the
-                // recovery announcement names the host that was actually dialed
-                // rather than whatever the live group target resolves to now —
-                // the group can move mid-handshake. Skip the
-                // announcement when a fresh-shell notice already announced
-                // this same event: one announcement per
-                // event.
-                let reconnectState = sessionStore.session(id: hostSessionID)?
-                    .layout.pane(id: paneID)?.remoteReconnect
-                if sessionStore.confirmPaneRemoteReconnected(
-                    sessionID: hostSessionID,
-                    paneID: paneID
-                ), !didPresentRestart {
-                    let reconnectedHost = reconnectState.flatMap {
-                        $0.context.dialedLocalRestart ? nil : $0.context.target.host
-                    }
-                    announceRemoteReconnected(
-                        reconnectedHost,
-                        TerminalAccessibilityAnnouncer.paneDescriptor(
-                            for: paneID,
-                            in: sessionStore.session(id: hostSessionID)
-                        )
-                    )
-                }
+                recordDaemonAttach(created: created, daemonPid: daemonPid, daemonCreatedAt: daemonCreatedAt)
             case let .sessionEnd(reason, code):
                 // The incarnation that just ended did not clear the grace window,
                 // so cancel its pending refill.
@@ -195,6 +120,89 @@ extension CommandBridgeEnactor {
         }
     }
 
+    private func recordDaemonAttach(created: Bool, daemonPid: Int, daemonCreatedAt: Int) {
+        let incarnation = AmxDaemonIncarnation(pid: daemonPid, createdAt: daemonCreatedAt)
+        let outcome = respawnLedger.recordAttach(incarnation)
+        // `created` on a first attach means amx launched a new daemon
+        // (prior one gone), so any restored `.waiting` is dead. Safe
+        // versus a live reattach: `created` == brand-new session, no
+        // running agent.
+        let didPresentRestart =
+            outcome == .fresh
+            || (created && outcome == .firstAttach && recoveryRecord?.hadEstablishedSessionAtFirstAttach == true)
+        // Record the exact target transition caused by clearing restored agent chrome.
+        let targetBeforeReset = created && outcome == .firstAttach && !daemonAttachWaiters.isEmpty ? localAPIPane() : nil
+        if didPresentRestart {
+            GhosttySurfaceNSView.terminalDiagnosticsLogger.notice(
+                "persistent-session recreated pane=\(self.paneID.uuidString, privacy: .public) outcome=\(String(describing: outcome), privacy: .public) created=\(created, privacy: .public) saved=\(self.recoveryRecord?.hadEstablishedSessionAtFirstAttach == true, privacy: .public)"
+            )
+        }
+        if outcome == .fresh || didPresentRestart {
+            onFreshDaemonIncarnation(presentRestartNotice: didPresentRestart)
+        } else if outcome == .firstAttach && created {
+            sessionStore.resetPaneAgentChromeToShell(
+                sessionID: hostSessionID,
+                paneID: paneID
+            )
+        }
+        // Arm an uptime-gated budget refill, but NOT on a `.reconnect`.
+        // A reconnect re-attaches to the SAME live daemon and spends no
+        // budget; rescheduling here would cancel a still-pending refill
+        // clock armed for a prior `.fresh` incarnation (the scheduler
+        // cancels the existing work item first), so that fresh daemon —
+        // if it then crashes — never got its budget refilled. Only a
+        // fresh (or first) attach starts a new grace window. We still do
+        // NOT refill on attach alone — a crash-looping daemon attaches on
+        // every respawn, so an attach-time reset would make the `.error`
+        // cap unreachable. The refill fires only if this incarnation
+        // survives the grace window; a `session-end` before then cancels
+        // it, keeping the budget draining toward `.error`.
+        if outcome != .reconnect {
+            scheduleBudgetRefill()
+        }
+        let targetChange = targetBeforeReset.flatMap { before in localAPIPane().map { (before, $0) } }
+        finishDaemonAttachWaits(targetChange: targetChange)
+
+        confirmReconnect(didPresentRestart: didPresentRestart)
+    }
+    private func confirmReconnect(didPresentRestart: Bool) {
+
+        // Confirm a pending manual remote reconnect. The
+        // `attached` event is the same recovery signal the heal path
+        // already trusts, so we key off it for all outcomes. On the
+        // first attach after `beginManualReconnect` this nils the
+        // overlay state and un-sticks a bridge-death `.error` — a
+        // same-incarnation `.reconnect` never routes through
+        // `resetPaneAgentChromeToShell`, so without this the sidebar
+        // would stay `.error` forever after a successful reconnect. It
+        // no-ops (returns false) for every ordinary attach, so this is
+        // inert outside a reconnect.
+        //
+        // Read the reconnect payload BEFORE confirm clears it, so the
+        // recovery announcement names the host that was actually dialed
+        // rather than whatever the live group target resolves to now —
+        // the group can move mid-handshake. Skip the
+        // announcement when a fresh-shell notice already announced
+        // this same event: one announcement per
+        // event.
+        let reconnectState = sessionStore.session(id: hostSessionID)?
+            .layout.pane(id: paneID)?.remoteReconnect
+        if sessionStore.confirmPaneRemoteReconnected(
+            sessionID: hostSessionID,
+            paneID: paneID
+        ), !didPresentRestart {
+            let reconnectedHost = reconnectState.flatMap {
+                $0.context.dialedLocalRestart ? nil : $0.context.target.host
+            }
+            announceRemoteReconnected(
+                reconnectedHost,
+                TerminalAccessibilityAnnouncer.paneDescriptor(
+                    for: paneID,
+                    in: sessionStore.session(id: hostSessionID)
+                )
+            )
+        }
+    }
     func attachMode(for pane: TerminalPane) -> AmxAttachMode {
         guard pane.terminalBackendMetadata.amxAttachDisposition == .createOrAttach else {
             return .existingOnly

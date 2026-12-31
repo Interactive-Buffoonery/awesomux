@@ -29,85 +29,8 @@ extension DocumentPaneView {
         let popover = NSPopover()
         popover.behavior = .transient
         let hosting = NSHostingController(
-            rootView: FullCommentPopover(
-                displayNumber: displayNumber,
-                annotation: annotation,
-                quotedText: quotedText,
-                onEdit: { [weak popover] newNote in
-                    let outcome = await updateAnnotationPayload(
-                        id: markID,
-                        payload: newNote,
-                        doc: doc,
-                        snapshot: snapshot
-                    )
-                    if outcome == .saved {
-                        popover?.close()
-                        TerminalAccessibilityAnnouncer.announce(
-                            String(localized: "Annotation updated", comment: "VoiceOver announcement after editing an annotation's note")
-                        )
-                    }
-                    return outcome
-                },
-                onDelete: { [weak popover] in
-                    let outcome = await deleteAnnotation(id: markID, doc: doc, snapshot: snapshot)
-                    if outcome == .saved {
-                        popover?.close()
-                        TerminalAccessibilityAnnouncer.announce(
-                            String(localized: "Annotation deleted", comment: "VoiceOver announcement after deleting an annotation")
-                        )
-                    }
-                    return outcome
-                },
-                onSetStatus: { [weak popover] status in
-                    let outcome = await setAnnotationStatus(
-                        id: markID,
-                        status: status,
-                        doc: doc,
-                        snapshot: snapshot
-                    )
-                    if outcome == .saved {
-                        popover?.close()
-                        TerminalAccessibilityAnnouncer.announce(
-                            status == .resolved
-                                ? String(
-                                    localized: "Annotation resolved", comment: "VoiceOver announcement after marking an annotation resolved"
-                                )
-                                : String(localized: "Annotation reopened", comment: "VoiceOver announcement after reopening an annotation")
-                        )
-                    }
-                    return outcome
-                },
-                onReply: { [weak popover] reply in
-                    let outcome = await replyToAnnotation(
-                        id: markID,
-                        reply: reply,
-                        doc: doc,
-                        snapshot: snapshot
-                    )
-                    if outcome == .saved {
-                        popover?.close()
-                        TerminalAccessibilityAnnouncer.announce(
-                            annotation.status == .resolved
-                                ? String(
-                                    localized: "Reply added, annotation reopened",
-                                    comment: "VoiceOver announcement after replying to a resolved annotation, which reopens it")
-                                : String(localized: "Reply added", comment: "VoiceOver announcement after replying to an annotation")
-                        )
-                    }
-                    return outcome
-                },
-                allowsEditing: pane.isEditable,
-                onSubmissionChanged: { [weak popover] isSubmitting in
-                    popover?.behavior = AnnotationPopoverLifecycle.behavior(
-                        isSubmitting: isSubmitting
-                    )
-                },
-                annotationHandoff: annotationHandoffProvider?(),
-                onSendToAgent: { [weak popover] in
-                    popover?.close()
-                    onSendAnnotation(markID, doc.openAnnotationIDs)
-                }
-            ))
+            rootView: commentEditor(
+                annotation: annotation, displayNumber: displayNumber, quotedText: quotedText, document: (doc, snapshot), popover: popover))
         // Size the popover to the SwiftUI content's intrinsic height. Without this,
         // NSPopover uses a fixed default content size, leaving a short note floating
         // in a large empty box.
@@ -126,6 +49,80 @@ extension DocumentPaneView {
         registerPopoverFirstResponderRestore(popover)
     }
 
+    private func commentEditor(
+        annotation: PlanAnnotation, displayNumber: Int, quotedText: String, document: (RenderedDocument, MarkdownDocumentSnapshot),
+        popover: NSPopover
+    ) -> FullCommentPopover {
+        let (doc, snapshot) = document
+        let markID = annotation.id
+        return FullCommentPopover(
+            displayNumber: displayNumber,
+            annotation: annotation,
+            quotedText: quotedText,
+            onEdit: { [weak popover] newNote in
+                let outcome = await updateAnnotationPayload(id: markID, payload: newNote, doc: doc, snapshot: snapshot)
+                finishCommentSave(
+                    outcome, popover: popover,
+                    announcement: String(
+                        localized: "Annotation updated", comment: "VoiceOver announcement after editing an annotation's note"))
+                return outcome
+            },
+            onDelete: { [weak popover] in
+                let outcome = await deleteAnnotation(id: markID, doc: doc, snapshot: snapshot)
+                finishCommentSave(
+                    outcome, popover: popover,
+                    announcement: String(localized: "Annotation deleted", comment: "VoiceOver announcement after deleting an annotation"))
+                return outcome
+            },
+            onSetStatus: { [weak popover] status in
+                let outcome = await setAnnotationStatus(id: markID, status: status, doc: doc, snapshot: snapshot)
+                finishCommentSave(
+                    outcome, popover: popover,
+                    announcement: statusAnnouncement(status))
+                return outcome
+            },
+            onReply: { [weak popover] reply in
+                let outcome = await replyToAnnotation(id: markID, reply: reply, doc: doc, snapshot: snapshot)
+                finishCommentSave(
+                    outcome, popover: popover,
+                    announcement: replyAnnouncement(annotation.status))
+                return outcome
+            },
+            allowsEditing: pane.isEditable,
+            onSubmissionChanged: { [weak popover] isSubmitting in
+                popover?.behavior = AnnotationPopoverLifecycle.behavior(
+                    isSubmitting: isSubmitting
+                )
+            },
+            annotationHandoff: annotationHandoffProvider?(),
+            onSendToAgent: { [weak popover] in
+                popover?.close()
+                onSendAnnotation(markID, doc.openAnnotationIDs)
+            }
+        )
+    }
+
+    private func replyAnnouncement(_ status: PlanAnnotationStatus) -> String {
+        status == .resolved
+            ? String(
+                localized: "Reply added, annotation reopened",
+                comment: "VoiceOver announcement after replying to a resolved annotation, which reopens it")
+            : String(localized: "Reply added", comment: "VoiceOver announcement after replying to an annotation")
+    }
+
+    private func statusAnnouncement(_ status: PlanAnnotationStatus) -> String {
+        status == .resolved
+            ? String(
+                localized: "Annotation resolved", comment: "VoiceOver announcement after marking an annotation resolved"
+            )
+            : String(localized: "Annotation reopened", comment: "VoiceOver announcement after reopening an annotation")
+    }
+
+    private func finishCommentSave(_ outcome: AnnotationSaveOutcome, popover: NSPopover?, announcement: @autoclosure () -> String) {
+        guard outcome == .saved else { return }
+        popover?.close()
+        TerminalAccessibilityAnnouncer.announce(announcement())
+    }
     func scheduleAnnotationDraftRestore(on textView: NSTextView) {
         RunLoop.main.perform(inModes: [.common]) { [weak textView] in
             MainActor.assumeIsolated {
@@ -191,12 +188,10 @@ extension DocumentPaneView {
                         doc: doc,
                         snapshot: snapshot
                     )
-                    if outcome == .saved {
-                        popover?.close()
-                        TerminalAccessibilityAnnouncer.announce(
-                            String(localized: "Annotation added", comment: "VoiceOver announcement after adding a new annotation")
-                        )
-                    }
+                    finishCommentSave(
+                        outcome, popover: popover,
+                        announcement: String(localized: "Annotation added", comment: "VoiceOver announcement after adding a new annotation")
+                    )
                     return outcome
                 },
                 onCancel: { [weak popover] in

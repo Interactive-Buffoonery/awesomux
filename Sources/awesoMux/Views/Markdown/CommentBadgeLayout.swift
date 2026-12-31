@@ -45,24 +45,7 @@ extension CommentBadgeOverlay {
             return
         }
 
-        // Collect the full NSRange for each markID by unioning all attribute runs.
-        // A multi-run mark (e.g. bold + mark on the same span) produces several runs
-        // with the same markID; we need the span's overall last character.
-        var markRangeByID: [String: NSRange] = [:]
-        attr.enumerateAttribute(
-            .markID,
-            in: NSRange(location: 0, length: attr.length),
-            options: []
-        ) { value, nsRange, _ in
-            guard let markID = value as? String else { return }
-            if let existing = markRangeByID[markID] {
-                let newLoc = min(existing.location, nsRange.location)
-                let newMax = max(NSMaxRange(existing), NSMaxRange(nsRange))
-                markRangeByID[markID] = NSRange(location: newLoc, length: newMax - newLoc)
-            } else {
-                markRangeByID[markID] = nsRange
-            }
-        }
+        let markRangeByID = markRanges(in: attr)
 
         var newPills: [Pill] = []
 
@@ -113,6 +96,29 @@ extension CommentBadgeOverlay {
         needsDisplay = true
     }
 
+    private func markRanges(in attr: NSAttributedString) -> [String: NSRange] {
+
+        // Collect the full NSRange for each markID by unioning all attribute runs.
+        // A multi-run mark (e.g. bold + mark on the same span) produces several runs
+        // with the same markID; we need the span's overall last character.
+        var markRangeByID: [String: NSRange] = [:]
+        attr.enumerateAttribute(
+            .markID,
+            in: NSRange(location: 0, length: attr.length),
+            options: []
+        ) { value, nsRange, _ in
+            guard let markID = value as? String else { return }
+            if let existing = markRangeByID[markID] {
+                let newLoc = min(existing.location, nsRange.location)
+                let newMax = max(NSMaxRange(existing), NSMaxRange(nsRange))
+                markRangeByID[markID] = NSRange(location: newLoc, length: newMax - newLoc)
+            } else {
+                markRangeByID[markID] = nsRange
+            }
+        }
+
+        return markRangeByID
+    }
     func sectionKeyRanges(in attr: NSAttributedString) -> [(key: String, range: NSRange)] {
         if let sectionRangeAttr, sectionRangeAttr === attr { return sectionRanges }
         sectionKeyEnumerationCountForTesting += 1
@@ -137,41 +143,8 @@ extension CommentBadgeOverlay {
     /// draw-time only).
     func updateSectionChrome(attr: NSAttributedString, textView: NSTextView) {
         let previous = sectionChrome
-        var out: [SectionChrome] = []
-        if let counts = sectionCounts {
-            let width = bounds.width
-            let titles = sectionTitles
-            let collapsed = collapsedSections
-            let foldable = foldableKeys
-            for (key, nsRange) in sectionKeyRanges(in: attr) {
-                guard let cell = Self.cellRectInTextView(range: nsRange, in: textView) else {
-                    continue
-                }
-                // enumerateAttribute reports the widest effective range for the
-                // key, so one heading is normally one range; merging keeps the
-                // union correct if a run ever splits.
-                if let last = out.last, last.key == key {
-                    out[out.count - 1] = SectionChrome(
-                        key: key, title: last.title,
-                        headingRect: last.headingRect.union(cell.rect), rowRect: last.rowRect,
-                        collapsed: last.collapsed, added: last.added, removed: last.removed,
-                        foldable: last.foldable)
-                    continue
-                }
-                let count = counts[key] ?? (added: 0, removed: 0)
-                out.append(
-                    SectionChrome(
-                        key: key,
-                        title: titles[key] ?? key,
-                        headingRect: cell.rect,
-                        rowRect: NSRect(
-                            x: 0, y: cell.rect.minY, width: width, height: cell.rect.height),
-                        collapsed: collapsed.contains(key),
-                        added: count.added,
-                        removed: count.removed,
-                        foldable: foldable.contains(key)))
-            }
-        }
+
+        let out = sectionLayout(attr: attr, textView: textView)
         sectionChrome = out
         sectionAttr = out.isEmpty ? nil : attr
         sectionTextView = out.isEmpty ? nil : textView
@@ -215,6 +188,45 @@ extension CommentBadgeOverlay {
         onSectionChromeChanged?()
     }
 
+    private func sectionLayout(attr: NSAttributedString, textView: NSTextView) -> [SectionChrome] {
+        var out: [SectionChrome] = []
+        if let counts = sectionCounts {
+            let width = bounds.width
+            let titles = sectionTitles
+            let collapsed = collapsedSections
+            let foldable = foldableKeys
+            for (key, nsRange) in sectionKeyRanges(in: attr) {
+                guard let cell = Self.cellRectInTextView(range: nsRange, in: textView) else {
+                    continue
+                }
+                // enumerateAttribute reports the widest effective range for the
+                // key, so one heading is normally one range; merging keeps the
+                // union correct if a run ever splits.
+                if let last = out.last, last.key == key {
+                    out[out.count - 1] = SectionChrome(
+                        key: key, title: last.title,
+                        headingRect: last.headingRect.union(cell.rect), rowRect: last.rowRect,
+                        collapsed: last.collapsed, added: last.added, removed: last.removed,
+                        foldable: last.foldable)
+                    continue
+                }
+                let count = counts[key] ?? (added: 0, removed: 0)
+                out.append(
+                    SectionChrome(
+                        key: key,
+                        title: titles[key] ?? key,
+                        headingRect: cell.rect,
+                        rowRect: NSRect(
+                            x: 0, y: cell.rect.minY, width: width, height: cell.rect.height),
+                        collapsed: collapsed.contains(key),
+                        added: count.added,
+                        removed: count.removed,
+                        foldable: foldable.contains(key)))
+            }
+        }
+
+        return out
+    }
     private func clearSectionChrome() {
         sectionAttr = nil
         sectionTextView = nil

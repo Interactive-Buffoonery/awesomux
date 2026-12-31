@@ -170,17 +170,7 @@ extension MarkdownTextViewCoordinator {
             let doc = lastDoc
         else { return false }
 
-        let mapped: Int
-        if targetOffset == 0 {
-            mapped = 0
-        } else {
-            guard
-                let sourceMapped = SelectionSourceMapping.renderedUTF16Offset(
-                    forSourceOffset: targetOffset, in: doc
-                )
-            else { return false }
-            mapped = sourceMapped
-        }
+        guard let mapped = renderedOffset(targetOffset, in: doc) else { return false }
         // The preceding-run fallback can return the rendered end of the last run
         // (== attr.length); clamp so the location/fragment lookup below stays valid.
         let idx = min(mapped, attr.length - 1)
@@ -233,6 +223,10 @@ extension MarkdownTextViewCoordinator {
         let currentX = textView.enclosingScrollView?.contentView.bounds.origin.x ?? 0
         textView.scroll(NSPoint(x: currentX, y: scrollY))
         return true
+    }
+
+    private func renderedOffset(_ targetOffset: Int, in doc: RenderedDocument) -> Int? {
+        targetOffset == 0 ? 0 : SelectionSourceMapping.renderedUTF16Offset(forSourceOffset: targetOffset, in: doc)
     }
 
 }

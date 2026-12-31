@@ -233,8 +233,7 @@ extension MarkdownTextView {
                     selectedRange,
                     in: doc,
                     index: sectionIndex,
-                    from: context.coordinator.lastCollapsedSections,
-                    to: collapsedSections,
+                    collapsedSections: (from: context.coordinator.lastCollapsedSections, to: collapsedSections),
                     replacementLength: replacementLength
                 )
                 : NSRange(location: 0, length: 0)

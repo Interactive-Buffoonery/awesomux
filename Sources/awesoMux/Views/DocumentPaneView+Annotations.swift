@@ -164,45 +164,7 @@ extension DocumentPaneView {
         writer: @escaping @Sendable (String) -> String?
     ) async -> AnnotationSaveOutcome {
         guard pane.isEditable else {
-            if pane.generatedDocumentKind == .agentTranscript {
-                showAlert(
-                    title: String(
-                        localized: "Read-Only Transcript",
-                        comment: "Alert title when the user tries to annotate a generated agent transcript"),
-                    message: String(
-                        localized:
-                            "Agent transcripts are rendered from the session's log and cannot be edited.",
-                        comment: "Alert body explaining why a generated agent transcript rejects an edit")
-                )
-            } else if pane.generatedDocumentKind == .branchChanges {
-                showAlert(
-                    title: String(
-                        localized: "Read-Only Diff",
-                        comment: "Alert title when the user tries to annotate a generated branch diff"),
-                    message: String(
-                        localized:
-                            "Branch changes are rendered from the repository and cannot be edited.",
-                        comment: "Alert body explaining why a generated branch diff rejects an edit")
-                )
-            } else if pane.remoteResourceIdentity != nil {
-                showAlert(
-                    title: String(
-                        localized: "Read-Only Snapshot",
-                        comment: "Alert title when the user tries to annotate a remote Markdown snapshot"),
-                    message: String(
-                        localized: "Remote Markdown snapshots cannot be edited in awesoMux yet.",
-                        comment: "Alert body explaining why a remote Markdown snapshot rejects an edit")
-                )
-            } else {
-                showAlert(
-                    title: String(
-                        localized: "Read-Only Generated Document",
-                        comment: "Alert title when a generated document has unknown provenance"),
-                    message: String(
-                        localized: "This generated document cannot be edited.",
-                        comment: "Alert body when a generated document has unknown provenance")
-                )
-            }
+            showReadOnlyAlert()
             return .failed
         }
 
@@ -235,6 +197,54 @@ extension DocumentPaneView {
             )
         }.value
 
+        return await finishAnnotationWrite(result, at: fileURL, reloadCompletion: reloadCompletion, conflictOutcome: conflictOutcome)
+    }
+    private func showReadOnlyAlert() {
+        if pane.generatedDocumentKind == .agentTranscript {
+            showAlert(
+                title: String(
+                    localized: "Read-Only Transcript",
+                    comment: "Alert title when the user tries to annotate a generated agent transcript"),
+                message: String(
+                    localized:
+                        "Agent transcripts are rendered from the session's log and cannot be edited.",
+                    comment: "Alert body explaining why a generated agent transcript rejects an edit")
+            )
+        } else if pane.generatedDocumentKind == .branchChanges {
+            showAlert(
+                title: String(
+                    localized: "Read-Only Diff",
+                    comment: "Alert title when the user tries to annotate a generated branch diff"),
+                message: String(
+                    localized:
+                        "Branch changes are rendered from the repository and cannot be edited.",
+                    comment: "Alert body explaining why a generated branch diff rejects an edit")
+            )
+        } else if pane.remoteResourceIdentity != nil {
+            showAlert(
+                title: String(
+                    localized: "Read-Only Snapshot",
+                    comment: "Alert title when the user tries to annotate a remote Markdown snapshot"),
+                message: String(
+                    localized: "Remote Markdown snapshots cannot be edited in awesoMux yet.",
+                    comment: "Alert body explaining why a remote Markdown snapshot rejects an edit")
+            )
+        } else {
+            showAlert(
+                title: String(
+                    localized: "Read-Only Generated Document",
+                    comment: "Alert title when a generated document has unknown provenance"),
+                message: String(
+                    localized: "This generated document cannot be edited.",
+                    comment: "Alert body when a generated document has unknown provenance")
+            )
+        }
+
+    }
+    private func finishAnnotationWrite(
+        _ result: MarkdownDocumentCommitResult, at fileURL: URL, reloadCompletion: DocumentReloadCompletion,
+        conflictOutcome: AnnotationSaveOutcome
+    ) async -> AnnotationSaveOutcome {
         switch result {
         case .committed(let newSource):
             Self.selfWriteRegistry.record(fileURL: fileURL, source: newSource)

@@ -347,4 +347,53 @@ extension GhosttySurfaceNSView {
         )
     }
 
+    func applyVisibleAgentSample(
+        _ visibleText: String?, agentText: String?, now: TimeInterval, liveAgentKind: AgentKind,
+        foregroundCommand: String?, foregroundIncarnation: AgentForegroundIncarnation?
+    ) {
+        guard sessionStore.session(id: sessionID)?.layout.pane(id: paneID) != nil else { return }
+        let visibleTextChanged = visibleText != nil && visibleText != terminalEventState.lastAccessibilityReportedVisibleText
+        let agentTextChanged = agentText != nil && agentText != terminalEventState.lastObservedAgentText
+        // Accessibility follows the viewport the user is reading, independently of active Codex controls.
+        if visibleTextChanged, let visibleText {
+            accessibilityViewportChanged(to: visibleText)
+            detectPullRequestLinks(in: visibleText)
+        }
+        guard let agentText else { return }
+        if let question = terminalEventState.codexQuestion,
+            let current = foregroundIncarnation, let previous = question.incarnation,
+            current != previous
+        {
+            terminalEventState.codexQuestion = nil
+            terminalEventState.lastDetectedVisibleText = ""
+        }
+        guard
+            visibleTextChanged || agentTextChanged
+                || terminalEventState.hasUnevaluatedVisibleText(
+                    agentText, liveAgentKind: liveAgentKind, foregroundIncarnation: foregroundIncarnation)
+        else {
+            return
+        }
+
+        if agentTextChanged {
+            terminalEventState.lastObservedAgentText = agentText
+        }
+
+        terminalEventState.hasObservedAgentActivity =
+            terminalEventState.hasObservedAgentActivity
+            || terminalEventState.agentOutputDetector.observesAgentContext(in: agentText)
+
+        // Agent text changed: the underlying process is producing output.
+        // Mark this as agent activity even if no state transition follows,
+        // so a long-running `.thinking` task keeps its quit-risk freshness.
+        // Conversely, when the process exits and text stops changing, no
+        // marks happen and the staleness threshold catches the dead state.
+        if agentTextChanged, terminalEventState.hasObservedAgentActivity {
+            sessionStore.markAgentActivityObserved(id: sessionID, paneID: paneID)
+        }
+
+        detectVisibleAgentOutput(
+            agentText, now: now, liveAgentKind: liveAgentKind, foregroundCommand: foregroundCommand,
+            foregroundIncarnation: foregroundIncarnation)
+    }
 }

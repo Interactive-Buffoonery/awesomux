@@ -199,6 +199,12 @@ struct MarkdownTextView: NSViewRepresentable {
         onTextViewAvailable?(textView)
 
         // Register the scroll-anchor capture closure with the parent view.
+        registerScrollAnchor(context)
+
+        return scrollView
+    }
+
+    private func registerScrollAnchor(_ context: Context) {
         onRegisterScrollAnchorCapture?(
             { [weak coordinator = context.coordinator] in
                 coordinator?.scrollAnchorSourceOffset()
@@ -207,10 +213,7 @@ struct MarkdownTextView: NSViewRepresentable {
                 coordinator?.scrollToSourceOffset(offset) ?? false
             }
         )
-
-        return scrollView
     }
-
     private func observeScrolling(_ scrollView: NSScrollView, context: Context) {
 
         // Observe the wrap basis itself as well as the clip, whose frame can
@@ -268,7 +271,6 @@ struct MarkdownTextView: NSViewRepresentable {
         // surface and vanished. Solid under Increase Contrast.
         let hairlineColor = increaseContrast ? base : base.withAlphaComponent(0.14)
 
-
         let update = updateStorage(in: textView, context: context)
         if update.didReplaceTextStorage { documentSearch?.documentChanged() }
         if !update.didDeferSourceUpdate {
@@ -300,15 +302,8 @@ struct MarkdownTextView: NSViewRepresentable {
         }
 
         // Re-register the capture closure on every update pass.
-        onRegisterScrollAnchorCapture?(
-            { [weak coordinator = context.coordinator] in
-                coordinator?.scrollAnchorSourceOffset()
-            },
-            { [weak coordinator = context.coordinator] offset in
-                coordinator?.scrollToSourceOffset(offset) ?? false
-            }
-        )
+        registerScrollAnchor(context)
 
         updateOverlay(in: textView, context: context, update: update, base: base, hairlineColor: hairlineColor)
-}
+    }
 }

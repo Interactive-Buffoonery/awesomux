@@ -282,36 +282,7 @@ struct AppTitlebarView: View {
                         commitTitle(for: session, current: title)
                     }
                     .onAppear {
-                        // `@FocusState` won't re-fire (won't re-run AppKit's
-                        // `makeFirstResponder`) if it already reads `true` —
-                        // e.g. a prior edit's teardown hasn't propagated the
-                        // reset yet when this field reappears. Force a
-                        // genuine false→true edge, the same fix already
-                        // proven for the sidebar search field
-                        // (`SidebarView.focusRequestID` handler) — otherwise
-                        // the field renders but keystrokes keep going to the
-                        // terminal surface (#220).
-                        if isTitleFieldFocused {
-                            isSuppressingTitleBlurCommit = true
-                            isTitleFieldFocused = false
-                        }
-                        DispatchQueue.main.async {
-                            isTitleFieldFocused = true
-                            // Select-all only makes sense when there's
-                            // pre-filled text to overtype (a user-set title —
-                            // an auto-derived title now seeds empty, so
-                            // there's nothing to select in the common case).
-                            // Matching Finder/Xcode rename. Deferred again:
-                            // the field editor isn't first responder until
-                            // after SwiftUI installs focus from this pass.
-                            guard session.isTitleUserEdited else { return }
-                            DispatchQueue.main.async {
-                                guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView else {
-                                    return
-                                }
-                                editor.selectAll(nil)
-                            }
-                        }
+                        focusTitleEditor(for: session)
                     }
             } else {
                 Text(title)
@@ -340,6 +311,39 @@ struct AppTitlebarView: View {
                     // name non-interactive (the proven PaneTitleBarView placement).
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func focusTitleEditor(for session: TerminalSession) {
+        // `@FocusState` won't re-fire (won't re-run AppKit's
+        // `makeFirstResponder`) if it already reads `true` —
+        // e.g. a prior edit's teardown hasn't propagated the
+        // reset yet when this field reappears. Force a
+        // genuine false→true edge, the same fix already
+        // proven for the sidebar search field
+        // (`SidebarView.focusRequestID` handler) — otherwise
+        // the field renders but keystrokes keep going to the
+        // terminal surface (#220).
+        if isTitleFieldFocused {
+            isSuppressingTitleBlurCommit = true
+            isTitleFieldFocused = false
+        }
+        DispatchQueue.main.async {
+            isTitleFieldFocused = true
+            // Select-all only makes sense when there's
+            // pre-filled text to overtype (a user-set title —
+            // an auto-derived title now seeds empty, so
+            // there's nothing to select in the common case).
+            // Matching Finder/Xcode rename. Deferred again:
+            // the field editor isn't first responder until
+            // after SwiftUI installs focus from this pass.
+            guard session.isTitleUserEdited else { return }
+            DispatchQueue.main.async {
+                guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView else {
+                    return
+                }
+                editor.selectAll(nil)
             }
         }
     }

@@ -103,60 +103,7 @@ extension DocumentPaneView {
             guard !Task.isCancelled else { return }
 
             let context: (old: String?, isSelfWrite: Bool)? = await MainActor.run {
-                guard !Task.isCancelled, generation == watcherReloadGeneration else { return nil }
-                // `readSnapshot` returns nil for an over-cap file, and going
-                // over cap is routine — an agent appending to an open plan
-                // file does it. Keep the captured anchor rather than clearing
-                // it: the load task retains the mounted render behind the
-                // oversize banner, so there is still a live position to hold,
-                // and it is where the reader was if the file drops back under.
-                // The load task, not this branch, decides which reload result
-                // is retained; the anchor is only wasted state when it isn't.
-                guard let onDisk, let onDiskSource = onDisk.source else {
-                    pendingScrollAnchor =
-                        landingGeneration == fragmentLandingGeneration ? anchor : nil
-                    triggerReload()
-                    watcherReloadTask = nil
-                    return nil
-                }
-                let selfWrite = Self.selfWriteRegistry.context(
-                    fileURL: fileURL,
-                    onDiskSource: onDiskSource
-                )
-                // Self-write entries are shared across panes and intentionally
-                // not consumed on match: every mounted watcher for this file
-                // must be able to suppress the same awesoMux write. The core
-                // registry expires entries after a short watcher window, which
-                // bounds stale byte-for-byte suppression without breaking pane B.
-                // Load-bearing ordering: renderedDoc is still the pre-reload
-                // source here; if triggerReload ever mutates it synchronously,
-                // this becomes new-vs-new and the revision indicator goes dark.
-                // Debounced watcher bursts intentionally diff from the last
-                // version the user saw — which is their own just-written
-                // source when a self-write and an external edit coalesced.
-                let context = Self.watcherRevisionContext(
-                    isAgentTranscript: pane.agentTranscriptIdentity != nil,
-                    selfWrite: selfWrite,
-                    renderedSource: renderedDoc?.source
-                )
-                // Reads `renderedDoc` for the same reason the line above does,
-                // and must stay above `triggerReload`: this is the last point
-                // where the pre-reload source is still what the user has seen.
-                if Self.consumeLiveTranscriptRefreshAnnouncement(
-                    isAgentTranscript: pane.agentTranscriptIdentity != nil,
-                    alreadyAnnounced: &announcedLiveTranscriptRefresh,
-                    renderedSource: renderedDoc?.source,
-                    onDiskSource: onDiskSource
-                ) {
-                    TerminalAccessibilityAnnouncer.announce(
-                        Self.liveTranscriptRefreshAnnouncement
-                    )
-                }
-                pendingScrollAnchor =
-                    landingGeneration == fragmentLandingGeneration ? anchor : nil
-                triggerReload(snapshot: onDisk)
-                if context == nil { watcherReloadTask = nil }
-                return context
+                applyWatcherSnapshot(onDisk, generation: generation, landingGeneration: landingGeneration, anchor: anchor, fileURL: fileURL)
             }
 
             guard !Task.isCancelled, let context, let onDisk, let onDiskSource = onDisk.source else { return }
@@ -231,5 +178,64 @@ extension DocumentPaneView {
                 localized: "Can't open \(quotedTitle): the file couldn't be read (missing or no permission).",
                 comment: "Document pane error; the placeholder is the quoted file name")
         }
+    }
+
+    private func applyWatcherSnapshot(
+        _ onDisk: MarkdownDocumentSnapshot?, generation: Int, landingGeneration: Int, anchor: Int?, fileURL: URL
+    ) -> (old: String?, isSelfWrite: Bool)? {
+        guard !Task.isCancelled, generation == watcherReloadGeneration else { return nil }
+        // `readSnapshot` returns nil for an over-cap file, and going
+        // over cap is routine — an agent appending to an open plan
+        // file does it. Keep the captured anchor rather than clearing
+        // it: the load task retains the mounted render behind the
+        // oversize banner, so there is still a live position to hold,
+        // and it is where the reader was if the file drops back under.
+        // The load task, not this branch, decides which reload result
+        // is retained; the anchor is only wasted state when it isn't.
+        guard let onDisk, let onDiskSource = onDisk.source else {
+            pendingScrollAnchor =
+                landingGeneration == fragmentLandingGeneration ? anchor : nil
+            triggerReload()
+            watcherReloadTask = nil
+            return nil
+        }
+        let selfWrite = Self.selfWriteRegistry.context(
+            fileURL: fileURL,
+            onDiskSource: onDiskSource
+        )
+        // Self-write entries are shared across panes and intentionally
+        // not consumed on match: every mounted watcher for this file
+        // must be able to suppress the same awesoMux write. The core
+        // registry expires entries after a short watcher window, which
+        // bounds stale byte-for-byte suppression without breaking pane B.
+        // Load-bearing ordering: renderedDoc is still the pre-reload
+        // source here; if triggerReload ever mutates it synchronously,
+        // this becomes new-vs-new and the revision indicator goes dark.
+        // Debounced watcher bursts intentionally diff from the last
+        // version the user saw — which is their own just-written
+        // source when a self-write and an external edit coalesced.
+        let context = Self.watcherRevisionContext(
+            isAgentTranscript: pane.agentTranscriptIdentity != nil,
+            selfWrite: selfWrite,
+            renderedSource: renderedDoc?.source
+        )
+        // Reads `renderedDoc` for the same reason the line above does,
+        // and must stay above `triggerReload`: this is the last point
+        // where the pre-reload source is still what the user has seen.
+        if Self.consumeLiveTranscriptRefreshAnnouncement(
+            isAgentTranscript: pane.agentTranscriptIdentity != nil,
+            alreadyAnnounced: &announcedLiveTranscriptRefresh,
+            renderedSource: renderedDoc?.source,
+            onDiskSource: onDiskSource
+        ) {
+            TerminalAccessibilityAnnouncer.announce(
+                Self.liveTranscriptRefreshAnnouncement
+            )
+        }
+        pendingScrollAnchor =
+            landingGeneration == fragmentLandingGeneration ? anchor : nil
+        triggerReload(snapshot: onDisk)
+        if context == nil { watcherReloadTask = nil }
+        return context
     }
 }

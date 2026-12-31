@@ -46,20 +46,7 @@ extension DocumentPaneView {
                     return outcome
                 },
                 onEdit: { id, newNote in
-                    let outcome = await updateAnnotationPayload(
-                        id: id,
-                        payload: newNote,
-                        doc: noteDoc,
-                        snapshot: noteSnapshot
-                    )
-                    if outcome == .saved {
-                        TerminalAccessibilityAnnouncer.announce(
-                            String(
-                                localized: "Document note updated",
-                                comment: "VoiceOver announcement after editing the document note")
-                        )
-                    }
-                    return outcome
+                    await editNote(id: id, newNote: newNote, noteDoc: noteDoc, noteSnapshot: noteSnapshot)
                 },
                 onSetStatus: { id, status in
 
@@ -88,6 +75,25 @@ extension DocumentPaneView {
             )
         }
 
+    }
+
+    private func editNote(id: String, newNote: String, noteDoc: RenderedDocument, noteSnapshot: MarkdownDocumentSnapshot) async
+        -> AnnotationSaveOutcome
+    {
+        let outcome = await updateAnnotationPayload(
+            id: id,
+            payload: newNote,
+            doc: noteDoc,
+            snapshot: noteSnapshot
+        )
+        if outcome == .saved {
+            TerminalAccessibilityAnnouncer.announce(
+                String(
+                    localized: "Document note updated",
+                    comment: "VoiceOver announcement after editing the document note")
+            )
+        }
+        return outcome
     }
     private func changeNoteStatus(
         id: String, status: PlanAnnotationStatus, noteDoc: RenderedDocument, noteSnapshot: MarkdownDocumentSnapshot
@@ -163,15 +169,7 @@ extension DocumentPaneView {
         // menu): hiding removes pills and highlights across the whole
         // document, and VoiceOver hears nothing from the pixels changing.
         .onChange(of: hideResolved) { _, hidden in
-            TerminalAccessibilityAnnouncer.announce(
-                hidden
-                    ? String(
-                        localized: "Resolved annotations hidden",
-                        comment: "VoiceOver announcement when the resolved-annotations filter turns on")
-                    : String(
-                        localized: "Resolved annotations shown",
-                        comment: "VoiceOver announcement when the resolved-annotations filter turns off")
-            )
+            announceAnnotationVisibility(hidden: hidden)
         }
         .onChange(of: DocumentCopyModePolicy.isAvailable(in: annotationProjection)) { _, available in
             if !available {
@@ -180,6 +178,17 @@ extension DocumentPaneView {
         }
     }
 
+    private func announceAnnotationVisibility(hidden: Bool) {
+        TerminalAccessibilityAnnouncer.announce(
+            hidden
+                ? String(
+                    localized: "Resolved annotations hidden",
+                    comment: "VoiceOver announcement when the resolved-annotations filter turns on")
+                : String(
+                    localized: "Resolved annotations shown",
+                    comment: "VoiceOver announcement when the resolved-annotations filter turns off")
+        )
+    }
     @ViewBuilder private func annotationFilter(copyModeAvailable: Bool, resolvedCount: Int) -> some View {
         let copyModePresentation = DocumentCopyModePresentation(isCopyMode: isCopyMode)
         if copyModeAvailable {

@@ -109,6 +109,9 @@ extension CommandBridgeEnactor {
             return
         }
 
+        probeLegacySession(sessionID)
+    }
+    private func probeLegacySession(_ sessionID: TerminalSessionID) {
         let hostSessionID = hostSessionID
         let paneID = paneID
         legacyExitProbeGeneration &+= 1
@@ -116,10 +119,7 @@ extension CommandBridgeEnactor {
         let sessionExistsProvider = sessionExistsProvider
         Task { @MainActor [weak self, hostSessionID, paneID, sessionID, probeGeneration, sessionExistsProvider] in
             let sessionExists = await sessionExistsProvider(sessionID)
-            guard let self else {
-                return
-            }
-            guard self.legacyExitProbeGeneration == probeGeneration else {
+            guard let self, self.legacyExitProbeGeneration == probeGeneration else {
                 return
             }
             guard self.hostSessionID == hostSessionID,
@@ -206,51 +206,8 @@ extension CommandBridgeEnactor {
 
         switch command {
         case .respawnFresh, .reconnect:
-            // Both mechanically re-attach: `amx attach` recreates a dead daemon
-            // (respawnFresh) or reconnects a live one (reconnect). The only
-            // difference is chrome handling on the next `attached` event, which
-            // the incarnation hook owns.
-            //
-            // Count crash recovery, including a missing session-end report.
-            // A user detach reconnects to a healthy daemon and must not
-            // exhaust the crash budget.
-            if command == .respawnFresh {
-                respawnLedger.recordRespawnAttempt()
-            }
-            // Clear the in-flight flag before re-arming: `createSurfaceIfNeeded`
-            // guards on `!exitProbeInFlight`, so it must read false for the
-            // re-attach to proceed.
-            exitProbeInFlight = false
-            errorLatched = false
-            host.shellCommandFinishedIdleLatched = false
-            // A dead daemon's OSC 9;4 progress is definitely stale, and the
-            // remounted view would paint it until the fresh incarnation's
-            // `attached` event drains through `onFreshDaemonIncarnation`
-            // (which owns the reset for ambiguous respawns — a nil/unknown
-            // reason may be a same-daemon reconnect whose progress is live).
-            // Clear it BEFORE remount so the new surface's first frame is
-            // clean.
-            if reason == .daemonDied {
-                sessionStore.updatePane(
-                    sessionID: hostSessionID,
-                    paneID: paneID,
-                    progressReport: TerminalProgressReport(state: .remove)
-                )
-            }
-            guard let currentPane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
-                let recovery = sessionStore.healCommandBridgePaneInPlace(
-                    sessionID: hostSessionID,
-                    paneID: paneID,
-                    metadata: currentPane.terminalBackendMetadata
-                )
-            else {
-                return
-            }
-            host.pane = recovery.pane
-            host.paneID = recovery.paneID
-            sessionID = recovery.terminalSessionID
-            host.remountFreshSurfaceAfterCommandBridgeHeal(recovery)
 
+            recoverSession(command: command, reason: reason)
         case .markExited:
             // A clean shell exit (or bridge disabled): the session is genuinely
             // over, so route through the SAME path a normal non-bridge clean
@@ -299,4 +256,51 @@ extension CommandBridgeEnactor {
         }
     }
 
+    private func recoverSession(command: BridgeSessionEndCommand, reason: SessionEndReason?) {
+        // Both mechanically re-attach: `amx attach` recreates a dead daemon
+        // (respawnFresh) or reconnects a live one (reconnect). The only
+        // difference is chrome handling on the next `attached` event, which
+        // the incarnation hook owns.
+        //
+        // Count crash recovery, including a missing session-end report.
+        // A user detach reconnects to a healthy daemon and must not
+        // exhaust the crash budget.
+        if command == .respawnFresh {
+            respawnLedger.recordRespawnAttempt()
+        }
+        // Clear the in-flight flag before re-arming: `createSurfaceIfNeeded`
+        // guards on `!exitProbeInFlight`, so it must read false for the
+        // re-attach to proceed.
+        exitProbeInFlight = false
+        errorLatched = false
+        host.shellCommandFinishedIdleLatched = false
+        // A dead daemon's OSC 9;4 progress is definitely stale, and the
+        // remounted view would paint it until the fresh incarnation's
+        // `attached` event drains through `onFreshDaemonIncarnation`
+        // (which owns the reset for ambiguous respawns — a nil/unknown
+        // reason may be a same-daemon reconnect whose progress is live).
+        // Clear it BEFORE remount so the new surface's first frame is
+        // clean.
+        if reason == .daemonDied {
+            sessionStore.updatePane(
+                sessionID: hostSessionID,
+                paneID: paneID,
+                progressReport: TerminalProgressReport(state: .remove)
+            )
+        }
+        guard let currentPane = sessionStore.session(id: hostSessionID)?.layout.pane(id: paneID),
+            let recovery = sessionStore.healCommandBridgePaneInPlace(
+                sessionID: hostSessionID,
+                paneID: paneID,
+                metadata: currentPane.terminalBackendMetadata
+            )
+        else {
+            return
+        }
+        host.pane = recovery.pane
+        host.paneID = recovery.paneID
+        sessionID = recovery.terminalSessionID
+        host.remountFreshSurfaceAfterCommandBridgeHeal(recovery)
+
+    }
 }

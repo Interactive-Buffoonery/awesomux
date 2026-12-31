@@ -46,28 +46,6 @@ struct FullCommentPopover: View {
     @State private var presentationID: UUID?
     @State private var isEditFieldFocused = false
 
-    private var isResolved: Bool { annotation.status == .resolved }
-
-    private var canSubmit: Bool {
-        AnnotationSaveRecovery.canSubmitExistingAnnotation(
-            isSubmitting: submission.isInFlight,
-            outcome: recovery
-        )
-    }
-
-    private var headerLabel: String {
-        var parts = ["NOTE \(displayNumber)"]
-        switch annotation.intent {
-        case .comment: break
-        case .replace: parts.append("REPLACE")
-        case .delete: parts.append("DELETE")
-        }
-        if annotation.author != .user {
-            parts.append(annotation.author.rawValue.uppercased())
-        }
-        return parts.joined(separator: " · ")
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Header
@@ -319,6 +297,27 @@ struct FullCommentPopover: View {
 
 }
 extension FullCommentPopover {
+    private var isResolved: Bool { annotation.status == .resolved }
+
+    private var canSubmit: Bool {
+        AnnotationSaveRecovery.canSubmitExistingAnnotation(
+            isSubmitting: submission.isInFlight,
+            outcome: recovery
+        )
+    }
+
+    private var headerLabel: String {
+        var parts = ["NOTE \(displayNumber)"]
+        switch annotation.intent {
+        case .comment: break
+        case .replace: parts.append("REPLACE")
+        case .delete: parts.append("DELETE")
+        }
+        if annotation.author != .user {
+            parts.append(annotation.author.rawValue.uppercased())
+        }
+        return parts.joined(separator: " · ")
+    }
     private func saveEdit() {
         let trimmed = draft.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }

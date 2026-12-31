@@ -143,17 +143,7 @@ extension DocumentGroupView {
         return DocumentPaneSendBar.resolveHandoffTarget(
             in: session.layout,
             for: documentID,
-            isIntegrationEnabled: { kind in
-                switch kind {
-                case .claudeCode: integrations.claudeCode.enabled
-                case .codex: integrations.codex.enabled
-                case .openCode: integrations.openCode.enabled
-                case .pi: integrations.pi.enabled
-                case .grok: integrations.grok.enabled
-                case .antigravity: integrations.antigravity.enabled
-                case .shell, .hermes, .generic: false
-                }
-            },
+            isIntegrationEnabled: { Self.isIntegrationEnabled($0, integrations: integrations) },
             agentBinaryPath: { kind in
                 switch kind {
                 case .claudeCode: integrations.claudeCode.binaryPath
@@ -171,6 +161,17 @@ extension DocumentGroupView {
         )
     }
 
+    private static func isIntegrationEnabled(_ kind: AgentKind, integrations: AgentIntegrationsConfig) -> Bool {
+        switch kind {
+        case .claudeCode: integrations.claudeCode.enabled
+        case .codex: integrations.codex.enabled
+        case .openCode: integrations.openCode.enabled
+        case .pi: integrations.pi.enabled
+        case .grok: integrations.grok.enabled
+        case .antigravity: integrations.antigravity.enabled
+        case .shell, .hermes, .generic: false
+        }
+    }
     /// Copies Codex drafts; stages other providers into the PINNED terminal.
     /// Codex availability authorizes clipboard delivery only. Re-resolves the
     /// pinned document at submit (the target may have died or its association

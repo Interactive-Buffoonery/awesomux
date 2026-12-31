@@ -57,21 +57,7 @@ extension CommandBridgeEnactor {
             if let channel,
                 let command = attachCommand(status: channel)
             {
-                let recoveryExpectationToken =
-                    mode == .existingOnly
-                    ? SessionRecoveryConfirmationCenter.shared.expectationToken(
-                        for: pane.terminalSessionID
-                    ) : nil
-                guard mode != .existingOnly || recoveryExpectationToken != nil else {
-                    try? FileManager.default.removeItem(at: channel.fileURL)
-                    beginStatusWatch(channel: nil)
-                    latchErrorDeferringChrome(clearBackendMetadata: false)
-                    return .localShell
-                }
-                beginStatusWatch(
-                    channel: channel, recoveryExpectationToken: recoveryExpectationToken
-                )
-                return .bridgeAttach(command)
+                return beginAttachWatch(for: pane, mode: mode, channel: channel, command: command)
             }
             // No usable channel: drop any file we just minted (nothing will ever
             // write it) and clear the stale watcher. Ordinary attach keeps its
@@ -314,4 +300,23 @@ extension CommandBridgeEnactor {
         }
     }
 
+    private func beginAttachWatch(for pane: TerminalPane, mode: AmxAttachMode, channel: AmxStatusChannel, command: String)
+        -> SurfaceLaunchCommand
+    {
+        let recoveryExpectationToken =
+            mode == .existingOnly
+            ? SessionRecoveryConfirmationCenter.shared.expectationToken(
+                for: pane.terminalSessionID
+            ) : nil
+        guard mode != .existingOnly || recoveryExpectationToken != nil else {
+            try? FileManager.default.removeItem(at: channel.fileURL)
+            beginStatusWatch(channel: nil)
+            latchErrorDeferringChrome(clearBackendMetadata: false)
+            return .localShell
+        }
+        beginStatusWatch(
+            channel: channel, recoveryExpectationToken: recoveryExpectationToken
+        )
+        return .bridgeAttach(command)
+    }
 }

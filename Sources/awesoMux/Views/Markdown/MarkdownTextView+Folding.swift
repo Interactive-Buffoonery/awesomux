@@ -79,7 +79,7 @@ extension MarkdownTextView {
     /// a caret at the fold point — AppKit keeps the stale indices otherwise,
     /// which after a fold highlight unrelated text further down.
     ///
-    /// `oldCollapsed` and `newCollapsed` are both applied to the SAME unfolded
+    /// `collapsedSections.from` and `collapsedSections.to` are both applied to the SAME unfolded
     /// `doc`, so one call covers a fold, an unfold, and a Collapse All that does
     /// both at once. Only valid while `doc` and `index` are unchanged across the
     /// pass. The caller checks this first. Mapping through source spans loses
@@ -89,12 +89,11 @@ extension MarkdownTextView {
         _ selection: NSRange,
         in doc: RenderedDocument,
         index: BranchDiffSectionIndex?,
-        from oldCollapsed: Set<String>,
-        to newCollapsed: Set<String>,
+        collapsedSections: (from: Set<String>, to: Set<String>),
         replacementLength: Int
     ) -> NSRange {
-        let wasHidden = hiddenRuns(oldCollapsed, index: index)
-        let isHidden = hiddenRuns(newCollapsed, index: index)
+        let wasHidden = hiddenRuns(collapsedSections.from, index: index)
+        let isHidden = hiddenRuns(collapsedSections.to, index: index)
         let selectionEnd = selection.location + selection.length
 
         var oldOffset = 0  // walks the string the selection was taken from
@@ -122,7 +121,7 @@ extension MarkdownTextView {
             let end = oldOffset + length
             oldOffset = end
             guard inNew else {
-                if firstRemovedStart == nil { firstRemovedStart = start }
+                firstRemovedStart = firstRemovedStart ?? start
                 // Half-open on both sides: a boundary sitting exactly on the
                 // edge of a removed run belongs to its surviving neighbour.
                 if collapsePoint == nil, selection.location < end, selectionEnd > start {

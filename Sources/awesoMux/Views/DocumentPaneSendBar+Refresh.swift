@@ -171,26 +171,7 @@ extension DocumentPaneSendBar {
                     .frame(height: 28)
                     .accessibilityLabel(readOnlySnapshotAccessibilityLabel(origin: origin))
                 } else {
-                    HStack(spacing: 8) {
-                        if isRemoteRefreshing {
-                            ProgressView()
-                                .controlSize(.small)
-                                .accessibilityHidden(true)
-                        }
-                        SendToAgentButton(
-                            purpose: .refreshRemoteSnapshot,
-                            title: String(
-                                localized: "Refresh",
-                                comment:
-                                    "Send-bar button title on a remote Markdown snapshot tab that re-fetches over SSH"
-                            ),
-                            failed: false,
-                            isBusy: isRemoteRefreshing,
-                            unavailableDescription: nil,
-                            action: refreshRemoteSnapshot
-                        )
-                        .frame(height: 28)
-                    }
+                    remoteRefreshButton()
                 }
             }
             if remoteMarkdownRefresh != nil {
@@ -236,5 +217,28 @@ extension DocumentPaneSendBar {
         else { return }
         remoteRefreshRequested = true
         remoteMarkdownRefresh.run(session.id, pane.id) { remoteRefreshRequested = false }
+    }
+
+    private func remoteRefreshButton() -> some View {
+        HStack(spacing: 8) {
+            if isRemoteRefreshing {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+            }
+            SendToAgentButton(
+                purpose: .refreshRemoteSnapshot,
+                title: String(
+                    localized: "Refresh",
+                    comment:
+                        "Send-bar button title on a remote Markdown snapshot tab that re-fetches over SSH"
+                ),
+                failed: false,
+                isBusy: isRemoteRefreshing,
+                unavailableDescription: nil,
+                action: refreshRemoteSnapshot
+            )
+            .frame(height: 28)
+        }
     }
 }

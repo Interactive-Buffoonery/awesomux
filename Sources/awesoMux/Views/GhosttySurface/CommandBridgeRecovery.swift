@@ -216,7 +216,7 @@ extension CommandBridgeEnactor {
         }
         while lines.last == "" { lines.removeLast() }
         let bytes = lines.joined(separator: "\n").utf8.suffix(4096).drop(while: { $0 & 0xC0 == 0x80 })
-        var tail = String(decoding: bytes, as: UTF8.self)
+        guard var tail = String(bytes: bytes, encoding: .utf8) else { return nil }
         while tail.hasPrefix("\n") { tail.removeFirst() }
         return UnicodeHygiene.containsVisibleScalar(tail) ? tail : nil
     }

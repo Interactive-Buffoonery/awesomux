@@ -170,6 +170,10 @@ extension GhosttySurfaceNSView {
             return
         }
 
+        scheduleSettledSurfaceCreation()
+    }
+    private func scheduleSettledSurfaceCreation() {
+
         // Cold start: SwiftUI/AppKit can step the window through intermediate
         // frames while scene placement, screen constraints, and split layout
         // settle. Spawning mid-ramp bakes a too-narrow PTY that one-shot

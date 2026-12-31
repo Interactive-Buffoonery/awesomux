@@ -65,25 +65,7 @@ extension GhosttySurfaceNSView {
             exitCode: exitCode,
             at: finishedAt
         )
-        let foregroundProcess = foregroundProcessLivenessAndSample(includeLibprocSample: true)
-        let observedPane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)
-        let foregroundCommand =
-            if commandBridgeSessionID != nil {
-                commandBridgeEnactor.foregroundComm()
-            } else {
-                foregroundProcess.sample?.comm
-            }
-        let justObservedSSHClient = sessionStore.clearManagedSSHObservationIfExitedToLocalShell(
-            sessionID: sessionID,
-            paneID: paneID,
-            liveness: foregroundProcess.liveness,
-            foregroundCommand: foregroundCommand,
-            localShellOwnsTerminal: observedPane.map {
-                $0.hasObservedManagedSSH || $0.hasObservedPendingRemoteSSHProcess
-            } == true
-                && localShellOwnsTerminal(sample: foregroundProcess.sample)
-        )
-        resetAgentChromeIfEnteringSSH(justObservedSSHClient: justObservedSSHClient)
+        refreshSSHAfterCommand()
 
         let isShellSession = isShellPane
         if isShellSession {
@@ -123,6 +105,38 @@ extension GhosttySurfaceNSView {
         case .noop:
             break
         }
+    }
+
+    private func refreshSSHAfterCommand() {
+        let foregroundProcess = foregroundProcessLivenessAndSample(includeLibprocSample: true)
+        let observedPane = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)
+        let foregroundCommand =
+            if commandBridgeSessionID != nil {
+                commandBridgeEnactor.foregroundComm()
+            } else {
+                foregroundProcess.sample?.comm
+            }
+        let justObservedSSHClient = sessionStore.clearManagedSSHObservationIfExitedToLocalShell(
+            sessionID: sessionID,
+            paneID: paneID,
+            liveness: foregroundProcess.liveness,
+            foregroundCommand: foregroundCommand,
+            localShellOwnsTerminal: observedPane.map {
+                $0.hasObservedManagedSSH || $0.hasObservedPendingRemoteSSHProcess
+            } == true
+                && localShellOwnsTerminal(sample: foregroundProcess.sample)
+        )
+        resetAgentChromeIfEnteringSSH(justObservedSSHClient: justObservedSSHClient)
+    }
+    /// `amx attach` re-sends its size on SIGWINCH. The daemon counts that as
+    /// the pane the user last looked at when choosing the next leader.
+    @MainActor
+    func nudgeAmxAttachAttention() {
+        guard NSApp.isActive, window?.isKeyWindow == true, commandBridgeSessionID != nil, let surface,
+            !ghostty_surface_process_exited(surface),
+            let processGroup = pid_t(exactly: ghostty_surface_foreground_pid(surface)), processGroup > 0
+        else { return }
+        killpg(processGroup, SIGWINCH)
     }
 
     /// Side effects for the `.clearStaleError` decision: drop the red error
