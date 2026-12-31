@@ -207,7 +207,13 @@ def submodule_source(path):
 
 
 def source():
-    paths = sorted(set(PRODUCTION + [str(p.relative_to(ROOT)) for p in HERE.iterdir() if p.is_file()]))
+    paths = set(PRODUCTION)
+    for name in PRODUCTION:
+        path = ROOT / name
+        if path.suffix == ".swift":
+            paths.update(str(p.relative_to(ROOT)) for p in path.parent.glob(path.stem + "+*.swift"))
+    paths.update(str(p.relative_to(ROOT)) for p in HERE.iterdir() if p.is_file())
+    paths = sorted(paths)
     return {"head": run(["git", "rev-parse", "HEAD"], cwd=ROOT),
             "dirtyDiffSHA256": hashlib.sha256(subprocess.check_output(
                 ["git", "diff", "HEAD", "--binary"], cwd=ROOT)).hexdigest(),
