@@ -197,7 +197,7 @@ struct BranchChangesOpener: Sendable {
         let baseRef: String
     }
 
-    func open(
+    private func open(
         context: ComparisonContext,
         comparison: BranchChangesComparison,
         expectedAutomaticCacheURL: URL?,
