@@ -266,7 +266,7 @@ extension SidebarSessionTile {
 
         peekTask?.cancel()
         peekTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(180))
+            try? await ContinuousClock().sleep(for: .milliseconds(180))
             guard !Task.isCancelled else {
                 return
             }

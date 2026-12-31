@@ -273,7 +273,7 @@ extension DocumentGroupView {
                 ) ?? Self.revisionExpandedDuration
             if remaining > .zero {
                 do {
-                    try await Task.sleep(for: remaining)
+                    try await ContinuousClock().sleep(for: remaining)
                 } catch {
                     revisionMonitor.recordActiveViewingTime(
                         clock.now - startedAt,

@@ -111,7 +111,7 @@ extension AppDelegate {
             return
         }
         pendingWorkspaceAnnouncementTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await ContinuousClock().sleep(for: .milliseconds(500))
             guard let self else {
                 return
             }
@@ -236,7 +236,7 @@ extension AppDelegate {
     private func scheduleDockBadgeAnnouncement() {
         pendingDockBadgeAnnouncement?.cancel()
         pendingDockBadgeAnnouncement = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await ContinuousClock().sleep(for: .milliseconds(500))
             guard !Task.isCancelled else {
                 return
             }

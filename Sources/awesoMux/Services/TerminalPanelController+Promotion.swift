@@ -142,7 +142,7 @@ extension TerminalPanelController {
             // Always clear the re-entry guard, even on cancellation.
             defer { self.pendingPromotionTask = nil }
 
-            await self.sleep(motion.compressDelay)
+            await self.waitForMotion(motion.compressDelay)
             guard !Task.isCancelled else { return }
             if motion.compressDelay > .zero {
                 withAnimation(.easeOut(duration: 0.08)) {
@@ -150,7 +150,7 @@ extension TerminalPanelController {
                 }
             }
 
-            await self.sleep(motion.tabInsertionDelay - motion.compressDelay)
+            await self.waitForMotion(motion.tabInsertionDelay - motion.compressDelay)
             guard !Task.isCancelled else { return }
             let tabAnimation: Animation? =
                 motion.tabInsertionDuration == 0
@@ -175,7 +175,7 @@ extension TerminalPanelController {
         motion: FloatingPanelPromotionMotion, workspaceID: TerminalSession.ID, sessionStore: SessionStore,
         promotedSessionID: TerminalSession.ID, promotedPaneID: TerminalPane.ID
     ) async {
-        await self.sleep(motion.dismissDelay - motion.tabInsertionDelay)
+        await self.waitForMotion(motion.dismissDelay - motion.tabInsertionDelay)
         guard !Task.isCancelled else { return }
         // INT-799: a workspace switch mid-animation leaves the shared panel
         // showing another workspace's slot. Always settle this promotion's
@@ -189,7 +189,7 @@ extension TerminalPanelController {
         // Selection the user currently sees, captured before the settle sleep.
         let selectionAtDetach = sessionStore.selectedSessionID
 
-        await self.sleep(motion.selectionDelay - motion.dismissDelay)
+        await self.waitForMotion(motion.selectionDelay - motion.dismissDelay)
         guard !Task.isCancelled else { return }
         // INT-799: `ownsVisiblePanel` was snapshotted before this await; a
         // workspace switch or a re-opened floating panel during the settle
@@ -210,7 +210,7 @@ extension TerminalPanelController {
 
         let pulseClearDelay = motion.settleDelay - motion.selectionDelay
         if pulseClearDelay > .zero {
-            await self.sleep(pulseClearDelay)
+            await self.waitForMotion(pulseClearDelay)
         } else {
             await Task.yield()
         }

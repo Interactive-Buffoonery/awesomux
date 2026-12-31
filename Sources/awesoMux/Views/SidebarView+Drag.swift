@@ -286,7 +286,7 @@ final class SidebarDragClearScheduler {
     func schedule(after delay: TimeInterval, action: @MainActor @escaping () -> Void) {
         pendingTask?.cancel()
         pendingTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(delay))
+            try? await ContinuousClock().sleep(for: .seconds(delay))
             guard !Task.isCancelled else {
                 return
             }
@@ -311,7 +311,7 @@ final class SidebarAccessibilityAnnouncer {
     func announce(_ message: String) {
         pendingTask?.cancel()
         pendingTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await ContinuousClock().sleep(for: .milliseconds(150))
             guard !Task.isCancelled else {
                 return
             }

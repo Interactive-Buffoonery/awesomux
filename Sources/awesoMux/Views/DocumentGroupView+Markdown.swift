@@ -27,7 +27,7 @@ extension DocumentGroupView {
                     settleTask?.cancel()
                     let fileName = document.fileURL.lastPathComponent
                     settleTask = Task { @MainActor in
-                        try? await Task.sleep(for: Self.resolveSettleInterval)
+                        try? await ContinuousClock().sleep(for: Self.resolveSettleInterval)
                         guard !Task.isCancelled else { return }
                         if commentResolution.confirmResolve() {
                             showAllResolvedNotice = true

@@ -254,7 +254,7 @@ extension SidebarSessionTile {
             promotionPulseIsBright = true
         }
         promotionPulseTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(motion.pulseInDuration))
+            try? await ContinuousClock().sleep(for: .seconds(motion.pulseInDuration))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: motion.pulseOutDuration)) {
                 promotionPulseIsBright = false

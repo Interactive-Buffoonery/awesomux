@@ -82,7 +82,7 @@ extension DocumentPaneSendBar {
         // Structured reset: when nudgeFailed flips true, sleep 2s then clear it.
         .task(id: nudgeFailed) {
             guard nudgeFailed else { return }
-            try? await Task.sleep(for: .seconds(2))
+            try? await ContinuousClock().sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             // A typed Resume denial must NOT share this flash: its reason is
             // world state (the log is gone, an agent took the terminal), and

@@ -234,7 +234,7 @@ extension CommandBridgeEnactor {
         let paneID = paneID
         exitResolutionPending = true
         Task { @MainActor [weak self, hostSessionID, paneID] in
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await ContinuousClock().sleep(for: .milliseconds(100))
             guard let self else {
                 return
             }

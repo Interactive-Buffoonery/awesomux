@@ -166,7 +166,7 @@ extension GhosttyRuntime {
             for delay in delays {
                 let sleepDelay = max(0, delay - elapsed)
                 if sleepDelay > 0 {
-                    try? await Task.sleep(for: .seconds(sleepDelay))
+                    try? await ContinuousClock().sleep(for: .seconds(sleepDelay))
                 }
                 guard !Task.isCancelled,
                     let self,

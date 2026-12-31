@@ -10,9 +10,9 @@ import SwiftUI
 #endif
 
 extension TerminalPanelController {
-    func sleep(_ duration: Duration) async {
+    func waitForMotion(_ duration: Duration) async {
         guard duration > .zero else { return }
-        try? await Task.sleep(for: duration)
+        try? await ContinuousClock().sleep(for: duration)
     }
 
     func focusPromotedSession(
