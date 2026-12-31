@@ -17,7 +17,7 @@ def read(path):
     return (ROOT / path).read_text()
 
 
-view = read("Sources/awesoMux/Views/TerminalPathBarView.swift")
+view = read("Sources/awesoMux/Views/TerminalPathBarView+Menus.swift")
 method = view.split("    @MainActor\n    private func toggleBranchMenu() {", 1)[1]
 method = "    func toggleBranchMenu() {" + method.split("\n    private func appIcon", 1)[0]
 model = read("Sources/awesoMux/Views/TerminalPathBarModel.swift")

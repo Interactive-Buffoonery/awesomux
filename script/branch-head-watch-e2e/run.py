@@ -9,15 +9,19 @@ ROOT = Path(__file__).resolve().parents[2]
 model = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarModel.swift').read_text()
 path_info = 'struct PathInfo: Sendable {' + model.split('private struct PathInfo {', 1)[1]
 view = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarView.swift').read_text()
-watch = '    func watchHead(' + view.split('    private func watchHead(', 1)[1].split('    private var resolveKey:', 1)[0]
+head = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarView+Head.swift').read_text()
+watch = head[head.index('    func watchHead('):head.index('    var resolveKey:')]
+support = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarSupport.swift').read_text()
+badge_key = support[support.index('struct PathBarForgeBadgeKey:'):support.index('struct PathBarForgeBadgeTaskKey:')]
 watch = watch.replace('        watcher.start()', '        watcher.start()\n        WatcherProbe.latest = watcher')
 ordinary_read = view.split('                let session = session\n', 1)[1].split('                // Advance the classifier', 1)[0]
 ordinary_commit = '                let previousPullRequest' + view.split('                let previousPullRequest', 1)[1].split('                // A pane that became remote', 1)[0]
 ordinary_commit = ordinary_commit.replace('                let revision = headRevision\n', '')
 watch = watch.replace('}.value', '}.value\n                WatcherProbe.completions += 1')
-chip_guard = view.split('                    for await lookup in group {', 1)[1].split('                        switch lookup', 1)[0].replace('else { break }', 'else { return false }')
+chip_guard = view[view.index('                guard !Task.isCancelled, revision == headRevision,'):view.index('                model.gitStatus = gitStatus')]
+chip_guard = chip_guard.replace('else { return }', 'else { return false }')
 path_info = path_info.replace('    let branch: String?', '    var branch: String?').replace('    let gitBranch: String?', '    var gitBranch: String?')
-status_refresh = '    func refreshHeadGitStatus(' + view.split('    private func refreshHeadGitStatus(', 1)[1].split('    @MainActor\n    private func watchHead', 1)[0]
+status_refresh = head[head.index('    func refreshHeadGitStatus('):head.index('    // The watcher retries')]
 formatter = (ROOT / 'Sources/awesoMux/Views/TerminalAccessibilityPathFormatter.swift').read_text().replace('import AwesoMuxCore\n', '')
 fixture = r'''
 struct TerminalSession: Sendable { var workingDirectory: String; var role = "watcher" }
@@ -79,6 +83,7 @@ struct HeadStatusKey: Equatable { var url: URL?; var revision: UInt64; var owner
 }
 @MainActor final class WatchFixture {
     var model: PathInfo
+    var displayedPullRequestMatch: String?
     var headRevision: UInt64 = 0
     var headReadRevision: UInt64 = 0
     var hasResolved = true
@@ -283,7 +288,7 @@ func git(_ root: String, _ args: [String]) throws {
 fixture = fixture.replace('STATUS_REFRESH', status_refresh).replace('WATCH', watch).replace('CHIP_GUARD', chip_guard).replace('ORDINARY_READ', ordinary_read).replace('ORDINARY_COMMIT', ordinary_commit)
 # Only view @State storage is replaced. PathInfo and watchHead execute production source.
 path_info = path_info.replace('    let project: String', '    var pullRequest: String? = "old PR"\n    var gitStatus: String? = "old status"\n    var ciStatus: String? = "old CI"\n    let project: String', 1)
-source = '\n'.join(['import Foundation', path_info, formatter,
+source = '\n'.join(['import Foundation', badge_key, path_info, formatter,
     (ROOT / 'Sources/awesoMux/Services/GitRepoRootLocator.swift').read_text(),
     (ROOT / 'Sources/awesoMux/Services/DocumentFileWatcher.swift').read_text().replace('self.onChange()', 'WatcherProbe.deliver(self.onChange)').replace('            onChange()', '            WatcherProbe.deliver(onChange)'), fixture])
 with tempfile.TemporaryDirectory(prefix='awesomux-head-watch-') as directory:
