@@ -59,7 +59,7 @@ public func awaitSignal(
     sourceLocation: SourceLocation = SourceLocation(fileID: #fileID, filePath: #filePath, line: #line, column: #column),
     _ register: (SignalResumer) -> Void
 ) async -> Bool {
-    let signalled = await withCheckedContinuation(isolation: isolation) { continuation in
+    let signalled = await withCheckedContinuation { continuation in
         let resumer = SignalResumer(continuation)
         register(resumer)
         resumer.arm(deadline)

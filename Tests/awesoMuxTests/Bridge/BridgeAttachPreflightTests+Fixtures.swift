@@ -46,7 +46,7 @@ actor AttachGate {
     func waitOnceForForward(_ command: String) async {
         guard armed, command.contains("-O forward") else { return }
         armed = false
-        await withTaskCancellationHandler {
+        _ = await withTaskCancellationHandler {
             await awaitSignal { continuation in
                 if released {
                     continuation.resume()

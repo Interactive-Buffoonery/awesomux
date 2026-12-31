@@ -35,7 +35,7 @@ import Testing
             ))
         let intent = try #require(layout.layoutIntent)
         let data = try JSONEncoder().encode(intent)
-        let json = try #require(try JSONSerialization.jsonObject(with: data))
+        let json = try JSONSerialization.jsonObject(with: data)
 
         var keys: Set<String> = []
         collectKeys(json, into: &keys)
