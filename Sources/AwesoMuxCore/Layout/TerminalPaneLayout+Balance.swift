@@ -36,8 +36,8 @@ private struct BalanceSizing {
         let first = BalanceSizing(split.first)
         let second = BalanceSizing(split.second)
         let axis = split.orientation.balanceAxis
-        let a = Double(first.minimum[keyPath: axis])
-        let b = Double(second.minimum[keyPath: axis])
+        let firstMinimum = Double(first.minimum[keyPath: axis])
+        let secondMinimum = Double(second.minimum[keyPath: axis])
         let halfDivider = Self.divider / 2
 
         var minimum = CGSize(
@@ -46,9 +46,9 @@ private struct BalanceSizing {
         )
         minimum[keyPath: axis] = CGFloat(
             max(
-                a + b + Self.divider,
-                (a + halfDivider) / TerminalSplit.fractionRange.upperBound,
-                (b + halfDivider) / TerminalSplit.fractionRange.upperBound
+                firstMinimum + secondMinimum + Self.divider,
+                (firstMinimum + halfDivider) / TerminalSplit.fractionRange.upperBound,
+                (secondMinimum + halfDivider) / TerminalSplit.fractionRange.upperBound
             ))
         self.node = .split(split, first, second)
         self.minimum = minimum
@@ -99,22 +99,26 @@ private struct BalanceSizing {
         }
     }
 
+    private struct Allocation {
+        let fraction: Double
+        let first: Double
+        let second: Double
+    }
+
     private static func allocation(
         length: Double,
         target: Double,
         firstMinimum: Double,
         secondMinimum: Double
-    ) -> (fraction: Double, first: Double, second: Double)? {
+    ) -> Allocation? {
         let halfDivider = divider / 2
         let lower = max(TerminalSplit.fractionRange.lowerBound, (firstMinimum + halfDivider) / length)
         let upper = min(TerminalSplit.fractionRange.upperBound, 1 - (secondMinimum + halfDivider) / length)
         guard target.isFinite, lower <= upper else { return nil }
 
-        typealias Allocation = (fraction: Double, first: Double, second: Double)
-
         func extents(_ fraction: Double) -> Allocation {
             // Keep the renderer's operation order on both sides of the divider.
-            (fraction, length * fraction - halfDivider, length * (1 - fraction) - halfDivider)
+            Allocation(fraction: fraction, first: length * fraction - halfDivider, second: length * (1 - fraction) - halfDivider)
         }
 
         func meetsClosedBounds(_ candidate: Allocation) -> Bool {

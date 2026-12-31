@@ -32,11 +32,18 @@ public struct MarkdownFrontMatter: Equatable, Sendable {
         return nil
     }
 
+    private struct Line {
+        let startIndex: String.Index
+        let text: String
+        let nextIndex: String.Index
+        let nextOffset: Int
+    }
+
     private static func line(
         in source: String,
         startingAt startIndex: String.Index,
         byteOffset: Int
-    ) -> (startIndex: String.Index, text: String, nextIndex: String.Index, nextOffset: Int) {
+    ) -> Line {
         let lineEnd = source[startIndex...].firstIndex(where: { $0 == "\n" || $0 == "\r\n" }) ?? source.endIndex
         let nextIndex = lineEnd == source.endIndex ? source.endIndex : source.index(after: lineEnd)
         let nextOffset = byteOffset + source[startIndex..<nextIndex].utf8.count
@@ -45,7 +52,7 @@ public struct MarkdownFrontMatter: Equatable, Sendable {
         if textEnd > startIndex, source[source.index(before: textEnd)] == "\r" {
             textEnd = source.index(before: textEnd)
         }
-        return (startIndex, String(source[startIndex..<textEnd]), nextIndex, nextOffset)
+        return Line(startIndex: startIndex, text: String(source[startIndex..<textEnd]), nextIndex: nextIndex, nextOffset: nextOffset)
     }
 
     private static func isDelimiter(_ line: String, allowBOM: Bool) -> Bool {

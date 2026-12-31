@@ -19,29 +19,35 @@ struct AgentActionFlowLayout: Layout {
         }
     }
 
-    private func arrangement(width: CGFloat?, subviews: Subviews) -> (size: CGSize, origins: [CGPoint], sizes: [CGSize]) {
+    private struct Arrangement {
+        let size: CGSize
+        let origins: [CGPoint]
+        let sizes: [CGSize]
+    }
+
+    private func arrangement(width: CGFloat?, subviews: Subviews) -> Arrangement {
         let finiteWidth = width.flatMap { $0.isFinite ? max(0, $0) : nil }
         let availableWidth = finiteWidth ?? .infinity
         var origins: [CGPoint] = []
         var sizes: [CGSize] = []
-        var x: CGFloat = 0
-        var y: CGFloat = 0
+        var cursorX: CGFloat = 0
+        var cursorY: CGFloat = 0
         var rowHeight: CGFloat = 0
         var usedWidth: CGFloat = 0
         for subview in subviews {
             let ideal = subview.sizeThatFits(.unspecified)
             let size = subview.sizeThatFits(ProposedViewSize(width: min(ideal.width, availableWidth), height: nil))
-            if x > 0, x + size.width > availableWidth {
-                x = 0
-                y += rowHeight + spacing
+            if cursorX > 0, cursorX + size.width > availableWidth {
+                cursorX = 0
+                cursorY += rowHeight + spacing
                 rowHeight = 0
             }
-            origins.append(CGPoint(x: x, y: y))
+            origins.append(CGPoint(x: cursorX, y: cursorY))
             sizes.append(size)
-            usedWidth = max(usedWidth, x + size.width)
+            usedWidth = max(usedWidth, cursorX + size.width)
             rowHeight = max(rowHeight, size.height)
-            x += size.width + spacing
+            cursorX += size.width + spacing
         }
-        return (CGSize(width: finiteWidth ?? usedWidth, height: y + rowHeight), origins, sizes)
+        return Arrangement(size: CGSize(width: finiteWidth ?? usedWidth, height: cursorY + rowHeight), origins: origins, sizes: sizes)
     }
 }

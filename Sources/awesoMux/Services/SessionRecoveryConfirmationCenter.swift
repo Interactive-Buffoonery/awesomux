@@ -3,17 +3,29 @@ import Foundation
 
 @MainActor
 final class SessionRecoveryConfirmationCenter {
+    private struct Expectation {
+        let token: UUID
+        let daemonPID: Int32?
+        let createdEpoch: Int
+    }
+
+    private struct Waiter {
+        let token: UUID
+        let timeout: Duration
+        let continuation: CheckedContinuation<Bool, Never>
+    }
+
     static let shared = SessionRecoveryConfirmationCenter()
     private var confirmed: [TerminalSessionID: UUID] = [:]
     private var attachStarted: Set<TerminalSessionID> = []
-    private var waiters: [TerminalSessionID: (token: UUID, timeout: Duration, continuation: CheckedContinuation<Bool, Never>)] = [:]
-    private var expectations: [TerminalSessionID: (token: UUID, daemonPID: Int32?, createdEpoch: Int)] = [:]
+    private var waiters: [TerminalSessionID: Waiter] = [:]
+    private var expectations: [TerminalSessionID: Expectation] = [:]
 
     func begin(_ id: TerminalSessionID, daemonPID: Int32?, createdEpoch: Int) {
         cancel(id)
         confirmed.removeValue(forKey: id)
         attachStarted.remove(id)
-        expectations[id] = (UUID(), daemonPID, createdEpoch)
+        expectations[id] = Expectation(token: UUID(), daemonPID: daemonPID, createdEpoch: createdEpoch)
     }
 
     func expectationToken(for id: TerminalSessionID) -> UUID? {
@@ -84,7 +96,7 @@ final class SessionRecoveryConfirmationCenter {
                 if let previous = waiters.removeValue(forKey: id) {
                     previous.continuation.resume(returning: false)
                 }
-                waiters[id] = (token, timeout, continuation)
+                waiters[id] = Waiter(token: token, timeout: timeout, continuation: continuation)
                 if attachStarted.contains(id) {
                     scheduleTimeout(for: id, token: token, timeout: timeout)
                 } else {

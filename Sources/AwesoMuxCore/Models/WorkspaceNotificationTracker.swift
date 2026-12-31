@@ -24,6 +24,12 @@ public struct WorkspaceNotificationTracker: Sendable {
         permissionDeadlines.removeAll()
     }
 
+    private struct PendingEmission {
+        let session: TerminalSession
+        let groupName: String
+        var kind: WorkspaceNotificationEvent.Kind
+    }
+
     public mutating func notificationEvents(
         afterUpdating groups: [SessionGroup],
         selectedSessionID: TerminalSession.ID?,
@@ -37,7 +43,7 @@ public struct WorkspaceNotificationTracker: Sendable {
         // One banner per workspace. We collect the first pane in each
         // session that crosses its own baseline, then emit one event per session.
         var firingSessionIDs = Set<TerminalSession.ID>()
-        var pendingEmissions: [(session: TerminalSession, groupName: String, kind: WorkspaceNotificationEvent.Kind)] = []
+        var pendingEmissions: [PendingEmission] = []
         var seenPaneIDs = Set<TerminalPane.ID>()
         var deferredPaneIDs = Set<TerminalPane.ID>()
 
@@ -132,7 +138,7 @@ public struct WorkspaceNotificationTracker: Sendable {
                             // even when a sibling turn-end also crossed.
                             let kind: WorkspaceNotificationEvent.Kind =
                                 needsAttentionCanNotify ? .needsAttention : .turnDone
-                            pendingEmissions.append((session, group.name, kind))
+                            pendingEmissions.append(PendingEmission(session: session, groupName: group.name, kind: kind))
                         } else if needsAttentionCanNotify,
                             let index = pendingEmissions.firstIndex(where: {
                                 $0.session.id == session.id
