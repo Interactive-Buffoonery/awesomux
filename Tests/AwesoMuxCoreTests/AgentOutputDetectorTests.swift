@@ -137,6 +137,7 @@ extension AgentOutputDetectorTests {
     private func checkHermesPrompts() {
         let introductoryHeading = "Hermes\nThis tool needs permission\nCommand: swift test\n\nDownloading 1%"
         let introductoryCue = detector.attentionCue(in: introductoryHeading, liveAgentKind: .hermes)
+        #expect(introductoryCue != nil)
         checkQuotedPermissions()
         checkPoliteQuestions()
         for oldChoices in ["", "\n[y] yes [n] no"] {
@@ -169,7 +170,6 @@ extension AgentOutputDetectorTests {
     }
 
     private func checkQuotedPermissions() {
-        #expect(introductoryCue != nil)
         let oneLineCommand = "Hermes\nThis tool needs permission\nCommand: printf 'permission required'\n\nDownloading 1%"
         let oneLineCue = detector.attentionCue(in: oneLineCommand, liveAgentKind: .hermes)
         #expect(oneLineCue != nil)

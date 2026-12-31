@@ -6,18 +6,18 @@ import Testing
 struct SidebarWorkspaceMoveIndexTests {
     @Test @MainActor func removingHiddenPrefixBeforeAMoveUsesCurrentStoredOrder() throws {
         let pinned = TerminalSession(title: "pinned", workingDirectory: "~")
-        let a = TerminalSession(title: "a", workingDirectory: "~")
-        let b = TerminalSession(title: "b", workingDirectory: "~")
-        let c = TerminalSession(title: "c", workingDirectory: "~")
-        let group = SessionGroup(name: "work", sessions: [pinned, a, b, c])
+        let first = TerminalSession(title: "a", workingDirectory: "~")
+        let second = TerminalSession(title: "b", workingDirectory: "~")
+        let third = TerminalSession(title: "c", workingDirectory: "~")
+        let group = SessionGroup(name: "work", sessions: [pinned, first, second, third])
         let store = SessionStore(groups: [group])
         store.closeSession(id: pinned.id, captureRecentlyClosed: false)
         let index = try #require(
             SidebarInsertionResolver.storedWorkspaceTargetIndex(
-                sourceID: a.id, visibleTargetIndex: 1,
-                visibleIDs: [a.id, b.id, c.id], storedIDs: store.groups[0].sessions.map(\.id)))
-        store.moveSession(id: a.id, toGroupID: group.id, atIndex: index)
-        #expect(store.groups[0].sessions.map(\.id) == [b.id, a.id, c.id])
+                sourceID: first.id, visibleTargetIndex: 1,
+                visibleIDs: [first.id, second.id, third.id], storedIDs: store.groups[0].sessions.map(\.id)))
+        store.moveSession(id: first.id, toGroupID: group.id, atIndex: index)
+        #expect(store.groups[0].sessions.map(\.id) == [second.id, first.id, third.id])
     }
 
     @Test(arguments: [

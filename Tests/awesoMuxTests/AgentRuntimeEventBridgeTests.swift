@@ -9,115 +9,124 @@ import Testing
 extension SessionPersistenceDomainTests {
     @Suite("Agent runtime event bridge")
     struct AgentRuntimeEventBridgeTests {
-        enum BufferedLifecycleCase: String, CaseIterable {
-            case newWatchConsumesBufferedTerminalSessionEnd
-            case newerBufferedLifecyclePreventsOldSessionEndReplay
-            case finalBufferedRecordIsAuthoritative
-        }
-
         @MainActor
         @Test(arguments: BufferedLifecycleCase.allCases)
         func bufferedLifecycle(_ scenario: BufferedLifecycleCase) throws {
             switch scenario {
-            case .newWatchConsumesBufferedTerminalSessionEnd:
-                try Self.withTemporaryDirectory { directory in
-                    try SessionPersistence.withTemporarySupportDirectory(directory) {
-                        let paneID = TerminalPane.ID()
-                        let eventsDirectory = directory.appending(
-                            path: "runtime-events",
-                            directoryHint: .isDirectory
-                        )
-                        try FileManager.default.createDirectory(
-                            at: eventsDirectory,
-                            withIntermediateDirectories: true
-                        )
-                        let eventFile = eventsDirectory.appending(path: "\(paneID.uuidString).jsonl")
-                        let oldEnd = #"{"v":1,"source":"pi","execution":"idle","phase":"sessionEnd"}"#
-                        try Data((oldEnd + "\n").utf8).write(to: eventFile)
-
-                        let bridge = AgentRuntimeEventBridge()
-                        var appliedEvents: [AgentRuntimeEvent] = []
-                        let environment = bridge.environment(
-                            sessionID: TerminalSession.ID(),
-                            paneID: paneID,
-                            enabledFileDropSources: []
-                        ) { event in
-                            appliedEvents.append(event)
-                        }
-
-                        bridge.drainRuntimeEventsForTesting(paneID: paneID)
-                        #expect(appliedEvents.map(\.phase) == [.sessionEnd])
-
-                        let newStart = #"{"v":1,"source":"pi","execution":"idle","phase":"sessionStart"}"#
-                        let handle = try FileHandle(forWritingTo: environment.eventFileURL)
-                        try handle.seekToEnd()
-                        try handle.write(contentsOf: Data((newStart + "\n").utf8))
-                        try handle.close()
-                        bridge.drainRuntimeEventsForTesting(paneID: paneID)
-
-                        #expect(appliedEvents.map(\.phase) == [.sessionEnd, .sessionStart])
-                        bridge.stopWatchingAll()
-                    }
-                }
-            case .newerBufferedLifecyclePreventsOldSessionEndReplay:
-                try Self.withTemporaryDirectory { directory in
-                    try SessionPersistence.withTemporarySupportDirectory(directory) {
-                        let paneID = TerminalPane.ID()
-                        let eventsDirectory = directory.appending(
-                            path: "runtime-events",
-                            directoryHint: .isDirectory
-                        )
-                        try FileManager.default.createDirectory(
-                            at: eventsDirectory,
-                            withIntermediateDirectories: true
-                        )
-                        let eventFile = eventsDirectory.appending(path: "\(paneID.uuidString).jsonl")
-                        let bufferedEvents = """
-                            {"v":1,"source":"pi","execution":"idle","phase":"sessionEnd"}
-                            {"v":1,"source":"pi","execution":"idle","phase":"sessionStart"}
-                            """
-                        try Data((bufferedEvents + "\n").utf8).write(to: eventFile)
-
-                        let bridge = AgentRuntimeEventBridge()
-                        var appliedEvents: [AgentRuntimeEvent] = []
-                        bridge.environment(
-                            sessionID: TerminalSession.ID(),
-                            paneID: paneID,
-                            enabledFileDropSources: []
-                        ) { appliedEvents.append($0) }
-
-                        #expect(appliedEvents.isEmpty)
-                        bridge.stopWatchingAll()
-                    }
-                }
+            case .watchConsumesBufferedSessionEnd:
+                try checkWatchConsumesBufferedSessionEnd()
+            case .newerLifecycleBlocksOldSessionEnd:
+                try checkNewerLifecycleBlocksOldSessionEnd()
             case .finalBufferedRecordIsAuthoritative:
-                let invalidFinalRecords = [
-                    "not-json",
-                    #"{"v":2,"source":"pi","execution":"idle","phase":"sessionStart"}"#,
-                    #"{"v":1,"source":"future","execution":"idle","phase":"sessionEnd"}"#,
-                    String(repeating: "x", count: AgentRuntimeEvent.maximumLineByteCount + 1),
-                ]
+                try checkFinalBufferedRecordIsAuthoritative()
+            }
+        }
 
-                for invalidFinalRecord in invalidFinalRecords {
-                    try Self.withTemporaryDirectory { directory in
-                        let paneID = TerminalPane.ID()
-                        let eventsDirectory = directory.appending(path: "runtime-events")
-                        try FileManager.default.createDirectory(at: eventsDirectory, withIntermediateDirectories: true)
-                        let eventFile = eventsDirectory.appending(path: "\(paneID.uuidString).jsonl")
-                        let oldEnd = #"{"v":1,"source":"pi","execution":"idle","phase":"sessionEnd"}"#
-                        try Data("\(oldEnd)\n\(invalidFinalRecord)\n".utf8).write(to: eventFile)
+        @MainActor
+        private func checkWatchConsumesBufferedSessionEnd() throws {
+            try Self.withTemporaryDirectory { directory in
+                try SessionPersistence.withTemporarySupportDirectory(directory) {
+                    let paneID = TerminalPane.ID()
+                    let eventsDirectory = directory.appending(
+                        path: "runtime-events",
+                        directoryHint: .isDirectory
+                    )
+                    try FileManager.default.createDirectory(
+                        at: eventsDirectory,
+                        withIntermediateDirectories: true
+                    )
+                    let eventFile = eventsDirectory.appending(path: "\(paneID.uuidString).jsonl")
+                    let oldEnd = #"{"v":1,"source":"pi","execution":"idle","phase":"sessionEnd"}"#
+                    try Data((oldEnd + "\n").utf8).write(to: eventFile)
 
-                        var appliedEvents: [AgentRuntimeEvent] = []
-                        let bridge = AgentRuntimeEventBridge(runtimeEventsDirectoryURL: eventsDirectory)
-                        bridge.environment(
-                            sessionID: TerminalSession.ID(),
-                            paneID: paneID,
-                            enabledFileDropSources: []
-                        ) { appliedEvents.append($0) }
-
-                        #expect(appliedEvents.isEmpty)
-                        bridge.stopWatchingAll()
+                    let bridge = AgentRuntimeEventBridge()
+                    var appliedEvents: [AgentRuntimeEvent] = []
+                    let environment = bridge.environment(
+                        sessionID: TerminalSession.ID(),
+                        paneID: paneID,
+                        enabledFileDropSources: []
+                    ) { event in
+                        appliedEvents.append(event)
                     }
+
+                    bridge.drainRuntimeEventsForTesting(paneID: paneID)
+                    #expect(appliedEvents.map(\.phase) == [.sessionEnd])
+
+                    let newStart = #"{"v":1,"source":"pi","execution":"idle","phase":"sessionStart"}"#
+                    let handle = try FileHandle(forWritingTo: environment.eventFileURL)
+                    try handle.seekToEnd()
+                    try handle.write(contentsOf: Data((newStart + "\n").utf8))
+                    try handle.close()
+                    bridge.drainRuntimeEventsForTesting(paneID: paneID)
+
+                    #expect(appliedEvents.map(\.phase) == [.sessionEnd, .sessionStart])
+                    bridge.stopWatchingAll()
+                }
+            }
+        }
+
+        @MainActor
+        private func checkNewerLifecycleBlocksOldSessionEnd() throws {
+            try Self.withTemporaryDirectory { directory in
+                try SessionPersistence.withTemporarySupportDirectory(directory) {
+                    let paneID = TerminalPane.ID()
+                    let eventsDirectory = directory.appending(
+                        path: "runtime-events",
+                        directoryHint: .isDirectory
+                    )
+                    try FileManager.default.createDirectory(
+                        at: eventsDirectory,
+                        withIntermediateDirectories: true
+                    )
+                    let eventFile = eventsDirectory.appending(path: "\(paneID.uuidString).jsonl")
+                    let bufferedEvents = """
+                        {"v":1,"source":"pi","execution":"idle","phase":"sessionEnd"}
+                        {"v":1,"source":"pi","execution":"idle","phase":"sessionStart"}
+                        """
+                    try Data((bufferedEvents + "\n").utf8).write(to: eventFile)
+
+                    let bridge = AgentRuntimeEventBridge()
+                    var appliedEvents: [AgentRuntimeEvent] = []
+                    bridge.environment(
+                        sessionID: TerminalSession.ID(),
+                        paneID: paneID,
+                        enabledFileDropSources: []
+                    ) { appliedEvents.append($0) }
+
+                    #expect(appliedEvents.isEmpty)
+                    bridge.stopWatchingAll()
+                }
+            }
+        }
+
+        @MainActor
+        private func checkFinalBufferedRecordIsAuthoritative() throws {
+            let invalidFinalRecords = [
+                "not-json",
+                #"{"v":2,"source":"pi","execution":"idle","phase":"sessionStart"}"#,
+                #"{"v":1,"source":"future","execution":"idle","phase":"sessionEnd"}"#,
+                String(repeating: "x", count: AgentRuntimeEvent.maximumLineByteCount + 1),
+            ]
+
+            for invalidFinalRecord in invalidFinalRecords {
+                try Self.withTemporaryDirectory { directory in
+                    let paneID = TerminalPane.ID()
+                    let eventsDirectory = directory.appending(path: "runtime-events")
+                    try FileManager.default.createDirectory(at: eventsDirectory, withIntermediateDirectories: true)
+                    let eventFile = eventsDirectory.appending(path: "\(paneID.uuidString).jsonl")
+                    let oldEnd = #"{"v":1,"source":"pi","execution":"idle","phase":"sessionEnd"}"#
+                    try Data("\(oldEnd)\n\(invalidFinalRecord)\n".utf8).write(to: eventFile)
+
+                    var appliedEvents: [AgentRuntimeEvent] = []
+                    let bridge = AgentRuntimeEventBridge(runtimeEventsDirectoryURL: eventsDirectory)
+                    bridge.environment(
+                        sessionID: TerminalSession.ID(),
+                        paneID: paneID,
+                        enabledFileDropSources: []
+                    ) { appliedEvents.append($0) }
+
+                    #expect(appliedEvents.isEmpty)
+                    bridge.stopWatchingAll()
                 }
             }
         }
@@ -148,11 +157,6 @@ extension SessionPersistenceDomainTests {
                 #expect(phases == [.sessionEnd])
                 bridge.stopWatchingAll()
             }
-        }
-
-        enum BufferedSnapshotInvalidationCase: String, CaseIterable {
-            case inodeRotationInvalidatesInitialSnapshot
-            case truncateRegrowInvalidatesInitialSnapshot
         }
 
         @MainActor
@@ -378,4 +382,15 @@ extension SessionPersistenceDomainTests {
             try operation(directory)
         }
     }
+}
+
+enum BufferedLifecycleCase: String, CaseIterable {
+    case watchConsumesBufferedSessionEnd = "newWatchConsumesBufferedTerminalSessionEnd"
+    case newerLifecycleBlocksOldSessionEnd = "newerBufferedLifecyclePreventsOldSessionEndReplay"
+    case finalBufferedRecordIsAuthoritative
+}
+
+enum BufferedSnapshotInvalidationCase: String, CaseIterable {
+    case inodeRotationInvalidatesInitialSnapshot
+    case truncateRegrowInvalidatesInitialSnapshot
 }

@@ -62,7 +62,7 @@ struct LocalGitRepositoryLocatorTests {
 
     enum UnsupportedRepositoryCase: String, CaseIterable {
         case bareRepository
-        case brokenNestedMetadataDoesNotSelectParentRepository
+        case brokenMetadataRejectsParent = "brokenNestedMetadataDoesNotSelectParentRepository"
     }
 
     @Test(arguments: UnsupportedRepositoryCase.allCases)
@@ -75,7 +75,7 @@ struct LocalGitRepositoryLocatorTests {
             try fixture.git(["init", "--bare", bare.path], cwd: fixture.root)
 
             #expect(await Self.makeLocator().locate(startingAt: bare) == .bareRepository)
-        case .brokenNestedMetadataDoesNotSelectParentRepository:
+        case .brokenMetadataRejectsParent:
             let fixture = try GitRepositoryFixture()
             defer { fixture.remove() }
             let broken = fixture.repository.appending(path: "broken", directoryHint: .isDirectory)

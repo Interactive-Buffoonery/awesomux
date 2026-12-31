@@ -98,8 +98,8 @@ struct WideTableOverflowTests {
             source: prose + "\n\n" + wideTableSource
         )
 
-        let ns = attr.string as NSString
-        let proseRange = ns.range(of: prose)
+        let text = attr.string as NSString
+        let proseRange = text.range(of: prose)
         #expect(proseRange.location != NSNotFound)
         let proseCell = try #require(
             CommentBadgeOverlay.cellRectInTextView(range: proseRange, in: textView)
@@ -110,7 +110,7 @@ struct WideTableOverflowTests {
             "wrapped prose must stay within the pane (maxX \(proseCell.rect.maxX))"
         )
 
-        let lastCellRange = ns.range(of: "cccccccccccccccccccccccccccccc")
+        let lastCellRange = text.range(of: "cccccccccccccccccccccccccccccc")
         #expect(lastCellRange.location != NSNotFound)
         let tableCell = try #require(
             CommentBadgeOverlay.cellRectInTextView(range: lastCellRange, in: textView)

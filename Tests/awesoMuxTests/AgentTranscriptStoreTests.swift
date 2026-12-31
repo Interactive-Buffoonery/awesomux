@@ -14,15 +14,10 @@ extension SessionPersistenceDomainTests {
 
         // MARK: - Custody
 
-        enum CachePermissionsCase: String, CaseIterable {
-            case writtenTranscriptUsesOwnerOnlyPermissions
-            case looseExistingCacheDirectoryIsReclamped
-        }
-
         @Test(arguments: CachePermissionsCase.allCases)
         func cachePermissions(_ scenario: CachePermissionsCase) throws {
             switch scenario {
-            case .writtenTranscriptUsesOwnerOnlyPermissions:
+            case .writtenTranscriptIsOwnerOnly:
                 try Self.withCacheDirectory { store, cacheDirectory in
                     let fileURL = try #require(
                         store.write("# transcript", agentKind: .claudeCode, sessionID: Self.sessionID)
@@ -53,11 +48,6 @@ extension SessionPersistenceDomainTests {
             }
         }
 
-        enum SymlinkedCacheRootsCase: String, CaseIterable {
-            case symlinkedCacheDirectoryIsRefused
-            case symlinkedCacheDirectoryIsRefusedAheadOfTheSkip
-        }
-
         @Test(arguments: SymlinkedCacheRootsCase.allCases)
         func symlinkedCacheRoots(_ scenario: SymlinkedCacheRootsCase) throws {
             switch scenario {
@@ -84,7 +74,7 @@ extension SessionPersistenceDomainTests {
                         "planted.transcript.md"
                     ]
                 )
-            case .symlinkedCacheDirectoryIsRefusedAheadOfTheSkip:
+            case .refuseSymlinkedCacheBeforeSkip:
                 let temporaryDirectory = try TemporaryDirectory(prefix: "awesomux-agent-transcript")
                 defer { withExtendedLifetime(temporaryDirectory) {} }
                 let root = temporaryDirectory.url
@@ -184,9 +174,6 @@ extension SessionPersistenceDomainTests {
                 #expect(contents == "new", "a superseded render committed on top of a newer one")
             }
         }
-
-        /// A refused commit is not a failure: the slot still exists and is still
-        /// reported, because the render that superseded this one owns its bytes.
 
         // MARK: - Skipping an unchanged render
 
@@ -294,15 +281,10 @@ extension SessionPersistenceDomainTests {
 
         // MARK: - Pruning
 
-        enum PruneAuthoredAndForeignFilesCase: String, CaseIterable {
-            case pruneKeepsTranscriptWrittenAfterKeepSetCapture
-            case pruneCollectsForeignFiles
-        }
-
         @Test(arguments: PruneAuthoredAndForeignFilesCase.allCases)
         func pruneAuthoredAndForeignFiles(_ scenario: PruneAuthoredAndForeignFilesCase) throws {
             switch scenario {
-            case .pruneKeepsTranscriptWrittenAfterKeepSetCapture:
+            case .pruneKeepsPostCaptureTranscript:
                 try Self.withCacheDirectory { store, _ in
                     // The scheduled prune's keep-set is captured before the render
                     // lands (an empty set stands in for "captured before this write
@@ -444,4 +426,19 @@ extension SessionPersistenceDomainTests {
             try operation(AgentTranscriptStore(cacheDirectoryURL: cacheDirectory), cacheDirectory)
         }
     }
+}
+
+enum CachePermissionsCase: String, CaseIterable {
+    case writtenTranscriptIsOwnerOnly = "writtenTranscriptUsesOwnerOnlyPermissions"
+    case looseExistingCacheDirectoryIsReclamped
+}
+
+enum SymlinkedCacheRootsCase: String, CaseIterable {
+    case symlinkedCacheDirectoryIsRefused
+    case refuseSymlinkedCacheBeforeSkip = "symlinkedCacheDirectoryIsRefusedAheadOfTheSkip"
+}
+
+enum PruneAuthoredAndForeignFilesCase: String, CaseIterable {
+    case pruneKeepsPostCaptureTranscript = "pruneKeepsTranscriptWrittenAfterKeepSetCapture"
+    case pruneCollectsForeignFiles
 }

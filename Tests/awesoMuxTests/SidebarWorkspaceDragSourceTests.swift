@@ -31,13 +31,13 @@ struct SidebarWorkspaceDragSourceTests {
                 with: .leftMouseDown, location: CGPoint(x: 10, y: 10), modifierFlags: [],
                 timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             ))
-        let up = try #require(
+        let mouseUp = try #require(
             NSEvent.mouseEvent(
                 with: .leftMouseUp, location: CGPoint(x: 10, y: 10), modifierFlags: [],
                 timestamp: 1, windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 0
             ))
         view.mouseDown(with: down)
-        view.mouseUp(with: up)
+        view.mouseUp(with: mouseUp)
         #expect(clicks == 1)
         #expect(starts == 0)
     }
