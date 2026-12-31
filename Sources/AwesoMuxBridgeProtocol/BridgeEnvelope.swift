@@ -16,14 +16,14 @@ public struct BridgeEnvelope: Sendable, Equatable {
     public let token: String
     public let session: String
     public let id: String
-    public let ts: Double
+    public let timestamp: Double
     public let message: BridgeMessage
 
     public init(token: String, session: String, id: String, ts timestamp: Double, message: BridgeMessage) {
         self.token = token
         self.session = session
         self.id = id
-        self.ts = timestamp
+        self.timestamp = timestamp
         self.message = message
     }
 
@@ -171,7 +171,7 @@ private struct BridgeEnvelopeWire: Codable {
         token = envelope.token
         session = envelope.session
         id = envelope.id
-        timestamp = envelope.ts
+        timestamp = envelope.timestamp
 
         switch envelope.message {
         case .agentStatus(let payload):

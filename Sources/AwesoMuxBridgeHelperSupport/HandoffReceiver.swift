@@ -81,6 +81,26 @@ public enum HandoffReceiver {
             : nil
         defer { signalCleanup?.stop() }
 
+        try publish(
+            in: sessionFD, names: (temporaryName, finalName),
+            inputDescriptor: inputDescriptor, expectedBytes: expectedBytes, effectiveUID: effectiveUID
+        )
+
+        let path =
+            homeDirectory
+            .appendingPathComponent(".awesomux", isDirectory: true)
+            .appendingPathComponent("handoffs", isDirectory: true)
+            .appendingPathComponent(session, isDirectory: true)
+            .appendingPathComponent(finalName)
+            .path
+        return Receipt(path: path, bytes: expectedBytes)
+    }
+
+    private static func publish(
+        in sessionFD: Int32, names: (temporary: String, final: String),
+        inputDescriptor: Int32, expectedBytes: Int, effectiveUID: uid_t
+    ) throws {
+        let (temporaryName, finalName) = names
         let temporaryFD = temporaryName.withCString {
             openat(sessionFD, $0, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         }
@@ -94,15 +114,7 @@ public enum HandoffReceiver {
             }
         }
 
-        var status = stat()
-        guard fstat(temporaryFD, &status) == 0,
-            (status.st_mode & S_IFMT) == S_IFREG,
-            status.st_uid == effectiveUID,
-            (status.st_mode & ~mode_t(S_IFMT)) == (S_IRUSR | S_IWUSR)
-        else {
-            throw ReceiveError.createFailed
-        }
-
+        try validateTemporaryFile(temporaryFD, effectiveUID: effectiveUID)
         try copyExactly(
             expectedBytes,
             from: inputDescriptor,
@@ -152,15 +164,17 @@ public enum HandoffReceiver {
         // the surplus temporary hard link, never the final name.
         #endif
         _ = fsync(sessionFD)
+    }
 
-        let path =
-            homeDirectory
-            .appendingPathComponent(".awesomux", isDirectory: true)
-            .appendingPathComponent("handoffs", isDirectory: true)
-            .appendingPathComponent(session, isDirectory: true)
-            .appendingPathComponent(finalName)
-            .path
-        return Receipt(path: path, bytes: expectedBytes)
+    private static func validateTemporaryFile(_ temporaryFD: Int32, effectiveUID: uid_t) throws {
+        var status = stat()
+        guard fstat(temporaryFD, &status) == 0,
+            (status.st_mode & S_IFMT) == S_IFREG,
+            status.st_uid == effectiveUID,
+            (status.st_mode & ~mode_t(S_IFMT)) == (S_IRUSR | S_IWUSR)
+        else {
+            throw ReceiveError.createFailed
+        }
     }
 
     private static func ownerOnlyDirectory(

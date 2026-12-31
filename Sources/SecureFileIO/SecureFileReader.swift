@@ -1,34 +1,6 @@
 import Darwin
 import Foundation
 
-// MARK: - Errors and results
-
-public enum SecureFileReadError: Error, Equatable, Sendable {
-    case unreadable
-    case notRegularFile
-    case wrongOwner
-    case tooLarge
-}
-
-/// Controls whether a caller deliberately accepts a symlink at the final path
-/// component. Intermediate path components are resolved once and then opened
-/// without following any later replacements.
-public enum SecureFileSymlinkPolicy: Sendable {
-    case resolve
-    case rejectFinalComponent
-}
-
-public struct SecureFileContents: Equatable, Sendable {
-    public let resolvedURL: URL
-    public let identity: SecureFileIdentity
-    public let data: Data
-}
-
-public struct SecureFileIdentity: Equatable, Sendable {
-    public let device: UInt64
-    public let inode: UInt64
-}
-
 // MARK: - Validated handle
 
 public final class SecureFileReadHandle: @unchecked Sendable {
@@ -111,7 +83,7 @@ public final class SecureFileReadHandle: @unchecked Sendable {
     ///   it, so nothing about record framing lives in here.
     public func readSuffix(
         maximumBytes: Int
-    ) throws(SecureFileReadError) -> (data: Data, startOffset: UInt64, precedingByte: UInt8?) {
+    ) throws(SecureFileReadError) -> SecureFileSuffix {
         guard maximumBytes >= 0 else {
             throw .unreadable
         }
@@ -126,7 +98,7 @@ public final class SecureFileReadHandle: @unchecked Sendable {
             startingAt: off_t(start),
             rejectingOverflow: false
         )
-        return (data, start, start == 0 ? nil : byte(at: off_t(start) - 1))
+        return SecureFileSuffix(data: data, startOffset: start, precedingByte: start == 0 ? nil : byte(at: off_t(start) - 1))
     }
 
     package var readableSize: UInt64 { min(size, currentSize()) }

@@ -208,7 +208,9 @@ struct SecureFileReaderTests {
         if limit < 0 {
             #expect(throws: SecureFileReadError.unreadable) { _ = try handle.readSuffix(maximumBytes: limit) }
         } else {
-            #expect(try handle.readSuffix(maximumBytes: limit) == (Data(expected.utf8), offset, preceding))
+            #expect(
+                try handle.readSuffix(maximumBytes: limit)
+                    == SecureFileSuffix(data: Data(expected.utf8), startOffset: offset, precedingByte: preceding))
         }
     }
 
@@ -249,7 +251,9 @@ struct SecureFileReaderTests {
             try writer.write(contentsOf: Data(changed.utf8))
         }
         try writer.close()
-        #expect(try handle.readSuffix(maximumBytes: limit) == (Data(expected.utf8), offset, preceding))
+        #expect(
+            try handle.readSuffix(maximumBytes: limit)
+                == SecureFileSuffix(data: Data(expected.utf8), startOffset: offset, precedingByte: preceding))
         #expect(handle.size == initial.utf8.count)
     }
 

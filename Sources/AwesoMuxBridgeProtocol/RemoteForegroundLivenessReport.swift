@@ -12,25 +12,26 @@ public struct RemoteForegroundLivenessReport: Codable, Hashable, Sendable {
         case gone
     }
 
-    public let v: Int
+    public let version: Int
     public let state: State
     public let comm: String?
     public let hasChildren: Bool?
 
     public init(
-        v: Int = Self.currentVersion,
+        v version: Int = Self.currentVersion,
         state: State,
         comm: String? = nil,
         hasChildren: Bool? = nil
     ) {
-        self.v = v
+        self.version = version
         self.state = state
         self.comm = comm
         self.hasChildren = hasChildren
     }
 
     enum CodingKeys: String, CodingKey {
-        case v, state, comm, hasChildren
+        case version = "v"
+        case state, comm, hasChildren
     }
 
     public func encoded() throws -> Data {

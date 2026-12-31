@@ -65,35 +65,16 @@ struct AgentHookPayload: Decodable {
         // transition it rides on. This is the write end — the earliest of the
         // four boundaries that field crosses — so a throw here loses the event
         // before it is ever appended.
-        let reportedSessionID =
-            (try? container.decodeIfPresent(String.self, forKey: .sessionID)) ?? nil
-        let legacyReportedSessionID =
-            (try? container.decodeIfPresent(String.self, forKey: .legacySessionID)) ?? nil
-        let reportedConversationID =
-            (try? container.decodeIfPresent(String.self, forKey: .conversationID)) ?? nil
-        let snakeReportedConversationID =
-            (try? container.decodeIfPresent(String.self, forKey: .snakeConversationID)) ?? nil
-        providerSessionID =
-            reportedSessionID
-            ?? legacyReportedSessionID
-            ?? reportedConversationID
-            ?? snakeReportedConversationID
-        let reportedParentConversationID =
-            (try? container.decodeIfPresent(String.self, forKey: .parentConversationID)) ?? nil
-        let snakeReportedParentConversationID =
-            (try? container.decodeIfPresent(String.self, forKey: .snakeParentConversationID)) ?? nil
-        parentConversationID = reportedParentConversationID ?? snakeReportedParentConversationID
-        let reportedToolUseID =
-            (try? container.decodeIfPresent(String.self, forKey: .toolUseID)) ?? nil
-        let legacyReportedToolUseID =
-            (try? container.decodeIfPresent(String.self, forKey: .legacyToolUseID)) ?? nil
-        toolUseID = reportedToolUseID ?? legacyReportedToolUseID
-        let explicitReason = (try? container.decodeIfPresent(String.self, forKey: .reason)) ?? nil
-        let camelTerminationReason =
-            (try? container.decodeIfPresent(String.self, forKey: .terminationReason)) ?? nil
-        let snakeTerminationReason =
-            (try? container.decodeIfPresent(String.self, forKey: .snakeTerminationReason)) ?? nil
-        reason = explicitReason ?? camelTerminationReason ?? snakeTerminationReason
+        func firstString(_ keys: CodingKeys...) -> String? {
+            for key in keys {
+                if let value = try? container.decodeIfPresent(String.self, forKey: key) { return value }
+            }
+            return nil
+        }
+        providerSessionID = firstString(.sessionID, .legacySessionID, .conversationID, .snakeConversationID)
+        parentConversationID = firstString(.parentConversationID, .snakeParentConversationID)
+        toolUseID = firstString(.toolUseID, .legacyToolUseID)
+        reason = firstString(.reason, .terminationReason, .snakeTerminationReason)
         // `try?`, not `try`: a present-but-wrong-type `tool_name` must not throw
         // out of the whole decode and drop the event's lifecycle transition —
         // it only gates touched-path forwarding. Same defensive posture as

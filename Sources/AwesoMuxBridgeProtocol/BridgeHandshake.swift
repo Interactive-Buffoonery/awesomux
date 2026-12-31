@@ -6,9 +6,9 @@ import Foundation
 /// protocols before validating either.
 public enum BridgeHandshake: Sendable, Equatable {
     /// Helper → app, must be the first frame on any connection.
-    case hello(proto: String, token: String, session: String, ts: Double, helper: String)
+    case hello(proto: String, token: String, session: String, timestamp: Double, helper: String)
     /// App → helper, sent once `hello` passes validation.
-    case helloAck(session: String, proto: String, ts: Double)
+    case helloAck(session: String, proto: String, timestamp: Double)
     /// App → helper, sent when `hello.proto` names an unsupported version.
     case helloNack(supported: [String])
     /// App → helper, sent when the single browser-helper slot is occupied.
@@ -39,13 +39,13 @@ public enum BridgeHandshake: Sendable, Equatable {
             guard let proto = wire.proto, let token = wire.token, let session = wire.session,
                 let timestamp = wire.timestamp, let helper = wire.helper
             else { return nil }
-            return .hello(proto: proto, token: token, session: session, ts: timestamp, helper: helper)
+            return .hello(proto: proto, token: token, session: session, timestamp: timestamp, helper: helper)
 
         case "hello-ack":
             guard let session = wire.session, let proto = wire.proto, let timestamp = wire.timestamp else {
                 return nil
             }
-            return .helloAck(session: session, proto: proto, ts: timestamp)
+            return .helloAck(session: session, proto: proto, timestamp: timestamp)
 
         case "hello-nack":
             guard let supported = wire.supported else {
