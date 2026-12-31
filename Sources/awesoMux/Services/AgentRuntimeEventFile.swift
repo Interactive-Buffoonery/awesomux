@@ -70,21 +70,21 @@ enum AgentRuntimeEventFile {
         fileDescriptor: Int32,
         effectiveUID: uid_t = geteuid()
     ) -> Generation? {
-        var st = stat()
-        guard fstat(fileDescriptor, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFREG,
-            st.st_uid == effectiveUID,
-            st.st_size >= 0
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            fileStatus.st_uid == effectiveUID,
+            fileStatus.st_size >= 0
         else {
             return nil
         }
         return Generation(
-            inode: st.st_ino,
-            size: UInt64(st.st_size),
-            modificationSeconds: st.st_mtimespec.tv_sec,
-            modificationNanoseconds: st.st_mtimespec.tv_nsec,
-            changeSeconds: st.st_ctimespec.tv_sec,
-            changeNanoseconds: st.st_ctimespec.tv_nsec
+            inode: fileStatus.st_ino,
+            size: UInt64(fileStatus.st_size),
+            modificationSeconds: fileStatus.st_mtimespec.tv_sec,
+            modificationNanoseconds: fileStatus.st_mtimespec.tv_nsec,
+            changeSeconds: fileStatus.st_ctimespec.tv_sec,
+            changeNanoseconds: fileStatus.st_ctimespec.tv_nsec
         )
     }
 
@@ -191,17 +191,17 @@ enum AgentRuntimeEventFile {
         at url: URL,
         effectiveUID: uid_t = geteuid()
     ) -> TruncateOutcome {
-        let fd = open(url.path, O_WRONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else {
+        let fileDescriptor = open(url.path, O_WRONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fileDescriptor >= 0 else {
             return .rotationRequired
         }
-        defer { close(fd) }
+        defer { close(fileDescriptor) }
 
-        var st = stat()
-        guard fstat(fd, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFREG,
-            st.st_uid == effectiveUID,
-            ftruncate(fd, 0) == 0
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            fileStatus.st_uid == effectiveUID,
+            ftruncate(fileDescriptor, 0) == 0
         else {
             return .rotationRequired
         }
@@ -213,23 +213,23 @@ enum AgentRuntimeEventFile {
         at url: URL,
         effectiveUID: uid_t = geteuid()
     ) -> ValidatedReadHandle? {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else {
+        let fileDescriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fileDescriptor >= 0 else {
             return nil
         }
 
         guard
             let generation = validatedGeneration(
-                fileDescriptor: fd,
+                fileDescriptor: fileDescriptor,
                 effectiveUID: effectiveUID
             )
         else {
-            close(fd)
+            close(fileDescriptor)
             return nil
         }
 
         return ValidatedReadHandle(
-            fileDescriptor: fd,
+            fileDescriptor: fileDescriptor,
             generation: generation
         )
     }
@@ -244,21 +244,21 @@ enum AgentRuntimeEventFile {
             return false
         }
 
-        let fd = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else {
+        let fileDescriptor = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fileDescriptor >= 0 else {
             return false
         }
-        defer { close(fd) }
+        defer { close(fileDescriptor) }
 
-        var st = stat()
-        guard fstat(fd, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFDIR,
-            st.st_uid == effectiveUID
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFDIR,
+            fileStatus.st_uid == effectiveUID
         else {
             return false
         }
 
-        return fchmod(fd, S_IRWXU) == 0
+        return fchmod(fileDescriptor, S_IRWXU) == 0
     }
 
     private static func prepareFile(at url: URL, effectiveUID: uid_t) -> Bool {
@@ -290,10 +290,10 @@ enum AgentRuntimeEventFile {
         fileDescriptor: Int32,
         effectiveUID: uid_t
     ) -> Bool {
-        var st = stat()
-        guard fstat(fileDescriptor, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFREG,
-            st.st_uid == effectiveUID
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            fileStatus.st_uid == effectiveUID
         else {
             return false
         }

@@ -173,8 +173,8 @@ final class AgentRuntimeEventBridge {
             tearDownSource(for: watch)
         }
 
-        let fd = open(watch.fileURL.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else {
+        let fileDescriptor = open(watch.fileURL.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fileDescriptor >= 0 else {
             if shouldLogSourceFailure(for: watch) {
                 Self.logger.error(
                     "failed to open event file for watching: \(watch.fileURL.path, privacy: .public) errno=\(errno, privacy: .public)"
@@ -190,7 +190,7 @@ final class AgentRuntimeEventBridge {
         // out-of-band rotation.
         guard
             let generation = AgentRuntimeEventFile.validatedGeneration(
-                fileDescriptor: fd
+                fileDescriptor: fileDescriptor
             )
         else {
             if shouldLogSourceFailure(for: watch) {
@@ -198,7 +198,7 @@ final class AgentRuntimeEventBridge {
                     "event file is not a regular file or fstat failed: \(watch.fileURL.path, privacy: .public)"
                 )
             }
-            close(fd)
+            close(fileDescriptor)
             finishInitialSnapshotAfterSourceFailure(for: watch)
             scheduleSourceRetry(for: paneID)
             return false
@@ -209,7 +209,7 @@ final class AgentRuntimeEventBridge {
             let bufferedEvent: AgentRuntimeEvent?
             if generation.size <= Self.maximumEventFileByteCount,
                 let line = AgentRuntimeEventFile.readFinalCompleteNonemptyLine(
-                    fileDescriptor: fd,
+                    fileDescriptor: fileDescriptor,
                     size: generation.size,
                     maximumByteCount: AgentRuntimeEvent.maximumLineByteCount
                 ),
@@ -223,10 +223,10 @@ final class AgentRuntimeEventBridge {
             }
 
             initialSnapshotInterposer?(watch.fileURL)
-            guard AgentRuntimeEventFile.validatedGeneration(fileDescriptor: fd) == generation,
+            guard AgentRuntimeEventFile.validatedGeneration(fileDescriptor: fileDescriptor) == generation,
                 AgentRuntimeEventFile.openForReading(at: watch.fileURL)?.generation == generation
             else {
-                close(fd)
+                close(fileDescriptor)
                 scheduleSourceRetry(for: paneID)
                 return false
             }
@@ -235,7 +235,7 @@ final class AgentRuntimeEventBridge {
         }
 
         let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd,
+            fileDescriptor: fileDescriptor,
             eventMask: [.write, .extend, .delete, .rename],
             queue: DispatchQueue.main
         )
@@ -245,7 +245,7 @@ final class AgentRuntimeEventBridge {
         // the source's queue (.main) after `cancel()` is called and the
         // source has been resumed at least once.
         source.setCancelHandler {
-            close(fd)
+            close(fileDescriptor)
         }
 
         source.setEventHandler { [weak self, weak source] in

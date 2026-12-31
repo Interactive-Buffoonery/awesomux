@@ -31,16 +31,16 @@ public enum LocalPermissionFiles {
     public static let maximumBytes = 8192
 
     public static func read<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-        guard fd >= 0 else { return nil }
-        defer { close(fd) }
+        let fileDescriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fileDescriptor >= 0 else { return nil }
+        defer { close(fileDescriptor) }
         var info = stat()
-        guard fstat(fd, &info) == 0, info.st_uid == geteuid(),
+        guard fstat(fileDescriptor, &info) == 0, info.st_uid == geteuid(),
             info.st_mode & S_IFMT == S_IFREG, info.st_mode & 0o077 == 0,
             info.st_size > 0, info.st_size <= maximumBytes
         else { return nil }
         var bytes = [UInt8](repeating: 0, count: maximumBytes + 1)
-        let count = Darwin.read(fd, &bytes, bytes.count)
+        let count = Darwin.read(fileDescriptor, &bytes, bytes.count)
         guard count > 0, count <= maximumBytes else { return nil }
         return try? JSONDecoder().decode(T.self, from: Data(bytes.prefix(count)))
     }
@@ -51,10 +51,10 @@ public enum LocalPermissionFiles {
     public static func write<T: Encodable>(_ value: T, at url: URL) -> Bool {
         guard let data = try? JSONEncoder().encode(value), data.count <= maximumBytes else { return false }
         let temporary = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)")
-        let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { return false }
-        defer { close(fd); unlink(temporary.path) }
-        let count = data.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+        let fileDescriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fileDescriptor >= 0 else { return false }
+        defer { close(fileDescriptor); unlink(temporary.path) }
+        let count = data.withUnsafeBytes { Darwin.write(fileDescriptor, $0.baseAddress, $0.count) }
         return count == data.count && link(temporary.path, url.path) == 0
     }
 

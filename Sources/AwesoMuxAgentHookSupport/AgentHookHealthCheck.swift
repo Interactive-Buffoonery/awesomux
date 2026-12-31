@@ -113,8 +113,8 @@ enum AgentHookHealthCheck {
     }
 
     private static func fileInfo(at path: String) -> FileInfo? {
-        var st = stat()
-        guard lstat(path, &st) == 0 else {
+        var fileStatus = stat()
+        guard lstat(path, &fileStatus) == 0 else {
             return FileInfo(
                 exists: false,
                 isRegularFile: false,
@@ -123,20 +123,20 @@ enum AgentHookHealthCheck {
             )
         }
 
-        let isRegularFile = (st.st_mode & S_IFMT) == S_IFREG
+        let isRegularFile = (fileStatus.st_mode & S_IFMT) == S_IFREG
         var canOpenForAppend = false
         if isRegularFile {
-            let fd = open(path, O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC)
-            if fd >= 0 {
+            let fileDescriptor = open(path, O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC)
+            if fileDescriptor >= 0 {
                 canOpenForAppend = true
-                close(fd)
+                close(fileDescriptor)
             }
         }
 
         return FileInfo(
             exists: true,
             isRegularFile: isRegularFile,
-            ownerUID: st.st_uid,
+            ownerUID: fileStatus.st_uid,
             canOpenForAppend: canOpenForAppend
         )
     }

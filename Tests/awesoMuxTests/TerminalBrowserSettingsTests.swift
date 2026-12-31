@@ -123,15 +123,15 @@ struct TerminalBrowserSettingsTests {
     }
 
     private nonisolated static func connect(_ path: String) throws -> Int32 {
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        try #require(fd >= 0)
+        let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        try #require(socketDescriptor >= 0)
         var connected = false
-        defer { if !connected { close(fd) } }
+        defer { if !connected { close(socketDescriptor) } }
 
         var noSignal: Int32 = 1
         var timeout = timeval(tv_sec: 4, tv_usec: 0)
-        try #require(setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size)) == 0)
-        try #require(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0)
+        try #require(setsockopt(socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size)) == 0)
+        try #require(setsockopt(socketDescriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0)
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
@@ -142,27 +142,27 @@ struct TerminalBrowserSettingsTests {
         }
         let result = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                Darwin.connect(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         try #require(result == 0)
         connected = true
-        return fd
+        return socketDescriptor
     }
 
-    private nonisolated static func hello(_ fd: Int32) -> String {
-        defer { close(fd) }
+    private nonisolated static func hello(_ socketDescriptor: Int32) -> String {
+        defer { close(socketDescriptor) }
         let frame =
             Data(
                 """
                 {"id":"hello","method":"hello","params":{"protocol":1},"caller":{"pid":\(getpid()),"cwd":"/tmp"}}
                 """.utf8) + Data([10])
-        let sent = frame.withUnsafeBytes { send(fd, $0.baseAddress, $0.count, 0) }
+        let sent = frame.withUnsafeBytes { send(socketDescriptor, $0.baseAddress, $0.count, 0) }
         guard sent == frame.count else { return "" }
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 256)
         while !data.contains(10) {
-            let count = buffer.withUnsafeMutableBytes { recv(fd, $0.baseAddress, $0.count, 0) }
+            let count = buffer.withUnsafeMutableBytes { recv(socketDescriptor, $0.baseAddress, $0.count, 0) }
             guard count > 0 else { break }
             data.append(contentsOf: buffer.prefix(count))
         }

@@ -45,30 +45,30 @@ public enum BridgeStateFileCustody {
         // O_NOFOLLOW only guards the symlink case, and the S_IFREG check
         // below never runs if open never returns. With it, a FIFO opens
         // immediately and fstat rejects it like any other non-regular file.
-        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-        guard fd >= 0 else {
+        let fileDescriptor = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fileDescriptor >= 0 else {
             return nil
         }
-        defer { close(fd) }
+        defer { close(fileDescriptor) }
 
-        var st = stat()
-        guard fstat(fd, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFREG,
-            st.st_uid == effectiveUID,
+        var fileStatus = stat()
+        guard fstat(fileDescriptor, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            fileStatus.st_uid == effectiveUID,
             // Exactly 0600 across ALL non-file-type mode bits — no
             // group/world access of any kind (a group-readable file could
             // leak the token to another local account on a shared host),
             // and no setuid/setgid/sticky either: masking only the rwx
             // triads would let an anomalous 04600 pass an "exactly 0600"
             // check.
-            (st.st_mode & ~mode_t(S_IFMT)) == (S_IRUSR | S_IWUSR),
-            st.st_size >= 0,
-            st.st_size <= off_t(BridgeStateFile.maximumByteCount)
+            (fileStatus.st_mode & ~mode_t(S_IFMT)) == (S_IRUSR | S_IWUSR),
+            fileStatus.st_size >= 0,
+            fileStatus.st_size <= off_t(BridgeStateFile.maximumByteCount)
         else {
             return nil
         }
 
-        guard let data = readAll(fd: fd, expectedSize: Int(st.st_size)) else {
+        guard let data = readAll(fileDescriptor: fileDescriptor, expectedSize: Int(fileStatus.st_size)) else {
             return nil
         }
 
@@ -77,7 +77,7 @@ public enum BridgeStateFileCustody {
 
     /// Reads exactly `expectedSize` bytes via `pread` off the already-
     /// validated descriptor. Never re-opens by path.
-    private static func readAll(fd: Int32, expectedSize: Int) -> Data? {
+    private static func readAll(fileDescriptor: Int32, expectedSize: Int) -> Data? {
         guard expectedSize > 0 else {
             return Data()
         }
@@ -86,7 +86,7 @@ public enum BridgeStateFileCustody {
         var totalRead = 0
         while totalRead < expectedSize {
             let bytesRead = buffer.withUnsafeMutableBytes { rawBuffer -> Int in
-                pread(fd, rawBuffer.baseAddress!.advanced(by: totalRead), expectedSize - totalRead, off_t(totalRead))
+                pread(fileDescriptor, rawBuffer.baseAddress!.advanced(by: totalRead), expectedSize - totalRead, off_t(totalRead))
             }
 
             if bytesRead < 0 {

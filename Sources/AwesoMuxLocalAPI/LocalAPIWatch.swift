@@ -187,9 +187,9 @@ struct LocalAPIWatchRelay {
         }
     }
 
-    func wait(_ fd: Int32, events: Int16, deadline: ContinuousClock.Instant?) throws {
+    func wait(_ fileDescriptor: Int32, events: Int16, deadline: ContinuousClock.Instant?) throws {
         let io = LocalAPIIO(deadline: deadline, cancelled: { false })
-        try io.wait(fd, events: events, peer: client, revalidate: validate)
+        try io.wait(fileDescriptor, events: events, peer: client, revalidate: validate)
     }
 
     private func validate() throws {

@@ -200,10 +200,10 @@ final class AmxStatusFileWatcher {
             return
         }
 
-        var st = stat()
-        guard fstat(evtFD, &st) == 0,
-            (st.st_mode & S_IFMT) == S_IFREG,
-            st.st_uid == geteuid()
+        var fileStatus = stat()
+        guard fstat(evtFD, &fileStatus) == 0,
+            (fileStatus.st_mode & S_IFMT) == S_IFREG,
+            fileStatus.st_uid == geteuid()
         else {
             Self.logger.error(
                 "amx status file failed descriptor validation: \(self.channel.fileURL.path, privacy: .public)"

@@ -846,17 +846,17 @@ private final class E2EAgentRoster: @unchecked Sendable {
 }
 
 private final class E2ESlowClient: @unchecked Sendable {
-    private let fd: Int32
+    private let socketDescriptor: Int32
     private var responseHeader = Data()
 
     init(profile: String, connectionID: UUID, credential: Data) throws {
         let endpoint = try LocalAPIEndpoint(profile: profile)
-        fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw E2EFailure(message: "could not create slow client socket") }
+        socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard socketDescriptor >= 0 else { throw E2EFailure(message: "could not create slow client socket") }
         // Admit one writer chunk so the test observes an actual partial response.
         var receiveBuffer: Int32 = 16 * 1024
-        guard setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &receiveBuffer, socklen_t(MemoryLayout<Int32>.size)) == 0 else {
-            close(fd)
+        guard setsockopt(socketDescriptor, SOL_SOCKET, SO_RCVBUF, &receiveBuffer, socklen_t(MemoryLayout<Int32>.size)) == 0 else {
+            close(socketDescriptor)
             throw E2EFailure(message: "could not constrain slow client receive buffer")
         }
         var address = sockaddr_un()
@@ -868,11 +868,11 @@ private final class E2ESlowClient: @unchecked Sendable {
         }
         let connected = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                connect(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         guard connected == 0 else {
-            close(fd)
+            close(socketDescriptor)
             throw E2EFailure(message: "could not connect slow client")
         }
         let request = LocalAPIRequest(
@@ -891,22 +891,22 @@ private final class E2ESlowClient: @unchecked Sendable {
         ])
         frame.append(body)
         let sent = frame.withUnsafeBytes { bytes in
-            Darwin.write(fd, bytes.baseAddress!, frame.count)
+            Darwin.write(socketDescriptor, bytes.baseAddress!, frame.count)
         }
         guard sent == frame.count else {
-            close(fd)
+            close(socketDescriptor)
             throw E2EFailure(message: "could not send slow client request")
         }
     }
 
-    deinit { close(fd) }
+    deinit { close(socketDescriptor) }
 
     func waitForResponseStart() throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while responseHeader.count < 4 {
             try waitForReadable(until: deadline)
             var buffer = [UInt8](repeating: 0, count: 4 - responseHeader.count)
-            let count = recv(fd, &buffer, buffer.count, MSG_DONTWAIT)
+            let count = recv(socketDescriptor, &buffer, buffer.count, MSG_DONTWAIT)
             if count > 0 {
                 responseHeader.append(contentsOf: buffer.prefix(count))
             } else if count == 0 {
@@ -921,7 +921,7 @@ private final class E2ESlowClient: @unchecked Sendable {
             guard ContinuousClock.now < deadline else {
                 throw E2EFailure(message: "slow response header observation exceeded deadline")
             }
-            queued = recv(fd, &pending, pending.count, MSG_PEEK | MSG_DONTWAIT)
+            queued = recv(socketDescriptor, &pending, pending.count, MSG_PEEK | MSG_DONTWAIT)
         } while queued < 0 && errno == EINTR
         if queued < 0 {
             guard errno == EAGAIN || errno == EWOULDBLOCK else {
@@ -941,7 +941,7 @@ private final class E2ESlowClient: @unchecked Sendable {
         while ContinuousClock.now < deadline {
             let remaining = ContinuousClock.now.duration(to: deadline).components
             let milliseconds = remaining.seconds * 1_000 + remaining.attoseconds / 1_000_000_000_000_000
-            var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            var descriptor = pollfd(fd: socketDescriptor, events: Int16(POLLIN), revents: 0)
             let result = poll(&descriptor, 1, Int32(max(1, milliseconds)))
             if result > 0 {
                 guard descriptor.revents & Int16(POLLNVAL) == 0 else {
@@ -962,7 +962,7 @@ private final class E2ESlowClient: @unchecked Sendable {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while ContinuousClock.now < deadline {
             try waitForReadable(until: deadline)
-            let count = recv(fd, &buffer, buffer.count, MSG_DONTWAIT)
+            let count = recv(socketDescriptor, &buffer, buffer.count, MSG_DONTWAIT)
             if count == 0 {
                 guard received.count >= 4 else { return false }
                 let length = received.prefix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }

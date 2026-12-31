@@ -93,21 +93,21 @@ final class LocalPermissionCoordinator {
         if let directory = try? BridgeListenerDirectory.create(socketName: "local-permission.sock"),
             var address = LocalPermissionFiles.address(directory.socketPath)
         {
-            let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-            if fd >= 0 {
+            let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+            if socketDescriptor >= 0 {
                 let result = withUnsafePointer(to: &address) {
                     $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                        Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                        Darwin.bind(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
                     }
                 }
                 if result == 0, chmod(directory.socketPath, 0o600) == 0,
-                    Darwin.listen(fd, 16) == 0, fcntl(fd, F_SETFL, O_NONBLOCK) == 0,
-                    fcntl(fd, F_SETFD, FD_CLOEXEC) == 0
+                    Darwin.listen(socketDescriptor, 16) == 0, fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0,
+                    fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC) == 0
                 {
                     self.directory = directory
-                    listener = fd
+                    listener = socketDescriptor
                 } else {
-                    close(fd)
+                    close(socketDescriptor)
                 }
             }
             if self.directory == nil {
@@ -121,7 +121,7 @@ final class LocalPermissionCoordinator {
         timer?.cancel()
         for source in directoryWatches.values { source.cancel() }
         for task in scanTasks.values { task.cancel() }
-        for fd in clients.keys { close(fd) }
+        for socketDescriptor in clients.keys { close(socketDescriptor) }
         if listener >= 0 { close(listener) }
         if let directory { unlink(directory.socketPath); rmdir(directory.directoryPath) }
         for file in endpointFiles.values { unlink(file.path) }
@@ -185,7 +185,7 @@ final class LocalPermissionCoordinator {
         if let file = endpointFiles.removeValue(forKey: paneID) { unlink(file.path) }
         installedAt.removeValue(forKey: paneID)
         eventFiles.removeValue(forKey: paneID)
-        for (fd, client) in clients where client.request?.target == endpoint.target { disconnect(fd) }
+        for (socketDescriptor, client) in clients where client.request?.target == endpoint.target { disconnect(socketDescriptor) }
         try? FileManager.default.removeItem(atPath: endpoint.directory)
         cards.removeValue(forKey: paneID)
         queuedCounts.removeValue(forKey: paneID)
@@ -240,7 +240,7 @@ final class LocalPermissionCoordinator {
     private func pump() {
         core.sweep(now: Date())
         acceptClients()
-        for fd in Array(clients.keys) { readClient(fd) }
+        for socketDescriptor in Array(clients.keys) { readClient(socketDescriptor) }
         if Date().timeIntervalSince(lastBackstop) >= 5 {
             lastBackstop = Date()
             for paneID in endpoints.keys where directoryWatches[paneID] == nil {
@@ -287,36 +287,36 @@ final class LocalPermissionCoordinator {
                 publishDecision(outcome, endpoint: endpoint)
             }
         }
-        for fd in Array(clients.keys) { deliver(fd) }
+        for socketDescriptor in Array(clients.keys) { deliver(socketDescriptor) }
         publish()
     }
 
     private func acceptClients() {
         guard listener >= 0 else { return }
         for _ in 0..<16 {
-            let fd = accept(listener, nil, nil)
-            guard fd >= 0 else { break }
+            let socketDescriptor = accept(listener, nil, nil)
+            guard socketDescriptor >= 0 else { break }
             var uid: uid_t = 0
             var gid: gid_t = 0
-            guard clients.count < 32, getpeereid(fd, &uid, &gid) == 0, uid == geteuid(),
-                fcntl(fd, F_SETFL, O_NONBLOCK) == 0,
-                fcntl(fd, F_SETFD, FD_CLOEXEC) == 0
-            else { close(fd); continue }
+            guard clients.count < 32, getpeereid(socketDescriptor, &uid, &gid) == 0, uid == geteuid(),
+                fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0,
+                fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC) == 0
+            else { close(socketDescriptor); continue }
             var noSignal: Int32 = 1
-            _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
-            clients[fd] = Client()
+            _ = setsockopt(socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+            clients[socketDescriptor] = Client()
         }
     }
 
-    private func readClient(_ fd: Int32) {
-        guard var client = clients[fd] else { return }
-        if Date().timeIntervalSince(client.connectedAt) > (client.request == nil ? 2 : 125) { disconnect(fd); return }
+    private func readClient(_ socketDescriptor: Int32) {
+        guard var client = clients[socketDescriptor] else { return }
+        if Date().timeIntervalSince(client.connectedAt) > (client.request == nil ? 2 : 125) { disconnect(socketDescriptor); return }
         var bytes = [UInt8](repeating: 0, count: 8192)
-        let count = recv(fd, &bytes, bytes.count, 0)
+        let count = recv(socketDescriptor, &bytes, bytes.count, 0)
         if count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) { return }
-        guard count > 0 else { disconnect(fd); return }
+        guard count > 0 else { disconnect(socketDescriptor); return }
         client.bytes.append(contentsOf: bytes.prefix(count))
-        guard client.bytes.count <= LocalPermissionFiles.maximumBytes else { disconnect(fd); return }
+        guard client.bytes.count <= LocalPermissionFiles.maximumBytes else { disconnect(socketDescriptor); return }
         if let newline = client.bytes.firstIndex(of: 10) {
             let line = Data(client.bytes[..<newline])
             client.bytes.removeSubrange(...newline)
@@ -324,23 +324,23 @@ final class LocalPermissionCoordinator {
                 guard client.sent,
                     let ack = try? JSONDecoder().decode(LocalPermissionIdentity.self, from: line), ack == request.identity
                 else {
-                    disconnect(fd); return
+                    disconnect(socketDescriptor); return
                 }
                 core.acknowledge(ack)
-                clients[fd] = client
-                disconnect(fd)
+                clients[socketDescriptor] = client
+                disconnect(socketDescriptor)
                 return
             }
             guard let request = try? JSONDecoder().decode(LocalPermissionRequest.self, from: line), verified(request) else {
-                disconnect(fd); return
+                disconnect(socketDescriptor); return
             }
             client.request = request
         }
-        clients[fd] = client
+        clients[socketDescriptor] = client
     }
 
-    private func deliver(_ fd: Int32) {
-        guard var client = clients[fd], !client.sent, let request = client.request else { return }
+    private func deliver(_ socketDescriptor: Int32) {
+        guard var client = clients[socketDescriptor], !client.sent, let request = client.request else { return }
         let identity = request.identity
         if core.outcome(identity)?.state == .recorded {
             _ = core.claimDelivery(identity, now: Date(), helperAlive: LocalPermissionFiles.helperAlive(request))
@@ -349,32 +349,33 @@ final class LocalPermissionCoordinator {
         // A second connection or fallback cannot retrieve an answer after the
         // first transport claimed it. Only the claiming fd may write it below.
         if outcome.state == .delivering {
-            guard !clients.contains(where: { $0.key != fd && $0.value.request?.identity == identity && $0.value.sent }),
+            guard !clients.contains(where: { $0.key != socketDescriptor && $0.value.request?.identity == identity && $0.value.sent }),
                 !fileRequests.contains(request.invocationID)
             else { return }
         }
         guard let wire = deliveryOutcome(outcome), var data = try? JSONEncoder().encode(wire) else { return }
         data.append(10)
-        let count = data.withUnsafeBytes { Darwin.send(fd, $0.baseAddress, $0.count, 0) }
-        guard count == data.count else { core.deliveryLost(identity); disconnect(fd); return }
+        let count = data.withUnsafeBytes { Darwin.send(socketDescriptor, $0.baseAddress, $0.count, 0) }
+        guard count == data.count else { core.deliveryLost(identity); disconnect(socketDescriptor); return }
         client.sent = true
-        clients[fd] = client
+        clients[socketDescriptor] = client
     }
 
-    private func disconnect(_ fd: Int32) {
-        if let client = clients.removeValue(forKey: fd), client.sent, let request = client.request {
+    private func disconnect(_ socketDescriptor: Int32) {
+        if let client = clients.removeValue(forKey: socketDescriptor), client.sent, let request = client.request {
             core.deliveryLost(request.identity)
         }
-        close(fd)
+        close(socketDescriptor)
     }
 
     private func watchDirectory(_ endpoint: LocalPermissionEndpoint) {
-        let fd = open(endpoint.directory, O_EVTONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { return }
-        guard BridgeListenerDirectory.isSecureDirectory(at: endpoint.directory) else { close(fd); return }
+        let directoryDescriptor = open(endpoint.directory, O_EVTONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard directoryDescriptor >= 0 else { return }
+        guard BridgeListenerDirectory.isSecureDirectory(at: endpoint.directory) else { close(directoryDescriptor); return }
         let paneID = endpoint.target.paneID
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
-        source.setCancelHandler { close(fd) }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: directoryDescriptor, eventMask: [.write, .rename, .delete], queue: .main)
+        source.setCancelHandler { close(directoryDescriptor) }
         source.setEventHandler { [weak self, weak source] in
             MainActor.assumeIsolated {
                 guard let self, let source, self.endpoints[paneID]?.target == endpoint.target,

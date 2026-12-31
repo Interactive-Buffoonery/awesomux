@@ -98,24 +98,24 @@ actor BridgeConnectionActor {
             of: FrameDelivery.self,
             bufferingPolicy: .bufferingOldest(BridgeTunables.frameQueueCap)
         )
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else {
+        let socketDescriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard socketDescriptor >= 0 else {
             Self.remove(directory)
             throw ConnectionError.socketCreationFailed
         }
 
         do {
-            try Self.configureCloseOnExecAndNonblocking(fd)
-            try Self.bind(fd, to: directory.socketPath)
+            try Self.configureCloseOnExecAndNonblocking(socketDescriptor)
+            try Self.bind(socketDescriptor, to: directory.socketPath)
             guard BridgeListenerDirectory.isSecureDirectory(at: directory.directoryPath),
                 chmod(directory.socketPath, 0o600) == 0,
                 Self.isOwnerOnlySocket(at: directory.socketPath)
             else {
                 throw ConnectionError.insecureSocket
             }
-            guard Darwin.listen(fd, 4) == 0 else { throw ConnectionError.listenFailed }
+            guard Darwin.listen(socketDescriptor, 4) == 0 else { throw ConnectionError.listenFailed }
         } catch {
-            Darwin.close(fd)
+            Darwin.close(socketDescriptor)
             Self.remove(directory)
             throw error
         }
@@ -127,7 +127,7 @@ actor BridgeConnectionActor {
         self.helloDeadline = helloDeadline
         frames = stream.stream
         frameContinuation = stream.continuation
-        listenerFD = fd
+        listenerFD = socketDescriptor
     }
 
     deinit {
@@ -156,9 +156,9 @@ actor BridgeConnectionActor {
         source.setEventHandler { [weak self] in
             Task { await self?.acceptReadyConnections() }
         }
-        let fd = listenerFD
+        let socketDescriptor = listenerFD
         source.setCancelHandler {
-            Darwin.close(fd)
+            Darwin.close(socketDescriptor)
         }
         listenerSource = source
         source.activate()
@@ -288,38 +288,39 @@ actor BridgeConnectionActor {
     private func acceptReadyConnections() {
         guard !isShutdown else { return }
         while true {
-            let fd = Darwin.accept(listenerFD, nil, nil)
-            if fd < 0 {
+            let socketDescriptor = Darwin.accept(listenerFD, nil, nil)
+            if socketDescriptor < 0 {
                 if errno == EINTR { continue }
                 return
             }
 
             if connections.values.count(where: { $0.lane == nil }) >= 2 {
-                Darwin.close(fd)
+                Darwin.close(socketDescriptor)
                 continue
             }
 
             do {
-                try Self.configureConnection(fd)
+                try Self.configureConnection(socketDescriptor)
             } catch {
-                Darwin.close(fd)
+                Darwin.close(socketDescriptor)
                 continue
             }
 
             guard nextGeneration < UInt64.max else {
-                Darwin.close(fd)
+                Darwin.close(socketDescriptor)
                 continue
             }
             nextGeneration += 1
             let id = ConnectionID()
-            let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .global())
-            var state = ConnectionState(fd: fd, generation: Generation(rawValue: nextGeneration), readSource: source)
+            let source = DispatchSource.makeReadSource(fileDescriptor: socketDescriptor, queue: .global())
+            var state = ConnectionState(
+                socketDescriptor: socketDescriptor, generation: Generation(rawValue: nextGeneration), readSource: source)
             connections[id] = state
             source.setEventHandler { [weak self] in
                 Task { await self?.readReadyConnection(id) }
             }
             source.setCancelHandler {
-                Darwin.close(fd)
+                Darwin.close(socketDescriptor)
             }
             source.activate()
             state.helloDeadlineTask = Task { [weak self] in
@@ -335,7 +336,7 @@ actor BridgeConnectionActor {
         guard let state = connections[id] else { return }
         let capacity = readBuffer.count
         while connections[id] != nil {
-            let byteCount = Darwin.read(state.fd, &readBuffer, capacity)
+            let byteCount = Darwin.read(state.socketDescriptor, &readBuffer, capacity)
             if byteCount < 0 {
                 if errno == EINTR { continue }
                 if errno == EAGAIN || errno == EWOULDBLOCK { return }
@@ -529,7 +530,7 @@ actor BridgeConnectionActor {
         state.isWriting = true
         connections[id] = state
         defer {
-            if var current = connections[id], current.fd == state.fd {
+            if var current = connections[id], current.socketDescriptor == state.socketDescriptor {
                 current.isWriting = false
                 connections[id] = current
             }
@@ -542,13 +543,13 @@ actor BridgeConnectionActor {
         while offset < bytes.count {
             guard !Task.isCancelled,
                 let current = connections[id],
-                current.fd == state.fd
+                current.socketDescriptor == state.socketDescriptor
             else {
                 return false
             }
 
             let count = bytes.withUnsafeBytes { buffer in
-                Darwin.write(state.fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
+                Darwin.write(state.socketDescriptor, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
             }
             if count < 0, errno == EINTR { continue }
             if count < 0, errno == EAGAIN || errno == EWOULDBLOCK {
@@ -614,22 +615,22 @@ actor BridgeConnectionActor {
         }
     }
 
-    private static func configureCloseOnExecAndNonblocking(_ fd: Int32) throws {
-        guard fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 else {
+    private static func configureCloseOnExecAndNonblocking(_ socketDescriptor: Int32) throws {
+        guard fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC) == 0 else {
             throw ConnectionError.socketConfigurationFailed
         }
-        let flags = fcntl(fd, F_GETFL)
-        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else {
+        let flags = fcntl(socketDescriptor, F_GETFL)
+        guard flags >= 0, fcntl(socketDescriptor, F_SETFL, flags | O_NONBLOCK) == 0 else {
             throw ConnectionError.socketConfigurationFailed
         }
     }
 
-    private static func configureConnection(_ fd: Int32) throws {
-        try configureCloseOnExecAndNonblocking(fd)
+    private static func configureConnection(_ socketDescriptor: Int32) throws {
+        try configureCloseOnExecAndNonblocking(socketDescriptor)
         var noSignal: Int32 = 1
         guard
             setsockopt(
-                fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
+                socketDescriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
                 socklen_t(MemoryLayout.size(ofValue: noSignal))
             ) == 0
         else {
@@ -637,7 +638,7 @@ actor BridgeConnectionActor {
         }
     }
 
-    private static func bind(_ fd: Int32, to path: String) throws {
+    private static func bind(_ socketDescriptor: Int32, to path: String) throws {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         let pathBytes = Array(path.utf8)
@@ -652,7 +653,7 @@ actor BridgeConnectionActor {
         let length = socklen_t(MemoryLayout<sa_family_t>.size + pathBytes.count + 1)
         let result = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
-                Darwin.bind(fd, socketAddress, length)
+                Darwin.bind(socketDescriptor, socketAddress, length)
             }
         }
         guard result == 0 else { throw ConnectionError.bindFailed }
@@ -672,7 +673,7 @@ actor BridgeConnectionActor {
     }
 
     private struct ConnectionState: Sendable {
-        let fd: Int32
+        let socketDescriptor: Int32
         var generation: Generation
         var lane: Lane?
         let readSource: DispatchSourceRead
@@ -686,8 +687,8 @@ actor BridgeConnectionActor {
         var helloDeadlineTask: Task<Void, Never>?
         var partialDeadlineTask: Task<Void, Never>?
 
-        init(fd: Int32, generation: Generation, lane: Lane? = nil, readSource: DispatchSourceRead) {
-            self.fd = fd
+        init(socketDescriptor: Int32, generation: Generation, lane: Lane? = nil, readSource: DispatchSourceRead) {
+            self.socketDescriptor = socketDescriptor
             self.generation = generation
             self.lane = lane
             self.readSource = readSource
