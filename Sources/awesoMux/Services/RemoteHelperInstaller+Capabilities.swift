@@ -255,7 +255,7 @@ extension RemoteHelperInstaller {
         while true {
             switch decoder.decode(&bytes) {
             case .scalarValue(let scalar): repaired.unicodeScalars.append(scalar)
-            case .error: repaired.unicodeScalars.append(.replacementCharacter)
+            case .error: repaired.append("\u{FFFD}")
             case .emptyInput: return repaired
             }
         }
