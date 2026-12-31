@@ -8,10 +8,10 @@ struct PlanAnnotationMarkerTests {
         mutating func next() -> UInt64 {
             // SplitMix64: deterministic, well-distributed, three lines.
             state &+= 0x9E37_79B9_7F4A_7C15
-            var z = state
-            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-            return z ^ (z >> 31)
+            var mixed = state
+            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            return mixed ^ (mixed >> 31)
         }
     }
 
@@ -53,57 +53,76 @@ struct PlanAnnotationMarkerTests {
         "<!-- AMX -->", "<!-- USER COMMENT 3: legacy format -->", "<!-- ordinary prose comment -->", "not a comment at all",
         "<!-- AMX id=q3k7 by=user key-2=value: x -->", "<!-- AMX id=q3k7 by=user by=agent: x -->",
         "<!-- AMX id=q3k7 by=user:missing payload separator -->",
-        "<!-- AMX id=q3k7 by=user: \(String(repeating: "a", count: PlanAnnotationMarker.maxPayloadBytes + 1)) -->",
+        "<!-- AMX id=q3k7 by=user: \(String(repeating: "annotation", count: PlanAnnotationMarker.maxPayloadBytes + 1)) -->",
     ])
     func rejectedMarkers(text: String) { #expect(PlanAnnotationMarker.parse(text) == nil) }
 
+    private struct RoundTripCase {
+        let marker: PlanAnnotationMarker
+        let exact: String?
+        let normalized: PlanAnnotationMarker?
+    }
+
     @Test(
         arguments: [
-            (PlanAnnotationMarker.annotation(.init(id: "q3k7", author: .user, payload: "x")), "<!-- AMX id=q3k7 by=user: x -->", nil),
-            (
-                .annotation(.init(id: "q3k7", author: .opencode, intent: .delete, status: .resolved, payload: "")),
-                "<!-- AMX id=q3k7 by=opencode intent=delete status=resolved -->", nil
+            RoundTripCase(
+                marker: PlanAnnotationMarker.annotation(.init(id: "q3k7", author: .user, payload: "x")),
+                exact: "<!-- AMX id=q3k7 by=user: x -->", normalized: nil),
+            RoundTripCase(
+                marker: .annotation(.init(id: "q3k7", author: .opencode, intent: .delete, status: .resolved, payload: "")),
+                exact: "<!-- AMX id=q3k7 by=opencode intent=delete status=resolved -->", normalized: nil
             ),
-            (.note(.init(annotationID: "q3k7", author: .pi, payload: "done")), "<!-- AMX re=q3k7 by=pi: done -->", nil),
-            (.annotation(.init(id: "a1b2", author: .claudeCode, intent: .replace, payload: "new text")), nil, nil),
-            (.annotation(.init(id: "z9", author: .codex, intent: .delete, status: .resolved, payload: "")), nil, nil),
-            (.annotation(.init(id: "w8p2", author: .user, payload: "x", extraKeys: [.init(key: "zz", value: "9")])), nil, nil),
-            (.note(.init(annotationID: "q3k7", author: .opencode, payload: "follow-up")), nil, nil),
-            (
-                .annotation(
+            RoundTripCase(
+                marker: .note(.init(annotationID: "q3k7", author: .pi, payload: "done")), exact: "<!-- AMX re=q3k7 by=pi: done -->",
+                normalized: nil),
+            RoundTripCase(
+                marker: .annotation(.init(id: "a1b2", author: .claudeCode, intent: .replace, payload: "new text")), exact: nil,
+                normalized: nil),
+            RoundTripCase(
+                marker: .annotation(.init(id: "z9", author: .codex, intent: .delete, status: .resolved, payload: "")), exact: nil,
+                normalized: nil),
+            RoundTripCase(
+                marker: .annotation(.init(id: "w8p2", author: .user, payload: "x", extraKeys: [.init(key: "zz", value: "9")])), exact: nil,
+                normalized: nil),
+            RoundTripCase(marker: .note(.init(annotationID: "q3k7", author: .opencode, payload: "follow-up")), exact: nil, normalized: nil),
+            RoundTripCase(
+                marker: .annotation(
                     .init(
                         id: "q3k7", author: .user, payload: "x",
                         extraKeys: [.init(key: "zeta", value: "1"), .init(key: "alpha", value: "two")])),
-                "<!-- AMX id=q3k7 by=user zeta=1 alpha=two: x -->", nil
+                exact: "<!-- AMX id=q3k7 by=user zeta=1 alpha=two: x -->", normalized: nil
             ),
-            (
-                .annotation(.init(id: "q3k7", author: .user, payload: "x", rawIntent: "rewrite-all", rawStatus: "wontdo")),
-                "<!-- AMX id=q3k7 by=user intent=rewrite-all status=wontdo: x -->", nil
+            RoundTripCase(
+                marker: .annotation(.init(id: "q3k7", author: .user, payload: "x", rawIntent: "rewrite-all", rawStatus: "wontdo")),
+                exact: "<!-- AMX id=q3k7 by=user intent=rewrite-all status=wontdo: x -->", normalized: nil
             ),
-            (
-                .annotation(
+            RoundTripCase(
+                marker: .annotation(
                     .init(
                         id: "q3k7", author: .user, payload: "x",
                         extraKeys: [.init(key: "future", value: "a"), .init(key: "future", value: "b")])),
-                "<!-- AMX id=q3k7 by=user future=a future=b: x -->", nil
+                exact: "<!-- AMX id=q3k7 by=user future=a future=b: x -->", normalized: nil
             ),
-            (.annotation(.init(id: "q3k7", author: .user, payload: "look at --> here")), nil, nil),
-            (
-                .annotation(.init(id: "q3k7", author: .user, payload: "line1\r\nline2")),
-                "<!-- AMX id=q3k7 by=user encoding=lines: line1\\nline2 -->",
-                .annotation(.init(id: "q3k7", author: .user, payload: "line1\nline2"))
+            RoundTripCase(marker: .annotation(.init(id: "q3k7", author: .user, payload: "look at --> here")), exact: nil, normalized: nil),
+            RoundTripCase(
+                marker: .annotation(.init(id: "q3k7", author: .user, payload: "line1\r\nline2")),
+                exact: "<!-- AMX id=q3k7 by=user encoding=lines: line1\\nline2 -->",
+                normalized: .annotation(.init(id: "q3k7", author: .user, payload: "line1\nline2"))
             ),
-            (
-                .annotation(
+            RoundTripCase(
+                marker: .annotation(
                     .init(id: "q3k7", author: .user, payload: "First paragraph.\n\nSecond paragraph with \\n and a literal \\n sequence.")),
-                nil, nil
+                exact: nil, normalized: nil
             ),
-            (
-                .annotation(.init(id: "q3k7", author: .user, payload: "line1\nline2 | cell -->done")),
-                "<!-- AMX id=q3k7 by=user encoding=lines: line1\\nline2 \\| cell --\u{200B}>done -->", nil
+            RoundTripCase(
+                marker: .annotation(.init(id: "q3k7", author: .user, payload: "line1\nline2 | cell -->done")),
+                exact: "<!-- AMX id=q3k7 by=user encoding=lines: line1\\nline2 \\| cell --\u{200B}>done -->", normalized: nil
             ),
-        ] as [(PlanAnnotationMarker, String?, PlanAnnotationMarker?)])
-    func markerRoundTrips(marker: PlanAnnotationMarker, exact: String?, normalized: PlanAnnotationMarker?) throws {
+        ])
+    private func markerRoundTrips(scenario: RoundTripCase) throws {
+        let marker = scenario.marker
+        let exact = scenario.exact
+        let normalized = scenario.normalized
         if let exact {
             #expect(PlanAnnotationMarker.parse(exact) == (normalized ?? marker))
         }
@@ -143,12 +162,12 @@ struct PlanAnnotationMarkerTests {
     }
 
     @Test func assigningAKnownStatusClearsThePreservedRawValue() throws {
-        guard case .annotation(var a)? = PlanAnnotationMarker.parse("<!-- AMX id=q3k7 by=user status=wontdo: x -->") else {
+        guard case .annotation(var annotation)? = PlanAnnotationMarker.parse("<!-- AMX id=q3k7 by=user status=wontdo: x -->") else {
             Issue.record("expected annotation")
             return
         }
-        a.status = .resolved
-        let serialized = try #require(PlanAnnotationMarker.annotation(a).serialized())
+        annotation.status = .resolved
+        let serialized = try #require(PlanAnnotationMarker.annotation(annotation).serialized())
         #expect(serialized.contains("status=resolved"))
         #expect(!serialized.contains("wontdo"))
     }

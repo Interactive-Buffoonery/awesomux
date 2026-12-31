@@ -126,7 +126,9 @@ struct AgentIntegrationTemplateTests {
         }
         return nil
     }
+}
 
+extension AgentIntegrationTemplateTests {
     private static let payloadAllowlistHarness = #"""
         import assert from "node:assert/strict"
         import childProcess from "node:child_process"
@@ -293,56 +295,56 @@ struct AgentIntegrationTemplateTests {
 
         process.stdout.write(JSON.stringify(outputs))
         """#
+}
 
-    private struct OpenCodeRoutingFixture: Decodable {
-        let name: String
-        let expected: [OpenCodeHookEmission]
+private struct OpenCodeRoutingFixture: Decodable {
+    let name: String
+    let expected: [OpenCodeHookEmission]
+}
+
+private struct OpenCodeRoutingOutput: Decodable {
+    let name: String
+    let emitted: [OpenCodeHookEmission]
+}
+
+private struct OpenCodeHookEmission: Decodable, Equatable {
+    let hookEventName: String
+    let sessionID: String?
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.container(keyedBy: OpenCodeHookEmissionKey.self)
+        let allowedKeys = Set(CodingKeys.allCases.map(\.rawValue))
+        let unexpectedKeys = Set(raw.allKeys.map(\.stringValue)).subtracting(allowedKeys)
+        guard unexpectedKeys.isEmpty else {
+            throw DecodingError.dataCorrupted(
+                .init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Unexpected OpenCode hook payload keys: \(unexpectedKeys.sorted())"
+                ))
+        }
+
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        hookEventName = try values.decode(String.self, forKey: .hookEventName)
+        sessionID = try values.decodeIfPresent(String.self, forKey: .sessionID)
     }
 
-    private struct OpenCodeRoutingOutput: Decodable {
-        let name: String
-        let emitted: [OpenCodeHookEmission]
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case hookEventName = "hook_event_name"
+        case sessionID = "session_id"
+    }
+}
+
+private struct OpenCodeHookEmissionKey: CodingKey {
+    let stringValue: String
+    let intValue: Int?
+
+    init?(stringValue: String) {
+        self.stringValue = stringValue
+        intValue = nil
     }
 
-    private struct OpenCodeHookEmission: Decodable, Equatable {
-        let hookEventName: String
-        let sessionID: String?
-
-        init(from decoder: Decoder) throws {
-            let raw = try decoder.container(keyedBy: OpenCodeHookEmissionKey.self)
-            let allowedKeys = Set(CodingKeys.allCases.map(\.rawValue))
-            let unexpectedKeys = Set(raw.allKeys.map(\.stringValue)).subtracting(allowedKeys)
-            guard unexpectedKeys.isEmpty else {
-                throw DecodingError.dataCorrupted(
-                    .init(
-                        codingPath: decoder.codingPath,
-                        debugDescription: "Unexpected OpenCode hook payload keys: \(unexpectedKeys.sorted())"
-                    ))
-            }
-
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            hookEventName = try values.decode(String.self, forKey: .hookEventName)
-            sessionID = try values.decodeIfPresent(String.self, forKey: .sessionID)
-        }
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case hookEventName = "hook_event_name"
-            case sessionID = "session_id"
-        }
-    }
-
-    private struct OpenCodeHookEmissionKey: CodingKey {
-        let stringValue: String
-        let intValue: Int?
-
-        init?(stringValue: String) {
-            self.stringValue = stringValue
-            intValue = nil
-        }
-
-        init?(intValue: Int) {
-            stringValue = String(intValue)
-            self.intValue = intValue
-        }
+    init?(intValue: Int) {
+        stringValue = String(intValue)
+        self.intValue = intValue
     }
 }

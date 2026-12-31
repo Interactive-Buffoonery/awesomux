@@ -59,19 +59,19 @@ struct SessionStoreMoveToWorkspaceTests {
 
     @Test("move survives snapshot restore and returns with its original shape")
     func snapshotRestoreThenReturn() throws {
-        let p = pane("p")
-        let q = pane("q")
+        let movedPane = pane("p")
+        let remainingPane = pane("q")
         let original = TerminalPaneLayout.split(
             TerminalSplit(
                 orientation: .horizontal,
-                first: .pane(p),
-                second: .pane(q),
+                first: .pane(movedPane),
+                second: .pane(remainingPane),
                 firstFraction: 0.37
             )
         )
         let source = TerminalSession(title: "source", workingDirectory: "~", layout: original)
         let store = SessionStore(groups: [SessionGroup(name: "work", sessions: [source])])
-        let movedID = try #require(store.movePaneToNewWorkspace(id: p.id, in: source.id))
+        let movedID = try #require(store.movePaneToNewWorkspace(id: movedPane.id, in: source.id))
         let snapshot = SessionSnapshot(
             groups: store.groups,
             selectedSessionID: store.selectedSessionID,
@@ -261,7 +261,9 @@ struct SessionStoreMoveToWorkspaceTests {
             ))
         #expect(store.runtimeEventReducer.stateByPaneID[movedPane.id] != nil)
     }
+}
 
+extension SessionStoreMoveToWorkspaceTests {
     private func pane(_ title: String) -> TerminalPane {
         TerminalPane(title: title, workingDirectory: "~", executionPlan: .local)
     }

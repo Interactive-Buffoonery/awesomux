@@ -261,7 +261,9 @@ struct AgentRuntimeEventProviderSessionIDTests {
         #expect(event.executionState == .idle)
         #expect(event.source == .claudeCode)
     }
+}
 
+extension AgentRuntimeEventProviderSessionIDTests {
     // MARK: - Helpers
 
     private static func line(source: String = "claude-code", providerSessionID: Any) throws -> Data {
@@ -334,26 +336,36 @@ struct AgentRuntimeEventProviderSessionIDTests {
         }
     }
 
+    private struct SessionIDCase {
+        let source: String
+        let raw: SessionIDValue
+        let expected: String?
+    }
+
     @Test(
         arguments: [
-            ("claude-code", .text(Self.sessionA), Self.sessionA),
-            ("claude-code", .text(Self.sessionA.uppercased()), Self.sessionA),
-            ("claude-code", .number(42), nil),
-            ("grok", .text("grok-parent"), "grok-parent"),
-            ("grok", .text("parent\nrm -rf ~"), nil),
-            ("opencode", .text("ses_01JABCdef0123456789XYZ"), "ses_01JABCdef0123456789XYZ"),
-            ("opencode", .text("ses_"), nil),
-            ("opencode", .text("msg_01JABC"), nil),
-            ("opencode", .text("ses_bad/path"), nil),
-            ("opencode", .text("ses_bad value"), nil),
-            ("pi", .text("019c1234-5678-7abc-8def-0123456789ab"), "019c1234-5678-7abc-8def-0123456789ab"),
-            ("pi", .text("project.branch_7"), "project.branch_7"),
-            ("pi", .text("-leading"), nil),
-            ("pi", .text("trailing-"), nil),
-            ("pi", .text("bad/path"), nil),
-            ("pi", .text("bad value"), nil),
-        ] as [(String, SessionIDValue, String?)])
-    func sessionIDParsing(source: String, raw: SessionIDValue, expected: String?) throws {
+            SessionIDCase(source: "claude-code", raw: .text(Self.sessionA), expected: Self.sessionA),
+            SessionIDCase(source: "claude-code", raw: .text(Self.sessionA.uppercased()), expected: Self.sessionA),
+            SessionIDCase(source: "claude-code", raw: .number(42), expected: nil),
+            SessionIDCase(source: "grok", raw: .text("grok-parent"), expected: "grok-parent"),
+            SessionIDCase(source: "grok", raw: .text("parent\nrm -rf ~"), expected: nil),
+            SessionIDCase(source: "opencode", raw: .text("ses_01JABCdef0123456789XYZ"), expected: "ses_01JABCdef0123456789XYZ"),
+            SessionIDCase(source: "opencode", raw: .text("ses_"), expected: nil),
+            SessionIDCase(source: "opencode", raw: .text("msg_01JABC"), expected: nil),
+            SessionIDCase(source: "opencode", raw: .text("ses_bad/path"), expected: nil),
+            SessionIDCase(source: "opencode", raw: .text("ses_bad value"), expected: nil),
+            SessionIDCase(
+                source: "pi", raw: .text("019c1234-5678-7abc-8def-0123456789ab"), expected: "019c1234-5678-7abc-8def-0123456789ab"),
+            SessionIDCase(source: "pi", raw: .text("project.branch_7"), expected: "project.branch_7"),
+            SessionIDCase(source: "pi", raw: .text("-leading"), expected: nil),
+            SessionIDCase(source: "pi", raw: .text("trailing-"), expected: nil),
+            SessionIDCase(source: "pi", raw: .text("bad/path"), expected: nil),
+            SessionIDCase(source: "pi", raw: .text("bad value"), expected: nil),
+        ])
+    private func sessionIDParsing(scenario: SessionIDCase) throws {
+        let source = scenario.source
+        let raw = scenario.raw
+        let expected = scenario.expected
         let event = try #require(AgentRuntimeEvent.parse(data: Self.line(source: source, providerSessionID: raw.value)))
         #expect(event.providerSessionID == expected)
         #expect(event.phase == .sessionStart)

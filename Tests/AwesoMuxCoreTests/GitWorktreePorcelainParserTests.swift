@@ -6,22 +6,32 @@ import Testing
 struct GitWorktreePorcelainParserTests {
     private let parser = GitWorktreePorcelainParser()
 
-    private static var malformedCases: [(Data, [String], Int)] {
+    private struct MalformedInput {
+        let data: Data
+        let expectedPaths: [String]
+        let diagnosticCount: Int
+    }
+
+    private static var malformedCases: [MalformedInput] {
         var invalidUTF8 = Data("worktree /bad\0HEAD ".utf8)
         invalidUTF8.append(contentsOf: [0xFF, 0, 0])
         invalidUTF8.append(porcelain(["worktree /good", "HEAD aaa", "detached"]))
         return [
-            (
-                porcelain(["HEAD aaa", "branch refs/heads/missing-path"], ["worktree /valid", "HEAD bbb", "branch refs/heads/valid"]),
-                ["/valid"], 1
+            MalformedInput(
+                data: porcelain(
+                    ["HEAD aaa", "branch refs/heads/missing-path"], ["worktree /valid", "HEAD bbb", "branch refs/heads/valid"]),
+                expectedPaths: ["/valid"], diagnosticCount: 1
             ),
-            (Data("worktree /repo\0HEAD aaa\0branch refs/heads/main\0".utf8), [], 1),
-            (invalidUTF8, ["/good"], 1),
+            MalformedInput(data: Data("worktree /repo\0HEAD aaa\0branch refs/heads/main\0".utf8), expectedPaths: [], diagnosticCount: 1),
+            MalformedInput(data: invalidUTF8, expectedPaths: ["/good"], diagnosticCount: 1),
         ]
     }
 
     @Test(arguments: Self.malformedCases)
-    func malformedInput(data: Data, expectedPaths: [String], diagnosticCount: Int) {
+    private func malformedInput(scenario: MalformedInput) {
+        let data = scenario.data
+        let expectedPaths = scenario.expectedPaths
+        let diagnosticCount = scenario.diagnosticCount
         let result = parser.parse(data)
         #expect(result.records.map { $0.canonicalPath.path } == expectedPaths)
         #expect(result.diagnostics.count == diagnosticCount)

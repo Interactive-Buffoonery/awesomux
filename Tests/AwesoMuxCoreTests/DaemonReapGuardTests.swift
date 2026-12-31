@@ -6,23 +6,37 @@ import Testing
 struct DaemonReapGuardTests {
     private static let id = TerminalSessionID(rawValue: "sess-1")!
 
+    private struct ReapCase {
+        let lifecycle: DaemonLifecycle
+        let pid: Int32?
+        let created: Int
+        let clients: Int
+        let daemonPID: Int32?
+        let expected: Bool
+    }
+
     @Test(arguments: [
-        (DaemonLifecycle.abandoned, 100 as Int32?, 1_000, 0, 50 as Int32?, true),
-        (.abandoned, 999, 1_000, 0, 50, false),
-        (.abandoned, 100, 2_000, 0, 50, false),
-        (.abandoned, nil, 1_000, 0, 50, false),
-        (.abandoned, 100, 1_000, 1, 50, false),
-        (.expired, 100, 1_000, 1, 50, false),
-        (.inUseElsewhere, 100, 1_000, 1, 50, false),
-        (.inUseElsewhere, 100, 1_000, 0, 50, false),
-        (.owned, 100, 1_000, 2, 50, true),
-        (.detachedRestorable, 100, 1_000, 1, 50, true),
-        (.owned, 999, 1_000, 1, 50, false),
-        (.owned, 100, 1_000, 0, 51, false),
+        ReapCase(
+            lifecycle: DaemonLifecycle.abandoned, pid: 100 as Int32?, created: 1_000, clients: 0, daemonPID: 50 as Int32?, expected: true),
+        ReapCase(lifecycle: .abandoned, pid: 999, created: 1_000, clients: 0, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .abandoned, pid: 100, created: 2_000, clients: 0, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .abandoned, pid: nil, created: 1_000, clients: 0, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .abandoned, pid: 100, created: 1_000, clients: 1, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .expired, pid: 100, created: 1_000, clients: 1, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .inUseElsewhere, pid: 100, created: 1_000, clients: 1, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .inUseElsewhere, pid: 100, created: 1_000, clients: 0, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .owned, pid: 100, created: 1_000, clients: 2, daemonPID: 50, expected: true),
+        ReapCase(lifecycle: .detachedRestorable, pid: 100, created: 1_000, clients: 1, daemonPID: 50, expected: true),
+        ReapCase(lifecycle: .owned, pid: 999, created: 1_000, clients: 1, daemonPID: 50, expected: false),
+        ReapCase(lifecycle: .owned, pid: 100, created: 1_000, clients: 0, daemonPID: 51, expected: false),
     ])
-    func revalidatesBeforeReaping(
-        lifecycle: DaemonLifecycle, pid: Int32?, created: Int, clients: Int, daemonPID: Int32?, expected: Bool
-    ) {
+    private func revalidatesBeforeReaping(scenario: ReapCase) {
+        let lifecycle = scenario.lifecycle
+        let pid = scenario.pid
+        let created = scenario.created
+        let clients = scenario.clients
+        let daemonPID = scenario.daemonPID
+        let expected = scenario.expected
         let target = DaemonReapGuard.Target(
             id: Self.id, pid: 100, daemonPID: 50, createdEpoch: 1_000, lifecycle: lifecycle
         )

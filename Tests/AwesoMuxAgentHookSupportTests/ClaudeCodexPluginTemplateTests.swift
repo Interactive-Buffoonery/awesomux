@@ -9,18 +9,6 @@ import Testing
 /// awesoMux provider-owned file installer.
 @Suite
 struct ClaudeCodexPluginTemplateTests {
-    struct HooksManifest: Decodable {
-        struct Entry: Decodable {
-            struct Command: Decodable {
-                let type: String
-                let command: String
-                let timeout: Int?
-            }
-            let hooks: [Command]
-        }
-        let hooks: [String: [Entry]]
-    }
-
     // MARK: - Provider fixtures
 
     struct Provider {
@@ -258,8 +246,22 @@ struct ClaudeCodexPluginTemplateTests {
         try process.waitUntilExitEventually()
         return ProcessResult(
             exitCode: process.terminationStatus,
-            stdout: String(decoding: try Data(contentsOf: stdoutURL), as: UTF8.self),
-            stderr: String(decoding: try Data(contentsOf: stderrURL), as: UTF8.self)
+            stdout: try String(contentsOf: stdoutURL, encoding: .utf8),
+            stderr: try String(contentsOf: stderrURL, encoding: .utf8)
         )
+    }
+}
+
+private struct HooksManifest: Decodable {
+    let hooks: [String: [HookEntry]]
+}
+
+private struct HookEntry: Decodable {
+    let hooks: [Command]
+
+    struct Command: Decodable {
+        let type: String
+        let command: String
+        let timeout: Int?
     }
 }

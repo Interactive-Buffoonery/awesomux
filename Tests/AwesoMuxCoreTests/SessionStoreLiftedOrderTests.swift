@@ -143,6 +143,22 @@ import Testing
         case idlePrompt, stop, submit, toolStart, acknowledgeAll, jump, acknowledge, reset, deadProcess, sessionEnd
     }
 
+    private func applyLifecycleEvent(_ event: Event, store: SessionStore, alpha: TerminalSession, base: Date) {
+        let paneID = alpha.activePaneID
+        let phase: AgentRuntimePhase
+        let state: AgentExecutionState
+        switch event {
+        case .stop: phase = .stop; state = .waiting
+        case .submit: phase = .promptSubmit; state = .thinking
+        case .toolStart: phase = .toolStart; state = .thinking
+        default: phase = .sessionEnd; state = .idle
+        }
+        let applied = store.applyAgentRuntimeEvent(
+            claudeEvent(executionState: state, phase: phase, at: base.addingTimeInterval(1)), to: alpha.id, paneID: paneID)
+        if event != .toolStart { #expect(applied) }
+        if event == .stop { #expect(store.session(id: alpha.id)?.agentRollup().state == .waiting) }
+    }
+
     @Test("unanswered turns lift until answered or made unanswerable", arguments: Event.allCases)
     func liftLifecycle(event: Event) throws {
         let alpha = TerminalSession(title: "alpha", workingDirectory: "~")
@@ -160,18 +176,7 @@ import Testing
             #expect(store.session(id: alpha.id)?.needsAcknowledgement == false)
             #expect(store.session(id: alpha.id)?.unreadNotificationCount == 0)
         case .stop, .submit, .toolStart, .sessionEnd:
-            let phase: AgentRuntimePhase
-            let state: AgentExecutionState
-            switch event {
-            case .stop: phase = .stop; state = .waiting
-            case .submit: phase = .promptSubmit; state = .thinking
-            case .toolStart: phase = .toolStart; state = .thinking
-            default: phase = .sessionEnd; state = .idle
-            }
-            let applied = store.applyAgentRuntimeEvent(
-                claudeEvent(executionState: state, phase: phase, at: base.addingTimeInterval(1)), to: alpha.id, paneID: paneID)
-            if event != .toolStart { #expect(applied) }
-            if event == .stop { #expect(store.session(id: alpha.id)?.agentRollup().state == .waiting) }
+            applyLifecycleEvent(event, store: store, alpha: alpha, base: base)
         case .acknowledgeAll:
             #expect(store.applyAgentRuntimeEvent(idlePrompt(), to: beta.id, paneID: beta.activePaneID))
             #expect(store.liftedSessionIDs.count == 2)

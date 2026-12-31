@@ -11,7 +11,7 @@ import Testing
 /// must still report `true`.
 @Suite("WorkspaceAttentionReducer heartbeat coarsening")
 struct WorkspaceAttentionReducerHeartbeatTests {
-    private static let t0 = Date(timeIntervalSince1970: 1_000_000)
+    private static let epoch = Date(timeIntervalSince1970: 1_000_000)
 
     private func makeSession(
         agentKind: AgentKind = .claudeCode,
@@ -22,7 +22,7 @@ struct WorkspaceAttentionReducerHeartbeatTests {
             workingDirectory: "~",
             agentKind: agentKind,
             agentExecutionState: agentExecutionState,
-            lastAgentStateChangeAt: Self.t0
+            lastAgentStateChangeAt: Self.epoch
         )
     }
 
@@ -42,11 +42,11 @@ struct WorkspaceAttentionReducerHeartbeatTests {
     func updateMutation(updates: [WorkspaceAttentionReducer.SessionUpdate], offsets: [Double], didMutate: Bool, stampMoved: Bool) {
         var session = makeSession(agentKind: .codex)
         for (index, update) in updates.enumerated() {
-            let now = Self.t0.addingTimeInterval(offsets[index])
+            let now = Self.epoch.addingTimeInterval(offsets[index])
             let outcome = WorkspaceAttentionReducer.updatePane(&session, paneID: session.activePaneID, update: update, now: now)
             if index == updates.count - 1 {
                 #expect(outcome.didMutate == didMutate)
-                #expect(session.lastAgentStateChangeAt == (stampMoved ? now : Self.t0))
+                #expect(session.lastAgentStateChangeAt == (stampMoved ? now : Self.epoch))
                 if let state = update.agentExecutionState { #expect(session.agentExecutionState == state) }
                 if let kind = update.agentKind { #expect(session.agentKind == kind) }
                 if let title = update.title { #expect(session.title == title) }

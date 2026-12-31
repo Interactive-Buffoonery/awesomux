@@ -119,49 +119,62 @@ struct AgentPromptGateTests {
                 == .unavailable(.noVerifiedAgent))
     }
 
+    private struct CommandCase {
+        let kind: AgentKind
+        let command: String
+        let candidate: String?
+        let expected: Bool
+    }
+
     @Test(
         arguments: [
-            (AgentKind.codex, "codex-aarch64-apple-darwin", nil, true),
-            (AgentKind.openCode, "opencode-darwin-arm64", nil, true),
-            (AgentKind.claudeCode, "2.1.214", nil, true),
-            (AgentKind.codex, "2.1.214", nil, false),
-            (AgentKind.pi, "2.1.214", nil, false),
-            (AgentKind.openCode, "2.1.214", nil, false),
-            (AgentKind.claudeCode, "2.1.214a", nil, false),
-            (AgentKind.claudeCode, ".214", nil, false),
-            (AgentKind.claudeCode, "2.", nil, false),
-            (AgentKind.claudeCode, "v2.1.214", nil, false),
-            (AgentKind.claudeCode, "2-1-214", nil, false),
-            (AgentKind.claudeCode, "214", nil, false),
-            (AgentKind.claudeCode, "2..1", nil, false),
-            (AgentKind.claudeCode, "1.2.\u{0663}", nil, false),
-            (AgentKind.claudeCode, "..", nil, false),
-            (AgentKind.claudeCode, "1.2a.3", nil, false),
-            (AgentKind.pi, "pi", nil, true),
-            (AgentKind.pi, "pip", nil, false),
-            (AgentKind.pi, "ping", nil, false),
-            (AgentKind.claudeCode, "2.1.300-beta", "2.1.300-beta", true),
-            (AgentKind.pi, "pi-custom", "pi-custom", true),
-            (AgentKind.pi, "pi-agent-launch", "pi-agent-launcher-custom", true),
-            (AgentKind.pi, "pi-agent", "pi-agent-launcher-custom", false),
-            (AgentKind.claudeCode, "claude.exe", nil, true),
-            (AgentKind.claudeCode, "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe", nil, true),
-            (AgentKind.codex, "codex.exe", nil, true),
-            (AgentKind.openCode, "opencode.exe", nil, true),
-            (AgentKind.pi, "pi.exe", nil, true),
-            (AgentKind.antigravity, "agy", nil, true),
-            (AgentKind.antigravity, "agy-darwin-arm64", nil, true),
-            (AgentKind.antigravity, "antigravity", nil, true),
-            (AgentKind.claudeCode, "claude.exe.exe", nil, false),
-            (AgentKind.claudeCode, "my-agent.exe", "my-agent.exe", true),
-            (AgentKind.claudeCode, "my-agent", "my-agent.exe", true),
-            (AgentKind.claudeCode, "2.1.214.exe", nil, false),
-            (AgentKind.claudeCode, "2.1.214.EXE", nil, false),
-            (AgentKind.claudeCode, "my-long-agent.ex", "/opt/tools/my-long-agent.exe", true),
-            (AgentKind.claudeCode, ".exe", nil, false),
-            (AgentKind.generic, "muse", nil, true),
-        ] as [(AgentKind, String, String?, Bool)])
-    func foregroundCommandMatches(kind: AgentKind, command: String, candidate: String?, expected: Bool) {
+            CommandCase(kind: AgentKind.codex, command: "codex-aarch64-apple-darwin", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.openCode, command: "opencode-darwin-arm64", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.claudeCode, command: "2.1.214", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.codex, command: "2.1.214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.pi, command: "2.1.214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.openCode, command: "2.1.214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "2.1.214a", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: ".214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "2.", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "v2.1.214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "2-1-214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "2..1", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "1.2.\u{0663}", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "..", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "1.2a.3", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.pi, command: "pi", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.pi, command: "pip", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.pi, command: "ping", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "2.1.300-beta", candidate: "2.1.300-beta", expected: true),
+            CommandCase(kind: AgentKind.pi, command: "pi-custom", candidate: "pi-custom", expected: true),
+            CommandCase(kind: AgentKind.pi, command: "pi-agent-launch", candidate: "pi-agent-launcher-custom", expected: true),
+            CommandCase(kind: AgentKind.pi, command: "pi-agent", candidate: "pi-agent-launcher-custom", expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "claude.exe", candidate: nil, expected: true),
+            CommandCase(
+                kind: AgentKind.claudeCode, command: "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe",
+                candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.codex, command: "codex.exe", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.openCode, command: "opencode.exe", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.pi, command: "pi.exe", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.antigravity, command: "agy", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.antigravity, command: "agy-darwin-arm64", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.antigravity, command: "antigravity", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.claudeCode, command: "claude.exe.exe", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "my-agent.exe", candidate: "my-agent.exe", expected: true),
+            CommandCase(kind: AgentKind.claudeCode, command: "my-agent", candidate: "my-agent.exe", expected: true),
+            CommandCase(kind: AgentKind.claudeCode, command: "2.1.214.exe", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "2.1.214.EXE", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.claudeCode, command: "my-long-agent.ex", candidate: "/opt/tools/my-long-agent.exe", expected: true),
+            CommandCase(kind: AgentKind.claudeCode, command: ".exe", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.generic, command: "muse", candidate: nil, expected: true),
+        ])
+    private func foregroundCommandMatches(scenario: CommandCase) {
+        let kind = scenario.kind
+        let command = scenario.command
+        let candidate = scenario.candidate
+        let expected = scenario.expected
         #expect(
             AgentPromptGate.foregroundCommandMatches(kind, observedCommand: command, configuredBinaryCandidate: { candidate }) == expected)
     }

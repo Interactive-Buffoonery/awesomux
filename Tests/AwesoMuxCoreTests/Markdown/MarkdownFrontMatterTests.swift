@@ -3,20 +3,33 @@ import Testing
 
 @Suite("MarkdownFrontMatter")
 struct MarkdownFrontMatterTests {
+    private struct FrontMatterCase {
+        let source: String
+        let range: Range<Int>?
+        let metadata: String?
+        let body: String?
+    }
+
     @Test(
         arguments: [
-            ("---\nname: example\ndescription: test\n---\n\n# Title", 0..<40, "name: example\ndescription: test", "\n# Title"),
-            ("---\n# Title", nil, nil, nil),
-            ("# Title\n\n---\nname: example\n---", nil, nil, nil),
-            ("\u{FEFF}---\nname: example\n---\nBody", 0..<25, "name: example", "Body"),
-            ("---\nname: example\n...\nBody", 0..<22, "name: example", "Body"),
-            ("---\nname: example\n---\r", 0..<22, "name: example", ""),
-            ("---\nname: example\n...\r", 0..<22, "name: example", ""),
-            ("---\r\nname: example\n...\r\nBody\r\n", 0..<24, "name: example", "Body\r\n"),
-            ("---\r\n---\r\nBody", 0..<10, "", "Body"),
-            ("---\r\nname: example\r\nBody", nil, nil, nil),
-        ] as [(String, Range<Int>?, String?, String?)])
-    func frontMatter(source: String, range: Range<Int>?, metadata: String?, body: String?) {
+            FrontMatterCase(
+                source: "---\nname: example\ndescription: test\n---\n\n# Title", range: 0..<40,
+                metadata: "name: example\ndescription: test", body: "\n# Title"),
+            FrontMatterCase(source: "---\n# Title", range: nil, metadata: nil, body: nil),
+            FrontMatterCase(source: "# Title\n\n---\nname: example\n---", range: nil, metadata: nil, body: nil),
+            FrontMatterCase(source: "\u{FEFF}---\nname: example\n---\nBody", range: 0..<25, metadata: "name: example", body: "Body"),
+            FrontMatterCase(source: "---\nname: example\n...\nBody", range: 0..<22, metadata: "name: example", body: "Body"),
+            FrontMatterCase(source: "---\nname: example\n---\r", range: 0..<22, metadata: "name: example", body: ""),
+            FrontMatterCase(source: "---\nname: example\n...\r", range: 0..<22, metadata: "name: example", body: ""),
+            FrontMatterCase(source: "---\r\nname: example\n...\r\nBody\r\n", range: 0..<24, metadata: "name: example", body: "Body\r\n"),
+            FrontMatterCase(source: "---\r\n---\r\nBody", range: 0..<10, metadata: "", body: "Body"),
+            FrontMatterCase(source: "---\r\nname: example\r\nBody", range: nil, metadata: nil, body: nil),
+        ])
+    private func frontMatter(scenario: FrontMatterCase) {
+        let source = scenario.source
+        let range = scenario.range
+        let metadata = scenario.metadata
+        let body = scenario.body
         let parsed = MarkdownFrontMatter.parse(source)
         #expect(parsed?.fullRange == range)
         #expect(parsed?.metadataText == metadata)

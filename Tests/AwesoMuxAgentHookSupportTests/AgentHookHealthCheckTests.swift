@@ -56,14 +56,7 @@ struct AgentHookHealthCheckTests {
             ? Self.temporaryEventDirectory(paneID: paneID)
             : Self.temporaryEventFile(paneID: filePaneID, createFile: kind != "absent")
         defer { temp.remove() }
-        var environment = Self.environment(paneID: paneID, eventFile: temp.file)
-        switch kind {
-        case "missing", "hook": environment = [:]
-        case "protocol": environment["AWESOMUX_AGENT_EVENT_PROTOCOL"] = "awesomux-agent-v0"
-        case "session": environment["AWESOMUX_SESSION_ID"] = "not-a-uuid"
-        case "pane": environment["AWESOMUX_PANE_ID"] = "not-a-uuid"
-        default: break
-        }
+        let environment = diagnosticEnvironment(kind: kind, paneID: paneID, file: temp.file)
         if kind == "hook" || kind == "missing" {
             var stdout: [String] = []
             var stderr: [String] = []
@@ -102,6 +95,18 @@ struct AgentHookHealthCheckTests {
             #expect(result.message.contains(paneID.uuidString))
             #expect(result.message.contains(filePaneID.uuidString))
         }
+    }
+
+    private func diagnosticEnvironment(kind: String, paneID: UUID, file: URL) -> [String: String] {
+        var environment = Self.environment(paneID: paneID, eventFile: file)
+        switch kind {
+        case "missing", "hook": environment = [:]
+        case "protocol": environment["AWESOMUX_AGENT_EVENT_PROTOCOL"] = "awesomux-agent-v0"
+        case "session": environment["AWESOMUX_SESSION_ID"] = "not-a-uuid"
+        case "pane": environment["AWESOMUX_PANE_ID"] = "not-a-uuid"
+        default: break
+        }
+        return environment
     }
 
     private static func environment(

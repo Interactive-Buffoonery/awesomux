@@ -61,13 +61,23 @@ struct UnicodeHygieneTests {
         #expect(UnicodeHygiene.hasSuspiciousScriptMixing(input) == expected)
     }
 
-    private static let scalarCases: [(String, Bool?, Bool?)] =
+    private struct ScalarCase {
+        let input: String
+        let visible: Bool?
+        let unsafe: Bool?
+    }
+
+    private static let scalarCases: [ScalarCase] =
         [
-            ("a", true, nil), ("7", true, nil), ("!", true, nil), ("€", true, nil),
-            ("\u{1F600}", true, nil), ("\u{0301}", false, nil), ("\u{20DD}", false, nil),
-            ("\u{00A0}", false, nil), ("\u{200E}", false, nil), ("\u{2800}", false, nil),
-            ("/Users/example/docs/notes.md", nil, false), ("docs/café-notes.md", nil, false),
-            ("笔记/说明.md", nil, false),
+            ScalarCase(input: "a", visible: true, unsafe: nil), ScalarCase(input: "7", visible: true, unsafe: nil),
+            ScalarCase(input: "!", visible: true, unsafe: nil), ScalarCase(input: "€", visible: true, unsafe: nil),
+            ScalarCase(input: "\u{1F600}", visible: true, unsafe: nil), ScalarCase(input: "\u{0301}", visible: false, unsafe: nil),
+            ScalarCase(input: "\u{20DD}", visible: false, unsafe: nil),
+            ScalarCase(input: "\u{00A0}", visible: false, unsafe: nil), ScalarCase(input: "\u{200E}", visible: false, unsafe: nil),
+            ScalarCase(input: "\u{2800}", visible: false, unsafe: nil),
+            ScalarCase(input: "/Users/example/docs/notes.md", visible: nil, unsafe: false),
+            ScalarCase(input: "docs/café-notes.md", visible: nil, unsafe: false),
+            ScalarCase(input: "笔记/说明.md", visible: nil, unsafe: false),
         ]
         + [
             "\u{0000}", "\u{001F}", "\u{007F}", "\u{0080}", "\u{009F}",
@@ -75,10 +85,13 @@ struct UnicodeHygieneTests {
             "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}", "\u{200E}", "\u{200F}", "\u{061C}",
             "\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}", "\u{2060}",
             "\u{2061}", "\u{2062}", "\u{2063}", "\u{2064}",
-        ].map { ("a" + $0 + "b", nil, true) }
+        ].map { ScalarCase(input: "a" + $0 + "b", visible: nil, unsafe: true) }
 
     @Test(arguments: scalarCases)
-    func scalarAdmission(input: String, visible: Bool?, unsafe: Bool?) {
+    private func scalarAdmission(scenario: ScalarCase) {
+        let input = scenario.input
+        let visible = scenario.visible
+        let unsafe = scenario.unsafe
         if let visible { #expect(UnicodeHygiene.containsVisibleScalar(input) == visible) }
         if let unsafe { #expect(UnicodeHygiene.containsUnsafePathScalars(input) == unsafe) }
     }

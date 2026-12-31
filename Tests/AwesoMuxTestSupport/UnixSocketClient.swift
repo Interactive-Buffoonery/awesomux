@@ -77,7 +77,10 @@ public final class UnixSocketClient: @unchecked Sendable {
                 throw UnixSocketClientError.timedOut
             }
             guard count == 1 else { throw UnixSocketClientError.closed }
-            if byte == 0x0A { return String(decoding: bytes, as: UTF8.self) }
+            if byte == 0x0A {
+                guard let line = String(validating: bytes, as: UTF8.self) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+                return line
+            }
             bytes.append(byte)
         }
     }

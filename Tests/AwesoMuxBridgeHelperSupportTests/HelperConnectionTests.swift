@@ -177,7 +177,10 @@ private final class TestUnixServer: @unchecked Sendable {
             var byte: UInt8 = 0
             let count = read(connection, &byte, 1)
             guard count == 1 else { throw TestSocketError.system }
-            if byte == 0x0A { return String(decoding: bytes, as: UTF8.self) }
+            if byte == 0x0A {
+                guard let line = String(validating: bytes, as: UTF8.self) else { throw TestSocketError.invalidFrame }
+                return line
+            }
             bytes.append(byte)
         }
     }

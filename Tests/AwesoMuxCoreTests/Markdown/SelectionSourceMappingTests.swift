@@ -3,42 +3,74 @@ import Testing
 
 @Suite("SelectionSourceMapping")
 struct SelectionSourceMappingTests {
-    private func sub(_ s: String, _ r: Range<Int>) -> String { String(decoding: Array(s.utf8)[r], as: UTF8.self) }
+    private func sourceSlice(_ source: String, _ range: Range<Int>) throws -> String {
+        try #require(String(validating: Array(source.utf8)[range], as: UTF8.self))
+    }
+
+    private struct SelectionCase {
+        let source: String
+        let range: Range<Int>
+        let expected: String?
+    }
 
     @Test(
         arguments: [
-            ("fix the loader now", 8..<11, "loa"),
-            ("a **b** c", 2..<5, "**b** c"), ("see `foo` ok", 4..<6, "`foo`"),
-            ("- a\n- b", 0..<2, nil), ("- a\n- b", 3..<3, nil),
-            ("alpha\n\nbeta", 3..<9, nil), ("a\nb", 0..<3, "a\nb"),
-            ("| A | B |\n| - | - |\n| xx | y |", 4..<6, "xx"),
-            ("| A | B |\n| - | - |\n| x | y |", 4..<7, nil),
-            ("| A | B |\n| - | - |\n| x | y |", 0..<5, nil),
-            ("😀", 0..<1, nil), ("😀", 1..<2, nil), ("😀😀", 1..<3, nil),
-            ("😀", 0..<2, "😀"), ("😀 **bold**", 1..<7, nil),
-            ("e\u{301}x", 1..<2, "\u{301}"), ("éx", 0..<1, "é"),
-        ] as [(String, Range<Int>, String?)])
-    func selectionSpans(source: String, range: Range<Int>, expected: String?) throws {
+            SelectionCase(source: "fix the loader now", range: 8..<11, expected: "loa"),
+            SelectionCase(source: "a **b** c", range: 2..<5, expected: "**b** c"),
+            SelectionCase(source: "see `foo` ok", range: 4..<6, expected: "`foo`"),
+            SelectionCase(source: "- a\n- b", range: 0..<2, expected: nil), SelectionCase(source: "- a\n- b", range: 3..<3, expected: nil),
+            SelectionCase(source: "alpha\n\nbeta", range: 3..<9, expected: nil),
+            SelectionCase(source: "a\nb", range: 0..<3, expected: "a\nb"),
+            SelectionCase(source: "| A | B |\n| - | - |\n| xx | y |", range: 4..<6, expected: "xx"),
+            SelectionCase(source: "| A | B |\n| - | - |\n| x | y |", range: 4..<7, expected: nil),
+            SelectionCase(source: "| A | B |\n| - | - |\n| x | y |", range: 0..<5, expected: nil),
+            SelectionCase(source: "😀", range: 0..<1, expected: nil), SelectionCase(source: "😀", range: 1..<2, expected: nil),
+            SelectionCase(source: "😀😀", range: 1..<3, expected: nil),
+            SelectionCase(source: "😀", range: 0..<2, expected: "😀"), SelectionCase(source: "😀 **bold**", range: 1..<7, expected: nil),
+            SelectionCase(source: "e\u{301}x", range: 1..<2, expected: "\u{301}"), SelectionCase(source: "éx", range: 0..<1, expected: "é"),
+        ])
+    private func selectionSpans(scenario: SelectionCase) throws {
+        let source = scenario.source
+        let range = scenario.range
+        let expected = scenario.expected
         let span = SelectionSourceMapping.sourceSpan(forSelectedUTF16: range, in: AttributedMarkdownBuilder.build(source))
         if let expected {
             let bytes = try #require(span)
-            #expect(sub(source, bytes).utf8.elementsEqual(expected.utf8))
+            #expect(try sourceSlice(source, bytes).utf8.elementsEqual(expected.utf8))
         } else {
             #expect(span == nil)
         }
     }
 
+    private struct AnchorCase {
+        let source: String
+        let rendered: Int?
+        let expectedByte: Int?
+        let byte: Int?
+        let expectedRendered: Int?
+        let entity: Bool
+    }
+
     @Test(
         arguments: [
-            ("one two three four five", 8, 8, 8, 8, false),
-            ("héllo 👋 wörld", 9, 12, 12, 9, false),
-            ("héllo 👋 wörld", 7, 7, 9, 6, false),
-            ("héllo 👋 wörld", 6, 7, 7, 6, false),
-            ("aaa &amp; " + (1...80).map { "w\($0)" }.joined(separator: " "), 40, nil, nil, 40, true),
-            ("- alpha", 0, 2, nil, nil, false), ("- alpha", 2, 2, nil, nil, false),
-            ("alpha\n\n---", nil, nil, nil, nil, false),
-        ] as [(String, Int?, Int?, Int?, Int?, Bool)])
-    func scrollAnchors(source: String, rendered: Int?, expectedByte: Int?, byte: Int?, expectedRendered: Int?, entity: Bool) throws {
+            AnchorCase(source: "one two three four five", rendered: 8, expectedByte: 8, byte: 8, expectedRendered: 8, entity: false),
+            AnchorCase(source: "héllo 👋 wörld", rendered: 9, expectedByte: 12, byte: 12, expectedRendered: 9, entity: false),
+            AnchorCase(source: "héllo 👋 wörld", rendered: 7, expectedByte: 7, byte: 9, expectedRendered: 6, entity: false),
+            AnchorCase(source: "héllo 👋 wörld", rendered: 6, expectedByte: 7, byte: 7, expectedRendered: 6, entity: false),
+            AnchorCase(
+                source: "aaa &amp; " + (1...80).map { "w\($0)" }.joined(separator: " "), rendered: 40, expectedByte: nil, byte: nil,
+                expectedRendered: 40, entity: true),
+            AnchorCase(source: "- alpha", rendered: 0, expectedByte: 2, byte: nil, expectedRendered: nil, entity: false),
+            AnchorCase(source: "- alpha", rendered: 2, expectedByte: 2, byte: nil, expectedRendered: nil, entity: false),
+            AnchorCase(source: "alpha\n\n---", rendered: nil, expectedByte: nil, byte: nil, expectedRendered: nil, entity: false),
+        ])
+    private func scrollAnchors(scenario: AnchorCase) throws {
+        let source = scenario.source
+        let rendered = scenario.rendered
+        let expectedByte = scenario.expectedByte
+        let byte = scenario.byte
+        let expectedRendered = scenario.expectedRendered
+        let entity = scenario.entity
         let doc = AttributedMarkdownBuilder.build(source)
         if rendered == nil {
             #expect(doc.runs.last?.sourceRange == nil)

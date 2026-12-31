@@ -50,9 +50,15 @@ struct RemoteSessionDetectorTests {
 @MainActor
 @Suite("SessionStore remote-session tracking")
 struct SessionStoreRemoteSessionTests {
+    private struct StoreFixture {
+        let store: SessionStore
+        let sessionID: TerminalSession.ID
+        let paneID: TerminalPane.ID
+    }
+
     private func makeStore(
         workingDirectory: String = "/Users/me/project"
-    ) -> (SessionStore, TerminalSession.ID, TerminalPane.ID) {
+    ) -> StoreFixture {
         let session = TerminalSession(
             title: "shell",
             workingDirectory: workingDirectory,
@@ -65,7 +71,7 @@ struct SessionStoreRemoteSessionTests {
         )
         store.localHostnames = ["mymac", "mymac.local"]
         let paneID = session.activePane?.id ?? session.layout.firstPaneID
-        return (store, session.id, paneID)
+        return StoreFixture(store: store, sessionID: session.id, paneID: paneID)
     }
 
     private func remoteHost(_ store: SessionStore, _ paneID: TerminalPane.ID) -> String? {
@@ -92,7 +98,10 @@ struct SessionStoreRemoteSessionTests {
         ("/Users/me/Development@a8c", "Development@a8c: ~", "a8c"),
     ])
     func directoryTitleDistinguishesPrompt(directory: String, title: String, host: String?) {
-        let (store, sid, pid) = makeStore(workingDirectory: directory)
+        let fixture = makeStore(workingDirectory: directory)
+        let store = fixture.store
+        let sid = fixture.sessionID
+        let pid = fixture.paneID
         store.updatePane(sessionID: sid, paneID: pid, title: title)
         #expect(remoteHost(store, pid) == host)
         #expect(store.index.remotePaneIDs == (host == nil ? [] : Set([pid])))
@@ -141,32 +150,15 @@ struct SessionStoreRemoteSessionTests {
         )
         #expect(store.managedSSHConversionTarget(sessionID: session.id, paneID: unsafe.id) == nil)
 
-        let unobserved = TerminalPane(
-            title: "unobserved",
-            workingDirectory: "~",
-            remoteSSHTarget: "server-alias",
-            executionPlan: .local
-        )
-        let unobservedSession = TerminalSession(
-            title: "shell",
-            workingDirectory: "~",
-            layout: .pane(unobserved),
-            activePaneID: unobserved.id
-        )
-        let unobservedStore = SessionStore(
-            groups: [SessionGroup(name: "Work", sessions: [unobservedSession])],
-            selectedSessionID: unobservedSession.id
-        )
-        #expect(
-            unobservedStore.managedSSHConversionTarget(
-                sessionID: unobservedSession.id,
-                paneID: unobserved.id
-            ) == nil
-        )
+        checkUnobservedTarget()
 
         store.markRemotePanesPossiblyStale()
         #expect(store.managedSSHConversionTarget(sessionID: session.id, paneID: safe.id) == nil)
 
+        try checkManagedTarget(safe: safe, session: session)
+    }
+
+    private func checkManagedTarget(safe: TerminalPane, session: TerminalSession) throws {
         let target = try #require(RemoteTarget(parsing: "deploy@server-alias"))
         let managed = TerminalPane(
             id: safe.id,
@@ -195,9 +187,37 @@ struct SessionStoreRemoteSessionTests {
         )
     }
 
+    private func checkUnobservedTarget() {
+        let unobserved = TerminalPane(
+            title: "unobserved",
+            workingDirectory: "~",
+            remoteSSHTarget: "server-alias",
+            executionPlan: .local
+        )
+        let unobservedSession = TerminalSession(
+            title: "shell",
+            workingDirectory: "~",
+            layout: .pane(unobserved),
+            activePaneID: unobserved.id
+        )
+        let unobservedStore = SessionStore(
+            groups: [SessionGroup(name: "Work", sessions: [unobservedSession])],
+            selectedSessionID: unobservedSession.id
+        )
+        #expect(
+            unobservedStore.managedSSHConversionTarget(
+                sessionID: unobservedSession.id,
+                paneID: unobserved.id
+            ) == nil
+        )
+    }
+
     @Test("submitted ssh config alias survives prompt hostname")
     func submittedSSHConfigAliasSurvivesPromptHostname() {
-        let (store, sid, pid) = makeStore()
+        let fixture = makeStore()
+        let store = fixture.store
+        let sid = fixture.sessionID
+        let pid = fixture.paneID
 
         store.noteSubmittedCommand(sessionID: sid, paneID: pid, command: "ssh my-purple")
         store.updatePane(sessionID: sid, paneID: pid, title: "alice@devbox: ~/app")
@@ -208,7 +228,10 @@ struct SessionStoreRemoteSessionTests {
 
     @Test("a failed nested ssh keeps the original explicit conversion target")
     func failedNestedSSHRetainsOriginalTarget() {
-        let (store, sid, pid) = makeStore()
+        let fixture = makeStore()
+        let store = fixture.store
+        let sid = fixture.sessionID
+        let pid = fixture.paneID
 
         store.noteSubmittedCommand(sessionID: sid, paneID: pid, command: "ssh host-a")
         store.updatePane(sessionID: sid, paneID: pid, title: "alice@host-a: ~")
@@ -228,7 +251,10 @@ struct SessionStoreRemoteSessionTests {
 
     @Test("an OSC 7 pwd update clears remote (authoritative local signal)")
     func pwdClearsRemote() {
-        let (store, sid, pid) = makeStore()
+        let fixture = makeStore()
+        let store = fixture.store
+        let sid = fixture.sessionID
+        let pid = fixture.paneID
         store.updatePane(sessionID: sid, paneID: pid, title: "ed@webserver: ~/app")
         #expect(remoteHost(store, pid) == "webserver")
         #expect(store.index.remotePaneIDs == Set([pid]))
@@ -281,7 +307,10 @@ struct SessionStoreRemoteSessionTests {
 
     @Test(arguments: ["command", "localTitle", "rejectedPwd"])
     func remoteHostStaysUntilValidatedLocalPwd(transition: String) {
-        let (store, sid, pid) = makeStore()
+        let fixture = makeStore()
+        let store = fixture.store
+        let sid = fixture.sessionID
+        let pid = fixture.paneID
         store.updatePane(sessionID: sid, paneID: pid, title: "ed@webserver: ~/app")
         switch transition {
         case "command": store.updatePane(sessionID: sid, paneID: pid, title: "make")

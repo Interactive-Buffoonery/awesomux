@@ -38,6 +38,26 @@ final class SessionSnapshotTests: XCTestCase {
     }
 
     func testDecodeThreadsSchemaVersionIntoNestedModels() throws {
+        let json = try nestedSnapshotJSON()
+        let legacyData = Data(
+            json.replacingOccurrences(
+                of: #""schemaVersion": 7"#,
+                with: #""schemaVersion": 6"#
+            ).utf8
+        )
+        let migrated = try SessionSnapshot.decode(from: legacyData)
+        let recovered = try SessionSnapshot.decode(from: Data(json.utf8))
+
+        XCTAssertEqual(
+            migrated.groups.first?.sessions.first?.layout.firstDocumentGroup?
+                .selectedTab?.remoteSnapshotOrigin,
+            "devbox:/repo/cache.md"
+        )
+        XCTAssertEqual(recovered.droppedDocumentTabCountDuringDecoding, 1)
+        XCTAssertNil(recovered.groups.first?.sessions.first?.layout.firstDocumentGroup)
+    }
+
+    private func nestedSnapshotJSON() throws -> String {
         let terminal = TerminalPane(
             title: "zsh",
             workingDirectory: "~",
@@ -47,7 +67,7 @@ final class SessionSnapshotTests: XCTestCase {
         let documentID = UUID()
         let groupID = UUID()
         let terminalJSON = try XCTUnwrap(String(data: JSONEncoder().encode(terminal), encoding: .utf8))
-        let json = """
+        return """
             {
               "schemaVersion": 7,
               "groups": [{
@@ -79,23 +99,6 @@ final class SessionSnapshotTests: XCTestCase {
               "selectedSessionID": "\(sessionID.uuidString)"
             }
             """
-
-        let legacyData = Data(
-            json.replacingOccurrences(
-                of: #""schemaVersion": 7"#,
-                with: #""schemaVersion": 6"#
-            ).utf8
-        )
-        let migrated = try SessionSnapshot.decode(from: legacyData)
-        let recovered = try SessionSnapshot.decode(from: Data(json.utf8))
-
-        XCTAssertEqual(
-            migrated.groups.first?.sessions.first?.layout.firstDocumentGroup?
-                .selectedTab?.remoteSnapshotOrigin,
-            "devbox:/repo/cache.md"
-        )
-        XCTAssertEqual(recovered.droppedDocumentTabCountDuringDecoding, 1)
-        XCTAssertNil(recovered.groups.first?.sessions.first?.layout.firstDocumentGroup)
     }
 
     // MARK: - Pane-color tolerance through the SessionSnapshot decode path

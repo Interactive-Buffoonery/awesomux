@@ -216,7 +216,9 @@ struct PaneLayoutReducerTests {
         #expect(result.session.layout.pane(id: active.id)?.agentExecutionState == .idle)
         #expect(result.session.agentRollup().state == .idle)
     }
+}
 
+extension PaneLayoutReducerTests {
     @Test("a terminal tab splits and resizes with its whole tab group")
     func terminalTabSplitsAndResizesWithItsGroup() throws {
         let shell = TerminalPane(title: "shell", workingDirectory: "~", executionPlan: .local)
@@ -316,5 +318,4 @@ struct PaneLayoutReducerTests {
         #expect(session.activePane?.remoteSSHTarget == "host-a")
         #expect(session.activePane?.pendingRemoteSSHTarget == nil)
     }
-
 }

@@ -30,7 +30,7 @@ struct ShellActivityTests {
 
     @Test(arguments: [false, true])
     func shellActivityORFoldsPaneReadingsAndDebouncesTransitions(briefBusyBlip: Bool) throws {
-        let t0 = Date(timeIntervalSinceReferenceDate: 1_000)
+        let epoch = Date(timeIntervalSinceReferenceDate: 1_000)
         let shell = TerminalSession(
             title: "shell",
             workingDirectory: "~",
@@ -47,12 +47,12 @@ struct ShellActivityTests {
             [
                 .active(shell, isBusy: false),
                 .active(shell, isBusy: true),
-            ], now: t0)
+            ], now: epoch)
         #expect(pendingBusy)
         #expect(store.session(id: shell.id)?.shellActivity == .idle)
 
         if briefBusyBlip {
-            store.updateShellActivity([.active(shell, isBusy: false)], now: t0.addingTimeInterval(0.05))
+            store.updateShellActivity([.active(shell, isBusy: false)], now: epoch.addingTimeInterval(0.05))
             #expect(store.session(id: shell.id)?.shellActivity == .idle)
             #expect(store.session(id: shell.id)?.effectiveChromeState == .idle)
             return
@@ -60,7 +60,7 @@ struct ShellActivityTests {
 
         let committedBusy = store.updateShellActivity(
             [.active(shell, isBusy: true)],
-            now: t0.addingTimeInterval(SessionStore.shellActivityBusyDebounceInterval)
+            now: epoch.addingTimeInterval(SessionStore.shellActivityBusyDebounceInterval)
         )
         #expect(!committedBusy)
         #expect(store.session(id: shell.id)?.shellActivity == .busy)
@@ -68,14 +68,14 @@ struct ShellActivityTests {
 
         let pendingIdle = store.updateShellActivity(
             [.active(shell, isBusy: false)],
-            now: t0.addingTimeInterval(0.30)
+            now: epoch.addingTimeInterval(0.30)
         )
         #expect(pendingIdle)
         #expect(store.session(id: shell.id)?.shellActivity == .busy)
 
         let committedIdle = store.updateShellActivity(
             [.active(shell, isBusy: false)],
-            now: t0.addingTimeInterval(0.30 + SessionStore.shellActivityIdleDebounceInterval)
+            now: epoch.addingTimeInterval(0.30 + SessionStore.shellActivityIdleDebounceInterval)
         )
         #expect(!committedIdle)
         #expect(store.session(id: shell.id)?.shellActivity == .idle)
@@ -84,7 +84,7 @@ struct ShellActivityTests {
 
     @Test("an unseen pane cannot force a split session to running")
     func unseenSplitPaneCannotForceSessionRunning() {
-        let t0 = Date(timeIntervalSinceReferenceDate: 6_000)
+        let epoch = Date(timeIntervalSinceReferenceDate: 6_000)
         let paneAObj = TerminalPane(title: "a", workingDirectory: "~", agentKind: .shell, executionPlan: .local)
         let paneBObj = TerminalPane(title: "b", workingDirectory: "~", agentKind: .shell, executionPlan: .local)
         let shell = TerminalSession(
@@ -112,18 +112,18 @@ struct ShellActivityTests {
             [
                 ShellActivitySnapshot(sessionID: shell.id, paneID: paneA, isBusy: false),
                 ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true),
-            ], now: t0)
+            ], now: epoch)
         store.updateShellActivity(
             [
                 ShellActivitySnapshot(sessionID: shell.id, paneID: paneA, isBusy: false),
                 ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: true),
-            ], now: t0.addingTimeInterval(SessionStore.shellActivityBusyDebounceInterval * 2))
+            ], now: epoch.addingTimeInterval(SessionStore.shellActivityBusyDebounceInterval * 2))
 
         #expect(store.session(id: shell.id)?.layout.pane(id: paneB)?.shellActivity == .idle)
         #expect(store.session(id: shell.id)?.effectiveChromeState == .idle)
 
         // Once pane B finally reaches a prompt, its later busy marker is trusted.
-        let seenAt = t0.addingTimeInterval(1.0)
+        let seenAt = epoch.addingTimeInterval(1.0)
         store.updateShellActivity(
             [
                 ShellActivitySnapshot(sessionID: shell.id, paneID: paneB, isBusy: false)
@@ -144,7 +144,7 @@ struct ShellActivityTests {
 
     @Test("a recycled pane must re-earn prompt trust before busy counts")
     func recycledPaneReEarnsTrustBeforeBusy() throws {
-        let t0 = Date(timeIntervalSinceReferenceDate: 7_000)
+        let epoch = Date(timeIntervalSinceReferenceDate: 7_000)
         let shell = TerminalSession(
             title: "shell",
             workingDirectory: "~",
@@ -160,7 +160,7 @@ struct ShellActivityTests {
         store.updateShellActivity(
             [
                 ShellActivitySnapshot(sessionID: shell.id, paneID: originalPane, isBusy: false)
-            ], now: t0)
+            ], now: epoch)
 
         store.recycleActivePane(in: shell.id)
         let freshPane = try #require(store.session(id: shell.id)?.activePaneID)
@@ -172,11 +172,11 @@ struct ShellActivityTests {
         store.updateShellActivity(
             [
                 ShellActivitySnapshot(sessionID: shell.id, paneID: freshPane, isBusy: true)
-            ], now: t0.addingTimeInterval(0.01))
+            ], now: epoch.addingTimeInterval(0.01))
         store.updateShellActivity(
             [
                 ShellActivitySnapshot(sessionID: shell.id, paneID: freshPane, isBusy: true)
-            ], now: t0.addingTimeInterval(0.01 + SessionStore.shellActivityBusyDebounceInterval * 2))
+            ], now: epoch.addingTimeInterval(0.01 + SessionStore.shellActivityBusyDebounceInterval * 2))
         #expect(store.session(id: shell.id)?.shellActivity == .idle)
     }
 

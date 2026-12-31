@@ -3,22 +3,37 @@ import Testing
 
 @Suite("BridgeSessionEndPolicy")
 struct BridgeSessionEndPolicyTests {
+    private struct SessionEndCase {
+        let reason: String?
+        let enabled: Bool
+        let remote: Bool
+        let exitCode: Int?
+        let attempts: Int
+        let expected: String
+    }
+
     @Test(arguments: [
-        (nil as String?, true, false, nil as Int?, 0, "respawnFresh"),
-        ("unknown", true, false, nil, 0, "respawnFresh"),
-        ("shellExit", true, false, nil, 0, "markExited"),
-        ("shellExit", true, true, 0, 0, "markExited"),
-        ("shellExit", true, true, 255, 0, "error"),
-        ("shellExit", true, true, 1, 0, "markExited"),
-        ("shellExit", true, true, nil, 0, "error"),
-        ("shellExit", true, false, 255, 0, "markExited"),
-        ("daemonDied", true, false, nil, 0, "respawnFresh"),
-        ("detached", true, false, nil, 0, "reconnect"),
-        ("daemonDied", true, false, nil, 3, "error"),
-        ("daemonDied", false, false, nil, 0, "markExited"),
-        ("daemonDied", false, true, nil, 0, "error"),
+        SessionEndCase(reason: nil as String?, enabled: true, remote: false, exitCode: nil as Int?, attempts: 0, expected: "respawnFresh"),
+        SessionEndCase(reason: "unknown", enabled: true, remote: false, exitCode: nil, attempts: 0, expected: "respawnFresh"),
+        SessionEndCase(reason: "shellExit", enabled: true, remote: false, exitCode: nil, attempts: 0, expected: "markExited"),
+        SessionEndCase(reason: "shellExit", enabled: true, remote: true, exitCode: 0, attempts: 0, expected: "markExited"),
+        SessionEndCase(reason: "shellExit", enabled: true, remote: true, exitCode: 255, attempts: 0, expected: "error"),
+        SessionEndCase(reason: "shellExit", enabled: true, remote: true, exitCode: 1, attempts: 0, expected: "markExited"),
+        SessionEndCase(reason: "shellExit", enabled: true, remote: true, exitCode: nil, attempts: 0, expected: "error"),
+        SessionEndCase(reason: "shellExit", enabled: true, remote: false, exitCode: 255, attempts: 0, expected: "markExited"),
+        SessionEndCase(reason: "daemonDied", enabled: true, remote: false, exitCode: nil, attempts: 0, expected: "respawnFresh"),
+        SessionEndCase(reason: "detached", enabled: true, remote: false, exitCode: nil, attempts: 0, expected: "reconnect"),
+        SessionEndCase(reason: "daemonDied", enabled: true, remote: false, exitCode: nil, attempts: 3, expected: "error"),
+        SessionEndCase(reason: "daemonDied", enabled: false, remote: false, exitCode: nil, attempts: 0, expected: "markExited"),
+        SessionEndCase(reason: "daemonDied", enabled: false, remote: true, exitCode: nil, attempts: 0, expected: "error"),
     ])
-    func sessionEndDecision(reason: String?, enabled: Bool, remote: Bool, exitCode: Int?, attempts: Int, expected: String) throws {
+    private func sessionEndDecision(scenario: SessionEndCase) throws {
+        let reason = scenario.reason
+        let enabled = scenario.enabled
+        let remote = scenario.remote
+        let exitCode = scenario.exitCode
+        let attempts = scenario.attempts
+        let expected = scenario.expected
         let reasons: [String: SessionEndReason] = [
             "unknown": .unknown, "shellExit": .shellExit, "daemonDied": .daemonDied, "detached": .detached,
         ]

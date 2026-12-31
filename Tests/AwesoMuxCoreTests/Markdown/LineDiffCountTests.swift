@@ -3,18 +3,35 @@ import Testing
 
 @Suite("LineDiffCount")
 struct LineDiffCountTests {
+    private struct ExternalEditCase {
+        let old: String?
+        let new: String
+        let isSelfWrite: Bool
+        let expected: LineDiffCount.ExternalEdit?
+    }
+
     @Test(
         arguments: [
-            ("a", "a\nb", true, nil), (nil, "a", false, nil), ("a", "a", false, nil),
-            (
-                Array(repeating: "old", count: LineDiffCount.maxDiffLines).joined(separator: "\n"),
-                Array(repeating: "new", count: LineDiffCount.maxDiffLines).joined(separator: "\n"),
-                false, .exact(LineDiffCount(added: 2_000, removed: 2_000))
+            ExternalEditCase(old: "a", new: "a\nb", isSelfWrite: true, expected: nil),
+            ExternalEditCase(old: nil, new: "a", isSelfWrite: false, expected: nil),
+            ExternalEditCase(old: "a", new: "a", isSelfWrite: false, expected: nil),
+            ExternalEditCase(
+                old: Array(repeating: "old", count: LineDiffCount.maxDiffLines).joined(separator: "\n"),
+                new: Array(repeating: "new", count: LineDiffCount.maxDiffLines).joined(separator: "\n"),
+                isSelfWrite: false, expected: .exact(LineDiffCount(added: 2_000, removed: 2_000))
             ),
-            (Array(repeating: "line", count: LineDiffCount.maxDiffLines + 1).joined(separator: "\n"), "line", false, .countUnavailable),
-            ("line", Array(repeating: "line", count: LineDiffCount.maxDiffLines + 1).joined(separator: "\n"), false, .countUnavailable),
-        ] as [(String?, String, Bool, LineDiffCount.ExternalEdit?)])
-    func externalEdits(old: String?, new: String, isSelfWrite: Bool, expected: LineDiffCount.ExternalEdit?) {
+            ExternalEditCase(
+                old: Array(repeating: "line", count: LineDiffCount.maxDiffLines + 1).joined(separator: "\n"), new: "line",
+                isSelfWrite: false, expected: .countUnavailable),
+            ExternalEditCase(
+                old: "line", new: Array(repeating: "line", count: LineDiffCount.maxDiffLines + 1).joined(separator: "\n"),
+                isSelfWrite: false, expected: .countUnavailable),
+        ])
+    private func externalEdits(scenario: ExternalEditCase) {
+        let old = scenario.old
+        let new = scenario.new
+        let isSelfWrite = scenario.isSelfWrite
+        let expected = scenario.expected
         #expect(LineDiffCount.forExternalEdit(old: old, new: new, isSelfWrite: isSelfWrite) == expected)
     }
 

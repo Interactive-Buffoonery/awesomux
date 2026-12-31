@@ -7,7 +7,10 @@ import Testing
 struct ManagedSSHObservationLivenessTests {
     @Test("idle local shell clears runtime remote observation")
     func idleLocalShellClearsConversionTarget() throws {
-        let (store, sessionID, paneID) = makeStore(executionPlan: .local)
+        let fixture = makeStore(executionPlan: .local)
+        let store = fixture.store
+        let sessionID = fixture.sessionID
+        let paneID = fixture.paneID
 
         #expect(store.managedSSHConversionTarget(sessionID: sessionID, paneID: paneID) != nil)
 
@@ -52,7 +55,10 @@ struct ManagedSSHObservationLivenessTests {
         ]
     )
     func unprovenProcessStateRetainsTarget(liveness: ForegroundProcessLiveness) throws {
-        let (store, sessionID, paneID) = makeStore(executionPlan: .local)
+        let fixture = makeStore(executionPlan: .local)
+        let store = fixture.store
+        let sessionID = fixture.sessionID
+        let paneID = fixture.paneID
 
         store.clearManagedSSHObservationIfExitedToLocalShell(
             sessionID: sessionID,
@@ -68,13 +74,16 @@ struct ManagedSSHObservationLivenessTests {
 
     @Test("a new local prompt SSH submission replaces an unobserved stale target")
     func newSSHSubmissionReplacesUnobservedStaleTarget() throws {
-        let (store, sessionID, paneID) = makeStore(
+        let fixture = makeStore(
             executionPlan: .local,
             remoteHost: nil,
             remoteSSHTarget: nil,
             pendingRemoteSSHTarget: "failed-alias",
             hasConsumedOffer: false
         )
+        let store = fixture.store
+        let sessionID = fixture.sessionID
+        let paneID = fixture.paneID
 
         store.noteSubmittedCommand(
             sessionID: sessionID,
@@ -92,13 +101,16 @@ struct ManagedSSHObservationLivenessTests {
         "a later submission cannot replace an observed SSH target",
         arguments: [("echo remote-input", false), ("ssh -p 2222 new-host", true)])
     func observedSSHSubmissionPreservesTarget(command: String, observeAgain: Bool) throws {
-        let (store, sessionID, paneID) = makeStore(
+        let fixture = makeStore(
             executionPlan: .local,
             remoteHost: nil,
             remoteSSHTarget: nil,
             pendingRemoteSSHTarget: "old-alias",
             hasConsumedOffer: false
         )
+        let store = fixture.store
+        let sessionID = fixture.sessionID
+        let paneID = fixture.paneID
         store.clearManagedSSHObservationIfExitedToLocalShell(
             sessionID: sessionID,
             paneID: paneID,
@@ -129,13 +141,19 @@ struct ManagedSSHObservationLivenessTests {
         #expect(store.index.remotePaneIDs.contains(paneID))
     }
 
+    private struct StoreFixture {
+        let store: SessionStore
+        let sessionID: TerminalSession.ID
+        let paneID: TerminalPane.ID
+    }
+
     private func makeStore(
         executionPlan: PaneExecutionPlan,
         remoteHost: String? = "server.example",
         remoteSSHTarget: String? = "deploy@server-alias",
         pendingRemoteSSHTarget: String? = "pending-alias",
         hasConsumedOffer: Bool = true
-    ) -> (SessionStore, TerminalSession.ID, TerminalPane.ID) {
+    ) -> StoreFixture {
         let pane = TerminalPane(
             title: "remote",
             workingDirectory: "~",
@@ -151,13 +169,13 @@ struct ManagedSSHObservationLivenessTests {
             layout: .pane(pane),
             activePaneID: pane.id
         )
-        return (
-            SessionStore(
+        return StoreFixture(
+            store: SessionStore(
                 groups: [SessionGroup(name: "Work", sessions: [session])],
                 selectedSessionID: session.id
             ),
-            session.id,
-            pane.id
+            sessionID: session.id,
+            paneID: pane.id
         )
     }
 }

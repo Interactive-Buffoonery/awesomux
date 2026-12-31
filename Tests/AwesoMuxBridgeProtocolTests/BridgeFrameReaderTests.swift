@@ -18,10 +18,17 @@ struct BridgeFrameReaderTests {
         ).encodedLine()
     }
 
+    private struct ReadResult {
+        let frames: [BridgeFrameReader.Frame]
+        let tail: BridgeFrameReader.PendingTail
+        let action: BridgeFrameReader.Action
+    }
+
     private static func consume(
         _ data: Data, pendingTail: BridgeFrameReader.PendingTail = .empty, now: Date = epoch
-    ) -> (frames: [BridgeFrameReader.Frame], tail: BridgeFrameReader.PendingTail, action: BridgeFrameReader.Action) {
-        BridgeFrameReader.consume(data, pendingTail: pendingTail, now: now, expectedToken: token, expectedSession: session)
+    ) -> ReadResult {
+        let result = BridgeFrameReader.consume(data, pendingTail: pendingTail, now: now, expectedToken: token, expectedSession: session)
+        return ReadResult(frames: result.frames, tail: result.tail, action: result.action)
     }
 
     // MARK: - Split-line reassembly across two consumes
