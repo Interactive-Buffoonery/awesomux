@@ -26,8 +26,8 @@ struct BridgeStateFileCustodyTests {
     /// Writes `data` to a fresh temp file and `chmod`s it to `mode`.
     private static func writeFile(_ data: Data, mode: mode_t) -> String {
         let path = makeTempPath()
-        FileManager.default.createFile(atPath: path, contents: data)
-        chmod(path, mode)
+        #expect(FileManager.default.createFile(atPath: path, contents: data))
+        #expect(chmod(path, mode) == 0)
         return path
     }
 
