@@ -259,8 +259,9 @@ extension RemoteHandoffTests {
             func run() async throws -> RemoteHelperInstaller.HandoffHelperOutcome {
                 try afterStage("initial")
                 return try await RemoteHelperInstaller.prepareHandoffHelper(
-                    remote: remote, controlPath: "/tmp/fake-control/%C", remoteHome: home.path,
-                    helperPath: installedURL.path, window: nil,
+                    destination: .init(
+                        remote: remote, controlPath: "/tmp/fake-control/%C", remoteHome: home.path, helperPath: installedURL.path),
+                    window: nil,
                     authorityIsCurrent: { RemoteHandoff.authorityMatches(self.authority, pane: self.pane) },
                     version: "1.2.3",
                     capabilityProbe: { remote, control, path in

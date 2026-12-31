@@ -50,10 +50,9 @@ struct RemoteHelperInstallerTests {
                         return .init(prepared: prepared, cleanupDirectory: nil)
                     },
                     action: .install,
-                    remote: remote,
-                    controlPath: "/tmp/control/%C",
-                    remoteHome: "/home/me",
-                    helperPath: "/home/me/.awesomux/bin/awesomux-bridge-helper",
+                    destination: .init(
+                        remote: remote, controlPath: "/tmp/control/%C", remoteHome: "/home/me",
+                        helperPath: "/home/me/.awesomux/bin/awesomux-bridge-helper"),
                     window: nil,
                     authorityIsCurrent: { true },
                     policy: { policy },

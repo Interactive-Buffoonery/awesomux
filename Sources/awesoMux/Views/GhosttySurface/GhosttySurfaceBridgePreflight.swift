@@ -164,10 +164,7 @@ extension GhosttySurfaceNSView {
                     )) == .supported
                 if !browserAvailable {
                     _ = await RemoteHelperInstaller.offerAdditionalSSHFeatures(
-                        remote: remote,
-                        controlPath: controlPath,
-                        remoteHome: home,
-                        helperPath: helperPath,
+                        destination: .init(remote: remote, controlPath: controlPath, remoteHome: home, helperPath: helperPath),
                         window: view?.window,
 
                         authorityIsCurrent: {
