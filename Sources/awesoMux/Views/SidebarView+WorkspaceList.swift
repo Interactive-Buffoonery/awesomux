@@ -252,7 +252,7 @@ extension SidebarView.WorkspaceList {
                             )
                         {
                             let clampedY = groupDropIndex == 0 ? max(0, originY) : originY
-                            SidebarGroupInsertionIndicator(tint: Color.aw.mauve)
+                            SidebarGroupInsertionIndicator(tint: Color.awesoMux.mauve)
                                 .offset(y: clampedY - SidebarGroupInsertionIndicator.height / 2)
                                 .allowsHitTesting(false)
                         }
@@ -311,15 +311,15 @@ private struct CollapsedEmptySidebarAction: View {
             Image(systemName: "plus")
                 .font(.system(size: 12, weight: .bold))
                 .frame(width: 40, height: 40)
-                .foregroundStyle(Color.aw.textFaint)
+                .foregroundStyle(Color.awesoMux.textFaint)
                 .background(
-                    Color.aw.surface.elevated.opacity(0.55),
+                    Color.awesoMux.surface.elevated.opacity(0.55),
                     in: RoundedRectangle(cornerRadius: 7)
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: 7)
                         .stroke(
-                            Color.aw.border2.opacity(0.75),
+                            Color.awesoMux.border2.opacity(0.75),
                             style: StrokeStyle(lineWidth: 0.75, dash: [3, 3])
                         )
                 }

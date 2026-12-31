@@ -174,7 +174,7 @@ extension AgentPluginCard {
         if let installSummary {
             AgentPluginStatusBadge(
                 label: installSummary,
-                color: Color.aw.textFaint,
+                color: Color.awesoMux.textFaint,
                 accessibilityLabel: String(
                     localized: "\(state.title) status",
                     comment: "Accessibility label for an agent plugin status badge; argument is the provider name."),
@@ -255,8 +255,8 @@ extension AgentPluginCard {
     ) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
                 .accessibilityHidden(true)
             TextField(placeholder, text: text, prompt: Text(placeholder))
                 .textFieldStyle(.roundedBorder)
@@ -284,14 +284,14 @@ extension AgentPluginCard {
     private func pathRow(label: String, path: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text3)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(width: 92, alignment: .leading)
             Text(path)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(2)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)

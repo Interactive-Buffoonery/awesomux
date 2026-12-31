@@ -379,7 +379,7 @@ struct NewWorkspaceInGroupRow: View {
 
                 Spacer(minLength: 4)
             }
-            .foregroundStyle(Color.aw.textFaint)
+            .foregroundStyle(Color.awesoMux.textFaint)
             .padding(.horizontal, 8)
             .padding(.vertical, verticalPadding)
             .frame(
@@ -387,7 +387,7 @@ struct NewWorkspaceInGroupRow: View {
                 minHeight: Self.minimumPointerTargetHeight,
                 alignment: .leading
             )
-            .background(Color.aw.surface.elevated.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
+            .background(Color.awesoMux.surface.elevated.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
         .help("New Workspace in Group")

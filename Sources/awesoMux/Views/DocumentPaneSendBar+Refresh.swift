@@ -73,7 +73,7 @@ extension DocumentPaneSendBar {
                                 )
                         )
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.aw.mauve)
+                        .foregroundStyle(Color.awesoMux.mauve)
                         .padding(.horizontal, 12)
                         .frame(height: 28)
                         // Same plate as `SendToAgentButton` (mauve at 0.15 over a
@@ -82,11 +82,11 @@ extension DocumentPaneSendBar {
                         // custom one.
                         .background(
                             RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.aw.mauve.opacity(0.15))
+                                .fill(Color.awesoMux.mauve.opacity(0.15))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 6)
-                                .stroke(Color.aw.mauve, lineWidth: 1)
+                                .stroke(Color.awesoMux.mauve, lineWidth: 1)
                         )
                         .contentShape(RoundedRectangle(cornerRadius: 6))
                     }
@@ -103,7 +103,7 @@ extension DocumentPaneSendBar {
                         )
                 )
                 .font(.system(size: 11))
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .accessibilityHidden(true)
@@ -122,7 +122,7 @@ extension DocumentPaneSendBar {
         )
         .lineLimit(1)
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(Color.aw.text2)
+        .foregroundStyle(Color.awesoMux.text2)
         .frame(maxWidth: .infinity, minHeight: 28)
     }
 
@@ -167,7 +167,7 @@ extension DocumentPaneSendBar {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .frame(height: 28)
                     .accessibilityLabel(readOnlySnapshotAccessibilityLabel(origin: origin))
                 } else {
@@ -186,7 +186,7 @@ extension DocumentPaneSendBar {
                     )
                 )
                 .font(.system(size: 11))
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .accessibilityLabel(readOnlySnapshotAccessibilityLabel(origin: origin))

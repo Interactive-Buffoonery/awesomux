@@ -43,22 +43,22 @@ struct DocumentRevisionPill: View {
             // X; contentShape makes the whole frame clickable, not the glyph.
             .frame(width: 24, height: 24)
             .contentShape(Rectangle())
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .help(Self.dismissLabel)
             .accessibilityLabel(Self.dismissLabel)
             .focused($isKeyboardFocused)
             .accessibilityFocused($accessibilityTarget, equals: .dismiss)
         }
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(.leading, 7)
         .padding(.trailing, 2)
         // Same pill height as the Files toggle and tab pills; the dismiss
         // button keeps its 24pt hit target.
         .frame(height: DocumentTabStripView.pillHeight)
-        .background(Color.aw.surface.chrome2.opacity(0.72), in: RoundedRectangle(cornerRadius: 5))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.72), in: RoundedRectangle(cornerRadius: 5))
         .overlay {
             RoundedRectangle(cornerRadius: 5)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         // Full-bar frame so hover/interaction tracking spans the whole 28pt
         // strip, matching the Files toggle's click target.
@@ -127,7 +127,7 @@ struct DocumentTabPill: View {
                     }
                     if let taskProgress {
                         Text("\(taskProgress.done)/\(taskProgress.total)")
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .layoutPriority(1)
                             .accessibilityHidden(true)
                     }
@@ -166,7 +166,7 @@ struct DocumentTabPill: View {
             // (hot-path guard), so a hover/selection-dependent color would go
             // stale after mount. `text` at 0.85 reads on every pill fill.
             PaneCloseButton(
-                tint: Color.aw.text.opacity(0.85),
+                tint: Color.awesoMux.text.opacity(0.85),
                 accessibilityLabel: String(
                     localized: "Close \(title)",
                     comment: "Accessibility label and tooltip for a document tab's close button"
@@ -218,18 +218,18 @@ struct DocumentTabPill: View {
 
     private var titleColor: Color {
         if isSelected { return accentColor }
-        return isHovering ? Color.aw.text : Color.aw.text2
+        return isHovering ? Color.awesoMux.text : Color.awesoMux.text2
     }
 
     private var fillColor: Color {
         if isSelected { return accentSoftColor }
         return isHovering
-            ? Color.aw.surface.chrome2
-            : Color.aw.surface.chrome2.opacity(0.72)
+            ? Color.awesoMux.surface.chrome2
+            : Color.awesoMux.surface.chrome2.opacity(0.72)
     }
 
     private var strokeColor: Color {
-        guard isSelected else { return Color.aw.border2 }
+        guard isSelected else { return Color.awesoMux.border2 }
         return increasedContrast ? accentColor : accentColor.opacity(0.35)
     }
 

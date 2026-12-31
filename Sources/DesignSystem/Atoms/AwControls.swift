@@ -59,35 +59,35 @@ private struct AwButtonBody: View {
         case .primary:
             configuration.label
                 .fontWeight(.medium)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 28)
                 .background {
                     ZStack {
-                        shape.fill(Color.aw.accentSoft(accent))
+                        shape.fill(Color.awesoMux.accentSoft(accent))
                         // Kept light: any stronger accent wash drops `text` under
                         // 4.5:1 (Mocha green, Latte mauve are the tightest).
-                        shape.fill(Color.aw.accent(accent).opacity(configuration.isPressed ? 0.10 : isActive ? 0.05 : 0))
+                        shape.fill(Color.awesoMux.accent(accent).opacity(configuration.isPressed ? 0.10 : isActive ? 0.05 : 0))
                     }
                 }
                 // Hover and press read from the border, so the fill can stay light.
                 .overlay {
                     if isActive {
-                        shape.strokeBorder(Color.aw.accent(accent).opacity(0.5), lineWidth: 1)
+                        shape.strokeBorder(Color.awesoMux.accent(accent).opacity(0.5), lineWidth: 1)
                     }
                 }
         case .ghost:
             configuration.label
-                .foregroundStyle(isActive ? Color.aw.text : Color.aw.railText)
+                .foregroundStyle(isActive ? Color.awesoMux.text : Color.awesoMux.railText)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 28)
-                .background(isActive ? Color.aw.surface.hover : Color.clear, in: shape)
-                .overlay { shape.stroke(Color.aw.border2, lineWidth: 0.5) }
+                .background(isActive ? Color.awesoMux.surface.hover : Color.clear, in: shape)
+                .overlay { shape.stroke(Color.awesoMux.border2, lineWidth: 0.5) }
         case .link:
             configuration.label
                 .fontWeight(.medium)
                 .multilineTextAlignment(.leading)
-                .foregroundStyle(Color.aw.accentOnChrome(accent))
+                .foregroundStyle(Color.awesoMux.accentOnChrome(accent))
                 .underline(isActive)
                 .padding(.horizontal, 4)
         }
@@ -155,16 +155,16 @@ private struct AwSwitchTrack: View {
 
     var body: some View {
         Capsule()
-            .fill(isOn ? Color.aw.accentOnChrome(accentResolver.accent) : Color.aw.surface.window)
+            .fill(isOn ? Color.awesoMux.accentOnChrome(accentResolver.accent) : Color.awesoMux.surface.window)
             .overlay {
                 if !isOn {
-                    Capsule().strokeBorder(Color.aw.text2, lineWidth: 1)
+                    Capsule().strokeBorder(Color.awesoMux.text2, lineWidth: 1)
                 }
             }
             .frame(width: 24, height: 13)
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()
-                    .fill(isOn ? Color.aw.surface.window : Color.aw.text2)
+                    .fill(isOn ? Color.awesoMux.surface.window : Color.awesoMux.text2)
                     .frame(width: isOn ? 9 : 7, height: isOn ? 9 : 7)
                     .padding(isOn ? 2 : 3)
             }

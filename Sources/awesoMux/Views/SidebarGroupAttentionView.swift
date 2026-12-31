@@ -25,14 +25,14 @@ struct RailGroupAttentionBadge: View {
             Circle()
                 .fill(state.color)
                 .overlay {
-                    Circle().stroke(Color.aw.surface.sidebar, lineWidth: 1)
+                    Circle().stroke(Color.awesoMux.surface.sidebar, lineWidth: 1)
                 }
                 .frame(width: 11, height: 11)
 
             if case .glyph(let glyph)? = CollapsedStatusBadge.resolve(for: state) {
                 Text(glyph.rawValue)
                     .font(.system(size: 7, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.aw.status.onLoud)
+                    .foregroundStyle(Color.awesoMux.status.onLoud)
             }
         }
         .awSignalGlow(

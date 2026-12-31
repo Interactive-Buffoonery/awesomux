@@ -114,7 +114,7 @@ private struct RemoteFileContextSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(String(localized: "Set Remote File Context…", comment: "Title for configuring runtime-only remote Markdown file links"))
-                .awFont(AwFont.UI.title).accessibilityAddTraits(.isHeader)
+                .awFont(AwFont.Interface.title).accessibilityAddTraits(.isHeader)
             Text(
                 String(
                     localized:
@@ -160,7 +160,7 @@ private struct RemoteFileContextSheet: View {
                 }.disabled(context == nil).keyboardShortcut(.defaultAction)
             }
         }
-        .textFieldStyle(.roundedBorder).awFont(AwFont.UI.body)
+        .textFieldStyle(.roundedBorder).awFont(AwFont.Interface.body)
         .padding(20).frame(width: 520)
         .onAppear { focusedField = .alias }
         .onChange(of: focusedField) { previous, _ in

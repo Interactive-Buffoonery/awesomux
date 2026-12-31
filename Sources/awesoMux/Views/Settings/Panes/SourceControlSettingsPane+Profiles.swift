@@ -34,7 +34,7 @@ extension SourceControlSettingsPane {
                     detail(String(localized: "Proxy"), profile.proxy?.absoluteString ?? String(localized: "None"))
                 }
             }
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
         }
 
         connectionField(profile)
@@ -80,8 +80,8 @@ extension SourceControlSettingsPane {
                 }
                 if profile.expectedAccount == nil || error != nil {
                     Text(String(localized: "Run setup on this Mac, outside your SSH session."))
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text2)
                     Button(copiedPromptFor == profile.id ? String(localized: "Copied") : String(localized: "Copy Setup Prompt")) {
                         NSPasteboard.general.clearContents()
                         if NSPasteboard.general.setString(setupPrompt(profile), forType: .string) {
@@ -92,13 +92,13 @@ extension SourceControlSettingsPane {
                     DisclosureGroup(String(localized: "Preview setup prompt")) {
                         Text(setupPrompt(profile))
                             .textSelection(.enabled)
-                            .awFont(AwFont.UI.label)
-                            .foregroundStyle(Color.aw.text2)
+                            .awFont(AwFont.Interface.label)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
-                            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+                            .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.panel))
                     }
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
                 }
                 testStatus(profile)
 
@@ -160,28 +160,28 @@ extension SourceControlSettingsPane {
                 VStack(alignment: .leading, spacing: 4) {
                     if let observation = limit?.observation {
                         Text("\(observation.remaining) of \(observation.limit) remaining")
-                            .awFont(AwFont.UI.label)
-                            .foregroundStyle(Color.aw.text)
+                            .awFont(AwFont.Interface.label)
+                            .foregroundStyle(Color.awesoMux.text)
                         if let resource = observation.resource {
                             Text(resource.quotaDisplayName)
-                                .awFont(AwFont.UI.meta)
-                                .foregroundStyle(Color.aw.text2)
+                                .awFont(AwFont.Interface.meta)
+                                .foregroundStyle(Color.awesoMux.text2)
                         }
                         if let reset = observation.reset {
                             let time = reset.formatted(.dateTime.month(.abbreviated).day().hour().minute())
                             Text(reset > context.date ? String(localized: "Resets \(time)") : String(localized: "Last reset \(time)"))
-                                .awFont(AwFont.UI.meta)
-                                .foregroundStyle(Color.aw.text2)
+                                .awFont(AwFont.Interface.meta)
+                                .foregroundStyle(Color.awesoMux.text2)
                         }
                     } else {
                         Text(String(localized: "No limit reported yet"))
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.text2)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.text2)
                     }
                     if let gate = limit?.gate, gate.until.map({ $0 > context.date }) ?? true {
                         Text(quotaGateDescription(gate))
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.text)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.text)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -217,7 +217,7 @@ struct SourceControlProfileEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(selection.original == nil ? String(localized: "Add connection") : String(localized: "Edit connection"))
-                .awFont(AwFont.UI.title)
+                .awFont(AwFont.Interface.title)
                 .accessibilityAddTraits(.isHeader)
 
             ScrollView {
@@ -248,7 +248,7 @@ struct SourceControlProfileEditor: View {
                         }
                         .padding(.top, 8)
                     }
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
                 }
                 .padding(1)
             }
@@ -262,13 +262,13 @@ struct SourceControlProfileEditor: View {
                     ),
                     systemImage: "exclamationmark.triangle"
                 )
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
             }
 
             HStack {
@@ -287,7 +287,7 @@ struct SourceControlProfileEditor: View {
     private func field(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .accessibilityHidden(true)
             TextField(title, text: text)
                 .labelsHidden()

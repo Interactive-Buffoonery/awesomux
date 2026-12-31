@@ -72,7 +72,7 @@ struct SidebarStatusFooter: View {
             HStack(spacing: 4) {
                 Text(Self.modeSwitchLabel(total: total, activityPanelOpen: activityPanelOpen))
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 if previewAvailable {
@@ -82,15 +82,15 @@ struct SidebarStatusFooter: View {
                             .frame(width: 26, height: 26)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .background(
-                        previewOpen ? Color.aw.accent(accent).opacity(0.08) : Color.clear,
+                        previewOpen ? Color.awesoMux.accent(accent).opacity(0.08) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 4)
                     )
                     .overlay(alignment: .bottom) {
                         if previewOpen {
                             Capsule()
-                                .fill(Color.aw.railText)
+                                .fill(Color.awesoMux.railText)
                                 .frame(width: 10, height: 2)
                                 .padding(.bottom, 2)
                                 .allowsHitTesting(false)
@@ -123,7 +123,7 @@ struct SidebarStatusFooter: View {
                         .frame(width: 26, height: 26)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .focusable()
                 .focused($focusedControl, equals: .sidebar)
                 .focusEffectDisabled()
@@ -164,7 +164,7 @@ extension SidebarStatusFooter {
             RoundedRectangle(cornerRadius: 4)
                 .inset(by: 1)
                 .stroke(
-                    Color.aw.accentOnChrome(accent),
+                    Color.awesoMux.accentOnChrome(accent),
                     lineWidth: AwFocusRing.lineWidth(increasedContrast: increasedContrast)
                 )
                 .allowsHitTesting(false)
@@ -205,7 +205,7 @@ extension SidebarStatusFooter {
                         .frame(width: 32)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
                         LocalizedPluralStrings.footerAgentsInState(
@@ -256,7 +256,7 @@ extension SidebarStatusFooter {
         }
         .buttonStyle(.plain)
         .awFont(AwFont.Mono.meta)
-        .foregroundStyle(Color.aw.railText)
+        .foregroundStyle(Color.awesoMux.railText)
         .padding(.horizontal, compact ? 0 : 8)
         .padding(.vertical, compact ? 0 : 4)
         .accessibilityElement(children: .ignore)
@@ -287,7 +287,7 @@ extension SidebarStatusFooter {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.aw.railText)
+        .foregroundStyle(Color.awesoMux.railText)
         .accessibilityLabel("Quick Settings")
         .help("Quick Settings")
     }
@@ -307,7 +307,7 @@ extension SidebarStatusFooter {
                 .contentShape(Rectangle())
         }
         .fixedSize()
-        .foregroundStyle(Color.aw.railText)
+        .foregroundStyle(Color.awesoMux.railText)
         .accessibilityLabel("Help and feedback")
         .accessibilityHint("Opens menu")
         .help("Help & Feedback")
@@ -333,12 +333,12 @@ struct EmptySidebarFilterView: View {
                     .awFont(AwFont.Mono.kicker)
                     .tracking(1)
                     .textCase(.uppercase)
-                    .foregroundStyle(Color.aw.status.needs)
+                    .foregroundStyle(Color.awesoMux.status.needs)
             }
 
             Text(filterDescription)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
 
             Button("Clear search") {
@@ -346,16 +346,16 @@ struct EmptySidebarFilterView: View {
             }
             .buttonStyle(.plain)
             .awFont(AwFont.Mono.pill)
-            .foregroundStyle(Color.aw.status.onLoud)
+            .foregroundStyle(Color.awesoMux.status.onLoud)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(Color.aw.status.needs, in: RoundedRectangle(cornerRadius: AwRadius.pill))
+            .background(Color.awesoMux.status.needs, in: RoundedRectangle(cornerRadius: AwRadius.pill))
         }
         .padding(14)
-        .background(Color.aw.status.needs.opacity(0.10), in: RoundedRectangle(cornerRadius: AwRadius.panel))
+        .background(Color.awesoMux.status.needs.opacity(0.10), in: RoundedRectangle(cornerRadius: AwRadius.panel))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.panel)
-                .stroke(Color.aw.status.needs.opacity(0.35), style: StrokeStyle(lineWidth: 0.75, dash: [4, 4]))
+                .stroke(Color.awesoMux.status.needs.opacity(0.35), style: StrokeStyle(lineWidth: 0.75, dash: [4, 4]))
         }
     }
 

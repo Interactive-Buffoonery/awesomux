@@ -9,7 +9,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
     public var openCode: AgentIntegrationSetup
 
     @TOMLDefault<AgentIntegrationSetupDefaultProvider>
-    public var pi: AgentIntegrationSetup
+    public var piAgent: AgentIntegrationSetup
 
     @TOMLDefault<AgentIntegrationSetupDefaultProvider>
     public var grok: AgentIntegrationSetup
@@ -26,7 +26,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
         claudeCode: AgentIntegrationSetup = .defaultValue,
         codex: AgentIntegrationSetup = .defaultValue,
         openCode: AgentIntegrationSetup = .defaultValue,
-        pi: AgentIntegrationSetup = .defaultValue,
+        piAgent: AgentIntegrationSetup = .defaultValue,
         grok: AgentIntegrationSetup = .defaultValue,
         antigravity: AgentIntegrationSetup = .defaultValue,
         automaticallyUpdatePlugins: Bool = false
@@ -34,7 +34,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
         self.claudeCode = claudeCode
         self.codex = codex
         self.openCode = openCode
-        self.pi = pi
+        self.piAgent = piAgent
         self.grok = grok
         self.antigravity = antigravity
         self.automaticallyUpdatePlugins = automaticallyUpdatePlugins
@@ -44,7 +44,7 @@ public struct AgentIntegrationsConfig: Codable, Equatable, Sendable {
         case claudeCode = "claude_code"
         case codex
         case openCode = "open_code"
-        case pi
+        case piAgent = "pi"
         case grok
         case antigravity
         case automaticallyUpdatePlugins = "automatically_update_plugins"

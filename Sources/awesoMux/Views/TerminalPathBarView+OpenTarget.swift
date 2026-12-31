@@ -13,37 +13,37 @@ extension TerminalPathBarView {
             HStack(spacing: 6) {
                 Image(systemName: "folder")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityHidden(true)
 
                 Text(model.project)
                     .awFont(AwFont.Mono.meta).fontWeight(.semibold)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(1)
                     .layoutPriority(1)
 
                 if !model.path.isEmpty {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(Color.aw.textFaint)
+                        .foregroundStyle(Color.awesoMux.textFaint)
                         .accessibilityHidden(true)
 
                     Text(model.path)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .foregroundStyle(Color.awesoMux.text3)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .layoutPriority(0)
                 }
 
                 Rectangle()
-                    .fill(Color.aw.textFaint.opacity(0.65))
+                    .fill(Color.awesoMux.textFaint.opacity(0.65))
                     .frame(width: 0.5, height: 12)
                     .accessibilityHidden(true)
 
                 Image(systemName: "chevron.up")
                     .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 6)

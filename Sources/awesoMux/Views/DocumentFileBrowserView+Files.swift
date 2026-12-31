@@ -141,7 +141,7 @@ struct DocumentFileBrowserDirectoryRow: View {
     @State private var isHovering = false
     @Environment(\.awAccent) private var accentResolver
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
 
     var body: some View {
         Button(action: action) {
@@ -153,12 +153,12 @@ struct DocumentFileBrowserDirectoryRow: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(directory.name)
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                         .lineLimit(1)
                     Text(directory.relativePath)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .foregroundStyle(Color.awesoMux.text3)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -167,14 +167,14 @@ struct DocumentFileBrowserDirectoryRow: View {
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                isHovering ? Color.aw.surface.hover : Color.clear,
+                isHovering ? Color.awesoMux.surface.hover : Color.clear,
                 in: RoundedRectangle(cornerRadius: 6)
             )
             .contentShape(Rectangle())
@@ -195,25 +195,25 @@ struct DocumentFileBrowserFileRow: View {
     @State private var isHovering = false
     @Environment(\.awAccent) private var accentResolver
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
-    private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
+    private var accentSoftColor: Color { Color.awesoMux.accentSoft(accentResolver.accent) }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: isCurrent ? "doc.text.fill" : "doc.text")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(isCurrent ? accentColor : Color.aw.text3)
+                    .foregroundStyle(isCurrent ? accentColor : Color.awesoMux.text3)
                     .frame(width: 18)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.fileName)
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                         .lineLimit(1)
                     Text(entry.relativePath)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .foregroundStyle(Color.awesoMux.text3)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -229,7 +229,7 @@ struct DocumentFileBrowserFileRow: View {
                         Text(DocumentFileBrowserView.formattedSize(entry.fileSizeBytes))
                             .awFont(AwFont.Mono.meta)
                     }
-                    .foregroundStyle(Color.aw.status.needs)
+                    .foregroundStyle(Color.awesoMux.status.needs)
                     .accessibilityHidden(true)
                 }
 
@@ -257,7 +257,7 @@ struct DocumentFileBrowserFileRow: View {
         if isCurrent {
             return accentSoftColor.opacity(isHovering ? 0.85 : 0.58)
         }
-        return isHovering ? Color.aw.surface.hover : Color.clear
+        return isHovering ? Color.awesoMux.surface.hover : Color.clear
     }
 
     var accessibilityLabel: String {
@@ -274,14 +274,14 @@ struct DocumentFileBrowserEmptyState: View {
         VStack(spacing: 8) {
             Image(systemName: systemImage)
                 .font(.system(size: 24, weight: .regular))
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
             Text(title)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
             if !detail.isEmpty {
                 Text(detail)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }

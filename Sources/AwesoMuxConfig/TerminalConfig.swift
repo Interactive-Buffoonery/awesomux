@@ -29,7 +29,7 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         /// awesoMux emits no `copy-on-select` line in this mode.
         case inherit
         case off
-        case on
+        case enabled = "on"
 
         /// Pre-INT-era configs (before #144's tri-state) stored this key as a
         /// TOML boolean. A strict enum decode would fail the whole config file
@@ -38,7 +38,7 @@ public struct TerminalConfig: Codable, Equatable, Sendable {
         public init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let legacy = try? container.decode(Bool.self) {
-                self = legacy ? .on : .off
+                self = legacy ? .enabled : .off
                 return
             }
             let raw = try container.decode(String.self)
@@ -171,7 +171,7 @@ public extension TerminalConfig {
             break
         case .off:
             lines.append("copy-on-select = false")
-        case .on:
+        case .enabled:
             // macOS has no selection clipboard, so `clipboard` (system + any
             // selection clipboard) is what actually lands selections on ⌘V.
             lines.append("copy-on-select = clipboard")

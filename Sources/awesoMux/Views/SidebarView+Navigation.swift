@@ -115,12 +115,12 @@ extension SidebarView {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             // Same family as a workspace tile's fill (SidebarSessionTile.swift
             // tileBackground), dimmed a notch so search reads as a utility
             // control rather than "one more workspace" next to the actual
             // tiles below it.
-            .background(Color.aw.surface.elevated.opacity(0.6), in: RoundedRectangle(cornerRadius: AwRadius.panel))
+            .background(Color.awesoMux.surface.elevated.opacity(0.6), in: RoundedRectangle(cornerRadius: AwRadius.panel))
             .accessibilityLabel("Search")
             .accessibilityHint("Opens the command palette to search workspaces and actions.")
             .help("Search workspaces and actions (\(paletteShortcutSymbol))")
@@ -128,7 +128,7 @@ extension SidebarView {
             NewWorkspaceMenuButton(
                 size: 40,
                 cornerRadius: AwRadius.panel,
-                restFill: Color.aw.surface.elevated.opacity(0.6),
+                restFill: Color.awesoMux.surface.elevated.opacity(0.6),
                 menu: newWorkspaceMenu
             )
             .equatable()
@@ -149,7 +149,7 @@ extension SidebarView {
             searchInput(topMatchID: topMatchID, searchResultIDs: searchResultIDs, displayedTitles: displayedTitles, searchHelp: searchHelp)
             if isWorkspacesMode {
                 NewWorkspaceSplitButton(
-                    restFill: Color.aw.surface.elevated,
+                    restFill: Color.awesoMux.surface.elevated,
                     menu: newWorkspaceMenu,
                     primaryFocusRequestID: emptyFocusRequestID,
                     primaryFocusIsActive: sessionStore.groups.isEmpty
@@ -159,14 +159,14 @@ extension SidebarView {
                 NewWorkspaceMenuButton(
                     size: AwSpacing.searchFieldHeight,
                     cornerRadius: 7,
-                    restFill: Color.aw.surface.elevated,
+                    restFill: Color.awesoMux.surface.elevated,
                     menu: newWorkspaceMenu,
                     forAgents: true
                 )
                 .equatable()
                 .overlay {
                     RoundedRectangle(cornerRadius: 7)
-                        .stroke(Color.aw.border2, lineWidth: 0.5)
+                        .stroke(Color.awesoMux.border2, lineWidth: 0.5)
                 }
             }
         }
@@ -182,7 +182,7 @@ extension SidebarView {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .accessibilityHidden(true)
 
             SidebarSearchField(
@@ -217,17 +217,17 @@ extension SidebarView {
                         .font(.system(size: 10, weight: .bold))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .accessibilityLabel("Clear search")
                 .help("Clear Search")
             }
         }
         .frame(minHeight: AwSpacing.searchFieldHeight)
         .padding(.horizontal, 10)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 7))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 7))
         .overlay {
             RoundedRectangle(cornerRadius: 7)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
     }
 }

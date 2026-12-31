@@ -83,22 +83,22 @@ struct AwesoMuxSettingsView: View {
     private func configErrorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
                 .accessibilityHidden(true)
             Text(message)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
             Spacer()
             Button("Review in Advanced") { selection = .advanced }
         }
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .fill(Color.aw.surface.elevated)
+                .fill(Color.awesoMux.surface.elevated)
         )
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .padding([.horizontal, .top], 12)
     }

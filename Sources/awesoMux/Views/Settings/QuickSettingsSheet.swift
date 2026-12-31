@@ -10,8 +10,8 @@ struct QuickSettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Quick settings")
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.text)
                 .padding(.bottom, 14)
 
             QuickSettingsRow(label: "Theme", isFirst: true) {
@@ -40,7 +40,7 @@ struct QuickSettingsSheet: View {
         }
         .padding(18)
         .frame(width: AwSettings.quickSheetWidth, alignment: .leading)
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
     }
 }
 
@@ -53,14 +53,14 @@ private struct QuickSettingsRow<Control: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             if !isFirst {
                 Rectangle()
-                    .fill(Color.aw.border)
+                    .fill(Color.awesoMux.border)
                     .frame(height: 0.5)
                     .padding(.bottom, 2)
             }
 
             Text(label)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
                 .accessibilityHidden(true)
 
             control()

@@ -114,7 +114,7 @@ struct PullRequestAgentDraftSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AwSpacing.overlayGap) {
             Text("Draft for agent")
-                .awFont(AwFont.UI.title)
+                .awFont(AwFont.Interface.title)
                 .accessibilityAddTraits(.isHeader)
 
             Group {
@@ -125,32 +125,32 @@ struct PullRequestAgentDraftSheet: View {
                 }
                 Text("Review the untrusted draft text before pasting it.")
             }
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.railText)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.railText)
             .fixedSize(horizontal: false, vertical: true)
 
             if verified && !closed && source.hasCurrentProfile {
                 TextEditor(text: editorText)
-                    .awFont(AwFont.UI.body)
+                    .awFont(AwFont.Interface.body)
                     .scrollContentBackground(.hidden)
                     .padding(AwSpacing.overlayGap)
                     .frame(minHeight: 160)
-                    .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+                    .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.panel))
                     .overlay {
                         RoundedRectangle(cornerRadius: AwRadius.panel)
-                            .strokeBorder(Color.aw.border2)
+                            .strokeBorder(Color.awesoMux.border2)
                             .allowsHitTesting(false)
                     }
                     .accessibilityLabel("Agent draft")
             } else if !closed {
                 ProgressView("Verifying connection")
-                    .awFont(AwFont.UI.meta)
+                    .awFont(AwFont.Interface.meta)
             }
 
             if let copyProblem {
                 Text(copyProblem)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.status.needs)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.status.needs)
                     .accessibilityAddTraits(.updatesFrequently)
             }
 
@@ -168,10 +168,10 @@ struct PullRequestAgentDraftSheet: View {
             }
             .padding(.top, AwSpacing.overlayGap)
         }
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(AwSpacing.panelPadding)
         .frame(minWidth: 420, idealWidth: 520)
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
         .accessibilityElement(children: .contain)
         .task { await loadVerifiedDraft() }
         .onReceive(NotificationCenter.default.publisher(for: ForgeClient.identityDidChange)) { notification in

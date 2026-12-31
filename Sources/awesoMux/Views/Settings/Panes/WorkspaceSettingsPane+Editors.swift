@@ -17,7 +17,7 @@ extension WorkspaceSettingsPane {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.caption)
-        .foregroundStyle(Color.aw.text2)
+        .foregroundStyle(Color.awesoMux.text2)
         .frame(maxWidth: Self.listMaxWidth, alignment: .leading)
     }
 
@@ -30,8 +30,8 @@ extension WorkspaceSettingsPane {
         VStack(alignment: .leading, spacing: 10) {
             if orderedInstalledIDEs.isEmpty {
                 Text("No editors added yet")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .frame(maxWidth: Self.listMaxWidth, alignment: .leading)
             } else {
                 VStack(spacing: 0) {
@@ -42,10 +42,10 @@ extension WorkspaceSettingsPane {
                 .frame(maxWidth: Self.listMaxWidth, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: AwRadius.button)
-                        .fill(Color.aw.surface.elevated)
+                        .fill(Color.awesoMux.surface.elevated)
                         .overlay(
                             RoundedRectangle(cornerRadius: AwRadius.button)
-                                .stroke(Color.aw.border, lineWidth: 0.5)
+                                .stroke(Color.awesoMux.border, lineWidth: 0.5)
                         )
                 )
             }
@@ -68,7 +68,7 @@ extension WorkspaceSettingsPane {
         VStack(spacing: 0) {
             if index > 0 {
                 Rectangle()
-                    .fill(Color.aw.border)
+                    .fill(Color.awesoMux.border)
                     .frame(height: 0.5)
             }
             ideRow(ide, isDefault: isDefault)
@@ -102,7 +102,7 @@ extension WorkspaceSettingsPane {
         HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 12))
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .accessibilityHidden(true)
 
             Image(nsImage: NSWorkspace.shared.icon(forFile: ide.applicationURL.path))
@@ -112,19 +112,19 @@ extension WorkspaceSettingsPane {
                 .accessibilityHidden(true)
 
             Text(ide.displayName)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
             if isDefault {
                 Text("Default")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.aw.surface.active, in: Capsule())
+                    .background(Color.awesoMux.surface.active, in: Capsule())
                     .accessibilityLabel("Default editor")
             }
 
@@ -133,7 +133,7 @@ extension WorkspaceSettingsPane {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
             }
             .buttonStyle(.plain)
             .help("Remove editor")

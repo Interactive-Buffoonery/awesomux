@@ -58,7 +58,7 @@ struct NativeTitlebar<Content: View>: View {
             .padding(.bottom, min(0, AppTitlebarMetrics.layoutHeight - geometry.height))
             .background {
                 LinearGradient(
-                    colors: [Color.aw.surface.chrome2, Color.aw.surface.chrome],
+                    colors: [Color.awesoMux.surface.chrome2, Color.awesoMux.surface.chrome],
                     startPoint: .top,
                     endPoint: .bottom
                 )

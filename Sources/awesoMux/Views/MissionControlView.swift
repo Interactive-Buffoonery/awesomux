@@ -93,16 +93,16 @@ struct MissionControlView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "rectangle.3.group")
-                    .foregroundStyle(Color.aw.accent)
+                    .foregroundStyle(Color.awesoMux.accent)
                     .accessibilityHidden(true)
                 Text(String(localized: "Mission Control"))
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.titlebarText)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.titlebarText)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .foregroundStyle(Color.aw.titlebarText)
+                        .foregroundStyle(Color.awesoMux.titlebarText)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -115,8 +115,11 @@ struct MissionControlView: View {
             }
             .padding(.horizontal, AwSpacing.panelPadding)
             .frame(minHeight: AwSpacing.titlebar)
-            .background(LinearGradient(colors: [Color.aw.surface.chrome2, Color.aw.surface.chrome], startPoint: .top, endPoint: .bottom))
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.aw.border2).frame(height: 0.5) }
+            .background(
+                LinearGradient(
+                    colors: [Color.awesoMux.surface.chrome2, Color.awesoMux.surface.chrome], startPoint: .top, endPoint: .bottom)
+            )
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.awesoMux.border2).frame(height: 0.5) }
             GeometryReader { geometry in
                 let spacing: CGFloat = 12
                 let availableWidth = geometry.size.width - 2 * AwSpacing.panelPadding
@@ -145,8 +148,8 @@ struct MissionControlView: View {
                         VStack(alignment: .leading, spacing: spacing) {
                             if cards.isEmpty {
                                 Text(String(localized: "No workspaces to show"))
-                                    .awFont(AwFont.UI.meta)
-                                    .foregroundStyle(Color.aw.text2)
+                                    .awFont(AwFont.Interface.meta)
+                                    .foregroundStyle(Color.awesoMux.text2)
                             }
                             MissionControlGrid(columns: columns, width: width, height: height + 28, spacing: spacing) {
                                 ForEach(cards) { card in
@@ -201,7 +204,7 @@ struct MissionControlView: View {
                                 }) {
                                     Text(paneDetails(item))
                                         .awFont(AwFont.Mono.meta)
-                                        .foregroundStyle(Color.aw.text2)
+                                        .foregroundStyle(Color.awesoMux.text2)
                                         .lineLimit(2)
                                         .accessibilityHidden(true)
                                 }
@@ -223,17 +226,17 @@ struct MissionControlView: View {
                                 : String(localized: "Return to focus the selected pane. Escape to dismiss."))
                     }
                     .awFont(AwFont.Mono.kbd)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .padding(.horizontal, AwSpacing.panelPadding)
                     .padding(.vertical, 6)
                     .frame(minHeight: AwSpacing.footerChrome)
-                    .background(Color.aw.surface.chrome)
-                    .overlay(alignment: .top) { Rectangle().fill(Color.aw.border).frame(height: 0.5) }
+                    .background(Color.awesoMux.surface.chrome)
+                    .overlay(alignment: .top) { Rectangle().fill(Color.awesoMux.border).frame(height: 0.5) }
                 }
             }
         }
-        .foregroundStyle(Color.aw.text)
-        .background(Color.aw.surface.window)
+        .foregroundStyle(Color.awesoMux.text)
+        .background(Color.awesoMux.surface.window)
 
         .onExitCommand(perform: onDismiss)
     }
@@ -248,9 +251,9 @@ extension MissionControlView {
                 PanePeekItem.items(for: card.session, liveTitles: titles).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(workspace).awFont(AwFont.UI.label).fontWeight(.semibold)
+                    Text(workspace).awFont(AwFont.Interface.label).fontWeight(.semibold)
                     Spacer(minLength: 4)
-                    Text(card.groupName).awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.text)
+                    Text(card.groupName).awFont(AwFont.Mono.meta).foregroundStyle(Color.awesoMux.text)
                 }
                 .lineLimit(1)
                 .frame(height: 24)
@@ -260,9 +263,9 @@ extension MissionControlView {
                             if let item = items[leaf.id] {
                                 paneButton(item, workspace: workspace, card: card, location: leaf.location)
                             } else if let title = leaf.documentTitle {
-                                Label(title, systemImage: "doc").awFont(AwFont.UI.meta).lineLimit(1)
+                                Label(title, systemImage: "doc").awFont(AwFont.Interface.meta).lineLimit(1)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
+                                    .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
                         .frame(width: max(0, leaf.rect.width - 4), height: max(0, leaf.rect.height - 4))
@@ -285,26 +288,26 @@ extension MissionControlView {
         HStack(spacing: 5) {
             AgentTile(agent: item.agent, state: item.state, size: 20)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).awFont(AwFont.UI.meta).fontWeight(.semibold)
-                Text(item.state.label).awFont(AwFont.Mono.kbd).foregroundStyle(Color.aw.text)
+                Text(item.title).awFont(AwFont.Interface.meta).fontWeight(.semibold)
+                Text(item.state.label).awFont(AwFont.Mono.kbd).foregroundStyle(Color.awesoMux.text)
             }
             .lineLimit(1)
         }
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            item.state.isLoud ? item.state.color.opacity(0.20) : Color.aw.surface.elevated,
+            item.state.isLoud ? item.state.color.opacity(0.20) : Color.awesoMux.surface.elevated,
             in: RoundedRectangle(cornerRadius: AwRadius.button)
         )
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .strokeBorder(Color.aw.border2, lineWidth: 1)
+                .strokeBorder(Color.awesoMux.border2, lineWidth: 1)
         }
         .overlay(alignment: .topTrailing) {
             if focusedPane == item.id {
                 Image(systemName: "arrow.turn.down.left")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(Color.aw.text)
+                    .foregroundStyle(Color.awesoMux.text)
                     .padding(4)
                     .accessibilityHidden(true)
             }

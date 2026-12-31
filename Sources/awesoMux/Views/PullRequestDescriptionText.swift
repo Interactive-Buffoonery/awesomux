@@ -57,9 +57,9 @@ struct PullRequestDescriptionText: View {
         // Resolve palette and type again when the app's environment changes.
         _ = colorScheme
         _ = contrast
-        let color = NSColor(Color.aw.text)
+        let color = NSColor(Color.awesoMux.text)
         let result = NSMutableAttributedString(string: "")
-        let bodyFont = NSFont.systemFont(ofSize: AwFont.spec(AwFont.UI.body).baseSize)
+        let bodyFont = NSFont.systemFont(ofSize: AwFont.spec(AwFont.Interface.body).baseSize)
         let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: color, .font: bodyFont]
         if currentSource != source {
             result.append(NSAttributedString(string: source, attributes: attributes))
@@ -99,7 +99,7 @@ struct PullRequestDescriptionText: View {
                 uiFont.family.flatMap { family in
                     base.isFixedPitch ? nil : manager.convert(base, toFamily: family)
                 } ?? base
-            let size = min(base.pointSize, AwFont.spec(AwFont.UI.title).baseSize)
+            let size = min(base.pointSize, AwFont.spec(AwFont.Interface.title).baseSize)
             result.addAttribute(.font, value: manager.convert(font, toSize: size * AwTextScale.clamp(scale)), range: range)
         }
         return result

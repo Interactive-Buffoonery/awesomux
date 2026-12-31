@@ -33,7 +33,7 @@ extension TOMLConfigCodecTests {
             cases.append(
                 RoundTripCase(name: "quotedOwnedTerminalKeysDoNotReEncodeAsUnknownLines", source: toml) { decoded, reEncoded, _ in
                     #expect(decoded.terminal.clipboardWritePolicy == .allow)
-                    #expect(decoded.terminal.copyOnSelect == .on)
+                    #expect(decoded.terminal.copyOnSelect == .enabled)
                     #expect(reEncoded.contains(#"clipboard_write_policy = "allow""#))
                     #expect(reEncoded.contains(#"copy_on_select = "on""#))
                     #expect(reEncoded.components(separatedBy: "clipboard_write_policy").count - 1 == 1)
@@ -54,11 +54,11 @@ extension TOMLConfigCodecTests {
             cases.append(
                 RoundTripCase(name: "singleQuotedOwnedTerminalKeysReload", source: toml) { decoded, reEncoded, reDecoded in
                     #expect(decoded.terminal.clipboardWritePolicy == .allow)
-                    #expect(decoded.terminal.copyOnSelect == .on)
+                    #expect(decoded.terminal.copyOnSelect == .enabled)
                     #expect(reEncoded.components(separatedBy: "copy_on_select").count - 1 == 1)
                     #expect(reEncoded.components(separatedBy: "clipboard_write_policy").count - 1 == 1)
                     #expect(!reEncoded.contains("'copy_on_select'"))
-                    #expect(reDecoded.terminal.copyOnSelect == .on)
+                    #expect(reDecoded.terminal.copyOnSelect == .enabled)
                     #expect(reDecoded.terminal.clipboardWritePolicy == .allow)
                 })
         }
@@ -72,7 +72,7 @@ extension TOMLConfigCodecTests {
             )
             cases.append(
                 RoundTripCase(name: "escapedBasicStringOwnedTerminalKeysReload", source: toml) { decoded, reEncoded, _ in
-                    #expect(decoded.terminal.copyOnSelect == .on)
+                    #expect(decoded.terminal.copyOnSelect == .enabled)
                     #expect(reEncoded.components(separatedBy: "copy_on_select").count - 1 == 1)
                     #expect(throws: Never.self) { try codec.decode(reEncoded) }
                 })

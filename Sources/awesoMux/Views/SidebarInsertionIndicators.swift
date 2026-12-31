@@ -221,7 +221,7 @@ struct SidebarInsertionIndicatorBody: View {
 
     private var dot: some View {
         Circle()
-            .fill(Color.aw.dividerHover)
+            .fill(Color.awesoMux.dividerHover)
             .frame(width: 5.5, height: 5.5)
             .overlay {
                 Circle()
@@ -233,7 +233,7 @@ struct SidebarInsertionIndicatorBody: View {
     private var line: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 1.1)
-                .fill(Color.aw.dividerHover)
+                .fill(Color.awesoMux.dividerHover)
                 .frame(height: 2.2)
 
             RoundedRectangle(cornerRadius: 0.5)

@@ -9,16 +9,16 @@ struct AgentPluginWarningBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
                 .accessibilityHidden(true)
             Text(message)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: 6))
+        .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .combine)
         // The triangle icon and peach tint carry the "caution" signal visually;
         // name the role so VoiceOver doesn't read it as ordinary body text.
@@ -58,15 +58,15 @@ struct AgentPluginStatusBadge: View {
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.pill))
+        .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.pill))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.pill)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
@@ -77,13 +77,13 @@ struct AgentPluginStatusBadge: View {
     static func color(for status: AgentPluginStatus) -> Color {
         switch status {
         case .notConfigured, .notInstalled, .disabled:
-            Color.aw.textFaint
+            Color.awesoMux.textFaint
         case .enabled:
-            Color.aw.green
+            Color.awesoMux.green
         case .needsReview, .updateAvailable:
-            Color.aw.peach
+            Color.awesoMux.peach
         case .needsRepair, .unsupported:
-            Color.aw.red
+            Color.awesoMux.red
         }
     }
 }

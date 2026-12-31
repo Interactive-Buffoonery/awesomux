@@ -52,8 +52,8 @@ extension PullRequestPaneView {
                 footer
             }
         }
-        .foregroundStyle(Color.aw.text)
-        .background(Color.aw.surface.window)
+        .foregroundStyle(Color.awesoMux.text)
+        .background(Color.awesoMux.surface.window)
         .sheet(
             isPresented: reviewPresented,
             onDismiss: {
@@ -114,7 +114,7 @@ extension PullRequestPaneView {
     private func titleBarBranch(_ branch: String) -> some View {
         Text(branch)
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .lineLimit(1)
             .truncationMode(.middle)
             .help(branch)
@@ -163,7 +163,7 @@ extension PullRequestPaneView {
         }
         .padding(.horizontal, 9)
         .frame(minHeight: AwSpacing.titlebar)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
     }
 
     var readerLabel: String { identity?.tabTitle ?? String(localized: "Overview") }
@@ -226,8 +226,8 @@ extension PullRequestPaneView {
         } else if let problem = currentFeed?.problem {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(problemTitle(problem)).awFont(AwFont.UI.sectionHead)
-                    Text(problemDetail(problem)).awFont(AwFont.UI.body)
+                    Text(problemTitle(problem)).awFont(AwFont.Interface.sectionHead)
+                    Text(problemDetail(problem)).awFont(AwFont.Interface.body)
                     Button("Refresh") { currentFeed?.refresh() }.awButtonStyle(.primary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,7 +235,7 @@ extension PullRequestPaneView {
             }
         } else if currentFeed?.isRefreshing == true || (currentFeed?.lastUpdated == nil && refreshRequest != nil) {
             ProgressView("Loading pull request")
-                .awFont(AwFont.UI.body)
+                .awFont(AwFont.Interface.body)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             Button("Load Pull Request") { currentFeed?.refresh() }
@@ -356,9 +356,9 @@ extension PullRequestPaneView {
 
     func stateColor(_ summary: PullRequestSummary) -> Color {
         switch summary.state {
-        case .open: summary.isDraft ? Color.aw.railText : Color.aw.status.output
-        case .closed: Color.aw.status.needs
-        case .merged: Color.aw.mauve
+        case .open: summary.isDraft ? Color.awesoMux.railText : Color.awesoMux.status.output
+        case .closed: Color.awesoMux.status.needs
+        case .merged: Color.awesoMux.mauve
         }
     }
 }

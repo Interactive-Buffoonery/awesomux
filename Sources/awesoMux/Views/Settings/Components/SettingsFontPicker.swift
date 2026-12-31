@@ -30,7 +30,7 @@ struct SettingsFontPickerMenu: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
@@ -38,11 +38,11 @@ struct SettingsFontPickerMenu: View {
             .frame(minWidth: 200, maxWidth: 280, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .fill(Color.aw.surface.elevated)
+                    .fill(Color.awesoMux.surface.elevated)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .stroke(Color.aw.border, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border, lineWidth: 0.5)
             }
         }
         .help(currentLabel)

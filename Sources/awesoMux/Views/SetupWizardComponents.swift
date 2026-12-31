@@ -37,7 +37,7 @@ struct WizardRow<Content: View>: View {
             .padding(.bottom, 9)
             .overlay(alignment: .top) {
                 if !isFirst {
-                    Rectangle().fill(Color.aw.border).frame(height: 0.5)
+                    Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
                 }
             }
     }
@@ -50,7 +50,7 @@ struct WizardLabel: View {
         Text(title)
             .awFont(AwFont.Mono.meta)
             .fontWeight(.medium)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -69,7 +69,7 @@ struct WizardStatus: View {
                 .frame(width: 7, height: 7)
             Text(label)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .lineLimit(1)
         }
         .fixedSize()
@@ -210,24 +210,24 @@ private struct WizardChipBody: View {
         }
         .awFont(AwFont.Mono.meta)
         .fontWeight(isSelected ? .medium : .regular)
-        .foregroundStyle(isSelected || isActive ? Color.aw.text : Color.aw.railText)
+        .foregroundStyle(isSelected || isActive ? Color.awesoMux.text : Color.awesoMux.railText)
         .lineLimit(1)
         .padding(.horizontal, 10)
         .frame(minHeight: 28)
         .background {
             if isSelected {
-                shape.fill(Color.aw.accentSoft(accent))
+                shape.fill(Color.awesoMux.accentSoft(accent))
             } else if isActive {
-                shape.fill(Color.aw.surface.hover)
+                shape.fill(Color.awesoMux.surface.hover)
             }
         }
         .overlay {
             if isSelected {
                 shape.strokeBorder(
-                    Color.aw.accent(accent).opacity(contrast == .increased ? 1 : 0.4),
+                    Color.awesoMux.accent(accent).opacity(contrast == .increased ? 1 : 0.4),
                     lineWidth: contrast == .increased ? 2 : 1)
             } else {
-                shape.strokeBorder(Color.aw.border2, lineWidth: 0.5)
+                shape.strokeBorder(Color.awesoMux.border2, lineWidth: 0.5)
             }
         }
         .contentShape(shape)
@@ -249,11 +249,11 @@ struct WizardTerminalPreview: View {
             // Filled, not outlined: an empty outline reads as a text field.
             Text("Your Ghostty config controls the terminal background.")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.aw.surface.chrome, in: shape)
+                .background(Color.awesoMux.surface.chrome, in: shape)
         } else {
             let background = NSColor.awesoMuxSettingsHex(backgroundHex) ?? .black
             Text(verbatim: "you@awesomux ~/project\n❯ claude\n✓ background preview text")
@@ -263,7 +263,7 @@ struct WizardTerminalPreview: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(nsColor: background), in: shape)
-                .overlay { shape.strokeBorder(Color.aw.border2, lineWidth: 0.5) }
+                .overlay { shape.strokeBorder(Color.awesoMux.border2, lineWidth: 0.5) }
                 // The sample prompt is purely visual; speaking it is noise.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Preview of terminal background")
@@ -279,7 +279,7 @@ struct WizardCaption: View {
     var body: some View {
         Text(text)
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -302,7 +302,7 @@ struct WizardDotsDivider: View {
                 Circle().frame(width: 4, height: 4)
             }
         }
-        .foregroundStyle(Color.aw.railText.opacity(0.6))
+        .foregroundStyle(Color.awesoMux.railText.opacity(0.6))
         .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
     }
@@ -318,7 +318,7 @@ struct WizardKicker: View {
             .tracking(1.2)
             .textCase(.uppercase)
             // The text-safe accent: the raw Latte accent is under 4.5:1 here.
-            .foregroundStyle(Color.aw.accentOnChrome(accentResolver.accent))
+            .foregroundStyle(Color.awesoMux.accentOnChrome(accentResolver.accent))
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -335,7 +335,7 @@ struct WizardBeat: View {
             WizardKicker(text: heading)
             Text(visible)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(spoken ?? visible)
@@ -366,8 +366,8 @@ struct DaveMark: View {
     var body: some View {
         Text(isSmall ? Self.smallArt : Self.art)
             .awFont(AwFont.Mono.body)
-            .foregroundStyle(Color.aw.accent(accentResolver.accent))
-            .awGlow(color: Color.aw.accentGlow(accentResolver.accent), radius: 6)
+            .foregroundStyle(Color.awesoMux.accent(accentResolver.accent))
+            .awGlow(color: Color.awesoMux.accentGlow(accentResolver.accent), radius: 6)
             .fixedSize()
             .accessibilityHidden(true)
     }

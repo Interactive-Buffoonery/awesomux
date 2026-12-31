@@ -30,7 +30,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
         HStack(spacing: 0) {
             primaryButton
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(width: 0.5, height: primarySize * 0.6)
                 // Purely decorative — without this, VoiceOver announces an
                 // unlabeled element between "New Workspace" and "New
@@ -41,7 +41,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
         .background(restFill, in: RoundedRectangle(cornerRadius: cornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
     }
 
@@ -56,7 +56,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 bottomTrailingRadius: 0,
                 topTrailingRadius: 0
             )
-            .fill(isPrimaryHovering ? Color.aw.surface.hover : Color.clear)
+            .fill(isPrimaryHovering ? Color.awesoMux.surface.hover : Color.clear)
             .accessibilityHidden(true)
             primaryAction
         }
@@ -73,7 +73,7 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 // Match the search icon's weight. Heavier glyphs look brighter
                 // even with the same foreground color.
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .frame(width: primarySize, height: primarySize)
                 .contentShape(Rectangle())
         }
@@ -100,14 +100,14 @@ struct NewWorkspaceSplitButton: View, Equatable {
                 bottomTrailingRadius: cornerRadius - 2,
                 topTrailingRadius: cornerRadius - 2
             )
-            .fill(isChevronHovering ? Color.aw.surface.hover : Color.clear)
+            .fill(isChevronHovering ? Color.awesoMux.surface.hover : Color.clear)
             AppDropdown(items: menu.items(for: .split), menuTitle: String(localized: "New Workspace Options")) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .medium))
                     .frame(width: chevronWidth, height: primarySize)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
         }
         .frame(width: chevronWidth, height: primarySize)
         .onHover { isChevronHovering = $0 }

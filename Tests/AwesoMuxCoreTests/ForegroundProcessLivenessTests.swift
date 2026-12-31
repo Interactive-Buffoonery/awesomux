@@ -37,7 +37,7 @@ struct AgentLivenessPolicyTests {
     }
 
     @Test(
-        arguments: [AgentKind.claudeCode, .codex, .openCode, .pi, .grok, .hermes, .generic].map {
+        arguments: [AgentKind.claudeCode, .codex, .openCode, .piAgent, .grok, .hermes, .generic].map {
             ($0, Observation.local(.idleShell), true)
         }
             + [

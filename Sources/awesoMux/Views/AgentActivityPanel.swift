@@ -161,7 +161,8 @@ struct AgentActivityPanel: View {
 
     private func sectionButton(_ section: AgentActivityRoster.Section, count: Int) -> some View {
         let collapsed = collapsedSections.contains(section)
-        let color: Color = section == .needsYou ? .aw.status.needs : section == .working ? .aw.status.thinking : .aw.railText
+        let color: Color =
+            section == .needsYou ? .awesoMux.status.needs : section == .working ? .awesoMux.status.thinking : .awesoMux.railText
         return Button {
             focus(.section(section))
             if collapsed { collapsedSections.remove(section) } else { collapsedSections.insert(section) }
@@ -184,7 +185,7 @@ struct AgentActivityPanel: View {
                     Text(count.formatted()).awFont(AwFont.Mono.meta)
                 }
             }
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
@@ -226,8 +227,8 @@ extension AgentActivityPanel {
                     VStack(alignment: .leading, spacing: 4) {
                         if placed.isEmpty && !hasPlacementUpdates {
                             Text(String(localized: "No agents to show", comment: "Empty global agent roster"))
-                                .awFont(AwFont.UI.label)
-                                .foregroundStyle(Color.aw.railText)
+                                .awFont(AwFont.Interface.label)
+                                .foregroundStyle(Color.awesoMux.railText)
                                 .padding(.vertical, 16)
                         }
                         if placed.isEmpty && hasPlacementUpdates {
@@ -243,7 +244,7 @@ extension AgentActivityPanel {
                                         placementUpdatesButton
                                     }
                                 }
-                                .foregroundStyle(Color.aw.railText)
+                                .foregroundStyle(Color.awesoMux.railText)
                                 .padding(.top, placed.first?.id == item.id ? 8 : 14)
                                 .padding(.bottom, 4)
                                 .accessibilityElement(children: .contain)
@@ -298,7 +299,7 @@ extension AgentActivityPanel {
         }
         .buttonStyle(.plain)
         .awFont(AwFont.Mono.meta)
-        .foregroundStyle(Color.aw.status.needs)
+        .foregroundStyle(Color.awesoMux.status.needs)
         .accessibilityLabel(
             String(localized: "New activity — show updates", comment: "Apply deferred agent-list placement changes")
         )

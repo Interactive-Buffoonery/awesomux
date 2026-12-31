@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Supply appearance values to each SwiftUI root. Views that must redraw
 /// on accent changes read `\.awAccent` from the environment. The bare
-/// `Color.aw.accent` getter reads `AwAccentRuntime.current` without
+/// `Color.awesoMux.accent` getter reads `AwAccentRuntime.current` without
 /// registering a SwiftUI dependency.
 ///
 /// The primary scene in `AwesoMuxApp` updates that shared value. Writing

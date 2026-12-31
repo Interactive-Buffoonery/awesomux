@@ -19,18 +19,18 @@ struct PullRequestReviewThreadCard: View {
                 let location = thread.line ?? thread.originalLine
                 Text(location.map { "\(thread.path):\($0)" } ?? thread.path)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 if thread.isOutdated {
                     Text(String(localized: "Earlier revision"))
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.railText)
                 }
                 if thread.isResolved {
                     Label(String(localized: "Resolved"), systemImage: "checkmark.circle")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.status.output)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.status.output)
                 }
                 if let onJumpToChange {
                     Button(String(localized: "Jump to Changed Line"), action: onJumpToChange)
@@ -91,10 +91,10 @@ struct PullRequestReviewThreadCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .strokeBorder(Color.aw.border2)
+                    .strokeBorder(Color.awesoMux.border2)
                     .allowsHitTesting(false)
             }
         }
@@ -138,7 +138,7 @@ struct PullRequestConversationCommentBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(comment.author ?? String(localized: "Unknown author"))
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             PullRequestMarkdown(source: comment.body, trustedHost: host)

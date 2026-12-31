@@ -45,21 +45,21 @@ struct KeysSettingsPane: View {
             if let collision {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.aw.peach)
+                        .foregroundStyle(Color.awesoMux.peach)
                         .accessibilityHidden(true)
                     Text(collision.text)
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                     Spacer(minLength: 0)
                 }
                 .padding(10)
                 .background(
                     RoundedRectangle(cornerRadius: AwRadius.button)
-                        .fill(Color.aw.surface.elevated)
+                        .fill(Color.awesoMux.surface.elevated)
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: AwRadius.button)
-                        .stroke(Color.aw.border, lineWidth: 0.5)
+                        .stroke(Color.awesoMux.border, lineWidth: 0.5)
                 }
                 .padding(.bottom, 8)
             }
@@ -74,7 +74,7 @@ struct KeysSettingsPane: View {
                     isFirst: true
                 ) {
                     Text("Use awesoMux shortcuts")
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.awesoMux.text2)
                 }
             }
 
@@ -146,7 +146,7 @@ struct KeysSettingsPane: View {
                     label: command.name,
                     hint: command.command,
                     // Give the saved command more contrast than settings guidance.
-                    hintColor: Color.aw.text,
+                    hintColor: Color.awesoMux.text,
                     hintLineLimit: 2,
                     isFirst: index == 0
                 ) {
@@ -289,7 +289,7 @@ private struct KeysRow: View {
                         if index > 0 {
                             Text("or")
                                 .awFont(AwFont.Mono.kbd)
-                                .foregroundStyle(Color.aw.textFaint)
+                                .foregroundStyle(Color.awesoMux.textFaint)
                                 .accessibilityHidden(true)
                         }
                         ShortcutChordView(binding: binding)

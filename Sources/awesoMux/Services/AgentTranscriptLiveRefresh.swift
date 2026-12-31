@@ -90,7 +90,7 @@ final class AgentTranscriptLiveRefresh {
     /// adapter rather than being routed through this file-based loop.
     static func supports(agentKind: AgentKind) -> Bool {
         switch agentKind {
-        case .claudeCode, .codex, .pi, .antigravity:
+        case .claudeCode, .codex, .piAgent, .antigravity:
             return true
         case .openCode, .grok, .hermes, .shell, .generic:
             return false

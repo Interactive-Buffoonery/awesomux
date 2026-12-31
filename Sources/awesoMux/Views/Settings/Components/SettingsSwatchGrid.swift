@@ -37,16 +37,16 @@ struct SettingsSwatchGrid: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(Color.aw.accent(accent))
+                    .fill(Color.awesoMux.accent(accent))
                     .frame(width: 22, height: 22)
 
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color.aw.surface.window)
+                        .foregroundStyle(Color.awesoMux.surface.window)
                         .accessibilityHidden(true)
                     Circle()
-                        .stroke(Color.aw.text, lineWidth: contrast == .increased ? 2.5 : 1.5)
+                        .stroke(Color.awesoMux.text, lineWidth: contrast == .increased ? 2.5 : 1.5)
                         .frame(width: 28, height: 28)
                 }
             }

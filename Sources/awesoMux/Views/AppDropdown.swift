@@ -108,16 +108,16 @@ struct AppDropdownLabel: View {
             Text(title).lineLimit(1).truncationMode(.middle)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .accessibilityHidden(true)
         }
-        .awFont(AwFont.UI.label)
-        .foregroundStyle(Color.aw.text)
+        .awFont(AwFont.Interface.label)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
-            RoundedRectangle(cornerRadius: AwRadius.button).stroke(Color.aw.border, lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: AwRadius.button).stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .contentShape(Rectangle())
     }
@@ -170,7 +170,7 @@ private struct AppDropdownContent: View {
                     ForEach(items.indices, id: \.self) { index in
                         let item = items[index]
                         if item.isSeparator {
-                            Divider().overlay(Color.aw.border2).padding(.vertical, 3).accessibilityHidden(true)
+                            Divider().overlay(Color.awesoMux.border2).padding(.vertical, 3).accessibilityHidden(true)
                         } else if let action = item.action {
                             Button {
                                 guard item.isEnabled else { return }
@@ -185,17 +185,19 @@ private struct AppDropdownContent: View {
                                         Image(systemName: "checkmark").accessibilityHidden(true)
                                     }
                                 }
-                                .awFont(AwFont.UI.label)
-                                .foregroundStyle(item.isEnabled ? Color.aw.text : Color.aw.text3)
+                                .awFont(AwFont.Interface.label)
+                                .foregroundStyle(item.isEnabled ? Color.awesoMux.text : Color.awesoMux.text3)
                                 .padding(.horizontal, 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .frame(minHeight: rowHeight)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.accent, filled: item.isSelected || focusedIndex == index))
+                            .buttonStyle(
+                                AppMenuRowButtonStyle(tone: Color.awesoMux.accent, filled: item.isSelected || focusedIndex == index)
+                            )
                             .overlay {
                                 RoundedRectangle(cornerRadius: AwRadius.pill)
-                                    .stroke(focusedIndex == index ? Color.aw.accentOnChrome : .clear, lineWidth: 1.5)
+                                    .stroke(focusedIndex == index ? Color.awesoMux.accentOnChrome : .clear, lineWidth: 1.5)
                                     .allowsHitTesting(false)
                                     .accessibilityHidden(true)
                             }
@@ -214,8 +216,8 @@ private struct AppDropdownContent: View {
                             .id(index)
                         } else {
                             Text(item.title)
-                                .awFont(AwFont.UI.meta)
-                                .foregroundStyle(Color.aw.text3)
+                                .awFont(AwFont.Interface.meta)
+                                .foregroundStyle(Color.awesoMux.text3)
                                 .padding(.horizontal, 8)
                                 .frame(minHeight: rowHeight)
                                 .lineLimit(1)
@@ -235,7 +237,7 @@ private struct AppDropdownContent: View {
             .onChange(of: pointerNavigation) { _, _ in synchronizeFocus(using: proxy) }
         }
         .frame(width: appDropdownWidth, height: contentHeight)
-        .modifier(AppMenuChrome(accent: Color.aw.accent))
+        .modifier(AppMenuChrome(accent: Color.awesoMux.accent))
         .focusable()
         .focused($menuHasFocus)
         .focusEffectDisabled()

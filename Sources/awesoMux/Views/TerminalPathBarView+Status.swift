@@ -71,7 +71,7 @@ extension TerminalPathBarView {
                     }
                     .fixedSize()
                     .padding(8)
-                    .modifier(AppMenuChrome(accent: Color.aw.accent(accent)))
+                    .modifier(AppMenuChrome(accent: Color.awesoMux.accent(accent)))
                     Color.clear.frame(height: 24 + AwSpacing.overlayGap)
                 }
             } else if !showBranch && presentedMenu == .branches {
@@ -92,7 +92,7 @@ extension TerminalPathBarView {
                 currentBranch: currentBranchForMenu,
                 otherBranches: branchesForMenu,
                 canInsertCheckout: session.activeAgentKind == .shell,
-                accent: Color.aw.accent(accent),
+                accent: Color.awesoMux.accent(accent),
                 onSelect: { selected in
                     presentedMenu = nil
                     if session.activeAgentKind == .shell {

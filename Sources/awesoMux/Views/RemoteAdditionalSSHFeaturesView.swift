@@ -9,8 +9,8 @@ struct RemoteAdditionalSSHFeaturesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Installing the **awesoMux helper** adds:")
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.body)
+                .foregroundStyle(Color.awesoMux.text2)
 
             VStack(alignment: .leading, spacing: 10) {
                 benefit(
@@ -51,23 +51,23 @@ struct RemoteAdditionalSSHFeaturesView: View {
                 )
             }
             .padding(12)
-            .background(Color.aw.surface.elevated.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.awesoMux.surface.elevated.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
             .overlay {
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.aw.border2, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2, lineWidth: 0.5)
             }
 
             HStack(spacing: 7) {
                 Image(systemName: "lock.shield")
-                    .foregroundStyle(Color.aw.green)
+                    .foregroundStyle(Color.awesoMux.green)
                 Text(
                     String(
                         localized: "Runs as your user · No administrator access",
                         comment: "Remote helper setup trust note"
                     )
                 )
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
             }
 
             Link(
@@ -76,7 +76,7 @@ struct RemoteAdditionalSSHFeaturesView: View {
                     string: "https://github.com/Interactive-Buffoonery/awesomux/blob/main/docs/remote-linux-helper.md"
                 )!
             )
-            .awFont(AwFont.UI.meta)
+            .awFont(AwFont.Interface.meta)
         }
     }
 
@@ -84,22 +84,22 @@ struct RemoteAdditionalSSHFeaturesView: View {
         HStack(spacing: 9) {
             Image(systemName: systemImage)
                 .frame(width: 18)
-                .foregroundStyle(Color.aw.accent)
+                .foregroundStyle(Color.awesoMux.accent)
             Text(title)
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.body)
+                .foregroundStyle(Color.awesoMux.text)
         }
     }
 
     private func detailRow(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
             Spacer(minLength: 12)
             Text(value)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
         }

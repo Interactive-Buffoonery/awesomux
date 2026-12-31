@@ -6,7 +6,7 @@ public enum AgentHookProvider: String, Sendable {
     case claudeCode = "claude-code"
     case codex
     case openCode = "opencode"
-    case pi
+    case piAgent = "pi"
     case grok
     case antigravity
 
@@ -18,8 +18,8 @@ public enum AgentHookProvider: String, Sendable {
             .codex
         case .openCode:
             .openCode
-        case .pi:
-            .pi
+        case .piAgent:
+            .piAgent
         case .grok:
             .grok
         case .antigravity:
@@ -35,8 +35,8 @@ public enum AgentHookProvider: String, Sendable {
             .codex
         case .openCode:
             .openCode
-        case .pi:
-            .pi
+        case .piAgent:
+            .piAgent
         case .grok:
             .grok
         case .antigravity:

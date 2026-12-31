@@ -29,8 +29,8 @@ struct SettingsSegmented<Value: Hashable>: View {
         var id: Value { value }
     }
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
-    private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
+    private var accentSoftColor: Color { Color.awesoMux.accentSoft(accentResolver.accent) }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -41,11 +41,11 @@ struct SettingsSegmented<Value: Hashable>: View {
         .padding(2)
         .background(
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .fill(Color.aw.surface.elevated)
+                .fill(Color.awesoMux.surface.elevated)
         )
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .accessibilityElement(children: .contain)
     }
@@ -62,14 +62,14 @@ struct SettingsSegmented<Value: Hashable>: View {
                         .font(.system(size: 11, weight: .medium))
                 }
                 Text(option.label)
-                    .awFont(AwFont.UI.meta)
+                    .awFont(AwFont.Interface.meta)
                 if isSelected, differentiateWithoutColor {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .semibold))
                         .accessibilityHidden(true)
                 }
             }
-            .foregroundStyle(isSelected ? Color.aw.text : Color.aw.text2)
+            .foregroundStyle(isSelected ? Color.awesoMux.text : Color.awesoMux.text2)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             // Expand BEFORE the background fill, not around the finished

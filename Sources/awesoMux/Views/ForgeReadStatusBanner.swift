@@ -9,22 +9,22 @@ struct ForgeReadStatusBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.status.needs)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .accessibilityAddTraits(.isHeader)
             if let lastUpdated {
                 let age = lastUpdated.formatted(.relative(presentation: .named))
                 Text("Last updated \(age)")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.railText)
             }
             Text(detail)
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.body)
+                .foregroundStyle(Color.awesoMux.railText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .padding(.top, 10)
     }
 
@@ -40,12 +40,12 @@ struct ForgeDiscussionHeading: View {
 
     var body: some View {
         HStack {
-            Text("Discussion").awFont(AwFont.UI.label)
+            Text("Discussion").awFont(AwFont.Interface.label)
             Spacer(minLength: 0)
             if count > 0 {
                 Text(count, format: .number)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .accessibilityHidden(true)
             }
         }

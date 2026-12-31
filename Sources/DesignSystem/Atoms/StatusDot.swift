@@ -109,7 +109,7 @@ public struct AwPill: View {
     public init(
         _ label: String,
         state: AwState? = nil,
-        baseSurface: Color = Color.aw.surface.elevated
+        baseSurface: Color = Color.awesoMux.surface.elevated
     ) {
         self.label = label
         self.state = state
@@ -139,18 +139,18 @@ public struct AwPill: View {
     }
 
     private var foreground: Color {
-        // Loud states (needs, error) do NOT use `Color.aw.status.onLoud`
+        // Loud states (needs, error) do NOT use `Color.awesoMux.status.onLoud`
         // here — that token assumes an OPAQUE fill, but this pill's
         // background is a translucent 18%-alpha tint over an arbitrary
         // surface (see `background` below), a different contrast
         // relationship entirely. The quiet tint is light enough to keep
         // the theme's text color readable.
-        guard let state, state.isLoud else { return Color.aw.text }
+        guard let state, state.isLoud else { return Color.awesoMux.text }
         return Self.loudTintForeground(for: state, over: baseSurface)
     }
 
     nonisolated static func loudTintForeground(for state: AwState, over baseSurface: Color) -> Color {
-        Color.aw.status.tintForeground(for: state, over: baseSurface)
+        Color.awesoMux.status.tintForeground(for: state, over: baseSurface)
     }
 
     nonisolated static func statusDotForeground(for state: AwState, over baseSurface: Color) -> Color? {
@@ -158,15 +158,15 @@ public struct AwPill: View {
     }
 
     private var background: Color {
-        guard let state else { return Color.aw.text.opacity(0.10) }
+        guard let state else { return Color.awesoMux.text.opacity(0.10) }
         if state.isLoud, reduceTransparency {
-            return Color.aw.status.tintBackground(for: state, over: baseSurface)
+            return Color.awesoMux.status.tintBackground(for: state, over: baseSurface)
         }
         return state.color.opacity(state.isLoud ? AwColors.Status.tintOpacity : 0.10)
     }
 
     private var border: Color {
-        (state?.color ?? .aw.text).opacity(state == nil ? 0.12 : 0.28)
+        (state?.color ?? .awesoMux.text).opacity(state == nil ? 0.12 : 0.28)
     }
 }
 
@@ -181,13 +181,13 @@ public struct KBD: View {
         Text(label)
             .awFont(AwFont.Mono.kbd)
             .fontWeight(.semibold)
-            .foregroundStyle(Color.aw.kbdText)
+            .foregroundStyle(Color.awesoMux.kbdText)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.kbd))
+            .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.kbd))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.kbd)
-                    .stroke(Color.aw.border2, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2, lineWidth: 0.5)
             }
     }
 }

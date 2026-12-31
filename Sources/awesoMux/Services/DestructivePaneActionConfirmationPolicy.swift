@@ -86,7 +86,7 @@ enum DestructivePaneActionConfirmationPolicy {
         guard activePane.isCloseRisk(at: now) else {
             return .proceedWithoutPrompt(action)
         }
-        guard workspaces.confirmDestructivePaneActionWithRunningAgent else {
+        guard workspaces.confirmPaneActionWithRunningAgent else {
             return .proceedWithoutPrompt(action)
         }
         return .prompt(action)

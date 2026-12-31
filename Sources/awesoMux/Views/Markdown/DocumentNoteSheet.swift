@@ -49,7 +49,7 @@ struct DocumentNoteSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(Color.aw.border2)
+            Divider().overlay(Color.awesoMux.border2)
             content
             if !isEditing, let recovery, recovery != .saved {
                 recoveryNotice(recovery)
@@ -83,8 +83,8 @@ struct DocumentNoteSheet: View {
     private var header: some View {
         HStack(spacing: 10) {
             Text("Document Note")
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.text)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button(action: onClose) {
@@ -96,7 +96,7 @@ struct DocumentNoteSheet: View {
             // Esc parity with the app's other sheets. While editing, the
             // editor's Cancel owns Esc (cancel the edit, not the sheet).
             .keyboardShortcut(isEditing ? nil : .cancelAction)
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .help("Close document note")
             .accessibilityLabel("Close document note")
         }
@@ -133,8 +133,8 @@ struct DocumentNoteSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 ScrollView {
                     Text(note.payload.isEmpty ? "(No note)" : note.payload)
-                        .awFont(AwFont.UI.body)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.body)
+                        .foregroundStyle(Color.awesoMux.text)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -145,7 +145,7 @@ struct DocumentNoteSheet: View {
                 .frame(minHeight: 160, maxHeight: 380)
 
                 if allowsEditing {
-                    Divider().overlay(Color.aw.border2)
+                    Divider().overlay(Color.awesoMux.border2)
                     HStack(spacing: 10) {
                         Button("Delete", role: .destructive) {
                             submit {
@@ -179,7 +179,7 @@ struct DocumentNoteSheet: View {
                             )
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Color.aw.mauve)
+                        .tint(Color.awesoMux.mauve)
                         .disabled(!canSubmit)
                     }
                     .padding(16)
@@ -200,7 +200,7 @@ struct DocumentNoteSheet: View {
                         isEditing = true
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color.aw.mauve)
+                    .tint(Color.awesoMux.mauve)
                 }
             }
             .frame(minHeight: 220)
@@ -250,10 +250,10 @@ extension DocumentNoteSheet {
 
     private func recoveryNotice(_ outcome: AnnotationSaveOutcome) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Divider().overlay(Color.aw.border2)
+            Divider().overlay(Color.awesoMux.border2)
             Text(recoveryMessage(outcome))
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
             if outcome == .copyOnly || outcome == .oversizeCopyOnly, recoveryDraft?.isEmpty == false {
                 Button(
                     String(localized: "Copy Draft", comment: "Button to copy a document note draft after a save conflict"),
@@ -310,8 +310,8 @@ private struct MultilineDocumentNoteEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
             AnnotationNoteTextView(
                 text: $draft,
                 isFocused: $isFocused,
@@ -321,25 +321,25 @@ private struct MultilineDocumentNoteEditor: View {
                 onSave: onSubmit
             )
             .frame(minHeight: 160, maxHeight: 320)
-            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 7))
+            .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 7))
             .overlay {
                 RoundedRectangle(cornerRadius: 7)
-                    .stroke(isFocused ? Color.aw.mauve : Color.aw.border2, lineWidth: 1)
+                    .stroke(isFocused ? Color.awesoMux.mauve : Color.awesoMux.border2, lineWidth: 1)
             }
 
             HStack {
                 Text(String(localized: "Return inserts a new line · ⌘Return submits", comment: "Document note editor keyboard help"))
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text3)
                 Spacer()
                 Button(String(localized: "Cancel", comment: "Button to cancel editing a document note"), action: onCancel)
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .keyboardShortcut(.cancelAction)
                     .disabled(isSubmitting)
                 Button(submitTitle, action: onSubmit)
                     .buttonStyle(.borderedProminent)
-                    .tint(Color.aw.mauve)
+                    .tint(Color.awesoMux.mauve)
                     .disabled(
                         !canSubmit
                             || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -349,8 +349,8 @@ private struct MultilineDocumentNoteEditor: View {
             if let recovery, recovery != .saved {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(recoveryMessage(recovery))
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text2)
                     if recovery == .copyOnly || recovery == .oversizeCopyOnly, hasRecoveryDraft {
                         Button(
                             String(localized: "Copy Draft", comment: "Button to copy a document note editor draft after a save conflict"),

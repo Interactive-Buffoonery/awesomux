@@ -61,7 +61,7 @@ struct VisibleTextAgentStateReducerTests {
         // A subagent's "task complete" line in the viewport must not flip the
         // still-working parent Claude/Codex to .done. The hook stream owns the
         // real turn-end (.waiting).
-        for hookKind in [AgentKind.claudeCode, .codex, .openCode, .pi, .grok] {
+        for hookKind in [AgentKind.claudeCode, .codex, .openCode, .piAgent, .grok] {
             #expect(
                 !reducer.shouldApplyVisibleTextState(
                     detectedState: .done,
@@ -108,7 +108,7 @@ struct VisibleTextAgentStateReducerTests {
 
         // Pi reports lifecycle only; Grok 0.2.x never fires Permission hooks —
         // both keep scraped attention as their fallback.
-        for fallbackKind in [AgentKind.pi, .grok, .generic, .shell] {
+        for fallbackKind in [AgentKind.piAgent, .grok, .generic, .shell] {
             #expect(
                 reducer.shouldApplyVisibleTextState(
                     detectedState: .needsAttention,
@@ -167,9 +167,7 @@ struct VisibleTextAgentStateReducerTests {
     func codexQuestionWithDeliveredHooks() {
         for hooksDelivered in [false, true] {
             let decision = reducer.visibleTextDecision(
-                detectedState: .needsAttention,
-                detectedAgentKind: nil,
-                isLiveCodexQuestion: true,
+                detection: .init(state: .needsAttention, codexUI: .question),
                 liveAgentKind: .codex,
                 liveAgentHooksDelivered: hooksDelivered,
                 liveExecutionState: .thinking,
@@ -180,9 +178,7 @@ struct VisibleTextAgentStateReducerTests {
         }
         #expect(
             !reducer.visibleTextDecision(
-                detectedState: .needsAttention,
-                detectedAgentKind: nil,
-                isLiveCodexQuestion: true,
+                detection: .init(state: .needsAttention, codexUI: .question),
                 liveAgentKind: .claudeCode,
                 liveExecutionState: .thinking,
                 liveDisplayState: .thinking,
@@ -193,9 +189,7 @@ struct VisibleTextAgentStateReducerTests {
     @Test("a live Codex question upgrades existing generic attention without another unread")
     func codexQuestionUpgradesGenericAttention() {
         let decision = reducer.visibleTextDecision(
-            detectedState: .needsAttention,
-            detectedAgentKind: nil,
-            isLiveCodexQuestion: true,
+            detection: .init(state: .needsAttention, codexUI: .question),
             liveAgentKind: .codex,
             liveAgentHooksDelivered: true,
             liveExecutionState: .thinking,
@@ -208,8 +202,7 @@ struct VisibleTextAgentStateReducerTests {
     @Test("active visible agent activity acknowledges stale unread attention")
     func activeVisibleAgentActivityAcknowledgesStaleUnreadAttention() {
         let active = reducer.visibleTextDecision(
-            detectedState: .thinking,
-            detectedAgentKind: nil,
+            detection: .init(state: .thinking),
             liveAgentKind: .claudeCode,
             liveExecutionState: .thinking,
             liveDisplayState: .needsAttention,
@@ -221,8 +214,7 @@ struct VisibleTextAgentStateReducerTests {
         #expect(active.unreadNotificationDelta == 0)
 
         let background = reducer.visibleTextDecision(
-            detectedState: .thinking,
-            detectedAgentKind: nil,
+            detection: .init(state: .thinking),
             liveAgentKind: .claudeCode,
             liveExecutionState: .thinking,
             liveDisplayState: .needsAttention,
@@ -317,7 +309,8 @@ extension VisibleTextAgentStateReducerTests {
                 detected: .claudeCode, authoritative: true, live: .grok, expected: .claudeCode, state: .thinking, execution: .thinking,
                 appliesState: false),
             KindCorrectionCase(
-                detected: .pi, authoritative: true, live: .grok, expected: .pi, state: .thinking, execution: .thinking, appliesState: false),
+                detected: .piAgent, authoritative: true, live: .grok, expected: .piAgent, state: .thinking, execution: .thinking,
+                appliesState: false),
             KindCorrectionCase(
                 detected: .hermes, authoritative: true, live: .grok, expected: .hermes, state: .thinking, execution: .thinking,
                 appliesState: false),
@@ -340,7 +333,8 @@ extension VisibleTextAgentStateReducerTests {
                 detected: .claudeCode, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
                 appliesState: false),
             KindCorrectionCase(
-                detected: .pi, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking, appliesState: false
+                detected: .piAgent, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false
             ),
             KindCorrectionCase(
                 detected: .hermes, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
@@ -372,7 +366,7 @@ extension VisibleTextAgentStateReducerTests {
             reducer.agentKindCorrection(detectedAgentKind: detected, detectedKindIsAuthoritative: authoritative, liveAgentKind: live)
                 == expected)
         let decision = reducer.visibleTextDecision(
-            detectedState: state, detectedAgentKind: detected, detectedKindIsAuthoritative: authoritative,
+            detection: .init(state: state, agentKind: detected, agentKindIsAuthoritative: authoritative),
             liveAgentKind: live, liveExecutionState: execution, liveDisplayState: AgentState(executionState: execution),
             terminalIsActiveForAttention: true
         )

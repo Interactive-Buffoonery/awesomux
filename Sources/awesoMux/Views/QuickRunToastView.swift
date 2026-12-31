@@ -33,14 +33,14 @@ struct QuickRunToastView: View {
 
                 Text(toast.command)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
             }
 
             if !toast.output.isEmpty {
                 Text(toast.output)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -48,10 +48,10 @@ struct QuickRunToastView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: 460, alignment: .leading)
-        .background(Color.aw.surface.chrome.opacity(0.98), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.awesoMux.surface.chrome.opacity(0.98), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .awShadow(.sheet)
         .accessibilityElement(children: .ignore)
@@ -74,13 +74,13 @@ struct QuickRunToastView: View {
     private var stateColor: Color {
         switch toast.state {
         case .running:
-            Color.aw.accent(accentResolver.accent)
+            Color.awesoMux.accent(accentResolver.accent)
         case .finished(let exitCode):
-            exitCode == 0 ? Color.aw.teal : Color.aw.red
+            exitCode == 0 ? Color.awesoMux.teal : Color.awesoMux.red
         case .failed:
-            Color.aw.red
+            Color.awesoMux.red
         case .notice:
-            Color.aw.accent(accentResolver.accent)
+            Color.awesoMux.accent(accentResolver.accent)
         }
     }
 

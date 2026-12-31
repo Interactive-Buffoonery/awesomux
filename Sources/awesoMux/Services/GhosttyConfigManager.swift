@@ -240,7 +240,7 @@ struct GhosttyConfigManager {
             colorScheme = .light
             candidateForeground = "#ffffff"
         }
-        let hex = Color.aw.searchHighlightHex(theme: colorScheme)
+        let hex = Color.awesoMux.searchHighlightHex(theme: colorScheme)
 
         return """
             search-foreground = \(candidateForeground)

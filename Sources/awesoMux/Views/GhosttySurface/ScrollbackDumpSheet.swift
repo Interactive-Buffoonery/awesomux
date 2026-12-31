@@ -15,8 +15,8 @@ struct ScrollbackDumpSheet: View {
         VStack(spacing: 0) {
             HStack {
                 Text("Scrollback")
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Find") { findTarget.show(for: revision) }
@@ -37,12 +37,12 @@ struct ScrollbackDumpSheet: View {
                     .keyboardShortcut(.defaultAction)
             }
             .padding(16)
-            .background(Color.aw.surface.chrome)
+            .background(Color.awesoMux.surface.chrome)
 
             content
                 .frame(minWidth: 720, minHeight: 520)
         }
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
         .task(id: revision) {
             guard let announcement = presentation.accessibilityAnnouncement else {
                 return
@@ -75,8 +75,8 @@ struct ScrollbackDumpSheet: View {
                 ProgressView()
                     .controlSize(.large)
                 Text(String(localized: "Preparing scrollback…", comment: "Loading message while Show Scrollback reads terminal history"))
-                    .awFont(AwFont.UI.body)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.body)
+                    .foregroundStyle(Color.awesoMux.text3)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -87,8 +87,8 @@ struct ScrollbackDumpSheet: View {
                     comment: "Empty state in the Show Scrollback sheet when the pane returned no scrollback"
                 )
             )
-            .awFont(AwFont.UI.body)
-            .foregroundStyle(Color.aw.text3)
+            .awFont(AwFont.Interface.body)
+            .foregroundStyle(Color.awesoMux.text3)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case let .loaded(text):
@@ -104,8 +104,8 @@ struct ScrollbackDumpSheet: View {
                         comment: "Notice above a bounded recent terminal snapshot; the notice is not part of the copied terminal text"
                     )
                 )
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.body)
+                .foregroundStyle(Color.awesoMux.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)
                 ScrollbackDumpTextView(text: text, revision: revision, findTarget: findTarget, onDismiss: onDismiss)
@@ -119,19 +119,19 @@ struct ScrollbackDumpSheet: View {
             VStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 28))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityHidden(true)
                 Text(String(localized: "Couldn’t Read Scrollback", comment: "Heading when Show Scrollback cannot read terminal history"))
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
                     .accessibilityAddTraits(.isHeader)
                 Text(
                     String(
                         localized: "awesoMux couldn’t read this pane’s scrollback. The terminal itself is still available.",
                         comment: "Recovery explanation when Show Scrollback fails while the terminal remains usable")
                 )
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.body)
+                .foregroundStyle(Color.awesoMux.text3)
                 .multilineTextAlignment(.center)
             }
             .padding(32)
@@ -149,12 +149,12 @@ struct ScrollbackDumpSheet: View {
                         comment: "Heading when Show Scrollback blocks a history that cannot be read safely"),
                     systemImage: "exclamationmark.triangle"
                 )
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.text)
                 .accessibilityAddTraits(.isHeader)
                 Text(blockedMessage(for: reason))
-                    .awFont(AwFont.UI.body)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.body)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

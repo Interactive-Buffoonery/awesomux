@@ -73,13 +73,13 @@ extension MarkdownAttributedStringBuilder {
         init(terminalBackground: NSColor?) {
             if let terminalBackground {
                 let background = Color(nsColor: terminalBackground)
-                added = NSColor(Color.aw.terminalHue(.green, terminalBackground: background))
-                removed = NSColor(Color.aw.terminalHue(.red, terminalBackground: background))
-                hunk = NSColor(Color.aw.terminalHue(.blue, terminalBackground: background))
+                added = NSColor(Color.awesoMux.terminalHue(.green, terminalBackground: background))
+                removed = NSColor(Color.awesoMux.terminalHue(.red, terminalBackground: background))
+                hunk = NSColor(Color.awesoMux.terminalHue(.blue, terminalBackground: background))
             } else {
-                added = NSColor(Color.aw.green)
-                removed = NSColor(Color.aw.red)
-                hunk = NSColor(Color.aw.blue)
+                added = NSColor(Color.awesoMux.green)
+                removed = NSColor(Color.awesoMux.red)
+                hunk = NSColor(Color.awesoMux.blue)
             }
         }
 

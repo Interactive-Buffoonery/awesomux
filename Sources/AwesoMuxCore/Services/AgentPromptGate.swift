@@ -62,7 +62,7 @@ public enum AgentPromptGate {
     /// The supported provider scope. Grok and generic agents are
     /// excluded until they can provide a trusted waiting-at-input signal.
     static let supportedProviders: Set<AgentKind> = [
-        .claudeCode, .codex, .pi, .openCode, .antigravity,
+        .claudeCode, .codex, .piAgent, .openCode, .antigravity,
     ]
 
     public enum Verdict: Hashable, Sendable {
@@ -77,7 +77,7 @@ public enum AgentPromptGate {
     /// so the pane state this gate reads is only hook-authoritative for these
     /// two providers when their toggle is on.
     static func requiresIntegrationConsent(_ kind: AgentKind) -> Bool {
-        kind == .pi || kind == .openCode
+        kind == .piAgent || kind == .openCode
     }
 
     /// - Parameters:
@@ -203,7 +203,7 @@ public enum AgentPromptGate {
             recognized = name == "codex" || name.hasPrefix("codex-")
         case .openCode:
             recognized = name == "opencode" || name.hasPrefix("opencode-")
-        case .pi:
+        case .piAgent:
             recognized = name == "pi"
         case .antigravity:
             recognized =

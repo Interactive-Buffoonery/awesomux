@@ -12,7 +12,7 @@ extension UnifiedPatchView {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: viewed.contains(key) ? "checkmark" : "doc")
-                    .foregroundStyle(Color.aw.accentOnChrome(accent.accent))
+                    .foregroundStyle(Color.awesoMux.accentOnChrome(accent.accent))
                     .accessibilityHidden(true)
                 Text(fileName(file))
                     .lineLimit(1)
@@ -22,7 +22,7 @@ extension UnifiedPatchView {
             .awFont(AwFont.Mono.meta)
             .padding(5)
             .background(
-                activeFile == key ? Color.aw.surface.active : Color.clear,
+                activeFile == key ? Color.awesoMux.surface.active : Color.clear,
                 in: RoundedRectangle(cornerRadius: AwRadius.button)
             )
         }
@@ -38,7 +38,7 @@ extension UnifiedPatchView {
                 LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
                     if patch.files.isEmpty {
                         Text(patch.isTruncated ? "No complete diff lines" : "No changes")
-                            .awFont(AwFont.UI.body)
+                            .awFont(AwFont.Interface.body)
                             .padding(16)
                     }
                     fileSections(compact: compact, stackedHeader: stackedHeader, numberWidth: numberWidth)
@@ -136,7 +136,7 @@ extension UnifiedPatchView {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .overlay(alignment: .bottom) { Divider() }
         .contextMenu {
             Button("Copy Diff Text") { copyDiffText(file) }
@@ -157,7 +157,7 @@ extension UnifiedPatchView {
                     if let prior = file.previousDisplayPath {
                         Text("From \(prior)")
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.railText)
+                            .foregroundStyle(Color.awesoMux.railText)
                     }
                 }
                 .lineLimit(1)
@@ -180,7 +180,7 @@ extension UnifiedPatchView {
                 Text("−\(file.deletedCount)")
             }
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .lineLimit(1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Additions \(file.addedCount), deletions \(file.deletedCount)")
@@ -198,18 +198,18 @@ extension UnifiedPatchView {
             )
         )
         .toggleStyle(.checkbox)
-        .awFont(AwFont.UI.meta)
+        .awFont(AwFont.Interface.meta)
         .fixedSize()
     }
 
     private func hunkHeading(_ hunk: UnifiedPatch.Hunk) -> some View {
         Text(hunk.heading)
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
-            .background(Color.aw.blue.opacity(0.14))
+            .background(Color.awesoMux.blue.opacity(0.14))
             .accessibilityAddTraits(.isHeader)
             .textSelection(.enabled)
     }
@@ -217,7 +217,7 @@ extension UnifiedPatchView {
     private func detail(_ text: String) -> some View {
         Text(text)
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .textSelection(.enabled)
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)

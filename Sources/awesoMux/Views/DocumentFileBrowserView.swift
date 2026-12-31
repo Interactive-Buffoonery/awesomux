@@ -45,7 +45,7 @@ struct DocumentFileBrowserView: View {
     @FocusState private var isSearchFocused: Bool
     @Environment(\.awAccent) private var accentResolver
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
 
     private var rootTaskID: String {
         "\(rootURL?.standardizedFileURL.path ?? "missing-root")#\(refreshGeneration)"
@@ -80,24 +80,24 @@ struct DocumentFileBrowserView: View {
         VStack(spacing: 0) {
             browserToolbar
             Rectangle()
-                .fill(Color.aw.border2.opacity(0.7))
+                .fill(Color.awesoMux.border2.opacity(0.7))
                 .frame(height: 0.5)
             if let refusal {
                 refusalNotice(refusal)
                 Rectangle()
-                    .fill(Color.aw.border2.opacity(0.45))
+                    .fill(Color.awesoMux.border2.opacity(0.45))
                     .frame(height: 0.5)
             }
             if contents != nil {
                 directoryBar
                 Rectangle()
-                    .fill(Color.aw.border2.opacity(0.45))
+                    .fill(Color.awesoMux.border2.opacity(0.45))
                     .frame(height: 0.5)
             }
             browserContent(contents: contents)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.aw.surface.terminal)
+        .background(Color.awesoMux.surface.terminal)
         .task(id: rootTaskID) {
             await reloadFiles(rootURL: rootURL)
         }
@@ -117,15 +117,15 @@ struct DocumentFileBrowserView: View {
         // The composited (opaque) tint keeps the notice legible under Reduce
         // Transparency, and its foreground is contrast-checked against that
         // exact composite rather than against the bare status color.
-        let base = Color.aw.surface.terminal
+        let base = Color.awesoMux.surface.terminal
         return HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.aw.status.needs)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .accessibilityHidden(true)
             Text(message)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.status.tintForeground(for: .needs, over: base))
+                .foregroundStyle(Color.awesoMux.status.tintForeground(for: .needs, over: base))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -133,7 +133,7 @@ struct DocumentFileBrowserView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.aw.status.tintBackground(for: .needs, over: base))
+        .background(Color.awesoMux.status.tintBackground(for: .needs, over: base))
         .accessibilityElement(children: .combine)
     }
 
@@ -156,11 +156,11 @@ struct DocumentFileBrowserView: View {
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.aw.text2)
-            .background(Color.aw.surface.chrome2.opacity(0.7), in: RoundedRectangle(cornerRadius: 5))
+            .foregroundStyle(Color.awesoMux.text2)
+            .background(Color.awesoMux.surface.chrome2.opacity(0.7), in: RoundedRectangle(cornerRadius: 5))
             .overlay {
                 RoundedRectangle(cornerRadius: 5)
-                    .stroke(Color.aw.border2.opacity(0.8), lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2.opacity(0.8), lineWidth: 0.5)
             }
             .help(navigationLabel)
             .accessibilityLabel(navigationLabel)
@@ -168,20 +168,20 @@ struct DocumentFileBrowserView: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                 TextField("Search Markdown", text: $query)
                     .textFieldStyle(.plain)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text)
+                    .foregroundStyle(Color.awesoMux.text)
                     .accessibilityLabel("Search Markdown files")
                     .focused($isSearchFocused)
             }
             .padding(.horizontal, 8)
             .frame(height: 28)
-            .background(Color.aw.surface.chrome.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+            .background(Color.awesoMux.surface.chrome.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color.aw.border2.opacity(0.8), lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2.opacity(0.8), lineWidth: 0.5)
             }
 
             refreshButton
@@ -206,11 +206,11 @@ struct DocumentFileBrowserView: View {
                 .frame(width: 24, height: 24)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.aw.text2)
-        .background(Color.aw.surface.chrome2.opacity(0.7), in: RoundedRectangle(cornerRadius: 5))
+        .foregroundStyle(Color.awesoMux.text2)
+        .background(Color.awesoMux.surface.chrome2.opacity(0.7), in: RoundedRectangle(cornerRadius: 5))
         .overlay {
             RoundedRectangle(cornerRadius: 5)
-                .stroke(Color.aw.border2.opacity(0.8), lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2.opacity(0.8), lineWidth: 0.5)
         }
         .help(refreshHelp)
         .accessibilityLabel("Refresh Markdown files")
@@ -240,14 +240,14 @@ extension DocumentFileBrowserView {
                     .lineLimit(1)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(currentDirectory.isEmpty ? accentColor : Color.aw.text2)
+            .foregroundStyle(currentDirectory.isEmpty ? accentColor : Color.awesoMux.text2)
             .help(rootURL?.path ?? rootDisplayName)
             .accessibilityLabel("Root folder \(rootDisplayName)")
 
             ForEach(MarkdownDirectoryBrowser.breadcrumbs(for: currentDirectory)) { crumb in
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityHidden(true)
                 Button {
                     currentDirectory = crumb.relativePath
@@ -257,7 +257,7 @@ extension DocumentFileBrowserView {
                         .lineLimit(1)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(crumb.relativePath == currentDirectory ? accentColor : Color.aw.text2)
+                .foregroundStyle(crumb.relativePath == currentDirectory ? accentColor : Color.awesoMux.text2)
                 .accessibilityLabel("Folder \(crumb.name)")
             }
 
@@ -266,7 +266,7 @@ extension DocumentFileBrowserView {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.aw.surface.chrome.opacity(0.42))
+        .background(Color.awesoMux.surface.chrome.opacity(0.42))
     }
 
     @ViewBuilder

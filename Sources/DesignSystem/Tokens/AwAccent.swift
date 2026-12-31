@@ -105,7 +105,7 @@ public enum AwAccent: String, CaseIterable, Sendable {
 
 /// Views that need to re-render on accent change should read
 /// `@Environment(\.awAccent)` and pass the value through
-/// the explicit `Color.aw.accent(_:)` API.
+/// the explicit `Color.awesoMux.accent(_:)` API.
 ///
 /// Equatable so SwiftUI can prove a same-value environment rewrite is a no-op
 /// for all \.awAccent readers, instead of relying on the reflection fallback.

@@ -178,7 +178,7 @@ struct SplitDivider: View {
         // get maximum legibility (neutral, not chromatic); focus is still
         // signaled via the thickness bump in `activeVisualThickness`.
         if colorSchemeContrast == .increased {
-            return isInteractionFocused ? Color.aw.dividerHoverHC : Color.aw.dividerRestHC
+            return isInteractionFocused ? Color.awesoMux.dividerHoverHC : Color.awesoMux.dividerRestHC
         }
 
         // Active pane sits directly below this divider — divider becomes
@@ -196,7 +196,7 @@ struct SplitDivider: View {
         // At rest / on hover: a muted, contrast-tuned version of the app accent
         // (`AwAccent.dividerHex` — desaturated, holds the 1.4.11 floor). Neutral
         // gray here read as an OS window-chrome seam, worst in Latte.
-        return Color.aw.dividerAccent(accentResolver.accent, focused: isInteractionFocused)
+        return Color.awesoMux.dividerAccent(accentResolver.accent, focused: isInteractionFocused)
     }
 
     private var accessibilityLabel: String {

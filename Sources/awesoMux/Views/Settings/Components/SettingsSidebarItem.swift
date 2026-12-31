@@ -15,8 +15,8 @@ struct SettingsSidebarItem<Section: Hashable>: View {
 
     private var isActive: Bool { selection == section }
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
-    private var accentGlowColor: Color { Color.aw.accentGlow(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
+    private var accentGlowColor: Color { Color.awesoMux.accentGlow(accentResolver.accent) }
 
     var body: some View {
         Button {
@@ -26,12 +26,12 @@ struct SettingsSidebarItem<Section: Hashable>: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 12, weight: .regular))
                     .frame(width: 16)
-                    .foregroundStyle(isActive ? accentColor : Color.aw.railText)
+                    .foregroundStyle(isActive ? accentColor : Color.awesoMux.railText)
                     .accessibilityHidden(true)
 
                 Text(title)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(isActive ? Color.aw.text : Color.aw.railText)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(isActive ? Color.awesoMux.text : Color.awesoMux.railText)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -55,10 +55,10 @@ struct SettingsSidebarItem<Section: Hashable>: View {
     private var background: some View {
         if isActive {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .fill(Color.aw.surface.active)
+                .fill(Color.awesoMux.surface.active)
         } else if isHovered {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .fill(Color.aw.surface.hover)
+                .fill(Color.awesoMux.surface.hover)
         } else {
             Color.clear
         }

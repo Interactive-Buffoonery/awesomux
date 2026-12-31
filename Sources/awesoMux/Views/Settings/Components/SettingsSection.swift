@@ -19,32 +19,32 @@ struct SettingsSection<Content: View>: View {
                     .awFont(AwFont.Mono.kicker)
                     .tracking(1)
                     .textCase(.uppercase)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
             }
 
             HStack(spacing: 8) {
                 Text(title)
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
                     .accessibilityAddTraits(.isHeader)
 
                 if let badge {
                     Text(badge)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.kbdText)
+                        .foregroundStyle(Color.awesoMux.kbdText)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
-                        .background(Color.aw.surface.elevated, in: Capsule())
-                        .overlay { Capsule().stroke(Color.aw.border, lineWidth: 0.5) }
+                        .background(Color.awesoMux.surface.elevated, in: Capsule())
+                        .overlay { Capsule().stroke(Color.awesoMux.border, lineWidth: 0.5) }
                 }
             }
 
             if let subtitle {
                 Text(subtitle)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .padding(.top, 4)
                     .fixedSize(horizontal: false, vertical: true)
             }

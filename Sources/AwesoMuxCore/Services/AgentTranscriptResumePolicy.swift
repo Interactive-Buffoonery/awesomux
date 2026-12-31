@@ -91,7 +91,7 @@ public enum AgentTranscriptResumePolicy {
             return "claude --resume \(sessionID)"
         case .codex:
             return "codex resume \(sessionID)"
-        case .pi:
+        case .piAgent:
             return "pi --session \(sessionID)"
         case .antigravity:
             return "agy --conversation \(sessionID)"

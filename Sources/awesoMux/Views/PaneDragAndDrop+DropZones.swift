@@ -54,7 +54,7 @@ enum PaneDropZoneResolver {
         if horizontalDepth >= verticalDepth {
             return .edge(point.x < left ? .left : .right)
         } else {
-            return .edge(point.y < top ? .up : .down)
+            return .edge(point.y < top ? .top : .down)
         }
     }
 }
@@ -77,7 +77,7 @@ struct PaneDropZoneValidity {
         switch zone {
         case .edge(.left): left
         case .edge(.right): right
-        case .edge(.up): top
+        case .edge(.top): top
         case .edge(.down): down
         case .center: center
         }
@@ -103,7 +103,7 @@ struct PaneDropZoneValidity {
         return PaneDropZoneValidity(
             left: canMove(.left),
             right: canMove(.right),
-            top: canMove(.up),
+            top: canMove(.top),
             down: canMove(.down),
             center: sessionStore.canSwapPanes(
                 firstID: draggedPaneID,
@@ -324,8 +324,8 @@ struct PaneDropZonesOverlay: View {
         // legible.
         let tint =
             valid
-            ? Color.aw.focusAccent(accentResolver.accent, terminalBackground: terminalBackground)
-            : Color.aw.contrastTuned(Color.aw.red, terminalBackground: terminalBackground)
+            ? Color.awesoMux.focusAccent(accentResolver.accent, terminalBackground: terminalBackground)
+            : Color.awesoMux.contrastTuned(Color.awesoMux.red, terminalBackground: terminalBackground)
         let frame = zoneFrame(zone, in: size)
         let fillOpacity = reduceTransparency ? 0.30 : 0.20
 
@@ -362,7 +362,7 @@ struct PaneDropZonesOverlay: View {
             return CGRect(x: 0, y: 0, width: width * inset, height: height)
         case .edge(.right):
             return CGRect(x: width * (1 - inset), y: 0, width: width * inset, height: height)
-        case .edge(.up):
+        case .edge(.top):
             return CGRect(x: 0, y: 0, width: width, height: height * inset)
         case .edge(.down):
             return CGRect(x: 0, y: height * (1 - inset), width: width, height: height * inset)

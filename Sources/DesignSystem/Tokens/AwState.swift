@@ -46,21 +46,21 @@ public enum AwState: Int, CaseIterable, Comparable, Sendable {
     public var color: Color {
         switch self {
         case .needs:
-            return .aw.status.needs
+            return .awesoMux.status.needs
         case .error:
-            return .aw.status.error
+            return .awesoMux.status.error
         case .thinking:
-            return .aw.status.thinking
+            return .awesoMux.status.thinking
         case .done:
-            return .aw.status.done
+            return .awesoMux.status.done
         case .output:
-            return .aw.status.output
+            return .awesoMux.status.output
         case .waiting:
-            return .aw.status.waiting
+            return .awesoMux.status.waiting
         case .running:
-            return .aw.status.running
+            return .awesoMux.status.running
         case .idle:
-            return .aw.status.idle
+            return .awesoMux.status.idle
         }
     }
 
@@ -130,11 +130,11 @@ public enum AwStateGlyph: Equatable, Sendable {
         case .attention, .error, .checkmark, .outputDot, .pause, .play:
             // Solid glyphs need 3:1 contrast. Theme text gives the play
             // triangle only 1.31:1 in Mocha (INT-361).
-            Color.aw.status.onLoud
+            Color.awesoMux.status.onLoud
         case .spinner:
-            Color.aw.status.thinking
+            Color.awesoMux.status.thinking
         case .dot:
-            Color.aw.textFaint
+            Color.awesoMux.textFaint
         }
     }
 }

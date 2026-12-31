@@ -93,7 +93,7 @@ extension PaletteCommandContext {
                 shortcut: KeyboardShortcutCatalog.movePaneUp,
                 isEnabled: canMoveActivePane(
                     id: activePaneID,
-                    toWorkspaceEdge: .up,
+                    toWorkspaceEdge: .top,
                     in: selectedSessionID,
                     sessionStore: sessionStore
                 ),

@@ -74,14 +74,14 @@ struct GeneralSettingsPane: View {
                         .accessibilityHint(Text(loginItemModel.statusHint))
 
                         Text(loginItemModel.statusLabel)
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.text2)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .accessibilityHidden(true)
 
                         if let errorMessage = loginItemModel.errorMessage {
                             Text(errorMessage)
-                                .awFont(AwFont.UI.meta)
-                                .foregroundStyle(Color.aw.status.needs)
+                                .awFont(AwFont.Interface.meta)
+                                .foregroundStyle(Color.awesoMux.status.needs)
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityHidden(true)
@@ -114,13 +114,13 @@ struct GeneralSettingsPane: View {
                         }
                         .disabled(defaultTerminalModel.isDefault || defaultTerminalModel.isUpdating)
                         Text(defaultTerminalModel.applicationURL.path)
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.text2)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .textSelection(.enabled)
                         if let error = defaultTerminalModel.errorMessage {
                             Text(error)
-                                .awFont(AwFont.UI.meta)
-                                .foregroundStyle(Color.aw.status.needs)
+                                .awFont(AwFont.Interface.meta)
+                                .foregroundStyle(Color.awesoMux.status.needs)
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

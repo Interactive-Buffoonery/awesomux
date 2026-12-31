@@ -128,7 +128,7 @@ extension GhosttyRuntime {
             rootView: ConsentScrollView(maximumHeight: 280) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(body)
-                        .awFont(AwFont.UI.body)
+                        .awFont(AwFont.Interface.body)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                     if let pair = hostComparison {

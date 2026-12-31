@@ -43,7 +43,7 @@ extension AwesoMuxApp {
                 splitActivePane(on: .down)
             },
             splitLeft: { splitActivePane(on: .left) },
-            splitUp: { splitActivePane(on: .up) },
+            splitUp: { splitActivePane(on: .top) },
             balanceSplits: { [mount = balanceSplitsTarget?.mount] in
                 performBalanceSplits(expectedMount: mount)
             },
@@ -86,7 +86,7 @@ extension AwesoMuxApp {
             newLocalShellTab: openLocalShellTab,
             resumeAgentSession: resumeSelectedTranscriptSession,
             movePaneUp: {
-                moveActivePane(toWorkspaceEdge: .up)
+                moveActivePane(toWorkspaceEdge: .top)
             },
             movePaneDown: {
                 moveActivePane(toWorkspaceEdge: .down)

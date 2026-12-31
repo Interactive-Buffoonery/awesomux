@@ -272,19 +272,19 @@ extension NotificationSettingsPane {
     private var mutedWorkspacesList: some View {
         if mutedWorkspaces.isEmpty {
             Text("No workspace overrides")
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text3)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(mutedWorkspaces) { session in
                     HStack(spacing: 8) {
                         Image(systemName: "bell.slash")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .accessibilityHidden(true)
                         Text(session.title)
-                            .awFont(AwFont.UI.label)
-                            .foregroundStyle(Color.aw.text)
+                            .awFont(AwFont.Interface.label)
+                            .foregroundStyle(Color.awesoMux.text)
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Button("Unmute") {
@@ -322,8 +322,8 @@ extension NotificationSettingsPane {
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             Text(permissionStatusLabel)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("macOS notification permission: \(permissionStatusLabel)")
@@ -345,11 +345,11 @@ extension NotificationSettingsPane {
     private var permissionStatusColor: Color {
         switch authorizationModel.status {
         case .authorized:
-            Color.aw.status.output
+            Color.awesoMux.status.output
         case .denied:
-            Color.aw.status.needs
+            Color.awesoMux.status.needs
         case .notDetermined, .unknown:
-            Color.aw.text3
+            Color.awesoMux.text3
         }
     }
 

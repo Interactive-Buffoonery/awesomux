@@ -115,10 +115,10 @@ struct PublishedChangesView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(Color.aw.surface.hover)
+                .background(Color.awesoMux.surface.hover)
                 Divider()
             }
             if let loadError, visibleSnapshot != nil {
@@ -182,11 +182,11 @@ struct PublishedChangesView: View {
 
     private var publishedBadge: some View {
         Text("Published")
-            .awFont(AwFont.UI.label)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.label)
+            .foregroundStyle(Color.awesoMux.text)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
-            .background(Color.aw.surface.hover, in: RoundedRectangle(cornerRadius: AwRadius.pill))
+            .background(Color.awesoMux.surface.hover, in: RoundedRectangle(cornerRadius: AwRadius.pill))
             .fixedSize()
     }
 
@@ -195,13 +195,13 @@ struct PublishedChangesView: View {
         if let snapshot = visibleSnapshot {
             Text("\(String(snapshot.from.prefix(7))) → \(String(snapshot.destination.prefix(7)))")
                 .awFont(AwFont.Mono.pill)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(1)
                 .help("\(snapshot.from) → \(snapshot.destination)")
         } else if let pinned {
             Text(String(pinned.head.prefix(7)))
                 .awFont(AwFont.Mono.pill)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
         }
     }
 
@@ -239,11 +239,11 @@ struct PublishedChangesView: View {
                 .lineLimit(1)
                 if request?.comparison == .firstSeen, let when = history?.firstSeen.seenAt {
                     Text(when, format: .dateTime.year().month().day().hour().minute())
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.awesoMux.text2)
                 }
             }
         }
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

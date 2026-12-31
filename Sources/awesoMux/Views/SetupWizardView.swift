@@ -94,13 +94,13 @@ struct SetupWizardPage: View {
         .frame(width: Self.width, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .fill(Color.aw.surface.window)
+                .fill(Color.awesoMux.surface.window)
                 .awShadow(.sheet, rendering: .composited)
         }
         .clipShape(RoundedRectangle(cornerRadius: AwRadius.window))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         // Unlabelled container: the panel title already names the window.
         .accessibilityElement(children: .contain)
@@ -228,7 +228,7 @@ struct SetupWizardPage: View {
             HStack(spacing: 5) {
                 ForEach(steps.indices, id: \.self) { dot in
                     Capsule()
-                        .fill(dot == index ? Color.aw.accentOnChrome(accentResolver.accent) : Color.aw.textFaint)
+                        .fill(dot == index ? Color.awesoMux.accentOnChrome(accentResolver.accent) : Color.awesoMux.textFaint)
                         .frame(width: dot == index ? 12 : 5, height: 5)
                 }
             }
@@ -237,7 +237,7 @@ struct SetupWizardPage: View {
                 Text(stepLabel)
                     .awFont(AwFont.Mono.meta)
                     // Primary text: `text2` is under 4.5:1 on the Latte window.
-                    .foregroundStyle(Color.aw.text)
+                    .foregroundStyle(Color.awesoMux.text)
                     .fixedSize()
             }
         }
@@ -346,7 +346,7 @@ private struct SetupWizardReadyStep: View {
                             comment: "Setup wizard sign-off; D.A.V.E. is the mascot.")
                     )
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                 }

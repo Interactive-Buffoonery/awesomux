@@ -29,7 +29,7 @@ struct PullRequestMarkdown: View {
                 selectableText(AttributedString(source))
             }
         }
-        .awFont(AwFont.UI.body)
+        .awFont(AwFont.Interface.body)
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(
             \.openURL,
@@ -140,11 +140,11 @@ struct PullRequestMarkdown: View {
             let spec: AwFont.FontSpec
             switch run.style {
             case .heading(let level):
-                spec = AwFont.spec(level == 1 ? AwFont.UI.sectionHead : .title)
+                spec = AwFont.spec(level == 1 ? AwFont.Interface.sectionHead : .title)
             case .code, .diffLine:
                 spec = AwFont.spec(AwFont.Mono.body)
             default:
-                spec = run.monospaced ? AwFont.spec(AwFont.Mono.body) : AwFont.spec(AwFont.UI.body)
+                spec = run.monospaced ? AwFont.spec(AwFont.Mono.body) : AwFont.spec(AwFont.Interface.body)
             }
             var font = uiFont.face(atSize: spec.baseSize * AwTextScale.clamp(textScale), spec: spec)
             if let weight = spec.weight { font = font.weight(weight) }

@@ -30,7 +30,7 @@ struct PlanAnnotationMarkerTests {
             "<!-- AMX re=q3k7 by=codex: Reordered the steps -->",
             .note(.init(annotationID: "q3k7", author: .codex, payload: "Reordered the steps"))
         ),
-        ("<!-- AMX id=ab12 by=pi: x -->", .annotation(.init(id: "ab12", author: .pi, payload: "x"))),
+        ("<!-- AMX id=ab12 by=pi: x -->", .annotation(.init(id: "ab12", author: .piAgent, payload: "x"))),
         ("<!-- AMX id=ab12 by=opencode: x -->", .annotation(.init(id: "ab12", author: .opencode, payload: "x"))),
         ("<!-- AMX id=q3k7 by=user status=wontdo: x -->", .annotation(.init(id: "q3k7", author: .user, payload: "x", rawStatus: "wontdo"))),
         (
@@ -73,7 +73,7 @@ struct PlanAnnotationMarkerTests {
                 exact: "<!-- AMX id=q3k7 by=opencode intent=delete status=resolved -->", normalized: nil
             ),
             RoundTripCase(
-                marker: .note(.init(annotationID: "q3k7", author: .pi, payload: "done")), exact: "<!-- AMX re=q3k7 by=pi: done -->",
+                marker: .note(.init(annotationID: "q3k7", author: .piAgent, payload: "done")), exact: "<!-- AMX re=q3k7 by=pi: done -->",
                 normalized: nil),
             RoundTripCase(
                 marker: .annotation(.init(id: "a1b2", author: .claudeCode, intent: .replace, payload: "new text")), exact: nil,

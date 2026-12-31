@@ -12,7 +12,7 @@ extension SidebarView {
         -> some View
     {
         sidebarContent
-            .background(Color.aw.surface.sidebar)
+            .background(Color.awesoMux.surface.sidebar)
             .onHover { pointerInside in
                 guard
                     let publication = SidebarDragPointerPolicy.hoverPublication(

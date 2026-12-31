@@ -41,7 +41,7 @@ enum AgentConfigHome {
         case .claudeCode: ".claude"
         case .codex: ".codex"
         case .openCode: ".config/opencode"
-        case .pi: ".pi/agent"
+        case .piAgent: ".pi/agent"
         case .antigravity: ".gemini"
         case .grok, .hermes, .shell, .generic: nil
         }
@@ -55,7 +55,7 @@ enum AgentConfigHome {
         case .claudeCode: integrations.claudeCode
         case .codex: integrations.codex
         case .openCode: integrations.openCode
-        case .pi: integrations.pi
+        case .piAgent: integrations.piAgent
         case .grok: integrations.grok
         case .antigravity: integrations.antigravity
         case .shell, .hermes, .generic: .defaultValue

@@ -198,13 +198,13 @@ struct DocumentOversizeBanner: View {
                 .awFont(AwFont.Mono.kicker)
                 .tracking(1.1)
                 .textCase(.uppercase)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
                 .layoutPriority(0)
 
             Text(Self.detail(for: kind))
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(2)
                 .layoutPriority(1)
 
@@ -222,7 +222,7 @@ struct DocumentOversizeBanner: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.aw.status.needs.opacity(0.45))
+                .fill(Color.awesoMux.status.needs.opacity(0.45))
                 .frame(height: 0.5)
                 .accessibilityHidden(true)
         }
@@ -237,9 +237,9 @@ struct DocumentOversizeBanner: View {
     /// Reduce Transparency gets the same appearance without the translucency.
     private func tint(_ opacity: Double) -> Color {
         reduceTransparency
-            ? Color.aw.status.tintBackground(
-                for: .needs, over: Color.aw.surface.terminal, opacity: opacity)
-            : Color.aw.status.needs.opacity(opacity)
+            ? Color.awesoMux.status.tintBackground(
+                for: .needs, over: Color.awesoMux.surface.terminal, opacity: opacity)
+            : Color.awesoMux.status.needs.opacity(opacity)
     }
 
     /// The cap is read from the validator rather than restated, so the number

@@ -35,10 +35,10 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
     }
     @TOMLDefault<DefaultOutputMarksNeedsAttention> public var outputMarksNeedsAttention: Bool
     @TOMLDefault<DefaultConfirmCloseWithRunningAgent> public var confirmCloseWithRunningAgent: Bool
-    @TOMLDefault<DefaultConfirmDestructivePaneActionWithRunningAgent>
-    public var confirmDestructivePaneActionWithRunningAgent: Bool
+    @TOMLDefault<DefaultConfirmPaneActionWithRunningAgent>
+    public var confirmPaneActionWithRunningAgent: Bool
     @TOMLDefault<DefaultManagedSSHOffersEnabled> public var managedSSHOffersEnabled: Bool
-    @TOMLDefault<DefaultManagedSSHOfferIgnoredDestinations>
+    @TOMLDefault<DefaultManagedSSHIgnoredDestinations>
     public var managedSSHOfferIgnoredDestinations: [String]
     /// Destinations whose SSH connections become managed without asking,
     /// keyed by normalized `user@host`. Keyed rather than a list because the
@@ -52,7 +52,7 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
     public var managedSSHAlwaysManaged: [String: ManagedSSHAlwaysManagedEntry]
     /// When true, every detected SSH connection becomes managed without
     /// asking, unless the destination is explicitly ignored.
-    @TOMLDefault<DefaultManagedSSHAlwaysManageAllDestinations>
+    @TOMLDefault<DefaultManagedSSHAlwaysManageAll>
     public var managedSSHAlwaysManageAllDestinations: Bool
     /// Ordered bundle identifiers, top = highest priority. Empty means no
     /// explicit order yet; resolve time falls back to allowlist order. Unknown
@@ -69,7 +69,7 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
         defaultGroup: canonicalDefaultGroupName,
         outputMarksNeedsAttention: true,
         confirmCloseWithRunningAgent: true,
-        confirmDestructivePaneActionWithRunningAgent: true,
+        confirmPaneActionWithRunningAgent: true,
         managedSSHOffersEnabled: true,
         managedSSHOfferIgnoredDestinations: [],
         managedSSHAlwaysManaged: [:],
@@ -82,7 +82,7 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
         defaultGroup: String = WorkspaceConfig.canonicalDefaultGroupName,
         outputMarksNeedsAttention: Bool = true,
         confirmCloseWithRunningAgent: Bool = true,
-        confirmDestructivePaneActionWithRunningAgent: Bool = true,
+        confirmPaneActionWithRunningAgent: Bool = true,
         remoteHelperInstallPolicy: RemoteHelperInstallPolicy = .ask,
         remoteHelperHostPolicies: [String: RemoteHelperInstallPolicy] = [:],
         remoteBrowserEnabled: Bool = true,
@@ -97,7 +97,7 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
         self.defaultGroupStorage = Self.normalizedDefaultGroup(defaultGroup)
         self.outputMarksNeedsAttention = outputMarksNeedsAttention
         self.confirmCloseWithRunningAgent = confirmCloseWithRunningAgent
-        self.confirmDestructivePaneActionWithRunningAgent = confirmDestructivePaneActionWithRunningAgent
+        self.confirmPaneActionWithRunningAgent = confirmPaneActionWithRunningAgent
         self.remoteHelperInstallPolicy = remoteHelperInstallPolicy
         self.remoteHelperHostPolicies = remoteHelperHostPolicies
         self.remoteBrowserEnabled = remoteBrowserEnabled
@@ -120,18 +120,18 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
             defaultGroup: try value(DefaultWorkspaceDefaultGroup.self, for: .defaultGroup),
             outputMarksNeedsAttention: try value(DefaultOutputMarksNeedsAttention.self, for: .outputMarksNeedsAttention),
             confirmCloseWithRunningAgent: try value(DefaultConfirmCloseWithRunningAgent.self, for: .confirmCloseWithRunningAgent),
-            confirmDestructivePaneActionWithRunningAgent: try value(
-                DefaultConfirmDestructivePaneActionWithRunningAgent.self, for: .confirmDestructivePaneActionWithRunningAgent),
+            confirmPaneActionWithRunningAgent: try value(
+                DefaultConfirmPaneActionWithRunningAgent.self, for: .confirmPaneActionWithRunningAgent),
             remoteHelperInstallPolicy: try value(DefaultRemoteHelperInstallPolicy.self, for: .remoteHelperInstallPolicy),
             remoteHelperHostPolicies: try value(DefaultRemoteHelperHostPolicies.self, for: .remoteHelperHostPolicies),
             remoteBrowserEnabled: try value(DefaultRemoteBrowserEnabled.self, for: .remoteBrowserEnabled),
             remoteBrowserAllowedOrigins: try value(DefaultRemoteBrowserAllowedOrigins.self, for: .remoteBrowserAllowedOrigins),
             managedSSHOffersEnabled: try value(DefaultManagedSSHOffersEnabled.self, for: .managedSSHOffersEnabled),
             managedSSHOfferIgnoredDestinations: try value(
-                DefaultManagedSSHOfferIgnoredDestinations.self, for: .managedSSHOfferIgnoredDestinations),
+                DefaultManagedSSHIgnoredDestinations.self, for: .managedSSHOfferIgnoredDestinations),
             managedSSHAlwaysManaged: try value(DefaultManagedSSHAlwaysManaged.self, for: .managedSSHAlwaysManaged),
             managedSSHAlwaysManageAllDestinations: try value(
-                DefaultManagedSSHAlwaysManageAllDestinations.self, for: .managedSSHAlwaysManageAllDestinations),
+                DefaultManagedSSHAlwaysManageAll.self, for: .managedSSHAlwaysManageAllDestinations),
             defaultIDEPriority: try value(DefaultDefaultIDEPriority.self, for: .defaultIDEPriority),
             openInIDEEnabled: try value(DefaultOpenInIDEEnabled.self, for: .openInIDEEnabled)
         )
@@ -143,8 +143,8 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
         try container.encode(outputMarksNeedsAttention, forKey: .outputMarksNeedsAttention)
         try container.encode(confirmCloseWithRunningAgent, forKey: .confirmCloseWithRunningAgent)
         try container.encode(
-            confirmDestructivePaneActionWithRunningAgent,
-            forKey: .confirmDestructivePaneActionWithRunningAgent
+            confirmPaneActionWithRunningAgent,
+            forKey: .confirmPaneActionWithRunningAgent
         )
         try container.encode(remoteHelperInstallPolicy, forKey: .remoteHelperInstallPolicy)
         try container.encode(remoteHelperHostPolicies, forKey: .remoteHelperHostPolicies)
@@ -168,7 +168,7 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
         case defaultGroup = "default_group"
         case outputMarksNeedsAttention = "output_marks_needs_attention"
         case confirmCloseWithRunningAgent = "confirm_close_with_running_agent"
-        case confirmDestructivePaneActionWithRunningAgent = "confirm_destructive_pane_action_with_running_agent"
+        case confirmPaneActionWithRunningAgent = "confirm_destructive_pane_action_with_running_agent"
         case remoteHelperInstallPolicy = "remote_helper_install_policy"
         case remoteHelperHostPolicies = "remote_helper_host_policies"
         case remoteBrowserEnabled = "remote_browser_enabled"
@@ -212,7 +212,7 @@ public struct DefaultConfirmCloseWithRunningAgent: DefaultProvider {
     public static let defaultValue = true
 }
 
-public struct DefaultConfirmDestructivePaneActionWithRunningAgent: DefaultProvider {
+public struct DefaultConfirmPaneActionWithRunningAgent: DefaultProvider {
     public static let defaultValue = true
 }
 
@@ -220,7 +220,7 @@ public struct DefaultManagedSSHOffersEnabled: DefaultProvider {
     public static let defaultValue = true
 }
 
-public struct DefaultManagedSSHOfferIgnoredDestinations: DefaultProvider {
+public struct DefaultManagedSSHIgnoredDestinations: DefaultProvider {
     public static let defaultValue: [String] = []
 }
 
@@ -228,7 +228,7 @@ public struct DefaultManagedSSHAlwaysManaged: DefaultProvider {
     public static let defaultValue: [String: ManagedSSHAlwaysManagedEntry] = [:]
 }
 
-public struct DefaultManagedSSHAlwaysManageAllDestinations: DefaultProvider {
+public struct DefaultManagedSSHAlwaysManageAll: DefaultProvider {
     public static let defaultValue = false
 }
 

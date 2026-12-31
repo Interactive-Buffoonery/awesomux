@@ -53,7 +53,7 @@ extension AwesoMuxApp {
     private func announcePaneMoved(toWorkspaceEdge edge: PaneMoveEdge) {
         let announcement: String
         switch edge {
-        case .up:
+        case .top:
             announcement = String(
                 localized: "Moved pane to top",
                 comment: "VoiceOver announcement after moving the active pane to the top edge of the workspace."

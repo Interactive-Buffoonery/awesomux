@@ -39,15 +39,15 @@ extension SourceControlSettingsPane {
         SettingsField(label: label) {
             Text(value)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .textSelection(.enabled)
         }
     }
 
     func status(_ message: String, symbol: String) -> some View {
         Label(message, systemImage: symbol)
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text)
             .fixedSize(horizontal: false, vertical: true)
     }
 

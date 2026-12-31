@@ -82,7 +82,7 @@ struct TerminalPaneView: View {
                         .id(primaryContext.key)
                 }
             }
-            .background(Color.aw.surface.terminal)
+            .background(Color.awesoMux.surface.terminal)
             // Injected here rather than at one app root: the floating panel and
             // pop-up terminal host their own detached SwiftUI trees, and every
             // one of them reaches its pane title bars through this view.

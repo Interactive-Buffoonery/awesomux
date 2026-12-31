@@ -56,11 +56,11 @@ struct AgentPluginFolderSection: View {
     private var folderHeader: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "folder")
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .accessibilityHidden(true)
             Text(verbatim: (state.folderPath as NSString).abbreviatingWithTildeInPath)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
@@ -126,8 +126,8 @@ struct AgentPluginFolderSection: View {
                         ProgressView().controlSize(.small)
                     }
                     Text("Checking")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text3)
                 }
                 .accessibilityElement(children: .combine)
             } else if state.inflightOp != nil {
@@ -195,13 +195,13 @@ struct AgentPluginFolderSection: View {
         Group {
             if let summary = state.failureSummary {
                 Text(errorText(summary))
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.red)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.red)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let guidance = state.guidance {
                 Text(guidance)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 // A status whose detail is empty (e.g. an opaque underlying error)
@@ -209,8 +209,8 @@ struct AgentPluginFolderSection: View {
                 // the status label so there is always a visible explanation.
                 let detail = state.statusDetail
                 Text(detail.isEmpty ? state.statusLabel : detail)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -228,27 +228,27 @@ extension AgentPluginFolderSection {
                 VStack(alignment: .leading, spacing: 6) {
                     if !diagnostics.summary.isEmpty {
                         Text(verbatim: diagnostics.summary)
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.text2)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel("Diagnostics summary: \(diagnostics.summary)")
                     }
                     Text(verbatim: "\(diagnostics.executablePath) \(diagnostics.args.joined(separator: " "))")
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .foregroundStyle(Color.awesoMux.text3)
                         .textSelection(.enabled)
                         .accessibilityLabel("Command run: \(diagnostics.executablePath) \(diagnostics.args.joined(separator: " "))")
                     if let exitCode = diagnostics.exitCode {
                         Text(verbatim: "Command exited with status \(exitCode)")
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text3)
+                            .foregroundStyle(Color.awesoMux.text3)
                             .accessibilityLabel("Exit status: \(exitCode)")
                     }
                     if !diagnostics.stderr.isEmpty {
                         Text(verbatim: diagnostics.stderr)
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel("Standard error output: \(diagnostics.stderr)")
@@ -256,7 +256,7 @@ extension AgentPluginFolderSection {
                     if !diagnostics.stdout.isEmpty {
                         Text(verbatim: diagnostics.stdout)
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel("Standard output: \(diagnostics.stdout)")
@@ -266,8 +266,8 @@ extension AgentPluginFolderSection {
                 .padding(.top, 6)
             } label: {
                 Text("Diagnostics")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
         }
     }

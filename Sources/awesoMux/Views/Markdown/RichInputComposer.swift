@@ -68,20 +68,20 @@ struct RichInputComposerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Divider().overlay(Color.aw.border2)
+            Divider().overlay(Color.awesoMux.border2)
             handoffDetails
             editor
                 .padding(16)
             if let failureMessage {
                 Text(failureMessage)
                     .font(.system(size: 11))
-                    .foregroundStyle(Color.aw.peach)
+                    .foregroundStyle(Color.awesoMux.peach)
                     .padding(.horizontal, 16)
             }
             footer
         }
         .frame(width: 620)
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
         .accessibilityElement(children: .contain)
     }
 
@@ -89,14 +89,14 @@ struct RichInputComposerSheet: View {
         HStack(spacing: 10) {
             Text(title)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button(action: onClose) {
                 Image(systemName: "xmark").frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .help(Text("Close composer"))
             .accessibilityLabel(Text("Close composer"))
         }
@@ -135,10 +135,10 @@ struct RichInputComposerSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
             Text(value)
                 .font(.system(size: 12))
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -156,7 +156,7 @@ struct RichInputComposerSheet: View {
                             comment: "Placeholder in the composer that stages a prompt into the document's associated terminal")
                 )
                 .font(.system(size: 13))
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 10)
                 .allowsHitTesting(false)
@@ -174,10 +174,10 @@ struct RichInputComposerSheet: View {
             )
             .frame(height: min(max(editorHeight, Self.minEditorHeight), Self.maxEditorHeight))
         }
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 7))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 7))
         .overlay {
             RoundedRectangle(cornerRadius: 7)
-                .stroke(isEditorFocused ? Color.aw.mauve : Color.aw.border2, lineWidth: 1)
+                .stroke(isEditorFocused ? Color.awesoMux.mauve : Color.awesoMux.border2, lineWidth: 1)
         }
         // A failure names the draft that was rejected; once the user edits, it's
         // stale — clear it so it doesn't imply the new draft is still rejected.
@@ -194,11 +194,11 @@ struct RichInputComposerSheet: View {
                     : String(localized: "Return pastes into the terminal · ⇧Return or ⌥Return for a new line")
             )
             .font(.system(size: 11))
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             Spacer()
             Button(String(localized: "Cancel", comment: "Button to dismiss the rich-input composer"), action: onClose)
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .keyboardShortcut(.cancelAction)
             Button(
                 isCopy
@@ -206,7 +206,7 @@ struct RichInputComposerSheet: View {
                     : String(localized: "Send", comment: "Button to stage the composed prompt into the terminal"), action: send
             )
             .buttonStyle(.borderedProminent)
-            .tint(Color.aw.mauve)
+            .tint(Color.awesoMux.mauve)
             .disabled(!canSend)
         }
         .padding(16)

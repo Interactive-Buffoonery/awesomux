@@ -31,8 +31,8 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                 .dialogTitle()
 
             Text("Name")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             TextField(
                 "Group name (optional)",
@@ -52,8 +52,8 @@ struct RemoteWorkspaceGroupCreateSheet: View {
             WorkspaceGroupNameFeedback(draft: nameDraft)
 
             Text("Host")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             TextField("user@host", text: $draftHost)
                 .dialogField()
@@ -64,8 +64,8 @@ struct RemoteWorkspaceGroupCreateSheet: View {
 
             if let message = SSHWorkspaceDestinationValidation.message(for: draftHost) ?? settingsErrorMessage {
                 Text(message)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -74,8 +74,8 @@ struct RemoteWorkspaceGroupCreateSheet: View {
                     "Managed SSH requires background terminal sessions. awesoMux will turn them on when you create the group.",
                     systemImage: "info.circle"
                 )
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
             }
 

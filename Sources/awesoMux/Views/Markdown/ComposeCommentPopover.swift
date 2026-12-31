@@ -69,7 +69,7 @@ struct ComposeCommentPopover: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(String(localized: "NEW ANNOTATION", comment: "Heading for the new annotation popover"))
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.aw.mauve)
+                .foregroundStyle(Color.awesoMux.mauve)
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
                 .padding(.bottom, 6)
@@ -127,7 +127,7 @@ struct ComposeCommentPopover: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.aw.mauve.opacity(0.4), lineWidth: 1)
+                        .stroke(Color.awesoMux.mauve.opacity(0.4), lineWidth: 1)
                 )
                 // Auto-presented on selection: "now type your note" is the
                 // expected next action, so put the caret there.
@@ -154,7 +154,7 @@ struct ComposeCommentPopover: View {
                 // the two annotation composers can't teach opposite rules.
                 Text(String(localized: "Return inserts a new line · ⌘Return submits", comment: "Document note editor keyboard help"))
                     .font(.system(size: 10))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: 8) {
@@ -169,10 +169,10 @@ struct ComposeCommentPopover: View {
 
                     Button(action: save) {
                         Text(String(localized: "Save", comment: "Button to save a new annotation"))
-                            .foregroundStyle(Color.aw.status.onLoud)
+                            .foregroundStyle(Color.awesoMux.status.onLoud)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color.aw.mauve)
+                    .tint(Color.awesoMux.mauve)
                     // No .defaultAction here: plain Return types a newline in
                     // the note field; ⌘Return (the AppKit accept-chord bridge)
                     // is the submit path, popover-wide.
@@ -185,7 +185,7 @@ struct ComposeCommentPopover: View {
         // NSPopover's vibrant material remaps the segmented control's translucent
         // `accentSoft` selected fill. Use an opaque backdrop, as `AwModalView` does,
         // so the same control keeps its Settings appearance.
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .disabled(submission.isInFlight)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "New annotation", comment: "Accessibility label for the new annotation popover"))

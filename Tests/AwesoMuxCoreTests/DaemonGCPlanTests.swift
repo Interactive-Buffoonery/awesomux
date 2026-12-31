@@ -17,14 +17,15 @@ struct DaemonGCPlanTests {
         let id = try #require(live.first?.id)
         #expect(
             DaemonGCPlan.reapable(
-                live: live, owned: [id], livePane: [], idle: [], pinned: [], capThresholdSeconds: nil, gcStart: 50) == live)
+                live: live, sessions: .init(owned: [id], livePane: [], idle: [], pinned: []), capThresholdSeconds: nil, gcStart: 50) == live
+        )
         #expect(
             DaemonGCPlan.reapable(
-                live: live, owned: [id], livePane: [id], idle: [], pinned: [], capThresholdSeconds: nil, gcStart: 50
+                live: live, sessions: .init(owned: [id], livePane: [id], idle: [], pinned: []), capThresholdSeconds: nil, gcStart: 50
             ).isEmpty)
         #expect(
             DaemonGCPlan.reapable(
-                live: live, owned: [], livePane: [], idle: [id], pinned: [], capThresholdSeconds: nil, gcStart: 10
+                live: live, sessions: .init(owned: [], livePane: [], idle: [id], pinned: []), capThresholdSeconds: nil, gcStart: 10
             ).isEmpty)
     }
 
@@ -104,9 +105,11 @@ struct DaemonGCPlanTests {
             id: TerminalSessionID(rawValue: "55555555-5555-4555-8555-555555555555")!, pid: 600, createdEpoch: 10, clients: 1)
         let live = [orphan, owned, hand, busyD, fresh, attached]
         let plan = DaemonGCPlan.reapable(
-            live: live, owned: [owned.id], livePane: [],
-            idle: Set(live.map(\.id)).subtracting([busyD.id]),
-            pinned: [], capThresholdSeconds: 40, gcStart: 50
+            live: live,
+            sessions: .init(
+                owned: [owned.id], livePane: [],
+                idle: Set(live.map(\.id)).subtracting([busyD.id]),
+                pinned: []), capThresholdSeconds: 40, gcStart: 50
         )
         #expect(plan == [orphan])
     }
@@ -115,7 +118,7 @@ struct DaemonGCPlanTests {
     func reapableSameSecondBoundary() {
         let sameSecond = LiveDaemon(id: TerminalSessionID(rawValue: uuidA)!, pid: 100, createdEpoch: 50, clients: 0)
         let plan = DaemonGCPlan.reapable(
-            live: [sameSecond], owned: [], livePane: [], idle: [sameSecond.id], pinned: [],
+            live: [sameSecond], sessions: .init(owned: [], livePane: [], idle: [sameSecond.id], pinned: []),
             capThresholdSeconds: 1, gcStart: 50)
         #expect(plan.isEmpty)
     }
@@ -128,7 +131,7 @@ struct DaemonGCPlanTests {
             id: TerminalSessionID(rawValue: "33333333-3333-4333-8333-333333333333")!, pid: 3, createdEpoch: 900, clients: 0)
         let live = [expired, pinned, underCap]
         let plan = DaemonGCPlan.reapable(
-            live: live, owned: [], livePane: [], idle: Set(live.map(\.id)), pinned: [pinned.id],
+            live: live, sessions: .init(owned: [], livePane: [], idle: Set(live.map(\.id)), pinned: [pinned.id]),
             capThresholdSeconds: cap, gcStart: 1000)
         #expect(plan == (cap == nil ? [] : [expired]))
     }

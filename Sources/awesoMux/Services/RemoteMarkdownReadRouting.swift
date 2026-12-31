@@ -264,7 +264,7 @@ private struct RemoteMarkdownReadConfirmationSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(String(localized: "Open Remote Markdown", comment: "Title for confirming one remote Markdown file read")).awFont(
-                AwFont.UI.title
+                AwFont.Interface.title
             ).accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($confirmationFocused)
             Text(
@@ -368,7 +368,7 @@ private struct RemoteMarkdownReadConfirmationSheet: View {
                 }.keyboardShortcut(.defaultAction).disabled(chosenTarget == nil || resolved == nil)
             }
         }
-        .awFont(AwFont.UI.body)
+        .awFont(AwFont.Interface.body)
         .padding(20).frame(minWidth: 420, idealWidth: 520)
         .onAppear {
             focused = target == nil ? .alias : (locksPath ? nil : .path)

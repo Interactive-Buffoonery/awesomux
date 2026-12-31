@@ -28,7 +28,7 @@ struct LocalPermissionPromptView: View {
                                 accessibilityLabel: String(
                                     localized: "Deny once. Escape when focused.",
                                     comment: "Accessible deny action; Escape acts only after deliberate permission-card focus."),
-                                tint: Color.aw.text,
+                                tint: Color.awesoMux.text,
                                 action: { coordinator.decide(identity, choice: .deny) }
                             ).frame(minWidth: 24, minHeight: 24)
                             PermissionActionButton(
@@ -37,7 +37,7 @@ struct LocalPermissionPromptView: View {
                                 accessibilityLabel: String(
                                     localized: "Allow once. Command-Return when focused.",
                                     comment: "Accessible allow action; Command-Return acts only after deliberate permission-card focus."),
-                                tint: Color.aw.status.needs,
+                                tint: Color.awesoMux.status.needs,
                                 action: { coordinator.decide(identity, choice: .allow) }
                             ).frame(minWidth: 24, minHeight: 24)
                         }
@@ -54,25 +54,25 @@ struct LocalPermissionPromptView: View {
                     }
                     ConsentTextView(text: card.request.summary, maximumHeight: 120)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                     if card.outcome.choice != nil {
                         Text(LocalPermissionCoordinator.recordedMessage(card.outcome))
                             .awFont(AwFont.Mono.meta)
                     }
                     Text("Untrusted tool request · revision \(identity.revision)")
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                     Text("Claude’s own prompt may still be answered in the terminal.")
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                 }
                 .id(identity)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 16)
-                .background(Color.aw.status.needs.opacity(0.12))
+                .background(Color.awesoMux.status.needs.opacity(0.12))
                 .overlay {
                     RoundedRectangle(cornerRadius: 2)
-                        .stroke(Color.aw.text, lineWidth: 2)
+                        .stroke(Color.awesoMux.text, lineWidth: 2)
                         .opacity(focused ? 1 : 0)
                         .accessibilityHidden(true)
                 }

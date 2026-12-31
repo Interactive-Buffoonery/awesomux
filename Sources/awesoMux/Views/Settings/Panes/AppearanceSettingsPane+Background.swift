@@ -116,8 +116,8 @@ struct TerminalBackgroundSettings: View {
 
             if mode == .custom {
                 Text("Start with a Catppuccin preset, then adjust the color if needed.")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text3)
 
                 TerminalBackgroundPresetGrid(selection: presetSelectionBinding)
 
@@ -197,7 +197,7 @@ private struct TerminalBackgroundPresetGrid: View {
                             .fill(Color(nsColor: NSColor.awesoMuxSettingsHex(preset.hex) ?? .black))
                             .frame(width: 24, height: 24)
                         if selected {
-                            Circle().stroke(Color.aw.text, lineWidth: 2).frame(width: 30, height: 30)
+                            Circle().stroke(Color.awesoMux.text, lineWidth: 2).frame(width: 30, height: 30)
                         }
                     }
                     // Hit area is larger than the painted swatch so the
@@ -232,7 +232,7 @@ enum TerminalBackgroundPreviewForeground {
         // under-represent the readability it exists to demonstrate. If soft
         // text is ever wanted here, the choice must move to comparing the
         // composited candidates.
-        Color.aw.backgroundIsDark(Color(nsColor: background)) ? .white : .black
+        Color.awesoMux.backgroundIsDark(Color(nsColor: background)) ? .white : .black
     }
 }
 
@@ -250,25 +250,25 @@ struct TerminalBackgroundPreview: View {
             // background is unavailable here, so show a neutral badge.
             HStack(spacing: 10) {
                 Image(systemName: "terminal")
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .accessibilityHidden(true)
                 Text("Your Ghostty config controls the terminal background.")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
             .padding(12)
             .frame(maxWidth: 420, alignment: .leading)
-            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 10))
+            .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 10))
             .overlay {
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color.aw.border2)
+                    .stroke(Color.awesoMux.border2)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Terminal background is controlled by your Ghostty configuration.")
         } else {
             VStack(alignment: .leading, spacing: 5) {
                 Text("awesoMux color preview")
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                 Text("\(Self.currentUserName)@awesoMux ~/project\n❯ codex --model gpt-5.5\n✓ background preview text")
                     .awFont(AwFont.Mono.body)
                     .foregroundStyle(foregroundColor)
@@ -277,7 +277,7 @@ struct TerminalBackgroundPreview: View {
                     .background(backgroundColor, in: RoundedRectangle(cornerRadius: 10))
                     .overlay {
                         RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.aw.border2)
+                            .stroke(Color.awesoMux.border2)
                     }
                     // The sample prompt is purely visual — speaking it
                     // aloud is noise for screen-reader users mid-form.

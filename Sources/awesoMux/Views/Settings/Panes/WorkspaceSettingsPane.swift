@@ -104,7 +104,7 @@ struct WorkspaceSettingsPane: View {
                 ) {
                     Toggle(
                         "Confirm before closing panes with activity",
-                        isOn: appSettingsStore.workspaces.binding(\.confirmDestructivePaneActionWithRunningAgent)
+                        isOn: appSettingsStore.workspaces.binding(\.confirmPaneActionWithRunningAgent)
                     )
                     .labelsHidden()
                     .toggleStyle(.switch)
@@ -202,7 +202,7 @@ extension WorkspaceSettingsPane {
             systemImage: "info.circle"
         )
         .font(.caption)
-        .foregroundStyle(Color.aw.text2)
+        .foregroundStyle(Color.awesoMux.text2)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: Self.listMaxWidth, alignment: .leading)
         .padding(.vertical, 8)
@@ -235,8 +235,8 @@ extension WorkspaceSettingsPane {
         VStack(alignment: .leading, spacing: 10) {
             if rows.isEmpty {
                 Text(emptyMessage)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text3)
             } else {
                 // Bounded, because an unbounded list pushed the two blanket
                 // toggles out of one viewport — and they clear each other, so
@@ -253,7 +253,7 @@ extension WorkspaceSettingsPane {
                             VStack(spacing: 0) {
                                 if row.destination != rows.first?.destination {
                                     Rectangle()
-                                        .fill(Color.aw.border)
+                                        .fill(Color.awesoMux.border)
                                         .frame(height: 0.5)
                                 }
                                 sshDestinationRow(
@@ -269,10 +269,10 @@ extension WorkspaceSettingsPane {
                 .frame(maxHeight: Self.listMaxHeight)
                 .background(
                     RoundedRectangle(cornerRadius: AwRadius.button)
-                        .fill(Color.aw.surface.elevated)
+                        .fill(Color.awesoMux.surface.elevated)
                         .overlay(
                             RoundedRectangle(cornerRadius: AwRadius.button)
-                                .stroke(Color.aw.border, lineWidth: 0.5)
+                                .stroke(Color.awesoMux.border, lineWidth: 0.5)
                         )
                 )
             }
@@ -304,7 +304,7 @@ extension WorkspaceSettingsPane {
             // things.
             Text(destination)
                 .awFont(AwFont.Mono.body)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
                 // Middle truncation keeps the host visible, which is the half
                 // that identifies what was granted.
@@ -315,7 +315,7 @@ extension WorkspaceSettingsPane {
             if let sessionName {
                 Text(sessionName)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityLabel(
@@ -346,7 +346,7 @@ extension WorkspaceSettingsPane {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .frame(minWidth: 24, minHeight: 24)
                     .contentShape(Rectangle())
             }

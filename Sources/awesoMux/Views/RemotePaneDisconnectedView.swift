@@ -25,7 +25,7 @@ struct RemotePaneDisconnectedView: View {
     // `.reconnecting`), mirroring `RuntimeUnavailableView.lastAnnouncedMessage`.
     @State private var lastAnnouncementID: String?
 
-    // Pass the resolved accent into the button. Reading `Color.aw.accent`
+    // Pass the resolved accent into the button. Reading `Color.awesoMux.accent`
     // inside the representable creates no SwiftUI dependency, so changing
     // the accent in Settings would never trigger `updateNSView`.
     @Environment(\.awAccent) private var accentResolver
@@ -52,7 +52,7 @@ struct RemotePaneDisconnectedView: View {
     var body: some View {
         ZStack {
             Rectangle()
-                .fill(Color.aw.surface.terminal)
+                .fill(Color.awesoMux.surface.terminal)
 
             ScrollView(.vertical) {
                 VStack(spacing: 18) {
@@ -220,7 +220,7 @@ private struct RemoteReconnectButton: NSViewRepresentable {
     let title: String
     let isEnabled: Bool
     /// Environment-resolved by the parent — an input (unlike the bare
-    /// `Color.aw.accent` global) so an accent change re-runs `updateNSView`.
+    /// `Color.awesoMux.accent` global) so an accent change re-runs `updateNSView`.
     let accent: AwAccent
     var symbolName: String = "arrow.clockwise"
     var prominent: Bool = true
@@ -258,7 +258,7 @@ private struct RemoteReconnectButton: NSViewRepresentable {
         nsView.isEnabled = isEnabled
         nsView.refusesFirstResponder = !allowsKeyboardFocus
         // Prominent (filled) when actionable, muted while disabled/reconnecting.
-        let accentColor = Color.aw.accent(accent)
+        let accentColor = Color.awesoMux.accent(accent)
         let accentFill = NSColor(accentColor)
         nsView.layer?.backgroundColor =
             prominent ? (isEnabled ? accentFill.cgColor : accentFill.withAlphaComponent(0.25).cgColor) : NSColor.clear.cgColor
@@ -275,7 +275,7 @@ private struct RemoteReconnectButton: NSViewRepresentable {
         // Text on the accent fill picks black/white by the design system's
         // WCAG crossover — the default peach accent is LIGHT, so hardcoded
         // white text fails contrast on it.
-        let onAccent: NSColor = Color.aw.backgroundIsDark(accentFill) ? .white : .black
+        let onAccent: NSColor = Color.awesoMux.backgroundIsDark(accentFill) ? .white : .black
         let color: NSColor = enabled ? (prominent ? onAccent : .labelColor) : .secondaryLabelColor
         let result = NSMutableAttributedString()
 

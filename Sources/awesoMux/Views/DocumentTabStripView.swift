@@ -48,10 +48,10 @@ struct DocumentTabStripView: View {
 
     static let pillHeight: CGFloat = PaneTitleBarView.height
 
-    private var accentColor: Color { Color.aw.accentOnChrome(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accentOnChrome(accentResolver.accent) }
     private var accentSoftColor: Color {
-        if colorScheme == .light { return Color.aw.accent(accentResolver.accent).opacity(0.12) }
-        return Color.aw.accentSoft(accentResolver.accent)
+        if colorScheme == .light { return Color.awesoMux.accent(accentResolver.accent).opacity(0.12) }
+        return Color.awesoMux.accentSoft(accentResolver.accent)
     }
 
     private var increasedContrast: Bool { colorSchemeContrast == .increased }
@@ -291,7 +291,7 @@ extension DocumentTabStripView {
         let strokeColor =
             isBrowsingFiles
             ? (increasedContrast ? accentColor : accentColor.opacity(0.35))
-            : Color.aw.border2
+            : Color.awesoMux.border2
         return Button(action: onToggleFiles) {
             Label(
                 isBrowsingFiles ? "Document" : "Files",
@@ -305,7 +305,7 @@ extension DocumentTabStripView {
             .background(
                 isBrowsingFiles
                     ? accentSoftColor
-                    : Color.aw.surface.chrome2.opacity(0.72),
+                    : Color.awesoMux.surface.chrome2.opacity(0.72),
                 in: RoundedRectangle(cornerRadius: 5)
             )
             .overlay {
@@ -318,7 +318,7 @@ extension DocumentTabStripView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isBrowsingFiles ? accentColor : Color.aw.text2)
+        .foregroundStyle(isBrowsingFiles ? accentColor : Color.awesoMux.text2)
         .help(filesToggleHelp)
         .disabled(!canBrowseFiles)
         .opacity(canBrowseFiles ? 1 : 0.45)

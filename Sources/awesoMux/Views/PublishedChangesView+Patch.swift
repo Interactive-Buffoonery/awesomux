@@ -44,7 +44,7 @@ extension PublishedChangesView {
             .accessibilityLabel("Mark Reviewed Locally")
             .disabled(!canMarkReviewed(snapshot))
             .help("Save the displayed revision as your local review checkpoint")
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: .trailing)
         }
@@ -56,7 +56,7 @@ extension PublishedChangesView {
             VStack {
                 Spacer()
                 Text(snapshot.patch.isTruncated ? "No files available in this comparison" : "No changed files")
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
                 Spacer()
             }
         } else {
@@ -130,8 +130,8 @@ extension PublishedChangesView {
                             .awButtonStyle(.link)
                     } else if matching.isEmpty {
                         Text(String(localized: "No review threads on these lines"))
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.railText)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.railText)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,7 +140,7 @@ extension PublishedChangesView {
             .frame(maxHeight: 215)
         } label: {
             Text(String(localized: "Review Threads"))
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -177,16 +177,16 @@ extension PublishedChangesView {
             }
             Spacer()
         }
-        .awFont(AwFont.UI.label)
-        .foregroundStyle(Color.aw.text2)
+        .awFont(AwFont.Interface.label)
+        .foregroundStyle(Color.awesoMux.text2)
         .multilineTextAlignment(.center)
         .padding(16)
     }
 
     func statusRow(_ message: String, systemImage: String) -> some View {
         Label(message, systemImage: systemImage)
-            .awFont(AwFont.UI.label)
-            .foregroundStyle(Color.aw.text2)
+            .awFont(AwFont.Interface.label)
+            .foregroundStyle(Color.awesoMux.text2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)

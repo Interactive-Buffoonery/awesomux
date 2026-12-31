@@ -20,7 +20,7 @@ struct AppTitlebarView: View {
     }
 
     // Read the accent from the environment (published by AppearanceBridge)
-    // rather than the bare `Color.aw.accent` getter. The bare getter reads the
+    // rather than the bare `Color.awesoMux.accent` getter. The bare getter reads the
     // `AwAccentRuntime.current` mailbox, and reading that mailbox in a view
     // body establishes no SwiftUI dependency — so the folder icon kept its
     // first-rendered (default) accent and only picked up a non-peach accent
@@ -173,7 +173,7 @@ struct AppTitlebarView: View {
             } else {
                 Text("no workspace")
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .allowsHitTesting(false)
             }
 
@@ -254,14 +254,14 @@ struct AppTitlebarView: View {
         HStack(spacing: 8) {
             Image(systemName: "folder.fill")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color.aw.accent(accentResolver.accent))
+                .foregroundStyle(Color.awesoMux.accent(accentResolver.accent))
                 .accessibilityHidden(true)
 
             if isEditingTitle {
                 TextField("Workspace name", text: $titleDraft)
                     .textFieldStyle(.plain)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .focused($isTitleFieldFocused)
                     .lineLimit(1)
                     // A content-sized field jitters wider on every keystroke;
@@ -286,8 +286,8 @@ struct AppTitlebarView: View {
                     }
             } else {
                 Text(title)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
             }
         }

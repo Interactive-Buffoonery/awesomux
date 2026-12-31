@@ -48,8 +48,8 @@ struct CustomCommandEditorSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Name")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .accessibilityHidden(true)
 
                 TextField("Command name", text: $draftName)
@@ -73,8 +73,8 @@ struct CustomCommandEditorSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Command")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .accessibilityHidden(true)
 
                 TextField("Shell command", text: $draftCommand)
@@ -106,8 +106,8 @@ struct CustomCommandEditorSheet: View {
                     Text(validation)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.red)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.red)
             }
 
             HStack {

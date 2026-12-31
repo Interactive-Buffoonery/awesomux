@@ -16,8 +16,8 @@ extension UnifiedPatchView {
             }
         let ink: Color =
             switch row.kind {
-            case .addition: Color.aw.green
-            case .deletion: Color.aw.red
+            case .addition: Color.awesoMux.green
+            case .deletion: Color.awesoMux.red
             default: Color.clear
             }
         let target = Target(file: FileKey(file), kind: .line(row.id))
@@ -63,7 +63,7 @@ extension UnifiedPatchView {
             .frame(minHeight: rowHeight)
             .padding(.trailing, 4)
             .overlay(alignment: .trailing) {
-                Rectangle().fill(Color.aw.border2).frame(width: contrast == .increased ? 1 : 0.5)
+                Rectangle().fill(Color.awesoMux.border2).frame(width: contrast == .increased ? 1 : 0.5)
                     .accessibilityHidden(true)
             }
         return Group {
@@ -106,10 +106,10 @@ extension UnifiedPatchView {
             }
         }
         .buttonStyle(.plain)
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
     }
 
     @ViewBuilder
@@ -122,7 +122,7 @@ extension UnifiedPatchView {
                         .lineLimit(1)
                 }
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .accessibilityLabel("Updated \(footerStatus.formatted(.relative(presentation: .named)))")
             }
         }
@@ -131,7 +131,7 @@ extension UnifiedPatchView {
     private var viewedCount: some View {
         Text("\(viewed.count)/\(patch.files.count) viewed")
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .lineLimit(1)
     }
 

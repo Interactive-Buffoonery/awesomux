@@ -10,7 +10,7 @@ public enum AwFont {
         case terminal
     }
 
-    public enum UI {
+    public enum Interface {
         case body
         case meta
         case label
@@ -85,7 +85,7 @@ public enum AwFont {
     // Base sizes mirror macOS's default `NSFont.preferredFont` point sizes for
     // each text style at the standard content size, so at scale 1.0 the scaled
     // path renders at parity with the plain `ui`/`mono` tokens.
-    public static func spec(_ kind: UI) -> FontSpec {
+    public static func spec(_ kind: Interface) -> FontSpec {
         switch kind {
         case .body:
             return FontSpec(baseSize: 13, relativeTo: .body)
@@ -257,7 +257,7 @@ public extension View {
 /// Fixed specs (`mono(.terminal)`) bypass scaling entirely.
 public extension View {
     @ViewBuilder
-    func awFont(_ kind: AwFont.UI) -> some View {
+    func awFont(_ kind: AwFont.Interface) -> some View {
         modifier(AwScaledFont(spec: AwFont.spec(kind)))
     }
 

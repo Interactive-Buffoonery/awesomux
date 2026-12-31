@@ -12,7 +12,7 @@ extension SidebarSessionTile {
         if location.kind == .remote {
             Image(systemName: "network")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .accessibilityHidden(true)
         }
 
@@ -28,10 +28,10 @@ extension SidebarSessionTile {
         // lower-contrast color.
         let displayText = location.displayText
         if let match, match.field == .location {
-            return Text(highlighted(displayText, ranges: match.ranges, base: Color.aw.text))
+            return Text(highlighted(displayText, ranges: match.ranges, base: Color.awesoMux.text))
         }
         return Text(displayText)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
     }
 
     func highlighted(
@@ -95,11 +95,11 @@ extension SidebarSessionTile {
             // the icon during ⌘-hold instead of floating translucently over it
             // (the icon was poking out past a smaller 32pt translucent box).
             RoundedRectangle(cornerRadius: AwRadius.panel)
-                .fill(Color.aw.surface.elevated.opacity(0.97))
+                .fill(Color.awesoMux.surface.elevated.opacity(0.97))
                 .overlay {
                     Text("\(jumpIndex)")
                         .font(.system(size: 16, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                 }
                 .transition(reduceMotion ? .identity : .opacity)
                 .accessibilityHidden(true)
@@ -117,7 +117,7 @@ extension SidebarSessionTile {
                 // railText (not text2/text3): the digit is small and functional
                 // on the mantle rail, so it needs to clear AA in both themes.
                 // Stock text2 is 4.06:1 in Latte.
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .accessibilityHidden(true)
@@ -134,10 +134,10 @@ extension SidebarSessionTile {
 
     var tileBackground: some View {
         RoundedRectangle(cornerRadius: AwRadius.panel)
-            .fill(Color.aw.surface.elevated)
+            .fill(Color.awesoMux.surface.elevated)
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.panel)
-                    .fill(Color.aw.surface.hover.opacity(isHovered && !isActive ? 1 : 0))
+                    .fill(Color.awesoMux.surface.hover.opacity(isHovered && !isActive ? 1 : 0))
             }
     }
 
@@ -163,19 +163,19 @@ extension SidebarSessionTile {
         let needsAttention = rollup.state.awState == .needs
         let strokeColor: Color = {
             if needsAttention && !isActive {
-                return Color.aw.status.needs.opacity(isHighContrast ? 0.95 : 0.50)
+                return Color.awesoMux.status.needs.opacity(isHighContrast ? 0.95 : 0.50)
             }
             if isActive {
-                return isHighContrast && !tintedHighContrast ? Color.aw.dividerHoverHC : tint.borderHue
+                return isHighContrast && !tintedHighContrast ? Color.awesoMux.dividerHoverHC : tint.borderHue
             }
             if isHighContrast {
                 // Resting HC border clears 3:1 on the resting tile, but Latte
                 // drops to 2.84:1 once surface.hover composites under it.
                 // Hovered HC tiles step up to dividerHoverHC (3.59:1); active
                 // already uses that token at a thicker stroke. See INT-480.
-                return isHovered ? Color.aw.dividerHoverHC : Color.aw.dividerRestHC
+                return isHovered ? Color.awesoMux.dividerHoverHC : Color.awesoMux.dividerRestHC
             }
-            return Color.aw.border
+            return Color.awesoMux.border
         }()
         let lineWidth: CGFloat = {
             if isActive {
@@ -203,11 +203,11 @@ extension SidebarSessionTile {
         RoundedRectangle(cornerRadius: AwRadius.panel)
             .inset(by: 2)
             .stroke(
-                Color.aw.peach.opacity(promotionPulseIsBright ? 0.9 : 0),
+                Color.awesoMux.peach.opacity(promotionPulseIsBright ? 0.9 : 0),
                 lineWidth: promotionPulseIsBright ? 2 : 0
             )
             .awGlow(
-                color: Color.aw.peach.opacity(promotionPulseIsBright ? 0.55 : 0),
+                color: Color.awesoMux.peach.opacity(promotionPulseIsBright ? 0.55 : 0),
                 radius: promotionPulseIsBright ? 10 : 0
             )
     }

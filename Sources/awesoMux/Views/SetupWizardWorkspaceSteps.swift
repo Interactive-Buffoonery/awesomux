@@ -126,7 +126,7 @@ struct SetupWizardAppearanceStep: View {
                 WizardChoiceRow(
                     title: String(localized: "Accent", comment: "Setup wizard label for the accent color"),
                     options: AwAccent.allCases.map {
-                        .init(value: $0, label: $0.displayName, swatch: Color.aw.accent($0))
+                        .init(value: $0, label: $0.displayName, swatch: Color.awesoMux.accent($0))
                     },
                     selection: accent)
                 if showsTerminalTheme {

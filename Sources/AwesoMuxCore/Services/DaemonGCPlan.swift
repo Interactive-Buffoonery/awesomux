@@ -218,14 +218,28 @@ public enum DaemonGCPlan {
         return now - daemon.createdEpoch >= capThresholdSeconds
     }
 
+    public struct SessionSets: Sendable {
+        let owned: Set<TerminalSessionID>
+        let livePane: Set<TerminalSessionID>
+        let idle: Set<TerminalSessionID>
+        let pinned: Set<TerminalSessionID>
+
+        public init(
+            owned: Set<TerminalSessionID>, livePane: Set<TerminalSessionID>,
+            idle: Set<TerminalSessionID>, pinned: Set<TerminalSessionID>
+        ) {
+            self.owned = owned
+            self.livePane = livePane
+            self.idle = idle
+            self.pinned = pinned
+        }
+    }
+
     /// Ordinary sessions require opt-in cleanup. Disposable SSH carriers have
     /// no restorable shell and only need the shared identity and live-pane checks.
     public static func reapable(
         live: [LiveDaemon],
-        owned: Set<TerminalSessionID>,
-        livePane: Set<TerminalSessionID>,
-        idle: Set<TerminalSessionID>,
-        pinned: Set<TerminalSessionID>,
+        sessions: SessionSets,
         capThresholdSeconds: Int?,
         gcStart: Int
     ) -> [LiveDaemon] {
@@ -233,12 +247,12 @@ public enum DaemonGCPlan {
         return live.filter { daemon in
             guard seen.insert(daemon.id).inserted, isUUIDShaped(daemon.id.rawValue),
                 daemon.clients == 0, daemon.createdEpoch < gcStart,
-                !livePane.contains(daemon.id)
+                !sessions.livePane.contains(daemon.id)
             else { return false }
             if daemon.recoveryMetadata?.isRemoteCarrier == true { return true }
-            return !owned.contains(daemon.id)
+            return !sessions.owned.contains(daemon.id)
                 && isExpired(
-                    daemon, idle: idle.contains(daemon.id), pinned: pinned.contains(daemon.id),
+                    daemon, idle: sessions.idle.contains(daemon.id), pinned: sessions.pinned.contains(daemon.id),
                     capThresholdSeconds: capThresholdSeconds, now: gcStart
                 )
         }

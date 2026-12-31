@@ -13,15 +13,15 @@ struct AgentRuntimeConsent: Equatable, Sendable {
         if integrations.openCode.enabled {
             sources.insert(.openCode)
         }
-        if integrations.pi.enabled {
-            sources.insert(.pi)
+        if integrations.piAgent.enabled {
+            sources.insert(.piAgent)
         }
         return sources
     }
 
     static func environmentValue(for fileDropSources: Set<AgentRuntimeSource>) -> String {
         fileDropSources
-            .filter { $0 == .openCode || $0 == .pi }
+            .filter { $0 == .openCode || $0 == .piAgent }
             .map(\.rawValue)
             .sorted()
             .joined(separator: ",")
@@ -31,8 +31,8 @@ struct AgentRuntimeConsent: Equatable, Sendable {
         switch event.source {
         case .openCode:
             return enabledFileDropSources.contains(.openCode)
-        case .pi:
-            return enabledFileDropSources.contains(.pi)
+        case .piAgent:
+            return enabledFileDropSources.contains(.piAgent)
         case .claudeCode, .codex, .grok, .antigravity:
             return true
         case .unknown:
@@ -42,8 +42,8 @@ struct AgentRuntimeConsent: Equatable, Sendable {
         switch event.kind {
         case .openCode?:
             return enabledFileDropSources.contains(.openCode)
-        case .pi?:
-            return enabledFileDropSources.contains(.pi)
+        case .piAgent?:
+            return enabledFileDropSources.contains(.piAgent)
         case .claudeCode?, .codex?, .grok?, .antigravity?:
             return true
         case .generic?, .hermes?, .shell?, nil:

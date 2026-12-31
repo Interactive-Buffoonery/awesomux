@@ -18,7 +18,7 @@ public enum PlanAnnotationAuthor: String, Equatable, Sendable, CaseIterable {
     case user
     case claudeCode = "claude-code"
     case codex
-    case pi
+    case piAgent = "pi"
     case opencode
     case antigravity
 }

@@ -25,7 +25,7 @@ struct AdvancedSettingsPane: View {
                 ) {
                     Text(appSettingsStore.configURL.path)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.awesoMux.text2)
                         .textSelection(.enabled)
                         .lineLimit(2)
                 }
@@ -33,7 +33,7 @@ struct AdvancedSettingsPane: View {
                 SettingsField(label: String(localized: "Schema version", comment: "Advanced settings label.")) {
                     Text("v\(appSettingsStore.advanced.value.configSchemaVersion)")
                         .awFont(AwFont.Mono.body)
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.awesoMux.text2)
                 }
 
                 SettingsField(
@@ -64,16 +64,16 @@ struct AdvancedSettingsPane: View {
                     SettingsField(label: String(localized: "Latest error", comment: "Advanced settings label.")) {
                         Text(errorText)
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text)
+                            .foregroundStyle(Color.awesoMux.text)
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: AwRadius.button)
-                                    .fill(Color.aw.surface.elevated)
+                                    .fill(Color.awesoMux.surface.elevated)
                             )
                             .overlay {
                                 RoundedRectangle(cornerRadius: AwRadius.button)
-                                    .stroke(Color.aw.border, lineWidth: 0.5)
+                                    .stroke(Color.awesoMux.border, lineWidth: 0.5)
                             }
                     }
                 }
@@ -83,27 +83,27 @@ struct AdvancedSettingsPane: View {
                 SettingsField(label: String(localized: "Version", comment: "Advanced settings label."), isFirst: true) {
                     Text(Bundle.main.appVersionDisplay)
                         .awFont(AwFont.Mono.body)
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.awesoMux.text2)
                         .textSelection(.enabled)
                 }
 
                 SettingsField(label: String(localized: "Bundle", comment: "Advanced settings label.")) {
                     Text(Bundle.main.bundleIdentifier ?? "Unknown")
                         .awFont(AwFont.Mono.body)
-                        .foregroundStyle(Color.aw.text2)
+                        .foregroundStyle(Color.awesoMux.text2)
                         .textSelection(.enabled)
                 }
 
                 SettingsField(label: String(localized: "License", comment: "Advanced settings label.")) {
                     Text("MIT")
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text2)
                 }
 
                 SettingsField(label: String(localized: "Terminal backend", comment: "Advanced settings label.")) {
                     Text("libghostty")
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text2)
                 }
 
                 SettingsField(
@@ -119,8 +119,8 @@ struct AdvancedSettingsPane: View {
                                 comment: "About settings attribution for the bundled Geist Sans interface font"
                             )
                         )
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text2)
                         .fixedSize(horizontal: false, vertical: true)
 
                         Button(

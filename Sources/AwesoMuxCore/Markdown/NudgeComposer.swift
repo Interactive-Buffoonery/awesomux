@@ -31,7 +31,7 @@ public extension PlanAnnotationAuthor {
         switch agentKind {
         case .claudeCode: self = .claudeCode
         case .codex: self = .codex
-        case .pi: self = .pi
+        case .piAgent: self = .piAgent
         case .openCode: self = .opencode
         case .antigravity: self = .antigravity
         case .grok, .hermes, .shell, .generic: return nil
@@ -43,7 +43,7 @@ public extension PlanAnnotationAuthor {
         case .user: "User"
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
-        case .pi: "Pi"
+        case .piAgent: "Pi"
         case .opencode: "OpenCode"
         case .antigravity: "Antigravity"
         }

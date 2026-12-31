@@ -113,7 +113,7 @@ extension AwColors {
     public struct Status: Sendable {
         public static let tintOpacity = 0.18
 
-        public var thinking: Color { Color.aw.dynamic(\.mauve) }
+        public var thinking: Color { Color.awesoMux.dynamic(\.mauve) }
 
         // Latte darkened from stock peach: the stock value fails WCAG
         // 1.4.11's 3:1 floor as a StatusDot against sidebar chrome. See
@@ -139,7 +139,7 @@ extension AwColors {
         // MUST be paired with the pause glyph (INT-599): blue sits next to
         // `running`'s sapphire, so this token is not safe as a color-only
         // signal (tritanopia + adjacency).
-        public var waiting: Color { Color.aw.dynamic(\.blue) }
+        public var waiting: Color { Color.awesoMux.dynamic(\.blue) }
 
         // Latte darkened from stock sapphire — same 1.4.11 failure class as
         // `needs`/`output`. Live via `AgentStatusBadge`'s full style. See
@@ -156,8 +156,8 @@ extension AwColors {
         // the 3:1 floor but is left alone: this token is unreachable in the
         // contrast-sensitive surfaces (INT-361 audit), and brightening it
         // would fight the design intent.
-        public var idle: Color { Color.aw.dynamic(\.overlay0) }
-        public var error: Color { Color.aw.dynamic(\.red) }
+        public var idle: Color { Color.awesoMux.dynamic(\.overlay0) }
+        public var error: Color { Color.awesoMux.dynamic(\.red) }
 
         // Latte darkened from stock teal — same 1.4.11 failure class as
         // `needs`/`output`. See INT-361.
@@ -238,11 +238,11 @@ extension AwColors {
                     )
                 ).usingColorSpace(.sRGB) ?? NSColor.awHex("#1e1e2e")
             let preferred =
-                NSColor(Color.aw.text).usingColorSpace(.sRGB)
+                NSColor(Color.awesoMux.text).usingColorSpace(.sRGB)
                 ?? NSColor.awHex("#ffffff")
 
             if awContrastRatio(preferred, background) >= 4.5 {
-                return Color.aw.text
+                return Color.awesoMux.text
             }
 
             let white = NSColor.awHex("#ffffff")
@@ -254,14 +254,14 @@ extension AwColors {
     }
 
     public struct Surface: Sendable {
-        public var window: Color { Color.aw.dynamic(\.base) }
-        public var chrome: Color { Color.aw.dynamic(\.mantle) }
-        public var chrome2: Color { Color.aw.dynamic(\.crust) }
-        public var sidebar: Color { Color.aw.dynamic(\.mantle) }
-        public var terminal: Color { Color.aw.dynamic(\.base) }
-        public var elevated: Color { Color.aw.dynamic(\.surface0) }
-        public var hover: Color { Color.aw.dynamic(\.text).opacity(0.06) }
-        public var active: Color { Color.aw.dynamic(\.text).opacity(0.10) }
+        public var window: Color { Color.awesoMux.dynamic(\.base) }
+        public var chrome: Color { Color.awesoMux.dynamic(\.mantle) }
+        public var chrome2: Color { Color.awesoMux.dynamic(\.crust) }
+        public var sidebar: Color { Color.awesoMux.dynamic(\.mantle) }
+        public var terminal: Color { Color.awesoMux.dynamic(\.base) }
+        public var elevated: Color { Color.awesoMux.dynamic(\.surface0) }
+        public var hover: Color { Color.awesoMux.dynamic(\.text).opacity(0.06) }
+        public var active: Color { Color.awesoMux.dynamic(\.text).opacity(0.10) }
 
         // Not catppuccin entries: latte = warm brown per the design handoff,
         // mocha = neutral black. Returned at full opacity — do not pass to

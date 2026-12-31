@@ -66,6 +66,19 @@ public enum DiffLineKind: Equatable, Sendable {
 
 // MARK: - RunStyle
 
+/// Identifies a table cell within a rendered document, independent of its formatting.
+public struct TableCellPosition: Hashable, Sendable {
+    public let table: Int
+    public let row: Int
+    public let column: Int
+
+    public init(table: Int, row: Int, column: Int) {
+        self.table = table
+        self.row = row
+        self.column = column
+    }
+}
+
 /// Visual / semantic role of a `RenderedRun`.
 public enum RunStyle: Equatable, Sendable {
     case frontMatter
@@ -90,11 +103,11 @@ public enum RunStyle: Equatable, Sendable {
 
     /// The `(table, row, column)` identity for table-cell styles, else nil.
     /// Lets callers group/compare cells without repeating the associated-value match.
-    public var tableCellPosition: (table: Int, row: Int, column: Int)? {
+    public var tableCellPosition: TableCellPosition? {
         switch self {
         case let .tableHeader(table, row, column, _),
             let .tableCell(table, row, column, _):
-            return (table, row, column)
+            return TableCellPosition(table: table, row: row, column: column)
         default:
             return nil
         }

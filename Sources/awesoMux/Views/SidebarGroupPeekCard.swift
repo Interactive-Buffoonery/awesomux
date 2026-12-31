@@ -11,7 +11,7 @@ import SwiftUI
 /// native `.help()` tooltip, whose ~2.5s delay `NSInitialToolTipDelay` does not
 /// shorten on macOS 15+; don't re-chase tooltip timing without new evidence.
 ///
-/// Every label on this card draws in `Color.aw.text`, including the ones that
+/// Every label on this card draws in `Color.awesoMux.text`, including the ones that
 /// read as secondary. The tint wash spends most of the card's contrast budget,
 /// and on Latte no dimmer token survives it: at the worst tint (red) `text2`
 /// measures 2.84:1 and `railText` 3.59:1, both under the WCAG 1.4.3 AA floor
@@ -24,7 +24,7 @@ struct SidebarGroupPeekCard: View {
     /// Alpha of the group-tint wash over `surface.elevated`.
     ///
     /// Latte's `surface.elevated` is `surface0` (#ccd0da), which leaves the
-    /// card barely enough contrast budget for `Color.aw.text` — the darkest
+    /// card barely enough contrast budget for `Color.awesoMux.text` — the darkest
     /// token in the palette — before the wash is applied at all. At 0.10 the
     /// red tint pushed it to 4.45:1, under the WCAG 1.4.3 AA floor; 0.08 puts
     /// the worst tint at 4.58:1 with every other tint above it. The wash is
@@ -81,7 +81,7 @@ struct SidebarGroupPeekCard: View {
         .padding(12)
         .background {
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.aw.surface.elevated)
+                .fill(Color.awesoMux.surface.elevated)
                 .overlay {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(tint.hue.opacity(Self.tintWashOpacity))
@@ -115,14 +115,14 @@ struct SidebarGroupPeekCard: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
 
                 if let location = executionPresentation.visibleText {
                     Text(location)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -132,7 +132,7 @@ struct SidebarGroupPeekCard: View {
 
             Text("\(items.count)")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
         }
         .allowsHitTesting(false)
     }
@@ -166,8 +166,8 @@ struct SidebarGroupPeekCard: View {
                 // a fill colour — teal reads 2.23:1 — so it stays out entirely.
                 VStack(alignment: .leading, spacing: 8) {
                     Text("No workspaces")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text)
 
                     Button(action: guardedNewWorkspace) {
                         HStack(spacing: 8) {
@@ -180,7 +180,7 @@ struct SidebarGroupPeekCard: View {
 
                             Spacer(minLength: 4)
                         }
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                         .frame(
                             maxWidth: .infinity,
                             minHeight: NewWorkspaceInGroupRow.minimumPointerTargetHeight,
@@ -193,26 +193,26 @@ struct SidebarGroupPeekCard: View {
                 }
             } else {
                 Text("All pinned")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text)
             }
         } else {
             SidebarPeekRowList(items: items, onSelect: onSelectSession) { item in
                 AgentTile(agent: item.agent, state: item.state, size: 20)
 
                 Text(item.title)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
 
                 if let locationText = item.locationText {
                     Image(systemName: "network")
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
 
                     Text(locationText)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }

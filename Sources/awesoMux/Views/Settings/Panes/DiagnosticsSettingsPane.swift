@@ -100,7 +100,7 @@ struct DiagnosticsSettingsPane: View {
     private var localOnlyLabel: some View {
         Label("Local only", systemImage: "lock.shield")
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .accessibilityHint("Diagnostics in this pane stay on this Mac.")
     }
 
@@ -108,7 +108,7 @@ struct DiagnosticsSettingsPane: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             Text(freshnessText(at: context.date))
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
         }
     }
 
@@ -146,7 +146,7 @@ struct DiagnosticsSettingsPane: View {
                 text: String(
                     localized: "Session daemons could not be listed. App process data is current.",
                     comment: "Diagnostics partial refresh status"),
-                color: Color.aw.peach
+                color: Color.awesoMux.peach
             )
         case let .failed(lastSuccess):
             statusBanner(
@@ -158,15 +158,15 @@ struct DiagnosticsSettingsPane: View {
                     : String(
                         localized: "Refresh failed. The last successful process snapshot is still shown.",
                         comment: "Diagnostics failed refresh status"),
-                color: Color.aw.red
+                color: Color.awesoMux.red
             )
         }
     }
 
     private func statusBanner(icon: String, text: String, color: Color) -> some View {
         Label(text, systemImage: icon)
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text)
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: AwRadius.button))
@@ -197,15 +197,15 @@ extension DiagnosticsSettingsPane {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     Text("\(metric.displayName) usage")
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                     Spacer(minLength: 12)
                     metricPicker
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(metric.displayName) usage")
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                     metricPicker
                 }
             }
@@ -228,10 +228,10 @@ extension DiagnosticsSettingsPane {
             historyChart(projection)
                 .padding(14)
         }
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
     }
 
@@ -286,12 +286,12 @@ extension DiagnosticsSettingsPane {
     private func historyMetric(label: LocalizedStringKey, value: String) -> some View {
         HStack(spacing: 8) {
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
             Text(value)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -304,11 +304,11 @@ extension DiagnosticsSettingsPane {
         if projection.samples.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("History is collecting")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                 Text("Select Refresh all to begin; samples continue while this pane is visible.")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text)
             }
             .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
         } else {
@@ -317,13 +317,13 @@ extension DiagnosticsSettingsPane {
                     x: .value("Time", sample.timestamp),
                     y: .value(metric.displayName, chartValue(sample))
                 )
-                .foregroundStyle(metric == .cpu ? Color.aw.accent : Color.aw.teal)
+                .foregroundStyle(metric == .cpu ? Color.awesoMux.accent : Color.awesoMux.teal)
             }
             .chartXAxis(.hidden)
             .chartYAxis {
                 AxisMarks(position: .leading) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(Color.aw.border)
+                        .foregroundStyle(Color.awesoMux.border)
                     AxisValueLabel {
                         if let value = value.as(Double.self) {
                             if metric == .cpu {

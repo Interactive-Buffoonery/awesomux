@@ -63,7 +63,7 @@ struct SettingsThemePreview: View {
     @ViewBuilder
     private func card(for theme: AppearanceConfig.Theme) -> some View {
         let isSelected = selection == theme
-        let accentColor = Color.aw.accent(accentResolver.accent)
+        let accentColor = Color.awesoMux.accent(accentResolver.accent)
         Button {
             selection = theme
         } label: {
@@ -73,19 +73,19 @@ struct SettingsThemePreview: View {
                     .clipShape(RoundedRectangle(cornerRadius: AwRadius.panel - 2))
 
                 Text(theme.displayName)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(isSelected ? Color.aw.text : Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(isSelected ? Color.awesoMux.text : Color.awesoMux.text2)
             }
             .padding(metrics.cardPadding)
             .frame(width: metrics.cardWidth, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: AwRadius.panel)
-                    .fill(Color.aw.surface.elevated)
+                    .fill(Color.awesoMux.surface.elevated)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.panel)
                     .stroke(
-                        isSelected ? accentColor : Color.aw.border,
+                        isSelected ? accentColor : Color.awesoMux.border,
                         lineWidth: selectedStrokeWidth(isSelected: isSelected)
                     )
             }
@@ -139,7 +139,7 @@ struct SettingsThemePreview: View {
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 4) {
                         RoundedRectangle(cornerRadius: 1)
-                            .fill(Color.aw.accent(accentResolver.accent))
+                            .fill(Color.awesoMux.accent(accentResolver.accent))
                             .frame(width: variant != .full ? 16 : 20, height: 3)
                         RoundedRectangle(cornerRadius: 1)
                             .fill(palette.text.opacity(0.4))
@@ -164,7 +164,7 @@ struct SettingsThemePreview: View {
 
 /// Static color samples for the theme cards. Resolved at build time so
 /// the cards always show *all three* theme tones regardless of which
-/// theme is currently active. Going through `Color.aw.dynamic(...)`
+/// theme is currently active. Going through `Color.awesoMux.dynamic(...)`
 /// would instead always render the user's *current* theme three times.
 private enum ThemePreviewPalette {
     struct Sample {

@@ -2,6 +2,13 @@ import AwesoMuxLocalAPI
 import Foundation
 import UnicodeHygiene
 
+/// A validated local API target and the workspace and pane used to resolve it.
+public struct ResolvedLocalAPIPane: Sendable {
+    public let workspace: TerminalSession
+    public let pane: TerminalPane
+    public let target: LocalAPIPane
+}
+
 public extension SessionStore {
     func localAPILayoutResponse(
         _ request: LocalAPIRequest,
@@ -51,7 +58,7 @@ public extension SessionStore {
 
     func resolveLocalAPIPane(
         _ request: LocalAPIRequest, scope: LocalAPITargetScope, matching expectedTarget: LocalAPIPane? = nil
-    ) throws -> (TerminalSession, TerminalPane, LocalAPIPane) {
+    ) throws -> ResolvedLocalAPIPane {
         let match: (TerminalSession, TerminalPane)
         // UUID revalidation normally needs only the expected workspace. Keep
         // scoped matching for names and duplicate IDs, including restored data.
@@ -89,7 +96,7 @@ public extension SessionStore {
         if let version = expectedTarget?.targetVersion ?? request.targetVersion, version != target.targetVersion {
             throw LocalAPIError.staleTarget
         }
-        return (workspace, pane, target)
+        return ResolvedLocalAPIPane(workspace: workspace, pane: pane, target: target)
     }
 
     private func localAPIWorkspaces(_ scope: LocalAPITargetScope) -> [TerminalSession] {
@@ -103,7 +110,9 @@ public extension SessionStore {
         didSplit: (UUID, UUID) -> Void,
         didClose: (UUID, TerminalSession?) -> Void
     ) throws -> LocalAPIPane {
-        let (workspace, anchor, target) = try resolveLocalAPIPane(request, scope: scope)
+        let resolved = try resolveLocalAPIPane(request, scope: scope)
+        let workspace = resolved.workspace
+        let target = resolved.target
         let workspaceID = target.workspaceID
         let paneID = target.paneID
         switch operation {
@@ -112,7 +121,7 @@ public extension SessionStore {
                 throw LocalAPIError.invalidRequest
             }
             // Creating a persistent shell on a remote host requires a direct user action.
-            guard anchor.executionPlan.remoteOwnedExecution == nil else { throw LocalAPIError.unsupportedTarget }
+            guard resolved.pane.executionPlan.remoteOwnedExecution == nil else { throw LocalAPIError.unsupportedTarget }
             try validateLocalAPIName(request.name, in: workspace)
             guard let newID = splitPane(on: edge, relativeTo: paneID, in: workspaceID, preserveFocus: true) else {
                 throw LocalAPIError.staleTarget

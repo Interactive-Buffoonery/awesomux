@@ -22,8 +22,8 @@ struct WorkspaceGroupCreateSheet: View {
                 .dialogTitle()
 
             Text("Name")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             TextField(
                 "Group name",

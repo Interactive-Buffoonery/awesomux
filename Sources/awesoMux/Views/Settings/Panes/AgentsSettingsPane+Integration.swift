@@ -57,8 +57,8 @@ struct AgentIntegrationSettingsCard: View {
                 pathSummary.padding(.top, 6)
             } label: {
                 Text(String(localized: "Technical details", comment: "Agent integration paths disclosure."))
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
         }
         .accessibilityElement(children: .contain)
@@ -121,15 +121,15 @@ struct AgentIntegrationSettingsCard: View {
                 .frame(width: 7, height: 7)
                 .accessibilityHidden(true)
             Text(state.isAuthoritative ? state.status.label : Self.pendingStatusLabel)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.pill))
+        .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.pill))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.pill)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(state.title) status")
@@ -170,8 +170,8 @@ struct AgentIntegrationSettingsCard: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(field.label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
                 .accessibilityHidden(true)
 
             TextField(field.placeholder, text: text, prompt: Text(field.placeholder))
@@ -184,7 +184,7 @@ struct AgentIntegrationSettingsCard: View {
 
             Text(validationText(validation))
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(validation.blockingMessage == nil ? Color.aw.text3 : Color.aw.red)
+                .foregroundStyle(validation.blockingMessage == nil ? Color.awesoMux.text3 : Color.awesoMux.red)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -230,8 +230,8 @@ struct AgentIntegrationSettingsCard: View {
             .accessibilityHint(removeHelp)
 
             Text(actionMessage)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(actionError == nil ? Color.aw.text3 : Color.aw.red)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(actionError == nil ? Color.awesoMux.text3 : Color.awesoMux.red)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -290,14 +290,14 @@ private struct AgentIntegrationSettingsPathRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text3)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(width: 72, alignment: .leading)
             Text(path)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(2)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -311,15 +311,15 @@ extension AgentIntegrationSettingsStatus {
     var badgeColor: Color {
         switch self {
         case .disabled, .checking, .notInstalled:
-            Color.aw.textFaint
+            Color.awesoMux.textFaint
         case .staged:
-            Color.aw.sky
+            Color.awesoMux.sky
         case .installed:
-            Color.aw.green
+            Color.awesoMux.green
         case .needsRepair, .updateAvailable, .installStateRepairRequired, .timedOut:
-            Color.aw.peach
+            Color.awesoMux.peach
         case .blocked:
-            Color.aw.red
+            Color.awesoMux.red
         }
     }
 }

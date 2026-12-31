@@ -157,7 +157,7 @@ private struct AwGlowModifier: ViewModifier {
 
 private extension AwShadow {
     var color: Color {
-        Color.aw.surface.shadow
+        Color.awesoMux.surface.shadow
     }
 
     var shouldRasterizeAnimatedShadow: Bool {

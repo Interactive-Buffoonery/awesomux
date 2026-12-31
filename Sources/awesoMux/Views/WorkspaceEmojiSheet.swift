@@ -43,8 +43,8 @@ struct WorkspaceEmojiSheet: View {
                 .overlay {
                     if draftEmoji.isEmpty {
                         Text("Emoji", comment: "Placeholder for a single workspace emoji.")
-                            .awFont(AwFont.UI.body)
-                            .foregroundStyle(Color.aw.text2)
+                            .awFont(AwFont.Interface.body)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -56,13 +56,13 @@ struct WorkspaceEmojiSheet: View {
             }
 
             Text("Choose or paste a single emoji.", comment: "Instruction in the workspace emoji editor.")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             if isDraftInvalid {
                 Text("Enter one emoji to enable Save.", comment: "Validation feedback for an invalid workspace emoji.")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
 
             HStack {

@@ -139,10 +139,7 @@ public struct VisibleTextAgentStateReducer: Sendable {
     }
 
     public func visibleTextDecision(
-        detectedState: AgentState,
-        detectedAgentKind: AgentKind?,
-        detectedKindIsAuthoritative: Bool = false,
-        isLiveCodexQuestion: Bool = false,
+        detection: AgentOutputDetection,
         liveAgentKind: AgentKind,
         liveAgentHooksDelivered: Bool = true,
         liveExecutionState: AgentExecutionState,
@@ -151,17 +148,17 @@ public struct VisibleTextAgentStateReducer: Sendable {
         terminalIsActiveForAttention: Bool
     ) -> Decision {
         let agentKind = agentKindCorrection(
-            detectedAgentKind: detectedAgentKind,
-            detectedKindIsAuthoritative: detectedKindIsAuthoritative,
+            detectedAgentKind: detection.agentKind,
+            detectedKindIsAuthoritative: detection.agentKindIsAuthoritative,
             liveAgentKind: liveAgentKind
         )
         let shouldApplyState = shouldApplyVisibleTextState(
-            detectedState: detectedState,
+            detectedState: detection.state,
             liveAgentKind: liveAgentKind,
             // Process recognition proves identity, not an idle composer, so it
             // must not clear thinking in a pane without delivered hooks.
-            liveAgentHooksDelivered: liveAgentHooksDelivered || detectedKindIsAuthoritative,
-            isLiveCodexQuestion: isLiveCodexQuestion,
+            liveAgentHooksDelivered: liveAgentHooksDelivered || detection.agentKindIsAuthoritative,
+            isLiveCodexQuestion: detection.isLiveCodexQuestion,
             liveExecutionState: liveExecutionState,
             liveDisplayState: liveDisplayState,
             liveAttentionReason: liveAttentionReason
@@ -175,9 +172,9 @@ public struct VisibleTextAgentStateReducer: Sendable {
 
         let announcementIntent = announcementIntent(
             priorDisplayState: liveDisplayState,
-            newDisplayState: detectedState
+            newDisplayState: detection.state
         )
-        let detectedNeedsAttention = detectedState == .needsAttention
+        let detectedNeedsAttention = detection.state == .needsAttention
         let clearsUnreadNotifications =
             liveDisplayState == .needsAttention
             && !detectedNeedsAttention
@@ -213,8 +210,7 @@ public struct VisibleTextAgentStateReducer: Sendable {
         terminalIsActiveForAttention: Bool
     ) -> Decision {
         visibleTextDecision(
-            detectedState: detectedState,
-            detectedAgentKind: nil,
+            detection: .init(state: detectedState),
             liveAgentKind: .shell,
             liveExecutionState: liveExecutionState,
             liveDisplayState: liveDisplayState,

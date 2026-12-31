@@ -47,7 +47,7 @@ struct SidebarSessionPeekCard: View {
             // Visual chrome only — never a click target, so the card's padding
             // and header never eat a terminal/divider click behind it.
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.aw.surface.elevated)
+                .fill(Color.awesoMux.surface.elevated)
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(tint.hue)
@@ -81,13 +81,13 @@ struct SidebarSessionPeekCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(2)
 
                 Text(awState.label)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
         }
         .allowsHitTesting(false)
@@ -98,13 +98,13 @@ struct SidebarSessionPeekCard: View {
             if location.kind == .remote {
                 Image(systemName: "network")
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .accessibilityHidden(true)
             }
 
             Text(location.displayText)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(1)
         }
         .allowsHitTesting(false)
@@ -136,20 +136,20 @@ struct SidebarSessionPeekCard: View {
                 }
             }
             .font(.system(size: 9, weight: .bold, design: .monospaced))
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .frame(width: 12)
 
             AgentTile(agent: item.agent, state: item.state, size: 20)
 
             Text(item.title)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
 
             if let remoteHost = item.remoteHost {
                 Label(remoteHost, systemImage: "network")
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: 160)

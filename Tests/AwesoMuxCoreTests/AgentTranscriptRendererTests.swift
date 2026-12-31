@@ -77,7 +77,7 @@ import Testing
                 #"{"id":"retry","parentId":"root","type":"message","message":{"role":"assistant","content":"active answer"}}"#,
             ],
             provider: .piAgent,
-            agentKind: .pi
+            agentKind: .piAgent
         )
 
         #expect(rendered.text.contains("root turn"))
@@ -87,7 +87,7 @@ import Testing
         // stays out of the document.
         #expect(
             !rendered.text.contains(
-                AgentTranscriptRenderer.Chrome.unlocalizedFallback(agentKind: .pi)
+                AgentTranscriptRenderer.Chrome.unlocalizedFallback(agentKind: .piAgent)
                     .branchUnavailableNotice))
     }
 

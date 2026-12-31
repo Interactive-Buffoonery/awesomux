@@ -18,7 +18,7 @@ struct RuntimeUnavailableView: View {
     var body: some View {
         ZStack {
             Rectangle()
-                .fill(Color.aw.surface.terminal)
+                .fill(Color.awesoMux.surface.terminal)
 
             VStack(spacing: 18) {
                 ContentUnavailableView(

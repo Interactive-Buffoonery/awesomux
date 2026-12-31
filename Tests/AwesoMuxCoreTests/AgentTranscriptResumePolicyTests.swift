@@ -13,7 +13,7 @@ private func localTerminal() -> TerminalPane {
 // MARK: - Command composition
 
 @Suite struct AgentTranscriptResumeCommandTests {
-    @Test(arguments: [AgentKind.claudeCode, .codex, .pi, .antigravity])
+    @Test(arguments: [AgentKind.claudeCode, .codex, .piAgent, .antigravity])
     func stagedCommandUsesValidatedIdentity(kind: AgentKind) throws {
         for hostile in [
             "'; echo injected #", "$(echo injected)", "`echo injected`", "../../other/session.jsonl", "/tmp/session with spaces.jsonl",

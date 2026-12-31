@@ -17,7 +17,7 @@ extension AgentKind {
             "Codex"
         case .openCode:
             "OpenCode"
-        case .pi:
+        case .piAgent:
             "Pi"
         case .grok:
             "Grok"
@@ -61,7 +61,7 @@ extension AgentKind {
         switch self {
         case .generic, .shell:
             localizedShortName(bundle: bundle, locale: locale)
-        case .claudeCode, .codex, .openCode, .pi, .grok, .antigravity, .hermes:
+        case .claudeCode, .codex, .openCode, .piAgent, .grok, .antigravity, .hermes:
             rawValue
         }
     }

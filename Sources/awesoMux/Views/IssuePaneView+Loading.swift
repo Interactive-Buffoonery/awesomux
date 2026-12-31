@@ -13,14 +13,14 @@ extension IssuePaneView {
                         ? String(localized: "Closed", comment: "GitHub issue state")
                         : String(localized: "Open", comment: "GitHub issue state"),
                     state: closed ? .idle : .output,
-                    baseSurface: Color.aw.surface.chrome
+                    baseSurface: Color.awesoMux.surface.chrome
                 )
                 ForEach(entry.labels.indices, id: \.self) { index in
                     AwPill(entry.labels[index].name)
                 }
             }
             Text(entry.title)
-                .awFont(AwFont.UI.sectionHead)
+                .awFont(AwFont.Interface.sectionHead)
                 .accessibilityAddTraits(.isHeader)
                 .textSelection(.enabled)
             author(entry.user, at: entry.createdAt)
@@ -56,7 +56,7 @@ extension IssuePaneView {
                 }
                 .awButtonStyle(.link)
             } else if model.comments.isEmpty {
-                Text(String(localized: "No comments", comment: "An issue has no comments")).awFont(AwFont.UI.body)
+                Text(String(localized: "No comments", comment: "An issue has no comments")).awFont(AwFont.Interface.body)
             } else if model.page == IssueReader.maximumPages, model.comments.count < entry.comments {
                 shortened
             }
@@ -71,8 +71,8 @@ extension IssuePaneView {
 
     private var shortened: some View {
         Text(String(localized: "Content shortened. Open on GitHub to read the rest.", comment: "Issue exceeded a display limit"))
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.railText)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.railText)
     }
 
     @ViewBuilder private func markdown(_ body: String?, limit: Int) -> some View {
@@ -90,8 +90,8 @@ extension IssuePaneView {
             Text(date, style: .relative)
                 .accessibilityLabel(date.formatted())
         }
-        .awFont(AwFont.UI.meta)
-        .foregroundStyle(Color.aw.railText)
+        .awFont(AwFont.Interface.meta)
+        .foregroundStyle(Color.awesoMux.railText)
         .accessibilityElement(children: .combine)
     }
 

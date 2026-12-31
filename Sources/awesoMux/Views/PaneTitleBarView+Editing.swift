@@ -50,7 +50,7 @@ extension PaneTitleBarView {
         return [defaultColor] + legacyCurrentColor + colors
     }
 
-    /// Chrome background matching the bottom path bar (`Color.aw.surface.chrome`
+    /// Chrome background matching the bottom path bar (`Color.awesoMux.surface.chrome`
     /// + a `border2` hairline), so the top title bar and bottom path bar read as
     /// a matched pair of chrome bands framing the terminal. The border sits at
     /// the BOTTOM here (the path bar's is on top), so each border faces the
@@ -67,17 +67,17 @@ extension PaneTitleBarView {
                 reduceTransparency: reduceTransparency
             ) {
             case .chrome:
-                Color.aw.surface.chrome
+                Color.awesoMux.surface.chrome
             case .wash(let accent):
-                Color.aw.surface.chrome
-                    .overlay { Color.aw.tint(accent).opacity(Self.washOpacity) }
+                Color.awesoMux.surface.chrome
+                    .overlay { Color.awesoMux.tint(accent).opacity(Self.washOpacity) }
             case .opaqueMuted(let accent):
-                Color.aw.paneTitleBand(accent)
+                Color.awesoMux.paneTitleBand(accent)
             }
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(height: 0.5)
         }
     }
@@ -85,7 +85,7 @@ extension PaneTitleBarView {
     // The bar is opaque chrome (matching the path bar), so the text reads
     // against chrome — no terminal-background contrast tuning needed.
     var titleColor: Color {
-        Color.aw.text
+        Color.awesoMux.text
     }
 
     nonisolated struct RenameFocusRequest {

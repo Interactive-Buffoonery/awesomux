@@ -60,7 +60,7 @@ public struct AgentTranscriptIdentity: Hashable, Sendable {
         case .claudeCode: .claudeCode
         case .codex: .codex
         case .openCode: .openCode
-        case .pi: .pi
+        case .piAgent: .piAgent
         case .antigravity: .antigravity
         case .grok, .hermes, .shell, .generic: nil
         }

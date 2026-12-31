@@ -7,11 +7,11 @@ extension PullRequestMergeConfirmationView {
     @ViewBuilder
     func confirmationFields(_ confirmation: PullRequestMergeConfirmation) -> some View {
         Text(confirmation.title)
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
         providerObservations(confirmation.observations)
         Text("\(confirmation.headRef) → \(confirmation.baseRef)")
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
         let identity = target.identity
         let profile = target.profile.name
         let host = identity.host
@@ -22,12 +22,12 @@ extension PullRequestMergeConfirmationView {
         let base = confirmation.baseRef
         Text("Base commit \(target.baseOID)")
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .textSelection(.enabled)
         if confirmation.kind == .queue {
             Text("Queue \(repository) #\(number) at \(head) into \(base) on \(host) as \(login) (\(profile)).")
             if let method = confirmation.queueMethod {
-                Text(method.title).foregroundStyle(Color.aw.railText)
+                Text(method.title).foregroundStyle(Color.awesoMux.railText)
             }
         } else {
             Text("Merge \(repository) #\(number) at \(head) into \(base) on \(host) as \(login) (\(profile)).")
@@ -45,11 +45,11 @@ extension PullRequestMergeConfirmationView {
         }
         if !matchesRevision && inspectedRevision {
             Text("The branch changed. Review the new push before continuing.")
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
         }
         if !writable {
             Text("Finish the pending review or update before merging.")
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
         }
     }
 
@@ -75,15 +75,15 @@ extension PullRequestMergeConfirmationView {
             if let message = customMessage {
                 TextField(String(localized: "Commit title"), text: messageBinding(\.title, initial: message, option: option))
                     .disabled(busy)
-                Text("Commit message").awFont(AwFont.UI.meta)
+                Text("Commit message").awFont(AwFont.Interface.meta)
                 TextEditor(text: messageBinding(\.body, initial: message, option: option))
                     .frame(minHeight: 70)
                     .accessibilityLabel("Commit message")
                     .disabled(busy)
                 if let messageError {
                     Text(messageError)
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.status.needs)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.status.needs)
                 }
             } else {
                 Text("GitHub will use the repository’s default commit message.")
@@ -251,7 +251,7 @@ extension PullRequestMergeConfirmationView {
     func providerObservations(_ observations: PullRequestMergeObservations) -> some View {
         let labels = Self.observationLabels(checks: observations.checks, review: observations.reviewDecision)
         if !labels.isEmpty {
-            Text(labels).awFont(AwFont.UI.meta).foregroundStyle(Color.aw.railText)
+            Text(labels).awFont(AwFont.Interface.meta).foregroundStyle(Color.awesoMux.railText)
         }
     }
 

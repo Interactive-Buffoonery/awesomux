@@ -89,12 +89,12 @@ struct WorktreeCreateForm: View {
 
             if let validationMessage {
                 Text(validationMessage)
-                    .foregroundStyle(Color.aw.peach)
+                    .foregroundStyle(Color.awesoMux.peach)
             }
 
             if case .result(let result) = model.createSubmissionState {
                 Text(message(for: result))
-                    .foregroundStyle(result.isSuccess ? Color.aw.teal : Color.aw.peach)
+                    .foregroundStyle(result.isSuccess ? Color.awesoMux.teal : Color.awesoMux.peach)
             }
 
             HStack {

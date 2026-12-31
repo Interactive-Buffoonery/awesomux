@@ -16,11 +16,11 @@ struct PopUpTerminalCornerTabView: View {
             }
             .padding(.horizontal, 14)
             .frame(width: PopUpTerminalLayout.cornerTabSize.width, height: PopUpTerminalLayout.cornerTabSize.height)
-            .background(Color.aw.surface.chrome.opacity(0.97))
+            .background(Color.awesoMux.surface.chrome.opacity(0.97))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.aw.border2, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2, lineWidth: 0.5)
             }
         }
         .buttonStyle(.plain)
@@ -61,12 +61,12 @@ struct PopUpTerminalCornerTabView: View {
             CornerTabAccentIcon()
             VStack(alignment: .leading, spacing: 1) {
                 Text(command)
-                    .awFont(AwFont.UI.body)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.body)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
                 Text(directory)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -74,24 +74,24 @@ struct PopUpTerminalCornerTabView: View {
             StatusDot(status)
             Text(status.label)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
         case let .ended(directory):
             CornerTabEndedIcon()
             VStack(alignment: .leading, spacing: 1) {
                 Text("Session ended", comment: "Corner tab label when the companion shell has exited while minimized.")
-                    .awFont(AwFont.UI.body)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.body)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(1)
                 Text(directory)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer(minLength: 4)
             Image(systemName: "poweroff")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Color.aw.textFaint)
+                .foregroundStyle(Color.awesoMux.textFaint)
         }
     }
 
@@ -119,7 +119,7 @@ private struct CornerTabAccentIcon: View {
 
     var body: some View {
         Image(systemName: "terminal")
-            .foregroundStyle(Color.aw.accent(accentResolver.accent))
+            .foregroundStyle(Color.awesoMux.accent(accentResolver.accent))
     }
 }
 
@@ -130,6 +130,6 @@ private struct CornerTabAccentIcon: View {
 private struct CornerTabEndedIcon: View {
     var body: some View {
         Image(systemName: "terminal")
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.awesoMux.text3)
     }
 }

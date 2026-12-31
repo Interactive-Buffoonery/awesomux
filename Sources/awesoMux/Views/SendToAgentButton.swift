@@ -25,21 +25,21 @@ struct AllCommentsResolvedNotice: View {
         Button(action: onDismiss) {
             HStack(spacing: 5) {
                 Image(systemName: "checkmark.circle")
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .accessibilityHidden(true)
                 Text(Self.label)
                     .font(AwFont.mono(.meta))
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(1)
             }
             .padding(.horizontal, 10)
             .frame(height: 24)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.aw.surface.chrome2)
+                    .fill(Color.awesoMux.surface.chrome2)
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.aw.border2, lineWidth: 1)
+                            .strokeBorder(Color.awesoMux.border2, lineWidth: 1)
                     )
             )
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -61,10 +61,10 @@ enum DocumentPaneChrome {
     }
 
     static func barBackground(edge: VerticalEdge) -> some View {
-        Color.aw.surface.chrome
+        Color.awesoMux.surface.chrome
             .overlay(alignment: edge == .bottom ? .bottom : .top) {
                 Rectangle()
-                    .fill(Color.aw.border2)
+                    .fill(Color.awesoMux.border2)
                     .frame(height: 0.5)
             }
     }
@@ -234,7 +234,7 @@ struct SendToAgentButton: NSViewRepresentable {
         let isEnabled = unavailableDescription == nil
         nsView.isEnabled = isEnabled && !isBusy
         let showsFailure = failed && isEnabled
-        let accent = NSColor(isEnabled ? (showsFailure ? Color.aw.peach : Color.aw.mauve) : Color.aw.text2)
+        let accent = NSColor(isEnabled ? (showsFailure ? Color.awesoMux.peach : Color.awesoMux.mauve) : Color.awesoMux.text2)
         nsView.layer?.backgroundColor = accent.withAlphaComponent(0.15).cgColor
         nsView.layer?.borderColor = accent.cgColor
         // The failed state also swaps the glyph (paperplane → warning triangle):

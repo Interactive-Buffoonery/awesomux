@@ -90,7 +90,7 @@ struct SidebarActivitySection: View, Equatable {
                     }
                     .buttonStyle(.plain)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     if activityPanelOpen {

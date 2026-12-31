@@ -49,7 +49,7 @@ struct SidebarPeekRowList<Item: SidebarPeekItem, Content: View>: View {
                     .padding(.vertical, 3)
                     .padding(.horizontal, 6)
                     .background(
-                        item.isActive ? Color.aw.surface.hover : Color.clear,
+                        item.isActive ? Color.awesoMux.surface.hover : Color.clear,
                         in: RoundedRectangle(cornerRadius: 6)
                     )
                     .contentShape(Rectangle())
@@ -60,7 +60,7 @@ struct SidebarPeekRowList<Item: SidebarPeekItem, Content: View>: View {
     }
 
     private func pillBaseSurface(for item: Item) -> Color {
-        guard item.isActive else { return Color.aw.surface.elevated }
-        return Color.aw.composited(Color.aw.surface.hover, over: Color.aw.surface.elevated)
+        guard item.isActive else { return Color.awesoMux.surface.elevated }
+        return Color.awesoMux.composited(Color.awesoMux.surface.hover, over: Color.awesoMux.surface.elevated)
     }
 }
