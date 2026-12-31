@@ -275,3 +275,10 @@ import PackageDescription
         ]
     )
 #endif
+
+// Keep dependency diagnostics at their original severity on both platforms.
+if Context.environment["CI"] == "true" || Context.environment["AWESOMUX_WARNINGS_AS_ERRORS"] == "1" {
+    for target in package.targets where [.regular, .executable, .test].contains(target.type) {
+        target.swiftSettings = (target.swiftSettings ?? []) + [.treatAllWarnings(as: .error)]
+    }
+}

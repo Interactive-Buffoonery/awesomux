@@ -47,6 +47,17 @@ It generates that configuration under `.build/amx` for the selected SDK,
 without changing vendor sources or the SDK. An explicit `ZIG_LIBC` override
 remains the responsibility of the caller.
 
+## Swift compiler warnings
+
+`Package.swift` treats Swift warnings as errors for this package's libraries,
+executables and tests when `CI=true` or `AWESOMUX_WARNINGS_AS_ERRORS=1`.
+GitHub Actions sets `CI`, and `script/preflight.sh` sets the second variable.
+For a focused local check, run `AWESOMUX_WARNINGS_AS_ERRORS=1 ./script/test.sh unit`.
+Allow SwiftPM to rebuild the targets so the compiler sees the setting.
+
+Ordinary local builds keep warnings visible. Dependency targets retain their
+own settings. Report linker, signing and other tool diagnostics separately.
+
 ## SwiftLint
 
 Install SwiftLint 0.65.1 with `brew install swiftlint` or use the

@@ -44,6 +44,10 @@ Decisions: [docs/adr/](docs/adr/); read the ADR before changing what it governs.
 - Before pushing Swift changes, run `./script/format.sh --lint` and
   `./script/swiftlint.py`. Report both results. Fix new findings. Do not add
   suppressions, relax rules or change the comparison base to pass a check.
+- Fix Swift compiler warnings in app, helper and test targets at the source.
+  Preflight and CI builds treat them as errors. For a focused run, set
+  `AWESOMUX_WARNINGS_AS_ERRORS=1` before the build or test command.
+  Report dependency and packaging diagnostics separately.
 - Update the [field guide](docs/guide.md) in the same PR as a new feature or
   changed instructions. See [contributing](CONTRIBUTING.md#field-guide).
 - UI copy: literal-as-key `String(localized: "Text")`; counts via `LocalizedPluralStrings`.
