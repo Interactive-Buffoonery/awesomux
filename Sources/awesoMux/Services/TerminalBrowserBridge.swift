@@ -4,6 +4,19 @@ import Darwin
 import Foundation
 import Synchronization
 
+struct TerminalBrowserParameters: Decodable, Sendable {
+    var protocolVersion: Int?
+    var tty: String?
+    var from: TerminalBrowserBridge.Pane?
+    var direction: String?
+    var command: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case protocolVersion = "protocol"
+        case tty, from, direction, command
+    }
+}
+
 @MainActor
 final class TerminalBrowserBridge {
     @MainActor
@@ -18,33 +31,21 @@ final class TerminalBrowserBridge {
     private let socketDirectory: URL
     let socketPath: String
 
+    struct Pane: Codable, Equatable, Sendable {
+        let id: UUID
+        let tab: UUID
+    }
+
+    struct Caller: Decodable, Sendable {
+        let pid: pid_t
+        let cwd: String
+    }
+
     struct Request: Decodable, Sendable {
-        struct Pane: Codable, Equatable, Sendable {
-            let id: UUID
-            let tab: UUID
-        }
-
-        struct Parameters: Decodable, Sendable {
-            var protocolVersion: Int?
-            var tty: String?
-            var from: Pane?
-            var direction: String?
-            var command: [String]?
-
-            enum CodingKeys: String, CodingKey {
-                case protocolVersion = "protocol"
-                case tty, from, direction, command
-            }
-        }
-
-        struct Caller: Decodable, Sendable {
-            let pid: pid_t
-            let cwd: String
-        }
         let caller: Caller?
         let id: String
         let method: String
-        let params: Parameters
+        let params: TerminalBrowserParameters
     }
 
     enum SplitPreparation: Sendable {
@@ -181,7 +182,7 @@ final class TerminalBrowserBridge {
                     comment: "Terminal Browser error when the caller is not in an eligible local pane."))
         }
 
-        let pane = Request.Pane(id: source.id, tab: workspace.id)
+        let pane = Pane(id: source.id, tab: workspace.id)
         if request.method == "getCurrentPane" {
             return ["result": ["pane": ["id": pane.id.uuidString, "tab": pane.tab.uuidString]]]
         }
@@ -223,7 +224,9 @@ final class TerminalBrowserBridge {
                 localized: "Could not start Terminal Browser in the new pane",
                 comment: "Terminal Browser error when the new pane did not start the browser."))
     }
+}
 
+extension TerminalBrowserBridge {
     private nonisolated static func serveRequest(
         _ socketDescriptor: Int32,
         approvedExecutable: String,
@@ -245,11 +248,11 @@ final class TerminalBrowserBridge {
 
         let waitDeadline = DispatchTime.now() + 3
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        let io = LocalAPIIO(deadline: deadline, cancelled: { false })
+        let transport = LocalAPIIO(deadline: deadline, cancelled: { false })
         var buffer = Data()
         var bytes = [UInt8](repeating: 0, count: 4096)
         while buffer.count <= 32_768 {
-            guard (try? io.wait(socketDescriptor, events: Int16(POLLIN))) != nil else { return }
+            guard (try? transport.wait(socketDescriptor, events: Int16(POLLIN))) != nil else { return }
             let count = bytes.withUnsafeMutableBytes { recv(socketDescriptor, $0.baseAddress, $0.count, 0) }
             if count < 0, errno == EAGAIN || errno == EINTR { continue }
             guard count > 0 else { return }
@@ -285,7 +288,7 @@ final class TerminalBrowserBridge {
             else { return }
             var offset = 0
             while offset < data.count {
-                guard (try? io.wait(socketDescriptor, events: Int16(POLLOUT))) != nil else { return }
+                guard (try? transport.wait(socketDescriptor, events: Int16(POLLOUT))) != nil else { return }
                 let written = data.withUnsafeBytes { send(socketDescriptor, $0.baseAddress!.advanced(by: offset), data.count - offset, 0) }
                 if written < 0, errno == EAGAIN || errno == EINTR { continue }
                 guard written > 0 else { return }
@@ -322,11 +325,11 @@ final class TerminalBrowserBridge {
     }
 
     nonisolated static func browserKey(in data: Data, on device: UInt32) -> String? {
+        struct Browser: Decodable {
+            let key: String
+            let tty: String?
+        }
         struct Listing: Decodable {
-            struct Browser: Decodable {
-                let key: String
-                let tty: String?
-            }
             let browsers: [Browser]
         }
         guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { return nil }

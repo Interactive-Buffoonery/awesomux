@@ -90,9 +90,9 @@ struct SidebarGroupReorderDropDelegate: DropDelegate {
             setInsertionIndex: setInsertionIndex)
     }
 
-    private func insertionIndex(for y: CGFloat) -> Int? {
+    private func insertionIndex(for pointerY: CGFloat) -> Int? {
         SidebarInsertionResolver.insertionIndex(
-            forDropY: y,
+            forDropY: pointerY,
             orderedIDs: groupIDs,
             frames: groupFrames
         )
@@ -210,17 +210,17 @@ struct SidebarWorkspaceListDropDelegate: DropDelegate {
             setInsertionIndex: setInsertionIndex)
     }
 
-    private func insertionIndex(for y: CGFloat) -> Int? {
+    private func insertionIndex(for pointerY: CGFloat) -> Int? {
         if let sourceID = activeWorkspaceDragSourceID,
             let index = SidebarWorkspaceReorderPreview.insertionIndex(
-                forDropY: y, sourceID: sourceID, currentInsertionIndex: currentInsertionIndex,
+                forDropY: pointerY, sourceID: sourceID, currentInsertionIndex: currentInsertionIndex,
                 orderedIDs: sessionIDs, frames: rowFrames
             )
         {
             return index
         }
         return SidebarInsertionResolver.insertionIndex(
-            forDropY: y,
+            forDropY: pointerY,
             orderedIDs: sessionIDs,
             frames: rowFrames
         )
@@ -337,9 +337,9 @@ struct SidebarPinnedReorderDropDelegate: DropDelegate {
             setInsertionIndex: setInsertionIndex)
     }
 
-    private func insertionIndex(for y: CGFloat) -> Int? {
+    private func insertionIndex(for pointerY: CGFloat) -> Int? {
         SidebarInsertionResolver.insertionIndex(
-            forDropY: y,
+            forDropY: pointerY,
             orderedIDs: pinnedSessionIDs,
             frames: rowFrames
         )

@@ -5,7 +5,7 @@ struct SidebarWorkspaceReorderPreview<ID: Hashable> {
     let gapFrame: CGRect
 
     static func insertionIndex(
-        forDropY y: CGFloat,
+        forDropY pointerY: CGFloat,
         sourceID: ID,
         currentInsertionIndex: Int?,
         orderedIDs: [ID],
@@ -22,7 +22,7 @@ struct SidebarWorkspaceReorderPreview<ID: Hashable> {
             : insertion > sourceIndex + 1 ? frames[orderedIDs[insertion - 1]]!.maxY - sourceFrame.height : sourceFrame.minY
         // A tall source can overlap several original hit targets. Keep its
         // visible gap stable until the pointer actually leaves that gap.
-        if y >= gapY && y <= gapY + sourceFrame.height {
+        if pointerY >= gapY && pointerY <= gapY + sourceFrame.height {
             return insertion
         }
         var nearest = sourceIndex
@@ -33,7 +33,7 @@ struct SidebarWorkspaceReorderPreview<ID: Hashable> {
                 target < sourceIndex
                 ? frame.minY
                 : target == sourceIndex ? sourceFrame.minY : frame.maxY - sourceFrame.height
-            let candidateDistance = abs(y - (gapY + sourceFrame.height / 2))
+            let candidateDistance = abs(pointerY - (gapY + sourceFrame.height / 2))
             if candidateDistance < distance {
                 nearest = target
                 distance = candidateDistance

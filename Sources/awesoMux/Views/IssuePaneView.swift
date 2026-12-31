@@ -290,7 +290,9 @@ struct IssuePaneView: View {
         .labelStyle(.iconOnly)
         .awButtonStyle(.ghost)
     }
+}
 
+extension IssuePaneView {
     private func issue(_ entry: IssueReader.Entry) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             AgentActionFlowLayout(spacing: 6) {
@@ -370,7 +372,7 @@ struct IssuePaneView: View {
         }
     }
 
-    private func author(_ user: IssueReader.Entry.Author?, at date: Date) -> some View {
+    private func author(_ user: IssueReader.Author?, at date: Date) -> some View {
         let name = user?.login ?? String(localized: "Unknown author", comment: "The provider returned no author")
         return HStack {
             Text(name)

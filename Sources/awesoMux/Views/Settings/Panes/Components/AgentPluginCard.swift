@@ -164,6 +164,9 @@ struct AgentPluginCard: View {
     private var showsCodexPaneStatusNote: Bool {
         state.provider == .codex && isEnabled
     }
+}
+
+extension AgentPluginCard {
 
     // MARK: Header
 
@@ -513,6 +516,9 @@ struct AgentPluginFolderSection: View {
             }
         }
     }
+}
+
+extension AgentPluginFolderSection {
 
     // MARK: Diagnostics
 

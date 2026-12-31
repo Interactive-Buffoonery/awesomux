@@ -237,6 +237,9 @@ struct PaneTitleBarView: View {
             return .chrome
         }
     }
+}
+
+extension PaneTitleBarView {
 
     private static func swatchColor(for color: WorkspaceGroupColor) -> NSColor {
         NSColor(ProjectTint.color(for: color))
@@ -320,13 +323,19 @@ struct PaneTitleBarView: View {
         Color.aw.text
     }
 
+    nonisolated struct RenameFocusRequest {
+        let suppressesBlurCommit: Bool
+        let immediateFocus: Bool
+        let deferredFocus: Bool
+    }
+
     /// The focus transition needed when inline rename appears. A retained true
     /// FocusState still needs a real edge before SwiftUI asks AppKit to focus
     /// the newly inserted field.
     nonisolated static func renameFocusRequest(
         isCurrentlyFocused: Bool
-    ) -> (suppressesBlurCommit: Bool, immediateFocus: Bool, deferredFocus: Bool) {
-        (
+    ) -> RenameFocusRequest {
+        RenameFocusRequest(
             suppressesBlurCommit: isCurrentlyFocused,
             immediateFocus: false,
             deferredFocus: true
@@ -404,6 +413,9 @@ struct PaneTitleBarView: View {
             )
         }
     }
+}
+
+extension PaneTitleBarView {
 
     @ViewBuilder
     private func moveAccessibilityAction<Content: View>(to content: Content) -> some View {
@@ -457,7 +469,7 @@ struct PaneTitleBarView: View {
 
     private static func colorName(for color: PaneColor?) -> String? {
         switch color {
-        case .palette(let c): c.displayName
+        case .palette(let color): color.displayName
         case nil: nil
         }
     }

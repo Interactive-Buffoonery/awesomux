@@ -241,7 +241,9 @@ enum LocalizedPluralStrings {
                 "Non-clickable overflow row at the bottom of the branch foldout; argument is the count of branches beyond the visible cap."
         )
     }
+}
 
+extension LocalizedPluralStrings {
     static func documentRevisionIndicator(
         added: Int,
         removed: Int,

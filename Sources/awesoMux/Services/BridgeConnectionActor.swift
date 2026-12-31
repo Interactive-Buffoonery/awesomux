@@ -284,7 +284,9 @@ actor BridgeConnectionActor {
         Self.remove(directory)
         frameContinuation.finish()
     }
+}
 
+extension BridgeConnectionActor {
     private func acceptReadyConnections() {
         guard !isShutdown else { return }
         while true {
@@ -496,7 +498,9 @@ actor BridgeConnectionActor {
         _ = await write(line, to: id)
         await closeUnexpectedConnection(id)
     }
+}
 
+extension BridgeConnectionActor {
     private func activeState(matching generation: Generation) -> (ConnectionID, ConnectionState)? {
         for lane in [Lane.legacy, .browser] {
             if let state = activeState(matching: generation, lane: lane) { return state }

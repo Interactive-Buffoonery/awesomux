@@ -135,9 +135,9 @@ struct MissionControlView: View {
                 let placement = focusedPane.flatMap { id in
                     cards.enumerated().lazy.compactMap { index, card -> PanePlacement? in
                         guard let leaf = card.leaves.first(where: { $0.id == id }) else { return nil }
-                        let x = CGFloat(index % columns) * (width + spacing)
-                        let y = CGFloat(index / columns) * (height + 28 + spacing)
-                        return PanePlacement(id: id, rect: leaf.rect.offsetBy(dx: x, dy: y))
+                        let offsetX = CGFloat(index % columns) * (width + spacing)
+                        let offsetY = CGFloat(index / columns) * (height + 28 + spacing)
+                        return PanePlacement(id: id, rect: leaf.rect.offsetBy(dx: offsetX, dy: offsetY))
                     }.first
                 }
                 ScrollViewReader { scroll in
@@ -148,7 +148,7 @@ struct MissionControlView: View {
                                     .awFont(AwFont.UI.meta)
                                     .foregroundStyle(Color.aw.text2)
                             }
-                            CardGrid(columns: columns, width: width, height: height + 28, spacing: spacing) {
+                            MissionControlGrid(columns: columns, width: width, height: height + 28, spacing: spacing) {
                                 ForEach(cards) { card in
                                     cardView(card, width: width, height: height)
                                 }
@@ -187,7 +187,9 @@ struct MissionControlView: View {
                         pointerSelection = nil
                     }
                     .onMoveCommand { direction in
-                        move(direction, cards: cards, columns: columns, width: width, height: height, spacing: spacing)
+                        move(
+                            direction, cards: cards,
+                            grid: MissionControlGrid(columns: columns, width: width, height: height + 28, spacing: spacing))
                     }
                 }
                 .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
@@ -235,6 +237,9 @@ struct MissionControlView: View {
 
         .onExitCommand(perform: onDismiss)
     }
+}
+
+extension MissionControlView {
 
     private func cardView(_ card: Card, width: CGFloat, height: CGFloat) -> some View {
         LiveTitleScope(sessionID: card.id, reads: .everything) { titles in
@@ -276,43 +281,47 @@ struct MissionControlView: View {
         [item.title, item.agentShortName, item.state.label, item.remoteHost].compactMap { $0 }.joined(separator: " · ")
     }
 
+    private func paneLabel(_ item: PanePeekItem) -> some View {
+        HStack(spacing: 5) {
+            AgentTile(agent: item.agent, state: item.state, size: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).awFont(AwFont.UI.meta).fontWeight(.semibold)
+                Text(item.state.label).awFont(AwFont.Mono.kbd).foregroundStyle(Color.aw.text)
+            }
+            .lineLimit(1)
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            item.state.isLoud ? item.state.color.opacity(0.20) : Color.aw.surface.elevated,
+            in: RoundedRectangle(cornerRadius: AwRadius.button)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: AwRadius.button)
+                .strokeBorder(Color.aw.border2, lineWidth: 1)
+        }
+        .overlay(alignment: .topTrailing) {
+            if focusedPane == item.id {
+                Image(systemName: "arrow.turn.down.left")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.aw.text)
+                    .padding(4)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
     private func paneButton(_ item: PanePeekItem, workspace: String, card: Card, location: [String]) -> some View {
         let details = paneDetails(item)
         return Button {
             onSelectPane(card.id, item.id)
         } label: {
-            HStack(spacing: 5) {
-                AgentTile(agent: item.agent, state: item.state, size: 20)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).awFont(AwFont.UI.meta).fontWeight(.semibold)
-                    Text(item.state.label).awFont(AwFont.Mono.kbd).foregroundStyle(Color.aw.text)
-                }
-                .lineLimit(1)
-            }
-            .padding(4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(
-                item.state.isLoud ? item.state.color.opacity(0.20) : Color.aw.surface.elevated,
-                in: RoundedRectangle(cornerRadius: AwRadius.button)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: AwRadius.button)
-                    .strokeBorder(Color.aw.border2, lineWidth: 1)
-            }
-            .overlay(alignment: .topTrailing) {
-                if focusedPane == item.id {
-                    Image(systemName: "arrow.turn.down.left")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color.aw.text)
-                        .padding(4)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(Rectangle())
+            paneLabel(item)
         }
         .buttonStyle(.plain)
         .overlay {
-            PaneClickTarget(
+            MissionControlPaneClickTarget(
                 toolTip: details,
                 inspect: {
                     initialFocusPending = false
@@ -342,90 +351,36 @@ struct MissionControlView: View {
         .accessibilityValue((location + [item.remoteHost].compactMap { $0 }).joined(separator: ", "))
     }
 
-    private func move(_ direction: MoveCommandDirection, cards: [Card], columns: Int, width: CGFloat, height: CGFloat, spacing: CGFloat) {
+    private struct FocusCandidate {
+        let id: UUID
+        let gap: CGFloat
+        let cross: CGFloat
+    }
+
+    private func move(_ direction: MoveCommandDirection, cards: [Card], grid: MissionControlGrid) {
         let horizontal = direction == .left || direction == .right
         let sign: CGFloat = direction == .left || direction == .up ? -1 : 1
         var positions: [(id: UUID, rect: CGRect)] = []
         for (index, card) in cards.enumerated() {
-            let x = CGFloat(index % columns) * (width + spacing)
-            let y = CGFloat(index / columns) * (height + 28 + spacing)
-            positions += card.leaves.filter { $0.documentTitle == nil }.map { ($0.id, $0.rect.offsetBy(dx: x, dy: y)) }
+            let offsetX = CGFloat(index % grid.columns) * (grid.width + grid.spacing)
+            let offsetY = CGFloat(index / grid.columns) * (grid.height + grid.spacing)
+            positions += card.leaves.filter { $0.documentTitle == nil }.map { ($0.id, $0.rect.offsetBy(dx: offsetX, dy: offsetY)) }
         }
         guard let origin = positions.first(where: { $0.id == focusedPane })?.rect else { return }
-        let candidates = positions.compactMap { candidate -> (id: UUID, gap: CGFloat, cross: CGFloat)? in
-            let dx = candidate.rect.midX - origin.midX
-            let dy = candidate.rect.midY - origin.midY
-            let forward = (horizontal ? dx : dy) * sign
+        let candidates = positions.compactMap { candidate -> FocusCandidate? in
+            let deltaX = candidate.rect.midX - origin.midX
+            let deltaY = candidate.rect.midY - origin.midY
+            let forward = (horizontal ? deltaX : deltaY) * sign
             guard forward > 0.5 else { return nil }
-            let cross = abs(horizontal ? dy : dx)
+            let cross = abs(horizontal ? deltaY : deltaX)
             let crossSpan = horizontal ? origin.height + candidate.rect.height : origin.width + candidate.rect.width
             // A horizontal arrow stays in its visual row; a vertical arrow stays in its column.
             guard cross < crossSpan / 2 - 0.001 else { return nil }
             let alongSpan = horizontal ? origin.width + candidate.rect.width : origin.height + candidate.rect.height
-            return (candidate.id, max(0, forward - alongSpan / 2), cross)
+            return FocusCandidate(id: candidate.id, gap: max(0, forward - alongSpan / 2), cross: cross)
         }
         if let next = candidates.min(by: { ($0.gap, $0.cross) < ($1.gap, $1.cross) }) {
             focusedPane = next.id
         }
-    }
-}
-
-/// A single keyed collection keeps each pane's focus identity when a workspace changes rows.
-private struct CardGrid: Layout {
-    let columns: Int
-    let width: CGFloat
-    let height: CGFloat
-    let spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = (subviews.count + columns - 1) / columns
-        return CGSize(width: CGFloat(columns) * (width + spacing) - spacing, height: max(0, CGFloat(rows) * (height + spacing) - spacing))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (index, view) in subviews.enumerated() {
-            let x = bounds.minX + CGFloat(index % columns) * (width + spacing)
-            let y = bounds.minY + CGFloat(index / columns) * (height + spacing)
-            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: height))
-        }
-    }
-}
-
-/// Handle the click before native button focus can scroll a clipped tile out from under the pointer.
-private struct PaneClickTarget: NSViewRepresentable {
-    let toolTip: String
-    let inspect: () -> Void
-    let activate: () -> Void
-
-    final class Target: NSView {
-        var inspect: (() -> Void)?
-        var activate: (() -> Void)?
-
-        @objc func doubleClick(_ gesture: NSClickGestureRecognizer) {
-            guard gesture.state == .ended, visibleRect.contains(gesture.location(in: self)) else { return }
-            activate?()
-        }
-
-        override func mouseDown(with event: NSEvent) {}
-
-        override func mouseUp(with event: NSEvent) {
-            guard visibleRect.contains(convert(event.locationInWindow, from: nil)) else { return }
-            inspect?()
-        }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    }
-
-    func makeNSView(context: Context) -> Target {
-        let view = Target()
-        let gesture = NSClickGestureRecognizer(target: view, action: #selector(Target.doubleClick(_:)))
-        gesture.numberOfClicksRequired = 2
-        gesture.delaysPrimaryMouseButtonEvents = false
-        view.addGestureRecognizer(gesture)
-        return view
-    }
-    func updateNSView(_ view: Target, context: Context) {
-        view.inspect = inspect
-        view.activate = activate
-        if view.toolTip != toolTip { view.toolTip = toolTip }
     }
 }

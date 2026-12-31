@@ -107,12 +107,12 @@ final class SidebarEdgeTrackingView: NSView {
     }
 
     static func distance(
-        x: CGFloat,
+        x pointerX: CGFloat,
         width: CGFloat,
         position: AppearanceConfig.SidebarPosition
     ) -> CGFloat {
         let safeWidth = width.isFinite ? max(0, width) : 0
-        let safeX = x.isFinite ? min(max(0, x), safeWidth) : 0
+        let safeX = pointerX.isFinite ? min(max(0, pointerX), safeWidth) : 0
         return position == .left ? safeX : safeWidth - safeX
     }
 

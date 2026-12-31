@@ -80,7 +80,7 @@ struct SidebarPinnedSectionView: View {
                     if activeDragKind == .workspace,
                         !isFiltering,
                         let dropIndex,
-                        let y = SidebarInsertionResolver.insertionY(
+                        let originY = SidebarInsertionResolver.insertionY(
                             forInsertionIndex: dropIndex,
                             orderedIDs: pinnedSessionIDs,
                             frames: dragRowFrames,
@@ -88,7 +88,7 @@ struct SidebarPinnedSectionView: View {
                         )
                     {
                         SidebarInsertionIndicator(tint: Color.aw.mauve)
-                            .offset(y: y - SidebarInsertionIndicator.height / 2)
+                            .offset(y: originY - SidebarInsertionIndicator.height / 2)
                             .allowsHitTesting(false)
                     }
                 }

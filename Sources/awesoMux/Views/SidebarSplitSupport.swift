@@ -511,7 +511,7 @@ final class SidebarPeekModel {
 /// without holding the `NSSplitViewController` directly. The controller registers
 /// its setter in `makeNSViewController`; reading/calling `command` does not create
 /// an observation dependency, so invoking it never re-renders `ContentView`.
-enum SidebarPersistentVisibilityDeliveryResult: Equatable, Sendable {
+enum SidebarVisibilityDeliveryResult: Equatable, Sendable {
     case applied
     case deferredUntilHostReady
     case rejected
@@ -530,7 +530,7 @@ final class SidebarSplitProxy {
     @ObservationIgnored var setPosition: ((AppearanceConfig.SidebarPosition) -> Void)?
     /// Changes only the user's persistent split visibility. Transient hover
     /// presentation must use the overlay host instead of moving this divider.
-    @ObservationIgnored var setPersistentVisible: ((Bool) -> SidebarPersistentVisibilityDeliveryResult)?
+    @ObservationIgnored var setPersistentVisible: ((Bool) -> SidebarVisibilityDeliveryResult)?
     @ObservationIgnored var sidebarPointerChanged: ((Bool) -> Void)?
     @ObservationIgnored var resampleSidebarPointer: (() -> Bool?)?
 

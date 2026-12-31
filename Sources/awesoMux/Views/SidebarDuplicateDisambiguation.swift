@@ -82,9 +82,9 @@ enum SidebarDuplicateDisambiguator {
         ]
         var folderTitle = title
         if RemoteSessionDetector.detect(title: title, localNames: localHostnames) == .local,
-            let at = title.firstIndex(of: "@")
+            let separator = title.firstIndex(of: "@")
         {
-            let hostAndPath = title[title.index(after: at)...]
+            let hostAndPath = title[title.index(after: separator)...]
             let hostEnd: String.Index?
             if hostAndPath.first == "[" {
                 hostEnd = hostAndPath.firstIndex(of: "]").map { title.index(after: $0) }

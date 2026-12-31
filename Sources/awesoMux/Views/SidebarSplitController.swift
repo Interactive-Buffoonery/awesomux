@@ -129,7 +129,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
     private let workspaceNotificationCenter: NotificationCenter
     private var localMouseMovedMonitor: Any?
     private weak var localMouseMovedWindow: NSWindow?
-    private var localMouseMovedWindowPreviouslyAcceptedEvents = false
+    private var windowAcceptedMouseMovesBeforeTracking = false
     private var applicationActivityObservations: [NSObjectProtocol] = []
     /// Torn down separately from `applicationActivityObservations` — both
     /// live on `workspaceNotificationCenter`, a different center instance,
@@ -235,8 +235,8 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
         }
         edgeTrackingView.isHidden = !isEdgeTrackingEnabled
         edgeTrackingView.position = sidebarPosition
-        edgeTrackingView.onPointerMove = { [weak self] x, width in
-            self?.onEdgePointerMove?(x, width)
+        edgeTrackingView.onPointerMove = { [weak self] pointerX, width in
+            self?.onEdgePointerMove?(pointerX, width)
         }
         edgeTrackingView.onExit = { [weak self] in
             self?.onEdgeExit?()
@@ -340,6 +340,9 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
     isolated deinit {
         settleFinal()
     }
+}
+
+extension SidebarSplitController {
 
     // MARK: - Public API
 
@@ -519,7 +522,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
 
     func deliverPersistentSidebarVisible(
         _ visible: Bool
-    ) -> SidebarPersistentVisibilityDeliveryResult {
+    ) -> SidebarVisibilityDeliveryResult {
         guard !isFinalized else { return .deferredUntilHostReady }
         guard
             isViewLoaded,
@@ -531,7 +534,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
 
     private func applyPersistentSidebarVisible(
         _ visible: Bool
-    ) -> SidebarPersistentVisibilityDeliveryResult {
+    ) -> SidebarVisibilityDeliveryResult {
         if visible {
             if !isSidebarHidden, case .persistent = hostMode { return .applied }
             return performAtomicPersistentShow()
@@ -683,6 +686,9 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
         let clamped = clampedWidth(currentWidth, maxWidth: maxWidth)
         return clamped == currentWidth ? .none : .clamp(clamped)
     }
+}
+
+extension SidebarSplitController {
 
     // MARK: - Internals
 
@@ -854,7 +860,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
         applicationIsActive() && window?.isVisible == true && window?.isKeyWindow == true
     }
 
-    private func performAtomicPersistentShow() -> SidebarPersistentVisibilityDeliveryResult {
+    private func performAtomicPersistentShow() -> SidebarVisibilityDeliveryResult {
         guard isViewLoaded, splitView.bounds.width > 0, sidebarHostView.layer != nil else {
             if isSidebarHidden {
                 setEdgeTrackingEnabled(true)
@@ -898,7 +904,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
         return .applied
     }
 
-    private func performAtomicPersistentHide() -> SidebarPersistentVisibilityDeliveryResult {
+    private func prepareFocusForPersistentHide() -> Bool {
         if isViewLoaded {
             let requiresAccessibilityFocus = sidebarAccessibilityFocusIsActive
             let requiresKeyboardFocus =
@@ -914,15 +920,20 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
                         ? focusedSidebarAccessibilityElement : nil)
                 guard clearSidebarKeyboardFocusIfNeeded(in: view.window) else {
                     pendingFocusRepair = nil
-                    return .rejected
+                    return false
                 }
             } else {
                 guard
                     handOffSidebarFocusIfNeeded(
                         requiresAccessibilityFocus: requiresAccessibilityFocus)
-                else { return .rejected }
+                else { return false }
             }
         }
+        return true
+    }
+
+    private func performAtomicPersistentHide() -> SidebarVisibilityDeliveryResult {
+        guard prepareFocusForPersistentHide() else { return .rejected }
         guard isViewLoaded, splitView.bounds.width > 0, sidebarHostView.layer != nil else {
             isSidebarHidden = true
             settleHidden()
@@ -971,6 +982,9 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
     private var sidebarPaneWidth: CGFloat {
         sidebarPaneContainer.frame.width
     }
+}
+
+extension SidebarSplitController {
 
     /// One host: the split's sidebar pane is an empty width reservation; the
     /// sidebar renders from this root-level container, which mirrors the pane
@@ -1186,7 +1200,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
             return
         }
         localMouseMovedWindow = owningWindow
-        localMouseMovedWindowPreviouslyAcceptedEvents = previouslyAcceptedEvents
+        windowAcceptedMouseMovesBeforeTracking = previouslyAcceptedEvents
         localMouseMovedMonitor = monitor
     }
 
@@ -1195,11 +1209,14 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
             removeLocalMouseMovedMonitor(localMouseMovedMonitor)
         }
         localMouseMovedWindow?.acceptsMouseMovedEvents =
-            localMouseMovedWindowPreviouslyAcceptedEvents
+            windowAcceptedMouseMovesBeforeTracking
         self.localMouseMovedMonitor = nil
         localMouseMovedWindow = nil
-        localMouseMovedWindowPreviouslyAcceptedEvents = false
+        windowAcceptedMouseMovesBeforeTracking = false
     }
+}
+
+extension SidebarSplitController {
 
     private func installApplicationActivityObserversIfNeeded() {
         guard applicationActivityObservations.isEmpty else { return }
@@ -1427,6 +1444,9 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
             settleHidden()
         }
     }
+}
+
+extension SidebarSplitController {
 
     /// Preserves whatever's currently focused inside a hidden-but-overlaid
     /// sidebar before a settle (`settleHidden()`, called from
@@ -1516,8 +1536,8 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
     private func layoutOverlay(presented: Bool) {
         let width = Self.dividerCoordinate(
             forSidebarWidth: selectedSidebarWidth, paneExtent: paneExtent, position: .left)
-        let x = sidebarPosition == .left ? 0 : view.bounds.maxX - width
-        sidebarHostClipView.frame = CGRect(x: x, y: 0, width: width, height: view.bounds.height)
+        let originX = sidebarPosition == .left ? 0 : view.bounds.maxX - width
+        sidebarHostClipView.frame = CGRect(x: originX, y: 0, width: width, height: view.bounds.height)
         sidebarHostView.frame = sidebarHostClipView.bounds
         sidebarHostView.autoresizingMask = [.width, .height]
         sidebarChild.view.frame = sidebarHostView.bounds

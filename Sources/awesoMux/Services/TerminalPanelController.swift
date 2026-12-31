@@ -288,7 +288,9 @@ final class TerminalPanelController {
         bottomInset = height
         reanchorWindows()
     }
+}
 
+extension TerminalPanelController {
     func toggle(
         relativeTo parentWindow: NSWindow?,
         sessionStore: SessionStore,
@@ -492,7 +494,9 @@ final class TerminalPanelController {
             }
         }
     }
+}
 
+extension TerminalPanelController {
     private func ensureWindows() {
         guard let store, let runtime, let settingsStore else { return }
         if panel == nil {
@@ -741,7 +745,9 @@ final class TerminalPanelController {
         panel.isMovable = true
         panel.isMovableByWindowBackground = true
     }
+}
 
+extension TerminalPanelController {
     private func transition(from source: NSWindow?, to destination: NSWindow?) {
         transitionRevision &+= 1
         let revision = transitionRevision
@@ -940,7 +946,9 @@ final class TerminalPanelController {
         if let panel { panel.parent?.removeChildWindow(panel) }
         if let cornerTab { cornerTab.parent?.removeChildWindow(cornerTab) }
     }
+}
 
+extension TerminalPanelController {
     private func makeWorkspace() {
         guard let store,
             let session = store.selectedSession,
@@ -1197,7 +1205,9 @@ final class TerminalPanelController {
             hideWithoutTeardown()
         }
     }
+}
 
+extension TerminalPanelController {
     private func floatingShow(
         relativeTo parentWindow: NSWindow?,
         sessionStore: SessionStore,
@@ -1451,7 +1461,9 @@ final class TerminalPanelController {
             AmxBackend.killSessionsDetached(daemonIDs, context: "floating-dismiss")
         }
     }
+}
 
+extension TerminalPanelController {
     /// Free the floating slot belonging to a specific parent workspace. Called
     /// when that workspace is closed — without this the slot's libghostty
     /// surface, child shell, and SessionStore leak until app quit (no UI handle
@@ -1711,7 +1723,9 @@ final class TerminalPanelController {
             promotionInFlight = nil
         }
     }
+}
 
+extension TerminalPanelController {
     private func sleep(_ duration: Duration) async {
         guard duration > .zero else { return }
         try? await Task.sleep(for: duration)

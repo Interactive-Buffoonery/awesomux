@@ -202,6 +202,9 @@ struct SourceControlSettingsPane: View {
         .accessibilityLabel(String(localized: "Connection profile"))
         .accessibilityValue("\(selected.name), \(selected.host)")
     }
+}
+
+extension SourceControlSettingsPane {
 
     @ViewBuilder
     private func profileDetails(_ profile: SourceControlProfile) -> some View {
@@ -214,6 +217,33 @@ struct SourceControlSettingsPane: View {
             String(localized: "Expected login"),
             profile.expectedAccount.map { "@\($0.login)" } ?? String(localized: "Unverified")
         )
+        refreshField(profile)
+        SettingsField(label: String(localized: "Issue and pull request links", comment: "Where to open GitHub links from the terminal")) {
+            SourceControlPRDestinationPicker(host: profile.host)
+                .id(profile.host)
+        }
+
+        rateLimitField(profile)
+
+        SettingsField(label: String(localized: "Advanced")) {
+            DisclosureGroup(String(localized: "CLI configuration")) {
+                VStack(alignment: .leading, spacing: 6) {
+                    detail(String(localized: "Executable"), profile.executable)
+                    detail(
+                        String(localized: "Config folder"),
+                        profile.configDirectory ?? String(localized: "GitHub CLI default")
+                    )
+                    detail(String(localized: "Proxy"), profile.proxy?.absoluteString ?? String(localized: "None"))
+                }
+            }
+            .awFont(AwFont.UI.label)
+        }
+
+        connectionField(profile)
+
+    }
+
+    private func refreshField(_ profile: SourceControlProfile) -> some View {
         SettingsField(
             label: String(localized: "Refresh"),
             hint: String(
@@ -240,28 +270,9 @@ struct SourceControlSettingsPane: View {
                 )
             )
         }
+    }
 
-        SettingsField(label: String(localized: "Issue and pull request links", comment: "Where to open GitHub links from the terminal")) {
-            SourceControlPRDestinationPicker(host: profile.host)
-                .id(profile.host)
-        }
-
-        rateLimitField(profile)
-
-        SettingsField(label: String(localized: "Advanced")) {
-            DisclosureGroup(String(localized: "CLI configuration")) {
-                VStack(alignment: .leading, spacing: 6) {
-                    detail(String(localized: "Executable"), profile.executable)
-                    detail(
-                        String(localized: "Config folder"),
-                        profile.configDirectory ?? String(localized: "GitHub CLI default")
-                    )
-                    detail(String(localized: "Proxy"), profile.proxy?.absoluteString ?? String(localized: "None"))
-                }
-            }
-            .awFont(AwFont.UI.label)
-        }
-
+    private func connectionField(_ profile: SourceControlProfile) -> some View {
         SettingsField(label: String(localized: "Connection")) {
             VStack(alignment: .leading, spacing: 8) {
                 ViewThatFits(in: .horizontal) {
@@ -291,30 +302,36 @@ struct SourceControlSettingsPane: View {
                     }
                     .awFont(AwFont.UI.label)
                 }
-                if pendingTest == profile {
-                    ProgressView(String(localized: "Testing connection…"))
-                        .controlSize(.small)
-                }
-                if testedProfile == profile, let testedAccount {
-                    let login = "@\(testedAccount.login)"
-                    let accountMatches = profile.expectedAccount == testedAccount
-                    status(
-                        accountMatches
-                            ? String(localized: "Verified \(login) on \(profile.host)")
-                            : String(localized: "Connected as \(login) on \(profile.host)"),
-                        symbol: accountMatches ? "checkmark.circle" : "person.crop.circle"
-                    )
-                    if !accountMatches {
-                        Button(String(localized: "Use \(login)")) {
-                            do {
-                                testedProfile = try catalog.bindAccount(testedAccount, to: profile)
-                            } catch {
-                                self.error = error.localizedDescription
-                            }
-                        }
-                        .awButtonStyle(.primary, wraps: true)
+                testStatus(profile)
+
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func testStatus(_ profile: SourceControlProfile) -> some View {
+        if pendingTest == profile {
+            ProgressView(String(localized: "Testing connection…"))
+                .controlSize(.small)
+        }
+        if testedProfile == profile, let testedAccount {
+            let login = "@\(testedAccount.login)"
+            let accountMatches = profile.expectedAccount == testedAccount
+            status(
+                accountMatches
+                    ? String(localized: "Verified \(login) on \(profile.host)")
+                    : String(localized: "Connected as \(login) on \(profile.host)"),
+                symbol: accountMatches ? "checkmark.circle" : "person.crop.circle"
+            )
+            if !accountMatches {
+                Button(String(localized: "Use \(login)")) {
+                    do {
+                        testedProfile = try catalog.bindAccount(testedAccount, to: profile)
+                    } catch {
+                        self.error = error.localizedDescription
                     }
                 }
+                .awButtonStyle(.primary, wraps: true)
             }
         }
     }
@@ -373,6 +390,9 @@ struct SourceControlSettingsPane: View {
             }
         }
     }
+}
+
+extension SourceControlSettingsPane {
 
     private func updateQuota() async {
         guard let profile = selected, let account = profile.expectedAccount else {

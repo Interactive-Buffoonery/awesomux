@@ -333,7 +333,9 @@ struct AgentIntegrationInstaller {
 
     /// Cap for status-time install/template reads (availability guard).
     static let maximumTemplateCompareByteCount = 512 * 1024
+}
 
+extension AgentIntegrationInstaller {
     enum UpdateState: Equatable, Sendable {
         case current, available, repair, modified, unsupportedFolders
     }
@@ -531,7 +533,9 @@ struct AgentIntegrationInstaller {
         var data: Data?
         var url: URL
     }
+}
 
+extension AgentIntegrationInstaller {
     func destinationFileURL(
         provider: AgentIntegrationInstallProvider,
         homeDirectory: URL,

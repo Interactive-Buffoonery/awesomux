@@ -263,6 +263,9 @@ struct NotificationSettingsPane: View {
     private var mutedWorkspaces: [TerminalSession] {
         sessionStore.mutedNotificationSessions
     }
+}
+
+extension NotificationSettingsPane {
 
     @ViewBuilder
     private var mutedWorkspacesList: some View {

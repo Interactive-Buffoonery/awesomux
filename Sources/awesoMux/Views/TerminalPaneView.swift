@@ -470,6 +470,9 @@ struct TerminalPaneLayoutView: View {
                 }
         }
     }
+}
+
+extension TerminalPaneLayoutView {
 
     @ViewBuilder
     private func companionContent(_ tab: PaneTab, in group: AwesoMuxCore.DocumentGroup) -> some View {

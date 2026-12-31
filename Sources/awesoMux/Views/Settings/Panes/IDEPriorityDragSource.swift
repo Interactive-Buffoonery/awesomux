@@ -24,10 +24,10 @@ final class IDEReorderSession {
     func move(over target: String) {
         guard let draggingBundleID, var order,
             let from = order.firstIndex(of: draggingBundleID),
-            let to = order.firstIndex(of: target), from != to
+            let destination = order.firstIndex(of: target), from != destination
         else { return }
         order.remove(at: from)
-        order.insert(draggingBundleID, at: to)
+        order.insert(draggingBundleID, at: destination)
         self.order = order
     }
 

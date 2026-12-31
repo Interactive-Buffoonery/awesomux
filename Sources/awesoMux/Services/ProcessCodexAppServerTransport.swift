@@ -251,21 +251,21 @@ final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked 
         // the caller sees, and stops a later chunk overwriting the pending
         // violation with its own.
         guard pendingViolation == nil else { return }
-        let (lines, newTail, newTailStartedAt, violation) = Self.consume(
+        let frames = Self.consume(
             chunk,
             pendingTail: tail,
             tailStartedAt: tailStartedAt,
             now: MonotonicClock.now()
         )
-        bufferedLines.append(contentsOf: lines)
-        if let violation {
+        bufferedLines.append(contentsOf: frames.lines)
+        if let violation = frames.violation {
             tail = Data()
             tailStartedAt = nil
             pendingViolation = violation
             return
         }
-        tail = newTail
-        tailStartedAt = newTailStartedAt
+        tail = frames.tail
+        tailStartedAt = frames.tailStartedAt
     }
 
     // MARK: - Pure consume() core
@@ -303,6 +303,13 @@ final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked 
         case partialLineDeadline
     }
 
+    struct ConsumedFrames {
+        let lines: [Data]
+        let tail: Data
+        let tailStartedAt: Date?
+        let violation: FramingViolation?
+    }
+
     /// Extract complete newline-delimited frames from fresh bytes plus the
     /// held partial line. Pure: no I/O, no wall-clock reads (`now` injected,
     /// mirroring `AmxStatusFileWatcher.consume` and `BridgeFrameReader.consume`
@@ -326,12 +333,7 @@ final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked 
         pendingTail: Data,
         tailStartedAt: Date?,
         now: Date
-    ) -> (
-        lines: [Data],
-        tail: Data,
-        tailStartedAt: Date?,
-        violation: FramingViolation?
-    ) {
+    ) -> ConsumedFrames {
         var buffer = pendingTail
         if buffer.isEmpty {
             buffer = newBytes
@@ -340,21 +342,21 @@ final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked 
         }
 
         guard !buffer.isEmpty else {
-            return ([], Data(), nil, nil)
+            return ConsumedFrames(lines: [], tail: Data(), tailStartedAt: nil, violation: nil)
         }
 
         guard let lastNewlineIndex = buffer.lastIndex(of: 0x0A) else {
             // No newline anywhere — the whole buffer is one partial line.
             if buffer.count > maximumLineByteCount {
-                return ([], Data(), nil, .unterminatedLineTooLarge)
+                return ConsumedFrames(lines: [], tail: Data(), tailStartedAt: nil, violation: .unterminatedLineTooLarge)
             }
             // Deadline only gates a still-incomplete line: bytes in this call
             // that deliver the newline are processed below, never discarded.
             let startedAt = tailStartedAt ?? now
             if now.timeIntervalSince(startedAt) > partialLineDeadline {
-                return ([], Data(), nil, .partialLineDeadline)
+                return ConsumedFrames(lines: [], tail: Data(), tailStartedAt: nil, violation: .partialLineDeadline)
             }
-            return ([], buffer, startedAt, nil)
+            return ConsumedFrames(lines: [], tail: buffer, tailStartedAt: startedAt, violation: nil)
         }
 
         let completeEnd = buffer.index(after: lastNewlineIndex)
@@ -372,9 +374,9 @@ final class ProcessCodexAppServerTransport: CodexAppServerTransport, @unchecked 
 
         let newTail = Data(buffer[completeEnd...])
         if newTail.count > maximumLineByteCount {
-            return (lines, Data(), nil, .unterminatedLineTooLarge)
+            return ConsumedFrames(lines: lines, tail: Data(), tailStartedAt: nil, violation: .unterminatedLineTooLarge)
         }
-        return (lines, newTail, newTail.isEmpty ? nil : now, nil)
+        return ConsumedFrames(lines: lines, tail: newTail, tailStartedAt: newTail.isEmpty ? nil : now, violation: nil)
     }
 }
 

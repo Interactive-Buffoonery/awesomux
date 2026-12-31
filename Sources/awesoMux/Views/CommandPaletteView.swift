@@ -161,6 +161,9 @@ struct CommandPaletteView: View {
             }
         }
     }
+}
+
+extension CommandPaletteView {
 
     private func groupHeader(_ group: PaletteResultGroup) -> some View {
         HStack(spacing: 6) {

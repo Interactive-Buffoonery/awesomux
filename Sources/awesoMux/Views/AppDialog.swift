@@ -143,8 +143,8 @@ enum AppDialog {
         // notice in the content view's coordinates and follow its top-right edge.
         let size = host.fittingSize
         let safe = content.safeAreaRect
-        let y = content.isFlipped ? safe.minY + 12 : safe.maxY - size.height - 12
-        host.frame = NSRect(origin: NSPoint(x: safe.maxX - size.width - 12, y: y), size: size)
+        let originY = content.isFlipped ? safe.minY + 12 : safe.maxY - size.height - 12
+        host.frame = NSRect(origin: NSPoint(x: safe.maxX - size.width - 12, y: originY), size: size)
         host.autoresizingMask = [.minXMargin, content.isFlipped ? .maxYMargin : .minYMargin]
         content.addSubview(host)
         AccessibilityNotification.Announcement([title, detail].filter { !$0.isEmpty }.joined(separator: ". ")).post()

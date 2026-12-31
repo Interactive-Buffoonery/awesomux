@@ -250,7 +250,9 @@ final class PullRequestFeed {
     private var canReadDetails: Bool {
         !viewers.isEmpty && Self.coordinator.foreground && verifiedCredentialGeneration != nil
     }
+}
 
+extension PullRequestFeed {
     private var isIdle: Bool {
         lastActivity.map { Date().timeIntervalSince($0) >= 360 } ?? true
     }
@@ -490,7 +492,9 @@ final class PullRequestFeed {
             discussionTask = nil
         }
     }
+}
 
+extension PullRequestFeed {
     private func matchesDetail(_ identity: UUID, generation: UUID, summary: PullRequestSummary) -> Bool {
         guard self.generation == generation, !Task.isCancelled else { return false }
         if identity != verifiedCredentialGeneration {
@@ -646,12 +650,12 @@ final class PullRequestFeed {
 }
 
 extension PullRequestFeed {
+    private struct Entry {
+        weak var feed: PullRequestFeed?
+    }
+
     @MainActor
     private final class Scheduler {
-        private struct Entry {
-            weak var feed: PullRequestFeed?
-        }
-
         private var entries: [Key: Entry] = [:]
         private var hidden: [PullRequestFeed] = []
         private static let retainedCount = 6

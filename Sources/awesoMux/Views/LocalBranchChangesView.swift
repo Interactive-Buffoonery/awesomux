@@ -246,6 +246,9 @@ struct LocalBranchChangesView<Legacy: View>: View {
         .disabled(busy || refreshAction == nil || target == nil)
         .help(target == nil ? String(localized: "Refresh needs the original local terminal") : String(localized: "Refresh"))
     }
+}
+
+extension LocalBranchChangesView {
 
     private func status(_ text: String) -> some View {
         Text(text)

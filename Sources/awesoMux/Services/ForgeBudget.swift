@@ -5,15 +5,15 @@ actor ForgeBudget {
     static let shared = ForgeBudget()
     nonisolated static let quotaDidChange = Notification.Name("ForgeBudget.quotaDidChange")
 
-    struct QuotaStatus: Sendable {
-        struct Observation: Sendable {
-            let remaining: Int
-            let limit: Int
-            let used: Int?
-            let reset: Date?
-            let resource: ForgeQuotaResource?
-        }
+    struct Observation: Sendable {
+        let remaining: Int
+        let limit: Int
+        let used: Int?
+        let reset: Date?
+        let resource: ForgeQuotaResource?
+    }
 
+    struct QuotaStatus: Sendable {
         struct Gate: Sendable {
             let reason: ForgeBudgetPauseReason
             let until: Date?
@@ -73,14 +73,14 @@ actor ForgeBudget {
     }
 
     private struct Launch {
-        let at: ContinuousClock.Instant
+        let launchedAt: ContinuousClock.Instant
         let action: UUID?
     }
 
     private let clock = ContinuousClock()
     private let persistenceKey = "forgeProviderPauses.v1"
     private var providerPauses: [String: [ForgeBudgetPauseReason: Deadline]] = [:]
-    private var quotaObservations: [Lane: QuotaStatus.Observation] = [:]
+    private var quotaObservations: [Lane: Observation] = [:]
     private var connectivityGenerations: [String: UUID] = [:]
     private var failures: [Lane: Failure] = [:]
     private var secondaryFailures: [Lane: Int] = [:]
@@ -197,7 +197,9 @@ actor ForgeBudget {
         }
         return QuotaStatus(observation: quotaObservations[lane], gate: gate)
     }
+}
 
+extension ForgeBudget {
     private func cancel(_ id: UUID) {
         guard let index = pending.firstIndex(where: { $0.id == id }) else { return }
         pending.remove(at: index).continuation.resume(throwing: CancellationError())
@@ -215,7 +217,7 @@ actor ForgeBudget {
         }
         automaticReady = automaticReady.filter { $0.value.advanced(by: .seconds(10)) > now }
         resourceLaunches = resourceLaunches.compactMapValues { launches in
-            let recent = launches.filter { $0.value.at.duration(to: now) < .seconds(20) }
+            let recent = launches.filter { $0.value.launchedAt.duration(to: now) < .seconds(20) }
             return recent.isEmpty ? nil : recent
         }
 
@@ -318,7 +320,7 @@ actor ForgeBudget {
             .filter { lane.overlaps($0.key) }
             .compactMap { $0.value[request.resource] }
             .filter { request.action == nil || $0.action != request.action }
-            .map(\.at)
+            .map(\.launchedAt)
             .max()
         if request.countsHTTP, let latest, latest.advanced(by: pace) > now {
             return .paused(
@@ -345,7 +347,7 @@ actor ForgeBudget {
     private func recordLaunch(_ request: Request) {
         let now = clock.now
         let lane = request.admissionLane
-        resourceLaunches[lane, default: [:]][request.resource] = Launch(at: now, action: request.action)
+        resourceLaunches[lane, default: [:]][request.resource] = Launch(launchedAt: now, action: request.action)
         if request.countsHTTP {
             counters.httpAttempts += 1
         } else {
@@ -358,7 +360,9 @@ actor ForgeBudget {
             automaticReady[lane] = now.advanced(by: .seconds(interval))
         }
     }
+}
 
+extension ForgeBudget {
     private func record(_ feedback: ForgeBudgetFeedback, for request: Request, generation: UUID) -> ForgeBudgetError? {
         let lane = request.lane
         let wall = Date()

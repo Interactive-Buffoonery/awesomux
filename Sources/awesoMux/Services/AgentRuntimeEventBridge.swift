@@ -15,13 +15,13 @@ final class AgentRuntimeEventBridge {
     private let diagnosticEventHandler: (LocalDiagnosticEventInput) -> Void
     private let initialSnapshotInterposer: ((URL) -> Void)?
 
-    private final class Watch {
-        enum InitialSnapshotState {
-            case pending
-            case captured(AgentRuntimeEventFile.Generation, AgentRuntimeEvent?)
-            case complete
-        }
+    private enum InitialSnapshotState {
+        case pending
+        case captured(AgentRuntimeEventFile.Generation, AgentRuntimeEvent?)
+        case complete
+    }
 
+    private final class Watch {
         let fileURL: URL
         let applyEvent: (AgentRuntimeEvent) -> Void
         var offset: UInt64
@@ -149,7 +149,9 @@ final class AgentRuntimeEventBridge {
     func retrySourceForTesting(paneID: TerminalPane.ID) {
         startSource(for: paneID)
     }
+}
 
+extension AgentRuntimeEventBridge {
     // MARK: - Dispatch source lifecycle
 
     /// Open the event file with `O_RDONLY | O_NOFOLLOW | O_CLOEXEC` and arm
@@ -378,7 +380,9 @@ final class AgentRuntimeEventBridge {
         // creation cannot disappear into a later "initial" snapshot.
         watch.initialSnapshotState = .complete
     }
+}
 
+extension AgentRuntimeEventBridge {
     // MARK: - App activation
 
     private func observeActivationState(initialIsAppActive: Bool?) {

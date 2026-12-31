@@ -35,7 +35,7 @@ enum PublishedChangesComparison: String, CaseIterable, Identifiable, Sendable {
 struct PublishedChangesSnapshot: Sendable {
     let revision: PublishedChangesRevision
     let from: String
-    let to: String
+    let destination: String
     let comparison: PublishedChangesComparison
     let patch: UnifiedPatch
     let fallback: PublishedChangesFallback?
@@ -56,6 +56,34 @@ enum PublishedChangesFailure: Error {
     case rewrittenHistory
 }
 
+private struct PublishedChange: Decodable {
+    let filename: String
+    let previousFilename: String?
+    let status: String
+    let patch: String?
+    let changes: Int
+
+    enum CodingKeys: String, CodingKey {
+        case filename, status, patch, changes
+        case previousFilename = "previous_filename"
+    }
+}
+
+private struct PublishedCompareResponse: Decodable {
+    struct Commit: Decodable { let sha: String }
+
+    let status: String
+    let baseCommit: Commit
+    let mergeBaseCommit: Commit
+    let files: [PublishedChange]?
+
+    enum CodingKeys: String, CodingKey {
+        case status, files
+        case baseCommit = "base_commit"
+        case mergeBaseCommit = "merge_base_commit"
+    }
+}
+
 enum PublishedChangesLoader {
     private struct Range {
         let start: String
@@ -63,34 +91,12 @@ enum PublishedChangesLoader {
         let requiresAncestry: Bool
     }
 
-    private struct CompareResponse: Decodable {
-        struct Commit: Decodable {
-            let sha: String
-        }
-
-        struct Change: Decodable {
-            let filename: String
-            let previousFilename: String?
-            let status: String
-            let patch: String?
-            let changes: Int
-
-            enum CodingKeys: String, CodingKey {
-                case filename, status, patch, changes
-                case previousFilename = "previous_filename"
-            }
-        }
-
-        let status: String
-        let baseCommit: Commit
-        let mergeBaseCommit: Commit
-        let files: [Change]?
-
-        enum CodingKeys: String, CodingKey {
-            case status, files
-            case baseCommit = "base_commit"
-            case mergeBaseCommit = "merge_base_commit"
-        }
+    struct Source: Sendable {
+        let repository: ForgeRepository
+        let number: Int
+        let revision: PublishedChangesRevision
+        let localSource: ForgeDiscovery.Source?
+        let credentialGeneration: UUID
     }
 
     private static let maximumBytes = BranchChangesOpener.diffMaximumOutputBytes
@@ -111,11 +117,11 @@ enum PublishedChangesLoader {
     )
 
     static func load(
-        repository: ForgeRepository, number: Int, revision: PublishedChangesRevision, expectedFileCount: Int?,
-        comparison: PublishedChangesComparison, firstSeen: PublishedChangesRevision?, reviewed: PublishedChangesRevision?,
-        localSource: ForgeDiscovery.Source?, credentialGeneration: UUID
+        source: Source, expectedFileCount: Int?, comparison: PublishedChangesComparison,
+        firstSeen: PublishedChangesRevision?, reviewed: PublishedChangesRevision?
     ) async throws -> PublishedChangesSnapshot {
-        try await verify(repository, credentialGeneration)
+        try await verify(source.repository, source.credentialGeneration)
+        let revision = source.revision
         let entire = Range(start: revision.base, end: revision.head, requiresAncestry: false)
         let range: Range
         switch comparison {
@@ -134,9 +140,8 @@ enum PublishedChangesLoader {
             }
             if let unavailable {
                 return try await load(
-                    range: entire, revision: revision, comparison: .entire, fallback: unavailable,
-                    repository: repository, number: number, expectedFileCount: expectedFileCount,
-                    localSource: localSource, credentialGeneration: credentialGeneration
+                    range: entire, source: source, comparison: .entire, fallback: unavailable,
+                    expectedFileCount: expectedFileCount
                 )
             }
             guard let checkpoint else { throw PublishedChangesFailure.unsupportedComparison }
@@ -145,34 +150,34 @@ enum PublishedChangesLoader {
 
         do {
             return try await load(
-                range: range, revision: revision, comparison: comparison, fallback: nil,
-                repository: repository, number: number,
-                expectedFileCount: comparison == .entire ? expectedFileCount : nil,
-                localSource: localSource, credentialGeneration: credentialGeneration
+                range: range, source: source, comparison: comparison, fallback: nil,
+                expectedFileCount: comparison == .entire ? expectedFileCount : nil
             )
         } catch  where range.requiresAncestry {
-            let fallback: PublishedChangesFallback
-            switch error {
-            case PublishedChangesFailure.rewrittenHistory:
-                fallback = .rewrittenHistory
-            case ForgeError.notFound:
-                fallback = .unavailableCheckpoint
-            default:
-                throw error
-            }
+            let fallback = try fallbackReason(for: error)
             return try await load(
-                range: entire, revision: revision, comparison: .entire, fallback: fallback,
-                repository: repository, number: number, expectedFileCount: expectedFileCount,
-                localSource: localSource, credentialGeneration: credentialGeneration
+                range: entire, source: source, comparison: .entire, fallback: fallback,
+                expectedFileCount: expectedFileCount
             )
         }
     }
 
+    private static func fallbackReason(for error: any Error) throws -> PublishedChangesFallback {
+        switch error {
+        case PublishedChangesFailure.rewrittenHistory: return .rewrittenHistory
+        case ForgeError.notFound: return .unavailableCheckpoint
+        default: throw error
+        }
+    }
+
     private static func load(
-        range: Range, revision: PublishedChangesRevision, comparison: PublishedChangesComparison,
-        fallback: PublishedChangesFallback?, repository: ForgeRepository, number: Int,
-        expectedFileCount: Int?, localSource: ForgeDiscovery.Source?, credentialGeneration: UUID
+        range: Range, source: Source, comparison: PublishedChangesComparison,
+        fallback: PublishedChangesFallback?, expectedFileCount: Int?
     ) async throws -> PublishedChangesSnapshot {
+        let repository = source.repository
+        let number = source.number
+        let localSource = source.localSource
+        let credentialGeneration = source.credentialGeneration
         guard PublishedChangesRevision.isObjectID(range.start), PublishedChangesRevision.isObjectID(range.end),
             number > 0, SourceControlRemote.normalizedSlug(repository.slug) == repository.slug
         else { throw PublishedChangesFailure.unsupportedComparison }
@@ -197,7 +202,7 @@ enum PublishedChangesLoader {
 
         try await verify(repository, credentialGeneration)
         return PublishedChangesSnapshot(
-            revision: revision, from: from, to: range.end, comparison: comparison, patch: patch,
+            revision: source.revision, from: from, destination: range.end, comparison: comparison, patch: patch,
             fallback: fallback, credentialGeneration: credentialGeneration
         )
     }
@@ -269,7 +274,7 @@ enum PublishedChangesLoader {
         )
         guard response.credentialGeneration == credentialGeneration else { throw PublishedChangesFailure.identityChanged }
         guard response.data.count <= maximumBytes else { throw PublishedChangesFailure.tooLarge }
-        guard let payload = try? JSONDecoder().decode(CompareResponse.self, from: response.data),
+        guard let payload = try? JSONDecoder().decode(PublishedCompareResponse.self, from: response.data),
             payload.baseCommit.sha.lowercased() == range.start,
             PublishedChangesRevision.isObjectID(payload.mergeBaseCommit.sha),
             ["ahead", "behind", "diverged", "identical"].contains(payload.status),

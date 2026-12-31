@@ -193,11 +193,11 @@ struct PublishedChangesView: View {
     @ViewBuilder
     private var revisionLabel: some View {
         if let snapshot = visibleSnapshot {
-            Text("\(String(snapshot.from.prefix(7))) → \(String(snapshot.to.prefix(7)))")
+            Text("\(String(snapshot.from.prefix(7))) → \(String(snapshot.destination.prefix(7)))")
                 .awFont(AwFont.Mono.pill)
                 .foregroundStyle(Color.aw.text2)
                 .lineLimit(1)
-                .help("\(snapshot.from) → \(snapshot.to)")
+                .help("\(snapshot.from) → \(snapshot.destination)")
         } else if let pinned {
             Text(String(pinned.head.prefix(7)))
                 .awFont(AwFont.Mono.pill)
@@ -256,7 +256,9 @@ struct PublishedChangesView: View {
         Button("Since last look") { select(.sinceReview, showsHistory: true) }
             .disabled(sinceLastLook)
     }
+}
 
+extension PublishedChangesView {
     @ViewBuilder
     private func patchContent(_ snapshot: PublishedChangesSnapshot) -> some View {
         if let fallback = snapshot.fallback {
@@ -291,7 +293,7 @@ struct PublishedChangesView: View {
         } else {
             UnifiedPatchView(
                 patch: snapshot.patch,
-                publishedHead: snapshot.comparison == .entire ? snapshot.to : nil,
+                publishedHead: snapshot.comparison == .entire ? snapshot.destination : nil,
                 jumpRequest: jump(for: snapshot),
                 findRequest: findRequest,
                 onReviewLine: canReview(snapshot) ? onReviewLine : nil,
@@ -312,7 +314,7 @@ struct PublishedChangesView: View {
                 }
             )
         }
-        if snapshot.comparison == .entire, snapshot.to == feed.summary?.headOID {
+        if snapshot.comparison == .entire, snapshot.destination == feed.summary?.headOID {
             reviewThreads(snapshot)
         }
         if sinceLastLook {
@@ -343,7 +345,7 @@ struct PublishedChangesView: View {
     private func reviewThreads(_ snapshot: PublishedChangesSnapshot) -> some View {
         let context = PullRequestConversationContext(pullRequest: identity, feed: feed)
         let matching = feed.discussion.threads.compactMap { thread -> ThreadLocation? in
-            guard thread.commitOID == snapshot.to, !thread.isOutdated, let line = thread.line else { return nil }
+            guard thread.commitOID == snapshot.destination, !thread.isOutdated, let line = thread.line else { return nil }
             let side: UnifiedPatch.Side
             switch thread.diffSide {
             case "LEFT": side = .old
@@ -360,7 +362,7 @@ struct PublishedChangesView: View {
                     ForEach(matching) { thread in
                         PullRequestReviewThreadCard(context: context, threadID: thread.id) {
                             threadJump = ReviewJump(
-                                base: snapshot.revision.base, head: snapshot.to,
+                                base: snapshot.revision.base, head: snapshot.destination,
                                 request: UnifiedPatchView.JumpRequest(location: thread.location), providerURL: thread.providerURL
                             )
                         }
@@ -468,7 +470,9 @@ struct PublishedChangesView: View {
     private func retry() {
         select(request?.comparison ?? .entire, showsHistory: sinceLastLook)
     }
+}
 
+extension PublishedChangesView {
     private func load(_ request: Request, key: SummaryKey) async {
         guard self.request == request else { return }
         attemptedRequest = request
@@ -488,9 +492,12 @@ struct PublishedChangesView: View {
             )
             try Task.checkCancellation()
             let result = try await PublishedChangesLoader.load(
-                repository: feed.repository, number: feed.number, revision: request.revision,
-                expectedFileCount: request.expectedFileCount, comparison: request.comparison, firstSeen: history?.firstSeen,
-                reviewed: history?.reviewed, localSource: localSource, credentialGeneration: key.credential
+                source: .init(
+                    repository: feed.repository, number: feed.number, revision: request.revision,
+                    localSource: localSource, credentialGeneration: key.credential
+                ),
+                expectedFileCount: request.expectedFileCount, comparison: request.comparison,
+                firstSeen: history?.firstSeen, reviewed: history?.reviewed
             )
             guard self.request == request, summaryKey == key, !Task.isCancelled else { return }
             loadedKey = key
@@ -524,7 +531,7 @@ struct PublishedChangesView: View {
 
     private func jump(for snapshot: PublishedChangesSnapshot) -> UnifiedPatchView.JumpRequest? {
         guard snapshot.comparison == .entire, let reviewJump = threadJump ?? reviewJump,
-            reviewJump.head == snapshot.to, reviewJump.base == snapshot.revision.base,
+            reviewJump.head == snapshot.destination, reviewJump.base == snapshot.revision.base,
             let location = patchLocation(for: reviewJump.request.location, in: snapshot.patch)
         else { return nil }
         return UnifiedPatchView.JumpRequest(location: location, id: reviewJump.request.id)
@@ -554,7 +561,7 @@ struct PublishedChangesView: View {
     }
 
     private func canMarkReviewed(_ snapshot: PublishedChangesSnapshot) -> Bool {
-        !isLoading && loadError == nil && !snapshot.patch.isTruncated && snapshot.to == snapshot.revision.head
+        !isLoading && loadError == nil && !snapshot.patch.isTruncated && snapshot.destination == snapshot.revision.head
             && summaryKey?.credential == snapshot.credentialGeneration
     }
 

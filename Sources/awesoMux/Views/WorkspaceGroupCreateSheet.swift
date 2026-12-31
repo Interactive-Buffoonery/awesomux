@@ -8,7 +8,7 @@ struct WorkspaceGroupCreateSheet: View {
     let onCreate: (String) -> Void
 
     @State private var draftName = ""
-    @State private var adjustmentAnnouncementGate = WorkspaceGroupNameAdjustmentAnnouncementGate()
+    @State private var adjustmentAnnouncementGate = GroupNameAdjustmentAnnouncementGate()
     @FocusState private var isNameFocused: Bool
 
     var body: some View {

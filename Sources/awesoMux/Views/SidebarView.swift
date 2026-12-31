@@ -562,14 +562,14 @@ struct SidebarView: View {
                         if activeDragKind == .group,
                             !isFiltering,
                             let groupDropIndex,
-                            let y = SidebarInsertionResolver.insertionY(
+                            let originY = SidebarInsertionResolver.insertionY(
                                 forInsertionIndex: groupDropIndex,
                                 orderedIDs: visibleGroupIDs,
                                 frames: dragGroupFrames,
                                 spacing: density.groupStackSpacing
                             )
                         {
-                            let clampedY = groupDropIndex == 0 ? max(0, y) : y
+                            let clampedY = groupDropIndex == 0 ? max(0, originY) : originY
                             SidebarGroupInsertionIndicator(tint: Color.aw.mauve)
                                 .offset(y: clampedY - SidebarGroupInsertionIndicator.height / 2)
                                 .allowsHitTesting(false)
@@ -941,6 +941,9 @@ struct SidebarView: View {
     private var isWorkspacesMode: Bool {
         !activityPanelOpen || displayMode == .collapsed || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+}
+
+extension SidebarView {
 
     /// Selection can land inside a collapsed group via more than notification
     /// clicks (⌘+number, prev/next workspace) — expanding here covers all of them
@@ -1157,6 +1160,9 @@ struct SidebarView: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
     }
+}
+
+extension SidebarView {
 
     /// Every sidebar path that creates a workspace goes through here, for the
     /// same reason `selectSession` is shared: so the INT-652 first-responder
@@ -1381,6 +1387,9 @@ struct SidebarView: View {
             topMatchID: attentionProjection.topMatch
         )
     }
+}
+
+extension SidebarView {
 
     /// Kept as one recognizable projection call so search-haystack additions
     /// remain localized (including agent-state tokens).
@@ -1603,6 +1612,9 @@ struct SidebarView: View {
     private func clearFilters() {
         searchText = ""
     }
+}
+
+extension SidebarView {
 
     /// Workspace move funnel for both drag drops and keyboard a11y actions.
     /// Mutates the store, then announces the landing position for VoiceOver.

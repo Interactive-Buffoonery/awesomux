@@ -118,7 +118,7 @@ struct WorkspaceGroupNameDraft {
 }
 
 @MainActor
-final class WorkspaceGroupNameAdjustmentAnnouncementGate {
+final class GroupNameAdjustmentAnnouncementGate {
     private var hasAnnouncedCurrentEdit = false
 
     func editingChanged() {

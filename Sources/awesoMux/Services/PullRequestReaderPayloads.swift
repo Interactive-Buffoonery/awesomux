@@ -1,11 +1,11 @@
 import Foundation
 
 struct GraphEnvelope<Value: Decodable & Sendable>: Decodable, Sendable {
+    struct Extensions: Decodable, Sendable { let code: String? }
+
     struct Failure: Decodable, Sendable {
         let type: String?
         let extensions: Extensions?
-
-        struct Extensions: Decodable, Sendable { let code: String? }
 
         var unsupported: Bool {
             guard let code = extensions?.code else { return false }
@@ -174,8 +174,9 @@ struct GraphThread: Decodable, Sendable {
 }
 
 struct GraphThreadPage: Decodable, Sendable {
+    struct Repository: Decodable, Sendable { let nameWithOwner: String }
+
     struct Target: Decodable, Sendable {
-        struct Repository: Decodable, Sendable { let nameWithOwner: String }
         let id: String
         let number: Int
         let repository: Repository
@@ -206,82 +207,125 @@ struct GraphDiscussion: Decodable, Sendable {
     }
 }
 
-struct RESTSummary: Decodable, Sendable {
-    struct Ref: Decodable, Sendable {
-        struct Repository: Decodable, Sendable {
-            let node_id: String
-            let full_name: String
-        }
-
-        let ref: String
-        let sha: String
-        let repo: Repository?
+struct RESTRefRepository: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case nodeID = "node_id"
+        case fullName = "full_name"
     }
 
-    let node_id: String
+    let nodeID: String
+    let fullName: String
+}
+
+struct RESTRef: Decodable, Sendable {
+    let ref: String
+    let sha: String
+    let repo: RESTRefRepository?
+}
+
+struct RESTSummary: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case nodeID = "node_id"
+        case number
+        case title
+        case body
+        case htmlURL = "html_url"
+        case user
+        case base
+        case head
+        case state
+        case merged
+        case changedFiles = "changed_files"
+        case draft
+        case mergeableState = "mergeable_state"
+        case updatedAt = "updated_at"
+    }
+
+    let nodeID: String
     let number: Int
     let title: String
     let body: String?
-    let html_url: String
+    let htmlURL: String
     let user: GraphActor?
-    let base: Ref
-    let head: Ref
+    let base: RESTRef
+    let head: RESTRef
     let state: String
     let merged: Bool
-    let changed_files: Int?
+    let changedFiles: Int?
     let draft: Bool?
-    let mergeable_state: String?
-    let updated_at: String
+    let mergeableState: String?
+    let updatedAt: String
 
     func summary(repository: ForgeRepository, number: Int) throws -> PullRequestSummary {
         guard self.number == number, let baseRepository = base.repo,
-            baseRepository.full_name.lowercased() == repository.slug,
-            let url = pullRequestURL(html_url, repository: repository, number: number),
+            baseRepository.fullName.lowercased() == repository.slug,
+            let url = pullRequestURL(htmlURL, repository: repository, number: number),
             let state = merged ? .merged : PullRequestSummary.State(rawValue: state.uppercased())
         else { throw ForgeError.invalidRequest }
         return PullRequestSummary(
-            id: node_id, repositoryID: baseRepository.node_id, number: number, title: title,
+            id: nodeID, repositoryID: baseRepository.nodeID, number: number, title: title,
             body: body ?? "", url: url, author: user?.login, baseRef: base.ref, headRef: head.ref,
             baseOID: base.sha, headOID: head.sha, state: state, reviewDecision: nil,
-            mergeState: mergeable_state?.uppercased(), viewerCanUpdate: nil, changedFiles: changed_files, isDraft: draft == true,
-            checkStatus: nil, activityMarker: updated_at
+            mergeState: mergeableState?.uppercased(), viewerCanUpdate: nil, changedFiles: changedFiles, isDraft: draft == true,
+            checkStatus: nil, activityMarker: updatedAt
         )
     }
 }
 
 struct RESTComment: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case nodeID = "node_id"
+        case user
+        case body
+        case htmlURL = "html_url"
+        case createdAt = "created_at"
+    }
+
     let id: Int
-    let node_id: String
+    let nodeID: String
     let user: GraphActor?
     let body: String?
-    let html_url: String?
-    let created_at: String
+    let htmlURL: String?
+    let createdAt: String
 
     var comment: PullRequestComment {
         PullRequestComment(
-            id: node_id, databaseID: id, author: user?.login, body: body ?? "",
-            url: safePullRequestLink(html_url), createdAt: created_at,
+            id: nodeID, databaseID: id, author: user?.login, body: body ?? "",
+            url: safePullRequestLink(htmlURL), createdAt: createdAt,
             viewerCanUpdate: nil, replyToID: nil)
     }
 }
 
-struct RESTChecks: Decodable, Sendable {
-    struct Check: Decodable, Sendable {
-        let node_id: String
-        let name: String
-        let status: String
-        let conclusion: String?
-        let details_url: String?
-
-        func check(head: String) -> PullRequestCheck {
-            PullRequestCheck(
-                id: node_id, name: name, status: status.uppercased(),
-                conclusion: conclusion?.uppercased(),
-                url: safePullRequestLink(details_url), headOID: head)
-        }
+struct RESTCheck: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case nodeID = "node_id"
+        case name
+        case status
+        case conclusion
+        case detailsURL = "details_url"
     }
 
-    let check_runs: [Check]
+    let nodeID: String
+    let name: String
+    let status: String
+    let conclusion: String?
+    let detailsURL: String?
+
+    func check(head: String) -> PullRequestCheck {
+        PullRequestCheck(
+            id: nodeID, name: name, status: status.uppercased(),
+            conclusion: conclusion?.uppercased(),
+            url: safePullRequestLink(detailsURL), headOID: head)
+    }
+}
+
+struct RESTChecks: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case checkRuns = "check_runs"
+    }
+
+    let checkRuns: [RESTCheck]
 }
 
 private func pullRequestURL(_ raw: String, repository: ForgeRepository, number: Int) -> URL? {
@@ -301,13 +345,19 @@ private func safePullRequestLink(_ raw: String?) -> URL? {
 }
 
 struct RESTStatusContext: Decodable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case context
+        case state
+        case targetURL = "target_url"
+    }
+
     let context: String
     let state: String
-    let target_url: String?
+    let targetURL: String?
 
     func check(head: String) -> PullRequestCheck {
         PullRequestCheck(
             id: "status:\(context)", name: context, status: state.uppercased(),
-            conclusion: nil, url: safePullRequestLink(target_url), headOID: head)
+            conclusion: nil, url: safePullRequestLink(targetURL), headOID: head)
     }
 }

@@ -154,6 +154,9 @@ struct SidebarStatusFooter: View {
             ? String(localized: "Show Workspaces Sidebar", comment: "Switch sidebar destination")
             : String(localized: "Show Agents Sidebar", comment: "Switch sidebar destination")
     }
+}
+
+extension SidebarStatusFooter {
 
     @ViewBuilder
     private func focusRing(_ control: Control) -> some View {

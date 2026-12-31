@@ -96,9 +96,9 @@ enum LayoutPresetStore {
     /// the name allowlist, sorted, capped. Invalid or missing directories list
     /// as empty — listing must never alert. Per-file validation (regular file,
     /// size, decode) happens at load time, when the user actually picks one.
-    // One synchronous bounded readdir at palette summon; move behind
-    // an off-main-actor snapshot if a pathological checked-in directory ever
-    // measurably stalls palette presentation.
+    /// One synchronous bounded readdir at palette summon; move behind
+    /// an off-main-actor snapshot if a pathological checked-in directory ever
+    /// measurably stalls palette presentation.
     static func listPresetNames(
         forWorkingDirectory workingDirectory: String,
         fileManager: FileManager = .default,

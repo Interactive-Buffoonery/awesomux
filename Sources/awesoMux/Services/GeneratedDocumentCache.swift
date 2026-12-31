@@ -29,9 +29,9 @@ import SecureFileIO
 /// work: after a relaunch the pane reattaches to a still-live agent with blank
 /// scrollback (ADR-0011), and a tab pointing at a purged file is exactly the
 /// dead end the prune-must-cover-`recentlyClosed` rule exists to prevent.
-// FileManager is documented as safe to use from multiple threads but does not
-// yet declare Sendable; the remaining stored values are Sendable. Same posture
-// as `RemoteMarkdownSnapshotFetcher`.
+/// FileManager is documented as safe to use from multiple threads but does not
+/// yet declare Sendable; the remaining stored values are Sendable. Same posture
+/// as `RemoteMarkdownSnapshotFetcher`.
 struct GeneratedDocumentCache: @unchecked Sendable {
     /// Deliberately never a bare `.md`. `RemoteMarkdownSnapshotFetcher` states
     /// the invariant every caller inherits: an app-authored copy is never
@@ -79,7 +79,7 @@ struct GeneratedDocumentCache: @unchecked Sendable {
     }
 
     /// Same-process write leases, keyed by standardized directory and file paths.
-    // `nonisolated(unsafe)` promise: accessed only under `pruneStateLock`.
+    /// `nonisolated(unsafe)` promise: accessed only under `pruneStateLock`.
     nonisolated(unsafe) private static var authoredPaths: [String: [String: AuthoredPathState]] = [:]
     nonisolated(unsafe) private static var nextPruneID = 0
     nonisolated(unsafe) private static var completedPruneIDs: [String: Int] = [:]

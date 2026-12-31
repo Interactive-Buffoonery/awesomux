@@ -178,9 +178,9 @@ private extension Bundle {
         let version = object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         let build = object(forInfoDictionaryKey: "CFBundleVersion") as? String
         switch (version, build) {
-        case let (.some(v), .some(b)): return "\(v) (\(b))"
-        case let (.some(v), .none): return v
-        case let (.none, .some(b)): return b
+        case let (.some(version), .some(build)): return "\(version) (\(build))"
+        case let (.some(version), .none): return version
+        case let (.none, .some(build)): return build
         case (.none, .none): return "Development"
         }
     }

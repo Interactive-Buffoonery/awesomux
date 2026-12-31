@@ -144,11 +144,11 @@ struct PaneDragSource: NSViewRepresentable {
         override func mouseDragged(with event: NSEvent) {
             guard let mouseDownPoint else { return }
             let current = convert(event.locationInWindow, from: nil)
-            let dx = current.x - mouseDownPoint.x
-            let dy = current.y - mouseDownPoint.y
+            let deltaX = current.x - mouseDownPoint.x
+            let deltaY = current.y - mouseDownPoint.y
             // 3pt mirrors AppKit's own drag-detection slop; below it the gesture
             // is still a click, not a drag.
-            guard (dx * dx + dy * dy) >= 9 else { return }
+            guard (deltaX * deltaX + deltaY * deltaY) >= 9 else { return }
             self.mouseDownPoint = nil
             beginDrag(with: event)
         }
@@ -385,7 +385,7 @@ enum PaneDropZoneResolver {
 struct PaneDropZoneValidity {
     var left: Bool
     var right: Bool
-    var up: Bool
+    var top: Bool
     var down: Bool
     var center: Bool
 
@@ -393,7 +393,7 @@ struct PaneDropZoneValidity {
         switch zone {
         case .edge(.left): left
         case .edge(.right): right
-        case .edge(.up): up
+        case .edge(.up): top
         case .edge(.down): down
         case .center: center
         }
@@ -419,7 +419,7 @@ struct PaneDropZoneValidity {
         return PaneDropZoneValidity(
             left: canMove(.left),
             right: canMove(.right),
-            up: canMove(.up),
+            top: canMove(.up),
             down: canMove(.down),
             center: sessionStore.canSwapPanes(
                 firstID: draggedPaneID,
@@ -656,24 +656,24 @@ struct PaneDropZonesOverlay: View {
 
     private func zoneFrame(_ zone: PaneDropZone, in size: CGSize) -> CGRect {
         let inset = PaneDropZoneResolver.edgeInset
-        let w = size.width
-        let h = size.height
+        let width = size.width
+        let height = size.height
         switch zone {
         case .center:
             return CGRect(
-                x: w * inset,
-                y: h * inset,
-                width: w * (1 - 2 * inset),
-                height: h * (1 - 2 * inset)
+                x: width * inset,
+                y: height * inset,
+                width: width * (1 - 2 * inset),
+                height: height * (1 - 2 * inset)
             )
         case .edge(.left):
-            return CGRect(x: 0, y: 0, width: w * inset, height: h)
+            return CGRect(x: 0, y: 0, width: width * inset, height: height)
         case .edge(.right):
-            return CGRect(x: w * (1 - inset), y: 0, width: w * inset, height: h)
+            return CGRect(x: width * (1 - inset), y: 0, width: width * inset, height: height)
         case .edge(.up):
-            return CGRect(x: 0, y: 0, width: w, height: h * inset)
+            return CGRect(x: 0, y: 0, width: width, height: height * inset)
         case .edge(.down):
-            return CGRect(x: 0, y: h * (1 - inset), width: w, height: h * inset)
+            return CGRect(x: 0, y: height * (1 - inset), width: width, height: height * inset)
         }
     }
 

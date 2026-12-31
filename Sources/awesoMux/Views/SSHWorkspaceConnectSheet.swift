@@ -225,6 +225,9 @@ struct SSHWorkspaceConnectSheet: View {
                 sessionName = value
             })
     }
+}
+
+extension SSHWorkspaceConnectSheet {
 
     private func clearChosenSession() {
         guard chosenSession != nil else { return }

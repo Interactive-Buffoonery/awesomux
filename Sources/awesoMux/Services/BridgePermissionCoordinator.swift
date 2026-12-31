@@ -301,7 +301,9 @@ final class BridgePermissionCoordinator {
         }
         resolveLocally(id: resolved.inReplyTo, event: event, writeDenyFrame: false)
     }
+}
 
+extension BridgePermissionCoordinator {
     // MARK: - User decisions (banner buttons / focus command)
 
     /// The banner's Allow. `scope: .once` from the two-button banner; the
@@ -523,7 +525,9 @@ final class BridgePermissionCoordinator {
         expiryTask = nil
         publish()
     }
+}
 
+extension BridgePermissionCoordinator {
     // MARK: - Shared resolution / publishing
 
     /// Resolves an id with a helper-driven terminal event (no decision from the

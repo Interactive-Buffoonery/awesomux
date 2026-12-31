@@ -349,7 +349,9 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
             )
         }
     }
+}
 
+extension ProcessAgentPluginRunner {
     // MARK: Confirmation
 
     func confirmation(
@@ -567,7 +569,9 @@ struct ProcessAgentPluginRunner: AgentPluginRunner {
     }
 
     // MARK: - Shared CLI mutation runner
+}
 
+extension ProcessAgentPluginRunner {
     /// A single argv-mutation step: whether it changed provider state, so a later
     /// failure can be reported as repairable only when something was actually
     /// mutated. Providers that mutate at every step pass
