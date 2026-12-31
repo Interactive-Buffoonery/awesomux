@@ -70,26 +70,14 @@ extension AwesoMuxApp {
         else { return }
         projectTranscriptOpenTask?.cancel()
         projectTranscriptFocusIntent?.cancel()
-        let context = request.context
-        var focusIntent = documentTabActions.beginFocusIntentDismissingSheet(
-            in: NSApp.awesoMuxPrimaryContentWindow, initiatingEvent: NSApp.currentEvent,
-            isContextCurrent: { [sessionStore, appSettingsStore] in
-                Self.projectTranscriptBrowserContext(
-                    store: sessionStore, integrations: appSettingsStore.agentIntegrations.value
-                ) == context
-            }
-        )
+        var focusIntent = projectTranscriptIntent(for: request.context)
         projectTranscriptFocusIntent = focusIntent
         projectTranscriptBrowserRequest = nil
         let gate = projectTranscriptRenderGate
         let stamp = gate.claim()
         projectTranscriptOpenTask = Task { @MainActor in
             defer { focusIntent?.cancel() }
-            TerminalAccessibilityAnnouncer.announce(
-                String(
-                    localized: "Opening agent transcript.",
-                    comment: "VoiceOver announcement when rendering a pane's agent transcript starts"
-                ))
+            announceTranscriptOpening()
             let worker = Task.detached(priority: .userInitiated) {
                 AgentTranscriptOpener.openProjectTranscript(
                     entry, projectDirectory: URL(fileURLWithPath: request.context.directory),
@@ -110,20 +98,34 @@ extension AwesoMuxApp {
                 }
                 return
             }
-            AgentTranscriptCompletion.apply(
-                result,
-                paneID: request.context.paneID,
-                store: sessionStore,
-                completeWrite: { AgentTranscriptStore().completeWrite(at: $0) },
-                schedulePrune: { SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore) },
-                alert: showAgentTranscriptFailureAlert,
-                requestFocus: { tabID, sessionID in
-                    if documentTabActions.requestFocusAfterSheet(for: tabID, in: sessionID, intent: focusIntent) {
-                        focusIntent = nil
-                    }
+            applyTranscript(result, paneID: request.context.paneID) { tabID, sessionID in
+                if documentTabActions.requestFocusAfterSheet(for: tabID, in: sessionID, intent: focusIntent) {
+                    focusIntent = nil
                 }
-            )
+            }
         }
+    }
+
+    private func projectTranscriptIntent(
+        for context: ProjectTranscriptBrowserContext
+    ) -> DocumentComposeTabActionHandler.FocusIntent? {
+        documentTabActions.beginFocusIntentDismissingSheet(
+            in: NSApp.awesoMuxPrimaryContentWindow, initiatingEvent: NSApp.currentEvent,
+            isContextCurrent: { [sessionStore, appSettingsStore] in
+                Self.projectTranscriptBrowserContext(
+                    store: sessionStore, integrations: appSettingsStore.agentIntegrations.value
+                ) == context
+            }
+        )
+    }
+
+    private func announceTranscriptOpening() {
+        TerminalAccessibilityAnnouncer.announce(
+            String(
+                localized: "Opening agent transcript.",
+                comment: "VoiceOver announcement when rendering a pane's agent transcript starts"
+            )
+        )
     }
 
     /// Renders the active pane's agent session to Markdown and opens it beside
@@ -170,50 +172,53 @@ extension AwesoMuxApp {
             defer { focusIntent?.cancel() }
             // Matches the remote-Markdown document load: announce the start,
             // then the outcome. Failure keeps announcing through its alert.
-            TerminalAccessibilityAnnouncer.announce(
-                String(
-                    localized: "Opening agent transcript.",
-                    comment: "VoiceOver announcement when rendering a pane's agent transcript starts"
-                )
-            )
+            announceTranscriptOpening()
             let result = await Task.detached(priority: .userInitiated) {
-                () -> Result<OpenedAgentTranscript, AgentTranscriptOpenFailure> in
-                var firstFailure: AgentTranscriptOpenFailure?
-                for attempt in attempts {
-                    let outcome = AgentTranscriptOpener.open(
-                        agentKind: attempt.kind,
-                        executionPlan: executionPlan,
-                        configHome: attempt.configHome,
-                        reportedSessionID: reportedSessionID
-                    )
-                    if case .failure(let failure) = outcome {
-                        firstFailure = firstFailure ?? failure
-                        continue
-                    }
-                    return outcome
-                }
-                return .failure(firstFailure ?? .unavailable(.notFound))
+                Self.resolveTranscript(attempts: attempts, executionPlan: executionPlan, reportedSessionID: reportedSessionID)
             }.value
 
-            AgentTranscriptCompletion.apply(
-                result,
-                paneID: paneID,
-                store: sessionStore,
-                completeWrite: { AgentTranscriptStore().completeWrite(at: $0) },
-                schedulePrune: { SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore) },
-                alert: showAgentTranscriptFailureAlert,
-                requestFocus: { tabID, sessionID in
-                    guard let intent = focusIntent else { return }
-                    if documentTabActions.requestFocus(
-                        for: tabID,
-                        in: sessionID,
-                        intent: intent
-                    ) {
-                        focusIntent = nil
-                    }
+            applyTranscript(result, paneID: paneID) { tabID, sessionID in
+                guard let intent = focusIntent else { return }
+                if documentTabActions.requestFocus(for: tabID, in: sessionID, intent: intent) {
+                    focusIntent = nil
                 }
-            )
+            }
         }
+    }
+
+    nonisolated private static func resolveTranscript(
+        attempts: [(kind: AgentKind, configHome: URL)], executionPlan: PaneExecutionPlan, reportedSessionID: String?
+    ) -> Result<OpenedAgentTranscript, AgentTranscriptOpenFailure> {
+        var firstFailure: AgentTranscriptOpenFailure?
+        for attempt in attempts {
+            let outcome = AgentTranscriptOpener.open(
+                agentKind: attempt.kind,
+                executionPlan: executionPlan,
+                configHome: attempt.configHome,
+                reportedSessionID: reportedSessionID
+            )
+            if case .failure(let failure) = outcome {
+                firstFailure = firstFailure ?? failure
+                continue
+            }
+            return outcome
+        }
+        return .failure(firstFailure ?? .unavailable(.notFound))
+    }
+
+    private func applyTranscript(
+        _ result: Result<OpenedAgentTranscript, AgentTranscriptOpenFailure>, paneID: TerminalPane.ID,
+        requestFocus: @escaping (DocumentPane.ID, TerminalSession.ID) -> Void
+    ) {
+        AgentTranscriptCompletion.apply(
+            result,
+            paneID: paneID,
+            store: sessionStore,
+            completeWrite: { AgentTranscriptStore().completeWrite(at: $0) },
+            schedulePrune: { SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore) },
+            alert: showAgentTranscriptFailureAlert,
+            requestFocus: requestFocus
+        )
     }
 
     /// Re-fetches the remote Markdown file behind one document tab. Same apply
