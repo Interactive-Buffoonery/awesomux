@@ -4,20 +4,7 @@ import Foundation
 public enum SelectionSourceMapping {
     public static func sourceSpan(forSelectedUTF16 sel: Range<Int>, in doc: RenderedDocument) -> Range<Int>? {
         guard !sel.isEmpty else { return nil }
-        var cursor = 0
-        var covered: [(run: RenderedRun, utf16InRun: Range<Int>)] = []
-        var firstCoveredRunIndex: Int?
-        var lastCoveredRunIndex: Int?
-        for (index, run) in doc.runs.enumerated() {
-            let len = run.text.utf16.count
-            let runRange = cursor..<(cursor + len); cursor += len
-            guard run.sourceRange != nil else { continue }
-            let lo = max(runRange.lowerBound, sel.lowerBound), hi = min(runRange.upperBound, sel.upperBound)
-            guard lo < hi else { continue }
-            covered.append((run, (lo - runRange.lowerBound)..<(hi - runRange.lowerBound)))
-            if firstCoveredRunIndex == nil { firstCoveredRunIndex = index }
-            lastCoveredRunIndex = index
-        }
+        let (covered, indices) = coveredRuns(in: doc, selection: sel)
         guard !covered.isEmpty else { return nil }
         // Reject invalid UTF-16 endpoints before markup fallback could widen them.
         guard let firstCovered = covered.first, let lastCovered = covered.last,
@@ -45,9 +32,9 @@ public enum SelectionSourceMapping {
         // separators in the run sequence and are caught by the separator scan below.
         //
         if covered.count >= 2 {
-            if let first = firstCoveredRunIndex, let last = lastCoveredRunIndex, last > first {
+            if let indices, indices.upperBound > indices.lowerBound {
                 // Check the runs strictly between first and last for block boundaries.
-                let between = doc.runs[(first + 1)..<last]
+                let between = doc.runs[(indices.lowerBound + 1)..<indices.upperBound]
                 if between.contains(where: { $0.text == "\n\n" }) { return nil }
             }
         }
@@ -59,14 +46,36 @@ public enum SelectionSourceMapping {
             $0.run.sourceRange!.upperBound == $1.run.sourceRange!.lowerBound
         }
         if allPrecise && contiguous {
-            let lo = firstCovered.run.sourceRange!.lowerBound + lowerByteOffset
-            let hi = lastCovered.run.sourceRange!.lowerBound + upperByteOffset
-            return lo < hi ? lo..<hi : nil
+            let lower = firstCovered.run.sourceRange!.lowerBound + lowerByteOffset
+            let upper = lastCovered.run.sourceRange!.lowerBound + upperByteOffset
+            return lower < upper ? lower..<upper : nil
         }
         // Markup-crossing or non-precise → snap to enclosing top-level constructs (markup-safe).
-        let lo = covered.map { $0.run.enclosingRange?.lowerBound ?? $0.run.sourceRange!.lowerBound }.min()!
-        let hi = covered.map { $0.run.enclosingRange?.upperBound ?? $0.run.sourceRange!.upperBound }.max()!
-        return lo < hi ? lo..<hi : nil
+        let lower = covered.map { $0.run.enclosingRange?.lowerBound ?? $0.run.sourceRange!.lowerBound }.min()!
+        let upper = covered.map { $0.run.enclosingRange?.upperBound ?? $0.run.sourceRange!.upperBound }.max()!
+        return lower < upper ? lower..<upper : nil
+    }
+
+    private static func coveredRuns(
+        in doc: RenderedDocument,
+        selection sel: Range<Int>
+    ) -> (runs: [(run: RenderedRun, utf16InRun: Range<Int>)], indices: ClosedRange<Int>?) {
+        var cursor = 0
+        var covered: [(run: RenderedRun, utf16InRun: Range<Int>)] = []
+        var firstCoveredRunIndex: Int?
+        var lastCoveredRunIndex: Int?
+        for (index, run) in doc.runs.enumerated() {
+            let len = run.text.utf16.count
+            let runRange = cursor..<(cursor + len); cursor += len
+            guard run.sourceRange != nil else { continue }
+            let lower = max(runRange.lowerBound, sel.lowerBound), upper = min(runRange.upperBound, sel.upperBound)
+            guard lower < upper else { continue }
+            covered.append((run, (lower - runRange.lowerBound)..<(upper - runRange.lowerBound)))
+            if firstCoveredRunIndex == nil { firstCoveredRunIndex = index }
+            lastCoveredRunIndex = index
+        }
+        guard let firstCoveredRunIndex, let lastCoveredRunIndex else { return (covered, nil) }
+        return (covered, firstCoveredRunIndex...lastCoveredRunIndex)
     }
 
     /// True if the source span overlaps any run that already carries a comment markID,
@@ -119,13 +128,13 @@ public enum SelectionSourceMapping {
             let start = cursor
             cursor += run.text.utf16.count
             guard target < cursor else { continue }
-            guard let sr = run.sourceRange else {
+            guard let sourceRange = run.sourceRange else {
                 return doc.runs[(index + 1)...]
                     .first(where: { $0.sourceRange != nil })?
                     .sourceRange?.lowerBound
             }
             let intraRun = utf8Prefix(of: run.text, utf16Length: target - start)
-            return max(sr.lowerBound, min(sr.lowerBound + intraRun, sr.upperBound - 1))
+            return max(sourceRange.lowerBound, min(sourceRange.lowerBound + intraRun, sourceRange.upperBound - 1))
         }
         return nil
     }
@@ -148,12 +157,12 @@ public enum SelectionSourceMapping {
             let start = cursor
             let len = run.text.utf16.count
             cursor += len
-            guard let sr = run.sourceRange else { continue }
-            if sr.lowerBound <= target, target < sr.upperBound {
-                return start + utf16Prefix(of: run.text, utf8Length: target - sr.lowerBound)
+            guard let sourceRange = run.sourceRange else { continue }
+            if sourceRange.lowerBound <= target, target < sourceRange.upperBound {
+                return start + utf16Prefix(of: run.text, utf8Length: target - sourceRange.lowerBound)
             }
-            if sr.upperBound <= target, preceding.map({ sr.upperBound > $0.upper }) ?? true {
-                preceding = (sr.upperBound, start + len)
+            if sourceRange.upperBound <= target, preceding.map({ sourceRange.upperBound > $0.upper }) ?? true {
+                preceding = (sourceRange.upperBound, start + len)
             }
         }
         return preceding?.renderedEnd
@@ -168,9 +177,9 @@ public enum SelectionSourceMapping {
     private static func utf8Prefix(of text: String, utf16Length: Int) -> Int {
         var u16 = 0, bytes = 0
         for scalar in text.unicodeScalars {
-            let w = UTF16.width(scalar)
-            guard u16 + w <= utf16Length else { break }
-            u16 += w
+            let width = UTF16.width(scalar)
+            guard u16 + width <= utf16Length else { break }
+            u16 += width
             bytes += UTF8.width(scalar)
         }
         return bytes
@@ -183,9 +192,9 @@ public enum SelectionSourceMapping {
     private static func utf16Prefix(of text: String, utf8Length: Int) -> Int {
         var u16 = 0, bytes = 0
         for scalar in text.unicodeScalars {
-            let w = UTF8.width(scalar)
-            guard bytes + w <= utf8Length else { break }
-            bytes += w
+            let width = UTF8.width(scalar)
+            guard bytes + width <= utf8Length else { break }
+            bytes += width
             u16 += UTF16.width(scalar)
         }
         return u16

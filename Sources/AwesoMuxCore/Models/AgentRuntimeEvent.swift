@@ -98,8 +98,8 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
         }
 
         do {
-            let payload = try decoder.decode(Payload.self, from: data)
-            guard payload.v == supportedVersion else {
+            let payload = try decoder.decode(RuntimeEventPayload.self, from: data)
+            guard payload.version == supportedVersion else {
                 return nil
             }
             let documentPath: String?
@@ -114,26 +114,8 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
                 documentPath = nil
             }
 
-            // Scope enforcement at the trust boundary: `touchedPath` only means
-            // "a Claude Code tool just wrote this Markdown file".
-            // The bundled helper only sets it on a claude-code PostToolUse
-            // (`.toolEnd`) event, but the event file is same-UID-writable, so a
-            // forged event on another source/phase must not smuggle a path into
-            // the recent-links surface. An invalid path is dropped without
-            // dropping the whole event, since a real `.toolEnd` still carries a
-            // load-bearing execution transition.
-            let touchedPath: String?
-            if payload.source == .claudeCode || payload.source == .antigravity,
-                payload.phase == .toolEnd,
-                let rawPath = payload.touchedPath?.value
-            {
-                touchedPath = validatedTouchedPath(rawPath)
-            } else {
-                touchedPath = nil
-            }
-
             return AgentRuntimeEvent(
-                version: payload.v,
+                version: payload.version,
                 source: payload.source,
                 kind: payload.kind,
                 executionState: payload.execution,
@@ -150,7 +132,7 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
                 ),
                 title: payload.title,
                 documentPath: documentPath,
-                touchedPath: touchedPath,
+                touchedPath: validatedTouchedPath(in: payload),
                 timestamp: payload.timestamp?.date
             )
         } catch {
@@ -198,90 +180,114 @@ public struct AgentRuntimeEvent: Equatable, Sendable {
         return validated
     }
 
-    private struct Payload: Decodable {
-        var v: Int
-        var source: AgentRuntimeSource
-        var kind: AgentKind?
-        var execution: AgentExecutionState?
-        var attentionReason: AttentionReason?
-        var state: AgentState?
-        var phase: AgentRuntimePhase?
-        var eventID: String?
-        // Lenient for the same reason as `touchedPath` below: this field rides
-        // on lifecycle events, so a wrong-typed value must strip the field, not
-        // throw and lose the transition.
-        var providerSessionID: LenientString?
-        var title: String?
-        var documentPath: String?
-        // `touchedPath` rides on a `.toolEnd` event that carries a load-bearing
-        // execution transition, so — unlike `documentPath`, which only appears
-        // on document-only `open-document` events — a wrong-typed value must
-        // strip just the field, never throw and drop the whole event. Lenient
-        // decoding gives it that: a present-but-non-string value (array/number)
-        // decodes to a `LenientString` whose `value` is nil rather than throwing.
-        var touchedPath: LenientString?
-        var timestamp: RuntimeTimestamp?
-    }
-
-    /// Decodes a JSON string field without letting a wrong-typed value sink the
-    /// enclosing object's decode. Held as an optional so absent/null keys use
-    /// the synthesized `decodeIfPresent` (→ nil); a present non-string decodes
-    /// to `value == nil` via the `try?` here.
-    private struct LenientString: Decodable {
-        var value: String?
-
-        init(from decoder: Decoder) throws {
-            value = try? decoder.singleValueContainer().decode(String.self)
+    private static func validatedTouchedPath(in payload: RuntimeEventPayload) -> String? {
+        // Scope enforcement at the trust boundary: `touchedPath` only means
+        // "a Claude Code tool just wrote this Markdown file".
+        // The bundled helper only sets it on a claude-code PostToolUse
+        // (`.toolEnd`) event, but the event file is same-UID-writable, so a
+        // forged event on another source/phase must not smuggle a path into
+        // the recent-links surface. An invalid path is dropped without
+        // dropping the whole event, since a real `.toolEnd` still carries a
+        // load-bearing execution transition.
+        if payload.source == .claudeCode || payload.source == .antigravity,
+            payload.phase == .toolEnd,
+            let rawPath = payload.touchedPath?.value
+        {
+            return validatedTouchedPath(rawPath)
+        } else {
+            return nil
         }
     }
+}
 
-    private enum RuntimeTimestamp: Decodable {
-        case date(Date)
+private struct RuntimeEventPayload: Decodable {
+    private enum CodingKeys: String, CodingKey {
+        case version = "v"
+        case source, kind, execution, attentionReason, state, phase, eventID, providerSessionID, title, documentPath, touchedPath, timestamp
+    }
 
-        // ISO8601DateFormatter's date(from:) is documented thread-safe after
-        // configuration, so sharing a single instance across actors is fine.
-        nonisolated(unsafe) private static let fractionalFormatter: ISO8601DateFormatter = {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            return formatter
-        }()
+    var version: Int
+    var source: AgentRuntimeSource
+    var kind: AgentKind?
+    var execution: AgentExecutionState?
+    var attentionReason: AttentionReason?
+    var state: AgentState?
+    var phase: AgentRuntimePhase?
+    var eventID: String?
+    // Lenient for the same reason as `touchedPath` below: this field rides
+    // on lifecycle events, so a wrong-typed value must strip the field, not
+    // throw and lose the transition.
+    var providerSessionID: LenientString?
+    var title: String?
+    var documentPath: String?
+    // `touchedPath` rides on a `.toolEnd` event that carries a load-bearing
+    // execution transition, so — unlike `documentPath`, which only appears
+    // on document-only `open-document` events — a wrong-typed value must
+    // strip just the field, never throw and drop the whole event. Lenient
+    // decoding gives it that: a present-but-non-string value (array/number)
+    // decodes to a `LenientString` whose `value` is nil rather than throwing.
+    var touchedPath: LenientString?
+    var timestamp: RuntimeTimestamp?
+}
 
-        nonisolated(unsafe) private static let plainFormatter: ISO8601DateFormatter = {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime]
-            return formatter
-        }()
+/// Decodes a JSON string field without letting a wrong-typed value sink the
+/// enclosing object's decode. Held as an optional so absent/null keys use
+/// the synthesized `decodeIfPresent` (→ nil); a present non-string decodes
+/// to `value == nil` via the `try?` here.
+private struct LenientString: Decodable {
+    var value: String?
 
-        var date: Date {
-            switch self {
-            case .date(let date):
-                date
-            }
+    init(from decoder: Decoder) throws {
+        value = try? decoder.singleValueContainer().decode(String.self)
+    }
+}
+
+private enum RuntimeTimestamp: Decodable {
+    case date(Date)
+
+    // ISO8601DateFormatter's date(from:) is documented thread-safe after
+    // configuration, so sharing a single instance across actors is fine.
+    nonisolated(unsafe) private static let fractionalFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    nonisolated(unsafe) private static let plainFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
+    var date: Date {
+        switch self {
+        case .date(let date):
+            date
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+
+        if let seconds = try? container.decode(Double.self) {
+            self = .date(Date(timeIntervalSince1970: seconds))
+            return
         }
 
-        init(from decoder: Decoder) throws {
-            let container = try decoder.singleValueContainer()
-
-            if let seconds = try? container.decode(Double.self) {
-                self = .date(Date(timeIntervalSince1970: seconds))
-                return
-            }
-
-            let rawValue = try container.decode(String.self)
-            if let date = Self.date(from: rawValue) {
-                self = .date(date)
-                return
-            }
-
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Unknown agent runtime timestamp: \(rawValue)"
-            )
+        let rawValue = try container.decode(String.self)
+        if let date = Self.date(from: rawValue) {
+            self = .date(date)
+            return
         }
 
-        private static func date(from rawValue: String) -> Date? {
-            fractionalFormatter.date(from: rawValue)
-                ?? plainFormatter.date(from: rawValue)
-        }
+        throw DecodingError.dataCorruptedError(
+            in: container,
+            debugDescription: "Unknown agent runtime timestamp: \(rawValue)"
+        )
+    }
+
+    private static func date(from rawValue: String) -> Date? {
+        fractionalFormatter.date(from: rawValue)
+            ?? plainFormatter.date(from: rawValue)
     }
 }
