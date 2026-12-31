@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import AwesoMuxBridgeHelperSupport
 import AwesoMuxBridgeProtocol
 import AwesoMuxConfig
@@ -11,6 +12,23 @@ import Testing
 @testable import awesoMux
 
 extension RemoteBrowserE2ETests {
+    @MainActor
+    struct PromptAccessibility {
+        private let app = AXUIElementCreateApplication(getpid())
+        private let attribute = "AXEnhancedUserInterface" as CFString
+
+        var isEnhanced: Bool? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, attribute, &value) == .success else { return nil }
+            return value as? Bool
+        }
+
+        func setEnhanced(_ enabled: Bool) {
+            // AppKit can apply this attribute and return .notImplemented. Verify by reading it back.
+            AXUIElementSetAttributeValue(app, attribute, enabled ? kCFBooleanTrue : kCFBooleanFalse)
+        }
+    }
+
     @MainActor
     func requireSheet(on window: NSWindow, excluding oldSheet: NSWindow? = nil) async throws -> NSWindow {
         let appeared = await waitUntilEventually(deadline: .seconds(8)) {

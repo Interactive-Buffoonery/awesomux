@@ -38,121 +38,83 @@ enum LocalizedPluralStrings {
     static let sidebarAgentsNeedInputKey = "accessibility.sidebar.agentsNeedInput"
     static let sidebarErrorsKey = "accessibility.sidebar.errors"
 
-    static func format(for key: String, bundle: Bundle, comment: StaticString) -> String {
-        let format = String(localized: String.LocalizationValue(key), bundle: bundle, comment: comment)
+    // Plural keys come from Localizable.stringsdict, outside the string catalog.
+    static func format(for key: String, bundle: Bundle) -> String {
+        let format = bundle.localizedString(forKey: key, value: nil, table: nil)
         guard format == key, bundle !== Bundle.main else { return format }
-        return String(localized: String.LocalizationValue(key), bundle: .main, comment: comment)
+        return Bundle.main.localizedString(forKey: key, value: nil, table: nil)
     }
 
     static func dockBadgeSessionsNeedAttention(
         total: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: dockBadgeSessionsNeedAttentionKey,
-            count: total,
-            bundle: bundle,
-            comment: "VoiceOver announcement; argument is the count of sessions awaiting attention."
-        )
+        // VoiceOver announces the number of sessions awaiting attention.
+        localizedPlural(key: dockBadgeSessionsNeedAttentionKey, count: total, bundle: bundle)
     }
 
     static func sidebarNotifications(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: sidebarNotificationsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Accessibility label component; argument is the unread notification count."
-        )
+        // Unread notifications in the sidebar accessibility label.
+        localizedPlural(key: sidebarNotificationsKey, count: count, bundle: bundle)
     }
 
     static func sidebarPanes(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: sidebarPanesKey,
-            count: count,
-            bundle: bundle,
-            comment: "Accessibility label component; argument is the visible pane count in a workspace."
-        )
+        // Visible panes in the workspace accessibility label.
+        localizedPlural(key: sidebarPanesKey, count: count, bundle: bundle)
     }
 
     static func fontSizeApplied(
         points: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: fontSizeAppliedKey,
-            count: points,
-            bundle: bundle,
-            comment: "VoiceOver announcement after committing a terminal font size change; argument is the new point size."
-        )
+        // VoiceOver announces the new terminal font size in points.
+        localizedPlural(key: fontSizeAppliedKey, count: points, bundle: bundle)
     }
 
     static func keyboardCheatsheetMatchingShortcuts(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: keyboardCheatsheetMatchingShortcutsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Keyboard shortcuts overlay count; argument is the number of shortcuts matching the current search."
-        )
+        // Shortcuts that match the current search in the keyboard overlay.
+        localizedPlural(key: keyboardCheatsheetMatchingShortcutsKey, count: count, bundle: bundle)
     }
 
     static func closeGroupRiskyWorkspaces(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: closeGroupRiskyWorkspacesKey,
-            count: count,
-            bundle: bundle,
-            comment: "Body of the close-group confirmation dialog; argument is the count of workspaces with running activity."
-        )
+        // Workspaces with running activity in the close-group confirmation.
+        localizedPlural(key: closeGroupRiskyWorkspacesKey, count: count, bundle: bundle)
     }
 
     static func closeGroupWorkspacesClosed(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: closeGroupWorkspacesClosedKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "VoiceOver announcement after a group close that closed the confirmed workspaces but left the group populated; argument is the closed-workspace count."
-        )
+        // VoiceOver announces how many workspaces closed when the group still has others.
+        localizedPlural(key: closeGroupWorkspacesClosedKey, count: count, bundle: bundle)
     }
 
     static func clearWorkspaceSessionsMayBeRunning(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: clearWorkspaceSessionsMayBeRunningKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Notice and VoiceOver announcement after Clear Workspace could not confirm some of its sessions ended; argument is that count."
-        )
+        // Clear Workspace reports how many sessions it could not confirm had ended.
+        localizedPlural(key: clearWorkspaceSessionsMayBeRunningKey, count: count, bundle: bundle)
     }
 
     static func quitOverflowSuffix(
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: quitOverflowSuffixKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Suffix appended to the quit dialog body when more than three at-risk sessions exist. Argument is the count of sessions beyond the first three."
-        )
+        // The quit dialog lists three titles. This suffix counts the remaining sessions at risk.
+        localizedPlural(key: quitOverflowSuffixKey, count: count, bundle: bundle)
     }
 
     /// Quit-dialog body. Unlike the other plural helpers this sentence's
@@ -167,11 +129,8 @@ enum LocalizedPluralStrings {
         overflowSuffix: String,
         bundle: Bundle = .main
     ) -> String {
-        let format = format(
-            for: quitSessionsAtRiskKey,
-            bundle: bundle,
-            comment: "Body of the quit dialog. Arguments: quoted title previews, activity noun, at-risk session count, overflow suffix."
-        )
+        // The quit dialog takes quoted titles, the activity noun, the session count and the overflow suffix.
+        let format = format(for: quitSessionsAtRiskKey, bundle: bundle)
         return String.localizedStringWithFormat(format, titlePreview, activityNoun, count, overflowSuffix)
     }
 
@@ -183,11 +142,8 @@ enum LocalizedPluralStrings {
         stateLabel: String,
         bundle: Bundle = .main
     ) -> String {
-        let format = format(
-            for: footerAgentsInStateKey,
-            bundle: bundle,
-            comment: "Footer chip accessibility label. Arguments: agent count, lowercased state label (e.g. \"thinking\")."
-        )
+        // The footer badge takes the agent count and a lowercased state such as "thinking".
+        let format = format(for: footerAgentsInStateKey, bundle: bundle)
         return String.localizedStringWithFormat(format, count, stateLabel)
     }
 
@@ -195,12 +151,8 @@ enum LocalizedPluralStrings {
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: footerAgentsTotalKey,
-            count: count,
-            bundle: bundle,
-            comment: "Footer total accessibility label; argument is the total count of agent panes."
-        )
+        // The footer announces the total number of agent panes.
+        localizedPlural(key: footerAgentsTotalKey, count: count, bundle: bundle)
     }
 
     static func documentTaskProgress(
@@ -208,11 +160,8 @@ enum LocalizedPluralStrings {
         total: Int,
         bundle: Bundle = .main
     ) -> String {
-        let format = format(
-            for: documentTaskProgressKey,
-            bundle: bundle,
-            comment: "Accessibility label component; arguments are completed task count and total task count."
-        )
+        // The task progress label takes completed tasks followed by total tasks.
+        let format = format(for: documentTaskProgressKey, bundle: bundle)
         return String.localizedStringWithFormat(format, done, total)
     }
 
@@ -221,11 +170,8 @@ enum LocalizedPluralStrings {
         total: Int,
         bundle: Bundle = .main
     ) -> String {
-        let format = format(
-            for: agentPluginInstalledFoldersKey,
-            bundle: bundle,
-            comment: "Agent plugin card summary; arguments are installed folder count and total folder count."
-        )
+        // The plugin card takes installed folders followed by total folders.
+        let format = format(for: agentPluginInstalledFoldersKey, bundle: bundle)
         return String.localizedStringWithFormat(format, installed, total)
     }
 
@@ -233,12 +179,7 @@ enum LocalizedPluralStrings {
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: branchMenuMoreBranchesKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Non-clickable overflow row at the bottom of the branch foldout; argument is the count of branches beyond the visible cap."
-        )
+        // The last row of the branch menu counts branches beyond the visible limit.
+        localizedPlural(key: branchMenuMoreBranchesKey, count: count, bundle: bundle)
     }
 }

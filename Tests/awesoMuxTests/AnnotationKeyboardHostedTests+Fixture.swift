@@ -71,7 +71,8 @@ final class AnnotationKeyboardFixture {
             #expect(editor.isFieldEditor)
             #expect(editor is AnnotationAcceptChordTextView)
         } else {
-            editor = try #require(SidebarHostedTestHarness.firstDescendant(of: NSTextView.self, in: host))
+            let textView: NSTextView = try #require(SidebarHostedTestHarness.firstDescendant(of: NSTextView.self, in: host))
+            editor = textView
             #expect(window.makeFirstResponder(editor))
         }
         #expect(window.firstResponder === editor)

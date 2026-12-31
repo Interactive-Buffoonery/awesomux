@@ -72,12 +72,15 @@ struct RemoteBrowserE2ETests {
             fileStore: ConfigFileStore(configURL: artifact.appending(path: "config.toml")),
             legacySnapshotProvider: { nil }
         )
-        // SwiftUI creates its accessibility tree on demand, as in the agent disclosure fixture.
-        let app = NSApplication.shared
-        let enhancedUI = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
-        let wasEnhanced = app.accessibilityAttributeValue(enhancedUI) as? Bool ?? false
-        app.accessibilitySetValue(true, forAttribute: enhancedUI)
-        defer { app.accessibilitySetValue(wasEnhanced, forAttribute: enhancedUI) }
+        // SwiftUI only exposes the sheet's buttons while accessibility is active.
+        let accessibility = PromptAccessibility()
+        let wasEnhanced = try #require(accessibility.isEnhanced as Bool?)
+        defer {
+            accessibility.setEnhanced(wasEnhanced)
+            #expect(accessibility.isEnhanced == wasEnhanced)
+        }
+        accessibility.setEnhanced(true)
+        try #require(accessibility.isEnhanced == true)
         let window = NSWindow(
             contentRect: NSRect(x: 80, y: 80, width: 720, height: 460),
             styleMask: [.titled, .closable], backing: .buffered, defer: false

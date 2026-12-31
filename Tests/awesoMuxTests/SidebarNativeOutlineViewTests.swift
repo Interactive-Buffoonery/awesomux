@@ -164,7 +164,7 @@ struct SidebarNativeOutlineViewTests {
 }
 
 extension SidebarNativeOutlineViewTests {
-    @Test func hostedHeaderCollapseActuallyRemovesNativeChildRows() {
+    @Test func hostedHeaderCollapseActuallyRemovesNativeChildRows() throws {
         _ = NSApplication.shared
         let group = UUID(), workspace = UUID()
         let coordinator = SidebarNativeOutlineView.Coordinator()
@@ -185,7 +185,7 @@ extension SidebarNativeOutlineViewTests {
         coordinator.latest = model
         coordinator.applyLatest()
         #expect(outline.numberOfRows == 3)
-        let footer = outline.item(atRow: 2)
+        let footer = try #require(outline.item(atRow: 2))
         #expect(coordinator.outlineView(outline, pasteboardWriterForItem: footer) == nil)
         model = SidebarNativeOutlineView(
             groups: model.groups, collapsedIDs: [group], selectedID: workspace,

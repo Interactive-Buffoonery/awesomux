@@ -8,40 +8,24 @@ extension LocalizedPluralStrings {
         bundle: Bundle = .main
     ) -> String {
         let changed = added + removed
-        let format = format(
-            for: documentRevisionIndicatorKey,
-            bundle: bundle,
-            comment:
-                "Document title-bar status after an external plan-file edit. Arguments are added lines, removed lines, and total changed lines."
-        )
+        // The document title bar reports lines added, lines removed and total lines changed after an external edit.
+        let format = format(for: documentRevisionIndicatorKey, bundle: bundle)
         return String.localizedStringWithFormat(format, added, removed, changed)
     }
 
     static func diagnosticsProcesses(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsProcessesKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics process count."
-        )
+        // VoiceOver process count in Diagnostics.
+        localizedPlural(key: diagnosticsProcessesKey, count: count, bundle: bundle)
     }
 
     static func diagnosticsEvents(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsEventsKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics event count."
-        )
+        // VoiceOver event count in Diagnostics.
+        localizedPlural(key: diagnosticsEventsKey, count: count, bundle: bundle)
     }
 
     static func diagnosticsMatchingEvents(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsMatchingEventsKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics filtered event count."
-        )
+        // VoiceOver filtered event count in Diagnostics.
+        localizedPlural(key: diagnosticsMatchingEventsKey, count: count, bundle: bundle)
     }
 
     static func diagnosticsShowingMatchingEvents(
@@ -49,11 +33,8 @@ extension LocalizedPluralStrings {
         total: Int,
         bundle: Bundle = .main
     ) -> String {
-        let format = format(
-            for: diagnosticsShowingMatchingEventsKey,
-            bundle: bundle,
-            comment: "Diagnostics truncation notice; arguments are visible and total matching event counts."
-        )
+        // The truncation notice takes visible matches followed by total matches.
+        let format = format(for: diagnosticsShowingMatchingEventsKey, bundle: bundle)
         return String.localizedStringWithFormat(format, visible, total)
     }
 
@@ -65,95 +46,53 @@ extension LocalizedPluralStrings {
         count: Int,
         bundle: Bundle = .main
     ) -> String {
-        localizedPlural(
-            key: bridgePermissionQueuedCountKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Accessibility label for the remote permission banner's queue badge; argument is the number of prompts waiting behind the active one."
-        )
+        // Prompts waiting behind the active remote permission request.
+        localizedPlural(key: bridgePermissionQueuedCountKey, count: count, bundle: bundle)
     }
 
     static func commandPaletteResults(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: commandPaletteResultsKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver prefix when the command palette announces a selected result; argument is the match count."
-        )
+        // VoiceOver announces the match count before the selected command.
+        localizedPlural(key: commandPaletteResultsKey, count: count, bundle: bundle)
     }
 
     static func surfaceSearchMatches(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: surfaceSearchMatchesKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Spoken find-bar summary before any match is selected; argument is the match count."
-        )
+        // The find bar announces the match count before a match is selected.
+        localizedPlural(key: surfaceSearchMatchesKey, count: count, bundle: bundle)
     }
 
     static func pathbarUncommittedChanges(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: pathbarUncommittedChangesKey,
-            count: count,
-            bundle: bundle,
-            comment: "Path-bar dirty-chip help and accessibility label; argument is the uncommitted change count."
-        )
+        // Uncommitted changes in the path bar help and accessibility label.
+        localizedPlural(key: pathbarUncommittedChangesKey, count: count, bundle: bundle)
     }
 
     static func sessionManagerDaemons(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerDaemonsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager header summary; argument is the daemon row count."
-        )
+        // Daemon rows in the Session Manager header.
+        localizedPlural(key: sessionManagerDaemonsKey, count: count, bundle: bundle)
     }
 
     static func sessionManagerSessions(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerSessionsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager lifecycle group accessibility label; argument is the session count."
-        )
+        // Sessions in the lifecycle group accessibility label.
+        localizedPlural(key: sessionManagerSessionsKey, count: count, bundle: bundle)
     }
 
     static func sessionManagerClients(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerClientsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager client-count label; argument is the attached client count."
-        )
+        // Clients attached to this session.
+        localizedPlural(key: sessionManagerClientsKey, count: count, bundle: bundle)
     }
 
     static func sshSessionsSkipped(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: "ssh.sessionsSkipped",
-            count: count,
-            bundle: bundle,
-            comment: "Number of remote sessions unavailable in the SSH session finder."
-        )
+        // Remote sessions unavailable in the SSH session finder.
+        localizedPlural(key: "ssh.sessionsSkipped", count: count, bundle: bundle)
     }
 
     static func sessionManagerAutoCleanupDays(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerAutoCleanupDaysKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager footer accessibility policy sentence; argument is the idle-cap day count."
-        )
+        // Idle days before automatic cleanup in the Session Manager footer.
+        localizedPlural(key: sessionManagerAutoCleanupDaysKey, count: count, bundle: bundle)
     }
 
     static func settingsFontSizePoints(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: settingsFontSizePointsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Appearance settings font-size slider accessibility value; argument is the point size."
-        )
+        // Point size announced for the Appearance slider.
+        localizedPlural(key: settingsFontSizePointsKey, count: count, bundle: bundle)
     }
 
     static func terminalCapAge(minutes: Int, bundle: Bundle = .main) -> String {
@@ -165,41 +104,25 @@ extension LocalizedPluralStrings {
         ]
         let parts = units.compactMap { unit -> String? in
             guard unit.count > 0 else { return nil }
-            return localizedPlural(
-                key: unit.key,
-                count: unit.count,
-                bundle: bundle,
-                comment: "Minimum age for session cleanup in days, hours or minutes."
-            )
+            // Minimum age for cleanup in days, hours or minutes.
+            return localizedPlural(key: unit.key, count: unit.count, bundle: bundle)
         }
         return ListFormatter.localizedString(byJoining: parts)
     }
 
     static func sidebarGroupWorkspaces(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sidebarGroupWorkspacesKey,
-            count: count,
-            bundle: bundle,
-            comment: "Sidebar group header accessibility label component; argument is the workspace count in the group."
-        )
+        // Workspaces in the sidebar group header accessibility label.
+        localizedPlural(key: sidebarGroupWorkspacesKey, count: count, bundle: bundle)
     }
 
     static func sidebarAgentsNeedInput(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sidebarAgentsNeedInputKey,
-            count: count,
-            bundle: bundle,
-            comment: "Collapsed group accessibility phrase; argument is the needs-input agent count."
-        )
+        // Agents waiting for input in a collapsed group.
+        localizedPlural(key: sidebarAgentsNeedInputKey, count: count, bundle: bundle)
     }
 
     static func sidebarErrors(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sidebarErrorsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Collapsed group accessibility phrase; argument is the error-state agent count."
-        )
+        // Agents reporting an error in a collapsed group.
+        localizedPlural(key: sidebarErrorsKey, count: count, bundle: bundle)
     }
 
     /// Counts are recorded adjustments, not unique objects: one name can be
@@ -226,28 +149,21 @@ extension LocalizedPluralStrings {
         ]
         return categories.compactMap { category in
             guard category.count > 0 else { return nil }
-            return localizedPlural(
-                key: category.key,
-                count: category.count,
-                bundle: bundle,
-                comment: "Saved workspace recovery adjustment; argument is the recorded adjustment count."
-            )
+            // Adjustments of this kind during workspace recovery.
+            return localizedPlural(key: category.key, count: category.count, bundle: bundle)
         }
     }
 
     static func issueComments(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: "issue.discussion.comments", count: count, bundle: bundle,
-            comment: "VoiceOver heading for GitHub issue discussion with its total comment count."
-        )
+        // VoiceOver announces the total comment count in the issue discussion heading.
+        localizedPlural(key: "issue.discussion.comments", count: count, bundle: bundle)
     }
 
     static func localizedPlural(
         key: String,
         count: Int,
-        bundle: Bundle,
-        comment: StaticString
+        bundle: Bundle
     ) -> String {
-        String.localizedStringWithFormat(format(for: key, bundle: bundle, comment: comment), count)
+        String.localizedStringWithFormat(format(for: key, bundle: bundle), count)
     }
 }

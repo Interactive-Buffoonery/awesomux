@@ -323,10 +323,12 @@ extension DocumentTabStripView {
         .disabled(!canBrowseFiles)
         .opacity(canBrowseFiles ? 1 : 0.45)
         .accessibilityLabel(
-            String(
-                localized: isBrowsingFiles ? "Back to document" : "Browse Markdown files",
-                comment: "Accessibility label for the document viewer's Files toggle button"
-            )
+            isBrowsingFiles
+                ? String(
+                    localized: "Back to document",
+                    comment: "Accessible label for returning from the Markdown file browser to its document"
+                )
+                : String(localized: "Browse Markdown files", comment: "Accessibility label to open the Markdown file browser.")
         )
         .accessibilityHint(filesToggleHelp)
     }

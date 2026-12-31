@@ -87,7 +87,7 @@ extension SessionPersistenceDomainTests {
 
                     let bridge = AgentRuntimeEventBridge()
                     var appliedEvents: [AgentRuntimeEvent] = []
-                    bridge.environment(
+                    _ = bridge.environment(
                         sessionID: TerminalSession.ID(),
                         paneID: paneID,
                         enabledFileDropSources: []
@@ -119,7 +119,7 @@ extension SessionPersistenceDomainTests {
 
                     var appliedEvents: [AgentRuntimeEvent] = []
                     let bridge = AgentRuntimeEventBridge(runtimeEventsDirectoryURL: eventsDirectory)
-                    bridge.environment(
+                    _ = bridge.environment(
                         sessionID: TerminalSession.ID(),
                         paneID: paneID,
                         enabledFileDropSources: []
@@ -144,7 +144,7 @@ extension SessionPersistenceDomainTests {
 
                 var phases: [AgentRuntimePhase] = []
                 let bridge = AgentRuntimeEventBridge(runtimeEventsDirectoryURL: eventsDirectory)
-                bridge.environment(
+                _ = bridge.environment(
                     sessionID: TerminalSession.ID(),
                     paneID: paneID,
                     enabledFileDropSources: []
@@ -287,7 +287,7 @@ extension SessionPersistenceDomainTests.AgentRuntimeEventBridgeTests {
                 }
             )
             var phases: [AgentRuntimePhase] = []
-            bridge.environment(
+            _ = bridge.environment(
                 sessionID: TerminalSession.ID(),
                 paneID: paneID,
                 enabledFileDropSources: []
