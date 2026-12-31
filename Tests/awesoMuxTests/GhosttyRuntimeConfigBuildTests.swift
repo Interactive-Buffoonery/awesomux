@@ -7,10 +7,15 @@ import Testing
 @MainActor
 @Suite("GhosttyRuntime config build")
 struct GhosttyRuntimeConfigBuildTests {
+    @MainActor
+    private final class Appearance {
+        var backgroundColor = "#abcdef"
+    }
+
     @Test("in-place configuration reload preserves cached panes and refreshes background")
     func inPlaceConfigurationReloadPreservesPane() throws {
-        var color = "#abcdef"
-        let runtime = GhosttyRuntime(terminalAppearanceProvider: { Self.customBackground(color) })
+        let appearance = Appearance()
+        let runtime = GhosttyRuntime(terminalAppearanceProvider: { Self.customBackground(appearance.backgroundColor) })
         defer { runtime.discardAllSurfaces() }
         let pane = TerminalPane(title: "reload", workingDirectory: "/tmp", executionPlan: .local)
         let session = TerminalSession(title: "reload", workingDirectory: "/tmp", layout: .pane(pane), activePaneID: pane.id)
@@ -20,7 +25,7 @@ struct GhosttyRuntimeConfigBuildTests {
             enabledAgentRuntimeFileDropSources: [], grokIconEnabled: false
         )
         let revision = runtime.surfaceCacheRevision
-        color = "#003366"
+        appearance.backgroundColor = "#003366"
         guard case .applied = runtime.reloadGhosttyConfiguration() else {
             Issue.record("Expected an applied in-place configuration reload")
             return

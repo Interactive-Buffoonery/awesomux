@@ -20,7 +20,7 @@ extension TerminalPanelController {
         paneID: TerminalPane.ID,
         attempt: Int = 0
     ) {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [self] in
             // Promotion can start while the primary window is not key; resolve
             // the actual content window instead of trusting main/key window.
             if !NSApp.isActive {
