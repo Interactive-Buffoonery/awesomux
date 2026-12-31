@@ -100,20 +100,20 @@ struct UnifiedPatchView: View {
                 if let notice {
                     HStack {
                         Text(notice)
-                            .awFont(AwFont.UI.meta)
+                            .awFont(AwFont.Interface.meta)
                         Spacer()
                         iconButton("xmark", title: String(localized: "Dismiss")) { self.notice = nil }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Color.aw.surface.chrome)
+                    .background(Color.awesoMux.surface.chrome)
                 }
                 if patch.isTruncated {
                     Text("Diff truncated. Some changes are omitted.")
-                        .awFont(AwFont.UI.meta)
+                        .awFont(AwFont.Interface.meta)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
-                        .background(Color.aw.surface.chrome)
+                        .background(Color.awesoMux.surface.chrome)
                 }
                 if browserOpen && !wideBrowser {
                     ScrollView(.horizontal) {
@@ -122,7 +122,7 @@ struct UnifiedPatchView: View {
                         }
                         .padding(5)
                     }
-                    .background(Color.aw.surface.sidebar)
+                    .background(Color.awesoMux.surface.sidebar)
                     Divider()
                 }
                 HStack(spacing: 0) {
@@ -145,9 +145,9 @@ struct UnifiedPatchView: View {
                     .frame(width: 0, height: 0)
                     .accessibilityHidden(true)
             }
-            .background(Color.aw.surface.window)
+            .background(Color.awesoMux.surface.window)
         }
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .focusedValue(\.unifiedPatchFind, presentSearch)
         .onAppear {
             guard !restoredOffset, jumpRequest == nil, let initial = initialViewport?.presentation else { return }
@@ -190,7 +190,7 @@ struct UnifiedPatchView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
     }
 
     @ViewBuilder
@@ -209,7 +209,7 @@ struct UnifiedPatchView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Files")
                 .awFont(AwFont.Mono.kicker)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .padding(10)
                 .accessibilityAddTraits(.isHeader)
             ScrollView {
@@ -218,7 +218,7 @@ struct UnifiedPatchView: View {
                         if !group.directory.isEmpty {
                             Label(group.directory, systemImage: "folder")
                                 .awFont(AwFont.Mono.meta)
-                                .foregroundStyle(Color.aw.railText)
+                                .foregroundStyle(Color.awesoMux.railText)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .padding(.horizontal, 5)
@@ -230,7 +230,7 @@ struct UnifiedPatchView: View {
             }
         }
         .frame(width: 164 * scale)
-        .background(Color.aw.surface.sidebar)
+        .background(Color.awesoMux.surface.sidebar)
     }
 
     private struct FileGroup: Identifiable {

@@ -25,7 +25,7 @@ extension AwesoMuxApp {
     /// warning even when the agent is idle.
     ///
     /// - Parameter alsoGateOnPaneActionConfirm: Also honor
-    ///   `confirmDestructivePaneActionWithRunningAgent` for the ⌘W single-pane
+    ///   `confirmPaneActionWithRunningAgent` for the ⌘W single-pane
     ///   route; see `closeWorkspace(_:alsoGateOnPaneActionConfirm:)`.
     @MainActor
     func confirmCloseIfNeeded(
@@ -45,7 +45,7 @@ extension AwesoMuxApp {
         let floatingAtRisk = floatingPanelController.hasRiskyFloatingSessionsOnClose(for: session.id)
         let confirmEnabled =
             workspaces.confirmCloseWithRunningAgent
-            || (alsoGateOnPaneActionConfirm && workspaces.confirmDestructivePaneActionWithRunningAgent)
+            || (alsoGateOnPaneActionConfirm && workspaces.confirmPaneActionWithRunningAgent)
         guard confirmEnabled,
             mainAtRisk || floatingAtRisk
         else {
@@ -120,7 +120,7 @@ extension AwesoMuxApp {
     private func closeConfirmationTarget(_ target: String) -> some View {
         Text(verbatim: target)
             .awFont(AwFont.Mono.body)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)

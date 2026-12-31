@@ -87,13 +87,13 @@ struct PathBarDirtyChip: View {
     var body: some View {
         Text(label)
             .awFont(AwFont.Mono.pill)
-            .foregroundStyle(Color.aw.yellow)
+            .foregroundStyle(Color.awesoMux.yellow)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(Color.aw.yellow.opacity(0.12), in: RoundedRectangle(cornerRadius: AwRadius.pill))
+            .background(Color.awesoMux.yellow.opacity(0.12), in: RoundedRectangle(cornerRadius: AwRadius.pill))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.pill)
-                    .stroke(Color.aw.yellow.opacity(0.40), lineWidth: 0.5)
+                    .stroke(Color.awesoMux.yellow.opacity(0.40), lineWidth: 0.5)
             }
             .help(spoken)
             .accessibilityElement(children: .combine)
@@ -109,9 +109,9 @@ struct PathBarPRChip: View {
 
     private var tone: Color {
         switch pullRequest.state {
-        case .open: Color.aw.green
-        case .draft: Color.aw.mauve
-        case .inReview: Color.aw.sky
+        case .open: Color.awesoMux.green
+        case .draft: Color.awesoMux.mauve
+        case .inReview: Color.awesoMux.sky
         }
     }
 
@@ -205,8 +205,8 @@ struct PathBarCIChip: View {
 
     private var tone: Color {
         switch ciStatus.state {
-        case .failing: Color.aw.red
-        case .running: Color.aw.sky
+        case .failing: Color.awesoMux.red
+        case .running: Color.awesoMux.sky
         }
     }
 

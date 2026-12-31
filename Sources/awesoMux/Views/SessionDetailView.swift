@@ -200,7 +200,7 @@ struct SessionDetailView: View {
                     onFooterHeightChange(height)
                 }
             }
-            .background(Color.aw.surface.terminal)
+            .background(Color.awesoMux.surface.terminal)
         } else {
             EmptyWorkspaceView(
                 mode: emptyStateMode,
@@ -220,15 +220,15 @@ struct SessionDetailView: View {
                 initialAccessibilityFocusRequest: EmptyWorkspaceInitialFocusRequest(
                     isFirstRunTourVisible: { firstRunTourController.isVisible })
             )
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.aw.surface.terminal)
+            .background(Color.awesoMux.surface.terminal)
             .overlay(alignment: sidebarPosition == .left ? .leading : .trailing) {
                 SidebarEdgeTab(
                     style: edgeTabStyle,
                     visibilitySource: edgeTabVisibilitySource,
                     position: sidebarPosition,
-                    terminalBackground: Color.aw.surface.terminal
+                    terminalBackground: Color.awesoMux.surface.terminal
                 )
             }
             .onAppear {
@@ -264,8 +264,8 @@ private struct AgentAttentionBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: 460, alignment: .leading)
-        .background(Color.aw.surface.chrome.opacity(0.98), in: RoundedRectangle(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).stroke(Color.aw.border2, lineWidth: 0.5) }
+        .background(Color.awesoMux.surface.chrome.opacity(0.98), in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).stroke(Color.awesoMux.border2, lineWidth: 0.5) }
         .awShadow(.sheet)
         .accessibilityElement(children: .contain)
     }
@@ -274,8 +274,8 @@ private struct AgentAttentionBar: View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         return layout {
             Text(String(localized: "\(destination) · \(row.detail)"))
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.railText)
                 .lineLimit(2)
             if horizontal { Spacer(minLength: 4) }
             ViewThatFits(in: .horizontal) {
@@ -283,8 +283,8 @@ private struct AgentAttentionBar: View {
                 VStack(alignment: .leading, spacing: 8) { actions }
             }
             .buttonStyle(.plain)
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text)
         }
     }
     @ViewBuilder private var actions: some View {
@@ -314,12 +314,12 @@ private struct SidebarEdgeTab: View {
     var body: some View {
         let color =
             if style == .attention {
-                Color.aw.contrastTuned(
-                    Color.aw.status.needs,
+                Color.awesoMux.contrastTuned(
+                    Color.awesoMux.status.needs,
                     terminalBackground: terminalBackground
                 )
             } else {
-                Color.aw.focusAccent(
+                Color.awesoMux.focusAccent(
                     accentResolver.accent,
                     terminalBackground: terminalBackground
                 )
@@ -341,7 +341,7 @@ private struct SidebarEdgeTab: View {
                         }
                     }
                     .foregroundStyle(
-                        Color.aw.backgroundIsDark(color) ? Color.white : Color.black
+                        Color.awesoMux.backgroundIsDark(color) ? Color.white : Color.black
                     )
             }
         }

@@ -7,10 +7,10 @@ import Testing
 struct ForegroundAgentHandoffTests {
     @Test(arguments: [
         ("agy", AgentKind.antigravity), ("codex", .codex), ("opencode", .openCode),
-        ("grok", .grok), ("hermes", .hermes), ("gemini", .generic), ("pi", .pi), ("claude", .claudeCode),
+        ("grok", .grok), ("hermes", .hermes), ("gemini", .generic), ("pi", .piAgent), ("claude", .claudeCode),
     ])
     func recognizesReplacementAgent(command: String, expected: AgentKind) throws {
-        let source: AgentRuntimeSource = expected == .claudeCode ? .pi : .claudeCode
+        let source: AgentRuntimeSource = expected == .claudeCode ? .piAgent : .claudeCode
         let pane = TerminalPane(title: "Shell", workingDirectory: "/tmp", executionPlan: .local)
         let session = TerminalSession(
             title: "Shell", workingDirectory: "/tmp", layout: .pane(pane), activePaneID: pane.id
@@ -21,7 +21,8 @@ struct ForegroundAgentHandoffTests {
         let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
         let view = runtime.surfaceView(
             sessionStore: store, session: session, pane: pane,
-            enabledAgentRuntimeFileDropSources: expected == .openCode ? [.pi, .openCode] : [.pi], grokIconEnabled: expected == .grok
+            enabledAgentRuntimeFileDropSources: expected == .openCode ? [.piAgent, .openCode] : [.piAgent],
+            grokIconEnabled: expected == .grok
         )
         view.applyAgentRuntimeEvent(
             AgentRuntimeEvent(source: source, kind: source.inferredAgentKind, executionState: .idle, phase: .sessionStart))

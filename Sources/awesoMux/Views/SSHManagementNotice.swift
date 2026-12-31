@@ -23,7 +23,7 @@ struct SSHManagementNotice: View {
                 onManage()
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.aw.accent(accentResolver.accent))
+            .tint(Color.awesoMux.accent(accentResolver.accent))
             // Login input belongs to the terminal: a click must not move
             // keyboard focus here. VoiceOver still reaches both buttons.
             .focusable(false)
@@ -34,9 +34,9 @@ struct SSHManagementNotice: View {
         }
         // Same row treatment as the pane's restarted-session notice.
         .awFont(AwFont.Mono.meta)
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(8)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .accessibilityElement(children: .contain)
         .onAppear {
             TerminalAccessibilityAnnouncer.announce(

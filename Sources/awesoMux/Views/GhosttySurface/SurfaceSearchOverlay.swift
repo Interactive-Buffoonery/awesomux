@@ -95,8 +95,8 @@ struct PaneSearchBar: View {
     @Environment(\.awAccent) private var accentResolver
     @FocusState private var isSearchFieldFocused: Bool
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
-    private var accentSoftColor: Color { Color.aw.accentSoft(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
+    private var accentSoftColor: Color { Color.awesoMux.accentSoft(accentResolver.accent) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -104,19 +104,19 @@ struct PaneSearchBar: View {
             if let scope {
                 Text(scope)
                     .awFont(AwFont.Mono.kbd)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
         .background {
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.aw.surface.chrome.opacity(0.88))
+                .fill(Color.awesoMux.surface.chrome.opacity(0.88))
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
         }
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .awShadow(.findBar)
         .onAppear {
@@ -180,7 +180,7 @@ struct PaneSearchBar: View {
         Text(searchState.matchCountText)
             .awFont(AwFont.Mono.kbd)
             .monospacedDigit()
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.awesoMux.text3)
             .lineLimit(compact == true ? 1 : nil)
             .help(searchState.spokenSummary)
             .accessibilityLabel(searchState.spokenSummary)
@@ -214,11 +214,11 @@ struct PaneSearchBar: View {
         TextField("Search", text: $searchState.needle)
             .textFieldStyle(.plain)
             .font(AwFont.mono(.terminal))
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .frame(maxWidth: compact == true ? .infinity : 200)
             .padding(.vertical, 5)
             .padding(.horizontal, 8)
-            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 4))
+            .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 4))
             .overlay {
                 RoundedRectangle(cornerRadius: 4)
                     .stroke(accentColor, lineWidth: 0.5)
@@ -323,11 +323,11 @@ struct PaneSearchBar: View {
                 .frame(width: 22, height: 22)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.aw.text3)
+        .foregroundStyle(Color.awesoMux.text3)
         .background(Color.clear, in: RoundedRectangle(cornerRadius: 4))
         .overlay {
             RoundedRectangle(cornerRadius: 4)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .help(help)
         .accessibilityLabel(help)

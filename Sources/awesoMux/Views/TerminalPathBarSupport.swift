@@ -161,7 +161,7 @@ struct TerminalPathButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let accent = Color.aw.accent(accentResolver.accent)
+        let accent = Color.awesoMux.accent(accentResolver.accent)
         configuration.label
             .background(
                 accent.opacity(configuration.isPressed ? 0.18 : 0.08),

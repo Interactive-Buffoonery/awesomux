@@ -181,9 +181,9 @@ extension CommentBadgeOverlay {
         // occludes text behind it and reads as a solid affordance. The add-pill uses
         // the same hue at 0.55 alpha so it reads as a lighter "pending" state while
         // still covering text beneath it.
-        // Use the public Color.aw design-system API; NSColor(Color) resolves the dynamic
+        // Use the public Color.awesoMux design-system API; NSColor(Color) resolves the dynamic
         // SwiftUI color to the current appearance.
-        let mauveColor = NSColor(Color.aw.mauve)
+        let mauveColor = NSColor(Color.awesoMux.mauve)
         let bgColor =
             isAdd
             ? mauveColor.withAlphaComponent(0.55)
@@ -199,7 +199,7 @@ extension CommentBadgeOverlay {
         let glyphColor: NSColor =
             isAdd
             ? mauveColor
-            : NSColor(Color.aw.surface.window)
+            : NSColor(Color.awesoMux.surface.window)
 
         let attrs: [NSAttributedString.Key: Any] = [
             .font: font,

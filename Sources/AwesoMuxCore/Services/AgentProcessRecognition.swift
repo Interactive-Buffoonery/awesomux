@@ -39,12 +39,12 @@ public enum AgentProcessRecognition {
         if name == "hermes" || name.hasPrefix("hermes-") {
             return .hermes
         }
-        // Exact basename only, mirroring AgentPromptGate's `.pi` arm so the two
+        // Exact basename only, mirroring AgentPromptGate's `.piAgent` arm so the two
         // mappers agree on what the provider binary is called. Pi ships no
         // sibling binaries, and a prefix arm here would claim unrelated
         // commands ("pip", "pianobar") as agent panes.
         if name == "pi" {
-            return .pi
+            return .piAgent
         }
         // Claude Code: native installer executes version-named files (e.g. 2.1.214)
         // and suffixed launchers (claude-*), mirrored in AgentPromptGate.

@@ -41,7 +41,7 @@ extension DocumentPaneSendBar {
                     if let handoffStatus, case .available(let target) = resolution, target.agentKind == .codex {
                         Text(handoffStatus)
                             .font(.system(size: 11))
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                     }
                     if let unavailableDescription {
                         // Visible "why" for the disabled state. The button's
@@ -50,7 +50,7 @@ extension DocumentPaneSendBar {
                         // double announcement.
                         Text(unavailableDescription)
                             .font(.system(size: 11))
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .accessibilityHidden(true)
@@ -138,7 +138,7 @@ extension DocumentPaneSendBar {
             if let caption {
                 Text(caption)
                     .font(.system(size: 11))
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityHidden(true)

@@ -25,7 +25,7 @@ struct AnnotationNoteTextView: View {
 
             if text.isEmpty {
                 Text(placeholder)
-                    .awFont(AwFont.UI.body)
+                    .awFont(AwFont.Interface.body)
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -78,7 +78,7 @@ private struct AnnotationNoteTextViewRepresentable: NSViewRepresentable {
     @Environment(\.awUIFont) private var uiFont
 
     private var editorFont: NSFont {
-        let size = AwFont.spec(AwFont.UI.body).baseSize * textScale
+        let size = AwFont.spec(AwFont.Interface.body).baseSize * textScale
         return uiFont.family.flatMap { NSFont(name: $0, size: size) } ?? .systemFont(ofSize: size)
     }
 

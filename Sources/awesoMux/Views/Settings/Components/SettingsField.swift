@@ -13,7 +13,7 @@ struct SettingsField<Control: View>: View {
     let label: String
     var hint: String?
     /// Custom command rows can emphasize and truncate the shell command.
-    var hintColor: Color = Color.aw.railText
+    var hintColor: Color = Color.awesoMux.railText
     var hintLineLimit: Int?
     var isFirst: Bool = false
     /// Opt-in for *bare* controls that drop their own accessibility name — most
@@ -42,7 +42,7 @@ struct SettingsField<Control: View>: View {
         VStack(spacing: 0) {
             if !isFirst {
                 Rectangle()
-                    .fill(Color.aw.border)
+                    .fill(Color.awesoMux.border)
                     .frame(height: 0.5)
             }
 
@@ -96,13 +96,13 @@ struct SettingsField<Control: View>: View {
     private var labelColumn: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let hint {
                 Text(hint)
-                    .awFont(AwFont.UI.meta)
+                    .awFont(AwFont.Interface.meta)
                     .foregroundStyle(hintColor)
                     .lineLimit(hintLineLimit)
                     .fixedSize(horizontal: false, vertical: true)

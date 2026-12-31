@@ -69,12 +69,12 @@ struct FloatingPanelCloseButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isHighlighted ? Color.aw.red : Color.aw.text3)
+        .foregroundStyle(isHighlighted ? Color.awesoMux.red : Color.awesoMux.text3)
         .background(
             Circle()
-                .fill(isHighlighted ? Color.aw.red.opacity(0.14) : Color.clear)
+                .fill(isHighlighted ? Color.awesoMux.red.opacity(0.14) : Color.clear)
         )
-        .awPanelFocusRing(Circle(), color: Color.aw.red, isFocused: $isFocused)
+        .awPanelFocusRing(Circle(), color: Color.awesoMux.red, isFocused: $isFocused)
         .onHover { isHovered = $0 }
         .help("Close")
         .accessibilityLabel(accessibilityLabel)

@@ -102,8 +102,8 @@ extension WorkspaceSettingsPane {
                                 origin in
                                 HStack {
                                     VStack(alignment: .leading) {
-                                        Text(host).awFont(AwFont.UI.body)
-                                        Text(origin).awFont(AwFont.UI.meta).foregroundStyle(.secondary)
+                                        Text(host).awFont(AwFont.Interface.body)
+                                        Text(origin).awFont(AwFont.Interface.meta).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Button(String(localized: "Remove", comment: "Revoke a saved remote browser permission")) {
@@ -171,7 +171,7 @@ extension WorkspaceSettingsPane {
                         ForEach(appSettingsStore.workspaces.value.remoteHelperHostPolicies.keys.sorted(), id: \.self) { host in
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(host).awFont(AwFont.UI.body)
+                                    Text(host).awFont(AwFont.Interface.body)
                                     Group {
                                         switch appSettingsStore.workspaces.value.remoteHelperHostPolicies[host, default: .ask] {
                                         case .ask: Text("Ask Before Installing")
@@ -179,7 +179,7 @@ extension WorkspaceSettingsPane {
                                         case .neverAsk: Text("Never Ask")
                                         }
                                     }
-                                    .awFont(AwFont.UI.meta)
+                                    .awFont(AwFont.Interface.meta)
                                     .foregroundStyle(.secondary)
                                 }
                                 Spacer()

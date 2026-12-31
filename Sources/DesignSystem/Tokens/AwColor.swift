@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 public extension Color {
-    static let aw = AwColors()
+    static let awesoMux = AwColors()
 }
 
 public struct AwColors: Sendable {

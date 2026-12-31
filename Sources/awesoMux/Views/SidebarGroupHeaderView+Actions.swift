@@ -210,7 +210,7 @@ extension SidebarGroupHeaderRow {
         // for a row: a click on this X closes the group, so there is no state
         // where it sits focused and unclicked after a pointer interaction.
         .awFocusRing(isCloseButtonFocused, cornerRadius: 6)
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         // Hidden-but-present (not `if`-removed) so the hover morph doesn't
         // insert/remove views.
         .opacity(showsGroupCloseButton ? 1 : 0)
@@ -293,7 +293,7 @@ extension SidebarGroupHeaderRow {
         if let swatch {
             bullet = Text("●  ").foregroundStyle(swatch)
         } else {
-            bullet = Text("○  ").foregroundStyle(Color.aw.text3)
+            bullet = Text("○  ").foregroundStyle(Color.awesoMux.text3)
         }
         return bullet + Text(isSelected ? "\(title) ✓" : title)
     }

@@ -19,9 +19,7 @@ struct SessionStoreFocusedCommandTests {
         let reducer = VisibleTextAgentStateReducer()
 
         let decision = reducer.visibleTextDecision(
-            detectedState: .waiting,
-            detectedAgentKind: .codex,
-            detectedKindIsAuthoritative: true,
+            detection: .init(state: .waiting, agentKind: .codex, agentKindIsAuthoritative: true),
             liveAgentKind: .grok,
             liveExecutionState: .done,
             liveDisplayState: .done,

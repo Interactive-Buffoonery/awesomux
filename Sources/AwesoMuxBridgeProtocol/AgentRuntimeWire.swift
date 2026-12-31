@@ -4,7 +4,7 @@ public enum AgentRuntimeSource: String, Codable, Sendable {
     case claudeCode = "claude-code"
     case codex
     case openCode = "opencode"
-    case pi
+    case piAgent = "pi"
     case grok
     case antigravity
     case unknown
@@ -26,8 +26,8 @@ public enum AgentRuntimeSource: String, Codable, Sendable {
             .codex
         case .openCode:
             .openCode
-        case .pi:
-            .pi
+        case .piAgent:
+            .piAgent
         case .grok:
             .grok
         case .antigravity:
@@ -39,7 +39,7 @@ public enum AgentRuntimeSource: String, Codable, Sendable {
 
     public var hasTrustworthySessionRestartBoundary: Bool {
         switch self {
-        case .claudeCode, .pi:
+        case .claudeCode, .piAgent:
             true
         case .codex, .openCode, .grok, .antigravity, .unknown:
             false
@@ -81,7 +81,7 @@ public enum AgentRuntimeSource: String, Codable, Sendable {
                 trimmed.unicodeScalars.dropFirst(4).allSatisfy(\.isASCIIAlphaNumeric)
             else { return nil }
             return trimmed
-        case .pi, .grok:
+        case .piAgent, .grok:
             guard let first = trimmed.unicodeScalars.first,
                 let last = trimmed.unicodeScalars.last,
                 first.isASCIIAlphaNumeric,

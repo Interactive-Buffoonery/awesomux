@@ -5,7 +5,7 @@ import SwiftUI
 struct SidebarSearchField: NSViewRepresentable {
     @Environment(\.awUIFont) private var uiFont
     @Environment(\.awTextScale) private var textScale
-    @ScaledMetric(relativeTo: .body) private var bodySize = AwFont.spec(AwFont.UI.body).baseSize
+    @ScaledMetric(relativeTo: .body) private var bodySize = AwFont.spec(AwFont.Interface.body).baseSize
     @Binding var text: String
     @Binding var isFocused: Bool
     let isEnabled: Bool

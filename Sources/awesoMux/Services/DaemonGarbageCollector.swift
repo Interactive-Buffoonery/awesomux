@@ -146,7 +146,7 @@ enum DaemonGarbageCollector {
         }
         let idle: Set<TerminalSessionID> = cap == nil ? [] : Set(live.lazy.filter { AmxBackend.isIdle($0, snapshot: snapshot) }.map(\.id))
         let plan = DaemonGCPlan.reapable(
-            live: live, owned: owned, livePane: livePane, idle: idle, pinned: pins ?? [],
+            live: live, sessions: .init(owned: owned, livePane: livePane, idle: idle, pinned: pins ?? []),
             capThresholdSeconds: cap, gcStart: gcStart
         )
         guard !plan.isEmpty else { return }

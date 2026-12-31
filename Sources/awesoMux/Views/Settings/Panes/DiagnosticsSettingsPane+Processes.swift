@@ -27,8 +27,8 @@ extension DiagnosticsSettingsPane {
                         comment: "Explanation of CPU percentages in Diagnostics"
                     )
                 )
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
 
                 if !snapshot.appProcesses.isEmpty {
@@ -66,20 +66,20 @@ extension DiagnosticsSettingsPane {
     private func metricCard(label: LocalizedStringKey, value: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text)
             Text(value)
                 .awFont(AwFont.Mono.body)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .monospacedDigit()
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .accessibilityElement(children: .combine)
     }
@@ -97,11 +97,11 @@ extension DiagnosticsSettingsPane {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: key == "app" ? "macwindow" : "terminal")
-                    .foregroundStyle(Color.aw.text)
+                    .foregroundStyle(Color.awesoMux.text)
                     .accessibilityHidden(true)
                 Text(title)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Text(
@@ -112,15 +112,15 @@ extension DiagnosticsSettingsPane {
                     )
                 )
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .monospacedDigit()
             }
         }
         .padding(10)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .accessibilityLabel(title)
         .accessibilityValue(
@@ -201,12 +201,12 @@ extension DiagnosticsSettingsPane {
                     .textSelection(.enabled)
             }
             .awFont(isHeader ? AwFont.Mono.kicker : AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .padding(.vertical, 7)
             .padding(.horizontal, 8)
-            .background(isHeader ? Color.aw.surface.chrome : Color.clear)
+            .background(isHeader ? Color.awesoMux.surface.chrome : Color.clear)
             .overlay(alignment: .bottom) {
-                Rectangle().fill(Color.aw.border).frame(height: 0.5)
+                Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
             }
         }
     }

@@ -93,10 +93,10 @@ VoiceOver actions or keyboard focus is a regression.
 ## Use the app's visual language
 
 Choose [tokens](Sources/DesignSystem/Tokens/) by role. Use
-[`.awFont(AwFont.UI.label)`](Sources/DesignSystem/Tokens/AwFont.swift) for
+[`.awFont(AwFont.Interface.label)`](Sources/DesignSystem/Tokens/AwFont.swift) for
 labels and `.awFont(AwFont.Mono.kbd)` for key chords so app text size applies.
 Let the terminal renderer size its own grid. Choose semantic colors
-through `Color.aw`, such as `Color.aw.railText` on the rail. Keep group
+through `Color.awesoMux`, such as `Color.awesoMux.railText` on the rail. Keep group
 identity separate from the app accent. Check [pane focus contrast](docs/adr/0013-focus-cue-contrast-keyed-to-config-background.md)
 against the configured terminal background.
 

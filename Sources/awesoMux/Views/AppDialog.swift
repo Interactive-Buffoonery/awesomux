@@ -168,17 +168,17 @@ extension View {
     func dialogSurface(width: CGFloat = 460) -> some View {
         padding(20)
             .frame(width: width, alignment: .leading)
-            .background(Color.aw.surface.chrome)
-            .foregroundStyle(Color.aw.text)
-            .tint(Color.aw.accent)
-            .awFont(AwFont.UI.body)
+            .background(Color.awesoMux.surface.chrome)
+            .foregroundStyle(Color.awesoMux.text)
+            .tint(Color.awesoMux.accent)
+            .awFont(AwFont.Interface.body)
             .accessibilityElement(children: .contain)
     }
 
     func dialogCard(width: CGFloat = 460) -> some View {
         dialogSurface(width: width)
             .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.aw.border2, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.awesoMux.border2, lineWidth: 1))
             .awShadow(.handle)
             .padding(EdgeInsets(top: 8, leading: 12, bottom: 16, trailing: 12))
     }
@@ -186,19 +186,19 @@ extension View {
     func dialogField() -> some View {
         textFieldStyle(.roundedBorder)
             .controlSize(.large)
-            .awFont(AwFont.UI.body)
-            .tint(Color.aw.accent)
+            .awFont(AwFont.Interface.body)
+            .tint(Color.awesoMux.accent)
     }
 
     func dialogPickerList(rowCount: Int, rowHeight: CGFloat = 64, maxHeight: CGFloat = 300) -> some View {
         listStyle(.inset)
             .scrollContentBackground(.hidden)
-            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+            .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
             .frame(height: min(maxHeight, CGFloat(rowCount) * rowHeight + 12))
     }
 
     func dialogTitle() -> some View {
-        awFont(AwFont.UI.title).foregroundStyle(Color.aw.text)
+        awFont(AwFont.Interface.title).foregroundStyle(Color.awesoMux.text)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -221,13 +221,13 @@ private struct DialogPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).dialogTitle()
-            Text(detail).foregroundStyle(Color.aw.railText).fixedSize(horizontal: false, vertical: true)
+            Text(detail).foregroundStyle(Color.awesoMux.railText).fixedSize(horizontal: false, vertical: true)
             if !rows.isEmpty {
                 List(rows.indices, id: \.self, selection: $selection) { index in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(rows[index].name).awFont(AwFont.UI.label)
+                        Text(rows[index].name).awFont(AwFont.Interface.label)
                         if !rows[index].detail.isEmpty {
-                            Text(rows[index].detail).awFont(AwFont.UI.meta)
+                            Text(rows[index].detail).awFont(AwFont.Interface.meta)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -287,14 +287,14 @@ private struct DialogNotice: View {
         }
         .padding(16)
         .frame(idealWidth: 380, maxWidth: 420, alignment: .leading)
-        .foregroundStyle(Color.aw.text)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
-        .overlay(RoundedRectangle(cornerRadius: AwRadius.panel).stroke(Color.aw.border2))
+        .foregroundStyle(Color.awesoMux.text)
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+        .overlay(RoundedRectangle(cornerRadius: AwRadius.panel).stroke(Color.awesoMux.border2))
         .awShadow(.handle)
     }
 
     private var message: some View {
-        Text(detail).awFont(AwFont.UI.body).foregroundStyle(Color.aw.kbdText)
+        Text(detail).awFont(AwFont.Interface.body).foregroundStyle(Color.awesoMux.kbdText)
             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -326,6 +326,6 @@ struct DecisionSheet: View {
     }
 
     private var description: some View {
-        Text(detail).foregroundStyle(Color.aw.railText).fixedSize(horizontal: false, vertical: true)
+        Text(detail).foregroundStyle(Color.awesoMux.railText).fixedSize(horizontal: false, vertical: true)
     }
 }

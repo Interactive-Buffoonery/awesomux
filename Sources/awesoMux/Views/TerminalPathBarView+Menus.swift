@@ -14,7 +14,7 @@ extension TerminalPathBarView {
                 PathBarChip(
                     icon: "arrow.triangle.branch",
                     label: branch,
-                    tone: Color.aw.peach,
+                    tone: Color.awesoMux.peach,
                     hint: aheadBehindHint,
                     isLoading: branchMenuLoad.isLoading
                 )
@@ -83,7 +83,7 @@ extension TerminalPathBarView {
                         OpenTargetMenu(
                             installedIDEs: orderedInstalledIDEs,
                             showsIDEOptions: ideTargetURLForOpenMenu != nil,
-                            accent: Color.aw.accent(accent),
+                            accent: Color.awesoMux.accent(accent),
                             appIcon: { AnyView(appIcon(for: $0)) },
                             onOpenInIDEWithApp: { ide in
                                 presentedMenu = nil

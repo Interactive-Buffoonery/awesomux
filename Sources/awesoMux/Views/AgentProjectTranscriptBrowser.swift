@@ -35,17 +35,17 @@ struct AgentProjectTranscriptBrowser: View {
             Text("›")
                 .awFont(AwFont.Mono.body)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.aw.accent)
+                .foregroundStyle(Color.awesoMux.accent)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "Browse Project Transcripts", comment: "Heading of the current-project agent transcript browser"))
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: projectDirectory.path)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(2)
                     .textSelection(.enabled)
                     .help(projectDirectory.path)
@@ -68,15 +68,15 @@ struct AgentProjectTranscriptBrowser: View {
                     localized: "Recent Claude Code and Codex sessions in this directory. Child runs are hidden.",
                     comment: "Scope explanation in the current-project transcript browser")
             )
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text3)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text3)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             if let listing {
                 if listing.isIncomplete {
                     Text(Self.limitationNotice)
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text2)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 8)
                 }
@@ -87,8 +87,8 @@ struct AgentProjectTranscriptBrowser: View {
                 }
             } else {
                 ProgressView(String(localized: "Looking for project transcripts…", comment: "Project transcript scan progress"))
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -98,15 +98,15 @@ struct AgentProjectTranscriptBrowser: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Text(String(localized: "No project transcripts found", comment: "Empty transcript browser title"))
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
             Text(
                 String(
                     localized: "Check the agents' Config home in Settings, or try Refresh after a session records a conversation.",
                     comment: "Empty project transcript browser explanation")
             )
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text3)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text3)
             .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 16)
@@ -155,15 +155,15 @@ struct AgentProjectTranscriptBrowser: View {
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(verbatim: "▸")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(isSelected ? Color.aw.accent : Color.aw.text3)
+                .foregroundStyle(isSelected ? Color.awesoMux.accent : Color.awesoMux.text3)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.identity.agentKind.displayName)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(isSelected ? Color.aw.accent : Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(isSelected ? Color.awesoMux.accent : Color.awesoMux.text)
                 Text(verbatim: entry.identity.sessionID)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(2)
             }
             Spacer(minLength: 10)
@@ -173,7 +173,7 @@ struct AgentProjectTranscriptBrowser: View {
                 Text(entry.modified, style: .time)
                     .awFont(AwFont.Mono.meta)
             }
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.awesoMux.text3)
         }
         .paletteRowStyle(isSelected: isSelected)
     }
@@ -203,7 +203,7 @@ struct AgentProjectTranscriptBrowser: View {
             .buttonStyle(.plain)
             if let listing {
                 Text(LocalizedPluralStrings.commandPaletteResults(count: listing.entries.count))
-                    .foregroundStyle(Color.aw.textFaint)
+                    .foregroundStyle(Color.awesoMux.textFaint)
                     .accessibilityHidden(true)
             }
         }

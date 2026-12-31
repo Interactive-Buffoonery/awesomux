@@ -47,7 +47,7 @@ struct QuitRiskPolicyTests {
             Scenario(
                 scope: .close, kind: .claudeCode, exec: .running, fresh: false, liveness: .bridged, isRisk: false, reason: .shellAtPrompt),
         ]
-        + [AgentKind.pi, .openCode, .claudeCode, .codex, .generic].flatMap { kind in
+        + [AgentKind.piAgent, .openCode, .claudeCode, .codex, .generic].flatMap { kind in
             [
                 Scenario(scope: .quit, kind: kind, liveness: .liveCommand, isRisk: true, reason: .liveAgentProcess),
                 Scenario(scope: .quit, kind: kind, exec: .running, liveness: .unsampled, isRisk: true, reason: .activeAgentExecution),

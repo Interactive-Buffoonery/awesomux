@@ -52,14 +52,14 @@ struct FullCommentPopover: View {
             HStack(spacing: 4) {
                 Text(headerLabel)
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.aw.mauve)
+                    .foregroundStyle(Color.awesoMux.mauve)
 
                 if isResolved {
                     Text("RESOLVED")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
-                        .background(Color.aw.mauve.opacity(0.18), in: Capsule())
+                        .background(Color.awesoMux.mauve.opacity(0.18), in: Capsule())
                         .foregroundStyle(.secondary)
                 }
 
@@ -120,7 +120,7 @@ struct FullCommentPopover: View {
             if !quotedText.isEmpty {
                 HStack(spacing: 8) {
                     Rectangle()
-                        .fill(Color.aw.mauve.opacity(0.5))
+                        .fill(Color.awesoMux.mauve.opacity(0.5))
                         .frame(width: 2)
                     Text(quotedText)
                         .font(.system(size: 12))
@@ -152,7 +152,7 @@ struct FullCommentPopover: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(Color.aw.mauve.opacity(0.4), lineWidth: 1)
+                            .stroke(Color.awesoMux.mauve.opacity(0.4), lineWidth: 1)
                     )
                     // Entering edit mode means "type now" — a keyboard
                     // user shouldn't have to Tab into the field.
@@ -169,7 +169,7 @@ struct FullCommentPopover: View {
 
                         Button("Save", action: saveEdit)
                             .buttonStyle(.borderedProminent)
-                            .tint(Color.aw.mauve)
+                            .tint(Color.awesoMux.mauve)
                             .font(.system(size: 12, weight: .medium))
                             .disabled(
                                 !canSubmit
@@ -198,7 +198,7 @@ struct FullCommentPopover: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color.aw.mauve)
+                    .tint(Color.awesoMux.mauve)
                     .disabled(!annotationHandoff.isEnabled || onSendToAgent == nil)
                     .help(
                         annotationHandoff.unavailableDescription
@@ -241,7 +241,7 @@ struct FullCommentPopover: View {
                     ForEach(Array(annotation.notes.enumerated()), id: \.offset) { _, note in
                         (Text(note.author == .user ? "you" : note.author.rawValue)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.aw.mauve)
+                            .foregroundStyle(Color.awesoMux.mauve)
                             + Text("  \(note.payload)")
                             .font(.system(size: 12)))
                             .fixedSize(horizontal: false, vertical: true)
@@ -266,7 +266,7 @@ struct FullCommentPopover: View {
                     .buttonStyle(.plain)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
-                    .foregroundStyle(Color.aw.mauve)
+                    .foregroundStyle(Color.awesoMux.mauve)
                     .disabled(
                         !canSubmit
                             || replyDraft.trimmingCharacters(in: .whitespaces).isEmpty

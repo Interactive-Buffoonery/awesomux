@@ -208,10 +208,10 @@ private struct PullRequestSelectorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(mode.title)
-                .awFont(AwFont.UI.title)
+                .awFont(AwFont.Interface.title)
                 .accessibilityAddTraits(.isHeader)
             Text(detail)
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .fixedSize(horizontal: false, vertical: true)
             TextField(mode.placeholder, text: $input)
                 .textFieldStyle(.roundedBorder)

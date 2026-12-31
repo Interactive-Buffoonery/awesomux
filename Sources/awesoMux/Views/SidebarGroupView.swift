@@ -278,7 +278,7 @@ extension SidebarGroupView {
                 // Extend the last slot into the gutter without moving the origin used by rowFrames.
                 .padding(.bottom, density.groupStackSpacing)
                 // AppKit must still hit a painted destination when the source row becomes an empty gap.
-                .background(Color.aw.surface.sidebar)
+                .background(Color.awesoMux.surface.sidebar)
                 .contentShape(Rectangle())
                 .sidebarDrop(
                     enabled: activeDragKind == .workspace && !isFiltering,

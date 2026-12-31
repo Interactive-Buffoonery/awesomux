@@ -62,7 +62,7 @@ struct PullRequestConversationComposer: View {
                 }
             }
             .padding(10)
-            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
             .confirmationDialog(String(localized: "Discard this draft?"), isPresented: $confirmDiscard) {
                 Button(String(localized: "Discard Draft"), role: .destructive) { context.drafts.discard(key) }
                 Button(String(localized: "Keep Editing"), role: .cancel) {}
@@ -72,7 +72,7 @@ struct PullRequestConversationComposer: View {
 
     private var headingTitle: some View {
         Text(title)
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -87,12 +87,12 @@ struct PullRequestConversationComposer: View {
     private func conflict(_ latest: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Label(String(localized: "The description changed on GitHub."), systemImage: "exclamationmark.circle")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.status.needs)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .fixedSize(horizontal: false, vertical: true)
             DisclosureGroup(String(localized: "Latest description on GitHub")) {
                 if latest.isEmpty {
-                    Text(String(localized: "No description")).awFont(AwFont.UI.meta)
+                    Text(String(localized: "No description")).awFont(AwFont.Interface.meta)
                 } else {
                     Text(latest)
                         .awFont(AwFont.Mono.meta)
@@ -108,8 +108,8 @@ struct PullRequestConversationComposer: View {
     private func postingIdentity(_ draft: PullRequestConversationDrafts.Draft) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("Posting as @\(context.pullRequest.accountLogin) on \(context.pullRequest.host)")
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
             if let generation = context.credentialGeneration, generation != draft.credentialGeneration {
                 Button(String(localized: "Confirm Posting Identity")) {
@@ -168,8 +168,8 @@ struct PullRequestConversationFeedback: View {
             ProgressView(String(localized: "Sending to GitHub…")).controlSize(.small)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.circle")
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.status.needs)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .fixedSize(horizontal: false, vertical: true)
         case .uncertain(let possibleMatch, _) where includesUncertain:
             VStack(alignment: .leading, spacing: 6) {
@@ -178,15 +178,15 @@ struct PullRequestConversationFeedback: View {
                         ? String(localized: "GitHub did not confirm this action. Check the conversation before trying again.")
                         : String(localized: "A comment on GitHub may match this draft. Check it before trying again.")
                 )
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.status.needs)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .fixedSize(horizontal: false, vertical: true)
                 Button(possibleMatch == nil ? String(localized: "Open Conversation on GitHub") : String(localized: "Open Possible Match")) {
                     openURL(possibleMatch ?? context.pullRequest.webURL)
                 }
                 .awButtonStyle(.link, wraps: true)
                 if let message = context.drafts.acknowledgementErrors[key] {
-                    Text(message).awFont(AwFont.UI.meta).foregroundStyle(Color.aw.status.needs)
+                    Text(message).awFont(AwFont.Interface.meta).foregroundStyle(Color.awesoMux.status.needs)
                 }
                 Button(String(localized: "I Checked GitHub…")) { acknowledge = true }
                     .awButtonStyle(.link, wraps: true)
@@ -223,17 +223,17 @@ struct PullRequestDraftEditor: View {
                 if text.isEmpty, let placeholder {
                     Text(placeholder)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .foregroundStyle(Color.awesoMux.railText)
                         .padding(.horizontal, 5)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
             .padding(6)
-            .background(Color.aw.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .background(Color.awesoMux.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .strokeBorder(Color.aw.border2)
+                    .strokeBorder(Color.awesoMux.border2)
                     .allowsHitTesting(false)
             }
             .awFocusRing(focused, cornerRadius: AwRadius.button, inset: -2)

@@ -271,15 +271,15 @@ private struct GlowSlider: View {
 
                 Text(draftValue.formatted(.percent.precision(.fractionLength(0))))
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .monospacedDigit()
                     .accessibilityHidden(true)
 
                 Circle()
-                    .fill(Color.aw.accent(accentResolver.accent))
+                    .fill(Color.awesoMux.accent(accentResolver.accent))
                     .frame(width: 14, height: 14)
                     .awGlow(
-                        color: Color.aw.accentGlow(accentResolver.accent),
+                        color: Color.awesoMux.accentGlow(accentResolver.accent),
                         radius: 14
                     )
                     .awGlowStrength(draftValue)

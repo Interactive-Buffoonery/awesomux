@@ -5,7 +5,7 @@ public enum AwAgentIcon: Sendable, Equatable, Hashable {
     case claude
     case codex
     case openCode
-    case pi
+    case piAgent
     case grok
     case antigravity
     case hermes
@@ -109,7 +109,7 @@ public struct AgentTile: View, Equatable {
             .fill(tileFill)
             .overlay {
                 RoundedRectangle(cornerRadius: size * 0.22)
-                    .strokeBorder(Color.aw.text.opacity(0.22), lineWidth: 1)
+                    .strokeBorder(Color.awesoMux.text.opacity(0.22), lineWidth: 1)
             }
             .frame(width: size, height: size)
             .overlay {
@@ -119,7 +119,7 @@ public struct AgentTile: View, Equatable {
 
     // Glyph shape and hue identify the agent on a shared background.
     private var tileFill: Color {
-        Color.aw.surface.elevated
+        Color.awesoMux.surface.elevated
     }
 
     // Shared stroke for every drawn glyph — the family rule that makes five
@@ -133,39 +133,39 @@ public struct AgentTile: View, Equatable {
         switch agent {
         case .claude:
             ClaudeGlyph()
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
                 .frame(width: size * 0.55, height: size * 0.55)
         case .codex:
             CodexGlyph()
-                .stroke(Color.aw.lavender, style: glyphStroke)
+                .stroke(Color.awesoMux.lavender, style: glyphStroke)
                 .frame(width: size * 0.55, height: size * 0.55)
         case .openCode:
             OpenCodeGlyph()
-                .stroke(Color.aw.sky, style: glyphStroke)
+                .stroke(Color.awesoMux.sky, style: glyphStroke)
                 .frame(width: size * 0.55, height: size * 0.55)
-        case .pi:
+        case .piAgent:
             Text(verbatim: "π")
                 .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(Color.aw.mauve)
+                .foregroundStyle(Color.awesoMux.mauve)
         case .grok:
             GrokGlyph()
-                .stroke(Color.aw.green, style: glyphStroke)
+                .stroke(Color.awesoMux.green, style: glyphStroke)
                 .frame(width: size * 0.55, height: size * 0.55)
         case .antigravity:
             AntigravityGlyph()
-                .stroke(Color.aw.sapphire, style: glyphStroke)
+                .stroke(Color.awesoMux.sapphire, style: glyphStroke)
                 .frame(width: size * 0.55, height: size * 0.55)
         case .hermes:
             HermesGlyph()
-                .stroke(Color.aw.yellow, style: glyphStroke)
+                .stroke(Color.awesoMux.yellow, style: glyphStroke)
                 .frame(width: size * 0.55, height: size * 0.55)
         case .generic:
             GenericAgentGlyph()
-                .stroke(Color.aw.teal, style: glyphStroke)
+                .stroke(Color.awesoMux.teal, style: glyphStroke)
                 .frame(width: size * 0.55, height: size * 0.55)
         case .shell:
             ShellGlyph()
-                .stroke(Color.aw.text, style: glyphStroke)
+                .stroke(Color.awesoMux.text, style: glyphStroke)
                 .frame(width: size * 0.52, height: size * 0.52)
         }
     }
@@ -201,7 +201,7 @@ private struct AgentStatusBadge: View {
                 .fill(background)
                 .overlay {
                     Circle()
-                        .stroke(Color.aw.surface.sidebar, lineWidth: 1.5)
+                        .stroke(Color.awesoMux.surface.sidebar, lineWidth: 1.5)
                 }
                 .frame(width: 14, height: 14)
 
@@ -235,7 +235,7 @@ private struct AgentStatusBadge: View {
                 .font(.system(size: 6, weight: .bold))
                 .foregroundStyle(glyph.badgeForeground)
         case .play:
-            // `running`'s solid fill (`Color.aw.status.running`) holds the
+            // `running`'s solid fill (`Color.awesoMux.status.running`) holds the
             // same 3:1 WCAG 1.4.11 non-text floor `onLoud` already
             // guarantees for every other solid-fill state — theme text
             // collapsed to 1.31:1 in mocha (functionally invisible). Same
@@ -258,21 +258,21 @@ private struct AgentStatusBadge: View {
     private var background: Color {
         switch state {
         case .needs:
-            Color.aw.status.needs
+            Color.awesoMux.status.needs
         case .error:
-            Color.aw.status.error
+            Color.awesoMux.status.error
         case .done:
-            Color.aw.status.done
+            Color.awesoMux.status.done
         case .output:
-            Color.aw.status.output
+            Color.awesoMux.status.output
         case .waiting:
-            Color.aw.status.waiting
+            Color.awesoMux.status.waiting
         case .running:
-            Color.aw.status.running
+            Color.awesoMux.status.running
         case .thinking:
-            Color.aw.surface.chrome2
+            Color.awesoMux.surface.chrome2
         case .idle:
-            Color.aw.surface.elevated
+            Color.awesoMux.surface.elevated
         }
     }
 
@@ -284,7 +284,7 @@ private struct AgentStatusBadge: View {
             .fill(state.color)
             .overlay {
                 Circle()
-                    .stroke(Color.aw.surface.sidebar, lineWidth: 1.5)
+                    .stroke(Color.awesoMux.surface.sidebar, lineWidth: 1.5)
             }
             .frame(width: 13, height: 13)
     }
@@ -299,7 +299,7 @@ private struct AgentStatusBadge: View {
                 collapsedCircle
                 Text(glyph.rawValue)
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.aw.status.onLoud)
+                    .foregroundStyle(Color.awesoMux.status.onLoud)
             }
         case .dot:
             collapsedCircle
@@ -319,7 +319,7 @@ public extension AwAgentIcon {
             "Codex"
         case .openCode:
             "OpenCode"
-        case .pi:
+        case .piAgent:
             "Pi"
         case .grok:
             "Grok"

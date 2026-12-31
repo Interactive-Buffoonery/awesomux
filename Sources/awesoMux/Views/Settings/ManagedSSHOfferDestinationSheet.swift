@@ -137,8 +137,8 @@ struct ManagedSSHOfferDestinationSheet: View {
                 .dialogTitle()
 
             Text("Enter an OpenSSH alias or destination.")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             TextField("my-server", text: $destination)
                 .dialogField()
@@ -150,14 +150,14 @@ struct ManagedSSHOfferDestinationSheet: View {
 
             if let message = validationMessage ?? submissionError {
                 Text(message)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
 
             if let notice = siblingRemovalNotice {
                 Label(notice, systemImage: "info.circle")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

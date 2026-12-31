@@ -151,7 +151,7 @@ extension DocumentPaneView {
                         systemImage: documentNote?.status == .resolved ? "checkmark.circle" : "note.text"
                     )
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(documentNote?.status == .resolved ? Color.aw.text2 : Color.aw.text)
+                    .foregroundStyle(documentNote?.status == .resolved ? Color.awesoMux.text2 : Color.awesoMux.text)
                 }
                 .buttonStyle(.plain)
                 .disabled(snapshot == nil)
@@ -164,7 +164,7 @@ extension DocumentPaneView {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         // One announcement covers both toggle sites (bar button and context
         // menu): hiding removes pills and highlights across the whole
         // document, and VoiceOver hears nothing from the pixels changing.
@@ -197,10 +197,10 @@ extension DocumentPaneView {
                     copyModePresentation.controlTitle,
                     systemImage: isCopyMode ? "checkmark.circle.fill" : "circle"
                 )
-                .awFont(AwFont.UI.meta)
+                .awFont(AwFont.Interface.meta)
                 .fontWeight(.medium)
                 .foregroundStyle(
-                    isCopyMode ? Color.aw.accentOnChrome(.mauve) : Color.aw.text2
+                    isCopyMode ? Color.awesoMux.accentOnChrome(.mauve) : Color.awesoMux.text2
                 )
             }
             .toggleStyle(.button)
@@ -215,7 +215,7 @@ extension DocumentPaneView {
                     systemImage: hideResolved ? "eye" : "eye.slash"
                 )
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(hideResolved ? Color.aw.mauve : Color.aw.text2)
+                .foregroundStyle(hideResolved ? Color.awesoMux.mauve : Color.awesoMux.text2)
             }
             .buttonStyle(.plain)
             .disabled(resolvedCount == 0 && !hideResolved)

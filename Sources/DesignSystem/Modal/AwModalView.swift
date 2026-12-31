@@ -24,8 +24,8 @@ public struct AwModalView<Content: View>: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(configuration.title)
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
 
@@ -45,15 +45,15 @@ public struct AwModalView<Content: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
-                .stroke(Color.aw.accent.opacity(0.16), lineWidth: 1)
+                .stroke(Color.awesoMux.accent.opacity(0.16), lineWidth: 1)
         }
         .background {
             RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(Color.aw.surface.chrome)
+                .fill(Color.awesoMux.surface.chrome)
                 // The larger .sheet and .overlay blurs leave a dark halo
                 // on the transparent panel. The scrim already separates
                 // the card, so use a soft contact shadow.
@@ -73,13 +73,13 @@ public struct AwModalView<Content: View>: View {
     }
 
     private var panelBackground: some View {
-        Color.aw.surface.chrome
+        Color.awesoMux.surface.chrome
     }
 
     private var message: some View {
         Text(configuration.body)
-            .awFont(AwFont.UI.body)
-            .foregroundStyle(Color.aw.railText)
+            .awFont(AwFont.Interface.body)
+            .foregroundStyle(Color.awesoMux.railText)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
     }
@@ -118,8 +118,8 @@ public struct AwDecisionFooter: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(keyboardHintText)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(spokenKeyboardHintText)
             buttons
@@ -147,7 +147,7 @@ public struct AwDecisionFooter: View {
             onDecision(.confirm)
         } label: {
             Text(configuration.confirmTitle)
-                .foregroundStyle(configuration.isConfirmDestructive ? Color.aw.red : Color.aw.railText)
+                .foregroundStyle(configuration.isConfirmDestructive ? Color.awesoMux.red : Color.awesoMux.railText)
         }
         .awButtonStyle(.ghost)
         // No .keyboardShortcut here: the ⌘Return/keypad-Enter accept chord is

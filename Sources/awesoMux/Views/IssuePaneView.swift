@@ -124,7 +124,7 @@ struct IssuePaneView: View {
                                 localized: "Set up Source Control for \(model.identity.host), then reopen this issue.",
                                 comment: "Issue unavailable without its saved account")
                         )
-                        .awFont(AwFont.UI.body)
+                        .awFont(AwFont.Interface.body)
                         Button(String(localized: "Open Settings", comment: "Open Source Control settings")) { openSettings() }
                             .awButtonStyle(.primary)
                     } else if !connection.mayLoad, load == nil, model.entry == nil, model.destination == nil, model.problem == nil {
@@ -145,7 +145,7 @@ struct IssuePaneView: View {
                         }
                         if let destination = model.destination {
                             Text(String(localized: "This issue moved.", comment: "An issue was transferred to another repository"))
-                                .awFont(AwFont.UI.sectionHead)
+                                .awFont(AwFont.Interface.sectionHead)
                             Button(String(localized: "Open Destination", comment: "Open a transferred issue in the browser")) {
                                 GhosttyRuntime.openURL(destination)
                             }
@@ -193,7 +193,7 @@ struct IssuePaneView: View {
                 persistPosition()
             }
         }
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .focusSection()
         .task(id: connection) {
             guard let profile = connection.profile else {
@@ -259,10 +259,10 @@ struct IssuePaneView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(model.identity.repository)
                 .awFont(AwFont.Mono.pill)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
             Text(model.identity.tabTitle)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
                 .accessibilityAddTraits(.isHeader)
         }
     }

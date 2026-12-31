@@ -78,15 +78,15 @@ struct ProjectTint {
         let resolvedAccent = group.resolvedColor(at: index).tintAccent
 
         accent = resolvedAccent
-        hue = Color.aw.tint(resolvedAccent)
-        borderHue = Color.aw.tintBorder(resolvedAccent)
+        hue = Color.awesoMux.tint(resolvedAccent)
+        borderHue = Color.awesoMux.tintBorder(resolvedAccent)
     }
 
     /// The group header color menu renders the
     /// swatch preview using the exact same hue mapping the rendered tint
     /// will use — keeps the picker and the dot in lockstep.
     static func color(for color: WorkspaceGroupColor) -> Color {
-        Color.aw.tint(color.tintAccent)
+        Color.awesoMux.tint(color.tintAccent)
     }
 }
 
@@ -142,8 +142,8 @@ extension AgentKind {
             .codex
         case .openCode:
             .openCode
-        case .pi:
-            .pi
+        case .piAgent:
+            .piAgent
         case .grok:
             .grok
         case .antigravity:

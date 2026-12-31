@@ -33,7 +33,7 @@ extension AwesoMuxApp {
             .disabled(sessionStore.selectedSession == nil)
 
             Button("Split Up") {
-                splitActivePane(on: .up)
+                splitActivePane(on: .top)
             }
             .disabled(sessionStore.selectedSession == nil)
 
@@ -46,7 +46,7 @@ extension AwesoMuxApp {
                             Menu(String(localized: "Pane \(number) · \(pane.title)")) {
                                 Button("Split Left") { splitPane(on: .left, relativeTo: pane.id, in: session.id) }
                                 Button("Split Right") { splitPane(on: .right, relativeTo: pane.id, in: session.id) }
-                                Button("Split Up") { splitPane(on: .up, relativeTo: pane.id, in: session.id) }
+                                Button("Split Up") { splitPane(on: .top, relativeTo: pane.id, in: session.id) }
                                 Button("Split Down") { splitPane(on: .down, relativeTo: pane.id, in: session.id) }
                             }
                         }
@@ -201,10 +201,10 @@ extension AwesoMuxApp {
             Divider()
 
             Button("Move Pane Up") {
-                moveActivePane(toWorkspaceEdge: .up)
+                moveActivePane(toWorkspaceEdge: .top)
             }
             .keyboardShortcut(shortcut(KeyboardShortcutCatalog.movePaneUp))
-            .disabled(!canMoveActivePane(toWorkspaceEdge: .up))
+            .disabled(!canMoveActivePane(toWorkspaceEdge: .top))
 
             Button("Move Pane Down") {
                 moveActivePane(toWorkspaceEdge: .down)

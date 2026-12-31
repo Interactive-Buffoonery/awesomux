@@ -215,7 +215,7 @@ extension AgentOutputDetectorTests {
             ExitCase(exitCode: 0, active: true, kind: .claudeCode, expected: nil),
             ExitCase(exitCode: 0, active: true, kind: .codex, expected: nil),
             ExitCase(exitCode: 0, active: true, kind: .openCode, expected: nil),
-            ExitCase(exitCode: 0, active: true, kind: .pi, expected: nil),
+            ExitCase(exitCode: 0, active: true, kind: .piAgent, expected: nil),
             ExitCase(exitCode: 0, active: true, kind: .grok, expected: nil),
             ExitCase(exitCode: 1, active: true, kind: .grok, expected: .error),
         ])

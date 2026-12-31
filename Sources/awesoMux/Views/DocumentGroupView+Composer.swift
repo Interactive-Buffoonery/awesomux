@@ -149,7 +149,7 @@ extension DocumentGroupView {
                 case .claudeCode: integrations.claudeCode.binaryPath
                 case .codex: integrations.codex.binaryPath
                 case .openCode: integrations.openCode.binaryPath
-                case .pi: integrations.pi.binaryPath
+                case .piAgent: integrations.piAgent.binaryPath
                 case .grok: integrations.grok.binaryPath
                 case .antigravity: integrations.antigravity.binaryPath
                 case .shell, .hermes, .generic: nil
@@ -166,7 +166,7 @@ extension DocumentGroupView {
         case .claudeCode: integrations.claudeCode.enabled
         case .codex: integrations.codex.enabled
         case .openCode: integrations.openCode.enabled
-        case .pi: integrations.pi.enabled
+        case .piAgent: integrations.piAgent.enabled
         case .grok: integrations.grok.enabled
         case .antigravity: integrations.antigravity.enabled
         case .shell, .hermes, .generic: false

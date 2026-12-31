@@ -45,11 +45,11 @@ struct WorktreeManagerPanel: View {
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
         .clipShape(RoundedRectangle(cornerRadius: AwRadius.window))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         // Closing is the panel's native traffic light. It routes through
         // `FloatingSwiftUIPanelWindow.performClose` into the controller's
@@ -127,18 +127,18 @@ struct WorktreeManagerPanel: View {
         HStack(spacing: 9) {
             Image(systemName: "folder")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .accessibilityHidden(true)
 
             Text(model.repositoryContext.displayName)
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.text)
         }
         .padding(.horizontal, AwSpacing.panelPadding)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.aw.border).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
         }
     }
 
@@ -168,9 +168,9 @@ struct WorktreeManagerPanel: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.aw.border).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
         }
     }
 
@@ -181,7 +181,7 @@ struct WorktreeManagerPanel: View {
             VStack(spacing: 12) {
                 ProgressView()
                 Text(String(localized: "Loading worktrees…", comment: "Worktree Manager loading state."))
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded(let rows):
@@ -211,16 +211,16 @@ struct WorktreeManagerPanel: View {
         VStack(spacing: 8) {
             Image(systemName: "arrow.triangle.branch")
                 .font(.system(size: 28))
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
             Text(String(localized: "No worktrees", comment: "Worktree Manager empty-state title."))
-                .awFont(AwFont.UI.title)
+                .awFont(AwFont.Interface.title)
             Text(
                 String(
                     localized: "This Git repository has no healthy worktrees to show.",
                     comment: "Worktree Manager empty-state detail."
                 )
             )
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -229,10 +229,10 @@ struct WorktreeManagerPanel: View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 28))
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
             Text(String(localized: "Worktrees unavailable", comment: "Worktree Manager error title."))
-                .awFont(AwFont.UI.title)
-            Text(message).foregroundStyle(Color.aw.text2).multilineTextAlignment(.center)
+                .awFont(AwFont.Interface.title)
+            Text(message).foregroundStyle(Color.awesoMux.text2).multilineTextAlignment(.center)
             Button(String(localized: "Retry", comment: "Retry Worktree Manager refresh action.")) {
                 Task { await refreshClearingOpenError() }
             }
@@ -252,9 +252,9 @@ struct WorktreeManagerPanel: View {
                         Task { await refreshClearingOpenError() }
                     }
                 }
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
                 .padding(12)
-                .background(Color.aw.peach.opacity(0.1))
+                .background(Color.awesoMux.peach.opacity(0.1))
             }
             ScrollView {
                 LazyVStack(spacing: 2) {
@@ -271,7 +271,7 @@ extension WorktreeManagerPanel {
     private func rowView(_ row: WorktreeManagerRow) -> some View {
         HStack(spacing: 10) {
             Image(systemName: row.record.isDetached ? "point.topleft.down.to.point.bottomright.curvepath" : "arrow.triangle.branch")
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
             VStack(alignment: .leading, spacing: 1) {
                 worktreeHeading(row)
                 // Component-aware, not character-aware: plain `.middle`
@@ -282,7 +282,7 @@ extension WorktreeManagerPanel {
                 // stays on as a fallback for a leaf name too long on its own.
                 Text(WorktreePathDisplay.condensed(row.record.canonicalPath.path))
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -312,7 +312,7 @@ extension WorktreeManagerPanel {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel(for: row))
     }
@@ -320,23 +320,23 @@ extension WorktreeManagerPanel {
     private func worktreeHeading(_ row: WorktreeManagerRow) -> some View {
         HStack(spacing: 8) {
             Text(row.record.displayBranch)
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
             if row.record.isMainWorktree {
                 Label(
                     String(localized: "Main", comment: "Main worktree indicator."),
                     systemImage: "house"
                 )
-                .foregroundStyle(Color.aw.teal)
+                .foregroundStyle(Color.awesoMux.teal)
             }
             if row.record.lockReason != nil {
                 Label(
                     String(localized: "Locked", comment: "Locked worktree indicator."),
                     systemImage: "lock"
                 )
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
             }
         }
     }

@@ -20,8 +20,8 @@ struct RemoteAdditionalSSHFeaturesSheet: View {
                     comment: "Remote helper setup title. Argument is the declared SSH destination."
                 )
             )
-            .awFont(AwFont.UI.title)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.title)
+            .foregroundStyle(Color.awesoMux.text)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
 
@@ -50,8 +50,8 @@ struct RemoteAdditionalSSHFeaturesSheet: View {
 
             if let saveError {
                 Text(saveError)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

@@ -156,11 +156,11 @@ public enum PaneFocusDirection: Hashable, Sendable {
 
 /// A spatial edge a pane can be dragged to, either of the whole workspace or of
 /// another pane. `left`/`right` produce a side-by-side (`.vertical`) split;
-/// `up`/`down` produce a stacked (`.horizontal`) split. The moved pane lands as
-/// the split's `first` for `left`/`up` and its `second` for `right`/`down`,
+/// `top`/`down` produce a stacked (`.horizontal`) split. The moved pane lands as
+/// the split's `first` for `left`/`top` and its `second` for `right`/`down`,
 /// matching the HStack/VStack rendering in `TerminalPaneView`.
 public enum PaneMoveEdge: String, Codable, Hashable, Sendable {
-    case up
+    case top = "up"
     case down
     case left
     case right
@@ -170,7 +170,7 @@ public enum PaneMoveEdge: String, Codable, Hashable, Sendable {
         switch self {
         case .left, .right:
             .vertical
-        case .up, .down:
+        case .top, .down:
             .horizontal
         }
     }
@@ -179,7 +179,7 @@ public enum PaneMoveEdge: String, Codable, Hashable, Sendable {
     /// rather than `second` (bottom / right).
     var placesMovedPaneFirst: Bool {
         switch self {
-        case .up, .left:
+        case .top, .left:
             true
         case .down, .right:
             false

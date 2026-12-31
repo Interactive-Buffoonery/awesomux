@@ -87,24 +87,24 @@ struct CommandPaletteView: View {
         case .unified:
             Text("›")
                 .awFont(AwFont.Mono.body).fontWeight(.bold)
-                .foregroundStyle(Color.aw.accent)
+                .foregroundStyle(Color.awesoMux.accent)
                 .frame(width: 22)
                 .accessibilityHidden(true)
         case .actionsOnly:
             Text("actions")
                 .awFont(AwFont.Mono.kicker)
-                .foregroundStyle(Color.aw.accent)
+                .foregroundStyle(Color.awesoMux.accent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.aw.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
+                .background(Color.awesoMux.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                 .accessibilityLabel("Actions only mode")
         case .quickRun:
             Text("run")
                 .awFont(AwFont.Mono.kicker)
-                .foregroundStyle(Color.aw.teal)
+                .foregroundStyle(Color.awesoMux.teal)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.aw.teal.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
+                .background(Color.awesoMux.teal.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                 .accessibilityLabel("Quick run mode")
         }
     }
@@ -169,10 +169,10 @@ extension CommandPaletteView {
         HStack(spacing: 6) {
             Text(group.title)
             Text("· \(group.results.count)")
-                .foregroundStyle(Color.aw.textFaint)
+                .foregroundStyle(Color.awesoMux.textFaint)
         }
         .awFont(AwFont.Mono.kicker)
-        .foregroundStyle(Color.aw.text3)
+        .foregroundStyle(Color.awesoMux.text3)
         .textCase(.uppercase)
         .padding(.horizontal, 16)
         .padding(.top, 9)
@@ -183,14 +183,14 @@ extension CommandPaletteView {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Text(results.query.isEmpty ? "Type to search workspaces and actions" : "No results")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             HStack(spacing: 8) {
                 KBD(">")
                 Text("actions only")
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Type the greater-than sign to filter to actions only")
@@ -221,7 +221,7 @@ extension CommandPaletteView {
 
             Spacer()
             Text("\(flattenedResults.count) results")
-                .foregroundStyle(Color.aw.textFaint)
+                .foregroundStyle(Color.awesoMux.textFaint)
                 .accessibilityHidden(true)
         }
         .paletteFooterStyle()
@@ -248,10 +248,10 @@ extension CommandPaletteView {
             KBD(symbol)
             Text(title)
         }
-        .foregroundStyle(isActive ? Color.aw.accent : Color.aw.text3)
+        .foregroundStyle(isActive ? Color.awesoMux.accent : Color.awesoMux.text3)
         .padding(.horizontal, isActive ? 8 : 0)
         .padding(.vertical, isActive ? 4 : 0)
-        .background(isActive ? Color.aw.accentSoft : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+        .background(isActive ? Color.awesoMux.accentSoft : Color.clear, in: RoundedRectangle(cornerRadius: 4))
     }
 
     private func accessibilityLabel(for result: PaletteResult) -> String {

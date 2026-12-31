@@ -105,7 +105,7 @@ extension AgentPluginSettingsViewModel {
     func checkFileUpdate(
         provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool
     ) async {
-        let setup = provider == .piAgent ? integrations.pi : integrations.openCode
+        let setup = provider == .piAgent ? integrations.piAgent : integrations.openCode
         guard setup.enabled else {
             fileUpdates.remove(provider)
             return

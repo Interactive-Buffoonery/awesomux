@@ -1,5 +1,13 @@
 import Foundation
 
+/// The position of a pane within its parent split before a move.
+public struct PaneMovePlacement: Hashable, Sendable {
+    public let sibling: PaneMoveOrigin.Sibling
+    public let parentSplitID: TerminalSplit.ID
+    public let edge: PaneMoveEdge
+    public let fraction: Double
+}
+
 public extension TerminalPaneLayout {
     var firstPane: TerminalPane? {
         switch self {
@@ -174,30 +182,23 @@ public extension TerminalPaneLayout {
         }
     }
 
-    func moveOrigin(
-        of paneID: TerminalPane.ID
-    ) -> (
-        sibling: PaneMoveOrigin.Sibling,
-        parentSplitID: TerminalSplit.ID,
-        edge: PaneMoveEdge,
-        fraction: Double
-    )? {
+    func moveOrigin(of paneID: TerminalPane.ID) -> PaneMovePlacement? {
         guard case let .split(split) = self else { return nil }
 
         if case let .pane(pane) = split.first, pane.id == paneID {
-            return (
-                split.second.moveOriginSibling,
-                split.id,
-                split.orientation == .vertical ? .left : .up,
-                split.firstFraction
+            return PaneMovePlacement(
+                sibling: split.second.moveOriginSibling,
+                parentSplitID: split.id,
+                edge: split.orientation == .vertical ? .left : .top,
+                fraction: split.firstFraction
             )
         }
         if case let .pane(pane) = split.second, pane.id == paneID {
-            return (
-                split.first.moveOriginSibling,
-                split.id,
-                split.orientation == .vertical ? .right : .down,
-                split.firstFraction
+            return PaneMovePlacement(
+                sibling: split.first.moveOriginSibling,
+                parentSplitID: split.id,
+                edge: split.orientation == .vertical ? .right : .down,
+                fraction: split.firstFraction
             )
         }
         return split.first.moveOrigin(of: paneID) ?? split.second.moveOrigin(of: paneID)

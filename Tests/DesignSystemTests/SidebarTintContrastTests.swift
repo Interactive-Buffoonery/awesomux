@@ -18,16 +18,16 @@ struct SidebarTintContrastTests {
     @Test("sidebar text clears WCAG AA")
     func sidebarTextClearsAA() throws {
         for appearance in standardAppearances {
-            let text = try resolve(Color.aw.text, appearance: appearance)
-            let tile = try resolve(Color.aw.surface.elevated, appearance: appearance)
+            let text = try resolve(Color.awesoMux.text, appearance: appearance)
+            let tile = try resolve(Color.awesoMux.surface.elevated, appearance: appearance)
             let hover = try composited(
-                Color.aw.text,
+                Color.awesoMux.text,
                 opacity: 0.06,
-                over: Color.aw.surface.elevated,
+                over: Color.awesoMux.surface.elevated,
                 appearance: appearance
             )
-            let railText = try resolve(Color.aw.railText, appearance: appearance)
-            let sidebar = try resolve(Color.aw.surface.sidebar, appearance: appearance)
+            let railText = try resolve(Color.awesoMux.railText, appearance: appearance)
+            let sidebar = try resolve(Color.awesoMux.surface.sidebar, appearance: appearance)
 
             expectContrast(text, tile, floor: 4.5, label: "tile text", appearance: appearance)
             expectContrast(text, hover, floor: 4.5, label: "hovered tile text", appearance: appearance)
@@ -35,10 +35,11 @@ struct SidebarTintContrastTests {
         }
 
         for appearance in allAppearances {
-            let sidebar = try resolve(Color.aw.surface.sidebar, appearance: appearance)
-            let selectedRow = try composited(Color.aw.text, opacity: 0.04, over: Color.aw.surface.sidebar, appearance: appearance)
+            let sidebar = try resolve(Color.awesoMux.surface.sidebar, appearance: appearance)
+            let selectedRow = try composited(
+                Color.awesoMux.text, opacity: 0.04, over: Color.awesoMux.surface.sidebar, appearance: appearance)
             for accent in AwTintAccent.allCases {
-                let label = try resolve(Color.aw.sidebarTintText(accent), appearance: appearance)
+                let label = try resolve(Color.awesoMux.sidebarTintText(accent), appearance: appearance)
                 expectContrast(label, sidebar, floor: 4.5, label: "\(accent) agent workgroup", appearance: appearance)
                 expectContrast(label, selectedRow, floor: 4.5, label: "\(accent) selected agent workgroup", appearance: appearance)
             }
@@ -48,11 +49,11 @@ struct SidebarTintContrastTests {
     @Test("workspace borders clear the non-text floor")
     func workspaceBordersClearNonTextFloor() throws {
         for appearance in standardAppearances {
-            let tile = try resolve(Color.aw.surface.elevated, appearance: appearance)
-            let sidebar = try resolve(Color.aw.surface.sidebar, appearance: appearance)
+            let tile = try resolve(Color.awesoMux.surface.elevated, appearance: appearance)
+            let sidebar = try resolve(Color.awesoMux.surface.sidebar, appearance: appearance)
 
             for accent in AwTintAccent.allCases {
-                let border = try resolve(Color.aw.tintBorder(accent), appearance: appearance)
+                let border = try resolve(Color.awesoMux.tintBorder(accent), appearance: appearance)
                 expectContrast(
                     border,
                     tile,
@@ -77,17 +78,17 @@ struct SidebarTintContrastTests {
             NSAppearance.Name.accessibilityHighContrastAqua,
             .accessibilityHighContrastDarkAqua,
         ] {
-            let tile = try resolve(Color.aw.surface.elevated, appearance: appearance)
+            let tile = try resolve(Color.awesoMux.surface.elevated, appearance: appearance)
             let hover = try composited(
-                Color.aw.text,
+                Color.awesoMux.text,
                 opacity: 0.06,
-                over: Color.aw.surface.elevated,
+                over: Color.awesoMux.surface.elevated,
                 appearance: appearance
             )
-            let sidebar = try resolve(Color.aw.surface.sidebar, appearance: appearance)
-            let active = try resolve(Color.aw.dividerHoverHC, appearance: appearance)
-            let resting = try resolve(Color.aw.dividerRestHC, appearance: appearance)
-            let needs = try resolve(Color.aw.status.needs, appearance: appearance)
+            let sidebar = try resolve(Color.awesoMux.surface.sidebar, appearance: appearance)
+            let active = try resolve(Color.awesoMux.dividerHoverHC, appearance: appearance)
+            let resting = try resolve(Color.awesoMux.dividerRestHC, appearance: appearance)
+            let needs = try resolve(Color.awesoMux.status.needs, appearance: appearance)
 
             for (label, foreground, background) in [
                 ("active border on tile", active, tile),
@@ -113,21 +114,21 @@ struct SidebarTintContrastTests {
     @Test("sidebar status indicators clear the non-text floor")
     func statusIndicatorsClearNonTextFloor() throws {
         let indicators: [(String, Color)] = [
-            ("needs", Color.aw.status.needs),
-            ("error", Color.aw.status.error),
-            ("thinking", Color.aw.status.thinking),
-            ("output", Color.aw.status.output),
+            ("needs", Color.awesoMux.status.needs),
+            ("error", Color.awesoMux.status.error),
+            ("thinking", Color.awesoMux.status.thinking),
+            ("output", Color.awesoMux.status.output),
         ]
 
         for appearance in allAppearances {
-            let tile = try resolve(Color.aw.surface.elevated, appearance: appearance)
+            let tile = try resolve(Color.awesoMux.surface.elevated, appearance: appearance)
             let hover = try composited(
-                Color.aw.text,
+                Color.awesoMux.text,
                 opacity: 0.06,
-                over: Color.aw.surface.elevated,
+                over: Color.awesoMux.surface.elevated,
                 appearance: appearance
             )
-            let sidebar = try resolve(Color.aw.surface.sidebar, appearance: appearance)
+            let sidebar = try resolve(Color.awesoMux.surface.sidebar, appearance: appearance)
 
             for (name, color) in indicators {
                 let indicator = try resolve(color, appearance: appearance)
@@ -140,8 +141,8 @@ struct SidebarTintContrastTests {
                 )
             }
 
-            let needs = try resolve(Color.aw.status.needs, appearance: appearance)
-            let floatingWork = try resolve(Color.aw.status.floatingWork, appearance: appearance)
+            let needs = try resolve(Color.awesoMux.status.needs, appearance: appearance)
+            let floatingWork = try resolve(Color.awesoMux.status.floatingWork, appearance: appearance)
             expectContrast(needs, tile, floor: 3, label: "needs indicator on tile", appearance: appearance)
             expectContrast(needs, hover, floor: 3, label: "needs indicator on hover", appearance: appearance)
             expectContrast(

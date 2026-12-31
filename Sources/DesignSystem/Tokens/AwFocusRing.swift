@@ -37,8 +37,8 @@ private struct AwFocusRingModifier: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.awAccent) private var accentResolver
 
-    private var accentColor: Color { Color.aw.accent(accentResolver.accent) }
-    private var accentGlowColor: Color { Color.aw.accentGlow(accentResolver.accent) }
+    private var accentColor: Color { Color.awesoMux.accent(accentResolver.accent) }
+    private var accentGlowColor: Color { Color.awesoMux.accentGlow(accentResolver.accent) }
 
     func body(content: Content) -> some View {
         let isHighContrast = contrast == .increased

@@ -19,7 +19,7 @@ extension SidebarGroupHeaderRow {
                     .rotationEffect(.degrees(isCollapsed ? -90 : 0))
                     .frame(width: 8)
                     // Functional collapse cue on mantle — text3 is ~2.63:1 Latte.
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
 
                 RoundedRectangle(cornerRadius: isHighContrast ? 2 : 1)
                     .fill(tint.hue)
@@ -27,7 +27,7 @@ extension SidebarGroupHeaderRow {
                     .overlay {
                         if isHighContrast {
                             RoundedRectangle(cornerRadius: 2)
-                                .stroke(Color.aw.dividerRestHC, lineWidth: 0.75)
+                                .stroke(Color.awesoMux.dividerRestHC, lineWidth: 0.75)
                         }
                     }
                     .awGlow(color: tint.hue.opacity(0.7), radius: 4)
@@ -37,13 +37,13 @@ extension SidebarGroupHeaderRow {
                     .tracking(1)
                     .textCase(.uppercase)
                     // railText clears AA on mantle; stock text2 is 4.06:1 Latte.
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .lineLimit(1)
 
                 if let location = executionPresentation.visibleText {
                     Text(location)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .foregroundStyle(Color.awesoMux.railText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -58,7 +58,7 @@ extension SidebarGroupHeaderRow {
                     .awFont(AwFont.Mono.meta)
                     // Workspace count is meaningful text on mantle; textFaint is
                     // ~2.14:1 Latte. Hierarchy stays via font size, not faint color.
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .monospacedDigit()
                     // Hidden (not removed) while the close X overlays this slot, so
                     // the header's layout never shifts on hover.
@@ -75,7 +75,7 @@ extension SidebarGroupHeaderRow {
                 .overlay {
                     if isHighContrast {
                         RoundedRectangle(cornerRadius: 2)
-                            .stroke(Color.aw.dividerRestHC, lineWidth: 0.75)
+                            .stroke(Color.awesoMux.dividerRestHC, lineWidth: 0.75)
                     }
                 }
                 .awGlow(color: tint.hue.opacity(0.7), radius: 4)
@@ -93,7 +93,7 @@ extension SidebarGroupHeaderRow {
                     .font(.system(size: 8, weight: .bold))
                     // Functional expand cue on mantle — needs 1.4.11 3:1.
                     // textFaint is ~2.14:1 Latte; railText clears with room.
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .accessibilityHidden(true)
             }
         }

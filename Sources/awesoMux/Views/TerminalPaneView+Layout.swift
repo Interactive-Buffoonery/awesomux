@@ -67,7 +67,7 @@ struct TerminalPaneLayoutView: View {
                     // couldn't cover it, because the right-focused pane draws on
                     // top of its left neighbour.
                     ZStack {
-                        Color.aw.surface.chrome
+                        Color.awesoMux.surface.chrome
                         if !showsFocusAccent, abutsWindowTop {
                             // Top-row inactive panes draw the tab-edge line that
                             // replaced the titlebar hairline (#82) — without it the
@@ -77,7 +77,7 @@ struct TerminalPaneLayoutView: View {
                             // divider instead.
                             VStack(spacing: 0) {
                                 Rectangle()
-                                    .fill(Color.aw.border2)
+                                    .fill(Color.awesoMux.border2)
                                     .frame(height: 1)
                                 Spacer(minLength: 0)
                             }
@@ -152,9 +152,9 @@ struct TerminalPaneLayoutView: View {
                                 ))
                         }
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                         .padding(8)
-                        .background(Color.aw.surface.chrome)
+                        .background(Color.awesoMux.surface.chrome)
                     }
 
                     // Nested GeometryReader so the surface gets its TRUE remaining
@@ -162,12 +162,13 @@ struct TerminalPaneLayoutView: View {
                     // so manual height math would be fragile.
                     if pane.isBrowser, !runtime.mountedBrowserPanes.contains(pane.id) {
                         VStack(spacing: AwSpacing.overlayGap) {
-                            Image(systemName: "globe").awFont(AwFont.UI.title).foregroundStyle(Color.aw.railText).accessibilityHidden(true)
+                            Image(systemName: "globe").awFont(AwFont.Interface.title).foregroundStyle(Color.awesoMux.railText)
+                                .accessibilityHidden(true)
                             Text(String(localized: "Terminal Browser is stopped", comment: "Stopped browser pane message"))
-                                .awFont(AwFont.UI.label)
-                                .foregroundStyle(Color.aw.text)
+                                .awFont(AwFont.Interface.label)
+                                .foregroundStyle(Color.awesoMux.text)
                             if let origin = pane.browserOrigin {
-                                Text(verbatim: origin).awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.railText)
+                                Text(verbatim: origin).awFont(AwFont.Mono.meta).foregroundStyle(Color.awesoMux.railText)
                             }
                             Button(String(localized: "Reopen", comment: "Relaunch a stopped Terminal Browser pane")) {
                                 runtime.terminalBrowserSettings?.requestOpen(in: session.id, from: pane.id, reopening: true)
@@ -175,7 +176,7 @@ struct TerminalPaneLayoutView: View {
                             .awButtonStyle(.primary)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.aw.surface.chrome)
+                        .background(Color.awesoMux.surface.chrome)
                     } else {
                         GeometryReader { surfaceProxy in
                             GhosttySurfaceRepresentable(
@@ -328,7 +329,7 @@ struct TerminalPaneLayoutView: View {
                 .overlay(alignment: .top) {
                     if abutsWindowTop {
                         Rectangle()
-                            .fill(Color.aw.border2)
+                            .fill(Color.awesoMux.border2)
                             .frame(height: 1)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)

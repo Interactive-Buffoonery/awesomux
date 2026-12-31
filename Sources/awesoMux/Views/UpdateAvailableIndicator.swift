@@ -93,12 +93,12 @@ struct UpdateAvailableIndicator: View {
     }
 
     static func foregroundColor(for displayMode: SidebarWidthMode, accent: AwAccent) -> Color {
-        displayMode == .collapsed ? Color.aw.accentOnChrome(accent) : Color.aw.text
+        displayMode == .collapsed ? Color.awesoMux.accentOnChrome(accent) : Color.awesoMux.text
     }
 
     static func backgroundColor(for displayMode: SidebarWidthMode, accent: AwAccent) -> Color {
         displayMode == .collapsed
-            ? Color.aw.surface.elevated.opacity(0.6)
-            : Color.aw.accentSoft(accent)
+            ? Color.awesoMux.surface.elevated.opacity(0.6)
+            : Color.awesoMux.accentSoft(accent)
     }
 }

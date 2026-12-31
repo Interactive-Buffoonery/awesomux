@@ -59,7 +59,7 @@ struct AgentsSettingsPane: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(AgentIntegrationDisplayProvider.allCases, id: \.self) { display in
                         if display != AgentIntegrationDisplayProvider.allCases.first {
-                            Divider().overlay(Color.aw.border)
+                            Divider().overlay(Color.awesoMux.border)
                         }
                         let enabledSetupCount = agentSetupStore.setups.filter { $0.enabled && $0.provider == display.agentKind }.count
                         if let provider = display.installable {
@@ -110,9 +110,9 @@ struct AgentsSettingsPane: View {
                     }
 
                 }
-                .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+                .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
                 .overlay {
-                    RoundedRectangle(cornerRadius: AwRadius.button).stroke(Color.aw.border, lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: AwRadius.button).stroke(Color.awesoMux.border, lineWidth: 0.5)
                 }
             }
 
@@ -217,7 +217,7 @@ extension AgentsSettingsPane {
         case .openCode:
             appSettingsStore.agentIntegrations.value.openCode
         case .piAgent:
-            appSettingsStore.agentIntegrations.value.pi
+            appSettingsStore.agentIntegrations.value.piAgent
         }
     }
 
@@ -270,7 +270,7 @@ extension AgentsSettingsPane {
     private func syncDraftSetups(from integrations: AgentIntegrationsConfig) {
         draftSetups = [
             .openCode: integrations.openCode,
-            .piAgent: integrations.pi,
+            .piAgent: integrations.piAgent,
         ]
     }
 
@@ -287,7 +287,7 @@ extension AgentsSettingsPane {
             case .openCode:
                 integrations.openCode = committedSetup
             case .piAgent:
-                integrations.pi = committedSetup
+                integrations.piAgent = committedSetup
             }
         }
         actionResults[provider] = nil

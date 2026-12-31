@@ -14,8 +14,8 @@ struct TerminalSettingsPane: View {
                     isFirst: true
                 ) {
                     Text("Block (libghostty default)")
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text2)
                 }
 
                 SettingsField(
@@ -179,7 +179,7 @@ struct TerminalSettingsPane: View {
                 accessibilityLabel: "Never copy selections automatically"
             ),
             .init(
-                value: .on,
+                value: .enabled,
                 label: "On",
                 accessibilityLabel: "Always copy selections to the clipboard"
             ),

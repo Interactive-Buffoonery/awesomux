@@ -64,8 +64,8 @@ struct SessionManagerPanel: View {
                     .padding(.vertical, 8)
                 if groups.isEmpty {
                     Text("No matching sessions")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text2)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .accessibilityAddTraits(.isStaticText)
                 } else {
@@ -81,13 +81,13 @@ struct SessionManagerPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .fill(Color.aw.surface.window)
+                .fill(Color.awesoMux.surface.window)
                 .awShadow(.sheet, rendering: .composited)
         }
         .clipShape(RoundedRectangle(cornerRadius: AwRadius.window))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .onChange(of: query) { _, _ in announceSearchResults() }
         .onChange(of: model.rows) { _, rows in
@@ -145,12 +145,12 @@ struct SessionManagerPanel: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             Text("Background sessions")
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.text)
             if !model.inventoryUnavailable {
                 Text(countSummary)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
             }
         }
         .padding(.horizontal, AwSpacing.panelPadding)
@@ -158,7 +158,7 @@ struct SessionManagerPanel: View {
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.aw.border).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
         }
     }
 
@@ -201,13 +201,13 @@ struct SessionManagerPanel: View {
                 .foregroundStyle(tint)
             Text("\(count)")
                 .awFont(AwFont.Mono.kbd)
-                .foregroundStyle(Color.aw.textFaint)
-            Rectangle().fill(Color.aw.border).frame(height: 0.5)
+                .foregroundStyle(Color.awesoMux.textFaint)
+            Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
             if let hint {
                 Text(hint.uppercased())
                     .awFont(AwFont.Mono.kbd).fontWeight(.bold)
                     .tracking(1)
-                    .foregroundStyle(Color.aw.textFaint)
+                    .foregroundStyle(Color.awesoMux.textFaint)
             }
         }
         .padding(.horizontal, 8)

@@ -22,14 +22,14 @@ struct SettingsShell<Selection: Hashable, Sidebar: View, Banner: View, Detail: V
             HStack(spacing: 0) {
                 sidebarColumn
                 Divider()
-                    .overlay(Color.aw.border)
+                    .overlay(Color.awesoMux.border)
                 VStack(alignment: .leading, spacing: 0) {
                     banner()
                     detailColumn
                 }
             }
         }
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
         // Floor is small enough to fit a low-vision-zoom screen but large
         // enough that the sidebar + a single content row remain usable.
         // Going to 0/0 lets the user shrink the window into a strip
@@ -81,7 +81,7 @@ struct SettingsShell<Selection: Hashable, Sidebar: View, Banner: View, Detail: V
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(height: 0.5)
         }
     }
@@ -114,7 +114,7 @@ struct SettingsShell<Selection: Hashable, Sidebar: View, Banner: View, Detail: V
         HStack(spacing: 0) {
             Text("Settings")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -133,7 +133,7 @@ struct SettingsShell<Selection: Hashable, Sidebar: View, Banner: View, Detail: V
             Spacer(minLength: 0)
         }
         .frame(width: AwSettings.sidebarWidth, alignment: .topLeading)
-        .background(Color.aw.surface.sidebar)
+        .background(Color.awesoMux.surface.sidebar)
     }
 
     private var detailColumn: some View {
@@ -145,6 +145,6 @@ struct SettingsShell<Selection: Hashable, Sidebar: View, Banner: View, Detail: V
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.aw.surface.window)
+        .background(Color.awesoMux.surface.window)
     }
 }

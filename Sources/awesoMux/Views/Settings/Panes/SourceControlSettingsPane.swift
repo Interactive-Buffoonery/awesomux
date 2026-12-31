@@ -78,8 +78,8 @@ struct SourceControlSettingsPane: View {
                 }
                 if let route, route.remote == remote, route.generation == catalog.generation {
                     Text(route.message)
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -183,8 +183,8 @@ struct SourceControlSettingsPane: View {
             }
         } label: {
             Text(selected.name)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
         }
         .menuStyle(.borderlessButton)
@@ -192,11 +192,11 @@ struct SourceControlSettingsPane: View {
         .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .fill(Color.aw.surface.elevated)
+                .fill(Color.awesoMux.surface.elevated)
         )
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
                 .allowsHitTesting(false)
         }
         .accessibilityLabel(String(localized: "Connection profile"))

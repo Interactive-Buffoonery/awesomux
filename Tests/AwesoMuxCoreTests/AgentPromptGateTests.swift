@@ -27,7 +27,7 @@ struct AgentPromptGateTests {
 
     @Test(
         "consent-gated providers decline when their integration is disabled",
-        arguments: [AgentKind.pi, .openCode]
+        arguments: [AgentKind.piAgent, .openCode]
     )
     func disabledConsentProvidersDecline(kind: AgentKind) {
         #expect(
@@ -50,14 +50,14 @@ struct AgentPromptGateTests {
     @Test(arguments: [
         (AgentKind.claudeCode, "claude"),
         (AgentKind.codex, "codex"),
-        (AgentKind.pi, "pi"),
+        (AgentKind.piAgent, "pi"),
         (AgentKind.openCode, "opencode"),
         (AgentKind.antigravity, "agy"),
         (AgentKind.antigravity, "antigravity"),
         (AgentKind.claudeCode, "2.1.214"),
         (AgentKind.claudeCode, "claude.exe"),
         (AgentKind.codex, "codex.exe"),
-        (AgentKind.pi, "pi.exe"),
+        (AgentKind.piAgent, "pi.exe"),
         (AgentKind.openCode, "opencode.exe"),
         (AgentKind.antigravity, "agy.exe"),
     ])
@@ -87,14 +87,14 @@ struct AgentPromptGateTests {
     }
 
     @Test(arguments: [
-        (AgentKind.pi, "node", "node"),
-        (AgentKind.pi, "zsh", "zsh"),
-        (AgentKind.pi, "vim", "vim"),
-        (AgentKind.pi, "less", "less"),
-        (AgentKind.pi, "htop", "htop"),
-        (AgentKind.pi, "python3", "python3"),
-        (AgentKind.pi, "tmux", "tmux"),
-        (AgentKind.pi, "ssh", "ssh"),
+        (AgentKind.piAgent, "node", "node"),
+        (AgentKind.piAgent, "zsh", "zsh"),
+        (AgentKind.piAgent, "vim", "vim"),
+        (AgentKind.piAgent, "less", "less"),
+        (AgentKind.piAgent, "htop", "htop"),
+        (AgentKind.piAgent, "python3", "python3"),
+        (AgentKind.piAgent, "tmux", "tmux"),
+        (AgentKind.piAgent, "ssh", "ssh"),
         (.claudeCode, "node.exe", "node"),
         (.claudeCode, "zsh.exe", "zsh"),
         (.claudeCode, "bash.exe", "bash"),
@@ -132,7 +132,7 @@ struct AgentPromptGateTests {
             CommandCase(kind: AgentKind.openCode, command: "opencode-darwin-arm64", candidate: nil, expected: true),
             CommandCase(kind: AgentKind.claudeCode, command: "2.1.214", candidate: nil, expected: true),
             CommandCase(kind: AgentKind.codex, command: "2.1.214", candidate: nil, expected: false),
-            CommandCase(kind: AgentKind.pi, command: "2.1.214", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.piAgent, command: "2.1.214", candidate: nil, expected: false),
             CommandCase(kind: AgentKind.openCode, command: "2.1.214", candidate: nil, expected: false),
             CommandCase(kind: AgentKind.claudeCode, command: "2.1.214a", candidate: nil, expected: false),
             CommandCase(kind: AgentKind.claudeCode, command: ".214", candidate: nil, expected: false),
@@ -144,20 +144,20 @@ struct AgentPromptGateTests {
             CommandCase(kind: AgentKind.claudeCode, command: "1.2.\u{0663}", candidate: nil, expected: false),
             CommandCase(kind: AgentKind.claudeCode, command: "..", candidate: nil, expected: false),
             CommandCase(kind: AgentKind.claudeCode, command: "1.2a.3", candidate: nil, expected: false),
-            CommandCase(kind: AgentKind.pi, command: "pi", candidate: nil, expected: true),
-            CommandCase(kind: AgentKind.pi, command: "pip", candidate: nil, expected: false),
-            CommandCase(kind: AgentKind.pi, command: "ping", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.piAgent, command: "pi", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.piAgent, command: "pip", candidate: nil, expected: false),
+            CommandCase(kind: AgentKind.piAgent, command: "ping", candidate: nil, expected: false),
             CommandCase(kind: AgentKind.claudeCode, command: "2.1.300-beta", candidate: "2.1.300-beta", expected: true),
-            CommandCase(kind: AgentKind.pi, command: "pi-custom", candidate: "pi-custom", expected: true),
-            CommandCase(kind: AgentKind.pi, command: "pi-agent-launch", candidate: "pi-agent-launcher-custom", expected: true),
-            CommandCase(kind: AgentKind.pi, command: "pi-agent", candidate: "pi-agent-launcher-custom", expected: false),
+            CommandCase(kind: AgentKind.piAgent, command: "pi-custom", candidate: "pi-custom", expected: true),
+            CommandCase(kind: AgentKind.piAgent, command: "pi-agent-launch", candidate: "pi-agent-launcher-custom", expected: true),
+            CommandCase(kind: AgentKind.piAgent, command: "pi-agent", candidate: "pi-agent-launcher-custom", expected: false),
             CommandCase(kind: AgentKind.claudeCode, command: "claude.exe", candidate: nil, expected: true),
             CommandCase(
                 kind: AgentKind.claudeCode, command: "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe",
                 candidate: nil, expected: true),
             CommandCase(kind: AgentKind.codex, command: "codex.exe", candidate: nil, expected: true),
             CommandCase(kind: AgentKind.openCode, command: "opencode.exe", candidate: nil, expected: true),
-            CommandCase(kind: AgentKind.pi, command: "pi.exe", candidate: nil, expected: true),
+            CommandCase(kind: AgentKind.piAgent, command: "pi.exe", candidate: nil, expected: true),
             CommandCase(kind: AgentKind.antigravity, command: "agy", candidate: nil, expected: true),
             CommandCase(kind: AgentKind.antigravity, command: "agy-darwin-arm64", candidate: nil, expected: true),
             CommandCase(kind: AgentKind.antigravity, command: "antigravity", candidate: nil, expected: true),

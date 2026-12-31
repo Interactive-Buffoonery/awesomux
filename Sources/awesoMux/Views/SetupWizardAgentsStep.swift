@@ -26,9 +26,9 @@ struct SetupWizardAgentsStep: View {
 
     private var notificationStatusColor: Color {
         switch notifications.status {
-        case .unknown, .notDetermined: Color.aw.textFaint
-        case .authorized: Color.aw.green
-        case .denied: Color.aw.red
+        case .unknown, .notDetermined: Color.awesoMux.textFaint
+        case .authorized: Color.awesoMux.green
+        case .denied: Color.awesoMux.red
         }
     }
 
@@ -297,7 +297,7 @@ private struct SetupWizardAgentRow: View {
         if let text, !text.isEmpty {
             Text(text)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(isFailure ? Color.aw.red : Color.aw.railText)
+                .foregroundStyle(isFailure ? Color.awesoMux.red : Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -17,14 +17,14 @@ struct CommandPaletteResultRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(isSelected ? Color.aw.accent : Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(isSelected ? Color.awesoMux.accent : Color.awesoMux.text)
                     .lineLimit(2)
 
                 if let subtitle {
                     Text(subtitle)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .foregroundStyle(Color.awesoMux.text3)
                         .lineLimit(2)
                 }
             }
@@ -42,7 +42,7 @@ struct CommandPaletteResultRow: View {
     private var icon: some View {
         Text(iconText)
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(isSelected ? Color.aw.accent : Color.aw.text3)
+            .foregroundStyle(isSelected ? Color.awesoMux.accent : Color.awesoMux.text3)
     }
 
     private var iconText: String {

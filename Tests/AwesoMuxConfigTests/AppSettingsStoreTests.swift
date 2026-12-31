@@ -43,12 +43,12 @@ struct AppSettingsStoreTests {
         #expect(bytes.contains("[[custom.items]]\nname = \"keep me\""))
 
         #expect(store.config.unknownTerminalTableLines.contains("custom_shell_integration = true"))
-        store.update { $0.terminal.copyOnSelect = .on }
+        store.update { $0.terminal.copyOnSelect = .enabled }
         let ordinarySave = try String(contentsOf: fixture.configURL, encoding: .utf8)
         #expect(ordinarySave.contains("custom_shell_integration = true"))
         #expect(ordinarySave.contains("custom_note = \"\"\"\nfirst line\n\"\"\""))
         #expect(ordinarySave.contains(#"copy_on_select = "on""#))
-        #expect(try codec.decode(ordinarySave).terminal.copyOnSelect == .on)
+        #expect(try codec.decode(ordinarySave).terminal.copyOnSelect == .enabled)
         #expect(try codec.decode(ordinarySave).terminal.localLinkDestination == .terminalBrowser)
 
         try checkHandwrittenConfig(fixture, store: store, path: path)

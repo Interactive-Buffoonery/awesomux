@@ -70,7 +70,7 @@ public enum AgentHookEventMapper {
             mutatingTools = claudeMarkdownMutatingTools
         case .antigravity:
             mutatingTools = antigravityMarkdownMutatingTools
-        case .codex, .openCode, .pi, .grok:
+        case .codex, .openCode, .piAgent, .grok:
             return nil
         }
         guard phase == .toolEnd,
@@ -91,7 +91,7 @@ public enum AgentHookEventMapper {
         switch provider {
         case .claudeCode:
             claudeCodeMapping(hookEventName: hookEventName, notificationType: notificationType)
-        case .codex, .pi:
+        case .codex, .piAgent:
             // Codex shares the local-agent map so its SessionEnd resets the tile
             // (agent gone, not a turn-end .waiting) the same way OpenCode/Pi do.
             // Without this a quit Codex session left a stuck glyph/state — the

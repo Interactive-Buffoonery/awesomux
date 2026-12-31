@@ -9,7 +9,7 @@ struct AwColorVariants: Sendable {
 }
 
 /// Workspace tint accents. One identity resolves to both the bright
-/// fill (`Color.aw.tint`) and the contrast-tuned border (`Color.aw.tintBorder`),
+/// fill (`Color.awesoMux.tint`) and the contrast-tuned border (`Color.awesoMux.tintBorder`),
 /// so the dot, rail, glow, and border can never drift to different hues.
 public enum AwTintAccent: Sendable, CaseIterable, Hashable {
     case mauve, peach, green, teal, blue, pink, yellow, red, gray, sky, lavender, coral, silver

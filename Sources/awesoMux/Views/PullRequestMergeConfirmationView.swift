@@ -173,7 +173,7 @@ struct PullRequestMergeConfirmationView: View {
                 .focused($backFocused)
                 .disabled(presentations.blocksClose(for: target.identity))
 
-                Text(heading).awFont(AwFont.UI.title).accessibilityAddTraits(.isHeader)
+                Text(heading).awFont(AwFont.Interface.title).accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($statusFocused)
                 if !hasCurrentConnection {
                     Text("The connection changed. Verify the account before continuing.")

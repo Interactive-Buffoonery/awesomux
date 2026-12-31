@@ -8,7 +8,7 @@ struct AppMenuChrome: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: AwRadius.panel)
-                    .fill(Color.aw.surface.chrome)
+                    .fill(Color.awesoMux.surface.chrome)
                     .overlay {
                         RoundedRectangle(cornerRadius: AwRadius.panel)
                             .stroke(accent.opacity(0.38), lineWidth: 0.75)

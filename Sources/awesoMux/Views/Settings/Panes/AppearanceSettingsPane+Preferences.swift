@@ -249,7 +249,7 @@ struct TerminalFontSizeSlider: View {
 
             Text("\(roundedValue) pt")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .monospacedDigit()
                 .accessibilityHidden(true)
         }
@@ -282,7 +282,7 @@ struct InterfaceTextSizeSlider: View {
 
             Text(percentText)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .monospacedDigit()
                 .accessibilityHidden(true)
         }

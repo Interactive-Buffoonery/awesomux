@@ -43,7 +43,7 @@ struct DaemonRecoveryMetadataTests {
             groupID: groupID,
             groupName: nil,
             groupRemote: nil,
-            agentKind: .pi
+            agentKind: .piAgent
         ).encodedLabelAssignments
         var fields = valid
         fields["awesomux.pane-title"] = "not+base64"
@@ -59,6 +59,6 @@ struct DaemonRecoveryMetadataTests {
         #expect(decoded.paneTitle == nil)
         #expect(decoded.groupID == groupID)
         #expect(decoded.groupName == nil)
-        #expect(decoded.agentKind == .pi)
+        #expect(decoded.agentKind == .piAgent)
     }
 }

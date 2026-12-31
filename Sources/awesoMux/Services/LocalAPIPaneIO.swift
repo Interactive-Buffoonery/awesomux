@@ -136,13 +136,13 @@ extension LocalAPIService {
         ) throws -> LocalAPIPane {
             let expected = expected ?? target
             guard expected.paneID == target.paneID, expected.workspaceID == target.workspaceID,
-                let (_, pane, current) = try? store.resolveLocalAPIPane(request, scope: scope, matching: expected),
-                pane.terminalSessionID == terminalSessionID, view.pane.terminalSessionID == terminalSessionID,
-                pane.executionPlan == .local, view.pane.executionPlan == .local,
+                let resolved = try? store.resolveLocalAPIPane(request, scope: scope, matching: expected),
+                resolved.pane.terminalSessionID == terminalSessionID, view.pane.terminalSessionID == terminalSessionID,
+                resolved.pane.executionPlan == .local, view.pane.executionPlan == .local,
                 runtime.cachedSurfaceView(for: target.paneID) === view, view.surface == surface,
                 view.lifecycleState.mouseSurfaceIncarnationID == incarnation
             else { throw LocalAPIError.staleTarget }
-            return current
+            return resolved.target
         }
     }
 
@@ -151,11 +151,13 @@ extension LocalAPIService {
         requiresBridge: Bool = false
     ) throws -> PaneIOSurface {
         guard !Task.isCancelled else { throw LocalAPIError.cancelled }
-        let (workspace, pane, resolved) = try store.resolveLocalAPIPane(request, scope: lease.statusScope)
+        let resolved = try store.resolveLocalAPIPane(request, scope: lease.statusScope)
+        let workspace = resolved.workspace
+        let pane = resolved.pane
         guard pane.executionPlan == .local else { throw LocalAPIError.unsupportedTarget }
         guard !requiresBridge || runtime.isCommandBridgeEnabled else { throw LocalAPIError.commandBridgeRequired }
 
-        var target = resolved
+        var target = resolved.target
         var surfaceView = runtime.cachedSurfaceView(for: pane.id)
         let startedSurface = surfaceView?.surface == nil
         if startedSurface {

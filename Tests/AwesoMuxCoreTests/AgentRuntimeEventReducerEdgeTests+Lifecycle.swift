@@ -99,27 +99,27 @@ extension AgentRuntimeEventReducerEdgeTests {
 
     @Test("a delayed end from a stopped lifecycle cannot reset a newer lifecycle without session ids")
     func delayedSessionEndDoesNotResetNewerLifecycleWithoutSessionIDs() throws {
-        let session = TerminalSession(title: "agent", workingDirectory: "~", agentKind: .pi)
+        let session = TerminalSession(title: "agent", workingDirectory: "~", agentKind: .piAgent)
         let paneID = session.activePaneID
         var reducer = AgentRuntimeEventReducer()
 
         for event in [
             AgentRuntimeEvent(
-                source: .pi,
+                source: .piAgent,
                 executionState: .idle,
                 phase: .sessionStart,
                 eventID: "old-start",
                 timestamp: Date(timeIntervalSince1970: 10)
             ),
             AgentRuntimeEvent(
-                source: .pi,
+                source: .piAgent,
                 executionState: .waiting,
                 phase: .stop,
                 eventID: "old-stop",
                 timestamp: Date(timeIntervalSince1970: 11)
             ),
             AgentRuntimeEvent(
-                source: .pi,
+                source: .piAgent,
                 executionState: .idle,
                 phase: .sessionStart,
                 eventID: "new-start",
@@ -138,7 +138,7 @@ extension AgentRuntimeEventReducerEdgeTests {
 
         let delayedEnd = reducer.decision(
             for: AgentRuntimeEvent(
-                source: .pi,
+                source: .piAgent,
                 executionState: .idle,
                 phase: .sessionEnd,
                 eventID: "old-end",
@@ -155,13 +155,13 @@ extension AgentRuntimeEventReducerEdgeTests {
 
     @Test("a late Stop buffered behind exit cannot reapply status or resurrect the agent glyph")
     func lateStopAfterSessionEndIsSuppressed() throws {
-        var session = TerminalSession(title: "agent", workingDirectory: "~", agentKind: .pi)
+        var session = TerminalSession(title: "agent", workingDirectory: "~", agentKind: .piAgent)
         let paneID = session.activePaneID
         var reducer = AgentRuntimeEventReducer()
 
         let endResult = reducer.decision(
             for: AgentRuntimeEvent(
-                source: .pi,
+                source: .piAgent,
                 executionState: .idle,
                 phase: .sessionEnd,
                 eventID: "end",
@@ -179,7 +179,7 @@ extension AgentRuntimeEventReducerEdgeTests {
         // add unread, or re-infer the Pi kind on the now-shell session.
         let lateStopResult = reducer.decision(
             for: AgentRuntimeEvent(
-                source: .pi,
+                source: .piAgent,
                 executionState: .waiting,
                 phase: .stop,
                 eventID: "late-stop",

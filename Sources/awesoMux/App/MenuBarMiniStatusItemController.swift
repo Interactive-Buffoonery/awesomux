@@ -162,7 +162,7 @@ final class MenuBarMiniStatusItemController: NSObject {
 
 private final class MenuBarAttentionBadgeView: NSView {
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(Color.aw.accentOnChrome).setFill()
+        NSColor(Color.awesoMux.accentOnChrome).setFill()
         NSBezierPath(ovalIn: bounds).fill()
     }
 

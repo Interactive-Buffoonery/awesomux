@@ -266,7 +266,7 @@ struct MarkdownTextView: NSViewRepresentable {
             increaseContrast ? base : base.withAlphaComponent(0.5)
         // The diff hairlines (hunk rules, the sticky bar's bottom edge) resolve
         // against the TERMINAL the document is drawn on, exactly like the table
-        // grid above. `Color.aw.border2` is an app-appearance token: on a light
+        // grid above. `Color.awesoMux.border2` is an app-appearance token: on a light
         // terminal under a dark app it resolved to a light hairline on a light
         // surface and vanished. Solid under Increase Contrast.
         let hairlineColor = increaseContrast ? base : base.withAlphaComponent(0.14)

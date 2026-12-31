@@ -307,7 +307,7 @@ extension SidebarSessionTile {
             // off for this workspace while indicators stay live.
             Image(systemName: "bell.slash")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .help("Notifications muted for this workspace")
                 .accessibilityHidden(true)
         }
@@ -320,7 +320,7 @@ extension SidebarSessionTile {
             // sighted users; rowAccessibilityLabel is the sole carrier for
             // assistive technology. Clears on re-summon.
             Circle()
-                .fill(Color.aw.status.floatingWork)
+                .fill(Color.awesoMux.status.floatingWork)
                 .frame(width: 6, height: 6)
                 .help("Floating panel has running work in the background")
                 .accessibilityHidden(true)
@@ -328,7 +328,7 @@ extension SidebarSessionTile {
 
         if rollup.state.awState == .needs {
             Circle()
-                .fill(Color.aw.status.needs)
+                .fill(Color.awesoMux.status.needs)
                 .frame(width: 6, height: 6)
                 // State is already spoken via rowAccessibilityLabel;
                 // this dot is decorative, so hide it from VoiceOver.
@@ -341,14 +341,14 @@ extension SidebarSessionTile {
             HStack(spacing: 6) {
                 if let emoji = session.emoji {
                     Text(emoji)
-                        .awFont(AwFont.UI.label)
+                        .awFont(AwFont.Interface.label)
                         .lineLimit(1)
                         .frame(width: 20)
                         .clipped()
                         .accessibilityHidden(true)
                 }
                 titleText
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
                     .lineLimit(1)
 
                 if rollup.unreadTotal > 0 {
@@ -361,7 +361,7 @@ extension SidebarSessionTile {
                     if session.layout.visiblePaneCount > 1 {
                         Text("▮▮ \(session.layout.visiblePaneCount)")
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text)
+                            .foregroundStyle(Color.awesoMux.text)
                     }
 
                     if displayMode == .expanded {
@@ -375,7 +375,7 @@ extension SidebarSessionTile {
                                 Text(duplicateDisambiguation.visibleLabel)
                             }
                             .awFont(AwFont.Mono.meta)
-                            .foregroundStyle(Color.aw.text)
+                            .foregroundStyle(Color.awesoMux.text)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .layoutPriority(1)

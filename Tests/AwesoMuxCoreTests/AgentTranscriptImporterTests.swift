@@ -244,7 +244,7 @@ struct AgentTranscriptImporterTests {
                 switch provider {
                 case .claudeCode: .claudeCode
                 case .codex: .codex
-                case .piAgent: .pi
+                case .piAgent: .piAgent
                 case .antigravity: .antigravity
                 }
             return AgentTranscriptImporter.open(

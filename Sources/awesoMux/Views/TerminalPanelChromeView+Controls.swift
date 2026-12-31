@@ -16,14 +16,14 @@ extension TerminalPanelChromeView {
     @ViewBuilder
     var panelBackground: some View {
         if reduceTransparency {
-            Color.aw.surface.chrome
+            Color.awesoMux.surface.chrome
         } else {
             PopUpTerminalPanelGradient()
         }
     }
 
     var strokeColor: Color {
-        focusState.isKeyWindow ? Color.aw.border2 : Color.aw.border
+        focusState.isKeyWindow ? Color.awesoMux.border2 : Color.awesoMux.border
     }
 
     // MARK: - Accessibility
@@ -122,12 +122,12 @@ private struct PopUpTerminalPanelGradient: View {
 
     var body: some View {
         ZStack {
-            Color.aw.surface.chrome.opacity(0.96)
+            Color.awesoMux.surface.chrome.opacity(0.96)
             LinearGradient(
                 colors: [
-                    Color.aw.accent(accentResolver.accent).opacity(0.10),
+                    Color.awesoMux.accent(accentResolver.accent).opacity(0.10),
                     .clear,
-                    Color.aw.teal.opacity(0.06),
+                    Color.awesoMux.teal.opacity(0.06),
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -140,14 +140,14 @@ private struct PopUpTerminalPanelGradient: View {
 /// idle color, distinguished only by hue on highlight — yellow rather than the
 /// destructive red (#371).
 struct PopUpTerminalMinimizeButton: View {
-    /// `tintBorder(.yellow)` rather than `Color.aw.yellow`: the stock Latte
+    /// `tintBorder(.yellow)` rather than `Color.awesoMux.yellow`: the stock Latte
     /// yellow `#df8e1d` reads 1.9:1 on this header and misses WCAG 1.4.11's
     /// 3:1 floor. This hardened `#835100` clears it at ~4.9:1 measured against
     /// the *composited* companion header (chrome2 @0.72 over the panel
     /// gradient), not the opaque `surface0` it was originally derived for.
     /// `status.needs` also clears the floor but its Latte `#ad4001` is
     /// orange-red — too near close's red to keep the pair distinguishable.
-    static let highlightColor = Color.aw.tintBorder(.yellow)
+    static let highlightColor = Color.awesoMux.tintBorder(.yellow)
 
     let action: () -> Void
 
@@ -166,7 +166,7 @@ struct PopUpTerminalMinimizeButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isHighlighted ? Self.highlightColor : Color.aw.text3)
+        .foregroundStyle(isHighlighted ? Self.highlightColor : Color.awesoMux.text3)
         .background(
             Circle()
                 .fill(isHighlighted ? Self.highlightColor.opacity(0.14) : Color.clear)
@@ -200,12 +200,12 @@ struct PopUpTerminalPromoteButton: View {
                 Text("promote", comment: "Footer pill label for promoting the Terminal Companion to a workspace.")
             }
             .awFont(AwFont.Mono.pill)
-            .foregroundStyle(Color.aw.text3)
+            .foregroundStyle(Color.awesoMux.text3)
         }
         .buttonStyle(.plain)
         .awPanelFocusRing(
             Capsule(),
-            color: Color.aw.accent(accentResolver.accent),
+            color: Color.awesoMux.accent(accentResolver.accent),
             isFocused: $isFocused,
             inset: -3
         )
@@ -231,7 +231,7 @@ struct FloatingHintChip: View {
 
             Text(label)
                 .awFont(AwFont.Mono.pill)
-                .foregroundStyle(isPrimary ? Color.aw.accent(accentResolver.accent) : Color.aw.text3)
+                .foregroundStyle(isPrimary ? Color.awesoMux.accent(accentResolver.accent) : Color.awesoMux.text3)
         }
         .accessibilityElement(children: .combine)
     }

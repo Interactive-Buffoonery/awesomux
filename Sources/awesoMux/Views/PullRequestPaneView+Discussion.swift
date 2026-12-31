@@ -22,16 +22,16 @@ extension PullRequestPaneView {
             VStack(alignment: .leading, spacing: 8) {
                 if let problem = feed.checksProblem {
                     Text(problemDetail(problem))
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.railText)
                 }
                 ForEach(feed.checks) { check in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(check.name).fixedSize(horizontal: false, vertical: true)
                             Text(checkLabel(check.conclusion ?? check.status))
-                                .awFont(AwFont.UI.meta)
-                                .foregroundStyle(Color.aw.railText)
+                                .awFont(AwFont.Interface.meta)
+                                .foregroundStyle(Color.awesoMux.railText)
                         }
                         Spacer(minLength: 0)
                         if let url = check.url {
@@ -53,10 +53,10 @@ extension PullRequestPaneView {
                     Button(feed.checks.isEmpty ? "Load checks" : "Load more checks") { feed.loadMoreChecks() }
                         .awButtonStyle(.link)
                 } else if feed.checks.isEmpty {
-                    Text("No checks reported").foregroundStyle(Color.aw.railText)
+                    Text("No checks reported").foregroundStyle(Color.awesoMux.railText)
                 }
             }
-            .awFont(AwFont.UI.body)
+            .awFont(AwFont.Interface.body)
             .padding(.top, 10)
         } label: {
             checksHeading(summary)
@@ -71,12 +71,12 @@ extension PullRequestPaneView {
     private func checksHeading(_ summary: PullRequestSummary) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack {
-                Text("Checks").awFont(AwFont.UI.label)
+                Text("Checks").awFont(AwFont.Interface.label)
                 Spacer(minLength: 8)
                 checkSummary(summary)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Checks").awFont(AwFont.UI.label)
+                Text("Checks").awFont(AwFont.Interface.label)
                 checkSummary(summary)
             }
         }
@@ -87,13 +87,13 @@ extension PullRequestPaneView {
         let oid = summary.headOID
         if let status = summary.checkStatus {
             Text("\(checkLabel(status)) on \(String(oid.prefix(8)))")
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize()
         } else {
             Text(String(oid.prefix(8)))
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
         }
     }
 
@@ -116,13 +116,13 @@ extension PullRequestPaneView {
             VStack(alignment: .leading, spacing: 9) {
                 if let problem = feed.discussionProblem {
                     Text(problemDetail(problem))
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.railText)
                 }
                 if !feed.discussion.reviewThreadsAvailable {
                     Text("Open the pull request in your browser to see review threads.")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.railText)
                 }
                 let comments = feed.discussion.comments + feed.discussion.reviews.map(\.comment)
                 ForEach(comments.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }) { entry in
@@ -138,7 +138,7 @@ extension PullRequestPaneView {
                     Button(loaded ? "Load more discussion" : "Load discussion") { feed.loadMoreDiscussion() }
                         .awButtonStyle(.link, wraps: true)
                 } else if comments.isEmpty, feed.discussion.threads.isEmpty {
-                    Text("No comments").awFont(AwFont.UI.body).foregroundStyle(Color.aw.railText)
+                    Text("No comments").awFont(AwFont.Interface.body).foregroundStyle(Color.awesoMux.railText)
                 }
             }
             .padding(.top, 10)
@@ -214,10 +214,10 @@ extension PullRequestPaneView {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .strokeBorder(Color.aw.border2)
+                .strokeBorder(Color.awesoMux.border2)
                 .allowsHitTesting(false)
         }
     }
@@ -246,12 +246,12 @@ extension PullRequestPaneView {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(problem.map(problemTitle) ?? String(localized: "Source Control connection unavailable"))
-                    .awFont(AwFont.UI.sectionHead)
+                    .awFont(AwFont.Interface.sectionHead)
                     .accessibilityAddTraits(.isHeader)
                 if let identity {
                     Text("Verify the connection for @\(identity.accountLogin) on \(identity.host) to see this pull request.")
-                        .awFont(AwFont.UI.body)
-                        .foregroundStyle(Color.aw.railText)
+                        .awFont(AwFont.Interface.body)
+                        .foregroundStyle(Color.awesoMux.railText)
                 }
                 HStack {
                     Button("Open Settings", action: openSourceControlSettings)

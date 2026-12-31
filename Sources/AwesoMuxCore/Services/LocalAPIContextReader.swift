@@ -50,14 +50,24 @@ public enum LocalAPIContextReader {
 /// The app and socket E2E host share the same permission and identity rechecks.
 @MainActor
 public enum LocalAPIContextCapture {
+    public struct RequestContext: Sendable {
+        let request: LocalAPIRequest
+        let instanceID: UUID
+
+        public init(request: LocalAPIRequest, instanceID: UUID) {
+            self.request = request
+            self.instanceID = instanceID
+        }
+    }
+
     public static func response(
-        request: LocalAPIRequest,
-        instanceID: UUID,
+        context: RequestContext,
         lease: LocalAPIAuthorizationLease,
         authorization: LocalAPIAuthorizationProvider,
         sample: () async throws -> LocalAPIAgent,
         read: (LocalAPIAgent, LocalAPIContextSource, Int) async throws -> (String, Bool)
     ) async -> LocalAPIResponse {
+        let request = context.request
         do {
             guard let paneID = request.paneID, let targetVersion = request.targetVersion,
                 let source = request.source, let requestedLimit = request.limit, requestedLimit > 0
@@ -82,7 +92,7 @@ public enum LocalAPIContextCapture {
             _ = try authorization.authorize(request, matching: lease).get()
             let content = LocalAPIContextReader.boundedUTF8(text, limit: limit)
             return LocalAPIResponse(
-                requestID: request.requestID, profile: request.profile, appInstanceID: instanceID,
+                requestID: request.requestID, profile: request.profile, appInstanceID: context.instanceID,
                 capturedAt: Date(),
                 agentContext: LocalAPIAgentContext(
                     agent: agent, source: source, content: content,

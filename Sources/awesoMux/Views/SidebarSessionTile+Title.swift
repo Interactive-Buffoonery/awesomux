@@ -25,12 +25,12 @@ extension SidebarSessionTile {
                 highlighted(
                     matchedTitle,
                     ranges: match.ranges,
-                    base: Color.aw.text
+                    base: Color.awesoMux.text
                 )
             )
         } else {
             Text(liveTitles.workspaceTitle(for: session))
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
         }
     }
 
@@ -139,7 +139,7 @@ struct SidebarCloseButton: View {
                 .frame(width: 24, height: 24)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .accessibilityLabel("Close Workspace")
         .help("Close Workspace")
     }
@@ -154,8 +154,8 @@ struct NotificationBadge: View {
             .monospacedDigit()
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .foregroundStyle(Color.aw.status.onLoud)
-            .background(Color.aw.status.needs, in: Capsule())
+            .foregroundStyle(Color.awesoMux.status.onLoud)
+            .background(Color.awesoMux.status.needs, in: Capsule())
             .accessibilityHidden(true)
     }
 }

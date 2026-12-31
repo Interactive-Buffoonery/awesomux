@@ -21,7 +21,7 @@ struct RemoteBrowserPromptView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(url.host ?? "")
-                    .awFont(AwFont.UI.title)
+                    .awFont(AwFont.Interface.title)
                     .textSelection(.enabled)
                 Text(url.absoluteString)
                     .awFont(AwFont.Mono.body)
@@ -29,12 +29,12 @@ struct RemoteBrowserPromptView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let warning {
                     Text(warning)
-                        .awFont(AwFont.UI.body)
+                        .awFont(AwFont.Interface.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let rememberUnavailableReason {
                     Text(rememberUnavailableReason)
-                        .awFont(AwFont.UI.meta)
+                        .awFont(AwFont.Interface.meta)
                         .foregroundStyle(.secondary)
                 }
                 if canRemember {
@@ -45,7 +45,7 @@ struct RemoteBrowserPromptView: View {
                         ),
                         isOn: $choice.remember
                     )
-                    .awFont(AwFont.UI.body)
+                    .awFont(AwFont.Interface.body)
                     Text(
                         String(
                             localized:
@@ -54,7 +54,7 @@ struct RemoteBrowserPromptView: View {
                                 "Explanation that a saved browser permission covers only the exact website origin and where to revoke it"
                         )
                     )
-                    .awFont(AwFont.UI.meta)
+                    .awFont(AwFont.Interface.meta)
                     .foregroundStyle(.secondary)
                 }
             }

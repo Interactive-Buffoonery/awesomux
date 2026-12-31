@@ -146,7 +146,7 @@ struct BrowserSettingsPane: View {
     private var commandText: some View {
         Text(installCommand)
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             .textSelection(.enabled)
     }
 
@@ -181,7 +181,7 @@ struct BrowserSettingsPane: View {
                 if let path = model.path {
                     Text(path)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -218,8 +218,8 @@ struct BrowserSettingsPane: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)
@@ -277,7 +277,7 @@ struct TerminalBrowserDisclosure: View {
                         "Terminal Browser is a third-party app. During setup or first launch, it can add a skill for coding agents and turn on image support in compatible editors' terminals, even if you previously turned it off. Usage reporting and crash reports are on by default."
                 )
             )
-            .foregroundStyle(Color.aw.text)
+            .foregroundStyle(Color.awesoMux.text)
             Link(
                 String(localized: "Review Terminal Browser's installation guide"),
                 destination: URL(string: "https://github.com/zenbu-labs/terminal-browser#installation")!
@@ -287,7 +287,7 @@ struct TerminalBrowserDisclosure: View {
                 destination: URL(string: "https://github.com/zenbu-labs/terminal-browser#telemetry")!
             )
         }
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

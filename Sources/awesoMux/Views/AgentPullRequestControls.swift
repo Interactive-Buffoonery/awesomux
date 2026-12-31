@@ -81,14 +81,14 @@ struct AgentPullRequestControls: View {
                         systemImage: "plus"
                     )
                 }
-                .awFont(AwFont.UI.meta)
+                .awFont(AwFont.Interface.meta)
                 .awButtonStyle(.link)
             }
         }
     }
 
     private func badge(_ url: URL, visible: Bool, additional: Int) -> some View {
-        let accent = Color.aw.accentOnChrome(accentResolver.accent)
+        let accent = Color.awesoMux.accentOnChrome(accentResolver.accent)
         return HStack(spacing: 4) {
             Label("#\(url.lastPathComponent)" + (additional > 0 ? " +\(additional)" : ""), systemImage: "arrow.triangle.pull")
             if additional > 0 {
@@ -98,7 +98,7 @@ struct AgentPullRequestControls: View {
             }
         }
         .awFont(AwFont.Mono.pill)
-        .foregroundStyle(visible ? Color.aw.surface.chrome : accent)
+        .foregroundStyle(visible ? Color.awesoMux.surface.chrome : accent)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(visible ? accent : accent.opacity(0.12), in: Capsule())
@@ -147,10 +147,10 @@ struct AgentPullRequestControls: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: "\(url.pathComponents.dropFirst().prefix(2).joined(separator: "/")) #\(url.lastPathComponent)")
                 .help(url.absoluteString)
-                .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Mono.meta).foregroundStyle(Color.awesoMux.text3)
             actions(url)
-                .awFont(AwFont.UI.label)
-                .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.text3, filled: false))
+                .awFont(AwFont.Interface.label)
+                .buttonStyle(AppMenuRowButtonStyle(tone: Color.awesoMux.text3, filled: false))
         }
     }
 
@@ -165,7 +165,7 @@ struct AgentPullRequestControls: View {
             )
             .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.accentOnChrome(accentResolver.accent), filled: true))
+        .buttonStyle(AppMenuRowButtonStyle(tone: Color.awesoMux.accentOnChrome(accentResolver.accent), filled: true))
         Button {
             closeMenu?()
             GhosttyRuntime.openURL(url)
@@ -214,12 +214,12 @@ struct AgentCardMenu: View {
                         dismissReminder()
                     } label: {
                         Text(String(localized: "Dismiss attention reminder"))
-                            .awFont(AwFont.UI.label)
+                            .awFont(AwFont.Interface.label)
                             .padding(.horizontal, 8)
                             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.text3, filled: false))
+                    .buttonStyle(AppMenuRowButtonStyle(tone: Color.awesoMux.text3, filled: false))
                     .help(String(localized: "Dismisses the reminder without approving or denying a permission request"))
                 }
             }
@@ -231,7 +231,7 @@ struct AgentCardMenu: View {
             } action: {
                 height = $0
             }
-            .modifier(AppMenuChrome(accent: Color.aw.accentOnChrome(accentResolver.accent)))
+            .modifier(AppMenuChrome(accent: Color.awesoMux.accentOnChrome(accentResolver.accent)))
         }
         .onDisappear { isPresented = false }
     }

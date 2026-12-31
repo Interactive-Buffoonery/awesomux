@@ -186,7 +186,7 @@ extension UnifiedPatchView {
             let lower = AttributedString.Index(range.lowerBound, within: attributed),
             let upper = AttributedString.Index(range.upperBound, within: attributed)
         else { return attributed }
-        attributed[lower..<upper].backgroundColor = Color.aw.accent(accent.accent).opacity(0.14)
+        attributed[lower..<upper].backgroundColor = Color.awesoMux.accent(accent.accent).opacity(0.14)
         attributed[lower..<upper].underlineStyle = Text.LineStyle(pattern: .solid)
         return attributed
     }

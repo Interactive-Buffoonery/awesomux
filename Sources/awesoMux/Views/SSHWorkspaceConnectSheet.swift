@@ -85,8 +85,8 @@ struct SSHWorkspaceConnectSheet: View {
             Text(sheetTitle)
                 .dialogTitle()
             Text("Destination")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
             TextField("my-server", text: destinationField)
                 .dialogField()
                 .autocorrectionDisabled(true)
@@ -107,8 +107,8 @@ struct SSHWorkspaceConnectSheet: View {
                 )
             }
             Text("Remote session name (optional)")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
             TextField(Self.sessionNamePlaceholder, text: sessionNameField)
                 .dialogField()
                 .autocorrectionDisabled(true)
@@ -127,8 +127,8 @@ struct SSHWorkspaceConnectSheet: View {
             // and it has to arrive before Connect, not after a failed attach.
             if declaresRemoteSession {
                 Text(remoteSessionExplanation)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .fixedSize(horizontal: false, vertical: true)
                 Label(
                     String(
@@ -138,8 +138,8 @@ struct SSHWorkspaceConnectSheet: View {
                     ),
                     systemImage: "info.circle"
                 )
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
             }
             // `preferenceErrorMessage` first: it reports the outcome of an
@@ -148,20 +148,20 @@ struct SSHWorkspaceConnectSheet: View {
             // never rendered — a refusal that was mute for everyone else.
             if let message = preferenceErrorMessage ?? validationMessage ?? settingsErrorMessage ?? submission.errorMessage {
                 Text(message)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
             Text(explanation)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
             if !backgroundSessionsEnabled, !declaresRemoteSession {
                 Label(
                     "Managed SSH requires background terminal sessions. awesoMux will turn them on when you connect.",
                     systemImage: "info.circle"
                 )
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

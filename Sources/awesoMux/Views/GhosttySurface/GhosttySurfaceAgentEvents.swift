@@ -36,10 +36,7 @@ extension GhosttySurfaceNSView {
         let liveExecutionState = livePane?.agentExecutionState ?? .idle
         let hooksDelivered = liveAgentHooksDelivered(for: liveAgentKind)
         let decision = terminalEventState.visibleTextAgentStateReducer.visibleTextDecision(
-            detectedState: detection.state,
-            detectedAgentKind: detection.agentKind,
-            detectedKindIsAuthoritative: detection.agentKindIsAuthoritative,
-            isLiveCodexQuestion: detection.isLiveCodexQuestion,
+            detection: detection,
             liveAgentKind: liveAgentKind,
             liveAgentHooksDelivered: hooksDelivered,
             liveExecutionState: liveExecutionState,

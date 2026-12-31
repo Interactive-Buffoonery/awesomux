@@ -32,23 +32,23 @@ extension SessionManagerPanel {
         .awFocusRing(focusedRowID == row.id, cornerRadius: AwRadius.panel)
         .background {
             RoundedRectangle(cornerRadius: AwRadius.panel)
-                .fill(isConfirming ? Color.aw.peach.opacity(0.08) : Color.aw.surface.hover.opacity(0.0))
+                .fill(isConfirming ? Color.awesoMux.peach.opacity(0.08) : Color.awesoMux.surface.hover.opacity(0.0))
         }
         .overlay(alignment: .leading) {
             if row.pinned {
                 RoundedRectangle(cornerRadius: 1)
-                    .fill(Color.aw.accent)
+                    .fill(Color.awesoMux.accent)
                     .frame(width: 2)
                     .padding(.vertical, 8)
-                    .awGlow(color: Color.aw.accentGlow, radius: 4)
+                    .awGlow(color: Color.awesoMux.accentGlow, radius: 4)
             }
         }
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.panel)
                 .stroke(
                     isConfirming
-                        ? Color.aw.peach.opacity(0.45)
-                        : (row.pinned ? Color.aw.accent.opacity(0.22) : Color.clear),
+                        ? Color.awesoMux.peach.opacity(0.45)
+                        : (row.pinned ? Color.awesoMux.accent.opacity(0.22) : Color.clear),
                     lineWidth: 0.5
                 )
         }
@@ -61,13 +61,13 @@ extension SessionManagerPanel {
                 .frame(width: 64, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.label).lineLimit(1).truncationMode(.middle)
-                    .awFont(AwFont.UI.meta).foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.meta).foregroundStyle(Color.awesoMux.text)
                 ShortID(id: row.id)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.directory ?? "—")
                 .lineLimit(1).truncationMode(.middle)
-                .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Mono.meta).foregroundStyle(Color.awesoMux.text2)
                 .frame(width: 180, alignment: .leading)
             Text(
                 RelativeAge.string(
@@ -76,11 +76,11 @@ extension SessionManagerPanel {
                 )
             )
             .awFont(AwFont.Mono.meta)
-            .foregroundStyle(row.lifecycle == .expired ? Color.aw.red : Color.aw.text2)
+            .foregroundStyle(row.lifecycle == .expired ? Color.awesoMux.red : Color.awesoMux.text2)
             .frame(width: 44, alignment: .trailing)
             Text("\(row.clients)")
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(row.clients > 0 ? Color.aw.text : Color.aw.textFaint)
+                .foregroundStyle(row.clients > 0 ? Color.awesoMux.text : Color.awesoMux.textFaint)
                 .frame(width: 36, alignment: .trailing)
             actions(row)
                 .frame(width: 100, alignment: .trailing)
@@ -99,7 +99,7 @@ extension SessionManagerPanel {
                 Text("in use")
                     .awFont(AwFont.Mono.kbd)
             }
-            .foregroundStyle(Color.aw.textFaint)
+            .foregroundStyle(Color.awesoMux.textFaint)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(rowAccessibilityLabel(row) + ", can't clean up while in use elsewhere")
         } else {
@@ -111,10 +111,10 @@ extension SessionManagerPanel {
                     } label: {
                         Image(systemName: row.pinned ? "pin.fill" : "pin")
                             .font(.system(size: 12))
-                            .foregroundStyle(row.pinned ? Color.aw.accent : Color.aw.textFaint)
+                            .foregroundStyle(row.pinned ? Color.awesoMux.accent : Color.awesoMux.textFaint)
                             .frame(width: 28, height: 28)
                             .background(
-                                row.pinned ? Color.aw.accentSoft : Color.clear,
+                                row.pinned ? Color.awesoMux.accentSoft : Color.clear,
                                 in: RoundedRectangle(cornerRadius: AwRadius.button)
                             )
                     }
@@ -150,7 +150,7 @@ extension SessionManagerPanel {
             } label: {
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)

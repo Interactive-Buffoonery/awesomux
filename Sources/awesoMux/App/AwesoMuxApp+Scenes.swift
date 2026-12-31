@@ -276,16 +276,16 @@ extension AwesoMuxApp {
                         if documentTabActions.noticeID != nil {
                             Text(DocumentComposeGuard.tabActionBlockedMessage)
                                 .awFont(AwFont.Mono.meta)
-                                .foregroundStyle(Color.aw.text)
+                                .foregroundStyle(Color.awesoMux.text)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 8)
                                 .background(
-                                    Color.aw.surface.elevated,
+                                    Color.awesoMux.surface.elevated,
                                     in: RoundedRectangle(cornerRadius: 7)
                                 )
                                 .overlay {
                                     RoundedRectangle(cornerRadius: 7)
-                                        .stroke(Color.aw.border, lineWidth: 0.5)
+                                        .stroke(Color.awesoMux.border, lineWidth: 0.5)
                                 }
                                 .accessibilityHidden(true)
                                 .transition(.opacity)

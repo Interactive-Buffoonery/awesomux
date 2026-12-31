@@ -78,7 +78,7 @@ struct TerminalSplitLayoutView: View {
 
                     if isStacked {
                         Rectangle()
-                            .fill(Color.aw.border2)
+                            .fill(Color.awesoMux.border2)
                             .frame(height: SplitDivider.layoutThickness)
                             .accessibilityHidden(true)
                     } else {
@@ -143,7 +143,7 @@ struct TerminalSplitLayoutView: View {
                 // band — the divider itself is the right filler below the
                 // line, #82.)
                 Rectangle()
-                    .fill(Color.aw.border2)
+                    .fill(Color.awesoMux.border2)
                     .frame(width: SplitDivider.layoutThickness, height: 1)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

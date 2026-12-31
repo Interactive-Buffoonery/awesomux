@@ -21,10 +21,10 @@ struct SessionManagerReapSheet: View {
                 Text("END SESSION")
                     .awFont(AwFont.Mono.kicker)
                     .tracking(1.5)
-                    .foregroundStyle(Color.aw.red)
+                    .foregroundStyle(Color.awesoMux.red)
                 Text("End this session?")
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
             }
 
             VStack(alignment: .leading, spacing: 10) {
@@ -38,7 +38,7 @@ struct SessionManagerReapSheet: View {
                             Text("pinned").awFont(AwFont.Mono.kbd)
                         }
                         // Snapshot-only: this sheet lives under the bare Session Manager panel root and reads the live accent mailbox per summon.
-                        .foregroundStyle(Color.aw.accent)
+                        .foregroundStyle(Color.awesoMux.accent)
                     }
                 }
                 ShortID(id: row.id)
@@ -48,19 +48,19 @@ struct SessionManagerReapSheet: View {
                         "\(RelativeAge.string(sinceEpoch: row.createdEpoch, now: Int(Date().timeIntervalSince1970))) · \(LocalizedPluralStrings.sessionManagerClients(count: row.clients))"
                     )
                     .awFont(AwFont.Mono.kbd)
-                    .foregroundStyle(Color.aw.kbdText)
+                    .foregroundStyle(Color.awesoMux.kbdText)
                 }
             }
             .padding(12)
-            .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
+            .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.panel))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.panel)
-                    .stroke(Color.aw.border2, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2, lineWidth: 0.5)
             }
 
             Text(consequence)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 8) {
@@ -68,15 +68,15 @@ struct SessionManagerReapSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
-            .background(Color.aw.surface.chrome2, in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .background(Color.awesoMux.surface.chrome2, in: RoundedRectangle(cornerRadius: AwRadius.button))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .stroke(Color.aw.border2, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2, lineWidth: 0.5)
             }
 
             AwDecisionFooter(

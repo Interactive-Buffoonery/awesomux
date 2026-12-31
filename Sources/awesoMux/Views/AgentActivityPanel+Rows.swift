@@ -14,7 +14,7 @@ extension AgentActivityPanel {
                 : item.row.detail
         let selected = selectedPaneID == item.id
         let highContrast = contrast == .increased
-        let groupColor = item.groupAccent.map { Color.aw.sidebarTintText($0) } ?? Color.aw.railText
+        let groupColor = item.groupAccent.map { Color.awesoMux.sidebarTintText($0) } ?? Color.awesoMux.railText
         let borderColor = rowBorderColor(item, available: available, active: active, selected: selected)
         let unread = available && active && item.row.unread > 0
         let a11yLabel = rowLabel(item, active: active && available, unread: unread, detail: detail)
@@ -42,7 +42,7 @@ extension AgentActivityPanel {
             rowMenu(item, canShowActions: canShowActions, controls: controls, hasReminder: hasReminder)
         }
         .background(
-            selected ? Color.aw.text.opacity(0.04) : Color.clear, in: RoundedRectangle(cornerRadius: AwRadius.panel)
+            selected ? Color.awesoMux.text.opacity(0.04) : Color.clear, in: RoundedRectangle(cornerRadius: AwRadius.panel)
         )
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.panel)
@@ -61,10 +61,10 @@ extension AgentActivityPanel {
         let needsAttention = available && active && item.row.section == .needsYou
         let highContrast = contrast == .increased
         if selected {
-            return highContrast && !tintedHighContrast ? .aw.dividerHoverHC : .aw.accentOnChrome(accentResolver.accent)
+            return highContrast && !tintedHighContrast ? .awesoMux.dividerHoverHC : .awesoMux.accentOnChrome(accentResolver.accent)
         }
         if needsAttention { return item.row.state.awState.color }
-        return highContrast ? .aw.dividerRestHC : .aw.border
+        return highContrast ? .awesoMux.dividerRestHC : .awesoMux.border
     }
 
     private func rowLabel(_ item: AgentActivityPanelItem, active: Bool, unread: Bool, detail: String) -> String {
@@ -101,7 +101,7 @@ extension AgentActivityPanel {
                     AgentTile(agent: item.row.agentKind.awAgentIcon, state: .idle, size: 20, badgeStyle: .collapsed)
                         .accessibilityHidden(true)
                     if compact {
-                        Text(verbatim: item.title).awFont(AwFont.UI.label).fontWeight(.semibold).lineLimit(2)
+                        Text(verbatim: item.title).awFont(AwFont.Interface.label).fontWeight(.semibold).lineLimit(2)
                     } else if !item.groupText.isEmpty {
                         Text(verbatim: item.groupText).foregroundColor(groupColor)
                             .awFont(AwFont.Mono.meta).lineLimit(1)
@@ -134,7 +134,7 @@ extension AgentActivityPanel {
                 )
                 .lineLimit(1)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(needsAttention ? Color.aw.status.needs : Color.aw.railText)
+                .foregroundStyle(needsAttention ? Color.awesoMux.status.needs : Color.awesoMux.railText)
             }
             .accessibilityHidden(true)
             Spacer(minLength: 0)
@@ -144,7 +144,7 @@ extension AgentActivityPanel {
                 }
                 .buttonStyle(.plain)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(unread ? Color.aw.status.needs : Color.aw.railText)
+                .foregroundStyle(unread ? Color.awesoMux.status.needs : Color.awesoMux.railText)
                 .accessibilityHint(
                     String(
                         localized: "Clears the notification; permission approval remains separate", comment: "Mark seen boundary hint")
@@ -172,20 +172,20 @@ extension AgentActivityPanel {
             VStack(alignment: .leading, spacing: 3) {
                 if compact {
                     compactLocationLabel(groupColor: groupColor, item: item)
-                        .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.railText).lineLimit(1)
+                        .awFont(AwFont.Mono.meta).foregroundStyle(Color.awesoMux.railText).lineLimit(1)
                 } else {
-                    Text(verbatim: item.title).awFont(AwFont.UI.label).lineLimit(2)
+                    Text(verbatim: item.title).awFont(AwFont.Interface.label).lineLimit(2)
                 }
                 if !compact && !item.workspaceText.isEmpty {
                     Text(verbatim: item.workspaceText)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .foregroundStyle(Color.awesoMux.railText)
                         .lineLimit(2)
                 }
                 if let host = item.remoteHost {
                     Text(verbatim: host)
                         .awFont(AwFont.Mono.meta)
-                        .foregroundStyle(Color.aw.railText)
+                        .foregroundStyle(Color.awesoMux.railText)
                         .lineLimit(1)
                 }
             }

@@ -22,13 +22,13 @@ struct SidebarGroupDragPreview: View {
             Text("\(count)")
                 .awFont(AwFont.Mono.meta)
                 .monospacedDigit()
-                .foregroundStyle(Color.aw.textFaint)
+                .foregroundStyle(Color.awesoMux.textFaint)
         }
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(width: 220, alignment: .leading)
-        .background(Color.aw.surface.elevated.opacity(0.96), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.awesoMux.surface.elevated.opacity(0.96), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(tint.opacity(0.75), lineWidth: 1)

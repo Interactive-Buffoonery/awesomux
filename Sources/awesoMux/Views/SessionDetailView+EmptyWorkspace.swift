@@ -138,7 +138,7 @@ struct EmptyWorkspaceView: View {
     }
 
     var body: some View {
-        let accentColor = Color.aw.accent(accentResolver.accent)
+        let accentColor = Color.awesoMux.accent(accentResolver.accent)
 
         VStack(alignment: .leading, spacing: 16) {
             // Decorative — the heading below carries the product name, so hide
@@ -155,8 +155,8 @@ struct EmptyWorkspaceView: View {
                     .accessibilityAddTraits(.isHeader)
 
                 Text(bodyCopy.visible)
-                    .awFont(AwFont.UI.body)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.body)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .accessibilityLabel(bodyCopy.spoken)
             }
 

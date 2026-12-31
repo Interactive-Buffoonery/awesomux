@@ -30,11 +30,11 @@ extension DiagnosticsSettingsPane {
             if matching.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("No matching diagnostics")
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                     Text("Try another filter or refresh the pane.")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
@@ -43,8 +43,8 @@ extension DiagnosticsSettingsPane {
             } else {
                 if matching.count > visible.count {
                     Text(truncationNotice)
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
                         .padding(.bottom, 4)
@@ -62,10 +62,10 @@ extension DiagnosticsSettingsPane {
             privacyFooter
                 .padding(12)
         }
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .padding(.top, 18)
     }
@@ -114,7 +114,7 @@ extension DiagnosticsSettingsPane {
 
     private var eventMetrics: some View {
         HStack(spacing: 0) {
-            eventMetric(label: "Events", value: presentation.events.events.count, color: Color.aw.accent)
+            eventMetric(label: "Events", value: presentation.events.events.count, color: Color.awesoMux.accent)
             inlineDivider
             eventMetric(label: "Errors", value: presentation.events.errorCount)
             inlineDivider
@@ -136,7 +136,7 @@ extension DiagnosticsSettingsPane {
     private func eventMetric(
         label: LocalizedStringKey,
         value: Int,
-        color: Color = Color.aw.text,
+        color: Color = Color.awesoMux.text,
         accessibilityHint: String? = nil
     ) -> some View {
         let content = HStack(spacing: 5) {
@@ -144,8 +144,8 @@ extension DiagnosticsSettingsPane {
                 .awFont(AwFont.Mono.meta)
                 .foregroundStyle(color)
             Text(label)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text)
         }
         .padding(.horizontal, 10)
         .accessibilityElement(children: .combine)
@@ -165,20 +165,20 @@ extension DiagnosticsSettingsPane {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text)
                     .textSelection(.enabled)
                 Text(
                     "\(event.severity.displayName) · \(event.category.displayName) · \(event.timestamp.formatted(date: .omitted, time: .standard))"
                 )
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
             }
             Spacer(minLength: 0)
         }
         .padding(10)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.aw.border).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
         }
         .accessibilityElement(children: .combine)
     }
@@ -188,35 +188,35 @@ extension DiagnosticsSettingsPane {
             "Executable paths and session metadata may be sensitive. Review screenshots or copied text before sharing them.",
             systemImage: "hand.raised"
         )
-        .awFont(AwFont.UI.meta)
-        .foregroundStyle(Color.aw.text)
+        .awFont(AwFont.Interface.meta)
+        .foregroundStyle(Color.awesoMux.text)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var cardDivider: some View {
         Rectangle()
-            .fill(Color.aw.border)
+            .fill(Color.awesoMux.border)
             .frame(height: 0.5)
     }
 
     var inlineDivider: some View {
         Rectangle()
-            .fill(Color.aw.border)
+            .fill(Color.awesoMux.border)
             .frame(width: 0.5, height: 24)
             .padding(.horizontal, 10)
     }
 
     func emptyCard(title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).awFont(AwFont.UI.label).foregroundStyle(Color.aw.text)
-            Text(detail).awFont(AwFont.UI.meta).foregroundStyle(Color.aw.text)
+            Text(title).awFont(AwFont.Interface.label).foregroundStyle(Color.awesoMux.text)
+            Text(detail).awFont(AwFont.Interface.meta).foregroundStyle(Color.awesoMux.text)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
     }
 }

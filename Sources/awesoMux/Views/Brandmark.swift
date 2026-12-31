@@ -15,9 +15,9 @@ struct Brandmark: View {
 
     var body: some View {
         let accent = accentResolver.accent
-        let accentColor = Color.aw.accent(accent)
-        let accentGlow = Color.aw.accentGlow(accent)
-        let wordmarkColor = Color.aw.accentOnChrome(accent)
+        let accentColor = Color.awesoMux.accent(accent)
+        let accentGlow = Color.awesoMux.accentGlow(accent)
+        let wordmarkColor = Color.awesoMux.accentOnChrome(accent)
         let wordmarkGlow = wordmarkColor.opacity(0.48)
 
         HStack(spacing: 6) {

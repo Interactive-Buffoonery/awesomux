@@ -73,7 +73,7 @@ struct TerminalPanelChromeView: View {
         return HStack(spacing: 10) {
             Text(directoryText)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 8)
@@ -86,12 +86,12 @@ struct TerminalPanelChromeView: View {
                 action: onClose
             )
         }
-        .foregroundStyle(Color.aw.text)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(.horizontal, 14)
         .frame(height: 44)
-        .background(Color.aw.surface.chrome2.opacity(0.72))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.72))
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.aw.border2).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border2).frame(height: 0.5)
         }
     }
 
@@ -99,13 +99,13 @@ struct TerminalPanelChromeView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(folderName)
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
 
                 Text(headerSubtitle)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(1)
             }
 
@@ -113,10 +113,10 @@ struct TerminalPanelChromeView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 56)
-        .background(Color.aw.surface.chrome2.opacity(0.50))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.50))
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(height: 0.5)
         }
     }
@@ -136,7 +136,7 @@ struct TerminalPanelChromeView: View {
                     abutsWindowTop: false
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.aw.surface.terminal)
+                .background(Color.awesoMux.surface.terminal)
                 companionFooter(session: session)
             } else {
                 unavailablePlaceholder
@@ -149,7 +149,7 @@ struct TerminalPanelChromeView: View {
                 abutsWindowTop: false
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.aw.surface.terminal)
+            .background(Color.awesoMux.surface.terminal)
             floatingFooter
         }
     }
@@ -161,16 +161,16 @@ struct TerminalPanelChromeView: View {
             StatusDot(status)
             Text(status.label)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
             Spacer(minLength: 8)
             PopUpTerminalPromoteButton(action: onMakeWorkspace)
             minimizeHint
         }
         .padding(.horizontal, 14)
         .frame(height: 48)
-        .background(Color.aw.surface.chrome2.opacity(0.82))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.82))
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.aw.border2).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border2).frame(height: 0.5)
         }
     }
 
@@ -188,10 +188,10 @@ struct TerminalPanelChromeView: View {
         }
         .padding(.horizontal, AwSpacing.panelPadding)
         .frame(height: 48)
-        .background(Color.aw.surface.chrome2.opacity(0.70))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.70))
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(height: 0.5)
         }
     }
@@ -201,19 +201,19 @@ struct TerminalPanelChromeView: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 18, weight: .medium))
             Text("Terminal session unavailable", comment: "Placeholder title in the Terminal Companion when no session exists.")
-                .awFont(AwFont.UI.body)
+                .awFont(AwFont.Interface.body)
             Text(
                 "Close and reopen Terminal Companion to start a new session.",
                 comment: "Placeholder guidance in the Terminal Companion when no session exists."
             )
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text3)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text3)
         }
-        .foregroundStyle(Color.aw.text2)
+        .foregroundStyle(Color.awesoMux.text2)
         .multilineTextAlignment(.center)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.aw.surface.terminal)
+        .background(Color.awesoMux.surface.terminal)
         .accessibilityElement(children: .combine)
     }
 
@@ -222,7 +222,7 @@ struct TerminalPanelChromeView: View {
             KBD("⌘W")
             Text("minimize", comment: "Footer pill label for the Terminal Companion minimize shortcut hint.")
                 .awFont(AwFont.Mono.pill)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(

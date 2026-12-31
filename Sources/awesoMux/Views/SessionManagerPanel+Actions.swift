@@ -23,11 +23,11 @@ extension SessionManagerPanel {
     func inlineConfirm(_ row: DaemonRow) -> some View {
         HStack(spacing: 12) {
             Text("End this ")
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 + Text(DaemonLifecyclePresentation.label(row.lifecycle).lowercased())
-                .foregroundStyle(Color.aw.peach).bold()
+                .foregroundStyle(Color.awesoMux.peach).bold()
                 + Text(" daemon? This discards its scrollback.")
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
             Spacer(minLength: 0)
             Button("Cancel") { inlineRow = nil }
                 .buttonStyle(SessionManagerGhostButtonStyle())
@@ -41,11 +41,11 @@ extension SessionManagerPanel {
             .buttonStyle(SessionManagerDangerButtonStyle())
             .disabled(!model.canEndSessions)
         }
-        .awFont(AwFont.UI.meta)
+        .awFont(AwFont.Interface.meta)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.aw.peach.opacity(0.3)).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.peach.opacity(0.3)).frame(height: 0.5)
         }
     }
 
@@ -55,11 +55,11 @@ extension SessionManagerPanel {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 28))
-                .foregroundStyle(Color.aw.peach)
+                .foregroundStyle(Color.awesoMux.peach)
                 .accessibilityHidden(true)
             Text(message)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
         }
@@ -72,31 +72,31 @@ extension SessionManagerPanel {
             Spacer()
             Image(systemName: "moon.zzz")
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(Color.aw.textFaint)
+                .foregroundStyle(Color.awesoMux.textFaint)
             VStack(spacing: 7) {
                 Text("No background sessions")
-                    .awFont(AwFont.UI.title)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.title)
+                    .foregroundStyle(Color.awesoMux.text)
                 Text(
                     "Every session is attached to an open pane. When you quit with a session running, it keeps the shell and scrollback alive — and shows up here to pin or end."
                 )
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
             }
             HStack(spacing: 7) {
-                Circle().fill(Color.aw.green).frame(width: 6, height: 6)
+                Circle().fill(Color.awesoMux.green).frame(width: 6, height: 6)
                 Text("nothing to clean up")
                     .awFont(AwFont.Mono.meta)
             }
-            .foregroundStyle(Color.aw.green)
+            .foregroundStyle(Color.awesoMux.green)
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
-            .background(Color.aw.green.opacity(0.12), in: RoundedRectangle(cornerRadius: AwRadius.button))
+            .background(Color.awesoMux.green.opacity(0.12), in: RoundedRectangle(cornerRadius: AwRadius.button))
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .stroke(Color.aw.green.opacity(0.3), lineWidth: 0.5)
+                    .stroke(Color.awesoMux.green.opacity(0.3), lineWidth: 0.5)
             }
             Spacer()
         }
@@ -110,8 +110,8 @@ extension SessionManagerPanel {
 
     func statusLine(_ message: String) -> some View {
         Text(message)
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text2)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, AwSpacing.panelPadding)
             .padding(.vertical, 6)
@@ -124,28 +124,28 @@ extension SessionManagerPanel {
                 HStack(spacing: 7) {
                     Image(systemName: "clock.badge.xmark")
                         .font(.system(size: 11))
-                        .foregroundStyle(Color.aw.textFaint)
+                        .foregroundStyle(Color.awesoMux.textFaint)
                     Text("Auto-cleanup")
-                        .foregroundStyle(Color.aw.text3)
+                        .foregroundStyle(Color.awesoMux.text3)
                     Text(capChipText)
                         .awFont(AwFont.Mono.kbd)
-                        .foregroundStyle(Color.aw.text)
+                        .foregroundStyle(Color.awesoMux.text)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.pill))
+                        .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.pill))
                         .overlay {
                             RoundedRectangle(cornerRadius: AwRadius.pill)
-                                .stroke(Color.aw.border2, lineWidth: 0.5)
+                                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
                         }
                 }
-                .awFont(AwFont.UI.meta)
+                .awFont(AwFont.Interface.meta)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(autoCleanupAccessibilityLabel)
 
                 Button(action: onConfigureAutoCleanup) {
                     Text("Configure ›")
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.accent)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.accent)
                         .frame(minHeight: 24)
                         .contentShape(Rectangle())
                 }
@@ -160,10 +160,10 @@ extension SessionManagerPanel {
             HStack(spacing: 6) {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 10))
-                    .foregroundStyle(Color.aw.accent)
+                    .foregroundStyle(Color.awesoMux.accent)
                 Text("pinned are exempt")
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text3)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
@@ -175,18 +175,18 @@ extension SessionManagerPanel {
             Spacer(minLength: 0)
 
             HStack(spacing: 6) {
-                Text("pin · end session").foregroundStyle(Color.aw.textFaint)
+                Text("pin · end session").foregroundStyle(Color.awesoMux.textFaint)
                 KBD("Esc")
-                Text("dismiss").foregroundStyle(Color.aw.textFaint)
+                Text("dismiss").foregroundStyle(Color.awesoMux.textFaint)
             }
             .awFont(AwFont.Mono.kbd)
             .accessibilityElement(children: .combine)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.aw.border).frame(height: 0.5)
+            Rectangle().fill(Color.awesoMux.border).frame(height: 0.5)
         }
         .accessibilityElement(children: .contain)
     }

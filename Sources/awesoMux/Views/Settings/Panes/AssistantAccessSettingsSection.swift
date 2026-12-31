@@ -56,7 +56,7 @@ struct AssistantAccessSettingsSection: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if outsideAppConnections.isEmpty {
                         Text(String(localized: "No apps added yet.", comment: "Empty outside app list."))
-                            .foregroundStyle(Color.aw.text2)
+                            .foregroundStyle(Color.awesoMux.text2)
                     } else {
                         ForEach(outsideAppConnections) { connection in
                             connectionCard(connection)
@@ -75,7 +75,7 @@ struct AssistantAccessSettingsSection: View {
                 SettingsField(
                     label: visibleErrorLabel,
                     hint: visibleErrorMessage,
-                    hintColor: Color.aw.peach
+                    hintColor: Color.awesoMux.peach
                 ) {
                     HStack(spacing: 8) {
                         if accessStore.persistenceFailureMessage != nil {
@@ -147,12 +147,12 @@ struct AssistantAccessSettingsSection: View {
     private func connectionCard(_ connection: LocalAPIConnectionGrant) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(connection.label)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
 
             Text("\(connection.level.title) · \(scopeSummary(connection.statusScope))")
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
 
             Text(helperCommand(connection))
                 .font(.system(.caption, design: .monospaced))
@@ -166,8 +166,8 @@ struct AssistantAccessSettingsSection: View {
             .buttonStyle(.bordered)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: AwRadius.button).fill(Color.aw.surface.elevated))
-        .overlay(RoundedRectangle(cornerRadius: AwRadius.button).stroke(Color.aw.border, lineWidth: 0.5))
+        .background(RoundedRectangle(cornerRadius: AwRadius.button).fill(Color.awesoMux.surface.elevated))
+        .overlay(RoundedRectangle(cornerRadius: AwRadius.button).stroke(Color.awesoMux.border, lineWidth: 0.5))
         .accessibilityElement(children: .contain)
     }
 
@@ -308,11 +308,11 @@ private struct AssistantConnectionEditor: View {
                 .dialogTitle()
 
             if draft.connectionID == nil {
-                Text("App name").awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
+                Text("App name").awFont(AwFont.Interface.label).foregroundStyle(Color.awesoMux.text2)
                 TextField(String(localized: "App name"), text: $draft.label)
                     .dialogField()
             } else {
-                Text(draft.label).awFont(AwFont.UI.label)
+                Text(draft.label).awFont(AwFont.Interface.label)
             }
 
             Picker(String(localized: "Level"), selection: $draft.level) {
@@ -328,7 +328,7 @@ private struct AssistantConnectionEditor: View {
                         "Both levels allow reading transcripts and terminal history in scope. Control also allows changes to panes and workspaces.",
                     comment: "Explains both access levels in the agent access editor.")
             )
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .fixedSize(horizontal: false, vertical: true)
 
             Picker(String(localized: "Scope"), selection: $draft.scope) {
@@ -343,7 +343,7 @@ private struct AssistantConnectionEditor: View {
             }
 
             if let errorMessage {
-                Text(errorMessage).foregroundStyle(Color.aw.peach)
+                Text(errorMessage).foregroundStyle(Color.awesoMux.peach)
             }
 
             HStack {

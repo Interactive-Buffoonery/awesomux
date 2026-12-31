@@ -13,7 +13,7 @@ import SwiftUI
 struct RemoteMarkdownFetchProgressOverlay: View {
     var body: some View {
         ZStack {
-            Color.aw.surface.chrome.opacity(0.45)
+            Color.awesoMux.surface.chrome.opacity(0.45)
                 .accessibilityHidden(true)
             ProgressView()
                 .controlSize(.regular)

@@ -72,7 +72,7 @@ struct AgentHookEventMapperTests {
         (.codex, "PreCompact"), (.codex, "PostCompact"), (.codex, "UnknownEvent"), (.codex, "PermissionReplied"),
         (.grok, "PreCompact"), (.grok, "unknown_event"),
         (.openCode, "PreCompact"), (.openCode, "PostCompact"), (.openCode, "UnknownEvent"),
-        (.pi, "PreCompact"), (.pi, "PostCompact"), (.pi, "UnknownEvent"),
+        (.piAgent, "PreCompact"), (.piAgent, "PostCompact"), (.piAgent, "UnknownEvent"),
     ])
     func ignoredEventsAreSilent(provider: AgentHookProvider, hookEventName: String) {
         #expect(AgentHookEventMapper.event(provider: provider, hookEventName: hookEventName) == nil)
@@ -189,7 +189,7 @@ struct AgentHookEventMapperTests {
 
     @Test(arguments: [
         AgentHookProvider.openCode,
-        .pi,
+        .piAgent,
     ])
     func localAgentNotificationsIgnoreNotificationType(provider: AgentHookProvider) throws {
         let event = try #require(

@@ -10,7 +10,7 @@ extension PullRequestPaneView {
             HStack(spacing: 6) {
                 branchChip(summary.headRef)
                 Image(systemName: "arrow.right")
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .accessibilityHidden(true)
                 branchChip(summary.baseRef)
             }
@@ -35,7 +35,7 @@ extension PullRequestPaneView {
             .truncationMode(.middle)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(Color.aw.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.chip))
+            .background(Color.awesoMux.surface.chrome, in: RoundedRectangle(cornerRadius: AwRadius.chip))
             .help(branch)
     }
 
@@ -70,7 +70,7 @@ extension PullRequestPaneView {
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .frame(minHeight: AwSpacing.footerChrome)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
     }
 
     @ViewBuilder
@@ -90,8 +90,8 @@ extension PullRequestPaneView {
             .disabled(activeReview != nil)
         } else if identity != nil {
             Text(mergeStatus)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.railText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -101,21 +101,21 @@ extension PullRequestPaneView {
         if !mergeObservations.isEmpty {
             HStack(spacing: 4) {
                 if currentFeed?.summary?.checkStatus == "SUCCESS" {
-                    Image(systemName: "checkmark").foregroundStyle(Color.aw.green).accessibilityHidden(true)
+                    Image(systemName: "checkmark").foregroundStyle(Color.awesoMux.green).accessibilityHidden(true)
                 }
-                Text(mergeObservations).foregroundStyle(Color.aw.text)
+                Text(mergeObservations).foregroundStyle(Color.awesoMux.text)
             }
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
         }
         HStack(spacing: 4) {
             if currentFeed?.summary?.mergeState == "BLOCKED", currentFeed?.summary?.state == .open,
                 let identity, mergePresentations.outcomes[identity] == nil
             {
-                Image(systemName: "nosign").foregroundStyle(Color.aw.yellow).accessibilityHidden(true)
+                Image(systemName: "nosign").foregroundStyle(Color.awesoMux.yellow).accessibilityHidden(true)
             }
-            Text(mergeStatus).foregroundStyle(Color.aw.railText)
+            Text(mergeStatus).foregroundStyle(Color.awesoMux.railText)
         }
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
     }
 
     @ViewBuilder
@@ -171,5 +171,5 @@ extension PullRequestPaneView {
         }
     }
 
-    var rule: some View { Rectangle().fill(Color.aw.border2).frame(height: 1).accessibilityHidden(true) }
+    var rule: some View { Rectangle().fill(Color.awesoMux.border2).frame(height: 1).accessibilityHidden(true) }
 }

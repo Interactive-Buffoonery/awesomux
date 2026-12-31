@@ -20,8 +20,8 @@ struct CodexPaneStatusNote: View {
             )
             .fixedSize(horizontal: false, vertical: true)
         }
-        .awFont(AwFont.UI.meta)
-        .foregroundStyle(Color.aw.text3)
+        .awFont(AwFont.Interface.meta)
+        .foregroundStyle(Color.awesoMux.text3)
         .accessibilityElement(children: .combine)
     }
 
@@ -63,14 +63,14 @@ struct CodexPaneStatusNote: View {
                         localized: "Turning off auto-start in Codex's config isn't enough on its own.",
                         comment: "Codex --no-daemon tradeoff: disabling app-server auto-start alone does not help."))
             }
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text2)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
         } label: {
             Text(String(localized: "Why this matters", comment: "Codex shared-server explanation disclosure."))
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
         }
     }
 

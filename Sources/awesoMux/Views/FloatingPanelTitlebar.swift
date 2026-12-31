@@ -21,7 +21,7 @@ struct FloatingPanelTitlebar: View {
                 Text(title)
                     .awFont(AwFont.Mono.meta)
                     // `text3` falls below AA on the Latte titlebar gradient.
-                    .foregroundStyle(Color.aw.titlebarText)
+                    .foregroundStyle(Color.awesoMux.titlebarText)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -31,7 +31,7 @@ struct FloatingPanelTitlebar: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(height: 0.5)
         }
         // Give the Headings rotor a destination even before a cheatsheet

@@ -82,7 +82,7 @@ struct LocalBranchChangesView<Legacy: View>: View {
                         Text("This cached comparison is unavailable.")
                         refreshButton
                     }
-                    .awFont(AwFont.UI.body)
+                    .awFont(AwFont.Interface.body)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .native, nil:
                     ProgressView()
@@ -186,10 +186,10 @@ struct LocalBranchChangesView<Legacy: View>: View {
 
     private var localBadge: some View {
         Text("Local")
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             .padding(.horizontal, 5)
             .padding(.vertical, 3)
-            .background(Color.aw.teal.opacity(0.14), in: RoundedRectangle(cornerRadius: AwRadius.chip))
+            .background(Color.awesoMux.teal.opacity(0.14), in: RoundedRectangle(cornerRadius: AwRadius.chip))
     }
 
     private var comparisonMenu: some View {
@@ -201,7 +201,7 @@ struct LocalBranchChangesView<Legacy: View>: View {
                 refresh(.workingTree, automatically: false)
             }
         }
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
         .fixedSize()
         .disabled(busy || refreshAction == nil || target == nil)
     }
@@ -252,10 +252,10 @@ struct LocalBranchChangesView<Legacy: View>: View {
 extension LocalBranchChangesView {
     private func status(_ text: String) -> some View {
         Text(text)
-            .awFont(AwFont.UI.meta)
+            .awFont(AwFont.Interface.meta)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
-            .background(Color.aw.surface.chrome)
+            .background(Color.awesoMux.surface.chrome)
     }
 
     private func updateAutomaticRefresh(_ visible: Bool, refreshOnEnable: Bool = true) {

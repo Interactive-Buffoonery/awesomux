@@ -32,7 +32,7 @@ struct BlockedURLHostComparisonView: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: AwRadius.panel)
-                .fill(Color.aw.surface.elevated)
+                .fill(Color.awesoMux.surface.elevated)
         )
         .accessibilityElement(children: .combine)
     }
@@ -40,12 +40,12 @@ struct BlockedURLHostComparisonView: View {
     private func hostRow(label: String, host: String, emphasized: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text3)
                 .frame(width: 84, alignment: .trailing)
             Text(host)
                 .awFont(AwFont.Mono.body)
-                .foregroundStyle(emphasized ? Color.aw.peach : Color.aw.text)
+                .foregroundStyle(emphasized ? Color.awesoMux.peach : Color.awesoMux.text)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }

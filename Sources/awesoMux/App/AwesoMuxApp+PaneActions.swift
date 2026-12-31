@@ -157,7 +157,7 @@ extension AwesoMuxApp {
                 localized: "Split pane left",
                 comment: "VoiceOver announcement after creating a vertical split to the left of the target pane."
             )
-        case .up:
+        case .top:
             announcement = String(
                 localized: "Split pane up",
                 comment: "VoiceOver announcement after creating a horizontal split above the target pane."

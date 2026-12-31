@@ -36,7 +36,7 @@ private struct FixtureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("Button menu styling").awFont(AwFont.UI.title)
+            Text("Button menu styling").awFont(AwFont.Interface.title)
             HStack(spacing: 40) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Before: native Menu")
@@ -98,11 +98,11 @@ private struct FixtureView: View {
             Text("Result: \(result); selected: \(selection); font: \(fontSelection); input: \(typedInput)")
                 .accessibilityIdentifier("fixture-result")
         }
-        .awFont(AwFont.UI.label)
-        .foregroundStyle(Color.aw.text)
+        .awFont(AwFont.Interface.label)
+        .foregroundStyle(Color.awesoMux.text)
         .padding(30)
         .frame(width: 620, height: 360, alignment: .topLeading)
-        .background(Color.aw.surface.chrome)
+        .background(Color.awesoMux.surface.chrome)
         .preferredColorScheme(light ? .light : .dark)
         .awTextScale(largeText ? 1.5 : 1)
     }
@@ -120,7 +120,7 @@ private struct FixtureView: View {
                 Text("The floating host must stay open while its dropdown has focus.")
                 Button("Close floating fixture") { [weak panel] in panel?.onDismiss?() }
             }.padding(30).frame(width: 500, height: 260)
-                .background(Color.aw.surface.chrome).preferredColorScheme(.dark))
+                .background(Color.awesoMux.surface.chrome).preferredColorScheme(.dark))
         floating = panel
         result = "Floating host open"
         panel.presentAndFocus()

@@ -21,7 +21,7 @@ struct LocalUntrackedChangesView: View {
                     Button("Back") { selectedPath = nil }
                 }
                 Text(selectedPath.map { UnifiedPatch.displayText($0) } ?? String(localized: "Untracked Files"))
-                    .awFont(AwFont.UI.title)
+                    .awFont(AwFont.Interface.title)
                     .accessibilityAddTraits(.isHeader)
             }
 
@@ -36,13 +36,13 @@ struct LocalUntrackedChangesView: View {
                     .frame(maxHeight: 240)
                 } else if previewLoaded {
                     Text("Preview unavailable. This file may be binary, too large, or no longer untracked.")
-                        .awFont(AwFont.UI.body)
+                        .awFont(AwFont.Interface.body)
                 } else {
                     ProgressView().accessibilityLabel("Loading preview")
                 }
             } else if let files {
                 if files.paths.isEmpty {
-                    Text("No untracked files").awFont(AwFont.UI.body)
+                    Text("No untracked files").awFont(AwFont.Interface.body)
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
@@ -57,10 +57,10 @@ struct LocalUntrackedChangesView: View {
                     .frame(maxHeight: 240)
                 }
                 if files.isTruncated {
-                    Text("Some untracked files are omitted.").awFont(AwFont.UI.meta)
+                    Text("Some untracked files are omitted.").awFont(AwFont.Interface.meta)
                 }
             } else if loaded {
-                Text("Untracked files are unavailable for this comparison.").awFont(AwFont.UI.body)
+                Text("Untracked files are unavailable for this comparison.").awFont(AwFont.Interface.body)
             } else {
                 ProgressView().accessibilityLabel("Loading untracked files")
             }

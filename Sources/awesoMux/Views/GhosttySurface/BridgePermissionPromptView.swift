@@ -116,8 +116,8 @@ struct BridgePermissionPromptView: View {
         .background {
             LinearGradient(
                 colors: [
-                    Color.aw.status.needs.opacity(0.22),
-                    Color.aw.status.needs.opacity(0.08),
+                    Color.awesoMux.status.needs.opacity(0.22),
+                    Color.awesoMux.status.needs.opacity(0.08),
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
@@ -125,7 +125,7 @@ struct BridgePermissionPromptView: View {
         }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.aw.status.needs.opacity(0.45))
+                .fill(Color.awesoMux.status.needs.opacity(0.45))
                 .frame(height: 0.5)
                 .accessibilityHidden(true)
         }
@@ -135,7 +135,7 @@ struct BridgePermissionPromptView: View {
             // background. Drawn only on the deliberate focus move, never on
             // arrival.
             RoundedRectangle(cornerRadius: 2)
-                .stroke(Color.aw.text, lineWidth: 2)
+                .stroke(Color.awesoMux.text, lineWidth: 2)
                 .opacity(promptHasFocus ? 1 : 0)
                 .accessibilityHidden(true)
         }
@@ -167,7 +167,7 @@ struct BridgePermissionPromptView: View {
                 .awFont(AwFont.Mono.kicker)
                 .tracking(1.1)
                 .textCase(.uppercase)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(1)
                 .layoutPriority(0)
                 .accessibilityHidden(true)
@@ -184,7 +184,7 @@ struct BridgePermissionPromptView: View {
                     localized: "Deny permission request. Escape when focused.",
                     comment: "Accessibility label for the deny button on the remote permission banner, including keyboard shortcut"
                 ),
-                tint: Color.aw.text,
+                tint: Color.awesoMux.text,
                 action: { coordinator.deny(id: prompt.id) }
             )
             // 24×24 minimum hit target (WCAG 2.5.8), matching PaneCloseButton —
@@ -206,7 +206,7 @@ struct BridgePermissionPromptView: View {
                     localized: "Allow permission request. Command-Return when focused.",
                     comment: "Accessibility label for the allow button on the remote permission banner, including keyboard shortcut"
                 ),
-                tint: Color.aw.status.needs,
+                tint: Color.awesoMux.status.needs,
                 action: { coordinator.allow(id: prompt.id) }
             )
             .frame(minWidth: 24, minHeight: 24)
@@ -226,7 +226,7 @@ struct BridgePermissionPromptView: View {
                 .id(prompt.id)
                 .focused($focusedRegion, equals: .tool)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
             HStack(spacing: 4) {
                 if Self.hasSuspiciousText(tool: prompt.tool, target: prompt.target, summary: prompt.summary) {
                     // Homograph-spoof signal: the request text mixes writing
@@ -235,7 +235,7 @@ struct BridgePermissionPromptView: View {
                     // non-Latin paths are valid). The warning is also in the
                     // container's AX label; hidden here to avoid a double read.
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.aw.status.needs)
+                        .foregroundStyle(Color.awesoMux.status.needs)
                         .help(
                             String(
                                 localized: "This request mixes character scripts and may be disguised.",
@@ -249,7 +249,7 @@ struct BridgePermissionPromptView: View {
                     .id(prompt.id)
                     .focused($focusedRegion, equals: .target)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .foregroundStyle(Color.awesoMux.text2)
             }
         }
         .layoutPriority(1)
@@ -269,15 +269,15 @@ struct BridgePermissionPromptView: View {
 
     private func queueBadge(_ count: Int) -> some View {
         Text("\(count)")
-            .awFont(AwFont.UI.label)
-            .foregroundStyle(Color.aw.status.onLoud)
+            .awFont(AwFont.Interface.label)
+            .foregroundStyle(Color.awesoMux.status.onLoud)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             // Solid `needs`, not a translucent tint: over the near-white Latte
             // surface a 0.6-opacity pill washed out to ~3:1 against the white
             // `onLoud` digit — below the WCAG AA text floor. The solid fill is
             // shared with the other status badges to meet the 4.5:1 floor.
-            .background(Color.aw.status.needs, in: Capsule())
+            .background(Color.awesoMux.status.needs, in: Capsule())
             // The count is already in the banner's primary label (which every
             // VoiceOver user hears); hiding the badge avoids speaking it twice
             // on an element-by-element pass without risking it being missed by

@@ -212,7 +212,7 @@ extension LocalAPIService {
     ) async -> LocalAPIResponse {
         let (store, runtime) = target
         return await LocalAPIContextCapture.response(
-            request: request, instanceID: instance, lease: lease,
+            context: .init(request: request, instanceID: instance), lease: lease,
             authorization: authorization,
             sample: {
                 guard let paneID = request.paneID else { throw LocalAPIError.invalidRequest }

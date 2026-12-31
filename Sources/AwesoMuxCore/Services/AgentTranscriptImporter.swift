@@ -36,7 +36,7 @@ public enum AgentTranscriptImporter {
             switch agentKind {
             case .claudeCode: self = .claudeCode
             case .codex: self = .codex
-            case .pi: self = .piAgent
+            case .piAgent: self = .piAgent
             case .antigravity: self = .antigravity
             case .openCode, .grok, .hermes, .shell, .generic: return nil
             }
@@ -46,7 +46,7 @@ public enum AgentTranscriptImporter {
             switch self {
             case .claudeCode: .claudeCode
             case .codex: .codex
-            case .piAgent: .pi
+            case .piAgent: .piAgent
             case .antigravity: .antigravity
             }
         }

@@ -26,11 +26,11 @@ enum DaemonLifecyclePresentation {
 
     static func color(_ lifecycle: DaemonLifecycle) -> Color {
         switch lifecycle {
-        case .owned: Color.aw.teal
-        case .detachedRestorable: Color.aw.sky
-        case .abandoned: Color.aw.peach
-        case .expired: Color.aw.red
-        case .inUseElsewhere: Color.aw.lavender
+        case .owned: Color.awesoMux.teal
+        case .detachedRestorable: Color.awesoMux.sky
+        case .abandoned: Color.awesoMux.peach
+        case .expired: Color.awesoMux.red
+        case .inUseElsewhere: Color.awesoMux.lavender
         }
     }
 
@@ -90,18 +90,18 @@ struct ActivityIndicator: View {
             Group {
                 if activity == .busy {
                     Circle()
-                        .fill(Color.aw.green)
+                        .fill(Color.awesoMux.green)
                         .frame(width: 7, height: 7)
-                        .awGlow(color: Color.aw.green.opacity(0.5), radius: 3)
+                        .awGlow(color: Color.awesoMux.green.opacity(0.5), radius: 3)
                 } else {
                     Circle()
-                        .stroke(Color.aw.textFaint, lineWidth: 1)
+                        .stroke(Color.awesoMux.textFaint, lineWidth: 1)
                         .frame(width: 7, height: 7)
                 }
             }
             Text(activity == .busy ? "busy" : "idle")
                 .awFont(AwFont.Mono.kbd)
-                .foregroundStyle(activity == .busy ? Color.aw.green : Color.aw.textFaint)
+                .foregroundStyle(activity == .busy ? Color.awesoMux.green : Color.awesoMux.textFaint)
         }
         .accessibilityHidden(true)
     }
@@ -135,8 +135,8 @@ struct ShortID: View {
     let id: TerminalSessionID
 
     var body: some View {
-        (Text("amx:").foregroundStyle(Color.aw.textFaint)
-            + Text(SessionManagerPanel.shortIDSuffix(id)).foregroundStyle(Color.aw.text2))
+        (Text("amx:").foregroundStyle(Color.awesoMux.textFaint)
+            + Text(SessionManagerPanel.shortIDSuffix(id)).foregroundStyle(Color.awesoMux.text2))
             .awFont(AwFont.Mono.meta)
     }
 }
@@ -149,22 +149,22 @@ struct OwnerCell: View {
             HStack(spacing: 7) {
                 RoundedRectangle(cornerRadius: 1)
                     // Snapshot-only: this bare NSHostingController panel root reads the live accent mailbox at each per-summon rebind.
-                    .fill(Color.aw.accent)
+                    .fill(Color.awesoMux.accent)
                     .frame(width: 6, height: 6)
                 Text(owner)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text2)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text2)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
         } else {
             HStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 1)
-                    .fill(Color.aw.textFaint.opacity(0.5))
+                    .fill(Color.awesoMux.textFaint.opacity(0.5))
                     .frame(width: 6, height: 6)
                 Text("no owner")
-                    .awFont(AwFont.UI.meta).italic()
-                    .foregroundStyle(Color.aw.textFaint)
+                    .awFont(AwFont.Interface.meta).italic()
+                    .foregroundStyle(Color.awesoMux.textFaint)
             }
         }
     }
@@ -195,17 +195,17 @@ extension SessionManagerPrimaryAction {
 struct SessionManagerGhostButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text2)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text2)
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background(
-                configuration.isPressed ? Color.aw.surface.hover : Color.clear,
+                configuration.isPressed ? Color.awesoMux.surface.hover : Color.clear,
                 in: RoundedRectangle(cornerRadius: AwRadius.button)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.button)
-                    .stroke(Color.aw.border2, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border2, lineWidth: 0.5)
             }
     }
 }
@@ -213,12 +213,12 @@ struct SessionManagerGhostButtonStyle: ButtonStyle {
 struct SessionManagerDangerButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .awFont(AwFont.UI.meta).fontWeight(.semibold)
-            .foregroundStyle(Color.aw.status.onLoud)
+            .awFont(AwFont.Interface.meta).fontWeight(.semibold)
+            .foregroundStyle(Color.awesoMux.status.onLoud)
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background(
-                Color.aw.red.opacity(configuration.isPressed ? 0.85 : 1),
+                Color.awesoMux.red.opacity(configuration.isPressed ? 0.85 : 1),
                 in: RoundedRectangle(cornerRadius: AwRadius.button)
             )
     }
@@ -228,7 +228,7 @@ struct SessionEndIcon: View {
     var body: some View {
         Image(systemName: "trash")
             .font(.system(size: 12))
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .frame(width: 28, height: 28)
     }
 }

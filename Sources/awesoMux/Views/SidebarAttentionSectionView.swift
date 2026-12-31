@@ -59,7 +59,7 @@ struct SidebarAttentionSectionView: View {
             // boundary between lifted tiles and whatever follows.
             Image(systemName: "exclamationmark.bubble.fill")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(Color.aw.status.needs)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .frame(width: 40)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(
@@ -76,7 +76,7 @@ struct SidebarAttentionSectionView: View {
                 Image(systemName: "exclamationmark.bubble.fill")
                     .font(.system(size: 9, weight: .bold))
                     .frame(width: 8)
-                    .foregroundStyle(Color.aw.status.needs)
+                    .foregroundStyle(Color.awesoMux.status.needs)
 
                 Text(
                     String(
@@ -87,7 +87,7 @@ struct SidebarAttentionSectionView: View {
                 .awFont(AwFont.Mono.kicker)
                 .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(Color.aw.status.needs)
+                .foregroundStyle(Color.awesoMux.status.needs)
                 .lineLimit(1)
 
                 Spacer(minLength: 4)

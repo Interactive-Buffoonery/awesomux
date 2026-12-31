@@ -21,13 +21,13 @@ extension TerminalPathBarView {
                         )
                     )
                     .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Color.aw.text)
+                    .foregroundStyle(Color.awesoMux.text)
                 } icon: {
                     Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(Color.aw.yellow)
+                        .foregroundStyle(Color.awesoMux.yellow)
                         .accessibilityHidden(true)
                 }
-                .awFont(AwFont.UI.body)
+                .awFont(AwFont.Interface.body)
             }
             if let context = session.activePane?.remoteFileContext, let pane = session.activePane, let sessionStore {
                 HStack {
@@ -47,7 +47,7 @@ extension TerminalPathBarView {
                             nil, sessionID: session.id, paneID: pane.id, expectedTerminalSessionID: pane.terminalSessionID)
                     }.accessibilityLabel(
                         String(localized: "Clear Remote File Context", comment: "Accessibility label for clearing remote file context"))
-                }.awFont(AwFont.UI.body)
+                }.awFont(AwFont.Interface.body)
             }
             HStack(spacing: 8) {
                 if let remoteHost = model.remoteHost {
@@ -67,10 +67,10 @@ extension TerminalPathBarView {
         // still reads as the shared bottom-chrome height at default sizes.
         .frame(minHeight: AwSpacing.footerChrome)
         .background {
-            Color.aw.surface.chrome
+            Color.awesoMux.surface.chrome
                 .overlay(alignment: .top) {
                     Rectangle()
-                        .fill(Color.aw.border2)
+                        .fill(Color.awesoMux.border2)
                         .frame(height: 0.5)
                 }
         }
@@ -146,7 +146,7 @@ extension TerminalPathBarView {
                 VStack(alignment: .leading, spacing: 0) {
                     RemoteStatusMenu(
                         message: remotePathHelp(connectionHelp: copy.help),
-                        accent: Color.aw.accent(accent)
+                        accent: Color.awesoMux.accent(accent)
                     )
 
                     Color.clear.frame(height: 24 + AwSpacing.overlayGap)
@@ -161,19 +161,19 @@ extension TerminalPathBarView {
         HStack(spacing: 6) {
             Image(systemName: copy.icon)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(copy.health == .possiblyStale ? Color.aw.yellow : Color.aw.text3)
+                .foregroundStyle(copy.health == .possiblyStale ? Color.awesoMux.yellow : Color.awesoMux.text3)
                 .accessibilityHidden(true)
 
             Text(host)
                 .awFont(AwFont.Mono.meta).fontWeight(.semibold)
-                .foregroundStyle(Color.aw.text2)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(1)
                 .truncationMode(.middle)
 
             if !model.copyPath.isEmpty {
                 Text(model.path)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.titlebarText)
+                    .foregroundStyle(Color.awesoMux.titlebarText)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }

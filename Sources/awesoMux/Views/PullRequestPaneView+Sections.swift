@@ -149,7 +149,7 @@ extension PullRequestPaneView {
                     Spacer()
                     Button("View Changes") { show(.changes) }.awButtonStyle(.link)
                 }
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .padding(.vertical, 6)
             }
             description(summary)
@@ -182,12 +182,12 @@ extension PullRequestPaneView {
             .foregroundStyle(stateColor(summary))
             .fixedSize()
         let repo = Text(repository)
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .lineLimit(1)
             .truncationMode(.middle)
             .help(repository)
         let number = Text("#\(String(summary.number))")
-            .foregroundStyle(Color.aw.railText)
+            .foregroundStyle(Color.awesoMux.railText)
             .fixedSize()
 
         return ViewThatFits(in: .horizontal) {
@@ -206,7 +206,7 @@ extension PullRequestPaneView {
                 }
             }
         }
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
     }
 
     func description(_ summary: PullRequestSummary) -> some View {
@@ -214,15 +214,15 @@ extension PullRequestPaneView {
             descriptionIdentity(summary)
 
             Text(summary.title)
-                .awFont(AwFont.UI.sectionHead)
+                .awFont(AwFont.Interface.sectionHead)
                 .accessibilityAddTraits(.isHeader)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let author = summary.author {
                 Text(author)
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .textSelection(.enabled)
             }
             branchPair(summary)
@@ -270,7 +270,7 @@ extension PullRequestPaneView {
     @ViewBuilder
     private func descriptionHeadingControls(_ summary: PullRequestSummary) -> some View {
         Text(String(localized: "Description"))
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             .accessibilityAddTraits(.isHeader)
         if summary.viewerCanUpdate == true, let conversation, conversation.credentialGeneration != nil,
             let key = descriptionDraftKey, conversation.drafts[key] == nil

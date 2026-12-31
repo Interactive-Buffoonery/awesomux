@@ -194,9 +194,9 @@ extension DiagnosticsSettingsPane {
 
     func eventColor(_ event: LocalDiagnosticEvent) -> Color {
         switch event.severity {
-        case .info: Color.aw.sky
-        case .warning: Color.aw.peach
-        case .error: Color.aw.red
+        case .info: Color.awesoMux.sky
+        case .warning: Color.awesoMux.peach
+        case .error: Color.awesoMux.red
         }
     }
 }

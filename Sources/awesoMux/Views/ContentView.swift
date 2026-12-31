@@ -242,7 +242,7 @@ struct ContentView: View {
             .onChange(of: appSettingsStore.appearance.value.sidebarPosition) { _, position in
                 applySidebarPosition(position)
             }
-            .background(Color.aw.surface.window)
+            .background(Color.awesoMux.surface.window)
             .background(
                 WindowChromeConfigurator(windowRole: .primaryContent)
                     .allowsHitTesting(false)
@@ -290,7 +290,7 @@ struct ContentView: View {
                         .accessibilityLabel("Replacing saved workspace data")
                     case .replaced:
                         Label("Saved Workspace Data Replaced", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(Color.aw.teal)
+                            .foregroundStyle(Color.awesoMux.teal)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))

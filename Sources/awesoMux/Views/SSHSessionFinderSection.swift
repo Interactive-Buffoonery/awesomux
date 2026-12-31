@@ -159,8 +159,8 @@ struct SSHSessionFinderSection: View {
 
     private func status(_ message: String) -> some View {
         Text(message)
-            .awFont(AwFont.UI.label)
-            .foregroundStyle(Color.aw.railText)
+            .awFont(AwFont.Interface.label)
+            .foregroundStyle(Color.awesoMux.railText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -216,7 +216,7 @@ struct SSHSessionFinderSection: View {
             : session.clients > 0 ? String(localized: "Connected") : String(localized: "Not connected")
         return VStack(alignment: .leading, spacing: 4) {
             Text(session.name.rawValue)
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(session.name.rawValue)
@@ -231,7 +231,7 @@ struct SSHSessionFinderSection: View {
                 }
             }
         }
-        .awFont(AwFont.UI.meta)
+        .awFont(AwFont.Interface.meta)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }

@@ -32,13 +32,13 @@ struct AboutWindowView: View {
         // traffic light.
         .background {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .fill(Color.aw.surface.window)
+                .fill(Color.awesoMux.surface.window)
                 .awShadow(.sheet, rendering: .composited)
         }
         .clipShape(RoundedRectangle(cornerRadius: AwRadius.window))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.window)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
@@ -55,16 +55,16 @@ struct AboutWindowView: View {
                 .accessibilityHidden(true)
 
             Text(verbatim: "awesoMux")
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.text)
 
             Text(
                 String(
                     localized: "A native terminal for agents",
                     comment: "About window tagline shown under the app name")
             )
-            .awFont(AwFont.UI.meta)
-            .foregroundStyle(Color.aw.text2)
+            .awFont(AwFont.Interface.meta)
+            .foregroundStyle(Color.awesoMux.text2)
         }
     }
 
@@ -87,13 +87,13 @@ struct AboutWindowView: View {
     private func metadataRow(label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
                 .lineLimit(1)
             Spacer(minLength: 12)
             Text(value)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text)
+                .foregroundStyle(Color.awesoMux.text)
                 .textSelection(.enabled)
                 // The value is the load-bearing part; let it win space over the
                 // label so a long localized label can't truncate the version.
@@ -106,8 +106,8 @@ struct AboutWindowView: View {
     private var credits: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: "Open source", comment: "About window section heading for bundled third-party licenses"))
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text3)
                 .accessibilityHeading(.h2)
 
             ScrollView {
@@ -128,11 +128,11 @@ struct AboutWindowView: View {
             .padding(10)
             .background(
                 RoundedRectangle(cornerRadius: AwRadius.panel)
-                    .fill(Color.aw.surface.elevated)
+                    .fill(Color.awesoMux.surface.elevated)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: AwRadius.panel)
-                    .stroke(Color.aw.border, lineWidth: 0.5)
+                    .stroke(Color.awesoMux.border, lineWidth: 0.5)
             }
         }
     }
@@ -140,11 +140,11 @@ struct AboutWindowView: View {
     private func creditRow(_ credit: AboutCredit) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(credit.name)
-                .awFont(AwFont.UI.body)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.body)
+                .foregroundStyle(Color.awesoMux.text)
             Text(credit.attribution)
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text2)
                 .fixedSize(horizontal: false, vertical: true)
             // Stack document links so multi-license components remain inside
             // the fixed window width under longer localizations. The accessible
@@ -184,8 +184,8 @@ struct AboutWindowView: View {
             Link(String(localized: "License", comment: "About window link to the project's own MIT license"), destination: Self.licenseURL)
             Spacer()
             Text(verbatim: "MIT")
-                .awFont(AwFont.UI.meta)
-                .foregroundStyle(Color.aw.text3)
+                .awFont(AwFont.Interface.meta)
+                .foregroundStyle(Color.awesoMux.text3)
         }
         .buttonStyle(.link)
     }

@@ -68,7 +68,7 @@ struct PaneFocusAccent: View {
         //
         let baseThickness = PaneFocusStyle.thickness(
             differentiateWithoutColor: differentiateWithoutColor,
-            terminalIsDark: Color.aw.backgroundIsDark(terminalBackground)
+            terminalIsDark: Color.awesoMux.backgroundIsDark(terminalBackground)
         )
         let thickness = isNeeds ? baseThickness + 3 : baseThickness
         // OFF means actually off — radius 0 disables the halo. `.needs` keeps a
@@ -148,7 +148,7 @@ enum PaneFocusStyle {
         // `.needs` forces peach (the status hue) through the same path so an
         // attention stripe stays legible on any terminal.
         let resolved: AwAccent = state == .needs ? .peach : accent
-        return Color.aw.focusAccent(resolved, terminalBackground: terminalBackground)
+        return Color.awesoMux.focusAccent(resolved, terminalBackground: terminalBackground)
     }
 
     static func thickness(

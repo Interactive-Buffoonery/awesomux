@@ -87,7 +87,7 @@ struct SidebarPinnedSectionView: View {
                             spacing: density.sessionStackSpacing
                         )
                     {
-                        SidebarInsertionIndicator(tint: Color.aw.mauve)
+                        SidebarInsertionIndicator(tint: Color.awesoMux.mauve)
                             .offset(y: originY - SidebarInsertionIndicator.height / 2)
                             .allowsHitTesting(false)
                     }
@@ -181,7 +181,7 @@ struct SidebarPinnedSectionView: View {
                 // railText (not text3) so this small functional glyph clears AA
                 // when the label is absent, matching the jump-digit precedent
                 // on the mantle rail.
-                .foregroundStyle(Color.aw.railText)
+                .foregroundStyle(Color.awesoMux.railText)
                 .frame(width: 40)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(
@@ -197,13 +197,13 @@ struct SidebarPinnedSectionView: View {
                     .font(.system(size: 9, weight: .bold))
                     .frame(width: 8)
                     // Section marker on mantle; text3 fails Latte 1.4.11.
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
 
                 Text(String(localized: "Pinned", comment: "Sidebar section header for pinned workspaces."))
                     .awFont(AwFont.Mono.kicker)
                     .tracking(1)
                     .textCase(.uppercase)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                     .lineLimit(1)
 
                 Spacer(minLength: 4)

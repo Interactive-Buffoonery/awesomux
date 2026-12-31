@@ -7,8 +7,8 @@ struct RemoteStatusMenu: View {
 
     var body: some View {
         Text(message)
-            .awFont(AwFont.UI.label)
-            .foregroundStyle(Color.aw.text)
+            .awFont(AwFont.Interface.label)
+            .foregroundStyle(Color.awesoMux.text)
             .fixedSize(horizontal: false, vertical: true)
             .padding(10)
             .frame(width: 280, alignment: .leading)
@@ -57,7 +57,7 @@ struct BranchListMenu: View {
                 // so the menu is never an empty chrome box.
                 Text(otherBranches == nil ? "Branches unavailable" : "No other branches")
                     .awFont(AwFont.Mono.pill)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: Self.rowHeight)
                     .padding(.horizontal, 6)
@@ -90,7 +90,7 @@ struct BranchListMenu: View {
                 let overflowLabel = LocalizedPluralStrings.branchMenuMoreBranches(count: overflow)
                 Text(overflowLabel)
                     .awFont(AwFont.Mono.pill)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: Self.rowHeight)
                     .padding(.horizontal, 6)
@@ -109,7 +109,7 @@ struct BranchListMenu: View {
                 .frame(width: 16, height: 16)
                 .accessibilityHidden(true)
             Text(branch)
-                .awFont(AwFont.UI.label)
+                .awFont(AwFont.Interface.label)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 6)
@@ -139,17 +139,17 @@ struct BranchListMenu: View {
                     .frame(width: 16, height: 16)
                     .accessibilityHidden(true)
                 Text(branch)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(Color.awesoMux.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            .foregroundStyle(Color.aw.text2)
+            .foregroundStyle(Color.awesoMux.text2)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(AppMenuRowButtonStyle(tone: Color.aw.text3, filled: false))
+        .buttonStyle(AppMenuRowButtonStyle(tone: Color.awesoMux.text3, filled: false))
         .help(
             canInsertCheckout
                 ? "Insert `git checkout \(branch)` at the prompt"
@@ -195,7 +195,7 @@ struct OpenTargetMenu: View {
             }
             menuRow(
                 title: "Show in Finder",
-                tone: Color.aw.text3,
+                tone: Color.awesoMux.text3,
                 isDefault: false,
                 action: onOpenInFinder
             ) {
@@ -219,7 +219,7 @@ struct OpenTargetMenu: View {
         if installedIDEs.isEmpty {
             Text("No supported editors found")
                 .awFont(AwFont.Mono.pill)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: Self.rowHeight)
                 .padding(.horizontal, 6)
@@ -231,7 +231,7 @@ struct OpenTargetMenu: View {
                     let isDefault = index == 0
                     menuRow(
                         title: ide.displayName,
-                        tone: isDefault ? accent : Color.aw.text2,
+                        tone: isDefault ? accent : Color.awesoMux.text2,
                         isDefault: isDefault
                     ) {
                         onOpenInIDEWithApp(ide)
@@ -264,8 +264,8 @@ struct OpenTargetMenu: View {
                 icon()
                     .frame(width: 16, height: 16)
                 Text(title)
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(isDefault ? tone : Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(isDefault ? tone : Color.awesoMux.text)
                     .lineLimit(1)
 
                 if isDefault {
@@ -288,12 +288,12 @@ struct OpenTargetMenu: View {
     /// closes — every other row here closes the menu instantly, but a copy
     /// with no visible confirmation reads as "did that work?"
     private var copyPathRow: some View {
-        // Text-safe green, not the raw palette token: `Color.aw.green` alone
+        // Text-safe green, not the raw palette token: `Color.awesoMux.green` alone
         // (`#40a02b`) only clears ~2.75:1 against this menu's Latte chrome —
         // under the WCAG 1.4.3 4.5:1 floor for normal-weight text.
         // `accentOnChrome` is this design system's existing chrome-text-safe
         // resolution (darkens per theme via `AwAccent.chromeTextHex()`).
-        let ackTone = Color.aw.accentOnChrome(.green)
+        let ackTone = Color.awesoMux.accentOnChrome(.green)
         return Button {
             onCopyPath()
             didCopyPath = true
@@ -309,16 +309,16 @@ struct OpenTargetMenu: View {
                     .frame(width: 14, height: 14)
                     .accessibilityHidden(true)
                 Text(didCopyPath ? "Copied" : "Copy Path")
-                    .awFont(AwFont.UI.label)
-                    .foregroundStyle(didCopyPath ? ackTone : Color.aw.text)
+                    .awFont(AwFont.Interface.label)
+                    .foregroundStyle(didCopyPath ? ackTone : Color.awesoMux.text)
                     .lineLimit(1)
             }
-            .foregroundStyle(didCopyPath ? ackTone : Color.aw.text3)
+            .foregroundStyle(didCopyPath ? ackTone : Color.awesoMux.text3)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(AppMenuRowButtonStyle(tone: didCopyPath ? ackTone : Color.aw.text3, filled: didCopyPath))
+        .buttonStyle(AppMenuRowButtonStyle(tone: didCopyPath ? ackTone : Color.awesoMux.text3, filled: didCopyPath))
         .disabled(didCopyPath)
         .accessibilityLabel(didCopyPath ? "Copied" : "Copy Path")
         .onDisappear {

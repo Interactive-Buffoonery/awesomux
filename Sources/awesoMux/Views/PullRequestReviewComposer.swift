@@ -38,7 +38,7 @@ struct PullRequestReviewComposer: View {
                     Text("Review PR #\(String(target.identity.number))").dialogTitle()
                 }
                 if let title {
-                    Text(title).foregroundStyle(Color.aw.railText).lineLimit(3).help(title)
+                    Text(title).foregroundStyle(Color.awesoMux.railText).lineLimit(3).help(title)
                 }
             }
             ScrollViewReader { proxy in
@@ -74,18 +74,18 @@ struct PullRequestReviewComposer: View {
                 }
             }
             if let message = draft.message {
-                Text(message).foregroundStyle(Color.aw.railText)
+                Text(message).foregroundStyle(Color.awesoMux.railText)
                     .fixedSize(horizontal: false, vertical: true)
                     .onChange(of: message, initial: true) { AccessibilityNotification.Announcement(message).post() }
             } else if draft.isUncertain, reconciliationTarget == nil {
                 Text("Refresh this pull request to verify the connection before checking review status.")
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
             } else if store.hasBlockedReviewOnAnotherProfile(for: key) {
                 Text("Open this pull request with the source control profile used for the earlier review to check its status.")
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
             } else if !draft.isSubmitting, !draft.isUncertain, store.blocksSubmission(for: key) {
                 Text("A previous submission needs to finish or be checked before you can send another review.")
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
             }
             actionFooter
         }
@@ -115,7 +115,7 @@ struct PullRequestReviewComposer: View {
                 .awFont(AwFont.Mono.meta)
                 .textSelection(.enabled)
         }
-        .foregroundStyle(Color.aw.railText)
+        .foregroundStyle(Color.awesoMux.railText)
     }
 
     private var editor: some View {
@@ -173,7 +173,7 @@ struct PullRequestReviewComposer: View {
 
     private var readOnlyDraft: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(verdictLabel(draft.verdict)).awFont(AwFont.UI.sectionHead)
+            Text(verdictLabel(draft.verdict)).awFont(AwFont.Interface.sectionHead)
             if !draft.body.isEmpty { Text(draft.body).textSelection(.enabled) }
             ForEach(draft.lines) { line in
                 lineLabel(line.location).awFont(AwFont.Mono.meta)
@@ -248,15 +248,15 @@ extension PullRequestReviewComposer {
             reviewPreview(confirmation)
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Posting as").foregroundStyle(Color.aw.railText)
+                    Text("Posting as").foregroundStyle(Color.awesoMux.railText)
                     Text("@\(identity.accountLogin) · \(target.profile.name)")
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Repository").foregroundStyle(Color.aw.railText)
+                    Text("Repository").foregroundStyle(Color.awesoMux.railText)
                     Text("\(identity.host)/\(identity.repository)")
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Commit").foregroundStyle(Color.aw.railText)
+                    Text("Commit").foregroundStyle(Color.awesoMux.railText)
                     Text(String(head.prefix(8)))
                         .awFont(AwFont.Mono.meta)
                         .help(head)
@@ -269,7 +269,7 @@ extension PullRequestReviewComposer {
                         }
                 }
             }
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -278,8 +278,8 @@ extension PullRequestReviewComposer {
     private func reviewPreview(_ confirmation: PullRequestReviewConfirmation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verdictLabel(confirmation.verdict))
-                .awFont(AwFont.UI.title)
-                .foregroundStyle(Color.aw.accentOnChrome(accent.accent))
+                .awFont(AwFont.Interface.title)
+                .foregroundStyle(Color.awesoMux.accentOnChrome(accent.accent))
                 .accessibilityAddTraits(.isHeader)
             if !confirmation.body.isEmpty {
                 Text(confirmation.body).textSelection(.enabled)
@@ -288,17 +288,17 @@ extension PullRequestReviewComposer {
                 Divider()
                 lineLabel(line.location)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.railText)
+                    .foregroundStyle(Color.awesoMux.railText)
                 Text(line.body).textSelection(.enabled)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.aw.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
+        .background(Color.awesoMux.surface.window, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .overlay {
             RoundedRectangle(cornerRadius: AwRadius.button)
-                .strokeBorder(Color.aw.border2)
+                .strokeBorder(Color.awesoMux.border2)
                 .allowsHitTesting(false)
         }
     }

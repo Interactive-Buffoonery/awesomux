@@ -24,7 +24,7 @@ struct KeyboardCheatsheetView: View {
                 )
             )
             header
-            Divider().overlay(Color.aw.border2)
+            Divider().overlay(Color.awesoMux.border2)
             shortcutList
             footer
         }
@@ -33,11 +33,11 @@ struct KeyboardCheatsheetView: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay {
             RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.aw.border2, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border2, lineWidth: 0.5)
         }
         .background {
             RoundedRectangle(cornerRadius: 10)
-                .fill(Color.aw.surface.chrome.opacity(0.97))
+                .fill(Color.awesoMux.surface.chrome.opacity(0.97))
                 .awShadow(.overlay, rendering: .composited)
         }
         // No container label: the title bar band carries this panel's identity,
@@ -58,27 +58,27 @@ struct KeyboardCheatsheetView: View {
                 )
                 .padding(.horizontal, 12)
                 .frame(height: 34)
-                .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
+                .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 6))
                 .overlay {
                     RoundedRectangle(cornerRadius: 6)
                         // Snapshot-only: this bare NSHostingController panel root reads the live accent mailbox at each per-summon rebind.
-                        .stroke(Color.aw.accent, lineWidth: isSearchFocused ? 0.75 : 0.5)
+                        .stroke(Color.awesoMux.accent, lineWidth: isSearchFocused ? 0.75 : 0.5)
                 }
                 .overlay {
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.aw.accentSoft, lineWidth: isSearchFocused ? 2 : 0)
+                        .stroke(Color.awesoMux.accentSoft, lineWidth: isSearchFocused ? 2 : 0)
                 }
                 .accessibilityLabel("Search shortcuts")
 
                 Text(visibleShortcutCountText)
                     .awFont(AwFont.Mono.kbd)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .padding(.horizontal, 9)
                     .frame(height: 28)
-                    .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: 5))
+                    .background(Color.awesoMux.surface.elevated, in: RoundedRectangle(cornerRadius: 5))
                     .overlay {
                         RoundedRectangle(cornerRadius: 5)
-                            .stroke(Color.aw.border2, lineWidth: 0.5)
+                            .stroke(Color.awesoMux.border2, lineWidth: 0.5)
                     }
                     .accessibilityLabel(visibleShortcutCountText)
             }
@@ -87,7 +87,7 @@ struct KeyboardCheatsheetView: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.aw.surface.chrome2.opacity(0.56))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.56))
     }
 
     private var shortcutList: some View {
@@ -108,7 +108,7 @@ struct KeyboardCheatsheetView: View {
                 }
                 .padding(12)
             }
-            .background(Color.aw.surface.window.opacity(0.28))
+            .background(Color.awesoMux.surface.window.opacity(0.28))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Shortcut groups")
             .onChange(of: model.selectedEntryID) { _, entryID in
@@ -127,12 +127,12 @@ struct KeyboardCheatsheetView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Text("No matching shortcuts")
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text2)
 
             Text(model.query)
                 .awFont(AwFont.Mono.meta)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 220)
@@ -149,10 +149,10 @@ struct KeyboardCheatsheetView: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 42)
-        .background(Color.aw.surface.chrome2.opacity(0.70))
+        .background(Color.awesoMux.surface.chrome2.opacity(0.70))
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(Color.aw.border2)
+                .fill(Color.awesoMux.border2)
                 .frame(height: 0.5)
         }
         .accessibilityElement(children: .combine)
@@ -174,7 +174,7 @@ struct KeyboardCheatsheetView: View {
             }
             Text(title)
                 .awFont(AwFont.Mono.kbd)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
         }
     }
 
@@ -183,19 +183,19 @@ struct KeyboardCheatsheetView: View {
             ShortcutChordView(binding: binding)
             Text(title)
                 .awFont(AwFont.Mono.kbd)
-                .foregroundStyle(Color.aw.text3)
+                .foregroundStyle(Color.awesoMux.text3)
         }
     }
 
     @ViewBuilder
     private var panelBackground: some View {
         ZStack {
-            Color.aw.surface.chrome.opacity(0.96)
+            Color.awesoMux.surface.chrome.opacity(0.96)
             LinearGradient(
                 colors: [
-                    Color.aw.accent.opacity(0.08),
+                    Color.awesoMux.accent.opacity(0.08),
                     Color.clear,
-                    Color.aw.teal.opacity(0.05),
+                    Color.awesoMux.teal.opacity(0.05),
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -216,22 +216,22 @@ private struct KeyboardCheatsheetSectionView: View {
                 Text(section.title)
                     .awFont(AwFont.Mono.kicker)
                     .textCase(.uppercase)
-                    .foregroundStyle(Color.aw.accent)
+                    .foregroundStyle(Color.awesoMux.accent)
                     .accessibilityAddTraits(.isHeader)
 
                 Spacer(minLength: 12)
 
                 Text("\(section.entries.count)")
                     .awFont(AwFont.Mono.kbd)
-                    .foregroundStyle(Color.aw.textFaint)
+                    .foregroundStyle(Color.awesoMux.textFaint)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
-            .background(Color.aw.accent.opacity(0.06))
+            .background(Color.awesoMux.accent.opacity(0.06))
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.aw.border)
+                    .fill(Color.awesoMux.border)
                     .frame(height: 0.5)
             }
 
@@ -245,10 +245,10 @@ private struct KeyboardCheatsheetSectionView: View {
                 .id(entry.id)
             }
         }
-        .background(Color.aw.surface.elevated.opacity(0.62), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.awesoMux.surface.elevated.opacity(0.62), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.aw.border, lineWidth: 0.5)
+                .stroke(Color.awesoMux.border, lineWidth: 0.5)
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
@@ -272,20 +272,20 @@ private struct KeyboardCheatsheetRow: View {
         .overlay {
             if isSelected {
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color.aw.accent.opacity(0.46), lineWidth: 0.75)
+                    .stroke(Color.awesoMux.accent.opacity(0.46), lineWidth: 0.75)
             }
         }
         .overlay(alignment: .top) {
             if !isFirst {
                 Rectangle()
-                    .fill(Color.aw.border)
+                    .fill(Color.awesoMux.border)
                     .frame(height: 0.5)
             }
         }
         .overlay(alignment: .leading) {
             if isSelected {
                 Capsule()
-                    .fill(Color.aw.accent)
+                    .fill(Color.awesoMux.accent)
                     .frame(width: 3)
                     .padding(.vertical, 8)
             }
@@ -317,7 +317,7 @@ private struct KeyboardCheatsheetRow: View {
                 if index > 0 {
                     Text("or")
                         .awFont(AwFont.Mono.kbd)
-                        .foregroundStyle(Color.aw.textFaint)
+                        .foregroundStyle(Color.awesoMux.textFaint)
                 }
                 ShortcutChordView(binding: binding)
             }
@@ -327,14 +327,14 @@ private struct KeyboardCheatsheetRow: View {
     private var textContent: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(entry.action)
-                .awFont(AwFont.UI.label)
-                .foregroundStyle(Color.aw.text)
+                .awFont(AwFont.Interface.label)
+                .foregroundStyle(Color.awesoMux.text)
                 .lineLimit(2)
 
             if let detail = entry.detail {
                 Text(detail)
                     .awFont(AwFont.Mono.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .foregroundStyle(Color.awesoMux.text3)
                     .lineLimit(2)
             }
         }
@@ -342,7 +342,7 @@ private struct KeyboardCheatsheetRow: View {
     }
 
     private var rowBackground: Color {
-        isSelected ? Color.aw.accentSoft : Color.clear
+        isSelected ? Color.awesoMux.accentSoft : Color.clear
     }
 
     private var accessibilityLabel: String {

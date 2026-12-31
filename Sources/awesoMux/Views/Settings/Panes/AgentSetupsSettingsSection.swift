@@ -102,7 +102,7 @@ private struct AgentSetupEditor: View {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(String(localized: "Name"))
-                            .awFont(AwFont.UI.label)
+                            .awFont(AwFont.Interface.label)
                             .accessibilityHidden(true)
                         TextField(String(localized: "Name"), text: $setup.name)
                             .accessibilityLabel(String(localized: "Name"))
@@ -114,7 +114,7 @@ private struct AgentSetupEditor: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(String(localized: "Executable path"))
-                            .awFont(AwFont.UI.label)
+                            .awFont(AwFont.Interface.label)
                             .accessibilityHidden(true)
                         TextField(
                             String(localized: "Executable path"), text: $setup.executablePath, prompt: Text("/absolute/path/to/agent")
@@ -123,14 +123,14 @@ private struct AgentSetupEditor: View {
                         .autocorrectionDisabled()
                     }
                     Text(String(localized: "Absolute paths only. Shell aliases and expansions are not supported."))
-                        .awFont(AwFont.UI.label)
+                        .awFont(AwFont.Interface.label)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(setup.arguments.indices, id: \.self) { index in
                         let argumentLabel = String(
                             format: String(localized: "Argument %@", comment: "Argument position"), String(index + 1))
                         VStack(alignment: .leading, spacing: 6) {
                             Text(argumentLabel)
-                                .awFont(AwFont.UI.label)
+                                .awFont(AwFont.Interface.label)
                                 .accessibilityHidden(true)
                             HStack {
                                 TextField(argumentLabel, text: $setup.arguments[index])
@@ -155,7 +155,7 @@ private struct AgentSetupEditor: View {
                                 "Each field is one literal argument, including spaces. Leave an argument field empty to pass an empty argument."
                         )
                     )
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,7 +164,7 @@ private struct AgentSetupEditor: View {
             .frame(maxHeight: 360)
             if let error = setup.validationError {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .awFont(AwFont.UI.label)
+                    .awFont(AwFont.Interface.label)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

@@ -33,7 +33,7 @@ private final class ContextHost {
     func capture(_ request: LocalAPIRequest, instance: UUID, lease: LocalAPIAuthorizationLease) async -> LocalAPIResponse {
         store.bindLocalAPIInstance(instance)
         return await LocalAPIContextCapture.response(
-            request: request, instanceID: instance, lease: lease, authorization: access.runtimeAuthority.provider,
+            context: .init(request: request, instanceID: instance), lease: lease, authorization: access.runtimeAuthority.provider,
             sample: { try self.sample(request.paneID!) },
             read: { agent, source, limit in
                 self.readCount += 1

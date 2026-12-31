@@ -59,7 +59,7 @@ struct TerminalLocalLinkChooser: View {
             String(localized: "Remember my choice for local links", comment: "Save the selected local link destination."),
             isOn: $remember
         )
-        .awFont(AwFont.UI.label)
+        .awFont(AwFont.Interface.label)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         Button(String(localized: "Cancel", comment: "Dismiss the local link chooser.")) { complete(.ask, false) }
@@ -76,10 +76,10 @@ struct TerminalLocalLinkChooser: View {
             complete(destination, remember)
         } label: {
             HStack {
-                Image(systemName: icon).awFont(AwFont.UI.title).accessibilityHidden(true)
+                Image(systemName: icon).awFont(AwFont.Interface.title).accessibilityHidden(true)
                 VStack(alignment: .leading) {
-                    Text(title).awFont(AwFont.UI.label).foregroundStyle(Color.aw.text)
-                    Text(detail).awFont(AwFont.UI.meta)
+                    Text(title).awFont(AwFont.Interface.label).foregroundStyle(Color.awesoMux.text)
+                    Text(detail).awFont(AwFont.Interface.meta)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").accessibilityHidden(true)
@@ -102,22 +102,22 @@ struct TerminalPRChooser: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(host).awFont(AwFont.Mono.pill).foregroundStyle(Color.aw.text3)
-            Text(verbatim: "\(repository) #\(number)").awFont(AwFont.UI.title)
+            Text(host).awFont(AwFont.Mono.pill).foregroundStyle(Color.awesoMux.text3)
+            Text(verbatim: "\(repository) #\(number)").awFont(AwFont.Interface.title)
             if needsSetup {
                 Text(
                     String(
                         localized: "Link this pull request without signing in, or set up a connection to open it in awesoMux.",
                         comment: "Choices for a pull request on an unverified host.")
                 )
-                .awFont(AwFont.UI.label).foregroundStyle(Color.aw.text2)
+                .awFont(AwFont.Interface.label).foregroundStyle(Color.awesoMux.text2)
             }
             Toggle(
                 String(
                     localized: "Remember for issues and pull requests on \(host)",
                     comment: "Remember where to open GitHub links on a particular host"), isOn: $remember
             )
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             ViewThatFits(in: .horizontal) {
                 HStack { buttons }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .trailing, spacing: 8) { buttons }

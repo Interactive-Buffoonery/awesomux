@@ -69,7 +69,7 @@ struct SurfaceProgressBar: View {
         case .pause:
             return .orange
         case .remove, .set, .indeterminate:
-            return Color.aw.accent(accent)
+            return Color.awesoMux.accent(accent)
         }
     }
 

@@ -18,7 +18,7 @@ public enum SelectionSourceMapping {
         // above), so the cross-block `"\n\n"` scan below never catches an
         // intra-row cross-column selection. Reject here if the covered runs touch
         // more than one distinct table cell.
-        let touchedCells = Set(covered.compactMap { $0.run.style.tableCellPosition.map { "\($0.table).\($0.row).\($0.column)" } })
+        let touchedCells = Set(covered.compactMap { $0.run.style.tableCellPosition })
         if touchedCells.count > 1 { return nil }
 
         // Cross-block guard: a <mark> cannot span a block boundary in CommonMark — a blank line

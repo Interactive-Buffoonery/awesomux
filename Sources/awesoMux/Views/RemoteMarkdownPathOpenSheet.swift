@@ -40,7 +40,7 @@ struct RemoteMarkdownPathOpenSheet: View {
                     comment: "Title for the typed-path sheet that opens a remote Markdown file over SSH"
                 )
             )
-            .awFont(AwFont.UI.title)
+            .awFont(AwFont.Interface.title)
             .accessibilityAddTraits(.isHeader)
 
             Text(
@@ -50,7 +50,7 @@ struct RemoteMarkdownPathOpenSheet: View {
                         "Caption under the remote Markdown path sheet title; placeholder is the declared SSH destination"
                 )
             )
-            .awFont(AwFont.UI.meta)
+            .awFont(AwFont.Interface.meta)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -60,7 +60,7 @@ struct RemoteMarkdownPathOpenSheet: View {
                     comment: "Label for the remote Markdown absolute or ~/ path field"
                 )
             )
-            .awFont(AwFont.UI.label)
+            .awFont(AwFont.Interface.label)
             .foregroundStyle(.secondary)
 
             TextField(Self.pathPlaceholder, text: $draftPath)
@@ -84,14 +84,14 @@ struct RemoteMarkdownPathOpenSheet: View {
 
             if let message = validationMessage {
                 Text(message)
-                    .awFont(AwFont.UI.meta)
+                    .awFont(AwFont.Interface.meta)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if originChanged {
                 Text(RemoteMarkdownReadRouting.originChangedMessage)
-                    .awFont(AwFont.UI.meta)
+                    .awFont(AwFont.Interface.meta)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

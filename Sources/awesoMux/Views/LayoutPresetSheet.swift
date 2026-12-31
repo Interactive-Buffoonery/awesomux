@@ -27,7 +27,7 @@ struct LayoutPresetSheet: View {
             } else {
                 Text("Save Layout as Preset").dialogTitle()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Preset name").awFont(AwFont.UI.label)
+                    Text("Preset name").awFont(AwFont.Interface.label)
                     TextField("Preset name", text: $draft)
                         .dialogField().labelsHidden().accessibilityLabel("Preset name").focused($focused)
                         .onChange(of: draft) { error = nil }
@@ -53,15 +53,15 @@ struct LayoutPresetSheet: View {
 
     private func path(for name: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Destination").awFont(AwFont.UI.label)
+            Text("Destination").awFont(AwFont.Interface.label)
             Text(verbatim: name.map { destination.appendingPathComponent($0 + ".json").path } ?? destination.path)
-                .awFont(AwFont.Mono.meta).foregroundStyle(Color.aw.railText)
+                .awFont(AwFont.Mono.meta).foregroundStyle(Color.awesoMux.railText)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func feedback(_ text: String) -> some View {
-        Text(text).awFont(AwFont.UI.label).foregroundStyle(Color.aw.red)
+        Text(text).awFont(AwFont.Interface.label).foregroundStyle(Color.awesoMux.red)
             .fixedSize(horizontal: false, vertical: true)
             .onAppear { AccessibilityNotification.Announcement(text).post() }
     }

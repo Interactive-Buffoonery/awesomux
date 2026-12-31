@@ -35,8 +35,8 @@ struct AgentIntegrationDisclosureRow<Status: View, EnableToggle: View, Content: 
                             Int64(enabledSetupCount)
                         )
                     )
-                    .awFont(AwFont.UI.meta)
-                    .foregroundStyle(Color.aw.text3)
+                    .awFont(AwFont.Interface.meta)
+                    .foregroundStyle(Color.awesoMux.text3)
                 }
                 content
             }
@@ -44,11 +44,11 @@ struct AgentIntegrationDisclosureRow<Status: View, EnableToggle: View, Content: 
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .awFont(AwFont.UI.label)
-                        .foregroundStyle(Color.aw.text)
+                        .awFont(AwFont.Interface.label)
+                        .foregroundStyle(Color.awesoMux.text)
                     Text(subtitle)
-                        .awFont(AwFont.UI.meta)
-                        .foregroundStyle(Color.aw.text3)
+                        .awFont(AwFont.Interface.meta)
+                        .foregroundStyle(Color.awesoMux.text3)
                 }
                 Spacer(minLength: 12)
             }
@@ -75,8 +75,8 @@ private struct AgentIntegrationDisclosureStyle<Status: View, EnableToggle: View>
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.forward")
-                            .awFont(AwFont.UI.meta)
-                            .foregroundStyle(Color.aw.text3)
+                            .awFont(AwFont.Interface.meta)
+                            .foregroundStyle(Color.awesoMux.text3)
                             .frame(width: 10)
                             .accessibilityHidden(true)
                         configuration.label
