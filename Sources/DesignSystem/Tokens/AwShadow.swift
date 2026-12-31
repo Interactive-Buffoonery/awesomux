@@ -30,7 +30,7 @@ public enum AwShadow: Sendable {
         }
     }
 
-    var y: CGFloat {
+    var verticalOffset: CGFloat {
         switch self {
         case .overlay, .findBar:
             return 10
@@ -73,8 +73,8 @@ public extension View {
     /// `awSignalGlow`. A bare `.shadow(color:radius:)` looks identical in
     /// isolation but silently opts out of `appearance.glow_strength`, so the
     /// user's control stops governing the thing it names.
-    func awGlow(color: Color, radius: CGFloat, y: CGFloat = 0) -> some View {
-        modifier(AwGlowModifier(color: color, radius: radius, y: y, isStatusSignal: false))
+    func awGlow(color: Color, radius: CGFloat, y verticalOffset: CGFloat = 0) -> some View {
+        modifier(AwGlowModifier(color: color, radius: radius, verticalOffset: verticalOffset, isStatusSignal: false))
     }
 
     /// A halo that *is* the signal — an attention pulse — rather than decoration
@@ -82,8 +82,8 @@ public extension View {
     /// Contrast: those ask for less decoration, not for a status cue to
     /// disappear. It still scales with `appearance.glow_strength`, which is a
     /// deliberate user choice about this exact effect.
-    func awSignalGlow(color: Color, radius: CGFloat, y: CGFloat = 0) -> some View {
-        modifier(AwGlowModifier(color: color, radius: radius, y: y, isStatusSignal: true))
+    func awSignalGlow(color: Color, radius: CGFloat, y verticalOffset: CGFloat = 0) -> some View {
+        modifier(AwGlowModifier(color: color, radius: radius, verticalOffset: verticalOffset, isStatusSignal: true))
     }
 }
 
@@ -103,7 +103,7 @@ private struct AwShadowModifier: ViewModifier {
                     color: shadow.color.opacity(shadow.opacity),
                     radius: shadow.radius,
                     x: 0,
-                    y: shadow.y
+                    y: shadow.verticalOffset
                 )
         } else if shadow.shouldRasterizeAnimatedShadow {
             content
@@ -111,7 +111,7 @@ private struct AwShadowModifier: ViewModifier {
                     color: shadow.color.opacity(shadow.opacity),
                     radius: shadow.radius,
                     x: 0,
-                    y: shadow.y
+                    y: shadow.verticalOffset
                 )
                 .compositingGroup()
                 .drawingGroup()
@@ -120,7 +120,7 @@ private struct AwShadowModifier: ViewModifier {
                 color: shadow.color.opacity(shadow.opacity),
                 radius: shadow.radius,
                 x: 0,
-                y: shadow.y
+                y: shadow.verticalOffset
             )
         }
     }
@@ -129,7 +129,7 @@ private struct AwShadowModifier: ViewModifier {
 private struct AwGlowModifier: ViewModifier {
     let color: Color
     let radius: CGFloat
-    let y: CGFloat
+    let verticalOffset: CGFloat
     let isStatusSignal: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -149,7 +149,7 @@ private struct AwGlowModifier: ViewModifier {
             if multiplier <= 0 {
                 content
             } else {
-                content.shadow(color: color, radius: radius * multiplier, x: 0, y: y)
+                content.shadow(color: color, radius: radius * multiplier, x: 0, y: verticalOffset)
             }
         }
     }
