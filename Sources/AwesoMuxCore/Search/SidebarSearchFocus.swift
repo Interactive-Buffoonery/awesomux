@@ -10,12 +10,8 @@ public enum SidebarSearchFocus {
         bundle: Bundle = .main,
         locale: Locale = .current
     ) -> String {
-        let format = String(
-            localized: String.LocalizationValue(accessibilityAnnouncementKey),
-            bundle: bundle,
-            locale: locale,
-            comment: "VoiceOver sidebar search result. Arguments are the workspace label, position, and result count."
-        )
+        // The stringsdict entry orders the workspace label, position and result count for VoiceOver.
+        let format = bundle.localizedString(forKey: accessibilityAnnouncementKey, value: nil, table: nil)
         return String(format: format, locale: locale, arguments: [label, position, count])
     }
 

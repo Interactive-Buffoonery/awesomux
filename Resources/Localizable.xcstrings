@@ -1538,6 +1538,9 @@
     "Bridge" : {
       "comment" : "Diagnostics process type"
     },
+    "Browse Markdown files" : {
+      "comment" : "Accessibility label to open the Markdown file browser."
+    },
     "Browse Project Transcripts" : {
       "comment" : "Heading of the current-project agent transcript browser"
     },
