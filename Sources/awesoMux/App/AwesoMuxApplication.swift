@@ -24,82 +24,7 @@ final class AwesoMuxApplication: NSApplication {
 
         ShortcutDiagnostics.logSendEvent(event)
 
-        if SidebarFocusShortcut.matches(event) {
-            guard canHandleSidebarShortcut else {
-                ShortcutDiagnostics.log("stage=sendEvent matched=true blocked=modalOrNoWindow")
-                super.sendEvent(event)
-                return
-            }
-
-            ShortcutDiagnostics.log("stage=sendEvent matched=true action=focusSidebar")
-            NotificationCenter.default.post(
-                name: .awesoMuxFocusSidebarRequested,
-                object: self
-            )
-            return
-        }
-
-        // Holding the chord auto-repeats keyDowns. `matches` already rejected
-        // these (it requires `!isARepeat`), so without this branch the repeats
-        // would fall through to the focused responder — leaking the ⌃ as a
-        // control byte into the PTY. Swallow them on the handleable path.
-        if SidebarFocusShortcut.isRepeat(ofFocusSidebarChord: event) {
-            guard canHandleSidebarShortcut else {
-                ShortcutDiagnostics.log("stage=sendEvent matched=false repeat=true blocked=modalOrNoWindow")
-                super.sendEvent(event)
-                return
-            }
-
-            ShortcutDiagnostics.log("stage=sendEvent matched=false repeat=true action=ignore")
-            return
-        }
-
-        if SidebarVisibilityToggleShortcut.matches(event) {
-            guard canHandleSidebarShortcut else {
-                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=true blocked=modalOrNoWindow")
-                super.sendEvent(event)
-                return
-            }
-            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=true action=toggleSidebarVisibility")
-            NotificationCenter.default.post(name: .awesoMuxToggleSidebarVisibilityRequested, object: self)
-            return
-        }
-
-        if SidebarVisibilityToggleShortcut.isRepeat(ofToggleSidebarVisibilityChord: event) {
-            guard canHandleSidebarShortcut else {
-                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=false repeat=true blocked=modalOrNoWindow")
-                super.sendEvent(event)
-                return
-            }
-            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=false repeat=true action=ignore")
-            return
-        }
-
-        if SidebarWidthToggleShortcut.matches(event) {
-            guard canHandleSidebarShortcut else {
-                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=true blocked=modalOrNoWindow")
-                super.sendEvent(event)
-                return
-            }
-
-            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=true action=toggleSidebarWidth")
-            NotificationCenter.default.post(
-                name: .awesoMuxToggleSidebarWidthRequested,
-                object: self
-            )
-            return
-        }
-
-        if SidebarWidthToggleShortcut.isRepeat(ofToggleSidebarWidthChord: event) {
-            guard canHandleSidebarShortcut else {
-                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=false repeat=true blocked=modalOrNoWindow")
-                super.sendEvent(event)
-                return
-            }
-
-            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=false repeat=true action=ignore")
-            return
-        }
+        if routeSidebarFocus(event) || routeSidebarVisibility(event) || routeSidebarWidth(event) { return }
 
         // Promote a terminal panel into the workspace (Cmd-Return). Routing
         // from the event's window keeps child-window Companion events attached
@@ -141,6 +66,92 @@ final class AwesoMuxApplication: NSApplication {
         }
 
         super.sendEvent(event)
+    }
+
+    private func routeSidebarFocus(_ event: NSEvent) -> Bool {
+        if SidebarFocusShortcut.matches(event) {
+            guard canHandleSidebarShortcut else {
+                ShortcutDiagnostics.log("stage=sendEvent matched=true blocked=modalOrNoWindow")
+                super.sendEvent(event)
+                return true
+            }
+
+            ShortcutDiagnostics.log("stage=sendEvent matched=true action=focusSidebar")
+            NotificationCenter.default.post(
+                name: .awesoMuxFocusSidebarRequested,
+                object: self
+            )
+            return true
+        }
+
+        // Holding the chord auto-repeats keyDowns. `matches` already rejected
+        // these (it requires `!isARepeat`), so without this branch the repeats
+        // would fall through to the focused responder — leaking the ⌃ as a
+        // control byte into the PTY. Swallow them on the handleable path.
+        if SidebarFocusShortcut.isRepeat(ofFocusSidebarChord: event) {
+            guard canHandleSidebarShortcut else {
+                ShortcutDiagnostics.log("stage=sendEvent matched=false repeat=true blocked=modalOrNoWindow")
+                super.sendEvent(event)
+                return true
+            }
+
+            ShortcutDiagnostics.log("stage=sendEvent matched=false repeat=true action=ignore")
+            return true
+        }
+        return false
+    }
+
+    private func routeSidebarVisibility(_ event: NSEvent) -> Bool {
+        if SidebarVisibilityToggleShortcut.matches(event) {
+            guard canHandleSidebarShortcut else {
+                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=true blocked=modalOrNoWindow")
+                super.sendEvent(event)
+                return true
+            }
+            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=true action=toggleSidebarVisibility")
+            NotificationCenter.default.post(name: .awesoMuxToggleSidebarVisibilityRequested, object: self)
+            return true
+        }
+
+        if SidebarVisibilityToggleShortcut.isRepeat(ofToggleSidebarVisibilityChord: event) {
+            guard canHandleSidebarShortcut else {
+                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=false repeat=true blocked=modalOrNoWindow")
+                super.sendEvent(event)
+                return true
+            }
+            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarVisibility=false repeat=true action=ignore")
+            return true
+        }
+        return false
+    }
+
+    private func routeSidebarWidth(_ event: NSEvent) -> Bool {
+        if SidebarWidthToggleShortcut.matches(event) {
+            guard canHandleSidebarShortcut else {
+                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=true blocked=modalOrNoWindow")
+                super.sendEvent(event)
+                return true
+            }
+
+            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=true action=toggleSidebarWidth")
+            NotificationCenter.default.post(
+                name: .awesoMuxToggleSidebarWidthRequested,
+                object: self
+            )
+            return true
+        }
+
+        if SidebarWidthToggleShortcut.isRepeat(ofToggleSidebarWidthChord: event) {
+            guard canHandleSidebarShortcut else {
+                ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=false repeat=true blocked=modalOrNoWindow")
+                super.sendEvent(event)
+                return true
+            }
+
+            ShortcutDiagnostics.log("stage=sendEvent toggleSidebarWidth=false repeat=true action=ignore")
+            return true
+        }
+        return false
     }
 
     static func promotionTarget(for event: NSEvent) -> TerminalPanelWindow? {
