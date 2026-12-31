@@ -106,6 +106,92 @@ struct SidebarSessionTile: View {
         location: SidebarSessionLocation,
         rollup: SessionAgentRollup
     ) -> some View {
+        focusableTile(location: location, rollup: rollup)
+            // The peek card no longer lives here — it renders as a ContentView
+            // overlay above the split (the rail pane clips to its bounds). We
+            // only measure this row's frame where the peek can appear: the
+            // collapsed rail (any workspace) and expanded multi-pane rows
+            // (INT-538 expanded support). Single-pane expanded rows skip the
+            // `.global` resolve — pure waste, the inline row already shows all.
+            .background {
+                if canPeek {
+                    SidebarRowGeometry { tileFrame = $0 }
+                }
+            }
+            .onHover { hovering in
+                isHovered = hovering
+                // Moving the pointer over a row is a pointer-modality signal —
+                // hide the keyboard focus ring (it reappears on the next arrow).
+                if hovering {
+                    isKeyboardNavigating = false
+                }
+                updatePeekVisibility()
+            }
+            .onChange(of: isKeyboardFocused) { _, _ in
+                updatePeekVisibility()
+            }
+            .onChange(of: displayMode) { _, _ in
+                // Re-evaluate on a ⌘\ toggle even when the pointer never moves:
+                // a single-pane peek must dismiss when the rail expands (the
+                // full-width row restates it), while a multi-pane peek stays and
+                // re-anchors to the now-wider row's edge. `updatePeekVisibility`'s
+                // `canPeek` gate handles both.
+                updatePeekVisibility()
+            }
+            .onChange(of: isPeekVisible) { _, visible in
+                setPeekVisible(visible, location: location)
+            }
+            .onChange(of: tileFrame) { _, frame in
+                peekModel.updateFrame(
+                    for: session.id,
+                    frame: frame,
+                    position: appSettingsStore.appearance.value.sidebarPosition
+                )
+            }
+            .onChange(of: session.peekRefreshKey) { _, _ in
+                // Keep a live peek's content fresh — agent state / title / cwd can
+                // change while the pointer rests on the rail tile. Keyed on the
+                // peek's render projection, NOT `session` equality, so a shell
+                // idle↔busy flip (excluded from `==`) still refreshes the card.
+                refreshPeek()
+            }
+            // A display-only title write leaves `peekRefreshKey` untouched, so
+            // the open card would keep naming panes by their last published
+            // title while the pointer rests on the row (issue #311).
+            .onChange(of: liveTitles) { _, _ in
+                refreshPeek()
+            }
+            .onDisappear {
+                isHovered = false
+                cancelPeek()
+                promotionPulseTask?.cancel()
+                promotionPulseTask = nil
+                peekModel.hide(for: session.id)
+            }
+            .transition(promotedInsertionTransition)
+    }
+
+    private func setPeekVisible(_ visible: Bool, location: SidebarSessionLocation) {
+        if visible {
+            peekModel.show(
+                session: session,
+                location: location,
+                tint: tint,
+                frame: tileFrame,
+                position: appSettingsStore.appearance.value.sidebarPosition,
+                liveTitles: liveTitles
+            )
+        } else if session.layout.paneCount > 1 {
+            // Multi-pane card is hittable — graced hide so the pointer
+            // can cross the rail→card gap to reach a row without the
+            // card vanishing. The card's own hover cancels it.
+            peekModel.requestHide(for: session.id)
+        } else {
+            peekModel.hide(for: session.id)
+        }
+    }
+
+    private func focusableTile(location: SidebarSessionLocation, rollup: SessionAgentRollup) -> some View {
         tileContent(location: location, rollup: rollup)
             .padding(.horizontal, displayMode == .collapsed ? 0 : 10)
             .padding(.vertical, displayMode == .collapsed ? 0 : verticalPadding)
@@ -167,84 +253,6 @@ struct SidebarSessionTile: View {
             // Sibling overlay — avoids nested Button hit-test ambiguity.
             .overlay(alignment: .trailing) { closeButton }
             .overlay { jumpNumberOverlay }
-            // The peek card no longer lives here — it renders as a ContentView
-            // overlay above the split (the rail pane clips to its bounds). We
-            // only measure this row's frame where the peek can appear: the
-            // collapsed rail (any workspace) and expanded multi-pane rows
-            // (INT-538 expanded support). Single-pane expanded rows skip the
-            // `.global` resolve — pure waste, the inline row already shows all.
-            .background {
-                if canPeek {
-                    SidebarRowGeometry { tileFrame = $0 }
-                }
-            }
-            .onHover { hovering in
-                isHovered = hovering
-                // Moving the pointer over a row is a pointer-modality signal —
-                // hide the keyboard focus ring (it reappears on the next arrow).
-                if hovering {
-                    isKeyboardNavigating = false
-                }
-                updatePeekVisibility()
-            }
-            .onChange(of: isKeyboardFocused) { _, _ in
-                updatePeekVisibility()
-            }
-            .onChange(of: displayMode) { _, _ in
-                // Re-evaluate on a ⌘\ toggle even when the pointer never moves:
-                // a single-pane peek must dismiss when the rail expands (the
-                // full-width row restates it), while a multi-pane peek stays and
-                // re-anchors to the now-wider row's edge. `updatePeekVisibility`'s
-                // `canPeek` gate handles both.
-                updatePeekVisibility()
-            }
-            .onChange(of: isPeekVisible) { _, visible in
-                if visible {
-                    peekModel.show(
-                        session: session,
-                        location: location,
-                        tint: tint,
-                        frame: tileFrame,
-                        position: appSettingsStore.appearance.value.sidebarPosition,
-                        liveTitles: liveTitles
-                    )
-                } else if session.layout.paneCount > 1 {
-                    // Multi-pane card is hittable — graced hide so the pointer
-                    // can cross the rail→card gap to reach a row without the
-                    // card vanishing. The card's own hover cancels it.
-                    peekModel.requestHide(for: session.id)
-                } else {
-                    peekModel.hide(for: session.id)
-                }
-            }
-            .onChange(of: tileFrame) { _, frame in
-                peekModel.updateFrame(
-                    for: session.id,
-                    frame: frame,
-                    position: appSettingsStore.appearance.value.sidebarPosition
-                )
-            }
-            .onChange(of: session.peekRefreshKey) { _, _ in
-                // Keep a live peek's content fresh — agent state / title / cwd can
-                // change while the pointer rests on the rail tile. Keyed on the
-                // peek's render projection, NOT `session` equality, so a shell
-                // idle↔busy flip (excluded from `==`) still refreshes the card.
-                refreshPeek()
-            }
-            // A display-only title write leaves `peekRefreshKey` untouched, so
-            // the open card would keep naming panes by their last published
-            // title while the pointer rests on the row (issue #311).
-            .onChange(of: liveTitles) { _, _ in
-                refreshPeek()
-            }
-            .onDisappear {
-                isHovered = false
-                cancelPeek()
-                promotionPulseTask?.cancel()
-                promotionPulseTask = nil
-                peekModel.hide(for: session.id)
-            }
-            .transition(promotedInsertionTransition)
     }
 }
 
