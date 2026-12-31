@@ -82,8 +82,7 @@ extension SidebarSplitController {
             fromWidth: oldWidth,
             toWidth: newWidth,
             position: sidebarPosition,
-            transition: .hover,
-            reduceMotion: reduceMotion
+            transition: reduceMotion ? .immediate : .hover
         ) { [weak self] _ in
             self?.finishOverlayTransition(presented: requestedPresented)
         }

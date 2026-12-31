@@ -41,7 +41,7 @@ final class SessionManagerModel {
     var hasRecoveryWarning = false
     @ObservationIgnored private var refreshGeneration = 0
 
-    @ObservationIgnored private let store: SessionStore
+    @ObservationIgnored let store: SessionStore
     @ObservationIgnored private let settings: AppSettingsStore
     @ObservationIgnored private let policy: DaemonPolicyStore
     @ObservationIgnored private var pollTask: Task<Void, Never>?
@@ -99,18 +99,7 @@ final class SessionManagerModel {
 
         // A skipped row cannot prove that its pin is stale.
         let pins = inventory == nil ? policy.pinnedIDs : policy.prunePins(keepingOnly: Set(live.map(\.id)))
-        let canReadPins = pins != nil
-        if pinsReadable != canReadPins {
-            pinsReadable = canReadPins
-            pinStatus =
-                pinsReadable
-                ? nil
-                : String(
-                    localized: "Couldn’t read session pins. Check daemon-pins.json in Application Support.",
-                    comment: "Session Manager warning when saved pins cannot be read."
-                )
-            if let pinStatus { announce(pinStatus) }
-        }
+        updatePinAvailability(pins != nil)
 
         if inventory == nil && live.isEmpty {
             // A failed list can look empty. Drop a prior row only when its
@@ -142,24 +131,40 @@ final class SessionManagerModel {
             )
         )
 
-        // An unreadable line (a socket that didn't answer the probe) hides a
-        // session without proving it ended, so keep its last row while the
-        // socket remains.
-        let unreadable: [DaemonRow] =
-            inventory == nil
-            ? rows.filter { row in
-                !live.contains { $0.id == row.id } && !AmxBackend.sessionSocketIsMissing(row.id)
-            }.map { (row: DaemonRow) -> DaemonRow in
-                var row = row
-                row.pinned = pins?.contains(row.id) ?? row.pinned
-                return row
-            } : []
+        let unreadable = inventory == nil ? unreadableRows(excluding: live, pins: pins) : []
         let sorted = (resolved + unreadable).sorted { lhs, rhs in
             groupOrder(lhs.lifecycle) < groupOrder(rhs.lifecycle)
         }
         inventoryUnavailable = false
         updateRows(sorted)
         return live
+    }
+
+    private func updatePinAvailability(_ canReadPins: Bool) {
+        if pinsReadable != canReadPins {
+            pinsReadable = canReadPins
+            pinStatus =
+                pinsReadable
+                ? nil
+                : String(
+                    localized: "Couldn’t read session pins. Check daemon-pins.json in Application Support.",
+                    comment: "Session Manager warning when saved pins cannot be read."
+                )
+            if let pinStatus { announce(pinStatus) }
+        }
+    }
+
+    private func unreadableRows(excluding live: [LiveDaemon], pins: Set<TerminalSessionID>?) -> [DaemonRow] {
+        // An unreadable line (a socket that didn't answer the probe) hides a
+        // session without proving it ended, so keep its last row while the
+        // socket remains.
+        rows.filter { row in
+            !live.contains { $0.id == row.id } && !AmxBackend.sessionSocketIsMissing(row.id)
+        }.map { (row: DaemonRow) -> DaemonRow in
+            var row = row
+            row.pinned = pins?.contains(row.id) ?? row.pinned
+            return row
+        }
     }
 
     private func updateRows(_ updated: [DaemonRow]) {
@@ -305,153 +310,6 @@ extension SessionManagerModel {
         endStatusPIDs = pids
         announce(message)
         return false
-    }
-
-    func activate(_ row: DaemonRow) async -> ActivationResult {
-        guard let live = await AmxBackend.listSessionsResult() else {
-            return .inventoryUnavailable
-        }
-        guard let daemon = live.first(where: { $0.id == row.id }) else {
-            await refresh()
-            return .unavailable
-        }
-        guard daemon.pid == row.pid, daemon.createdEpoch == row.createdEpoch else {
-            await refresh()
-            return .changed
-        }
-        if row.daemonPID != daemon.daemonPID {
-            await refresh()
-            return .changed
-        }
-        if let target = jumpTarget(for: row.id) {
-            return .opened(sessionID: target.sessionID, paneID: target.paneID)
-        }
-        guard daemon.recoveryMetadata?.isRemoteCarrier != true else { return .unavailable }
-        guard daemon.clients == 0 else {
-            await refresh()
-            return .changed
-        }
-
-        let provisional: DaemonRecoveryHandle
-        let kind: ActivationResultKind
-        let confirmationTargets: [LiveDaemon]
-        if let entry = store.recentlyClosedWorkspace(containing: row.id) {
-            guard let restorableDaemons = restorableDaemons(for: entry, in: live) else {
-                await refresh()
-                return .changed
-            }
-            for target in restorableDaemons {
-                SessionRecoveryConfirmationCenter.shared.begin(
-                    target.id, daemonPID: target.daemonPID, createdEpoch: target.createdEpoch
-                )
-            }
-            guard let restored = store.provisionallyRestore(entry, daemonID: row.id) else {
-                for target in restorableDaemons {
-                    SessionRecoveryConfirmationCenter.shared.cancel(target.id)
-                }
-                return .unavailable
-            }
-            provisional = restored
-            kind = .restored
-            confirmationTargets = restorableDaemons
-        } else {
-            SessionRecoveryConfirmationCenter.shared.begin(
-                daemon.id, daemonPID: daemon.daemonPID, createdEpoch: daemon.createdEpoch
-            )
-            guard
-                let recovered = store.recoverDaemon(
-                    id: row.id,
-                    metadata: daemon.recoveryMetadata
-                        ?? DaemonRecoveryMetadata(
-                            workspaceTitle: nil, paneTitle: nil, groupID: nil, groupName: nil,
-                            groupRemote: nil, agentKind: nil),
-                    cwd: daemon.cwd
-                )
-            else {
-                SessionRecoveryConfirmationCenter.shared.cancel(daemon.id)
-                return .unavailable
-            }
-            provisional = recovered
-            kind = .recovered
-            confirmationTargets = [daemon]
-        }
-        let confirmed = await Self.waitForConfirmations(for: confirmationTargets.map(\.id))
-        guard confirmed, !Task.isCancelled else {
-            for target in confirmationTargets {
-                SessionRecoveryConfirmationCenter.shared.cancel(target.id)
-            }
-            store.rollbackDaemonRecovery(provisional)
-            await refresh()
-            return Task.isCancelled ? .unavailable : .inventoryUnavailable
-        }
-        guard store.completeDaemonRecovery(provisional) else {
-            await refresh()
-            return .unavailable
-        }
-        store.drainRecentlyClosed(containing: row.id)
-        await refresh()
-        switch kind {
-        case .restored:
-            return .restored(sessionID: provisional.sessionID, paneID: provisional.paneID)
-        case .recovered:
-            return .recovered(sessionID: provisional.sessionID, paneID: provisional.paneID)
-        }
-    }
-
-    private enum ActivationResultKind { case restored, recovered }
-
-    static func waitForConfirmations(
-        for ids: [TerminalSessionID],
-        center: SessionRecoveryConfirmationCenter = .shared
-    ) async -> Bool {
-        await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
-            for id in ids {
-                group.addTask { await center.wait(for: id) }
-            }
-            for await result in group where !result {
-                group.cancelAll()
-                return false
-            }
-            return true
-        }
-    }
-
-    private func restorableDaemons(
-        for entry: RecentlyClosedWorkspace,
-        in live: [LiveDaemon]
-    ) -> [LiveDaemon]? {
-        var ids: Set<TerminalSessionID> = []
-        entry.layout.forEachPane { ids.insert($0.terminalSessionID) }
-        return Self.restorableDaemons(for: ids, in: live)
-    }
-
-    static func restorableDaemons(
-        for ids: Set<TerminalSessionID>,
-        in live: [LiveDaemon]
-    ) -> [LiveDaemon]? {
-        let byID = Dictionary(uniqueKeysWithValues: live.map { ($0.id, $0) })
-        let daemons = ids.compactMap { byID[$0] }
-        guard daemons.count == ids.count, daemons.allSatisfy({ $0.clients == 0 }) else {
-            return nil
-        }
-        return daemons
-    }
-
-    // MARK: - Jump target
-
-    /// Returns the (groupID, sessionID) needed to select a live workspace pane that
-    /// owns this daemon. Returns nil when the daemon has no live pane owner.
-    func jumpTarget(for id: TerminalSessionID) -> (
-        groupID: UUID, sessionID: TerminalSession.ID, paneID: TerminalPane.ID
-    )? {
-        for group in store.groups {
-            for session in group.sessions {
-                if let pane = session.panes.first(where: { $0.terminalSessionID == id }) {
-                    return (group.id, session.id, pane.id)
-                }
-            }
-        }
-        return nil
     }
 
     // MARK: - Owner labels

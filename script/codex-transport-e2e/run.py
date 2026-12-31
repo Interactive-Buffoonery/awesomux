@@ -27,7 +27,6 @@ services = root / 'Sources/awesoMux/Services'
 names = ['ProcessCodexAppServerTransport', 'ProcessCodexAppServerClient', 'CodexAppServerClient', 'CodexHookEntry', 'JSONValue', 'OneShotFlag', 'ProcessCommandRunner', 'CommandRunner']
 sources = [services / (name + '.swift') for name in names]
 bridge = root / 'Sources/AwesoMuxBridgeProtocol/MonotonicClock.swift'
-source_paths = sources + [bridge]
 source_ref = subprocess.check_output(['git', 'rev-parse', args.source_ref + '^{commit}'], cwd=root, text=True).strip() if args.source_ref else None
 
 def materialize(source):
@@ -38,14 +37,37 @@ def materialize(source):
     destination.write_bytes(subprocess.check_output(['git', 'show', source_ref + ':' + str(source.relative_to(root))], cwd=root))
     return destination
 
+def swift_files(directory):
+    if source_ref:
+        paths = subprocess.check_output(
+            ['git', 'ls-tree', '-r', '--name-only', source_ref, '--', str(directory.relative_to(root))],
+            cwd=root, text=True
+        ).splitlines()
+        return [root / path for path in paths if path.endswith('.swift')]
+    return sorted(directory.glob('*.swift'))
+
+
+sources.extend(path for path in swift_files(services)
+               if path.name in ('ProcessExecution.swift', 'ProcessCodexAppServerChild.swift')
+               or path.name.startswith('ProcessCommandRunner+'))
+source_paths = list(sources)
 sources = [materialize(source) for source in sources]
-bridge = materialize(bridge)
+modules = {'AwesoMuxBridgeProtocol': [bridge]}
+if any('import UnicodeHygiene' in path.read_text() for path in sources):
+    modules['UnicodeHygiene'] = swift_files(root / 'Sources/UnicodeHygiene')
+for module, paths in modules.items():
+    source_paths.extend(paths)
+    modules[module] = [materialize(path) for path in paths]
+module_sources = [path for paths in modules.values() for path in paths]
+
 if args.defer_first_reap:
-    transport = sources[0].read_text()
     needle = 'result = waitpid(pid, &status, WNOHANG)'
-    if transport.count(needle) != 1:
+    candidates = {index: path.read_text() for index, path in enumerate(sources)
+                  if path.name in ('ProcessCodexAppServerTransport.swift', 'ProcessCodexAppServerChild.swift')}
+    if sum(text.count(needle) for text in candidates.values()) != 1:
         raise RuntimeError('Expected exactly one production reap syscall')
-    transport = transport.replace(needle, 'result = E2EDeferredReap.shared.waitpid(pid, &status, WNOHANG)')
+    index = next(index for index, text in candidates.items() if needle in text)
+    transport = candidates[index].replace(needle, 'result = E2EDeferredReap.shared.waitpid(pid, &status, WNOHANG)')
     transport += """
 private final class E2EDeferredReap: @unchecked Sendable {
     static let shared = E2EDeferredReap()
@@ -62,16 +84,21 @@ private final class E2EDeferredReap: @unchecked Sendable {
     }
 }
 """
-    sources[0] = build / 'ProcessCodexAppServerTransport.swift'
-    sources[0].write_text(transport)
+    sources[index] = build / sources[index].name
+    sources[index].write_text(transport)
 
 def redact(text):
     return text.replace(str(root), '<checkout>').replace(str(build), '<build>')
 
+swiftc = ['swiftc', '-swift-version', '6', '-package-name', 'awesomux', '-parse-as-library']
 commands = [
-    ['swiftc', '-swift-version', '6', '-emit-library', '-emit-module', '-module-name', 'AwesoMuxBridgeProtocol', str(bridge), '-o', str(build / 'libAwesoMuxBridgeProtocol.dylib'), '-emit-module-path', str(build / 'AwesoMuxBridgeProtocol.swiftmodule')],
-    ['swiftc', '-swift-version', '6', '-parse-as-library', '-I', str(build), '-L', str(build), '-lAwesoMuxBridgeProtocol', '-Xlinker', '-rpath', '-Xlinker', str(build), *map(str, sources), str(root / 'script/codex-transport-e2e/Driver.swift'), '-o', str(build / 'driver')],
+    [*swiftc, '-emit-library', '-emit-module', '-module-name', module, *map(str, paths),
+     '-o', str(build / f'lib{module}.dylib'), '-emit-module-path', str(build / f'{module}.swiftmodule')]
+    for module, paths in modules.items()
 ]
+commands.append([*swiftc, '-I', str(build), '-L', str(build), *[f'-l{module}' for module in modules],
+                 '-Xlinker', '-rpath', '-Xlinker', str(build), *map(str, sources),
+                 str(root / 'script/codex-transport-e2e/Driver.swift'), '-o', str(build / 'driver')])
 with (out / 'build.log').open('w') as log:
     for command in commands:
         log.write(redact(repr(command)) + '\n'); log.flush()
@@ -98,20 +125,26 @@ for mode in args.cases:
 if args.contracts:
     package = build / 'contracts'
     app = package / 'Sources/awesoMux'
-    clock = package / 'Sources/AwesoMuxBridgeProtocol'
     tests = package / 'Tests/awesoMuxTests'
-    for directory in [app, clock, tests]:
+    for directory in [app, tests]:
         directory.mkdir(parents=True)
     for source in sources:
         shutil.copy2(source, app)
-    shutil.copy2(bridge, clock)
+    targets = []
+    for module, paths in modules.items():
+        directory = package / 'Sources' / module
+        directory.mkdir()
+        for path in paths:
+            shutil.copy2(path, directory)
+        targets.append(f'    .target(name: "{module}"),')
+    targets.append(f'    .target(name: "awesoMux", dependencies: {json.dumps(list(modules))}),')
     for name in ['CodexAppServerClientTests.swift', 'FakeCodexAppServerTransport.swift']:
         shutil.copy2(materialize(root / 'Tests/awesoMuxTests' / name), tests)
-    (package / 'Package.swift').write_text('''// swift-tools-version: 6.0
+    module_targets = '\n'.join(targets)
+    (package / 'Package.swift').write_text(f'''// swift-tools-version: 6.0
 import PackageDescription
 let package = Package(name: "CodexTransportContracts", platforms: [.macOS(.v15)], targets: [
-    .target(name: "AwesoMuxBridgeProtocol"),
-    .target(name: "awesoMux", dependencies: ["AwesoMuxBridgeProtocol"]),
+{module_targets}
     .testTarget(name: "awesoMuxTests", dependencies: ["awesoMux"])
 ])
 ''')
@@ -120,7 +153,7 @@ let package = Package(name: "CodexTransportContracts", platforms: [.macOS(.v15)]
     text = (out / 'contracts.log').read_text()
     match = re.search(r'Test run with (\d+) tests? .*passed', text)
     results.append({'mode': 'existing-contracts', 'exit': result.returncode, 'count': int(match[1]) if match else 0, 'passed': result.returncode == 0 and bool(match) and int(match[1]) > 0})
-report = {'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(), 'swift_version': subprocess.check_output(['swift', '--version'], text=True, stderr=subprocess.STDOUT).strip(), 'source_ref': source_ref, 'fault_injection': 'first waitpid returns zero' if args.defer_first_reap else None, 'source_sha256': {str(original.relative_to(root)): hashlib.sha256(actual.read_bytes()).hexdigest() for original, actual in zip(source_paths, sources + [bridge])}, 'harness_sha256': {name: hashlib.sha256((root / 'script/codex-transport-e2e' / name).read_bytes()).hexdigest() for name in ['run.py', 'fixture.py', 'Driver.swift']}, 'build': str(build), 'results': results}
+report = {'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(), 'swift_version': subprocess.check_output(['swift', '--version'], text=True, stderr=subprocess.STDOUT).strip(), 'source_ref': source_ref, 'fault_injection': 'first waitpid returns zero' if args.defer_first_reap else None, 'source_sha256': {str(original.relative_to(root)): hashlib.sha256(actual.read_bytes()).hexdigest() for original, actual in zip(source_paths, sources + module_sources)}, 'harness_sha256': {name: hashlib.sha256((root / 'script/codex-transport-e2e' / name).read_bytes()).hexdigest() for name in ['run.py', 'fixture.py', 'Driver.swift']}, 'build': str(build), 'results': results}
 (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
 print(json.dumps(results, indent=2))
 sys.exit(0 if all(r['passed'] for r in results) else 1)

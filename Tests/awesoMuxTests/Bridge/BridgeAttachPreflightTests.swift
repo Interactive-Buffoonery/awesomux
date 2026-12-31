@@ -11,8 +11,8 @@ import Testing
 // so make-before-break ordering and rollback are observable on one timeline.
 @Suite("Bridge attach preflight")
 struct BridgeAttachPreflightTests {
-    private static let session = TerminalSessionID(rawValue: "abc123-bridge")!
-    private static let request = BridgeAttachPreflight.Request(
+    static let session = TerminalSessionID(rawValue: "abc123-bridge")!
+    static let request = BridgeAttachPreflight.Request(
         session: session,
         remote: RemoteTarget(user: "alice", host: "box")!,
         controlPath: "/tmp/ctl/%C",
@@ -32,7 +32,7 @@ struct BridgeAttachPreflightTests {
 
     @Test("previousGeneration threads ledger → mint so gen strictly increments across reattaches")
     func generationIncrementsAcrossReattaches() async {
-        let harness = Harness()
+        let harness = AttachPreflightHarness()
         var gens: [Int] = []
         for _ in 0..<3 {
             let outcome = await harness.preflight.attach(Self.request)
@@ -50,7 +50,7 @@ struct BridgeAttachPreflightTests {
 
     @Test("reattaches publish before breaking prior resources without accumulating forwards")
     func makeBeforeBreakOrdering() async {
-        let harness = Harness()
+        let harness = AttachPreflightHarness()
         let first = await harness.preflight.attach(Self.request)
         let second = await harness.preflight.attach(Self.request)
         guard case let .ready(channel1, _) = first, case .ready = second else {
@@ -91,7 +91,7 @@ struct BridgeAttachPreflightTests {
 
     @Test("retargeting tears the old generation down through its original host")
     func retargetUsesOriginalGenerationIdentityForTeardown() async {
-        let harness = Harness()
+        let harness = AttachPreflightHarness()
         guard case let .ready(oldChannel, _) = await harness.preflight.attach(Self.request) else {
             Issue.record("initial attach should be ready")
             return
@@ -125,7 +125,7 @@ struct BridgeAttachPreflightTests {
 
     @Test("failed preparation rolls back every resource it reached", arguments: ["bind", "assembly", "forward", "admission", "publish"])
     func failedPreparationRollsBack(stage: String) async {
-        let harness = Harness(
+        let harness = AttachPreflightHarness(
             admissionMode: { stage == "admission" ? "660" : "600" },
             failIf: { command in
                 (stage == "forward" && command.contains("-O forward")) || (stage == "publish" && command.contains("cat >"))
@@ -170,7 +170,7 @@ struct BridgeAttachPreflightTests {
         // gen's listener is never shut down, and the ledger stays at gen 1 so the
         // NEXT successful attach mints gen 2 (the failed attach consumed nothing).
         let box = FailBox()
-        let harness = Harness(failIf: { command in box.active && command.contains("cat >") })
+        let harness = AttachPreflightHarness(failIf: { command in box.active && command.contains("cat >") })
 
         let first = await harness.preflight.attach(Self.request)
         guard case .ready = first else { Issue.record("first should be ready"); return }
@@ -200,7 +200,7 @@ struct BridgeAttachPreflightTests {
         // (b) stale-socket `rm` fails (orphaned forward after restart),
         // (c) `-O cancel` rejected by the master — all degrade-never-wrong: the
         // new generation is already committed, so ready stands.
-        let harness = Harness(failIf: { command in
+        let harness = AttachPreflightHarness(failIf: { command in
             failing.contains { needle in
                 if needle == "rm -f" {
                     return command.contains(needle) && command.contains("awesomux-bridge-")
@@ -226,7 +226,7 @@ extension BridgeAttachPreflightTests {
     func cancellationThenReplacement(scenario: String) async throws {
         switch scenario {
         case "secondAttachCancelsAndRestarts":
-            let harness = Harness()
+            let harness = AttachPreflightHarness()
             await harness.gate.arm()
 
             let first = Task { await harness.preflight.attach(Self.request) }
@@ -251,7 +251,7 @@ extension BridgeAttachPreflightTests {
             // Only the surviving attach committed a generation.
             #expect(await harness.ledger.previousGeneration(for: Self.session) == 1)
         case "callerCancellationThenReplacement":
-            let harness = Harness()
+            let harness = AttachPreflightHarness()
             await harness.gate.arm()
 
             let cancelled = Task { await harness.preflight.attach(Self.request) }
@@ -281,37 +281,8 @@ extension BridgeAttachPreflightTests {
     func delayedRetirementPreservesAdmittedReplacement() async throws {
         let replacementCommitted = EventRecorder<Void>()
         let timeline = TimelineLog()
-        let listenerCounter = ListenerCounter()
-        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
-        let ledger = runtime.bridgeSocketLedger
-        runtime.bridgeAttachPreflightFactoryOverride = { _ in
-            BridgeAttachPreflight(
-                ledger: ledger,
-                now: { Date(timeIntervalSince1970: 1_000_000) },
-                execChannel: { command, _ in
-                    if command.contains("stat -c %a") { return Data("600\n".utf8) }
-                    return Data()
-                },
-                makeListener: { _, _ in
-                    let path = "/tmp/delayed-retirement-\(await listenerCounter.next()).sock"
-                    await timeline.record("bind:\(path)")
-                    return BridgeAttachPreflight.PreparedListener(socketPath: path) {
-                        await timeline.record("shutdown:\(path)")
-                    }
-                }
-            )
-        }
-        let pane = TerminalPane(
-            title: "bridge",
-            workingDirectory: "/tmp",
-            executionPlan: .local
-        )
-        let session = TerminalSession(
-            title: "session",
-            workingDirectory: "/tmp",
-            layout: .pane(pane),
-            activePaneID: pane.id
-        )
+        let runtime = retirementRuntime(timeline: timeline)
+        let (pane, session) = retirementSession()
         let store = SessionStore(
             groups: [SessionGroup(name: "awesoMux", sessions: [session])],
             selectedSessionID: session.id
@@ -356,208 +327,31 @@ extension BridgeAttachPreflightTests {
         )
     }
 
-}
-
-extension BridgeAttachPreflightTests {
-    @MainActor
-    @Test("quit drains a committed generation before surface promotion")
-    func quitDrainsCommittedGenerationBeforePromotion() async throws {
-        let ledger = BridgeSocketLedger()
-        let commands = TerminationCommandRecorder()
-        let registry = BridgeGenerationRegistry(
-            ledger: ledger,
-            execChannel: { _ in Data() },
-            syncExec: { commands.record($0) }
-        )
-        let preflight = BridgeAttachPreflight(
-            ledger: ledger,
-            now: { Date(timeIntervalSince1970: 1_000_000) },
-            execChannel: { command, _ in
-                if command.contains("stat -c %a") { return Data("600\n".utf8) }
-                return Data()
-            },
-            makeListener: { _, _ in
-                BridgeAttachPreflight.PreparedListener(
-                    socketPath: "/tmp/termination-visible.sock",
-                    shutdown: {}
-                )
-            },
-            stageGeneration: { request, channel, listener, terminationBarrier in
-                await registry.stageForTermination(
-                    BridgeGenerationRegistry.Generation(
-                        controlPath: request.controlPath,
-                        remote: request.remote,
-                        channel: channel,
-                        shutdown: listener.shutdown,
-                        terminationBarrier: terminationBarrier
-                    )
-                )
-            },
-            unstageGeneration: { token in
-                await registry.discardStaged(token: token)
-            }
-        )
-
-        guard case let .ready(channel, _) = await preflight.attach(Self.request) else {
-            Issue.record("the fixture generation must reach its readiness commit")
-            return
-        }
-        #expect(registry.currentToken(for: Self.session) == nil)
-
-        registry.drainForTermination()
-
-        #expect(commands.values.count == 3)
-        #expect(commands.values.contains { $0.contains("-O cancel") })
-        #expect(commands.values.contains { $0.contains(channel.remoteSocketPath) })
-        #expect(commands.values.contains { $0.contains(channel.stateFilePath) })
-    }
-
-    @MainActor
-    @Test("quit cancels a staged preflight before its first remote mutation")
-    func quitCancelsStagedPreflightBeforeMutation() async {
-        let ledger = BridgeSocketLedger()
-        let stageGate = PublishGate()
-        let resources = RemoteMutationRecorder()
-        let registry = BridgeGenerationRegistry(
-            ledger: ledger,
-            execChannel: { _ in Data() },
-            syncExec: { resources.apply($0) }
-        )
-        let preflight = BridgeAttachPreflight(
-            ledger: ledger,
-            execChannel: { command, _ in
-                resources.apply(command)
-                if command.contains("stat -c %a") { return Data("600\n".utf8) }
-                return Data()
-            },
-            makeListener: { _, _ in
-                BridgeAttachPreflight.PreparedListener(
-                    socketPath: "/tmp/termination-before-mutation.sock",
-                    shutdown: {}
-                )
-            },
-            stageGeneration: { request, channel, listener, terminationBarrier in
-                await registry.stageForTermination(
-                    BridgeGenerationRegistry.Generation(
-                        controlPath: request.controlPath,
-                        remote: request.remote,
-                        channel: channel,
-                        shutdown: listener.shutdown,
-                        terminationBarrier: terminationBarrier
-                    )
-                )
-                await stageGate.waitOnce()
-            },
-            unstageGeneration: { token in
-                await registry.discardStaged(token: token)
-            }
-        )
-
-        let attach = Task { await preflight.attach(Self.request) }
-        await stageGate.waitUntilSuspended()
-        registry.drainForTermination()
-        await stageGate.release()
-
-        #expect(await attach.value == .cancelled)
-        #expect(resources.forwardCreationCount == 0)
-        #expect(resources.liveForwardCount == 0)
-    }
-
-    @MainActor
-    @Test("rollback removes a prepared generation from the quit sweep")
-    func rollbackUnstagesGenerationFromTermination() async {
-        let ledger = BridgeSocketLedger()
-        let commands = TerminationCommandRecorder()
-        let registry = BridgeGenerationRegistry(
-            ledger: ledger,
-            execChannel: { _ in Data() },
-            syncExec: { commands.record($0) }
-        )
-        let preflight = BridgeAttachPreflight(
-            ledger: ledger,
-            execChannel: { command, _ in
-                if command.contains("stat -c %a") { return Data("640\n".utf8) }
-                return Data()
-            },
-            makeListener: { _, _ in
-                BridgeAttachPreflight.PreparedListener(
-                    socketPath: "/tmp/termination-rollback.sock",
-                    shutdown: {}
-                )
-            },
-            stageGeneration: { request, channel, listener, terminationBarrier in
-                await registry.stageForTermination(
-                    BridgeGenerationRegistry.Generation(
-                        controlPath: request.controlPath,
-                        remote: request.remote,
-                        channel: channel,
-                        shutdown: listener.shutdown,
-                        terminationBarrier: terminationBarrier
-                    )
-                )
-            },
-            unstageGeneration: { token in
-                await registry.discardStaged(token: token)
-            }
-        )
-
-        #expect(await preflight.attach(Self.request) == .degraded(.admissionRejected))
-        registry.drainForTermination()
-        #expect(commands.values.isEmpty)
-    }
-
-}
-
-extension BridgeAttachPreflightTests {
-    @MainActor
-    @Test("stale ready local teardown releases a replacement before remote cleanup")
-    func staleReadyLocalTeardownReleasesReplacementBeforeRemoteCleanup() async throws {
-        let timeline = TimelineLog()
-        let publishGate = PublishGate()
-        let teardownGate = PublishGate()
-        let factoryCounter = FactoryCounter()
-        let runtime = makeSuspendedRuntime(
-            timeline: timeline, publishGate: publishGate, teardownGate: teardownGate, factoryCounter: factoryCounter)
+    @MainActor private func retirementRuntime(timeline: TimelineLog) -> GhosttyRuntime {
+        let listenerCounter = ListenerCounter()
+        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
         let ledger = runtime.bridgeSocketLedger
-        let preflight = makePreflightProvider(runtime)
-        let originalActor = preflight()
-        let original = Task { await originalActor.attachForSurfaceLifecycle(Self.request) }
-        await publishGate.waitUntilSuspended()
-
-        runtime.forgetBridgeAttachPreflight(for: Self.session)
-        let replacementActor = preflight()
-        let replacementFinished = EventRecorder<Void>()
-        let replacement = Task.detached {
-            let outcome = await replacementActor.attachForSurfaceLifecycle(Self.request)
-            await replacementFinished.record(())
-            return outcome
+        runtime.bridgeAttachPreflightFactoryOverride = { _ in
+            BridgeAttachPreflight(
+                ledger: ledger,
+                now: { Date(timeIntervalSince1970: 1_000_000) },
+                execChannel: { command, _ in
+                    if command.contains("stat -c %a") { return Data("600\n".utf8) }
+                    return Data()
+                },
+                makeListener: { _, _ in
+                    let path = "/tmp/delayed-retirement-\(await listenerCounter.next()).sock"
+                    await timeline.record("bind:\(path)")
+                    return BridgeAttachPreflight.PreparedListener(socketPath: path) {
+                        await timeline.record("shutdown:\(path)")
+                    }
+                }
+            )
         }
-
-        #expect(factoryCounter.value == 1)
-        #expect(replacementActor === originalActor)
-        #expect(Self.execCommands(await timeline.events).filter { $0.contains("cat >") }.count == 1)
-
-        await publishGate.release()
-        guard case let .ready(channel, _) = await original.value else {
-            Issue.record("cancelled publish should report its committed ready outcome")
-            return
-        }
-        await checkTeardown(
-            runtime: runtime, channel: channel, originalActor: originalActor, teardownGate: teardownGate,
-            replacementFinished: replacementFinished)
-        guard case .ready = await replacement.value else {
-            Issue.record("replacement should publish after local cleanup")
-            return
-        }
-
-        let commands = Self.execCommands(await timeline.events)
-        let publishIndices = commands.indices.filter { commands[$0].contains("cat >") }
-        #expect(publishIndices.count == 2)
-        #expect(await ledger.previousGeneration(for: Self.session) == 1)
+        return runtime
     }
 
-    @MainActor
-    private func makePreflightProvider(_ runtime: GhosttyRuntime) -> @MainActor () -> BridgeAttachPreflight {
+    @MainActor private func retirementSession() -> (TerminalPane, TerminalSession) {
         let pane = TerminalPane(
             title: "bridge",
             workingDirectory: "/tmp",
@@ -569,278 +363,7 @@ extension BridgeAttachPreflightTests {
             layout: .pane(pane),
             activePaneID: pane.id
         )
-        let store = SessionStore(
-            groups: [SessionGroup(name: "awesoMux", sessions: [session])],
-            selectedSessionID: session.id
-        )
-        return {
-            runtime.bridgeAttachPreflight(
-                for: Self.session,
-                paneID: pane.id,
-                workspaceSessionID: session.id,
-                sessionStore: store
-            )
-        }
+        return (pane, session)
     }
 
-    @MainActor
-    private func checkTeardown(
-        runtime: GhosttyRuntime, channel: BridgeChannel, originalActor: BridgeAttachPreflight,
-        teardownGate: PublishGate, replacementFinished: EventRecorder<Void>
-    ) async {
-        let staleCleanup = Task { @MainActor in
-            await runtime.discardCommittedBridgeGeneration(
-                session: Self.session,
-                channel: channel,
-                controlPath: Self.request.controlPath,
-                remote: Self.request.remote
-            )
-            await originalActor.completeReadyOutcome(token: channel.token)
-        }
-        await teardownGate.waitUntilSuspended()
-
-        let replacementFinishedBeforeRemoteCleanup = await replacementFinished.waitForCount(
-            1,
-            deadline: .seconds(10)
-        )
-        await teardownGate.release()
-        await staleCleanup.value
-        #expect(replacementFinishedBeforeRemoteCleanup)
-    }
-
-    @MainActor
-    private func makeSuspendedRuntime(
-        timeline: TimelineLog, publishGate: PublishGate, teardownGate: PublishGate, factoryCounter: FactoryCounter
-    ) -> GhosttyRuntime {
-        let listenerCounter = ListenerCounter()
-        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
-        let ledger = runtime.bridgeSocketLedger
-        runtime.bridgeAttachPreflightFactoryOverride = { _ in
-            factoryCounter.value += 1
-            return BridgeAttachPreflight(
-                ledger: ledger,
-                now: { Date(timeIntervalSince1970: 1_000_000) },
-                execChannel: { command, _ in
-                    await timeline.record("exec:\(command)")
-                    if command.contains("cat >") {
-                        await publishGate.waitOnce()
-                    }
-                    if command.contains("stat -c %a") { return Data("600\n".utf8) }
-                    return Data()
-                },
-                makeListener: { _, _ in
-                    let path = "/tmp/fake-listener-\(await listenerCounter.next()).sock"
-                    await timeline.record("bind:\(path)")
-                    return BridgeAttachPreflight.PreparedListener(socketPath: path) {
-                        await timeline.record("shutdown:\(path)")
-                    }
-                }
-            )
-        }
-        runtime.bridgeGenerationRegistry = BridgeGenerationRegistry(
-            ledger: ledger,
-            execChannel: { command in
-                await teardownGate.waitOnce()
-                return Data(command.utf8)
-            }
-        )
-        return runtime
-    }
-
-    // MARK: - Owner-only admission parse
-
-    @Test(
-        "owner-only admission accepts owner-only modes and rejects group/world access",
-        arguments: [("600", true), ("700", true), ("640", false), ("660", false), ("666", false), ("", false), ("garbage", false)]
-    )
-    func admissionParse(mode: String, passes: Bool) {
-        #expect(AmxBackend.bridgeAdmissionPassed(statOutput: mode.isEmpty ? "" : mode + "\n") == passes)
-    }
-
-    // MARK: - Helpers
-
-    private static func execCommands(_ events: [String]) -> [String] {
-        events.filter { $0.hasPrefix("exec:") }.map { String($0.dropFirst("exec:".count)) }
-    }
-}
-
-// MARK: - Test doubles
-
-private enum HarnessError: Error { case injected }
-
-/// A plain mutable flag flipped between attaches. Only ever touched from the
-/// test's own serialized flow (before/after an `await attach`), so a lock buys
-/// nothing; `@unchecked Sendable` documents that the closure captures it.
-private final class FailBox: @unchecked Sendable {
-    var active = false
-}
-
-@MainActor
-private final class FactoryCounter {
-    var value = 0
-}
-
-private actor TimelineLog {
-    private(set) var events: [String] = []
-    func record(_ event: String) { events.append(event) }
-}
-
-private actor ListenerCounter {
-    private var value = 0
-    func next() -> Int { value += 1; return value }
-}
-
-/// A one-shot, cancellation-aware gate used only by the single-flight test to
-/// park an attach at its forward step until the run's own cancellation unblocks
-/// it — making cancel-and-restart deterministic without sleeps or yield races.
-private actor AttachGate {
-    private var armed = false
-    private var waiter: SignalResumer?
-    private var isWaiting = false
-    private var entryWaiters: [SignalResumer] = []
-    private var released = false
-
-    func arm() { armed = true }
-
-    func waitOnceForForward(_ command: String) async {
-        guard armed, command.contains("-O forward") else { return }
-        armed = false
-        await withTaskCancellationHandler {
-            await awaitSignal { continuation in
-                if released {
-                    continuation.resume()
-                    return
-                }
-                waiter = continuation
-                isWaiting = true
-                let pending = entryWaiters
-                entryWaiters.removeAll()
-                pending.forEach { $0.resume() }
-            }
-        } onCancel: {
-            Task { await self.release() }
-        }
-    }
-
-    func awaitWaiting() async {
-        guard !isWaiting else { return }
-        await awaitSignal { entryWaiters.append($0) }
-    }
-
-    func release() {
-        released = true
-        waiter?.resume()
-        waiter = nil
-    }
-}
-
-private actor PublishGate {
-    private var continuation: SignalResumer?
-    private var suspensionWaiters: [SignalResumer] = []
-    private var hasWaited = false
-
-    func waitOnce() async {
-        guard !hasWaited else { return }
-        hasWaited = true
-        await awaitSignal { continuation in
-            self.continuation = continuation
-            suspensionWaiters.forEach { $0.resume() }
-            suspensionWaiters.removeAll()
-        }
-    }
-
-    func waitUntilSuspended() async {
-        guard continuation == nil else { return }
-        await awaitSignal { suspensionWaiters.append($0) }
-    }
-
-    func release() {
-        continuation?.resume()
-        continuation = nil
-    }
-}
-
-private final class TerminationCommandRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var commands: [String] = []
-
-    var values: [String] {
-        lock.withLock { commands }
-    }
-
-    func record(_ command: String) {
-        lock.withLock { commands.append(command) }
-    }
-}
-
-private final class RemoteMutationRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var forwardCreations = 0
-    private var liveForwards = 0
-
-    var forwardCreationCount: Int {
-        lock.withLock { forwardCreations }
-    }
-
-    var liveForwardCount: Int {
-        lock.withLock { liveForwards }
-    }
-
-    func apply(_ command: String) {
-        lock.withLock {
-            if command.contains("-O forward") {
-                forwardCreations += 1
-                liveForwards += 1
-            } else if command.contains("-O cancel") {
-                liveForwards = max(0, liveForwards - 1)
-            }
-        }
-    }
-}
-
-private struct Harness {
-    let preflight: BridgeAttachPreflight
-    let ledger: BridgeSocketLedger
-    let timeline: TimelineLog
-    let gate: AttachGate
-
-    init(
-        admissionMode: @escaping @Sendable () -> String = { "600" },
-        failIf: @escaping @Sendable (String) -> Bool = { _ in false },
-        listenerFailsOn: @escaping @Sendable (Int) -> Bool = { _ in false }
-    ) {
-        let timeline = TimelineLog()
-        let ledger = BridgeSocketLedger()
-        let gate = AttachGate()
-        let counter = ListenerCounter()
-
-        let exec: BridgeAttachPreflight.ExecChannel = { command, _ in
-            await timeline.record("exec:\(command)")
-            await gate.waitOnceForForward(command)
-            if failIf(command) { throw HarnessError.injected }
-            if command.contains("stat -c %a") {
-                return Data((admissionMode() + "\n").utf8)
-            }
-            return Data()
-        }
-        let makeListener: BridgeAttachPreflight.MakeListener = { _, _ in
-            let attempt = await counter.next()
-            if listenerFailsOn(attempt) { throw HarnessError.injected }
-            let path = "/tmp/fake-listener-\(attempt).sock"
-            await timeline.record("bind:\(path)")
-            return BridgeAttachPreflight.PreparedListener(socketPath: path) {
-                await timeline.record("shutdown:\(path)")
-            }
-        }
-
-        self.timeline = timeline
-        self.ledger = ledger
-        self.gate = gate
-        self.preflight = BridgeAttachPreflight(
-            ledger: ledger,
-            now: { Date(timeIntervalSince1970: 1_000_000) },
-            execChannel: exec,
-            makeListener: makeListener
-        )
-    }
 }

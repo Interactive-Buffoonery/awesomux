@@ -1,5 +1,6 @@
 import AppKit
 import GhosttyKit
+import UnicodeHygiene
 
 struct GhosttySurfaceMarkdownClick {
     let value: String
@@ -36,14 +37,15 @@ extension GhosttySurfaceNSView {
         guard ghostty_surface_quicklook_word(surface, &word) else { return nil }
         defer { ghostty_surface_free_text(surface, &word) }
         guard word.text_len > 0, word.text_len <= 2048, let pointer = word.text else { return nil }
-        let selectedWord = String(
-            decoding: UnsafeBufferPointer(start: UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self), count: Int(word.text_len)),
-            as: UTF8.self)
+        let selectedWord = UnicodeHygiene.repairedUTF8(
+            UnsafeBufferPointer(start: UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self), count: Int(word.text_len)))
         let size = ghostty_surface_size(surface)
         guard
             let value = GhosttyMarkdownClickProbe.filename(
-                selectedWord, start: UInt64(word.offset_start), length: UInt64(word.offset_len),
-                columns: UInt64(size.columns), rows: UInt64(size.rows), visible: word.tl_px_x >= 0 && word.tl_px_y >= 0,
+                selectedWord,
+                selection: .init(
+                    start: UInt64(word.offset_start), length: UInt64(word.offset_len),
+                    columns: UInt64(size.columns), rows: UInt64(size.rows), visible: word.tl_px_x >= 0 && word.tl_px_y >= 0),
                 hasNativeLink: nativeLink.isLink,
                 readCell: { self.markdownCell(at: $0, columns: UInt64(size.columns), surface: surface) })
         else { return nil }
@@ -63,9 +65,8 @@ extension GhosttySurfaceNSView {
         guard ghostty_surface_read_text(surface, selection, &text) else { return nil }
         defer { ghostty_surface_free_text(surface, &text) }
         guard text.text_len <= 16, let pointer = text.text else { return nil }
-        return String(
-            decoding: UnsafeBufferPointer(start: UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self), count: Int(text.text_len)),
-            as: UTF8.self)
+        return UnicodeHygiene.repairedUTF8(
+            UnsafeBufferPointer(start: UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self), count: Int(text.text_len)))
     }
 
     func deferMarkdownClick(_ click: GhosttySurfaceMarkdownClick) {

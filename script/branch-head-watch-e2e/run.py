@@ -6,8 +6,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-model = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarModel.swift').read_text()
-path_info = 'struct PathInfo: Sendable {' + model.split('private struct PathInfo {', 1)[1]
+views = ROOT / "Sources/awesoMux/Views"
+path_info = "\n".join(
+    line
+    for part in ("Path", "Repository")
+    for line in (views / f"TerminalPathBarModel+{part}.swift").read_text().splitlines()
+    if not line.startswith("import ")
+)
+path_info = path_info.replace("struct PathInfo {", "struct PathInfo: Sendable {", 1)
 view = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarView.swift').read_text()
 head = (ROOT / 'Sources/awesoMux/Views/TerminalPathBarView+Head.swift').read_text()
 watch = head[head.index('    func watchHead('):head.index('    var resolveKey:')]

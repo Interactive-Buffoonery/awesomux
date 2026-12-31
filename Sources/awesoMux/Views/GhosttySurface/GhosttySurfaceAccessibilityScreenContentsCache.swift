@@ -1,5 +1,6 @@
 import Foundation
 import GhosttyKit
+import UnicodeHygiene
 
 /// AX offsets refer to this exact text, including unwrapped rows and composed characters.
 struct TerminalAccessibilitySnapshot {
@@ -27,7 +28,7 @@ struct TerminalAccessibilitySnapshot {
         }
         guard success, (0...bytes.count).contains(written) else { return nil }
         return Self(
-            text: String(decoding: bytes.prefix(written), as: UTF8.self),
+            text: UnicodeHygiene.repairedUTF8(bytes.prefix(written)),
             selection: NSRange(location: location, length: length)
         )
     }

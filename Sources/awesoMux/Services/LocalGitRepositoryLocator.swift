@@ -114,23 +114,7 @@ struct LocalGitRepositoryLocator: Sendable {
             arguments: ["rev-parse", "--is-bare-repository"],
             inDirectory: directory
         )
-        switch bareResult {
-        case .success(let data):
-            guard let value = strictUTF8(data)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
-                return .failure(.malformedOutput)
-            }
-            if value == "true" {
-                return .bareRepository
-            }
-            guard value == "false" else {
-                return .failure(.malformedOutput)
-            }
-        case .nonZeroExit:
-            return .notRepository
-        default:
-            return .failure(mapFailure(bareResult))
-        }
-
+        if let outcome = bareRepositoryOutcome(bareResult) { return outcome }
         let contextResult = await runner.run(
             arguments: [
                 "rev-parse",
@@ -162,6 +146,26 @@ struct LocalGitRepositoryLocator: Sendable {
         default:
             return .failure(mapFailure(contextResult))
         }
+    }
+    private func bareRepositoryOutcome(_ bareResult: BoundedCommandResult) -> GitRepositoryLocationOutcome? {
+        switch bareResult {
+        case .success(let data):
+            guard let value = strictUTF8(data)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                return .failure(.malformedOutput)
+            }
+            if value == "true" {
+                return .bareRepository
+            }
+            guard value == "false" else {
+                return .failure(.malformedOutput)
+            }
+        case .nonZeroExit:
+            return .notRepository
+        default:
+            return .failure(mapFailure(bareResult))
+        }
+
+        return nil
     }
 
     private func nearestExistingDirectory(to startingURL: URL) -> URL? {

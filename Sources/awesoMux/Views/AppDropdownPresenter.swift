@@ -91,6 +91,11 @@ struct AppDropdownPresenter<Content: View>: NSViewRepresentable {
             floatingParent?.dismissesOnResignKey = false
             panel.makeKeyAndOrderFront(nil)
             if let dismissedOnResignKey { floatingParent?.dismissesOnResignKey = dismissedOnResignKey }
+
+            observeDismissal(anchor: anchor, parent: parent)
+        }
+
+        private func observeDismissal(anchor: NSView, parent: NSWindow) {
             clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]) {
                 [weak self, weak anchor] event in
                 guard let self, event.window !== self.panel else { return event }

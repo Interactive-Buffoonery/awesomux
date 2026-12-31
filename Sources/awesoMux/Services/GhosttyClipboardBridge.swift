@@ -92,7 +92,7 @@ extension GhosttyRuntime {
         state: UnsafeMutableRawPointer?,
         mimes: UnsafePointer<UnsafePointer<CChar>>?,
         mimesLen: Int,
-        list: Bool
+        list: Bool = false
     ) -> ghostty_clipboard_read_result_e {
         guard location == GHOSTTY_CLIPBOARD_STANDARD || location == GHOSTTY_CLIPBOARD_SELECTION else {
             return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
@@ -117,16 +117,7 @@ extension GhosttyRuntime {
         // valid only for the synchronous duration of this callback. Decode it
         // HERE, before any closure capture, so no @MainActor closure ever
         // holds the raw pointer.
-        var requestedMimes: [String] = []
-        if let mimes {
-            for index in 0..<mimesLen {
-                let mimePtr = mimes[index]
-                let mime = String(cString: mimePtr)
-                guard !requestedMimes.contains(mime) else { continue }
-                requestedMimes.append(mime)
-            }
-        }
-
+        let requestedMimes = decodeRequestedMimes(mimes, mimesLen: mimesLen)
         return onMainThreadSynchronously {
             guard let userdata = UnsafeMutableRawPointer(bitPattern: userdataAddress) else {
                 return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
@@ -310,34 +301,53 @@ extension GhosttyRuntime {
                     parentWindow: view.window,
                     confirmClipboardRead: confirmClipboardRead && view.runtime.shouldConfirmClipboardRead
                 ) { _, confirmed in
-                    guard confirmed else {
-                        // A dropped or cancelled confirmation denies the native
-                        // request outright — completing it unconfirmed is only
-                        // meaningful for read completions, never prompts.
-                        return view.denyClipboardRequest(
-                            state: stateAddress.flatMap(UnsafeMutableRawPointer.init(bitPattern:))
-                        )
-                    }
-                    guard let deliverableText = confirmPayload?.deliverableText else {
-                        // The preview was a byte-summary fallback (binary or
-                        // undecodable payload): awesoMux serves text only, so
-                        // confirming denies instead of pasting the summary as
-                        // clipboard content.
-                        clipboardReadLog.debug(
-                            "Clipboard read-confirm denied: payload carries no decodable text/plain representation"
-                        )
-                        return view.denyClipboardRequest(
-                            state: stateAddress.flatMap(UnsafeMutableRawPointer.init(bitPattern:))
-                        )
-                    }
-                    return view.completeClipboardRequest(
-                        data: deliverableText,
-                        state: stateAddress.flatMap(UnsafeMutableRawPointer.init(bitPattern:)),
-                        confirmed: true
-                    )
+                    return completeReadConfirmation(
+                        confirmed: confirmed, confirmPayload: confirmPayload, view: view, stateAddress: stateAddress)
                 }
             }
         }
     }
 
+    nonisolated private static func decodeRequestedMimes(_ mimes: UnsafePointer<UnsafePointer<CChar>>?, mimesLen: Int) -> [String] {
+        var requestedMimes: [String] = []
+        if let mimes {
+            for index in 0..<mimesLen {
+                let mimePtr = mimes[index]
+                let mime = String(cString: mimePtr)
+                guard !requestedMimes.contains(mime) else { continue }
+                requestedMimes.append(mime)
+            }
+        }
+
+        return requestedMimes
+    }
+    private static func completeReadConfirmation(
+        confirmed: Bool, confirmPayload: ClipboardConfirmPayload?, view: GhosttySurfaceNSView, stateAddress: UInt?
+    ) -> Bool {
+        guard confirmed else {
+            // A dropped or cancelled confirmation denies the native
+            // request outright — completing it unconfirmed is only
+            // meaningful for read completions, never prompts.
+            return view.denyClipboardRequest(
+                state: stateAddress.flatMap(UnsafeMutableRawPointer.init(bitPattern:))
+            )
+        }
+        guard let deliverableText = confirmPayload?.deliverableText else {
+            // The preview was a byte-summary fallback (binary or
+            // undecodable payload): awesoMux serves text only, so
+            // confirming denies instead of pasting the summary as
+            // clipboard content.
+            clipboardReadLog.debug(
+                "Clipboard read-confirm denied: payload carries no decodable text/plain representation"
+            )
+            return view.denyClipboardRequest(
+                state: stateAddress.flatMap(UnsafeMutableRawPointer.init(bitPattern:))
+            )
+        }
+        return view.completeClipboardRequest(
+            data: deliverableText,
+            state: stateAddress.flatMap(UnsafeMutableRawPointer.init(bitPattern:)),
+            confirmed: true
+        )
+    }
 }

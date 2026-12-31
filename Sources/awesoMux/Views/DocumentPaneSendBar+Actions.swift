@@ -245,8 +245,7 @@ extension DocumentPaneSendBar {
         )
         Task { @MainActor in
             let outcome = await AgentTranscriptResumeStaging.stage(
-                identity: identity,
-                documentID: pane.id,
+                document: (identity, pane.id),
                 layout: session.layout,
                 integrations: appSettingsStore.agentIntegrations.value,
                 foregroundComm: { runtime.foregroundComm(in: $0) },

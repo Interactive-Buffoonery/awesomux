@@ -2,6 +2,7 @@ import AppKit
 import AwesoMuxCore
 import DesignSystem
 import SwiftUI
+import UnicodeHygiene
 
 struct LocalBranchChangesView<Legacy: View>: View {
     let pane: DocumentPane
@@ -249,7 +250,6 @@ struct LocalBranchChangesView<Legacy: View>: View {
 }
 
 extension LocalBranchChangesView {
-
     private func status(_ text: String) -> some View {
         Text(text)
             .awFont(AwFont.UI.meta)
@@ -306,15 +306,15 @@ extension LocalBranchChangesView {
                 if error == .automaticComparisonChanged {
                     automaticComparisonChanged = true
                 }
-            }
-        ) { didApply in
-            requested = false
-            if didApply {
-                automaticComparisonChanged = false
-                failure = nil
-                lastRead = Date()
-            }
-        }
+            },
+            { didApply in
+                requested = false
+                if didApply {
+                    automaticComparisonChanged = false
+                    failure = nil
+                    lastRead = Date()
+                }
+            })
     }
 
     private func watch(
@@ -388,93 +388,11 @@ private struct TrackedWatch: Hashable, Sendable {
             return []
         }
         let root = URL(fileURLWithPath: path, isDirectory: true)
-        return files.paths.map { root.appending(path: String(decoding: $0, as: UTF8.self), directoryHint: .notDirectory) }
+        return files.paths.map { root.appending(path: UnicodeHygiene.repairedUTF8($0), directoryHint: .notDirectory) }
     }
 }
 
 private struct WorktreeWatch: Hashable, Sendable {
     let id: TerminalPane.ID
     let directory: String
-}
-
-private struct LocalUntrackedChangesView: View {
-    let pane: TerminalPane
-    let session: TerminalSession
-    let cacheURL: URL
-
-    @State private var loaded = false
-    @State private var files: BranchChangesOpener.UntrackedFiles?
-    @State private var selectedPath: String?
-    @State private var preview: String?
-    @State private var previewLoaded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                if selectedPath != nil {
-                    Button("Back") { selectedPath = nil }
-                }
-                Text(selectedPath.map { UnifiedPatch.displayText($0) } ?? String(localized: "Untracked Files"))
-                    .awFont(AwFont.UI.title)
-                    .accessibilityAddTraits(.isHeader)
-            }
-
-            if selectedPath != nil {
-                if let preview {
-                    ScrollView {
-                        Text(preview)
-                            .awFont(AwFont.Mono.body)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 240)
-                } else if previewLoaded {
-                    Text("Preview unavailable. This file may be binary, too large, or no longer untracked.")
-                        .awFont(AwFont.UI.body)
-                } else {
-                    ProgressView().accessibilityLabel("Loading preview")
-                }
-            } else if let files {
-                if files.paths.isEmpty {
-                    Text("No untracked files").awFont(AwFont.UI.body)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(Array(files.paths.enumerated()), id: \.offset) { _, path in
-                                Button(UnifiedPatch.displayText(path)) { selectedPath = path }
-                                    .awFont(AwFont.Mono.meta)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 240)
-                }
-                if files.isTruncated {
-                    Text("Some untracked files are omitted.").awFont(AwFont.UI.meta)
-                }
-            } else if loaded {
-                Text("Untracked files are unavailable for this comparison.").awFont(AwFont.UI.body)
-            } else {
-                ProgressView().accessibilityLabel("Loading untracked files")
-            }
-        }
-        .padding()
-        .frame(width: 340, alignment: .leading)
-        .task(id: cacheURL) {
-            files = await BranchChangesOpener().untrackedFiles(session: session, pane: pane, cacheURL: cacheURL)
-            if !Task.isCancelled { loaded = true }
-        }
-        .task(id: selectedPath) {
-            preview = nil
-            previewLoaded = false
-            guard let path = selectedPath else { return }
-            let text = await BranchChangesOpener().untrackedPreview(
-                path: path, session: session, pane: pane, cacheURL: cacheURL
-            )
-            guard !Task.isCancelled, selectedPath == path else { return }
-            preview = text
-            previewLoaded = true
-        }
-    }
 }

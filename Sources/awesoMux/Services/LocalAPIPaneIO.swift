@@ -10,11 +10,11 @@ extension LocalAPIService {
         _ request: LocalAPIRequest,
         operation: LocalAPIOperation,
         instance: UUID,
-        lease: LocalAPIAuthorizationLease,
-        authorization: LocalAPIAuthorizationProvider,
-        store: SessionStore,
-        runtime: GhosttyRuntime
+        access: (LocalAPIAuthorizationLease, LocalAPIAuthorizationProvider),
+        target environment: (SessionStore, GhosttyRuntime)
     ) async -> LocalAPIResponse {
+        let (lease, authorization) = access
+        let (store, runtime) = environment
         do {
             guard !Task.isCancelled else { throw LocalAPIError.cancelled }
             _ = try authorization.authorize(request, matching: lease).get()
@@ -33,29 +33,12 @@ extension LocalAPIService {
                 guard !Task.isCancelled else { throw LocalAPIError.cancelled }
                 let currentLease = try authorization.authorize(request, matching: lease).get()
                 target = try mounted.revalidate(request, scope: currentLease.statusScope, store: store, runtime: runtime)
-                switch result {
-                case .loaded(let contents):
-                    (text, truncated) = (contents, false)
-                case .recent(let contents):
-                    (text, truncated) = (contents, true)
-                case .tooLarge: throw LocalAPIError.contextTooLarge
-                case .busy, .failed: throw LocalAPIError.unavailable
-                }
+                (text, truncated) = try scrollbackContents(result)
             case .paste:
                 guard let contents = request.text else { throw LocalAPIError.invalidRequest }
                 guard !view.inputState.surfaceInputDiscarded, view.sendText(contents) else { throw LocalAPIError.unavailable }
             case .key:
-                guard var event = keyEvent else { throw LocalAPIError.invalidRequest }
-                guard !ghostty_surface_key_is_binding(surface, event, nil) else { throw LocalAPIError.permissionDenied }
-                guard !view.inputState.surfaceInputDiscarded else { throw LocalAPIError.unavailable }
-                let submits = event.keycode == kVK_Return && view.isShellPane
-                view.prepareShellActivityCommandSubmit(shouldRefreshShellActivity: submits)
-                let handled = ghostty_surface_key(surface, event)
-                event.action = GHOSTTY_ACTION_RELEASE
-                event.mods = GHOSTTY_MODS_NONE
-                _ = ghostty_surface_key(surface, event)
-                if handled { view.markNeedsAttentionPromptAnswered() }
-                view.scheduleShellActivityRefreshIfCommandSubmitted(handled: handled, shouldRefreshShellActivity: submits)
+                try sendKey(keyEvent, to: mounted)
             default:
                 throw LocalAPIError.unsupportedOperation
             }
@@ -68,10 +51,36 @@ extension LocalAPIService {
         }
     }
 
+    private static func sendKey(_ keyEvent: ghostty_input_key_s?, to mounted: PaneIOSurface) throws {
+        let surface = mounted.surface
+        let view = mounted.view
+        guard var event = keyEvent else { throw LocalAPIError.invalidRequest }
+        guard !ghostty_surface_key_is_binding(surface, event, nil) else { throw LocalAPIError.permissionDenied }
+        guard !view.inputState.surfaceInputDiscarded else { throw LocalAPIError.unavailable }
+        let submits = event.keycode == kVK_Return && view.isShellPane
+        view.prepareShellActivityCommandSubmit(shouldRefreshShellActivity: submits)
+        let handled = ghostty_surface_key(surface, event)
+        event.action = GHOSTTY_ACTION_RELEASE
+        event.mods = GHOSTTY_MODS_NONE
+        _ = ghostty_surface_key(surface, event)
+        if handled { view.markNeedsAttentionPromptAnswered() }
+        view.scheduleShellActivityRefreshIfCommandSubmitted(handled: handled, shouldRefreshShellActivity: submits)
+    }
+    private static func scrollbackContents(_ result: ScrollbackDumpReader.Result) throws -> (String, Bool) {
+        switch result {
+        case .loaded(let contents):
+            return (contents, false)
+        case .recent(let contents):
+            return (contents, true)
+        case .tooLarge: throw LocalAPIError.contextTooLarge
+        case .busy, .failed: throw LocalAPIError.unavailable
+        }
+    }
     static func prepareWatch(
         _ request: LocalAPIRequest, lease: LocalAPIAuthorizationLease, authorization: LocalAPIAuthorizationProvider,
-        store: SessionStore, runtime: GhosttyRuntime, deadline: ContinuousClock.Instant
+        target environment: (SessionStore, GhosttyRuntime), deadline: ContinuousClock.Instant
     ) async throws -> LocalAPIWatchTarget {
+        let (store, runtime) = environment
         guard ContinuousClock.now < deadline else { throw LocalAPIError.timeout }
         _ = try authorization.authorize(request, matching: lease).get()
         let mounted = try paneIOSurface(request, lease: lease, store: store, runtime: runtime, requiresBridge: true)
@@ -101,14 +110,15 @@ extension LocalAPIService {
             daemonPID: pid, daemonCreatedAt: daemon.createdAt,
             rows: (1...4096).contains(size.rows) ? size.rows : 24, columns: (1...4096).contains(size.columns) ? size.columns : 80,
             readWatchKey: { AmxWatchKey.read() },
-            setRelayActive: { [weak view] active in view?.commandBridgeEnactor.setLocalAPIWatch(watchID, active: active) }
-        ) { [weak store, weak runtime] in
-            guard let store, let runtime else { throw LocalAPIError.appUnavailable }
-            _ = try mounted.revalidate(request, scope: lease.statusScope, store: store, runtime: runtime, matching: target)
-            guard runtime.isCommandBridgeEnabled, view.commandBridgeSessionID == sessionID,
-                !view.commandBridgeErrorLatched, view.commandBridgeEnactor.respawnLedger.lastIncarnation == daemon
-            else { throw LocalAPIError.staleTarget }
-        }
+            setRelayActive: { [weak view] active in view?.commandBridgeEnactor.setLocalAPIWatch(watchID, active: active) },
+            validate: { [weak store, weak runtime] in
+                guard let store, let runtime else { throw LocalAPIError.appUnavailable }
+                _ = try mounted.revalidate(request, scope: lease.statusScope, store: store, runtime: runtime, matching: target)
+                guard runtime.isCommandBridgeEnabled, view.commandBridgeSessionID == sessionID,
+                    !view.commandBridgeErrorLatched, view.commandBridgeEnactor.respawnLedger.lastIncarnation == daemon
+                else { throw LocalAPIError.staleTarget }
+            }
+        )
     }
 
     @MainActor
@@ -151,17 +161,7 @@ extension LocalAPIService {
         if startedSurface {
             guard lease.level == .control, runtime.isReady else { throw LocalAPIError.unavailable }
             if requiresBridge, AmxBackend.bundledExecutableURL() == nil { throw LocalAPIError.unavailable }
-            let integrations = runtime.agentIntegrations
-            let created = runtime.surfaceView(
-                sessionStore: store, session: workspace, pane: pane,
-                enabledAgentRuntimeFileDropSources: AgentRuntimeConsent.enabledFileDropSources(from: integrations),
-                grokIconEnabled: integrations.grok.enabled
-            )
-            created.createSurfaceIfNeeded()
-            if !created.terminalIsFocused, let surface = created.surface {
-                ghostty_surface_set_focus(surface, false)
-            }
-            surfaceView = created
+            surfaceView = startSurface(store: store, runtime: runtime, workspace: workspace, pane: pane)
             // Starting a fresh shell can clear the restored agent identity.
             guard let currentPane = store.session(id: workspace.id)?.layout.pane(id: pane.id) else {
                 throw LocalAPIError.staleTarget
@@ -179,6 +179,21 @@ extension LocalAPIService {
         )
     }
 
+    private static func startSurface(store: SessionStore, runtime: GhosttyRuntime, workspace: TerminalSession, pane: TerminalPane)
+        -> GhosttySurfaceNSView
+    {
+        let integrations = runtime.agentIntegrations
+        let created = runtime.surfaceView(
+            sessionStore: store, session: workspace, pane: pane,
+            enabledAgentRuntimeFileDropSources: AgentRuntimeConsent.enabledFileDropSources(from: integrations),
+            grokIconEnabled: integrations.grok.enabled
+        )
+        created.createSurfaceIfNeeded()
+        if !created.terminalIsFocused, let surface = created.surface {
+            ghostty_surface_set_focus(surface, false)
+        }
+        return created
+    }
     private static func terminalKeyEvent(_ name: String) throws -> ghostty_input_key_s {
         var event = ghostty_input_key_s()
         event.action = GHOSTTY_ACTION_PRESS
@@ -192,16 +207,25 @@ extension LocalAPIService {
         case "left": keycode = kVK_LeftArrow
         case "right": keycode = kVK_RightArrow
         case "backspace": keycode = kVK_Delete
-        case "ctrl-c":
+        case "ctrl-c", "ctrl-d":
+            return controlKeyEvent(name.lowercased(), event: event)
+        default: throw LocalAPIError.invalidRequest
+        }
+        event.keycode = UInt32(keycode)
+        return event
+    }
+    private static func controlKeyEvent(_ name: String, event initial: ghostty_input_key_s) -> ghostty_input_key_s {
+        var event = initial
+        let keycode: Int
+        if name == "ctrl-c" {
             keycode = kVK_ANSI_C
             event.mods = GHOSTTY_MODS_CTRL
             event.unshifted_codepoint = 0x63
-        case "ctrl-d":
+        } else {
             keycode = kVK_ANSI_D
             event.mods = GHOSTTY_MODS_CTRL
             event.unshifted_codepoint = 0x64
-        default:
-            throw LocalAPIError.invalidRequest
+
         }
         event.keycode = UInt32(keycode)
         return event

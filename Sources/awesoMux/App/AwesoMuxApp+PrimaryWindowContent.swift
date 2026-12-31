@@ -12,7 +12,7 @@ import os
 
 extension AwesoMuxApp {
     func primaryWindowContent(
-        sshFeaturesBinding: Binding<RemoteAdditionalSSHFeaturesSheetPresenter.Request?>
+        sshFeaturesBinding: Binding<RemoteSSHFeaturesSheetPresenter.Request?>
     ) -> some View {
         primaryWorkspaceContent
             .sheet(

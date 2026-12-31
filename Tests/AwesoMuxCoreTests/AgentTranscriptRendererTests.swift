@@ -25,9 +25,7 @@ import Testing
             provider: provider,
             chrome: .unlocalizedFallback(agentKind: agentKind),
             sessionID: Self.sessionID,
-            hasEarlierBytes: hasEarlierBytes,
-            isFinalWindow: isFinalWindow,
-            budgetBytes: budgetBytes
+            window: .init(hasEarlierBytes: hasEarlierBytes, isFinalWindow: isFinalWindow, budgetBytes: budgetBytes)
         )
     }
 
@@ -78,7 +76,7 @@ import Testing
                 #"{"id":"abandoned","parentId":"root","type":"message","message":{"role":"assistant","content":"abandoned answer"}}"#,
                 #"{"id":"retry","parentId":"root","type":"message","message":{"role":"assistant","content":"active answer"}}"#,
             ],
-            provider: .pi,
+            provider: .piAgent,
             agentKind: .pi
         )
 

@@ -1,4 +1,5 @@
 import Foundation
+import UnicodeHygiene
 
 /// Only the current lookup may clear loading or open its menu.
 struct BranchMenuLoadState {
@@ -60,7 +61,7 @@ struct BranchListCommandRunner: Sendable {
 /// the inserted checkout command.
 enum BranchListMenuModel {
     static func parse(_ data: Data) -> [String] {
-        let text = String(decoding: data, as: UTF8.self)
+        let text = UnicodeHygiene.repairedUTF8(data)
         var lines =
             text
             .split(whereSeparator: { $0 == "\n" || $0 == "\r" })

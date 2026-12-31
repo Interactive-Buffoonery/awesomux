@@ -29,9 +29,12 @@ enum AppDialog {
     ) -> AwModal {
         let modalContent = content()
         return AwModal(title: configuration.title) { finish in
-            AwModalView(configuration: configuration, content: { modalContent }) { decision in
-                finish(decision == .confirm ? .OK : .cancel)
-            }
+            AwModalView(
+                configuration: configuration, content: { modalContent },
+                onDecision: { decision in
+                    finish(decision == .confirm ? .OK : .cancel)
+                }
+            )
             .dialogAppearance()
         }
     }
@@ -71,6 +74,7 @@ enum AppDialog {
             for observer in observers { center.removeObserver(observer) }
             continuation.finish()
         }
+
         var iterator = events.makeAsyncIterator()
         while !parent.isVisible || parent.attachedSheet != nil {
             guard parent.isVisible || parent.isMiniaturized || NSApp.isHidden,

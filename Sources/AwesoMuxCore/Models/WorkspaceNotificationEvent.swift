@@ -116,33 +116,7 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
 
         var result: [TerminalSession.ID: String] = [:]
         for titleGroup in Dictionary(grouping: sources, by: \.titleKey).values {
-            var resolved: [TerminalSession.ID: String] = [:]
-            let maximumDepth = titleGroup.map(\.directoryComponents.count).max() ?? 0
-            if maximumDepth > 0 {
-                for depth in 1...maximumDepth {
-                    var sourcesByContext: [String: [ContextSource]] = [:]
-                    for source in titleGroup where resolved[source.sessionID] == nil {
-                        guard let context = source.directoryContext(depth: depth) else {
-                            continue
-                        }
-
-                        sourcesByContext[context, default: []].append(source)
-                    }
-
-                    for (context, matchingSources) in sourcesByContext where matchingSources.count == 1 {
-                        resolved[matchingSources[0].sessionID] = context
-                    }
-                }
-            }
-
-            for source in titleGroup where resolved[source.sessionID] == nil {
-                guard let fallback = source.fallbackContext else {
-                    continue
-                }
-
-                resolved[source.sessionID] = fallback
-            }
-
+            let resolved = directoryContexts(for: titleGroup)
             // Exact-duplicate tiebreaker: sessions sharing an identical resolved
             // context (same title + group + cwd) can't be split by path. Append
             // a stable ordinal, in source order, so notifications stay
@@ -168,6 +142,36 @@ public struct WorkspaceNotificationEvent: Equatable, Sendable {
         }
 
         return result
+    }
+
+    private static func directoryContexts(for titleGroup: [ContextSource]) -> [TerminalSession.ID: String] {
+        var resolved: [TerminalSession.ID: String] = [:]
+        let maximumDepth = titleGroup.map(\.directoryComponents.count).max() ?? 0
+        if maximumDepth > 0 {
+            for depth in 1...maximumDepth {
+                var sourcesByContext: [String: [ContextSource]] = [:]
+                for source in titleGroup where resolved[source.sessionID] == nil {
+                    guard let context = source.directoryContext(depth: depth) else {
+                        continue
+                    }
+
+                    sourcesByContext[context, default: []].append(source)
+                }
+
+                for (context, matchingSources) in sourcesByContext where matchingSources.count == 1 {
+                    resolved[matchingSources[0].sessionID] = context
+                }
+            }
+        }
+
+        for source in titleGroup where resolved[source.sessionID] == nil {
+            guard let fallback = source.fallbackContext else {
+                continue
+            }
+
+            resolved[source.sessionID] = fallback
+        }
+        return resolved
     }
 
     private static func defaultDisplayContext(

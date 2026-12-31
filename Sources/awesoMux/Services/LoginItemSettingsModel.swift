@@ -20,7 +20,7 @@ final class LoginItemSettingsModel {
     enum DisplayStatus: Equatable {
         case unknown
         case off
-        case on
+        case enabled
         case needsApproval
     }
 
@@ -34,7 +34,7 @@ final class LoginItemSettingsModel {
     }
 
     var isRequested: Bool {
-        status == .on || status == .needsApproval
+        status == .enabled || status == .needsApproval
     }
 
     var statusLabel: String {
@@ -43,7 +43,7 @@ final class LoginItemSettingsModel {
             String(localized: "Checking…", comment: "Settings label while the Open at Login status is being fetched.")
         case .off:
             String(localized: "Off", comment: "Settings label when Open at Login is disabled.")
-        case .on:
+        case .enabled:
             String(localized: "On", comment: "Settings label when Open at Login is enabled.")
         case .needsApproval:
             String(localized: "Needs approval", comment: "Settings label when Open at Login requires approval in System Settings.")
@@ -62,7 +62,7 @@ final class LoginItemSettingsModel {
                 localized: "awesoMux is not registered as a macOS login item.",
                 comment: "Settings hint when Open at Login is disabled."
             )
-        case .on:
+        case .enabled:
             String(
                 localized: "macOS will open awesoMux when you log in.",
                 comment: "Settings hint when Open at Login is enabled."
@@ -88,7 +88,7 @@ final class LoginItemSettingsModel {
 
     func refresh(clearsResolvedError: Bool = true) {
         status = Self.displayStatus(for: service.status())
-        if clearsResolvedError && (status == .on || status == .off) {
+        if clearsResolvedError && (status == .enabled || status == .off) {
             errorMessage = nil
         }
     }
@@ -109,7 +109,7 @@ final class LoginItemSettingsModel {
     nonisolated static func displayStatus(for status: SMAppService.Status) -> DisplayStatus {
         switch status {
         case .enabled:
-            .on
+            .enabled
         case .requiresApproval:
             .needsApproval
         case .notRegistered:

@@ -29,25 +29,25 @@ struct GhosttyRuntimeConfigBuildTests {
         #expect(runtime.cachedSurfaceView(for: pane.id) === view)
         #expect(runtime.surfaceCacheRevision == revision)
         #expect(store.selectedSession?.activePaneID == pane.id)
-        Self.expectBackground(runtime.terminalBackgroundColor, approximately: (r: 0, g: 0x33, b: 0x66))
+        Self.expectBackground(runtime.terminalBackgroundColor, approximately: RGB(red: 0, green: 0x33, blue: 0x66))
     }
 
     /// Allow a 1/255 rounding gap per channel: the hex round-trips through
     /// libghostty's 8-bit color struct and back into an sRGB `NSColor`.
     private static func expectBackground(
         _ color: NSColor,
-        approximately hex: (r: Int, g: Int, b: Int),
+        approximately hex: RGB,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let srgb = color.usingColorSpace(.sRGB)
         let actual = (
-            r: Int((srgb?.redComponent ?? 0) * 255 + 0.5),
-            g: Int((srgb?.greenComponent ?? 0) * 255 + 0.5),
-            b: Int((srgb?.blueComponent ?? 0) * 255 + 0.5)
+            red: Int((srgb?.redComponent ?? 0) * 255 + 0.5),
+            green: Int((srgb?.greenComponent ?? 0) * 255 + 0.5),
+            blue: Int((srgb?.blueComponent ?? 0) * 255 + 0.5)
         )
-        #expect(actual.r == hex.r, sourceLocation: sourceLocation)
-        #expect(actual.g == hex.g, sourceLocation: sourceLocation)
-        #expect(actual.b == hex.b, sourceLocation: sourceLocation)
+        #expect(actual.red == hex.red, sourceLocation: sourceLocation)
+        #expect(actual.green == hex.green, sourceLocation: sourceLocation)
+        #expect(actual.blue == hex.blue, sourceLocation: sourceLocation)
     }
 
     private static func customBackground(_ hex: String) -> TerminalAppearancePreferences {
@@ -65,8 +65,14 @@ struct GhosttyRuntimeConfigBuildTests {
         runtime.applyTerminalAppearance(Self.customBackground("#003366"))
         Self.expectBackground(
             runtime.terminalBackgroundColor,
-            approximately: (r: 0x00, g: 0x33, b: 0x66)
+            approximately: RGB(red: 0x00, green: 0x33, blue: 0x66)
         )
     }
 
+}
+
+private struct RGB {
+    let red: Int
+    let green: Int
+    let blue: Int
 }

@@ -158,11 +158,9 @@ extension AwesoMuxApp {
 
         BranchChangesCompletion.apply(
             result,
-            paneID: render.paneID,
+            source: (render.paneID, ticket),
             originatingDocumentID: render.originatingDocumentID,
-            ticket: ticket,
-            store: sessionStore,
-            coordinator: coordinator,
+            target: (sessionStore, coordinator),
             completeWrite: { opener.completeWrite(at: $0) },
             alert: { failure in
                 reportFailure(failure)

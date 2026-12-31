@@ -179,23 +179,7 @@ extension SessionStore {
         // and risk reclassify must run after titles/document side effects even
         // when that rebuild was a no-op dedupe (composition rule: multi-commit OK).
         if decision.appliesPaneUpdate {
-            // This is the highest-frequency call into the reducer — every agent
-            // runtime event, including a same-state repeat Claude Code emits
-            // continuously. Local copy + didMutate gate (see `applyPaneUpdate`)
-            // so a same-state repeat skips both the `mutableGroups` write and the
-            // unread commit, instead of firing a whole-store @Observable publish for
-            // nothing.
-            var session = mutableGroups[position.groupIndex].sessions[position.sessionIndex]
-            let outcome = WorkspaceAttentionReducer.updatePane(
-                &session,
-                paneID: paneID,
-                update: decision.update,
-                now: now
-            )
-            if outcome.didMutate {
-                mutableGroups[position.groupIndex].sessions[position.sessionIndex] = session
-                commit(WorkspaceMutationEffect(unreadChange: outcome.unreadChange), now: now)
-            }
+            applyRuntimeUpdate(decision, paneID: paneID, position: position, now: now)
         }
 
         // Accepted runtime decisions can latch identity without changing pane
@@ -204,27 +188,7 @@ extension SessionStore {
             reconcileLocalAPIAssignment(pane, workspaceID: sessionID)
         }
 
-        // A `.rename` event resolves to a pane-title action that the reducer
-        // already gated through dedupe + staleness; apply it to the same pane.
-        switch decision.paneTitleAction {
-        case .rename(let title):
-            if let session = PaneLayoutReducer.renamePane(
-                in: mutableGroups[position.groupIndex].sessions[position.sessionIndex],
-                paneID: paneID,
-                title: title
-            ) {
-                mutableGroups[position.groupIndex].sessions[position.sessionIndex] = session
-            }
-        case .reset:
-            if let session = PaneLayoutReducer.resetPaneTitle(
-                in: mutableGroups[position.groupIndex].sessions[position.sessionIndex],
-                paneID: paneID
-            ) {
-                mutableGroups[position.groupIndex].sessions[position.sessionIndex] = session
-            }
-        case nil:
-            break
-        }
+        applyRuntimeTitle(decision, paneID: paneID, position: position)
 
         switch decision.documentPaneAction {
         case .open(let url):
@@ -261,6 +225,54 @@ extension SessionStore {
             now: now
         )
         return true
+    }
+
+    private func applyRuntimeUpdate(
+        _ decision: AgentRuntimeEventReducer.Decision, paneID: TerminalPane.ID, position: SessionStoreIndex.Position, now: Date
+    ) {
+        // This is the highest-frequency call into the reducer — every agent
+        // runtime event, including a same-state repeat Claude Code emits
+        // continuously. Local copy + didMutate gate (see `applyPaneUpdate`)
+        // so a same-state repeat skips both the `mutableGroups` write and the
+        // unread commit, instead of firing a whole-store @Observable publish for
+        // nothing.
+        var session = mutableGroups[position.groupIndex].sessions[position.sessionIndex]
+        let outcome = WorkspaceAttentionReducer.updatePane(
+            &session,
+            paneID: paneID,
+            update: decision.update,
+            now: now
+        )
+        if outcome.didMutate {
+            mutableGroups[position.groupIndex].sessions[position.sessionIndex] = session
+            commit(WorkspaceMutationEffect(unreadChange: outcome.unreadChange), now: now)
+        }
+    }
+
+    private func applyRuntimeTitle(
+        _ decision: AgentRuntimeEventReducer.Decision, paneID: TerminalPane.ID, position: SessionStoreIndex.Position
+    ) {
+        // A `.rename` event resolves to a pane-title action that the reducer
+        // already gated through dedupe + staleness; apply it to the same pane.
+        switch decision.paneTitleAction {
+        case .rename(let title):
+            if let session = PaneLayoutReducer.renamePane(
+                in: mutableGroups[position.groupIndex].sessions[position.sessionIndex],
+                paneID: paneID,
+                title: title
+            ) {
+                mutableGroups[position.groupIndex].sessions[position.sessionIndex] = session
+            }
+        case .reset:
+            if let session = PaneLayoutReducer.resetPaneTitle(
+                in: mutableGroups[position.groupIndex].sessions[position.sessionIndex],
+                paneID: paneID
+            ) {
+                mutableGroups[position.groupIndex].sessions[position.sessionIndex] = session
+            }
+        case nil:
+            break
+        }
     }
 
     public func updatePane(

@@ -136,13 +136,11 @@ final class TerminalPanelController {
     nonisolated static func displayChangeResize(
         isResizing: Bool,
         userPositioned: Bool,
-        storedSize: CGSize?,
-        defaultSize: CGSize,
+        size: CGSize,
         currentOrigin: CGPoint,
         newScreenVisibleFrame: CGRect
     ) -> DisplayChangeResize {
         guard !isResizing else { return .skip }
-        let size = storedSize ?? defaultSize
         guard userPositioned else { return .reanchor(size: size) }
         return .applyFrame(
             CGRect(

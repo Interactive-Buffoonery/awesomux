@@ -346,15 +346,12 @@ extension GhosttyRuntime {
             }
 
             if let maximumBytes, item.len > maximumBytes { return nil }
-            // Copy the borrowed bytes before the callback returns. This initializer
+            // Copy the borrowed bytes before the callback returns. The decoder
             // repairs invalid UTF-8 and preserves embedded nulls in terminal output.
             guard item.len > 0 else { return "" }
             let source = UnsafeRawPointer(item.data).assumingMemoryBound(to: UInt8.self)
-            return String(unsafeUninitializedCapacity: item.len) { buffer in
-                guard let destination = buffer.baseAddress else { return 0 }
-                destination.initialize(from: source, count: item.len)
-                return item.len
-            }
+            return UnicodeHygiene.repairedUTF8(UnsafeBufferPointer(start: source, count: item.len))
+
         }
 
         return nil

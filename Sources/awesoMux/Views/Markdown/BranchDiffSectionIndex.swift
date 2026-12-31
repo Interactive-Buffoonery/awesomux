@@ -92,58 +92,61 @@ struct BranchDiffSectionIndex: Equatable {
             let occurrence = occurrences[keyText, default: 0]
             occurrences[keyText] = occurrence + 1
             let title = slice.map(\.text).joined()
-            // The fence, if any, starts after the heading's own block separator.
-            var fenceStart = heading.upperBound
-            if fenceStart < runs.count, runs[fenceStart].style == .blockSeparator { fenceStart += 1 }
-            var fenceEnd = fenceStart
-            var added = 0, removed = 0
-            var hunks: [Hunk] = []
-            if fenceStart < runs.count, case .diffLine = runs[fenceStart].style {
-                scan: while fenceEnd < runs.count {
-                    let run = runs[fenceEnd]
-                    switch run.style {
-                    case .diffLine(let kind):
-                        switch kind {
-                        case .added: added += 1
-                        case .removed: removed += 1
-                        case .hunk: hunks.append(Hunk(runIndex: fenceEnd, header: Self.parseHunkHeader(run.text)))
-                        case .meta, .context: break
-                        }
-                    case .code:
-                        // Past AttributedMarkdownBuilder.maximumDiffFenceLines the
-                        // fence tail is one run; count it so the badge stays honest.
-                        // No hunks here: the run has no per-line geometry.
-                        for line in run.text.split(separator: "\n", omittingEmptySubsequences: false) {
-                            switch DiffLineKind(line: line) {
-                            case .added: added += 1
-                            case .removed: removed += 1
-                            default: break
-                            }
-                        }
-                    case .blockSeparator where run.text == "\n":
-                        break  // a line break inside the fence
-                    default:
-                        break scan  // the "\n\n" after the fence, or the next block
-                    }
-                    fenceEnd += 1
-                }
-            }
-            // A fold removes the heading's separator plus the fence, and keeps
-            // the "\n\n" after the fence for whatever follows. A fence-less
-            // heading has an empty range and is not foldable.
-            let bodyRuns =
-                fenceEnd > fenceStart
-                ? heading.upperBound..<fenceEnd : heading.upperBound..<heading.upperBound
-            sections.append(
-                Section(
-                    key: Self.key(keyText: keyText, occurrence: occurrence),
-                    title: title,
-                    headingRuns: heading,
-                    bodyRuns: bodyRuns,
-                    added: added, removed: removed, hunks: hunks))
+            sections.append(Self.section(in: runs, heading: heading, keyText: keyText, occurrence: occurrence, title: title))
         }
         self.sections = sections
         self.sectionsByKey = Dictionary(sections.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func section(in runs: [RenderedRun], heading: Range<Int>, keyText: String, occurrence: Int, title: String) -> Section {
+        // The fence, if any, starts after the heading's own block separator.
+        var fenceStart = heading.upperBound
+        if fenceStart < runs.count, runs[fenceStart].style == .blockSeparator { fenceStart += 1 }
+        var fenceEnd = fenceStart
+        var added = 0, removed = 0
+        var hunks: [Hunk] = []
+        func count(_ kind: DiffLineKind) {
+            if kind == .added { added += 1 }
+            if kind == .removed { removed += 1 }
+        }
+        if fenceStart < runs.count, case .diffLine = runs[fenceStart].style {
+            scan: while fenceEnd < runs.count {
+                let run = runs[fenceEnd]
+                switch run.style {
+                case .diffLine(let kind):
+                    if kind == .hunk {
+                        hunks.append(Hunk(runIndex: fenceEnd, header: Self.parseHunkHeader(run.text)))
+                    } else {
+                        count(kind)
+                    }
+                case .code:
+                    // Past AttributedMarkdownBuilder.maximumDiffFenceLines the
+                    // fence tail is one run; count it so the badge stays honest.
+                    // No hunks here: the run has no per-line geometry.
+                    for line in run.text.split(separator: "\n", omittingEmptySubsequences: false) {
+                        count(DiffLineKind(line: line))
+                    }
+                case .blockSeparator where run.text == "\n":
+                    break  // a line break inside the fence
+                default:
+                    break scan  // the "\n\n" after the fence, or the next block
+                }
+                fenceEnd += 1
+            }
+        }
+        // A fold removes the heading's separator plus the fence, and keeps
+        // the "\n\n" after the fence for whatever follows. A fence-less
+        // heading has an empty range and is not foldable.
+        let bodyRuns =
+            fenceEnd > fenceStart
+            ? heading.upperBound..<fenceEnd : heading.upperBound..<heading.upperBound
+
+        return Section(
+            key: Self.key(keyText: keyText, occurrence: occurrence),
+            title: title,
+            headingRuns: heading,
+            bodyRuns: bodyRuns,
+            added: added, removed: removed, hunks: hunks)
     }
 
     /// `@@ -a[,b] +c[,d] @@…`; a missing length means 1. Anything else returns

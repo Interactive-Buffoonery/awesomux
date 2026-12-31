@@ -31,9 +31,8 @@ public extension SessionStore {
                         try workspace.panes.filter { !$0.isBrowser }.map { try localAPIPane($0, workspaceID: workspace.id) }
                     }
                 } else {
-                    let (workspace, anchor, target) = try resolveLocalAPIPane(request, scope: lease.statusScope)
                     pane = try mutateLocalAPIPane(
-                        target, in: workspace, anchor: anchor,
+                        scope: lease.statusScope,
                         operation: operation, request: request, didSplit: didSplit, didClose: didClose
                     )
                 }
@@ -98,14 +97,13 @@ public extension SessionStore {
     }
 
     private func mutateLocalAPIPane(
-        _ target: LocalAPIPane,
-        in workspace: TerminalSession,
-        anchor: TerminalPane,
+        scope: LocalAPITargetScope,
         operation: LocalAPIOperation,
         request: LocalAPIRequest,
         didSplit: (UUID, UUID) -> Void,
         didClose: (UUID, TerminalSession?) -> Void
     ) throws -> LocalAPIPane {
+        let (workspace, anchor, target) = try resolveLocalAPIPane(request, scope: scope)
         let workspaceID = target.workspaceID
         let paneID = target.paneID
         switch operation {

@@ -52,11 +52,11 @@ struct DaemonRecoveryMetadataSynchronizerTests {
             sleepUntil: { requested in
                 #expect(requested == deadline)
                 await gate.wait()
-            }
-        ) { _, metadata in
-            titles.append(metadata.workspaceTitle)
-            return false
-        }
+            },
+            writer: { _, metadata in
+                titles.append(metadata.workspaceTitle)
+                return false
+            })
         var group = fixture(id: id)
         await synchronizer.synchronize(groups: [group])
         #expect(await waitUntil { gate.waiterCount == 1 })

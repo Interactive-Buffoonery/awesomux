@@ -117,10 +117,8 @@ extension SidebarSplitController {
         }
         overlayAnimator?.setPresented(
             presented,
-            width: sidebarHostClipView.bounds.width,
-            position: sidebarPosition,
-            transition: transition,
-            reduceMotion: reduceMotion
+            placement: .init(width: sidebarHostClipView.bounds.width, position: sidebarPosition),
+            transition: reduceMotion ? .immediate : transition
         ) { [weak self] _ in
             self?.finishOverlayTransition(presented: presented)
         }

@@ -148,33 +148,7 @@ struct BoundedCommandRunner: Sendable {
                     maxBytes: maxOutputBytes
                 )
 
-                // Drain stdout continuously so the child can never block on a full
-                // pipe (e.g. `git status` in a very dirty repo). An empty chunk is
-                // EOF (all write ends closed).
-                handle.stdout.fileHandleForReading.readabilityHandler = { fileHandle in
-                    let chunk = fileHandle.availableData
-                    if chunk.isEmpty {
-                        state.markDrained()
-                    } else {
-                        state.append(chunk)
-                    }
-                }
-
-                handle.process.terminationHandler = { process in
-                    state.markExited(status: process.terminationStatus)
-                    // Bounded fallback: if EOF never arrives because a descendant
-                    // inherited stdout and holds it open, resume after a short grace
-                    // rather than blocking forever. We resolve to `.failed` (not the
-                    // partial buffer): without EOF we can't prove the output is
-                    // complete, and a silently-undercounted dirty chip is worse than
-                    // none. The normal path resumes immediately once EOF + exit
-                    // coincide, so this grace only fires in the pathological case.
-                    Task {
-                        try? await delay(.milliseconds(500))
-                        state.resumeUndrainedAsFailureIfExited()
-                    }
-                }
-
+                Self.observe(handle, state: state, delay: delay)
                 beforeLaunch()
                 do {
                     guard try handle.runUnlessCancelled() else {
@@ -205,6 +179,39 @@ struct BoundedCommandRunner: Sendable {
                 handle.killIfRunning()
             }
         }
+    }
+
+}
+
+extension BoundedCommandRunner {
+    private static func observe(_ handle: ProcessHandle, state: RunState, delay: @escaping Delay) {
+        // Drain stdout continuously so the child can never block on a full
+        // pipe (e.g. `git status` in a very dirty repo). An empty chunk is
+        // EOF (all write ends closed).
+        handle.stdout.fileHandleForReading.readabilityHandler = { fileHandle in
+            let chunk = fileHandle.availableData
+            if chunk.isEmpty {
+                state.markDrained()
+            } else {
+                state.append(chunk)
+            }
+        }
+
+        handle.process.terminationHandler = { process in
+            state.markExited(status: process.terminationStatus)
+            // Bounded fallback: if EOF never arrives because a descendant
+            // inherited stdout and holds it open, resume after a short grace
+            // rather than blocking forever. We resolve to `.failed` (not the
+            // partial buffer): without EOF we can't prove the output is
+            // complete, and a silently-undercounted dirty chip is worse than
+            // none. The normal path resumes immediately once EOF + exit
+            // coincide, so this grace only fires in the pathological case.
+            Task {
+                try? await delay(.milliseconds(500))
+                state.resumeUndrainedAsFailureIfExited()
+            }
+        }
+
     }
 
     /// Single-resume state for one `run`. Coordinates the readability handler

@@ -92,19 +92,43 @@ struct TerminalPanelWindowTests {
             controller.evictFloatingSlot(for: workspace.id)
             panel.close()
         }
-        let controllerKeyStateChanged = panel.onKeyStateChanged
-        var trueFocusCallbackCount = 0
-        panel.onKeyStateChanged = { isKey in
-            if isKey {
-                trueFocusCallbackCount += 1
-            }
-            controllerKeyStateChanged?(isKey)
-        }
+        let focusCallbackCount = trackFocusCallbacks(on: panel)
         panel.becomeKey()
 
         #expect(controller.isPanelFocused)
-        #expect(trueFocusCallbackCount == 1)
+        #expect(focusCallbackCount() == 1)
 
+        let (queuedMouseEvent, queuedMomentumEvent) = try queuedEvents(for: panel)
+
+        panel.resignKey()
+
+        #expect(!controller.isPanelFocused)
+
+        controller.evictFloatingSlot(for: workspace.id)
+        panel.sendEvent(queuedMouseEvent)
+        panel.sendEvent(queuedMomentumEvent)
+
+        #expect(!panel.isPointerRekeyEnabled)
+        #expect(!panel.canBecomeKey)
+        #expect(!controller.isPanelFocused)
+        #expect(focusCallbackCount() == 1)
+
+        controller.show(
+            relativeTo: nil,
+            sessionStore: sessionStore,
+            ghosttyRuntime: runtime,
+            appSettingsStore: settingsStore,
+            announcement: .none
+        )
+        panel.becomeKey()
+
+        #expect(panel.isPointerRekeyEnabled)
+        #expect(panel.canBecomeKey)
+        #expect(controller.isPanelFocused)
+        #expect(focusCallbackCount() == 2)
+    }
+
+    private func queuedEvents(for panel: TerminalPanelWindow) throws -> (NSEvent, NSEvent) {
         let queuedMouseEvent = try #require(
             NSEvent.mouseEvent(
                 with: .leftMouseDown,
@@ -128,33 +152,19 @@ struct TerminalPanelWindowTests {
             ))
         scrollEvent.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2)
         let queuedMomentumEvent = try #require(NSEvent(cgEvent: scrollEvent))
+        return (queuedMouseEvent, queuedMomentumEvent)
+    }
 
-        panel.resignKey()
-
-        #expect(!controller.isPanelFocused)
-
-        controller.evictFloatingSlot(for: workspace.id)
-        panel.sendEvent(queuedMouseEvent)
-        panel.sendEvent(queuedMomentumEvent)
-
-        #expect(!panel.isPointerRekeyEnabled)
-        #expect(!panel.canBecomeKey)
-        #expect(!controller.isPanelFocused)
-        #expect(trueFocusCallbackCount == 1)
-
-        controller.show(
-            relativeTo: nil,
-            sessionStore: sessionStore,
-            ghosttyRuntime: runtime,
-            appSettingsStore: settingsStore,
-            announcement: .none
-        )
-        panel.becomeKey()
-
-        #expect(panel.isPointerRekeyEnabled)
-        #expect(panel.canBecomeKey)
-        #expect(controller.isPanelFocused)
-        #expect(trueFocusCallbackCount == 2)
+    private func trackFocusCallbacks(on panel: TerminalPanelWindow) -> () -> Int {
+        let controllerKeyStateChanged = panel.onKeyStateChanged
+        var trueFocusCallbackCount = 0
+        panel.onKeyStateChanged = { isKey in
+            if isKey {
+                trueFocusCallbackCount += 1
+            }
+            controllerKeyStateChanged?(isKey)
+        }
+        return { trueFocusCallbackCount }
     }
 }
 

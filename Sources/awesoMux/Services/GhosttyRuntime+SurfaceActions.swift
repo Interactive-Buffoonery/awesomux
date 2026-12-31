@@ -251,7 +251,7 @@ extension GhosttyRuntime {
     ) -> SecureInputCoordinator.Mode? {
         switch mode {
         case GHOSTTY_SECURE_INPUT_ON:
-            return .on
+            return .enabled
         case GHOSTTY_SECURE_INPUT_OFF:
             return .off
         case GHOSTTY_SECURE_INPUT_TOGGLE:

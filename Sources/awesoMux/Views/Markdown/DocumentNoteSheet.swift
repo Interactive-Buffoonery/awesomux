@@ -206,7 +206,9 @@ struct DocumentNoteSheet: View {
             .frame(minHeight: 220)
         }
     }
+}
 
+extension DocumentNoteSheet {
     private func save() {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }

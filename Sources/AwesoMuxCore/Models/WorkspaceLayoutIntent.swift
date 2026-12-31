@@ -64,13 +64,6 @@ public struct WorkspaceLayoutIntent: Hashable, Sendable, Codable {
             return min(max(value, 0.15), 0.85)
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case orientation
-            case firstFraction
-            case first
-            case second
-        }
-
         // Route decode through the clamping memberwise init — synthesized
         // `init(from:)` would assign `firstFraction` directly and let a hostile
         // preset carry an out-of-range or non-finite fraction.
@@ -231,5 +224,14 @@ public extension TerminalPaneLayout {
                 return nil
             }
         }
+    }
+}
+
+extension WorkspaceLayoutIntent.SplitIntent {
+    private enum CodingKeys: String, CodingKey {
+        case orientation
+        case firstFraction
+        case first
+        case second
     }
 }

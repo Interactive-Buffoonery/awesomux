@@ -49,10 +49,10 @@ struct AgentPluginMarketplaceRef: Equatable, Sendable {
     private struct MarketplaceManifest: Decodable {
         let name: String
         let plugins: [Plugin]
+    }
 
-        struct Plugin: Decodable {
-            let name: String
-        }
+    private struct Plugin: Decodable {
+        let name: String
     }
 }
 

@@ -9,11 +9,11 @@ enum AgentTranscriptCompletion {
         _ result: Result<OpenedAgentTranscript, AgentTranscriptOpenFailure>,
         paneID: TerminalPane.ID,
         store: SessionStore,
-        completeWrite: (URL) -> Void,
-        schedulePrune: () -> Void,
+        cache: ((URL) -> Void, () -> Void),
         alert: (AgentTranscriptOpenFailure) -> Void,
         requestFocus: ((DocumentPane.ID, TerminalSession.ID) -> Void)? = nil
     ) {
+        let (completeWrite, schedulePrune) = cache
         switch result {
         case .success(let opened):
             defer {

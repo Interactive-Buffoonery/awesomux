@@ -25,11 +25,9 @@ enum BranchChangesCompletion {
     ///   so the click the user made is visibly accounted for.
     static func apply(
         _ result: Result<OpenedBranchChanges, BranchChangesFailure>,
-        paneID: TerminalPane.ID,
+        source: (TerminalPane.ID, Int),
         originatingDocumentID: DocumentPane.ID? = nil,
-        ticket: Int,
-        store: SessionStore,
-        coordinator: BranchChangesCoordinator,
+        target: (SessionStore, BranchChangesCoordinator),
         completeWrite: (URL) -> Void,
         alert: (BranchChangesFailure) -> Void,
         comparisonDidChange: ((BranchChangesIdentity) -> Void)? = nil,
@@ -38,6 +36,8 @@ enum BranchChangesCompletion {
         didApply: (() -> Void)? = nil,
         announce: Bool = true
     ) {
+        let (paneID, ticket) = source
+        let (store, coordinator) = target
         finalizeWrite(
             result,
             ticket: ticket,
@@ -67,49 +67,15 @@ enum BranchChangesCompletion {
                 alert(.paneClosed)
                 return
             }
-            let tabID: DocumentPane.ID
-            let documentOwnerID: TerminalSession.ID
-            let comparisonChanged: Bool
-            if let originatingDocumentID {
-                guard
-                    let replacement = store.replaceBranchChangesDocumentPane(
-                        documentID: originatingDocumentID,
-                        fileURL: opened.fileURL,
-                        identity: opened.identity
-                    )
-                else {
-                    return
-                }
-                tabID = originatingDocumentID
-                documentOwnerID = replacement.sessionID
-                comparisonChanged = replacement.comparisonChanged
-            } else if let openedTabID = store.openDocumentPane(
-                fileURL: opened.fileURL,
-                in: ownerID,
-                associatedWith: paneID,
-                branchChangesIdentity: opened.identity
-            ) {
-                tabID = openedTabID
-                documentOwnerID = ownerID
-                comparisonChanged = false
-            } else {
-                // The workspace went away while the diff ran. No alert — there
-                // is nothing left to act on, and the user closed it themselves —
-                // but silence would read as a dead command to anyone listening.
-                TerminalAccessibilityAnnouncer.announce(
-                    String(
-                        localized: "The workspace closed before the changes could open.",
-                        comment:
-                            "VoiceOver announcement when a rendered branch diff has no workspace left to open into"
-                    )
-                )
-                return
-            }
+            guard
+                let applied = applyDocument(
+                    opened, paneID: paneID, ownerID: ownerID, originatingDocumentID: originatingDocumentID, store: store)
+            else { return }
             didApply?()
-            requestFocus?(tabID, documentOwnerID)
+            requestFocus?(applied.tabID, applied.ownerID)
             guard announce else { return }
             let supersededTab = coordinator.supersededRefreshTab(for: paneID)
-            if let supersededTab, supersededTab != tabID, store.containsDocumentTab(supersededTab) {
+            if let supersededTab, supersededTab != applied.tabID, store.containsDocumentTab(supersededTab) {
                 refreshWasSuperseded?(opened.identity)
                 TerminalAccessibilityAnnouncer.announce(
                     String(
@@ -118,7 +84,7 @@ enum BranchChangesCompletion {
                             "VoiceOver announcement when Show Branch Changes cancels a tab's in-flight Refresh and opens its newer comparison in a different tab"
                     )
                 )
-            } else if comparisonChanged {
+            } else if applied.comparisonChanged {
                 comparisonDidChange?(opened.identity)
                 TerminalAccessibilityAnnouncer.announce(
                     String(
@@ -128,29 +94,81 @@ enum BranchChangesCompletion {
                     )
                 )
             } else {
-                let announcement =
-                    if originatingDocumentID == nil {
-                        String(
-                            localized: "Branch changes opened.",
-                            comment:
-                                "VoiceOver announcement after a rendered branch diff opens in a document tab"
-                        )
-                    } else {
-                        String(
-                            localized: "Branch changes refreshed.",
-                            comment:
-                                "VoiceOver announcement after an open branch diff refreshes in place"
-                        )
-                    }
-                TerminalAccessibilityAnnouncer.announce(
-                    announcement
-                )
+                announceSuccess(refresh: originatingDocumentID != nil)
             }
         case .failure(let failure):
             alert(failure)
         }
     }
 
+    private struct AppliedDocument {
+        let tabID: DocumentPane.ID
+        let ownerID: TerminalSession.ID
+        let comparisonChanged: Bool
+    }
+    private static func applyDocument(
+        _ opened: OpenedBranchChanges, paneID: TerminalPane.ID, ownerID: TerminalSession.ID, originatingDocumentID: DocumentPane.ID?,
+        store: SessionStore
+    ) -> AppliedDocument? {
+        let tabID: DocumentPane.ID
+        let documentOwnerID: TerminalSession.ID
+        let comparisonChanged: Bool
+        if let originatingDocumentID {
+            guard
+                let replacement = store.replaceBranchChangesDocumentPane(
+                    documentID: originatingDocumentID,
+                    fileURL: opened.fileURL,
+                    identity: opened.identity
+                )
+            else {
+                return nil
+            }
+            tabID = originatingDocumentID
+            documentOwnerID = replacement.sessionID
+            comparisonChanged = replacement.comparisonChanged
+        } else if let openedTabID = store.openDocumentPane(
+            fileURL: opened.fileURL,
+            in: ownerID,
+            associatedWith: paneID,
+            branchChangesIdentity: opened.identity
+        ) {
+            tabID = openedTabID
+            documentOwnerID = ownerID
+            comparisonChanged = false
+        } else {
+            // The workspace went away while the diff ran. No alert — there
+            // is nothing left to act on, and the user closed it themselves —
+            // but silence would read as a dead command to anyone listening.
+            TerminalAccessibilityAnnouncer.announce(
+                String(
+                    localized: "The workspace closed before the changes could open.",
+                    comment:
+                        "VoiceOver announcement when a rendered branch diff has no workspace left to open into"
+                )
+            )
+            return nil
+        }
+        return AppliedDocument(tabID: tabID, ownerID: documentOwnerID, comparisonChanged: comparisonChanged)
+    }
+    private static func announceSuccess(refresh: Bool) {
+        let announcement =
+            if !refresh {
+                String(
+                    localized: "Branch changes opened.",
+                    comment:
+                        "VoiceOver announcement after a rendered branch diff opens in a document tab"
+                )
+            } else {
+                String(
+                    localized: "Branch changes refreshed.",
+                    comment:
+                        "VoiceOver announcement after an open branch diff refreshes in place"
+                )
+            }
+        TerminalAccessibilityAnnouncer.announce(
+            announcement
+        )
+    }
     static func finalizeWrite(
         _ result: Result<OpenedBranchChanges, BranchChangesFailure>,
         ticket: Int,

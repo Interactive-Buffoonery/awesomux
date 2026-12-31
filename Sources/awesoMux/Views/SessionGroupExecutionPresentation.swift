@@ -8,22 +8,7 @@ struct SessionGroupExecutionPresentation: Equatable {
     init(summary: SessionGroupExecutionSummary) {
         switch summary.contents {
         case .empty:
-            if let target = summary.defaultTarget?.sshDestination {
-                visibleText = String(
-                    localized: "SSH default · \(target)",
-                    comment: "Location summary for an empty workspace group with an SSH creation default."
-                )
-                accessibilityText = String(
-                    localized: "SSH creation default \(target), no active remote panes",
-                    comment: "VoiceOver location summary for an empty workspace group with an SSH creation default."
-                )
-            } else {
-                visibleText = nil
-                accessibilityText = String(
-                    localized: "Local creation default",
-                    comment: "VoiceOver location summary for an empty local workspace group."
-                )
-            }
+            (visibleText, accessibilityText) = Self.emptyGroupLabels(summary)
         case .localOnly:
             if let target = summary.defaultTarget?.sshDestination {
                 visibleText = String(
@@ -55,19 +40,45 @@ struct SessionGroupExecutionPresentation: Equatable {
                 localized: "Mixed locations",
                 comment: "Location summary for panes running in more than one local or remote location."
             )
-            let destinations = ListFormatter.localizedString(
-                byJoining: targets.map(\.sshDestination)
+            accessibilityText = Self.mixedLocationDescription(
+                destinations: targets.map(\.sshDestination), includesLocal: includesLocal
             )
-            accessibilityText =
-                includesLocal
-                ? String(
-                    localized: "Local and remote panes on \(destinations)",
-                    comment: "VoiceOver location summary for a group with local and remote panes."
-                )
-                : String(
-                    localized: "Remote panes on \(destinations)",
-                    comment: "VoiceOver location summary for a group with more than one remote destination."
-                )
         }
+    }
+
+    private static func mixedLocationDescription(destinations: [String], includesLocal: Bool) -> String {
+        let destinations = ListFormatter.localizedString(byJoining: destinations)
+        return
+            includesLocal
+            ? String(
+                localized: "Local and remote panes on \(destinations)",
+                comment: "VoiceOver location summary for a group with local and remote panes."
+            )
+            : String(
+                localized: "Remote panes on \(destinations)",
+                comment: "VoiceOver location summary for a group with more than one remote destination."
+            )
+    }
+
+    private static func emptyGroupLabels(_ summary: SessionGroupExecutionSummary) -> (String?, String) {
+        let visibleText: String?
+        let accessibilityText: String
+        if let target = summary.defaultTarget?.sshDestination {
+            visibleText = String(
+                localized: "SSH default · \(target)",
+                comment: "Location summary for an empty workspace group with an SSH creation default."
+            )
+            accessibilityText = String(
+                localized: "SSH creation default \(target), no active remote panes",
+                comment: "VoiceOver location summary for an empty workspace group with an SSH creation default."
+            )
+        } else {
+            visibleText = nil
+            accessibilityText = String(
+                localized: "Local creation default",
+                comment: "VoiceOver location summary for an empty local workspace group."
+            )
+        }
+        return (visibleText, accessibilityText)
     }
 }

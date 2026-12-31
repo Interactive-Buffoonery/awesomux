@@ -15,22 +15,7 @@ public enum WorkspaceEmoji {
         else { return nil }
 
         let scalars = Array(value.unicodeScalars)
-        guard scalars.filter({ $0.value == 0x200D }).count <= 3 else { return nil }
-        for (index, scalar) in scalars.enumerated() {
-            if scalar.properties.isEmojiModifier {
-                guard index > 0, scalars[index - 1].properties.isEmojiModifierBase else { return nil }
-            }
-            if scalar.value == 0xFE0F {
-                guard index > 0, scalars[index - 1].properties.isEmoji,
-                    !scalars[index - 1].properties.isEmojiModifier
-                else { return nil }
-            }
-            if scalar.value == 0x20E3 {
-                guard first.value < 128, index == scalars.count - 1,
-                    scalars.count == 2 || (scalars.count == 3 && scalars[1].value == 0xFE0F)
-                else { return nil }
-            }
-        }
+        guard hasValidModifiers(scalars, first: first) else { return nil }
         if (0x1F1E6...0x1F1FF).contains(first.value) {
             guard scalars.count == 2, scalars.allSatisfy({ (0x1F1E6...0x1F1FF).contains($0.value) })
             else { return nil }
@@ -48,5 +33,25 @@ public enum WorkspaceEmoji {
         }
         // A structurally valid sequence can still lack a single display glyph.
         return value
+    }
+
+    private static func hasValidModifiers(_ scalars: [Unicode.Scalar], first: Unicode.Scalar) -> Bool {
+        guard scalars.filter({ $0.value == 0x200D }).count <= 3 else { return false }
+        for (index, scalar) in scalars.enumerated() {
+            if scalar.properties.isEmojiModifier {
+                guard index > 0, scalars[index - 1].properties.isEmojiModifierBase else { return false }
+            }
+            if scalar.value == 0xFE0F {
+                guard index > 0, scalars[index - 1].properties.isEmoji,
+                    !scalars[index - 1].properties.isEmojiModifier
+                else { return false }
+            }
+            if scalar.value == 0x20E3 {
+                guard first.value < 128, index == scalars.count - 1,
+                    scalars.count == 2 || (scalars.count == 3 && scalars[1].value == 0xFE0F)
+                else { return false }
+            }
+        }
+        return true
     }
 }

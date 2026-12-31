@@ -37,7 +37,14 @@ final class GhosttySurfaceTerminalEventState {
         lastDetectedForegroundIncarnation = foregroundIncarnation
         return true
     }
-    var sshForegroundObservation: (pane: PaneStoreWriteKey, command: String, sampledAt: TimeInterval)?
+
+    struct SSHForegroundObservation {
+        let pane: PaneStoreWriteKey
+        let command: String
+        let sampledAt: TimeInterval
+    }
+
+    var sshForegroundObservation: SSHForegroundObservation?
     /// Last visible sample, independent of the agent's active-screen text.
     var lastAccessibilityScrollbar: SurfaceScrollbar?
     var lastAccessibilityReportedVisibleText: String?
@@ -60,6 +67,7 @@ final class GhosttySurfaceTerminalEventState {
             }
         }
     }
+
     var lastRuntimeEventAppliedAt: TimeInterval?
     var lastRuntimeAttentionEventAppliedAt: TimeInterval?
     /// The pane and foreground Codex process that last delivered a Codex hook.
@@ -94,7 +102,14 @@ final class GhosttySurfaceTerminalEventState {
     /// pane's throttle debt and delays its first title by up to a full window.
     /// `title` is carried so a flush can commit it without `perform()`, which
     /// would leave the item scheduled to fire a second time.
-    var terminalTitleThrottleWorkItem: (item: DispatchWorkItem, pane: PaneStoreWriteKey, title: String)?
+
+    struct PendingTitleWrite {
+        let item: DispatchWorkItem
+        let pane: PaneStoreWriteKey
+        let title: String
+    }
+
+    var terminalTitleThrottleWorkItem: PendingTitleWrite?
     var lastTerminalTitleStoreWrite: (pane: PaneStoreWriteKey, at: TimeInterval)?
 
     var accessibilityOutputWorkItem: DispatchWorkItem?

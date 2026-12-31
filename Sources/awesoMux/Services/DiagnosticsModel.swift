@@ -242,6 +242,9 @@ final class DiagnosticsModel {
         committedCapture?.cancel()
     }
 
+}
+
+extension DiagnosticsModel {
     // MARK: - Capture coordination
 
     private struct CaptureOutcome: Sendable {

@@ -252,14 +252,14 @@ extension GhosttySurfaceNSView {
                 livePane?.hasObservedPendingRemoteSSHProcess == true,
             shouldProbe: shouldProbe,
             pendingTargetIdentity: &pendingSSHForegroundProbeTarget,
-            attemptsRemaining: &remainingSSHForegroundProbes,
-            limit: Self.pendingSSHForegroundProbeLimit
+            attemptsRemaining: &remainingSSHForegroundProbes
         )
 
         resetAgentChromeIfEnteringSSH(justObservedSSHClient: justObservedSSHClient)
 
         refreshForegroundAgent(foregroundCommand, liveness: foregroundProcess.liveness)
     }
+
     private func shouldProbeForeground(_ livePane: TerminalPane?, promptIsAway: Bool?) -> Bool {
         return
             livePane.map { pane in
@@ -282,8 +282,8 @@ extension GhosttySurfaceNSView {
                         && (promptIsAway ?? false)
                 )
             } ?? false
-
     }
+
     private func recordSSHForeground(_ foregroundCommand: String?) {
         if let foregroundCommand,
             ShellRecognition.normalizedCommandName(foregroundCommand) == "ssh"
@@ -292,16 +292,16 @@ extension GhosttySurfaceNSView {
                 // SSH may become observable after its first (now static) frame.
                 terminalEventState.lastDetectedAgentKind = nil
             }
-            terminalEventState.sshForegroundObservation = (
-                PaneStoreWriteKey(sessionID: sessionID, paneID: paneID), foregroundCommand, CACurrentMediaTime()
+
+            terminalEventState.sshForegroundObservation = .init(
+                pane: PaneStoreWriteKey(sessionID: sessionID, paneID: paneID), command: foregroundCommand, sampledAt: CACurrentMediaTime()
             )
         } else {
             terminalEventState.sshForegroundObservation = nil
         }
-
     }
-    private func refreshForegroundAgent(_ foregroundCommand: String?, liveness: ForegroundProcessLiveness) {
 
+    private func refreshForegroundAgent(_ foregroundCommand: String?, liveness: ForegroundProcessLiveness) {
         // Codex's SessionStart hook arrives batched with the first prompt, so a
         // fresh Codex pane shows the generic shell icon until the user types —
         // and its fragile text signature (splash banner / prompt-anchored
@@ -391,5 +391,4 @@ extension GhosttySurfaceNSView {
         else { return }
         sessionStore.noteRemoteSSHLoginObserved(sessionID: sessionID, paneID: paneID)
     }
-
 }

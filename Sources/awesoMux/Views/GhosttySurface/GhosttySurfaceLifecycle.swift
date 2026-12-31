@@ -2,6 +2,7 @@ import AppKit
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import GhosttyKit
+import UnicodeHygiene
 
 extension GhosttySurfaceNSView {
     override func viewDidChangeBackingProperties() {
@@ -205,7 +206,7 @@ extension GhosttySurfaceNSView {
         guard let data = try? await BridgeExecChannel.run(command: command, stdin: nil) else {
             return nil
         }
-        let home = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let home = UnicodeHygiene.repairedUTF8(data).trimmingCharacters(in: .whitespacesAndNewlines)
         guard home.hasPrefix("/"), !home.contains("\0") else { return nil }
         return home
     }
@@ -227,9 +228,8 @@ extension GhosttySurfaceNSView {
             return false
         }
         let features = RemoteHelperInstaller.featureCapabilities(
-            helperVersionOutput: String(decoding: data, as: UTF8.self)
+            helperVersionOutput: UnicodeHygiene.repairedUTF8(data)
         )
         return features.bridge && features.handoff && features.liveness
     }
-
 }

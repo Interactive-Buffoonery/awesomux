@@ -163,8 +163,7 @@ extension TerminalPanelController {
                     let decision = Self.displayChangeResize(
                         isResizing: self.liveResizeCapture.isResizing,
                         userPositioned: self.panelUserPositioned,
-                        storedSize: self.sizeStore.load(bucket: self.currentSizeBucket()),
-                        defaultSize: self.mode.defaultSize,
+                        size: self.sizeStore.load(bucket: self.currentSizeBucket()) ?? self.mode.defaultSize,
                         currentOrigin: panel.frame.origin,
                         newScreenVisibleFrame: panel.screen?.visibleFrame
                             ?? NSScreen.main?.visibleFrame ?? panel.frame

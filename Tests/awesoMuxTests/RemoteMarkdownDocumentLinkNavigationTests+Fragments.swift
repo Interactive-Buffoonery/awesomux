@@ -3,7 +3,7 @@ import Testing
 @testable import AwesoMuxCore
 @testable import awesoMux
 
-extension RemoteMarkdownDocumentLinkNavigationTests {
+extension RemoteMarkdownLinkNavigationTests {
     @MainActor
     func checkOpenAnnouncesAtTopLandingForFragmentLinks() async throws {
         let store = SessionStore()

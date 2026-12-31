@@ -126,28 +126,7 @@ enum PaletteSearch {
             outputGroups.append(PaletteResultGroup(title: "Sessions", results: sessionResults.map(PaletteResult.session)))
         }
 
-        let enabledCommands = commands.filter(\.isEnabled)
-        let isUnifiedEmptyQuery = resolved.mode == .unified && query.isEmpty
-
-        if isUnifiedEmptyQuery {
-            // Onboarding: a bare palette is otherwise a dead-end for a fresh
-            // install with no sessions. Surface a curated set of high-value
-            // actions so "New Workspace" / "Open Settings" are one keystroke
-            // away instead of hidden behind a typed query.
-            let suggested = suggestedCommands(in: enabledCommands)
-            if !suggested.isEmpty {
-                outputGroups.append(PaletteResultGroup(title: "Suggested", results: suggested.map(PaletteResult.command)))
-            }
-        } else {
-            let commandResults = commandResults(
-                in: enabledCommands,
-                query: query,
-                includeAllWhenEmpty: resolved.mode == .actionsOnly
-            )
-            if !commandResults.isEmpty {
-                outputGroups.append(PaletteResultGroup(title: "Actions", results: commandResults.map(PaletteResult.command)))
-            }
-        }
+        appendActions(to: &outputGroups, commands: commands, mode: resolved.mode, query: query)
 
         let isBareUnifiedQuery =
             resolved.mode == .unified
@@ -162,6 +141,34 @@ enum PaletteSearch {
             // implicit selection after the user types or moves explicitly.
             defaultSelectionIndex: isBareUnifiedQuery || outputGroups.isEmpty ? nil : 0
         )
+    }
+
+    @MainActor
+    private static func appendActions(
+        to outputGroups: inout [PaletteResultGroup], commands: [PaletteCommand], mode: PaletteQueryMode, query: String
+    ) {
+        let enabledCommands = commands.filter(\.isEnabled)
+        let isUnifiedEmptyQuery = mode == .unified && query.isEmpty
+
+        if isUnifiedEmptyQuery {
+            // Onboarding: a bare palette is otherwise a dead-end for a fresh
+            // install with no sessions. Surface a curated set of high-value
+            // actions so "New Workspace" / "Open Settings" are one keystroke
+            // away instead of hidden behind a typed query.
+            let suggested = suggestedCommands(in: enabledCommands)
+            if !suggested.isEmpty {
+                outputGroups.append(PaletteResultGroup(title: "Suggested", results: suggested.map(PaletteResult.command)))
+            }
+        } else {
+            let commandResults = commandResults(
+                in: enabledCommands,
+                query: query,
+                includeAllWhenEmpty: mode == .actionsOnly
+            )
+            if !commandResults.isEmpty {
+                outputGroups.append(PaletteResultGroup(title: "Actions", results: commandResults.map(PaletteResult.command)))
+            }
+        }
     }
 
     private static func sessions(
@@ -182,33 +189,16 @@ enum PaletteSearch {
                 let subtitle = sessionSubtitle(for: session)
                 let title = titles[session.id] ?? session.title
 
-                if query.isEmpty {
-                    candidates.append(
-                        (
-                            PaletteSessionResult(
-                                sessionID: session.id,
-                                title: title,
-                                subtitle: subtitle,
-                                groupName: group.name,
-                                score: 0
-                            ),
-                            order
-                        )
-                    )
-                    if candidates.count >= cappedLimit {
-                        break groupLoop
-                    }
-                    continue
-                }
-
                 guard
-                    let score = bestSessionScore(
-                        query: query,
-                        title: title,
-                        subtitle: subtitle,
-                        searchLocation: session.sidebarLocation.searchText,
-                        groupName: group.name
-                    )
+                    let score = query.isEmpty
+                        ? 0
+                        : bestSessionScore(
+                            query: query,
+                            title: title,
+                            subtitle: subtitle,
+                            searchLocation: session.sidebarLocation.searchText,
+                            groupName: group.name
+                        )
                 else {
                     continue
                 }
@@ -225,6 +215,7 @@ enum PaletteSearch {
                         order
                     )
                 )
+                if query.isEmpty, candidates.count >= cappedLimit { break groupLoop }
             }
         }
 

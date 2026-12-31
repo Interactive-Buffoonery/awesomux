@@ -64,11 +64,12 @@ struct WorktreeManagerPanel: View {
             onDismiss: {
                 guard createFormPresentationToken == presentationToken else { return }
                 model.finishCreatePresentation()
+            },
+            content: {
+                WorktreeCreateForm(model: model) { isShowingCreateForm = false }
+                    .id(createFormPresentationToken)
             }
-        ) {
-            WorktreeCreateForm(model: model) { isShowingCreateForm = false }
-                .id(createFormPresentationToken)
-        }
+        )
         // `.task(id:)`, not `.onChange` — the palette's "Create Worktree…"
         // route sets the flag before this view ever mounts, and `.onChange`
         // only fires on a later flip, not on the value a fresh mount starts
@@ -272,27 +273,7 @@ extension WorktreeManagerPanel {
             Image(systemName: row.record.isDetached ? "point.topleft.down.to.point.bottomright.curvepath" : "arrow.triangle.branch")
                 .foregroundStyle(Color.aw.peach)
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 8) {
-                    Text(row.record.displayBranch)
-                        .awFont(AwFont.UI.label)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.aw.text)
-                        .lineLimit(1)
-                    if row.record.isMainWorktree {
-                        Label(
-                            String(localized: "Main", comment: "Main worktree indicator."),
-                            systemImage: "house"
-                        )
-                        .foregroundStyle(Color.aw.teal)
-                    }
-                    if row.record.lockReason != nil {
-                        Label(
-                            String(localized: "Locked", comment: "Locked worktree indicator."),
-                            systemImage: "lock"
-                        )
-                        .foregroundStyle(Color.aw.text2)
-                    }
-                }
+                worktreeHeading(row)
                 // Component-aware, not character-aware: plain `.middle`
                 // truncation on the raw string can land inside the leaf
                 // directory name itself on these long
@@ -334,6 +315,30 @@ extension WorktreeManagerPanel {
         .background(Color.aw.surface.elevated, in: RoundedRectangle(cornerRadius: AwRadius.button))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel(for: row))
+    }
+
+    private func worktreeHeading(_ row: WorktreeManagerRow) -> some View {
+        HStack(spacing: 8) {
+            Text(row.record.displayBranch)
+                .awFont(AwFont.UI.label)
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.aw.text)
+                .lineLimit(1)
+            if row.record.isMainWorktree {
+                Label(
+                    String(localized: "Main", comment: "Main worktree indicator."),
+                    systemImage: "house"
+                )
+                .foregroundStyle(Color.aw.teal)
+            }
+            if row.record.lockReason != nil {
+                Label(
+                    String(localized: "Locked", comment: "Locked worktree indicator."),
+                    systemImage: "lock"
+                )
+                .foregroundStyle(Color.aw.text2)
+            }
+        }
     }
 
     // Routes every Refresh/Retry action through here so a refresh that lands

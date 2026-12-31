@@ -94,7 +94,26 @@ struct AgentTranscriptLiveRefreshWatchTests {
         let identity = try #require(AgentTranscriptIdentity(agentKind: .claudeCode, sessionID: Self.sessionID))
         let missing = EventRecorder<Void>()
         let armed = EventRecorder<Void>()
-        let loop = AgentTranscriptLiveRefresh(
+        let loop = initialWatchLoop(identity: identity, configHome: configHome, store: store, missing: missing, armed: armed)
+        let task = Task { await loop.run() }
+        defer { task.cancel() }
+        try #require(await armed.waitForCount(1, deadline: .seconds(3)))
+        try #require(await missing.waitForCount(1, deadline: .seconds(3)))
+        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        try Data("\(Self.turnA)\n".utf8).write(to: source)
+        #expect(
+            await waitUntilEventually(deadline: .seconds(3)) {
+                (try? String(contentsOf: cacheURL, encoding: .utf8))?.contains("opening turn") == true
+            })
+        task.cancel()
+        await task.value
+    }
+
+    private func initialWatchLoop(
+        identity: AgentTranscriptIdentity, configHome: URL, store: AgentTranscriptStore, missing: EventRecorder<Void>,
+        armed: EventRecorder<Void>
+    ) -> AgentTranscriptLiveRefresh {
+        AgentTranscriptLiveRefresh(
             gate: AgentTranscriptRenderGate(), pinned: nil, onPin: { _ in },
             discover: {
                 let result = AgentTranscriptImporter.open(
@@ -130,18 +149,6 @@ struct AgentTranscriptLiveRefreshWatchTests {
                 agentKind: identity.agentKind, configHome: configHome
             )
         )
-        let task = Task { await loop.run() }
-        defer { task.cancel() }
-        try #require(await armed.waitForCount(1, deadline: .seconds(3)))
-        try #require(await missing.waitForCount(1, deadline: .seconds(3)))
-        try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
-        try Data("\(Self.turnA)\n".utf8).write(to: source)
-        #expect(
-            await waitUntilEventually(deadline: .seconds(3)) {
-                (try? String(contentsOf: cacheURL, encoding: .utf8))?.contains("opening turn") == true
-            })
-        task.cancel()
-        await task.value
     }
 
     @Test("recreating a vanished source re-pins and resumes the cache")

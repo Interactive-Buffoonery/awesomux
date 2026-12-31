@@ -54,33 +54,20 @@ final class SidebarOverlayAnimator {
         self.animationRunner = animationRunner ?? Self.runAnimation
     }
 
-    func setPresented(
-        _ presented: Bool,
-        width: CGFloat,
-        position: AppearanceConfig.SidebarPosition,
-        transition: SidebarOverlayTransition,
-        reduceMotion: Bool,
-        completion: @escaping (UInt) -> Void
-    ) {
-        setPresented(
-            presented,
-            width: width,
-            position: position,
-            transition: transition,
-            reduceMotion: reduceMotion,
-            currentOverride: nil,
-            completion: completion)
+    struct Placement {
+        let width: CGFloat
+        let position: AppearanceConfig.SidebarPosition
     }
 
-    private func setPresented(
+    func setPresented(
         _ presented: Bool,
-        width: CGFloat,
-        position: AppearanceConfig.SidebarPosition,
+        placement: Placement,
         transition: SidebarOverlayTransition,
-        reduceMotion: Bool,
-        currentOverride: CGFloat?,
+        currentOverride: CGFloat? = nil,
         completion: @escaping (UInt) -> Void
     ) {
+        let width = placement.width
+        let position = placement.position
         let target =
             presented
             ? Self.presentedTranslation
@@ -106,7 +93,7 @@ final class SidebarOverlayAnimator {
         layer.removeAnimation(forKey: Self.animationKey)
         setModelTranslation(target)
 
-        guard !reduceMotion, transition.duration > 0, current != target else {
+        guard transition.duration > 0, current != target else {
             activeTargetTranslation = nil
             fallbackTranslation = target
             completion(requestGeneration)
@@ -145,7 +132,6 @@ final class SidebarOverlayAnimator {
         toWidth newWidth: CGFloat,
         position: AppearanceConfig.SidebarPosition,
         transition: SidebarOverlayTransition,
-        reduceMotion: Bool,
         completion: @escaping (UInt) -> Void
     ) {
         guard let requestedPresented else { return }
@@ -163,10 +149,8 @@ final class SidebarOverlayAnimator {
         self.requestedPresented = nil
         setPresented(
             requestedPresented,
-            width: newWidth,
-            position: position,
+            placement: Placement(width: newWidth, position: position),
             transition: transition,
-            reduceMotion: reduceMotion,
             currentOverride: mappedTranslation,
             completion: completion)
     }

@@ -12,7 +12,7 @@ struct AgentTranscriptImporterTests {
     @Test(arguments: [
         (AgentTranscriptImporter.Provider.claudeCode, "projects/-tmp-project/", #"{"type":"user","message":{"content":"hello"}}"#),
         (.codex, "sessions/2026/08/16/rollout-2026-08-16T12-00-00-", #"{"type":"response_item","payload":{"type":"message"}}"#),
-        (.pi, "sessions/2026-08-16T12-00-00_", #"{"type":"message","message":{"role":"user","content":"hello"}}"#),
+        (.piAgent, "sessions/2026-08-16T12-00-00_", #"{"type":"message","message":{"role":"user","content":"hello"}}"#),
     ])
     func opensTranscriptByExactSessionID(provider: AgentTranscriptImporter.Provider, prefix: String, contents: String) throws {
         let fixture = try Fixture(provider: provider)
@@ -38,7 +38,7 @@ struct AgentTranscriptImporterTests {
 
     @Test
     func piSuffixMatchDoesNotTreatALongerIdAsAShorterOne() throws {
-        let fixture = try Fixture(provider: .pi)
+        let fixture = try Fixture(provider: .piAgent)
         defer { fixture.remove() }
         let expected = try fixture.write(
             "sessions/2026-08-16T12-00-00_my_foo.jsonl",
@@ -244,7 +244,7 @@ struct AgentTranscriptImporterTests {
                 switch provider {
                 case .claudeCode: .claudeCode
                 case .codex: .codex
-                case .pi: .pi
+                case .piAgent: .pi
                 case .antigravity: .antigravity
                 }
             return AgentTranscriptImporter.open(

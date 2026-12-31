@@ -114,21 +114,7 @@ enum GhosttyInputMapper {
         keyCode: UInt16,
         modifierFlags: NSEvent.ModifierFlags
     ) -> ghostty_input_action_e? {
-        let changedModifier: UInt32
-        switch keyCode {
-        case 0x39:
-            changedModifier = GHOSTTY_MODS_CAPS.rawValue
-        case 0x38, 0x3C:
-            changedModifier = GHOSTTY_MODS_SHIFT.rawValue
-        case 0x3B, 0x3E:
-            changedModifier = GHOSTTY_MODS_CTRL.rawValue
-        case 0x3A, 0x3D:
-            changedModifier = GHOSTTY_MODS_ALT.rawValue
-        case 0x37, 0x36:
-            changedModifier = GHOSTTY_MODS_SUPER.rawValue
-        default:
-            return nil
-        }
+        guard let changedModifier = modifierMask(for: keyCode) else { return nil }
 
         let mods = modifiers(modifierFlags)
         guard mods.rawValue & changedModifier != 0 else {
@@ -153,33 +139,40 @@ enum GhosttyInputMapper {
         return sidePressed ? GHOSTTY_ACTION_PRESS : GHOSTTY_ACTION_RELEASE
     }
 
-    static func mouseButton(_ buttonNumber: Int) -> ghostty_input_mouse_button_e {
-        switch buttonNumber {
-        case 0:
-            GHOSTTY_MOUSE_LEFT
-        case 1:
-            GHOSTTY_MOUSE_RIGHT
-        case 2:
-            GHOSTTY_MOUSE_MIDDLE
-        case 3:
-            GHOSTTY_MOUSE_EIGHT
-        case 4:
-            GHOSTTY_MOUSE_NINE
-        case 5:
-            GHOSTTY_MOUSE_SIX
-        case 6:
-            GHOSTTY_MOUSE_SEVEN
-        case 7:
-            GHOSTTY_MOUSE_FOUR
-        case 8:
-            GHOSTTY_MOUSE_FIVE
-        case 9:
-            GHOSTTY_MOUSE_TEN
-        case 10:
-            GHOSTTY_MOUSE_ELEVEN
+    private static func modifierMask(for keyCode: UInt16) -> UInt32? {
+        switch keyCode {
+        case 0x39:
+            return GHOSTTY_MODS_CAPS.rawValue
+        case 0x38, 0x3C:
+            return GHOSTTY_MODS_SHIFT.rawValue
+        case 0x3B, 0x3E:
+            return GHOSTTY_MODS_CTRL.rawValue
+        case 0x3A, 0x3D:
+            return GHOSTTY_MODS_ALT.rawValue
+        case 0x37, 0x36:
+            return GHOSTTY_MODS_SUPER.rawValue
         default:
-            GHOSTTY_MOUSE_UNKNOWN
+            return nil
         }
+    }
+
+    private static let buttons: [ghostty_input_mouse_button_e] = [
+        GHOSTTY_MOUSE_LEFT,
+        GHOSTTY_MOUSE_RIGHT,
+        GHOSTTY_MOUSE_MIDDLE,
+        GHOSTTY_MOUSE_EIGHT,
+        GHOSTTY_MOUSE_NINE,
+        GHOSTTY_MOUSE_SIX,
+        GHOSTTY_MOUSE_SEVEN,
+        GHOSTTY_MOUSE_FOUR,
+        GHOSTTY_MOUSE_FIVE,
+        GHOSTTY_MOUSE_TEN,
+        GHOSTTY_MOUSE_ELEVEN,
+    ]
+
+    static func mouseButton(_ buttonNumber: Int) -> ghostty_input_mouse_button_e {
+        guard buttons.indices.contains(buttonNumber) else { return GHOSTTY_MOUSE_UNKNOWN }
+        return buttons[buttonNumber]
     }
 
     static func scrollMods(_ event: NSEvent) -> ghostty_input_scroll_mods_t {

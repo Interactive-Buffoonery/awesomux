@@ -116,47 +116,11 @@ enum DestructivePaneActionConfirmationPolicy {
         }()
 
         if isVerifiedAgent, let agentKind {
-            switch action {
-            case .closePane:
-                return String(
-                    localized: "\(agentKind.rawValue) is running in this pane. Closing the pane will stop it.",
-                    comment:
-                        "Body of the close-pane confirmation dialog when a live agent process is verified. Argument is the agent name (e.g. Claude Code)."
-                )
-            case .restartShell:
-                return String(
-                    localized: "\(agentKind.rawValue) is running in this pane. Restarting the shell will stop it.",
-                    comment:
-                        "Body of the restart-shell confirmation dialog when a live agent process is verified. Argument is the agent name (e.g. Claude Code)."
-                )
-            case .closeWorkspace:
-                return String(
-                    localized: "\(agentKind.rawValue) is running in this workspace. Closing the workspace will stop it.",
-                    comment:
-                        "Body of the close-workspace confirmation dialog when a live agent process is verified in the workspace. Argument is the agent name (e.g. Claude Code)."
-                )
-            }
+            return verifiedAgentBody(action, agentKind: agentKind)
         }
 
         if riskReason == .indeterminate {
-            switch action {
-            case .closePane:
-                return String(
-                    localized: "awesoMux couldn’t verify whether this pane is busy. Closing it may stop a running process.",
-                    comment: "Body of the close-pane confirmation dialog when pane activity is unverifiable."
-                )
-            case .restartShell:
-                return String(
-                    localized: "awesoMux couldn’t verify whether this pane is busy. Restarting the shell may stop a running process.",
-                    comment: "Body of the restart-shell confirmation dialog when pane activity is unverifiable."
-                )
-            case .closeWorkspace:
-                return String(
-                    localized:
-                        "awesoMux couldn’t verify whether this workspace has running activity. Closing it may stop running processes.",
-                    comment: "Body of the close-workspace confirmation dialog when workspace activity is unverifiable."
-                )
-            }
+            return indeterminateBody(action)
         }
 
         switch action {
@@ -194,6 +158,48 @@ enum DestructivePaneActionConfirmationPolicy {
         }
     }
 
+    private static func verifiedAgentBody(_ action: Action, agentKind: AgentKind) -> String {
+        switch action {
+        case .closePane:
+            return String(
+                localized: "\(agentKind.rawValue) is running in this pane. Closing the pane will stop it.",
+                comment:
+                    "Body of the close-pane confirmation dialog when a live agent process is verified. Argument is the agent name (e.g. Claude Code)."
+            )
+        case .restartShell:
+            return String(
+                localized: "\(agentKind.rawValue) is running in this pane. Restarting the shell will stop it.",
+                comment:
+                    "Body of the restart-shell confirmation dialog when a live agent process is verified. Argument is the agent name (e.g. Claude Code)."
+            )
+        case .closeWorkspace:
+            return String(
+                localized: "\(agentKind.rawValue) is running in this workspace. Closing the workspace will stop it.",
+                comment:
+                    "Body of the close-workspace confirmation dialog when a live agent process is verified in the workspace. Argument is the agent name (e.g. Claude Code)."
+            )
+        }
+    }
+    private static func indeterminateBody(_ action: Action) -> String {
+        switch action {
+        case .closePane:
+            return String(
+                localized: "awesoMux couldn’t verify whether this pane is busy. Closing it may stop a running process.",
+                comment: "Body of the close-pane confirmation dialog when pane activity is unverifiable."
+            )
+        case .restartShell:
+            return String(
+                localized: "awesoMux couldn’t verify whether this pane is busy. Restarting the shell may stop a running process.",
+                comment: "Body of the restart-shell confirmation dialog when pane activity is unverifiable."
+            )
+        case .closeWorkspace:
+            return String(
+                localized:
+                    "awesoMux couldn’t verify whether this workspace has running activity. Closing it may stop running processes.",
+                comment: "Body of the close-workspace confirmation dialog when workspace activity is unverifiable."
+            )
+        }
+    }
     static func confirmedCloseAction(
         session: TerminalSession?,
         targetPaneID: TerminalPane.ID

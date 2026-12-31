@@ -89,6 +89,10 @@ public enum QuitRiskPolicy {
             return .risk(.terminalAwayFromPrompt)
         }
 
+        return foregroundDecision(inputs, at: now)
+    }
+
+    private static func foregroundDecision(_ inputs: QuitRiskInputs, at now: Date) -> QuitRiskDecision {
         switch inputs.liveness {
         case .busyShell:
             return .risk(.backgroundJob)

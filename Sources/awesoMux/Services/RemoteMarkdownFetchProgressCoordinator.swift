@@ -7,7 +7,7 @@ import Observation
 /// `GhosttySurfaceNSView` is the production presenter. Tests use a fake so
 /// refcount and workspace-switch reshow can be asserted without SSH.
 @MainActor
-protocol RemoteMarkdownFetchProgressSurfacePresenting: AnyObject {
+protocol RemoteMarkdownProgressPresenting: AnyObject {
     func syncRemoteMarkdownFetchProgress(isBusy: Bool)
 }
 
@@ -67,10 +67,10 @@ final class RemoteMarkdownFetchProgressCoordinator {
     }
 
     private final class WeakSurfacePresenter {
-        weak var presenter: (any RemoteMarkdownFetchProgressSurfacePresenting)?
+        weak var presenter: (any RemoteMarkdownProgressPresenting)?
         let objectID: ObjectIdentifier
 
-        init(_ presenter: any RemoteMarkdownFetchProgressSurfacePresenting) {
+        init(_ presenter: any RemoteMarkdownProgressPresenting) {
             self.presenter = presenter
             self.objectID = ObjectIdentifier(presenter as AnyObject)
         }
@@ -162,11 +162,7 @@ final class RemoteMarkdownFetchProgressCoordinator {
                 return
             }
             let remaining = paneCount - 1
-            if remaining == 0 {
-                state.surfacePaneIDs[paneID] = nil
-            } else {
-                state.surfacePaneIDs[paneID] = remaining
-            }
+            state.surfacePaneIDs[paneID] = remaining == 0 ? nil : remaining
             decrementSurfaceBusy(sessionID: sessionID, paneID: paneID)
         case .document:
             guard state.documentCount > 0 else { return }
@@ -183,11 +179,7 @@ final class RemoteMarkdownFetchProgressCoordinator {
             state.restoreCount -= 1
         }
         state.count -= 1
-        if state.count == 0 {
-            waiters[key] = nil
-        } else {
-            waiters[key] = state
-        }
+        waiters[key] = state.count == 0 ? nil : state
         notify(origin: origin, sessionID: sessionID)
     }
 
@@ -213,7 +205,7 @@ final class RemoteMarkdownFetchProgressCoordinator {
     }
 
     func registerSurface(
-        _ presenter: any RemoteMarkdownFetchProgressSurfacePresenting,
+        _ presenter: any RemoteMarkdownProgressPresenting,
         sessionID: TerminalSession.ID,
         paneID: TerminalPane.ID
     ) {
@@ -227,7 +219,7 @@ final class RemoteMarkdownFetchProgressCoordinator {
         )
     }
 
-    func unregisterSurface(_ presenter: any RemoteMarkdownFetchProgressSurfacePresenting) {
+    func unregisterSurface(_ presenter: any RemoteMarkdownProgressPresenting) {
         compactPresenters(removing: presenter)
     }
 
@@ -241,6 +233,9 @@ final class RemoteMarkdownFetchProgressCoordinator {
         surfaceBusyPanes.removeAll()
     }
 
+}
+
+extension RemoteMarkdownFetchProgressCoordinator {
     private func incrementOverlay(sessionID: TerminalSession.ID, identity: ResourceIdentity) {
         let key = Key(sessionID: sessionID, identity: identity)
         let next = (documentOverlayCounts[key] ?? 0) + 1
@@ -302,7 +297,7 @@ final class RemoteMarkdownFetchProgressCoordinator {
     }
 
     private func compactPresenters(
-        removing presenter: (any RemoteMarkdownFetchProgressSurfacePresenting)? = nil
+        removing presenter: (any RemoteMarkdownProgressPresenting)? = nil
     ) {
         if let presenter {
             let objectID = ObjectIdentifier(presenter as AnyObject)

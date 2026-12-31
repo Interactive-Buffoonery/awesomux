@@ -15,9 +15,7 @@ extension SessionStore {
     ) -> TerminalSession.ID {
         let sessionID = WorkspaceTreeReducer.addSession(
             to: &mutableGroups,
-            selectedSession: selectedSession,
-            title: title,
-            workingDirectory: workingDirectory,
+            details: .init(title: title, workingDirectory: workingDirectory ?? selectedSession?.workingDirectory ?? "~"),
             agentKind: agentKind,
             groupName: groupName,
             executionPlan: executionPlan
@@ -63,9 +61,7 @@ extension SessionStore {
         guard
             let sessionID = WorkspaceTreeReducer.addSession(
                 to: &mutableGroups,
-                selectedSession: selectedSession,
-                title: nil,
-                workingDirectory: nil,
+                details: .init(title: nil, workingDirectory: selectedSession?.workingDirectory ?? "~"),
                 groupID: groupID,
                 executionPlan: .ssh(execution)
             )
@@ -83,9 +79,7 @@ extension SessionStore {
         guard
             let sessionID = WorkspaceTreeReducer.addSession(
                 to: &mutableGroups,
-                selectedSession: selectedSession,
-                title: title,
-                workingDirectory: workingDirectory,
+                details: .init(title: title, workingDirectory: workingDirectory),
                 groupID: groupID,
                 executionPlan: .local
             )

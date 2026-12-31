@@ -276,53 +276,7 @@ extension SidebarSessionTile {
             // 40pt column, and the centered icon must own the row so it sits
             // concentric with the selection border.
             if displayMode == .expanded {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        if let emoji = session.emoji {
-                            Text(emoji)
-                                .awFont(AwFont.UI.label)
-                                .lineLimit(1)
-                                .frame(width: 20)
-                                .clipped()
-                                .accessibilityHidden(true)
-                        }
-                        titleText
-                            .awFont(AwFont.UI.label)
-                            .lineLimit(1)
-
-                        if rollup.unreadTotal > 0 {
-                            NotificationBadge(count: rollup.unreadTotal)
-                        }
-                    }
-
-                    if displayMode == .expanded || isActive {
-                        HStack(spacing: 6) {
-                            if session.layout.visiblePaneCount > 1 {
-                                Text("▮▮ \(session.layout.visiblePaneCount)")
-                                    .awFont(AwFont.Mono.meta)
-                                    .foregroundStyle(Color.aw.text)
-                            }
-
-                            if displayMode == .expanded {
-                                locationMetadata(location: location)
-
-                                if let duplicateDisambiguation {
-                                    // The copy glyph marks matching workspaces, so the
-                                    // ordinal isn't read against the group header's count.
-                                    HStack(spacing: 2) {
-                                        Image(systemName: "square.on.square")
-                                        Text(duplicateDisambiguation.visibleLabel)
-                                    }
-                                    .awFont(AwFont.Mono.meta)
-                                    .foregroundStyle(Color.aw.text)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .layoutPriority(1)
-                                }
-                            }
-                        }
-                    }
-                }
+                expandedLabels(location: location, rollup: rollup)
             }
 
             // Expanded-only: in collapsed the centered icon owns the row, so no
@@ -334,39 +288,7 @@ extension SidebarSessionTile {
             // Collapsed mode conveys needs via the AgentTile badge and crowds
             // these 6pt dots in the 40pt row, so they render expanded-only.
             if displayMode == .expanded {
-                if session.notificationsMuted {
-                    // Muted state is spoken via rowAccessibilityLabel; the
-                    // glyph is the sighted user's cue that banners/sound are
-                    // off for this workspace while indicators stay live.
-                    Image(systemName: "bell.slash")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Color.aw.text2)
-                        .help("Notifications muted for this workspace")
-                        .accessibilityHidden(true)
-                }
-
-                if hasBackgroundedFloatingWork {
-                    // Teal-family status token signals "you have a hidden floating
-                    // panel running work for this workspace." Stock `teal` fails
-                    // Latte 1.4.11 against the tile (2.43:1); `status.floatingWork`
-                    // is contrast-tuned. The dot is the sole visual carrier for
-                    // sighted users; rowAccessibilityLabel is the sole carrier for
-                    // assistive technology. Clears on re-summon.
-                    Circle()
-                        .fill(Color.aw.status.floatingWork)
-                        .frame(width: 6, height: 6)
-                        .help("Floating panel has running work in the background")
-                        .accessibilityHidden(true)
-                }
-
-                if rollup.state.awState == .needs {
-                    Circle()
-                        .fill(Color.aw.status.needs)
-                        .frame(width: 6, height: 6)
-                        // State is already spoken via rowAccessibilityLabel;
-                        // this dot is decorative, so hide it from VoiceOver.
-                        .accessibilityHidden(true)
-                }
+                statusIndicators(rollup)
             }
 
             if displayMode == .expanded {
@@ -375,5 +297,92 @@ extension SidebarSessionTile {
             }
         }
         .frame(width: displayMode == .collapsed ? 40 : nil)
+    }
+
+    @ViewBuilder
+    private func statusIndicators(_ rollup: SessionAgentRollup) -> some View {
+        if session.notificationsMuted {
+            // Muted state is spoken via rowAccessibilityLabel; the
+            // glyph is the sighted user's cue that banners/sound are
+            // off for this workspace while indicators stay live.
+            Image(systemName: "bell.slash")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.aw.text2)
+                .help("Notifications muted for this workspace")
+                .accessibilityHidden(true)
+        }
+
+        if hasBackgroundedFloatingWork {
+            // Teal-family status token signals "you have a hidden floating
+            // panel running work for this workspace." Stock `teal` fails
+            // Latte 1.4.11 against the tile (2.43:1); `status.floatingWork`
+            // is contrast-tuned. The dot is the sole visual carrier for
+            // sighted users; rowAccessibilityLabel is the sole carrier for
+            // assistive technology. Clears on re-summon.
+            Circle()
+                .fill(Color.aw.status.floatingWork)
+                .frame(width: 6, height: 6)
+                .help("Floating panel has running work in the background")
+                .accessibilityHidden(true)
+        }
+
+        if rollup.state.awState == .needs {
+            Circle()
+                .fill(Color.aw.status.needs)
+                .frame(width: 6, height: 6)
+                // State is already spoken via rowAccessibilityLabel;
+                // this dot is decorative, so hide it from VoiceOver.
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func expandedLabels(location: SidebarSessionLocation, rollup: SessionAgentRollup) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                if let emoji = session.emoji {
+                    Text(emoji)
+                        .awFont(AwFont.UI.label)
+                        .lineLimit(1)
+                        .frame(width: 20)
+                        .clipped()
+                        .accessibilityHidden(true)
+                }
+                titleText
+                    .awFont(AwFont.UI.label)
+                    .lineLimit(1)
+
+                if rollup.unreadTotal > 0 {
+                    NotificationBadge(count: rollup.unreadTotal)
+                }
+            }
+
+            if displayMode == .expanded || isActive {
+                HStack(spacing: 6) {
+                    if session.layout.visiblePaneCount > 1 {
+                        Text("▮▮ \(session.layout.visiblePaneCount)")
+                            .awFont(AwFont.Mono.meta)
+                            .foregroundStyle(Color.aw.text)
+                    }
+
+                    if displayMode == .expanded {
+                        locationMetadata(location: location)
+
+                        if let duplicateDisambiguation {
+                            // The copy glyph marks matching workspaces, so the
+                            // ordinal isn't read against the group header's count.
+                            HStack(spacing: 2) {
+                                Image(systemName: "square.on.square")
+                                Text(duplicateDisambiguation.visibleLabel)
+                            }
+                            .awFont(AwFont.Mono.meta)
+                            .foregroundStyle(Color.aw.text)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(1)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

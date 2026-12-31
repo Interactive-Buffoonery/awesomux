@@ -18,16 +18,7 @@ public enum UnmanagedSSHAgentIdentity {
         while lines.last == "" { lines.removeLast() }
         guard let footer = lines.last else { return nil }
 
-        if footer.hasPrefix("← for agents"),
-            let promptIndex = lines.dropLast().suffix(3).lastIndex(where: { $0.hasPrefix("› ") }),
-            let state = AgentOutputDetector.codexComposerState(lines)
-        {
-            let hasModelStatus = lines[(promptIndex + 1)..<(lines.count - 1)]
-                .contains { $0.hasPrefix("gpt-") && $0.contains(" · ") }
-            if lines[promptIndex] == "› ask codex to do anything" || hasModelStatus {
-                return (.codex, state)
-            }
-        }
+        if let state = codexState(lines: lines, footer: footer) { return (.codex, state) }
 
         let hasClaudeFooter =
             footer == "? for shortcuts" || footer.hasPrefix("⏵⏵ auto mode on")
@@ -68,6 +59,20 @@ public enum UnmanagedSSHAgentIdentity {
             return (.claudeCode, .waiting)
         }
         return (.claudeCode, nil)
+    }
+
+    private static func codexState(lines: [String], footer: String) -> AgentState? {
+        if footer.hasPrefix("← for agents"),
+            let promptIndex = lines.dropLast().suffix(3).lastIndex(where: { $0.hasPrefix("› ") }),
+            let state = AgentOutputDetector.codexComposerState(lines)
+        {
+            let hasModelStatus = lines[(promptIndex + 1)..<(lines.count - 1)]
+                .contains { $0.hasPrefix("gpt-") && $0.contains(" · ") }
+            if lines[promptIndex] == "› ask codex to do anything" || hasModelStatus {
+                return state
+            }
+        }
+        return nil
     }
 
     private static func isInputBorder(_ line: String) -> Bool {

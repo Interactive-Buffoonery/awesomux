@@ -17,28 +17,28 @@ enum LocalizedPluralStrings {
     private static let documentTaskProgressKey = "accessibility.document.taskProgress"
     private static let branchMenuMoreBranchesKey = "pathbar.branchMenu.moreBranches"
     private static let agentPluginInstalledFoldersKey = "settings.agents.installedFolders"
-    private static let documentRevisionIndicatorKey = "document.revisionIndicator"
-    private static let diagnosticsProcessesKey = "accessibility.diagnostics.processes"
-    private static let diagnosticsEventsKey = "accessibility.diagnostics.events"
-    private static let diagnosticsMatchingEventsKey = "accessibility.diagnostics.matchingEvents"
-    private static let diagnosticsShowingMatchingEventsKey = "diagnostics.showingMatchingEvents"
-    private static let bridgePermissionQueuedCountKey = "accessibility.bridge.permissionQueued"
-    private static let commandPaletteResultsKey = "accessibility.commandPalette.results"
-    private static let surfaceSearchMatchesKey = "accessibility.search.matches"
-    private static let pathbarUncommittedChangesKey = "accessibility.pathbar.uncommittedChanges"
-    private static let sessionManagerDaemonsKey = "accessibility.sessionManager.daemons"
-    private static let sessionManagerSessionsKey = "accessibility.sessionManager.sessions"
-    private static let sessionManagerClientsKey = "accessibility.sessionManager.clients"
-    private static let sessionManagerAutoCleanupDaysKey = "accessibility.sessionManager.autoCleanupDays"
-    private static let settingsFontSizePointsKey = "accessibility.settings.fontSizePoints"
-    private static let terminalCapDaysKey = "settings.terminal.capDays"
-    private static let terminalCapHoursKey = "settings.terminal.capHours"
-    private static let terminalCapMinutesKey = "settings.terminal.capMinutes"
-    private static let sidebarGroupWorkspacesKey = "accessibility.sidebar.groupWorkspaces"
-    private static let sidebarAgentsNeedInputKey = "accessibility.sidebar.agentsNeedInput"
-    private static let sidebarErrorsKey = "accessibility.sidebar.errors"
+    static let documentRevisionIndicatorKey = "document.revisionIndicator"
+    static let diagnosticsProcessesKey = "accessibility.diagnostics.processes"
+    static let diagnosticsEventsKey = "accessibility.diagnostics.events"
+    static let diagnosticsMatchingEventsKey = "accessibility.diagnostics.matchingEvents"
+    static let diagnosticsShowingMatchingEventsKey = "diagnostics.showingMatchingEvents"
+    static let bridgePermissionQueuedCountKey = "accessibility.bridge.permissionQueued"
+    static let commandPaletteResultsKey = "accessibility.commandPalette.results"
+    static let surfaceSearchMatchesKey = "accessibility.search.matches"
+    static let pathbarUncommittedChangesKey = "accessibility.pathbar.uncommittedChanges"
+    static let sessionManagerDaemonsKey = "accessibility.sessionManager.daemons"
+    static let sessionManagerSessionsKey = "accessibility.sessionManager.sessions"
+    static let sessionManagerClientsKey = "accessibility.sessionManager.clients"
+    static let sessionManagerAutoCleanupDaysKey = "accessibility.sessionManager.autoCleanupDays"
+    static let settingsFontSizePointsKey = "accessibility.settings.fontSizePoints"
+    static let terminalCapDaysKey = "settings.terminal.capDays"
+    static let terminalCapHoursKey = "settings.terminal.capHours"
+    static let terminalCapMinutesKey = "settings.terminal.capMinutes"
+    static let sidebarGroupWorkspacesKey = "accessibility.sidebar.groupWorkspaces"
+    static let sidebarAgentsNeedInputKey = "accessibility.sidebar.agentsNeedInput"
+    static let sidebarErrorsKey = "accessibility.sidebar.errors"
 
-    private static func format(for key: String, bundle: Bundle, comment: StaticString) -> String {
+    static func format(for key: String, bundle: Bundle, comment: StaticString) -> String {
         let format = String(localized: String.LocalizationValue(key), bundle: bundle, comment: comment)
         guard format == key, bundle !== Bundle.main else { return format }
         return String(localized: String.LocalizationValue(key), bundle: .main, comment: comment)
@@ -240,256 +240,5 @@ enum LocalizedPluralStrings {
             comment:
                 "Non-clickable overflow row at the bottom of the branch foldout; argument is the count of branches beyond the visible cap."
         )
-    }
-}
-
-extension LocalizedPluralStrings {
-    static func documentRevisionIndicator(
-        added: Int,
-        removed: Int,
-        bundle: Bundle = .main
-    ) -> String {
-        let changed = added + removed
-        let format = format(
-            for: documentRevisionIndicatorKey,
-            bundle: bundle,
-            comment:
-                "Document title-bar status after an external plan-file edit. Arguments are added lines, removed lines, and total changed lines."
-        )
-        return String.localizedStringWithFormat(format, added, removed, changed)
-    }
-
-    static func diagnosticsProcesses(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsProcessesKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics process count."
-        )
-    }
-
-    static func diagnosticsEvents(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsEventsKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics event count."
-        )
-    }
-
-    static func diagnosticsMatchingEvents(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: diagnosticsMatchingEventsKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver Diagnostics filtered event count."
-        )
-    }
-
-    static func diagnosticsShowingMatchingEvents(
-        visible: Int,
-        total: Int,
-        bundle: Bundle = .main
-    ) -> String {
-        let format = format(
-            for: diagnosticsShowingMatchingEventsKey,
-            bundle: bundle,
-            comment: "Diagnostics truncation notice; arguments are visible and total matching event counts."
-        )
-        return String.localizedStringWithFormat(format, visible, total)
-    }
-
-    /// Accessibility label for the banner's queue badge — how many remote
-    /// permission prompts wait behind the active one. The visible badge is just
-    /// the number; assistive tech gets the counted noun via the stringsdict
-    /// plural (never a `count == 1 ? …` switch).
-    static func bridgePermissionQueuedCount(
-        count: Int,
-        bundle: Bundle = .main
-    ) -> String {
-        localizedPlural(
-            key: bridgePermissionQueuedCountKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Accessibility label for the remote permission banner's queue badge; argument is the number of prompts waiting behind the active one."
-        )
-    }
-
-    static func commandPaletteResults(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: commandPaletteResultsKey,
-            count: count,
-            bundle: bundle,
-            comment: "VoiceOver prefix when the command palette announces a selected result; argument is the match count."
-        )
-    }
-
-    static func surfaceSearchMatches(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: surfaceSearchMatchesKey,
-            count: count,
-            bundle: bundle,
-            comment:
-                "Spoken find-bar summary before any match is selected; argument is the match count."
-        )
-    }
-
-    static func pathbarUncommittedChanges(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: pathbarUncommittedChangesKey,
-            count: count,
-            bundle: bundle,
-            comment: "Path-bar dirty-chip help and accessibility label; argument is the uncommitted change count."
-        )
-    }
-
-    static func sessionManagerDaemons(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerDaemonsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager header summary; argument is the daemon row count."
-        )
-    }
-
-    static func sessionManagerSessions(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerSessionsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager lifecycle group accessibility label; argument is the session count."
-        )
-    }
-
-    static func sessionManagerClients(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerClientsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager client-count label; argument is the attached client count."
-        )
-    }
-
-    static func sshSessionsSkipped(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: "ssh.sessionsSkipped",
-            count: count,
-            bundle: bundle,
-            comment: "Number of remote sessions unavailable in the SSH session finder."
-        )
-    }
-
-    static func sessionManagerAutoCleanupDays(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sessionManagerAutoCleanupDaysKey,
-            count: count,
-            bundle: bundle,
-            comment: "Session Manager footer accessibility policy sentence; argument is the idle-cap day count."
-        )
-    }
-
-    static func settingsFontSizePoints(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: settingsFontSizePointsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Appearance settings font-size slider accessibility value; argument is the point size."
-        )
-    }
-
-    static func terminalCapAge(minutes: Int, bundle: Bundle = .main) -> String {
-        // The settings stepper writes whole days, but config.toml accepts minutes.
-        let units = [
-            (key: terminalCapDaysKey, count: minutes / 1440),
-            (key: terminalCapHoursKey, count: minutes % 1440 / 60),
-            (key: terminalCapMinutesKey, count: minutes % 60),
-        ]
-        let parts = units.compactMap { unit -> String? in
-            guard unit.count > 0 else { return nil }
-            return localizedPlural(
-                key: unit.key,
-                count: unit.count,
-                bundle: bundle,
-                comment: "Minimum age for session cleanup in days, hours or minutes."
-            )
-        }
-        return ListFormatter.localizedString(byJoining: parts)
-    }
-
-    static func sidebarGroupWorkspaces(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sidebarGroupWorkspacesKey,
-            count: count,
-            bundle: bundle,
-            comment: "Sidebar group header accessibility label component; argument is the workspace count in the group."
-        )
-    }
-
-    static func sidebarAgentsNeedInput(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sidebarAgentsNeedInputKey,
-            count: count,
-            bundle: bundle,
-            comment: "Collapsed group accessibility phrase; argument is the needs-input agent count."
-        )
-    }
-
-    static func sidebarErrors(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: sidebarErrorsKey,
-            count: count,
-            bundle: bundle,
-            comment: "Collapsed group accessibility phrase; argument is the error-state agent count."
-        )
-    }
-
-    /// Counts are recorded adjustments, not unique objects: one name can be
-    /// adjusted more than once, and each pane keeps its own working directory.
-    static func recoverySummaryLines(
-        _ summary: SessionRestoreSanitizationSummary,
-        bundle: Bundle = .main
-    ) -> [String] {
-        let nameAdjustments =
-            summary.groupNameAdjustments
-            + summary.sessionTitleAdjustments + summary.paneTitleAdjustments
-        let directoryAdjustments =
-            summary.sessionWorkingDirectoryAdjustments
-            + summary.paneWorkingDirectoryAdjustments
-        let categories: [(count: Int, key: String)] = [
-            (summary.droppedGroups, "alert.recovery.removedGroups"),
-            (summary.collapsedLayouts, "alert.recovery.replacedLayouts"),
-            (summary.droppedDocumentTabs, "alert.recovery.skippedDocumentTabs"),
-            (nameAdjustments, "alert.recovery.nameAdjustments"),
-            (summary.mergedGroups, "alert.recovery.mergedGroups"),
-            (directoryAdjustments, "alert.recovery.workingDirectories"),
-            (summary.activePaneFallbacks, "alert.recovery.paneSelections"),
-            (summary.selectedSessionFallbacks, "alert.recovery.workspaceSelections"),
-        ]
-        return categories.compactMap { category in
-            guard category.count > 0 else { return nil }
-            return localizedPlural(
-                key: category.key,
-                count: category.count,
-                bundle: bundle,
-                comment: "Saved workspace recovery adjustment; argument is the recorded adjustment count."
-            )
-        }
-    }
-
-    static func issueComments(count: Int, bundle: Bundle = .main) -> String {
-        localizedPlural(
-            key: "issue.discussion.comments", count: count, bundle: bundle,
-            comment: "VoiceOver heading for GitHub issue discussion with its total comment count."
-        )
-    }
-
-    private static func localizedPlural(
-        key: String,
-        count: Int,
-        bundle: Bundle,
-        comment: StaticString
-    ) -> String {
-        String.localizedStringWithFormat(format(for: key, bundle: bundle, comment: comment), count)
     }
 }

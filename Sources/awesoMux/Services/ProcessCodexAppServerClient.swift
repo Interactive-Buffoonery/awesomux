@@ -257,9 +257,6 @@ private struct HooksListResult: Decodable {
             hooks = try container.decodeIfPresent([HookEntry].self, forKey: .hooks) ?? []
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case hooks
-        }
     }
 
     var hooks: [HookEntry] {
@@ -272,5 +269,11 @@ private struct HooksListResult: Decodable {
             }
             return $0.key < $1.key
         }
+    }
+}
+
+extension HooksListResult.CwdHooks {
+    private enum CodingKeys: String, CodingKey {
+        case hooks
     }
 }

@@ -20,7 +20,7 @@ extension RemoteHandoffTests {
             architecture: RemoteHelperInstaller.LinuxArchitecture,
             capability: RemoteHelperInstaller.Capability
         ) async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.architecture = architecture
             fixture.initialCapability = capability
             let outcome = try await fixture.run()
@@ -33,7 +33,7 @@ extension RemoteHandoffTests {
 
         @Test("BSD and GNU stat validation installs safely and rejects unsafe directories", arguments: [false, true], [false, true])
         func linuxStatValidation(unsafeLayout: Bool, gnuStat: Bool) async throws {
-            let fixture = try Fixture(gnuStat: gnuStat)
+            let fixture = try RemediationFixture(gnuStat: gnuStat)
             if unsafeLayout {
                 #expect(chmod(fixture.home.appendingPathComponent(".awesomux").path, 0o755) == 0)
                 if !gnuStat {
@@ -51,7 +51,7 @@ extension RemoteHandoffTests {
 
         @Test("existing capability gates all installation", arguments: [RemoteHelperInstaller.Capability.supported, .probeFailed])
         func existingCapability(capability: RemoteHelperInstaller.Capability) async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.initialCapability = capability
             if capability == .supported {
                 #expect(try await fixture.run() == .readyToTransfer)
@@ -63,7 +63,7 @@ extension RemoteHandoffTests {
 
         @Test("Declining consent leaves the prior helper without acquiring bytes")
         func declinedConsent() async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.approve = false
             #expect(try await fixture.run() == .cancelled)
             #expect(!fixture.events.contains("install"))
@@ -77,7 +77,7 @@ extension RemoteHandoffTests {
             arguments: ["initial", "probe", "platform", "consent", "acquire", "install", "verify"],
             ["pane", "host", "cancel"])
         func staleAuthority(stage: String, replacement: String) async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             defer { fixture.afterStage = { _ in } }
             fixture.afterStage = { currentStage in
                 guard currentStage == stage else { return }
@@ -104,7 +104,7 @@ extension RemoteHandoffTests {
             "Unavailable and corrupt release artifacts never reach installation",
             arguments: [RemoteHelperInstaller.Failure.releaseArtifactUnavailable, .releaseArtifactChecksumMismatch])
         func acquisitionFailure(failure: RemoteHelperInstaller.Failure) async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.acquisitionFailure = failure
             await #expect(throws: failure) { try await fixture.run() }
             #expect(fixture.events.contains("consent"))
@@ -117,7 +117,7 @@ extension RemoteHandoffTests {
 
         @Test("failed checksum acquisition cleans or cancels the binary", arguments: [false, true])
         func checksumFailure(suspendBinary: Bool) async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.checksumRequestFails = true
             fixture.suspendBinaryDownload = suspendBinary
             await #expect(throws: RemoteHelperInstaller.Failure.releaseArtifactUnavailable) { try await fixture.run() }
@@ -133,7 +133,7 @@ extension RemoteHandoffTests {
 
         @Test("Failed staged replacement preserves the old helper and removes temporary files")
         func failedReplacement() async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.payload = Data("#!/bin/sh\nprintf '%s\\n' awesomux-bridge-v1\n".utf8)
             await #expect(throws: RemoteHelperInstaller.Failure.installationFailed) {
                 try await fixture.run()
@@ -151,7 +151,7 @@ extension RemoteHandoffTests {
             "Post-install verification must succeed before reporting success",
             arguments: [RemoteHelperInstaller.Capability.missing, .incompatible, .probeFailed])
         func verificationFailure(capability: RemoteHelperInstaller.Capability) async throws {
-            let fixture = try Fixture()
+            let fixture = try RemediationFixture()
             fixture.verifiedCapability = capability
             let expected: RemoteHelperInstaller.Failure =
                 capability == .probeFailed ? .verificationFailed : .installedHelperIncompatible
@@ -161,7 +161,7 @@ extension RemoteHandoffTests {
             #expect(!FileManager.default.fileExists(atPath: fixture.acquiredURL!.path))
         }
 
-        private func assertStopped(_ fixture: Fixture, after stage: String) {
+        private func assertStopped(_ fixture: RemediationFixture, after stage: String) {
             let sequence = ["probe", "platform", "consent", "acquire", "install", "verify", "success"]
             let expected = stage == "initial" ? [] : Array(sequence.prefix(through: sequence.firstIndex(of: stage)!))
             #expect(fixture.events == expected)
@@ -170,181 +170,189 @@ extension RemoteHandoffTests {
             }
         }
 
-        private actor DownloadCancellation {
-            var wasCancelled = false
-            func record() { wasCancelled = true }
-        }
+    }
+}
 
-        @MainActor
-        private final class Fixture {
-            let directory: TemporaryDirectory
-            let remote: RemoteTarget
-            var pane: TerminalPane
-            let authority: RemoteHandoff.Authority
-            let home: URL
-            let installedURL: URL
-            let downloadURL: URL
-            let transport: URL
-            let previous = Data("previous helper".utf8)
-            var payload = Data("#!/bin/sh\nprintf '%s\\n' awesomux-bridge-v1 awesomux-handoff-v1\n".utf8)
-            var initialCapability: RemoteHelperInstaller.Capability = .incompatible
-            var verifiedCapability: RemoteHelperInstaller.Capability = .supported
-            var architecture: RemoteHelperInstaller.LinuxArchitecture = .aarch64
-            var approve = true
-            var acquisitionFailure: RemoteHelperInstaller.Failure?
-            var checksumRequestFails = false
-            var suspendBinaryDownload = false
-            let downloadCancellation = DownloadCancellation()
-            var acquiredURL: URL?
-            var events: [String] = []
-            var actions: [RemoteHelperInstaller.ApprovalAction?] = []
-            var afterStage: (String) throws -> Void = { _ in }
+private actor DownloadCancellation {
+    var wasCancelled = false
+    func record() { wasCancelled = true }
+}
 
-            init(gnuStat: Bool = false) throws {
-                directory = try TemporaryDirectory(prefix: "handoff-remediation")
-                remote = try #require(RemoteTarget(parsing: "me@example"))
-                pane = TerminalPane(
-                    terminalSessionID: .generate(), title: "remote", workingDirectory: "~",
-                    executionPlan: .ssh(SSHExecution(target: remote))
-                )
-                authority = RemoteHandoff.Authority(
-                    appSessionID: UUID(), paneID: pane.id, terminalSessionID: pane.terminalSessionID,
-                    executionPlan: pane.executionPlan, remote: remote
-                )
-                home = directory.url.appendingPathComponent("remote-home")
-                installedURL = home.appendingPathComponent(".awesomux/bin/awesomux-bridge-helper")
-                downloadURL = directory.url.appendingPathComponent("download")
-                transport = directory.url.appendingPathComponent("fake-ssh")
-                try FileManager.default.createDirectory(
-                    at: installedURL.deletingLastPathComponent(), withIntermediateDirectories: true,
-                    attributes: [.posixPermissions: 0o700]
-                )
-                try previous.write(to: installedURL)
-                var statRewrite = ""
-                if gnuStat {
-                    let statURL = directory.url.appendingPathComponent("gnu-stat")
-                    try Data(
-                        """
-                        #!/bin/sh
-                        if [ "$1" = "-f" ]; then
-                            printf '%s\\n' 'File: filesystem information from a failed GNU stat call'
-                            exit 1
-                        fi
-                        case "$2" in
-                            %u) format=%u ;;
-                            %a) format=%Lp ;;
-                            %s) format=%z ;;
-                            *) exit 1 ;;
-                        esac
-                        exec /usr/bin/stat -f "$format" "$3"
-                        """.utf8
-                    ).write(to: statURL)
-                    #expect(chmod(statURL.path, 0o700) == 0)
-                    statRewrite = "remote_command=$(printf '%s' \"$remote_command\" | /usr/bin/sed 's|/usr/bin/stat|\(statURL.path)|g')"
-                }
-                try Data(
-                    """
-                    #!/bin/sh
-                    for argument do
-                      remote_command=$argument
-                    done
-                    \(statRewrite)
-                    exec /bin/sh -c "$remote_command"
-                    """.utf8
-                ).write(to: transport)
-                #expect(chmod(transport.path, 0o700) == 0)
-                #expect(chmod(installedURL.path, 0o700) == 0)
-            }
+@MainActor
+private final class RemediationFixture {
+    let directory: TemporaryDirectory
+    let remote: RemoteTarget
+    var pane: TerminalPane
+    let authority: RemoteHandoff.Authority
+    let home: URL
+    let installedURL: URL
+    let downloadURL: URL
+    let transport: URL
+    let previous = Data("previous helper".utf8)
+    var payload = Data("#!/bin/sh\nprintf '%s\\n' awesomux-bridge-v1 awesomux-handoff-v1\n".utf8)
+    var initialCapability: RemoteHelperInstaller.Capability = .incompatible
+    var verifiedCapability: RemoteHelperInstaller.Capability = .supported
+    var architecture: RemoteHelperInstaller.LinuxArchitecture = .aarch64
+    var approve = true
+    var acquisitionFailure: RemoteHelperInstaller.Failure?
+    var checksumRequestFails = false
+    var suspendBinaryDownload = false
+    let downloadCancellation = DownloadCancellation()
+    var acquiredURL: URL?
+    var events: [String] = []
+    var actions: [RemoteHelperInstaller.ApprovalAction?] = []
+    var afterStage: (String) throws -> Void = { _ in }
 
-            func run() async throws -> RemoteHelperInstaller.HandoffHelperOutcome {
-                try afterStage("initial")
-                return try await RemoteHelperInstaller.prepareHandoffHelper(
-                    destination: .init(
-                        remote: remote, controlPath: "/tmp/fake-control/%C", remoteHome: home.path, helperPath: installedURL.path),
-                    window: nil,
-                    authorityIsCurrent: { RemoteHandoff.authorityMatches(self.authority, pane: self.pane) },
-                    version: "1.2.3",
-                    capabilityProbe: { remote, control, path in
-                        #expect(remote == self.remote)
-                        #expect(control == "/tmp/fake-control/%C")
-                        #expect(path == self.installedURL.path)
-                        let isVerification = self.events.contains("install")
-                        let stage = isVerification ? "verify" : "probe"
-                        self.events.append(stage)
-                        try self.afterStage(stage)
-                        return isVerification ? self.verifiedCapability : self.initialCapability
-                    },
-                    platformProbe: { remote, _ in
-                        #expect(remote == self.remote)
-                        self.events.append("platform")
-                        try self.afterStage("platform")
-                        return .linux(self.architecture)
-                    },
-                    acquisition: { platform, version in
-                        self.events.append("acquire")
-                        #expect(platform == .linux(self.architecture))
-                        #expect(version == "1.2.3")
-                        let artifact = try #require(
-                            RemoteHelperInstaller.releaseArtifact(
-                                version: version, architecture: self.architecture
-                            ))
-                        let digest = SHA256.hash(data: self.payload).map { String(format: "%02x", $0) }.joined()
-                        let checksum =
-                            self.acquisitionFailure == .releaseArtifactChecksumMismatch
-                            ? String(repeating: "0", count: 64) : digest
-                        let checksumData = Data("\(checksum)  \(artifact.filename)\n".utf8)
-                        let downloadURL = self.downloadURL
-                        let unavailable = self.acquisitionFailure == .releaseArtifactUnavailable
-                        let checksumRequestFails = self.checksumRequestFails
-                        let suspendBinaryDownload = self.suspendBinaryDownload
-                        let downloadCancellation = self.downloadCancellation
-                        try self.payload.write(to: downloadURL)
-                        let acquired = try await RemoteHelperInstaller.acquireHelper(
-                            for: platform,
-                            version: version,
-                            dataDownload: { url in
-                                #expect(url == artifact.checksumURL)
-                                if checksumRequestFails { throw URLError(.cannotConnectToHost) }
-                                return checksumData
-                            },
-                            fileDownload: { url in
-                                #expect(url == artifact.binaryURL)
-                                if unavailable { throw URLError(.fileDoesNotExist) }
-                                if suspendBinaryDownload {
-                                    do {
-                                        try await Task.sleep(for: .seconds(30))
-                                    } catch {
-                                        await downloadCancellation.record()
-                                        throw error
-                                    }
-                                    Issue.record("The binary download was not cancelled")
-                                }
-                                return downloadURL
-                            }
-                        )
-                        self.acquiredURL = acquired.prepared.url
-                        try self.afterStage("acquire")
-                        return acquired
-                    },
-                    confirmation: { action, remote, _ in
-                        #expect(remote == self.remote)
-                        self.actions.append(action)
-                        self.events.append("consent")
-                        try? self.afterStage("consent")
-                        return self.approve
-                    },
-                    installOperation: { helper, remote, control, home in
-                        self.events.append("install")
-                        try await RemoteHelperInstaller.install(
-                            helper: helper, remote: remote, controlPath: control, remoteHome: home,
-                            executableURL: self.transport, timeout: realSpawnTimeout
-                        )
-                        try self.afterStage("install")
-                    },
-                    successPresentation: { _ in self.events.append("success") }
-                )
-            }
-        }
+    init(gnuStat: Bool = false) throws {
+        directory = try TemporaryDirectory(prefix: "handoff-remediation")
+        remote = try #require(RemoteTarget(parsing: "me@example"))
+        pane = TerminalPane(
+            terminalSessionID: .generate(), title: "remote", workingDirectory: "~",
+            executionPlan: .ssh(SSHExecution(target: remote))
+        )
+        authority = RemoteHandoff.Authority(
+            appSessionID: UUID(), paneID: pane.id, terminalSessionID: pane.terminalSessionID,
+            executionPlan: pane.executionPlan, remote: remote
+        )
+        home = directory.url.appendingPathComponent("remote-home")
+        installedURL = home.appendingPathComponent(".awesomux/bin/awesomux-bridge-helper")
+        downloadURL = directory.url.appendingPathComponent("download")
+        transport = directory.url.appendingPathComponent("fake-ssh")
+        try FileManager.default.createDirectory(
+            at: installedURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        try previous.write(to: installedURL)
+        try writeTransport(gnuStat: gnuStat)
+        #expect(chmod(installedURL.path, 0o700) == 0)
     }
 
+    private func writeTransport(gnuStat: Bool) throws {
+        var statRewrite = ""
+        if gnuStat {
+            let statURL = directory.url.appendingPathComponent("gnu-stat")
+            try Data(
+                """
+                #!/bin/sh
+                if [ "$1" = "-f" ]; then
+                    printf '%s\\n' 'File: filesystem information from a failed GNU stat call'
+                    exit 1
+                fi
+                case "$2" in
+                    %u) format=%u ;;
+                    %a) format=%Lp ;;
+                    %s) format=%z ;;
+                    *) exit 1 ;;
+                esac
+                exec /usr/bin/stat -f "$format" "$3"
+                """.utf8
+            ).write(to: statURL)
+            #expect(chmod(statURL.path, 0o700) == 0)
+            statRewrite = "remote_command=$(printf '%s' \"$remote_command\" | /usr/bin/sed 's|/usr/bin/stat|\(statURL.path)|g')"
+        }
+        try Data(
+            """
+            #!/bin/sh
+            for argument do
+              remote_command=$argument
+            done
+            \(statRewrite)
+            exec /bin/sh -c "$remote_command"
+            """.utf8
+        ).write(to: transport)
+        #expect(chmod(transport.path, 0o700) == 0)
+    }
+
+    func run() async throws -> RemoteHelperInstaller.HandoffHelperOutcome {
+        try afterStage("initial")
+        return try await RemoteHelperInstaller.prepareHandoffHelper(
+            destination: .init(
+                remote: remote, controlPath: "/tmp/fake-control/%C", remoteHome: home.path, helperPath: installedURL.path),
+            window: nil,
+            authorityIsCurrent: { RemoteHandoff.authorityMatches(self.authority, pane: self.pane) },
+            version: "1.2.3",
+            capabilityProbe: { remote, control, path in
+                #expect(remote == self.remote)
+                #expect(control == "/tmp/fake-control/%C")
+                #expect(path == self.installedURL.path)
+                let isVerification = self.events.contains("install")
+                let stage = isVerification ? "verify" : "probe"
+                self.events.append(stage)
+                try self.afterStage(stage)
+                return isVerification ? self.verifiedCapability : self.initialCapability
+            },
+            platformProbe: { remote, _ in
+                #expect(remote == self.remote)
+                self.events.append("platform")
+                try self.afterStage("platform")
+                return .linux(self.architecture)
+            },
+            acquisition: { platform, version in
+                try await self.acquire(platform: platform, version: version)
+            },
+            confirmation: { action, remote, _ in
+                #expect(remote == self.remote)
+                self.actions.append(action)
+                self.events.append("consent")
+                try? self.afterStage("consent")
+                return self.approve
+            },
+            installOperation: { helper, remote, control, home in
+                self.events.append("install")
+                try await RemoteHelperInstaller.install(
+                    helper: helper, remote: remote, controlPath: control, remoteHome: home,
+                    executableURL: self.transport, timeout: realSpawnTimeout
+                )
+                try self.afterStage("install")
+            },
+            successPresentation: { _ in self.events.append("success") }
+        )
+    }
+
+    private func acquire(platform: RemoteHelperInstaller.Platform, version: String) async throws -> RemoteHelperInstaller.AcquiredHelper {
+        self.events.append("acquire")
+        #expect(platform == .linux(self.architecture))
+        #expect(version == "1.2.3")
+        let artifact = try #require(
+            RemoteHelperInstaller.releaseArtifact(
+                version: version, architecture: self.architecture
+            ))
+        let digest = SHA256.hash(data: self.payload).map { String(format: "%02x", $0) }.joined()
+        let checksum =
+            self.acquisitionFailure == .releaseArtifactChecksumMismatch
+            ? String(repeating: "0", count: 64) : digest
+        let checksumData = Data("\(checksum)  \(artifact.filename)\n".utf8)
+        let downloadURL = self.downloadURL
+        let unavailable = self.acquisitionFailure == .releaseArtifactUnavailable
+        let checksumRequestFails = self.checksumRequestFails
+        let suspendBinaryDownload = self.suspendBinaryDownload
+        let downloadCancellation = self.downloadCancellation
+        try self.payload.write(to: downloadURL)
+        let acquired = try await RemoteHelperInstaller.acquireHelper(
+            for: platform,
+            version: version,
+            dataDownload: { url in
+                #expect(url == artifact.checksumURL)
+                if checksumRequestFails { throw URLError(.cannotConnectToHost) }
+                return checksumData
+            },
+            fileDownload: { url in
+                #expect(url == artifact.binaryURL)
+                if unavailable { throw URLError(.fileDoesNotExist) }
+                if suspendBinaryDownload {
+                    do {
+                        try await Task.sleep(for: .seconds(30))
+                    } catch {
+                        await downloadCancellation.record()
+                        throw error
+                    }
+                    Issue.record("The binary download was not cancelled")
+                }
+                return downloadURL
+            }
+        )
+        self.acquiredURL = acquired.prepared.url
+        try self.afterStage("acquire")
+        return acquired
+    }
 }

@@ -16,38 +16,38 @@ struct CodexHookAuthorityViewTests {
         let composer = "› Ask Codex to do anything\nGPT-6.1-Sol low · ~\n← for agents · ? for shortcuts"
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: 100, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         ageActivity(in: fixture)
         fixture.view.applyVisibleAgentSample(
             nil, agentText: questionText, now: 100.5, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.view.terminalEventState.lastAccessibilityReportedVisibleText == questionText)
         fixture.view.applyVisibleAgentSample(
             composer, agentText: nil, now: 101, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         fixture.view.applyVisibleAgentSample(
             composer, agentText: questionText, now: 102, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(fixture.view.terminalEventState.codexQuestion?.incarnation == incarnation)
         #expect(fixture.view.terminalEventState.lastAccessibilityReportedVisibleText == composer)
         #expect(fixture.store.selectedSession?.activePane?.lastAgentStateChangeAt == .distantPast)
         fixture.view.applyVisibleAgentSample(
             composer, agentText: composer, now: 103, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == nil)
         #expect(fixture.view.terminalEventState.lastAccessibilityReportedVisibleText == composer)
 
         let fresh = makeFixture(shellActivity: .idle)
         fresh.view.applyVisibleAgentSample(
             questionText, agentText: composer, now: 100, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fresh.store.selectedSession?.attentionReason == nil)
         fresh.view.applyVisibleAgentSample(
             nil, agentText: questionText, now: 101, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fresh.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(fresh.view.terminalEventState.lastAccessibilityReportedVisibleText == questionText)
     }
@@ -60,8 +60,8 @@ struct CodexHookAuthorityViewTests {
             : self.questionText
         let fixture = makeFixture(shellActivity: .idle)
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: 100, liveAgentKind: .codex, foregroundCommand: "codex",
-            foregroundIncarnation: incarnation)
+            questionText, agentText: questionText, now: 100, liveAgentKind: .codex,
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.unreadNotificationCount == 1)
         let state = fixture.view.terminalEventState
         fixture.view.applyAgentRuntimeEvent(
@@ -73,15 +73,15 @@ struct CodexHookAuthorityViewTests {
         #expect(fixture.store.selectedSession?.attentionReason == .permissionPrompt)
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: (state.lastRuntimeEventAppliedAt ?? 100) + 3,
-            liveAgentKind: .codex, foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            liveAgentKind: .codex, foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == .permissionPrompt)
         fixture.view.applyAgentRuntimeEvent(
             AgentRuntimeEvent(source: .codex, phase: .toolEnd, eventID: "handoff", timestamp: Date(timeIntervalSince1970: 3)))
         #expect(fixture.store.selectedSession?.attentionReason == nil)
         let now = (state.lastRuntimeEventAppliedAt ?? 100) + 3
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: now, liveAgentKind: .codex, foregroundCommand: "codex",
-            foregroundIncarnation: incarnation)
+            questionText, agentText: questionText, now: now, liveAgentKind: .codex,
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(fixture.store.selectedSession?.unreadNotificationCount == 0)
         #expect(state.lastAcceptedAttentionCue == nil)
@@ -94,29 +94,14 @@ struct CodexHookAuthorityViewTests {
         let state = fixture.view.terminalEventState
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: 100, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: nil)
+            foreground: .init(command: "codex", incarnation: nil))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(state.codexQuestion?.incarnation == nil)
-        if permissionQueue {
-            GhosttyRuntime.updateBridgePermissionPromptAttention(
-                sessionStore: fixture.store, sessionID: fixture.session.id, paneID: fixture.pane.id,
-                countDelta: 1, hasPending: true, surfaceView: fixture.view)
-        } else {
-            for event in [
-                AgentRuntimeEvent(source: .codex, phase: .toolStart, eventID: "bridge", timestamp: Date(timeIntervalSince1970: 1)),
-                AgentRuntimeEvent(
-                    source: .codex, attentionReason: .permissionPrompt, phase: .notification,
-                    eventID: "bridge", timestamp: Date(timeIntervalSince1970: 2)),
-            ] {
-                GhosttyRuntime.applyBridgeAgentStatus(
-                    event, sessionStore: fixture.store, sessionID: fixture.session.id, paneID: fixture.pane.id,
-                    surfaceView: fixture.view)
-            }
-        }
+        raisePermissionPrompt(fixture, permissionQueue: permissionQueue)
         #expect(fixture.store.selectedSession?.attentionReason == .permissionPrompt)
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: 103, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: nil)
+            foreground: .init(command: "codex", incarnation: nil))
         #expect(fixture.store.selectedSession?.attentionReason == .permissionPrompt)
         let end = AgentRuntimeEvent(source: .codex, phase: .toolEnd, eventID: "bridge", timestamp: Date(timeIntervalSince1970: 3))
         if permissionQueue {
@@ -131,7 +116,7 @@ struct CodexHookAuthorityViewTests {
         let unread = fixture.store.selectedSession?.unreadNotificationCount
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: 106, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: nil)
+            foreground: .init(command: "codex", incarnation: nil))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(fixture.store.selectedSession?.unreadNotificationCount == unread)
         #expect(state.verifiedWaitingForegroundIncarnation == nil)
@@ -148,9 +133,33 @@ struct CodexHookAuthorityViewTests {
         }
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: 107, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: nil)
+            foreground: .init(command: "codex", incarnation: nil))
         #expect(fixture.store.selectedSession?.attentionReason == nil)
         #expect(state.lastDetectedAgentKind == .codex)
+        checkDetachedStores(fixture)
+    }
+
+    private func raisePermissionPrompt(_ fixture: Fixture, permissionQueue: Bool) {
+        if permissionQueue {
+            GhosttyRuntime.updateBridgePermissionPromptAttention(
+                sessionStore: fixture.store, sessionID: fixture.session.id, paneID: fixture.pane.id,
+                countDelta: 1, hasPending: true, surfaceView: fixture.view)
+        } else {
+            for event in [
+                AgentRuntimeEvent(source: .codex, phase: .toolStart, eventID: "bridge", timestamp: Date(timeIntervalSince1970: 1)),
+                AgentRuntimeEvent(
+                    source: .codex, attentionReason: .permissionPrompt, phase: .notification,
+                    eventID: "bridge", timestamp: Date(timeIntervalSince1970: 2)),
+            ] {
+                GhosttyRuntime.applyBridgeAgentStatus(
+                    event, sessionStore: fixture.store, sessionID: fixture.session.id, paneID: fixture.pane.id,
+                    surfaceView: fixture.view)
+            }
+        }
+    }
+
+    private func checkDetachedStores(_ fixture: Fixture) {
+        let state = fixture.view.terminalEventState
         let otherStore = SessionStore(
             groups: [SessionGroup(name: "other", sessions: [fixture.session])], selectedSessionID: fixture.session.id)
         GhosttyRuntime.updateBridgePermissionPromptAttention(
@@ -167,6 +176,9 @@ struct CodexHookAuthorityViewTests {
         #expect(detachedStore.selectedSession?.attentionReason == .permissionPrompt)
     }
 
+}
+
+extension CodexHookAuthorityViewTests {
     @Test("session end retires a question before an identical replacement frame", arguments: [false, true], [false, true])
     func replacementQuestionStartsNewEpisode(bridge: Bool, dismissed: Bool) throws {
         let remote = try #require(RemoteTarget(user: "test", host: "example.com"))
@@ -184,7 +196,7 @@ struct CodexHookAuthorityViewTests {
         apply(AgentRuntimeEvent(source: .codex, phase: .sessionStart, providerSessionID: "A", timestamp: Date(timeIntervalSince1970: 1)))
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: (state.lastRuntimeEventAppliedAt ?? 100) + 3, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: generation)
+            foreground: .init(command: "codex", incarnation: generation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(fixture.store.selectedSession?.unreadNotificationCount == 1)
         if dismissed { fixture.store.acknowledgeAllSessions() }
@@ -196,7 +208,7 @@ struct CodexHookAuthorityViewTests {
         #expect(fixture.store.selectedSession?.agentKind == .codex)
         fixture.view.applyVisibleAgentSample(
             questionText, agentText: questionText, now: (state.lastRuntimeEventAppliedAt ?? 100) + 3, liveAgentKind: .codex,
-            foregroundCommand: "codex", foregroundIncarnation: generation)
+            foreground: .init(command: "codex", incarnation: generation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
         #expect(fixture.store.selectedSession?.unreadNotificationCount == 1)
     }

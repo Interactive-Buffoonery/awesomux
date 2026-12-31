@@ -132,27 +132,27 @@ struct InstallerDriver {
             manager.fileExists(atPath: entry.path) && manager.fileExists(atPath: client.path), "legacy migration installs both parts")
         _ = try installer.uninstall(provider: .openCode)
 
-        let pi = try installer.install(provider: .pi, setup: setup, homeDirectory: home)
+        let pi = try installer.install(provider: .piAgent, setup: setup, homeDirectory: home)
         try require(pi.installedURL.lastPathComponent == "awesomux-pi-status.ts", "Pi remains single file")
         let piAlias = root.appending(path: "pi-alias")
         try manager.createSymbolicLink(at: piAlias, withDestinationURL: pi.installedURL.deletingLastPathComponent().deletingLastPathComponent())
         let aliasSetup = AgentIntegrationSetup(enabled: true, configHome: piAlias.path)
-        _ = try installer.install(provider: .pi, setup: aliasSetup, homeDirectory: home)
-        _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home)
+        _ = try installer.install(provider: .piAgent, setup: aliasSetup, homeDirectory: home)
+        _ = try installer.install(provider: .piAgent, setup: setup, homeDirectory: home)
         let originalPi = try Data(contentsOf: pi.installedURL)
-        try Data("// new Pi plugin".utf8).write(to: installer.templateURL(provider: .pi))
-        try require(installer.updateState(provider: .pi, setup: setup, homeDirectory: home) == .available, "Pi update available")
+        try Data("// new Pi plugin".utf8).write(to: installer.templateURL(provider: .piAgent))
+        try require(installer.updateState(provider: .piAgent, setup: setup, homeDirectory: home) == .available, "Pi update available")
         try Data("// local edit".utf8).write(to: pi.installedURL)
         do {
-            _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home, updateOnly: true)
+            _ = try installer.install(provider: .piAgent, setup: setup, homeDirectory: home, updateOnly: true)
             throw CheckFailure.failed("Pi edit during update was overwritten")
         } catch AgentIntegrationInstallerError.installStateUnavailable {}
         try require(try Data(contentsOf: pi.installedURL) == Data("// local edit".utf8), "Pi edit preserved")
-        try expectModified { _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home) }
+        try expectModified { _ = try installer.install(provider: .piAgent, setup: setup, homeDirectory: home) }
         try originalPi.write(to: pi.installedURL)
-        _ = try installer.install(provider: .pi, setup: setup, homeDirectory: home, updateOnly: true)
+        _ = try installer.install(provider: .piAgent, setup: setup, homeDirectory: home, updateOnly: true)
         try require(try Data(contentsOf: pi.installedURL) == Data("// new Pi plugin".utf8), "Pi update installed")
-        _ = try installer.uninstall(provider: .pi)
+        _ = try installer.uninstall(provider: .piAgent)
         try require(try installer.loadManifest().records.isEmpty, "manifest empty after removal")
         print(
             "PASS: package install, stale/repair, modified/unowned-file protection, move/uninstall rollback, legacy migration, Pi isolation"

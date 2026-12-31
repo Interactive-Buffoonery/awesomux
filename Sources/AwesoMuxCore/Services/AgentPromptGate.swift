@@ -192,39 +192,29 @@ public enum AgentPromptGate {
         let name = normalizedForegroundName(observedCommand)
         guard !name.isEmpty else { return false }
 
+        let recognized: Bool
         switch kind {
         case .claudeCode:
             // `isBareVersionName` reads the RAW name: the native installer
             // executes a version-named file that carries no suffix, so feeding
             // it the stripped name would newly admit `2.1.214.exe`.
-            if name == "claude" || name.hasPrefix("claude-") || isBareVersionName(rawName) {
-                return true
-            }
+            recognized = name == "claude" || name.hasPrefix("claude-") || isBareVersionName(rawName)
         case .codex:
-            if name == "codex" || name.hasPrefix("codex-") {
-                return true
-            }
+            recognized = name == "codex" || name.hasPrefix("codex-")
         case .openCode:
-            if name == "opencode" || name.hasPrefix("opencode-") {
-                return true
-            }
+            recognized = name == "opencode" || name.hasPrefix("opencode-")
         case .pi:
-            if name == "pi" {
-                return true
-            }
+            recognized = name == "pi"
         case .antigravity:
-            if name == "agy" || name.hasPrefix("agy-") || name == "antigravity"
+            recognized =
+                name == "agy" || name.hasPrefix("agy-") || name == "antigravity"
                 || name.hasPrefix("antigravity-")
-            {
-                return true
-            }
         case .generic:
-            if AgentProcessRecognition.agentKind(forCommand: observedCommand) == .generic {
-                return true
-            }
+            recognized = AgentProcessRecognition.agentKind(forCommand: observedCommand) == .generic
         case .grok, .hermes, .shell:
             return false
         }
+        if recognized { return true }
 
         // Operator-configured basenames extend matching, but never to names
         // positively known to be shells, interpreters, or common raw-mode

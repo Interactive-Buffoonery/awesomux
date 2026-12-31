@@ -70,16 +70,15 @@ private struct SurfaceSearchBar: View {
                     name: .awesoMuxManagedSSHOfferReplayRequested,
                     object: nil
                 )
-            }
-        ) {
-            ScrollbackDumpSheet(
-                presentation: scrollbackDump ?? .loading,
-                revision: scrollbackDumpRevision,
-                onDismiss: { surfaceView.dismissScrollbackDump() }
-            )
-        }
+            },
+            content: {
+                ScrollbackDumpSheet(
+                    presentation: scrollbackDump ?? .loading,
+                    revision: scrollbackDumpRevision,
+                    onDismiss: { surfaceView.dismissScrollbackDump() }
+                )
+            })
     }
-
 }
 
 struct PaneSearchBar: View {

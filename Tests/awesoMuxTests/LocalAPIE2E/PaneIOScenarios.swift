@@ -72,8 +72,7 @@
                 probe.duringRead = nil
                 let read = Task.immediate { @MainActor in
                     await LocalAPIService.paneIOResponse(
-                        request, operation: operation, instance: instance, lease: lease,
-                        authorization: authorization, store: store, runtime: runtime
+                        request, operation: operation, instance: instance, access: (lease, authorization), target: (store, runtime)
                     )
                 }
                 if let mutation {

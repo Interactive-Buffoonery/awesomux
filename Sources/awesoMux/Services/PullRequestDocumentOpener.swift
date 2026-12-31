@@ -53,7 +53,7 @@ struct PullRequestDocumentOpener {
         session: TerminalSession,
         pane: TerminalPane,
         lookupDirectory: String?,
-        pinned: PullRequestBadgeOpenRequest?,
+        pinned: PullRequestBadgeOpenRequest? = nil,
         selection: String?,
         ifStillCurrent: @MainActor @Sendable () -> Bool
     ) async throws -> PullRequestIdentity {
@@ -65,56 +65,17 @@ struct PullRequestDocumentOpener {
         guard let branch = model.gitBranch, !branch.isEmpty else { throw PullRequestDocumentFailure.detachedHead }
         guard ifStillCurrent() else { throw PullRequestDocumentFailure.sourceChanged }
 
-        var source = try await ForgeDiscovery.source(repoRoot: root, branch: branch)
+        let source = try await discover(root: root, branch: branch, pinned: pinned, ifStillCurrent: ifStillCurrent)
         let profiles = SourceControlProfiles.shared
-        if pinned == nil, source.head.profile.allowsInitialAccountBinding {
-            let initial = source
-            let account = try await ForgeClient.shared.test(initial.head.profile)
-            guard ifStillCurrent(), try await ForgeDiscovery.source(repoRoot: root, branch: branch) == initial else {
-                throw PullRequestDocumentFailure.sourceChanged
-            }
-            let bound = try profiles.bindInitialAccount(account, to: initial.head.profile)
-            source = try await ForgeDiscovery.source(repoRoot: root, branch: branch)
-            guard source.head.profile == bound, source.head.slug == initial.head.slug,
-                source.targets.map(\.slug) == initial.targets.map(\.slug)
-            else { throw PullRequestDocumentFailure.sourceChanged }
-        }
-
         let catalogGeneration = profiles.generation
         guard ifStillCurrent() else { throw PullRequestDocumentFailure.sourceChanged }
         guard let account = source.head.profile.expectedAccount else {
             throw PullRequestDocumentFailure.connectionRequired
         }
-        let target: ForgeRepository
-        let number: Int
-        let credential: UUID?
-        if let pinned {
-            let match = pinned.match
-            guard pinned.sessionID == session.id, pinned.paneID == pane.id,
-                pinned.repoRoot == root, match.head == source.head,
-                match.headBranch.utf8.elementsEqual(branch.utf8),
-                source.targets.contains(match.target)
-            else { throw PullRequestDocumentFailure.sourceChanged }
-            target = match.target
-            number = match.number
-            credential = match.credentialGeneration
-        } else if let selection {
-            (target, number) = try Self.selectedTarget(selection, source: source)
-            // The exact target is chosen by the user. The reader verifies its
-            // identity with the selected connection when it loads this tab.
-            credential = nil
-        } else {
-            do {
-                guard let match = try await ForgeDiscovery.pullRequest(source: source, intent: .explicit) else {
-                    throw PullRequestDocumentFailure.noMatchingPullRequest
-                }
-                target = match.target
-                number = match.number
-                credential = match.credentialGeneration
-            } catch ForgeDiscoveryError.ambiguousPullRequest {
-                throw PullRequestDocumentFailure.ambiguousPullRequest
-            }
-        }
+        let resolved = try await resolve(source: source, session: session, pane: pane, pinned: pinned, selection: selection)
+        let target = resolved.target
+        let number = resolved.number
+        let credential = resolved.credential
 
         let checked = await Self.pathBar(pane: pane, session: session, lookupDirectory: lookupDirectory)
         guard checked.validatedRepoRootPath == root,
@@ -137,6 +98,70 @@ struct PullRequestDocumentOpener {
             )
         else { throw PullRequestDocumentFailure.invalidResponse }
         return identity
+    }
+
+    private func discover(
+        root: String, branch: String, pinned: PullRequestBadgeOpenRequest?,
+        ifStillCurrent: @MainActor @Sendable () -> Bool
+    ) async throws -> ForgeDiscovery.Source {
+        var source = try await ForgeDiscovery.source(repoRoot: root, branch: branch)
+        let profiles = SourceControlProfiles.shared
+        if pinned == nil, source.head.profile.allowsInitialAccountBinding {
+            let initial = source
+            let account = try await ForgeClient.shared.test(initial.head.profile)
+            guard ifStillCurrent(), try await ForgeDiscovery.source(repoRoot: root, branch: branch) == initial else {
+                throw PullRequestDocumentFailure.sourceChanged
+            }
+            let bound = try profiles.bindInitialAccount(account, to: initial.head.profile)
+            source = try await ForgeDiscovery.source(repoRoot: root, branch: branch)
+            guard source.head.profile == bound, source.head.slug == initial.head.slug,
+                source.targets.map(\.slug) == initial.targets.map(\.slug)
+            else { throw PullRequestDocumentFailure.sourceChanged }
+        }
+        return source
+    }
+
+    private struct Resolved {
+        let target: ForgeRepository
+        let number: Int
+        let credential: UUID?
+    }
+
+    private func resolve(
+        source: ForgeDiscovery.Source, session: TerminalSession, pane: TerminalPane,
+        pinned: PullRequestBadgeOpenRequest?, selection: String?
+    ) async throws -> Resolved {
+        let target: ForgeRepository
+        let number: Int
+        let credential: UUID?
+        if let pinned {
+            let match = pinned.match
+            guard pinned.sessionID == session.id, pinned.paneID == pane.id,
+                pinned.repoRoot == source.root, match.head == source.head,
+                match.headBranch.utf8.elementsEqual(source.branch.utf8),
+                source.targets.contains(match.target)
+            else { throw PullRequestDocumentFailure.sourceChanged }
+            target = match.target
+            number = match.number
+            credential = match.credentialGeneration
+        } else if let selection {
+            (target, number) = try Self.selectedTarget(selection, source: source)
+            // The exact target is chosen by the user. The reader verifies its
+            // identity with the selected connection when it loads this tab.
+            credential = nil
+        } else {
+            do {
+                guard let match = try await ForgeDiscovery.pullRequest(source: source, intent: .explicit) else {
+                    throw PullRequestDocumentFailure.noMatchingPullRequest
+                }
+                target = match.target
+                number = match.number
+                credential = match.credentialGeneration
+            } catch ForgeDiscoveryError.ambiguousPullRequest {
+                throw PullRequestDocumentFailure.ambiguousPullRequest
+            }
+        }
+        return Resolved(target: target, number: number, credential: credential)
     }
 
     private static func pathBar(pane: TerminalPane, session: TerminalSession, lookupDirectory: String?) async -> TerminalPathBarModel {

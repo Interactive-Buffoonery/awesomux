@@ -3,12 +3,15 @@ import Foundation
 import UnicodeHygiene
 
 struct WorkspaceTreeReducer: Sendable {
+    struct SessionDetails {
+        let title: String?
+        let workingDirectory: String
+    }
+
     @discardableResult
     static func addSession(
         to groups: inout [SessionGroup],
-        selectedSession: TerminalSession?,
-        title: String?,
-        workingDirectory: String?,
+        details: SessionDetails,
         agentKind: AgentKind,
         groupName: String,
         executionPlan: PaneExecutionPlan? = nil
@@ -25,9 +28,7 @@ struct WorkspaceTreeReducer: Sendable {
             ?? .local
         let session = mintSession(
             in: groups,
-            title: title,
-            workingDirectory: workingDirectory,
-            selectedSession: selectedSession,
+            details: details,
             agentKind: agentKind,
             executionPlan: executionPlan
         )
@@ -94,18 +95,14 @@ struct WorkspaceTreeReducer: Sendable {
     @discardableResult
     static func addSession(
         to groups: inout [SessionGroup],
-        selectedSession: TerminalSession?,
-        title: String?,
-        workingDirectory: String?,
+        details: SessionDetails,
         groupID: SessionGroup.ID,
         executionPlan: PaneExecutionPlan
     ) -> TerminalSession.ID? {
         guard let groupIndex = groups.firstIndex(where: { $0.id == groupID }) else { return nil }
         let session = mintSession(
             in: groups,
-            title: title,
-            workingDirectory: workingDirectory,
-            selectedSession: selectedSession,
+            details: details,
             agentKind: .shell,
             executionPlan: executionPlan
         )
@@ -115,15 +112,13 @@ struct WorkspaceTreeReducer: Sendable {
 
     private static func mintSession(
         in groups: [SessionGroup],
-        title: String?,
-        workingDirectory: String?,
-        selectedSession: TerminalSession?,
+        details: SessionDetails,
         agentKind: AgentKind,
         executionPlan: PaneExecutionPlan
     ) -> TerminalSession {
         let syntheticTitle: SyntheticSessionTitle?
         let resolvedTitle: String
-        if let title {
+        if let title = details.title {
             syntheticTitle = nil
             resolvedTitle = title
         } else {
@@ -133,7 +128,7 @@ struct WorkspaceTreeReducer: Sendable {
         }
         return TerminalSession(
             title: resolvedTitle,
-            workingDirectory: workingDirectory ?? selectedSession?.workingDirectory ?? "~",
+            workingDirectory: details.workingDirectory,
             syntheticTitle: syntheticTitle,
             agentKind: agentKind,
             agentState: agentKind.initialSessionState,
@@ -141,6 +136,9 @@ struct WorkspaceTreeReducer: Sendable {
         )
     }
 
+}
+
+extension WorkspaceTreeReducer {
     @discardableResult
     static func addWorkspaceGroup(
         to groups: inout [SessionGroup],

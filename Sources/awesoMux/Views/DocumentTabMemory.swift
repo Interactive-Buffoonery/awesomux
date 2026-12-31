@@ -20,13 +20,13 @@ import Observation
 /// Also holds each tab's collapsed branch-diff section keys — session-only,
 /// never persisted, and pinned to the same path as everything else here.
 struct DocumentTabMemory {
-    struct Render {
-        private enum Seed {
-            case rendered(RenderedDocument)
-            case rejected(DocumentURLValidator.Rejection)
-            case readError(String)
-        }
+    private enum Seed {
+        case rendered(RenderedDocument)
+        case rejected(DocumentURLValidator.Rejection)
+        case readError(String)
+    }
 
+    struct Render {
         private let seed: Seed
         let sectionIndex: BranchDiffSectionIndex?
 
@@ -165,6 +165,7 @@ struct DocumentTabMemory {
         for id in entries.keys where id != tab.id && !mountedTabIDs.contains(id) {
             entries[id]?.render = nil
         }
+
         var entry = matchingOrFresh(for: tab)
         entry.render = render
         entries[tab.id] = entry

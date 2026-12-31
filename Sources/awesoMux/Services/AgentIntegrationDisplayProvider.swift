@@ -12,7 +12,7 @@ enum AgentIntegrationDisplayProvider: CaseIterable, Hashable, Sendable {
     case claudeCode
     case codex
     case openCode
-    case pi
+    case piAgent
     case grok
     case antigravity
 
@@ -21,7 +21,7 @@ enum AgentIntegrationDisplayProvider: CaseIterable, Hashable, Sendable {
         case .claudeCode: .claudeCode
         case .codex: .codex
         case .openCode: .openCode
-        case .pi: .pi
+        case .piAgent: .pi
         case .grok: .grok
         case .antigravity: .antigravity
         }
@@ -31,8 +31,8 @@ enum AgentIntegrationDisplayProvider: CaseIterable, Hashable, Sendable {
         switch installable {
         case .openCode:
             self = .openCode
-        case .pi:
-            self = .pi
+        case .piAgent:
+            self = .piAgent
         }
     }
 
@@ -54,8 +54,8 @@ enum AgentIntegrationDisplayProvider: CaseIterable, Hashable, Sendable {
         switch self {
         case .openCode:
             .openCode
-        case .pi:
-            .pi
+        case .piAgent:
+            .piAgent
         case .claudeCode, .codex, .grok, .antigravity:
             nil
         }
@@ -64,7 +64,7 @@ enum AgentIntegrationDisplayProvider: CaseIterable, Hashable, Sendable {
     /// The CLI-driven plugin provider, or `nil` for the file-drop providers.
     var pluginProvider: AgentPluginProvider? {
         switch self {
-        case .openCode, .pi:
+        case .openCode, .piAgent:
             nil
         case .claudeCode:
             .claudeCode

@@ -1,3 +1,4 @@
+import UnicodeHygiene
 import Foundation
 
 /// Inspects the plugin copy a provider CLI actually deploys — Claude's
@@ -105,8 +106,8 @@ enum AgentPluginDeployedCopyInspector {
         guard let deployedJSON = canonicalHookObject(deployed),
             let renderedJSON = canonicalHookObject(rendered)
         else { return true }
-        let deployedBase = String(decoding: deployedJSON, as: UTF8.self)
-        let renderedBase = String(decoding: renderedJSON, as: UTF8.self)
+        let deployedBase = UnicodeHygiene.repairedUTF8(deployedJSON)
+        let renderedBase = UnicodeHygiene.repairedUTF8(renderedJSON)
         // Identical after path-masking — including identical bundle ids — is
         // drift-free without probing anything (the common healthy case).
         if deployedBase == renderedBase {
@@ -160,7 +161,7 @@ enum AgentPluginDeployedCopyInspector {
             return maskedText
         }
         guard let canonical = canonicalHookObject(data, maskBundleIDs: true) else { return maskedText }
-        return String(decoding: canonical, as: UTF8.self)
+        return UnicodeHygiene.repairedUTF8(canonical)
     }
 
     /// Whether every route a set of hook commands has through the
@@ -272,6 +273,9 @@ enum AgentPluginDeployedCopyInspector {
         return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: template)
     }
 
+}
+
+extension AgentPluginDeployedCopyInspector {
     /// Reachability-only probe for callers that never compare against a render:
     /// does the deployed hook config still resolve to a runnable helper?
     /// Returns `nil` when the file is missing/unreadable or carries no hook

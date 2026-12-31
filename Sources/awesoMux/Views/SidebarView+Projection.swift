@@ -97,8 +97,8 @@ extension SidebarView {
 
     func liftedRowActions(
         displayedTitles: [TerminalSession.ID: String]
-    ) -> SidebarLiftedRowActions {
-        SidebarLiftedRowActions(
+    ) -> SidebarSessionActions {
+        SidebarSessionActions(
             onSelect: selectSession,
             onTogglePin: { session in
                 sessionStore.togglePin(sessionID: session.id)

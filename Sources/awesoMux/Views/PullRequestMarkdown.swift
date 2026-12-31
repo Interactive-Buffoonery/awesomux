@@ -86,17 +86,7 @@ struct PullRequestMarkdown: View {
         var fence: (marker: Character, count: Int)?
         for (index, line) in lines.enumerated() {
             let trimmed = line.drop(while: { $0 == " " })
-            if let marker = trimmed.first, marker == "`" || marker == "~" {
-                let count = trimmed.prefix(while: { $0 == marker }).count
-                if let existing = fence, existing.marker == marker, count >= existing.count,
-                    trimmed.dropFirst(count).allSatisfy(\.isWhitespace)
-                {
-                    fence = nil
-                    continue
-                }
-                if fence == nil, count >= 3 { fence = (marker, count) }
-            }
-            guard fence == nil else { continue }
+            if consumeFence(trimmed, fence: &fence) { continue }
             if trimmed == "<details>", opening == nil {
                 opening = index
                 summary = nil
@@ -120,6 +110,20 @@ struct PullRequestMarkdown: View {
             parts.append((nil, lines[plainStart...].joined(separator: "\n")))
         }
         return parts
+    }
+
+    nonisolated private static func consumeFence(_ trimmed: Substring, fence: inout (marker: Character, count: Int)?) -> Bool {
+        if let marker = trimmed.first, marker == "`" || marker == "~" {
+            let count = trimmed.prefix(while: { $0 == marker }).count
+            if let existing = fence, existing.marker == marker, count >= existing.count,
+                trimmed.dropFirst(count).allSatisfy(\.isWhitespace)
+            {
+                fence = nil
+                return true
+            }
+            if fence == nil, count >= 3 { fence = (marker, count) }
+        }
+        return fence != nil
     }
 
     private struct RenderKey: Equatable {

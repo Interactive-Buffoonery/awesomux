@@ -80,17 +80,17 @@ struct AgentIntegrationInstallerTests {
             let home = directory.appending(path: "home", directoryHint: .isDirectory)
 
             let installed = try development.install(
-                provider: .pi,
+                provider: .piAgent,
                 setup: AgentIntegrationSetup(enabled: true),
                 homeDirectory: home
             )
 
             #expect(production.manifestURL == development.manifestURL)
             #expect(
-                production.renderedFileURL(provider: .pi, setup: .init(enabled: true))
-                    != development.renderedFileURL(provider: .pi, setup: .init(enabled: true)))
+                production.renderedFileURL(provider: .piAgent, setup: .init(enabled: true))
+                    != development.renderedFileURL(provider: .piAgent, setup: .init(enabled: true)))
             #expect(try production.loadManifest().records.first?.installedPath == installed.installedURL.path)
-            #expect(try production.uninstall(provider: .pi) == installed.installedURL)
+            #expect(try production.uninstall(provider: .piAgent) == installed.installedURL)
         }
     }
 
@@ -123,18 +123,18 @@ struct AgentIntegrationInstallerTests {
                 legacyInstallStateDirectoryURL: legacy
             )
             try Self.writeManifest(
-                .init(version: 1, records: [Self.record(provider: .pi, installedPath: "/tmp/legacy")]),
+                .init(version: 1, records: [Self.record(provider: .piAgent, installedPath: "/tmp/legacy")]),
                 to: legacy.appending(path: "install-manifest.json")
             )
 
             #expect(try installer.loadManifest().records.first?.installedPath == "/tmp/legacy")
 
             try Self.writeManifest(
-                .init(version: 1, records: [Self.record(provider: .pi, installedPath: "/tmp/canonical")]),
+                .init(version: 1, records: [Self.record(provider: .piAgent, installedPath: "/tmp/canonical")]),
                 to: installer.manifestURL
             )
             try Self.writeManifest(
-                .init(version: 1, records: [Self.record(provider: .pi, installedPath: "/tmp/new-legacy")]),
+                .init(version: 1, records: [Self.record(provider: .piAgent, installedPath: "/tmp/new-legacy")]),
                 to: legacy.appending(path: "install-manifest.json")
             )
 
@@ -209,21 +209,7 @@ struct AgentIntegrationInstallerTests {
             // A mutable resources mirror lets the test bump the bundled template
             // between installs, mimicking an app update that ships a new template
             // version.
-            let resources = directory.appending(path: "resources", directoryHint: .isDirectory)
-            let templateRelativePath = AgentIntegrationInstallProvider.openCode.templateRelativePath
-            let templateURL = resources.appending(path: templateRelativePath)
-            try FileManager.default.createDirectory(
-                at: templateURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            let bundledTemplate = packageResourcesURL.appending(path: templateRelativePath)
-            try FileManager.default.copyItem(at: bundledTemplate, to: templateURL)
-            for partTemplateName in ["awesomux-opencode-tui.js.template", "awesomux-opencode-legacy.js.template"] {
-                try FileManager.default.copyItem(
-                    at: bundledTemplate.deletingLastPathComponent().appending(path: partTemplateName),
-                    to: templateURL.deletingLastPathComponent().appending(path: partTemplateName)
-                )
-            }
+            let (resources, templateURL) = try copyOpenCodeResources(to: directory)
 
             let installer = AgentIntegrationInstaller(
                 resourcesDirectoryURL: resources,
@@ -274,6 +260,25 @@ struct AgentIntegrationInstallerTests {
             #expect(removed == second.installedURL)
             #expect(!FileManager.default.fileExists(atPath: second.installedURL.path))
         }
+    }
+
+    private func copyOpenCodeResources(to directory: URL) throws -> (URL, URL) {
+        let resources = directory.appending(path: "resources", directoryHint: .isDirectory)
+        let templateRelativePath = AgentIntegrationInstallProvider.openCode.templateRelativePath
+        let templateURL = resources.appending(path: templateRelativePath)
+        try FileManager.default.createDirectory(
+            at: templateURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let bundledTemplate = packageResourcesURL.appending(path: templateRelativePath)
+        try FileManager.default.copyItem(at: bundledTemplate, to: templateURL)
+        for partTemplateName in ["awesomux-opencode-tui.js.template", "awesomux-opencode-legacy.js.template"] {
+            try FileManager.default.copyItem(
+                at: bundledTemplate.deletingLastPathComponent().appending(path: partTemplateName),
+                to: templateURL.deletingLastPathComponent().appending(path: partTemplateName)
+            )
+        }
+        return (resources, templateURL)
     }
 }
 

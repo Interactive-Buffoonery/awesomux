@@ -292,7 +292,8 @@ struct DocumentGroupView: View {
         }
         .onAppear(perform: applyPendingFocusRequest)
         .onChange(of: document.id, initial: true) { _, _ in
-            documentTabActions.scrollCaptures[scrollCaptureID] = (session.id, document.id, captureScrollPosition)
+            documentTabActions.scrollCaptures[scrollCaptureID] = .init(
+                session: session.id, tab: document.id, capture: captureScrollPosition)
         }
         .onDisappear {
             documentTabActions.scrollCaptures[scrollCaptureID] = nil

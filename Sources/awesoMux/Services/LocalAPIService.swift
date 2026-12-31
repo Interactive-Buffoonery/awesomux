@@ -79,8 +79,7 @@ final class LocalAPIService {
             store.bindLocalAPIInstance(instance)
             if let operation, operation.isPaneIO {
                 return await Self.paneIOResponse(
-                    request, operation: operation, instance: instance, lease: lease,
-                    authorization: authority.provider, store: store, runtime: runtime
+                    request, operation: operation, instance: instance, access: (lease, authority.provider), target: (store, runtime)
                 )
             }
             if operation == .agentContext {
@@ -95,7 +94,7 @@ final class LocalAPIService {
         self.prepareWatch = { [weak store, weak runtime] request, lease, deadline in
             guard let store, let runtime else { throw LocalAPIError.appUnavailable }
             return try await Self.prepareWatch(
-                request, lease: lease, authorization: authority.provider, store: store, runtime: runtime, deadline: deadline
+                request, lease: lease, authorization: authority.provider, target: (store, runtime), deadline: deadline
             )
         }
         store.bindLocalAPIInstance(instanceID)

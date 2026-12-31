@@ -209,30 +209,12 @@ enum RemoteMarkdownTypedPathOpen {
             else { return nil }
             read = authorized
         }
+        let opening = Opening(sessionStore: sessionStore, sessionID: sessionID, paneID: paneID, reference: reference)
         let claim: RemoteMarkdownFetchProgressCoordinator.Claim
         if let preparedOpen {
             claim = preparedOpen.progressClaim
         } else {
-            let resolvedOrigin =
-                origin
-                ?? sessionStore.session(id: sessionID).map(fetchProgressOrigin(for:))
-                ?? .document
-            let resolvedOverlay: ResourceIdentity?
-            if let overlayIdentity {
-                resolvedOverlay = overlayIdentity
-            } else if case .document = resolvedOrigin {
-                resolvedOverlay = sessionStore.session(id: sessionID).flatMap(
-                    Self.overlayIdentity(for:)
-                )
-            } else {
-                resolvedOverlay = nil
-            }
-            claim = progress.beginClaim(
-                sessionID: sessionID,
-                identity: reference.identity,
-                origin: resolvedOrigin,
-                overlayIdentity: resolvedOverlay
-            )
+            claim = opening.beginClaim(progress: progress, origin: origin, overlayIdentity: overlayIdentity)
             if claim.isFirstWaiter {
                 onAnnounceLoading()
             }
@@ -253,37 +235,81 @@ enum RemoteMarkdownTypedPathOpen {
                 ).value()
             }
         }
-        let outcome = attempt.outcome
-        guard RemoteMarkdownReadRouting.validate(read, store: sessionStore), !Task.isCancelled else { return nil }
-        guard let outcome else {
-            if attempt.cohort.claimOutcome(sessionID: sessionID) { onFetchFailure() }
-            return nil
-        }
-        // Sheet dismiss already happened; the associated SSH pane can reconnect
-        // or repoint during the round trip. Applying host-A bytes onto a pane
-        // that now names host B would attach the snapshot to the wrong context.
-        guard
-            let openedID = RemoteMarkdownTabRefresh.apply(
-                outcome,
-                in: sessionID,
-                associatedWith: paneID,
-                sessionStore: sessionStore,
-                readPolicy: read.attempt.readPolicy,
-                selectingTab: true,
-                announceOutcome: false
+        return opening.apply(attempt, read: read, onFetchFailure: onFetchFailure, onAnnounceOutcome: onAnnounceOutcome)
+    }
+
+}
+
+extension RemoteMarkdownTypedPathOpen {
+    @MainActor
+    private struct Opening {
+        let sessionStore: SessionStore
+        let sessionID: TerminalSession.ID
+        let paneID: TerminalPane.ID?
+        let reference: RemoteMarkdownReference
+
+        func beginClaim(
+            progress: RemoteMarkdownFetchProgressCoordinator, origin: RemoteMarkdownFetchProgressCoordinator.Origin?,
+            overlayIdentity: ResourceIdentity?
+        ) -> RemoteMarkdownFetchProgressCoordinator.Claim {
+            let resolvedOrigin =
+                origin
+                ?? sessionStore.session(id: sessionID).map(RemoteMarkdownTypedPathOpen.fetchProgressOrigin(for:))
+                ?? .document
+            let resolvedOverlay: ResourceIdentity?
+            if let overlayIdentity {
+                resolvedOverlay = overlayIdentity
+            } else if case .document = resolvedOrigin {
+                resolvedOverlay = sessionStore.session(id: sessionID).flatMap(
+                    RemoteMarkdownTypedPathOpen.overlayIdentity(for:)
+                )
+            } else {
+                resolvedOverlay = nil
+            }
+            return progress.beginClaim(
+                sessionID: sessionID,
+                identity: reference.identity,
+                origin: resolvedOrigin,
+                overlayIdentity: resolvedOverlay
             )
-        else {
-            // Fetch succeeded but the tab did not open (session gone, etc.).
-            // Stay silent like the OSC stale-dispatch path and the Md→Md open:
-            // the path was trusted and the fetch worked, so the routing-failure
-            // alert would name the wrong failure, and there is nothing on screen
-            // to explain.
-            return nil
         }
-        if attempt.cohort.claimOutcome(sessionID: sessionID) {
-            onAnnounceOutcome(outcome)
+
+        func apply(
+            _ attempt: RemoteMarkdownFetchCoordinator.Attempt, read: RemoteMarkdownReadRouting.Read,
+            onFetchFailure: @MainActor () -> Void, onAnnounceOutcome: @MainActor (RemoteMarkdownFetchOutcome) -> Void
+        ) -> DocumentPane.ID? {
+            let outcome = attempt.outcome
+            guard RemoteMarkdownReadRouting.validate(read, store: sessionStore), !Task.isCancelled else { return nil }
+            guard let outcome else {
+                if attempt.cohort.claimOutcome(sessionID: sessionID) { onFetchFailure() }
+                return nil
+            }
+            // Sheet dismiss already happened; the associated SSH pane can reconnect
+            // or repoint during the round trip. Applying host-A bytes onto a pane
+            // that now names host B would attach the snapshot to the wrong context.
+            guard
+                let openedID = RemoteMarkdownTabRefresh.apply(
+                    outcome,
+                    in: sessionID,
+                    associatedWith: paneID,
+                    sessionStore: sessionStore,
+                    readPolicy: read.attempt.readPolicy,
+                    selectingTab: true,
+                    announceOutcome: false
+                )
+            else {
+                // Fetch succeeded but the tab did not open (session gone, etc.).
+                // Stay silent like the OSC stale-dispatch path and the Md→Md open:
+                // the path was trusted and the fetch worked, so the routing-failure
+                // alert would name the wrong failure, and there is nothing on screen
+                // to explain.
+                return nil
+            }
+            if attempt.cohort.claimOutcome(sessionID: sessionID) {
+                onAnnounceOutcome(outcome)
+            }
+            return openedID
         }
-        return openedID
     }
 
     @MainActor

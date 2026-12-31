@@ -99,7 +99,7 @@ extension AgentIntegrationInstallerTests {
                 supportDirectoryURL: support
             )
             let installed = try installer.install(
-                provider: .pi,
+                provider: .piAgent,
                 setup: .init(enabled: true),
                 homeDirectory: directory.appending(path: "home", directoryHint: .isDirectory)
             )
@@ -111,7 +111,7 @@ extension AgentIntegrationInstallerTests {
             )
 
             #expect(throws: CocoaError.self) {
-                try failingInstaller.uninstall(provider: .pi)
+                try failingInstaller.uninstall(provider: .piAgent)
             }
 
             #expect(try Data(contentsOf: installed.installedURL) == originalData)
@@ -128,7 +128,7 @@ extension AgentIntegrationInstallerTests {
                 supportDirectoryURL: support
             )
             let installed = try installer.install(
-                provider: .pi,
+                provider: .piAgent,
                 setup: .init(enabled: true),
                 homeDirectory: directory.appending(path: "home", directoryHint: .isDirectory)
             )
@@ -152,7 +152,7 @@ extension AgentIntegrationInstallerTests {
             )
 
             do {
-                try failingInstaller.uninstall(provider: .pi)
+                try failingInstaller.uninstall(provider: .piAgent)
                 Issue.record("expected rollback failure")
             } catch let error as AgentIntegrationInstallerError {
                 guard case .fileRollbackFailed(let url, let operationError, let rollbackError) = error else {

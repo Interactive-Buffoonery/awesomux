@@ -249,14 +249,15 @@ struct NotificationSettingsPane: View {
                         "Focus can quiet notifications, but it can’t stop Dock bounces. To use this, awesoMux will need to get your attention even when Focus is on."
                 ),
                 action: String(localized: "Turn On"), destructive: false, cancelTitle: String(localized: "Not Now"),
-                cancel: { isDockBounceConfirmationPresented = false }
-            ) {
-                isDockBounceConfirmationPresented = false
-                appSettingsStore.notifications.update { notifications in
-                    notifications.respectDoNotDisturb = false
-                    notifications.dockBounceOnNeedsAttention = true
+                cancel: { isDockBounceConfirmationPresented = false },
+                accept: {
+                    isDockBounceConfirmationPresented = false
+                    appSettingsStore.notifications.update { notifications in
+                        notifications.respectDoNotDisturb = false
+                        notifications.dockBounceOnNeedsAttention = true
+                    }
                 }
-            }
+            )
         }
     }
 

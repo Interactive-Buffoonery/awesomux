@@ -104,6 +104,18 @@ enum ForgeHTTPTransport {
         return config
     }
 
+    private static func selectedHeaders(_ response: HTTPURLResponse) -> [String: String] {
+        var headers: [String: String] = [:]
+        for name in [
+            "etag", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining",
+            "x-ratelimit-reset", "x-ratelimit-resource", "x-ratelimit-used",
+        ] {
+            if let value = response.value(forHTTPHeaderField: name), value.utf8.count <= 1024 {
+                headers[name] = value
+            }
+        }
+        return headers
+    }
     static func send(
         _ request: URLRequest, proxy: URL?, protocolClasses: [AnyClass]
     ) async throws -> ForgeHTTPResponse {
@@ -116,15 +128,7 @@ enum ForgeHTTPTransport {
             guard let response = response as? HTTPURLResponse, response.url == request.url else {
                 throw ForgeError.transportFailure
             }
-            var headers: [String: String] = [:]
-            for name in [
-                "etag", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining",
-                "x-ratelimit-reset", "x-ratelimit-resource", "x-ratelimit-used",
-            ] {
-                if let value = response.value(forHTTPHeaderField: name), value.utf8.count <= 1024 {
-                    headers[name] = value
-                }
-            }
+            let headers = selectedHeaders(response)
             // Authentication failure is authoritative even if its body exceeds the read limit.
             if response.statusCode == 401 {
                 return ForgeHTTPResponse(status: 401, headers: headers, body: Data())
@@ -149,12 +153,7 @@ enum ForgeHTTPTransport {
             throw error
         } catch {
             try Task.checkCancellation()
-            switch (error as? URLError)?.code {
-            case .notConnectedToInternet:
-                throw ForgeError.offline
-            default:
-                throw ForgeError.transportFailure
-            }
+            throw (error as? URLError)?.code == .notConnectedToInternet ? ForgeError.offline : ForgeError.transportFailure
         }
     }
 

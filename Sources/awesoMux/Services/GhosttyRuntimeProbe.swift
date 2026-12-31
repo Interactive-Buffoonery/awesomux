@@ -1,3 +1,4 @@
+import UnicodeHygiene
 import Foundation
 import GhosttyKit
 
@@ -10,6 +11,6 @@ enum GhosttyRuntimeProbe {
             count: Int(info.version_len)
         )
 
-        return String(decoding: bytes, as: UTF8.self)
+        return UnicodeHygiene.repairedUTF8(bytes)
     }
 }

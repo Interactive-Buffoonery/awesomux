@@ -20,8 +20,13 @@ def read(path):
 view = read("Sources/awesoMux/Views/TerminalPathBarView+Menus.swift")
 method = view.split("    @MainActor\n    private func toggleBranchMenu() {", 1)[1]
 method = "    func toggleBranchMenu() {" + method.split("\n    private func appIcon", 1)[0]
-model = read("Sources/awesoMux/Views/TerminalPathBarModel.swift")
-path_info = "private struct PathInfo {" + model.split("private struct PathInfo {", 1)[1]
+views = ROOT / "Sources/awesoMux/Views"
+path_info = "\n".join(
+    line
+    for part in ("Path", "Repository")
+    for line in (views / f"TerminalPathBarModel+{part}.swift").read_text().splitlines()
+    if not line.startswith("import ")
+)
 branch_list = read("Sources/awesoMux/Views/TerminalPathBarBranchList.swift")
 loading = branch_list.split("// MARK: - Command runner", 1)[0]
 menu = "enum BranchListMenuModel {" + branch_list.split("enum BranchListMenuModel {", 1)[1].split("// MARK: - Resolver", 1)[0]
@@ -109,10 +114,11 @@ func git(_ root: String, _ args: [String]) throws -> String {
     }
 }
 '''.replace("METHOD", method)
-# PathInfo is private in its original file; the fixture shares that file's scope.
 source = "\n".join([loading, path_info, menu, formatter,
                      read("Sources/awesoMux/Services/GitRepoRootLocator.swift"), fixture])
-source = source.replace("private struct PathInfo", "struct PathInfo")
+source = source.replace("import UnicodeHygiene\n", "")
+source += "\n" + read("Sources/UnicodeHygiene/UnicodeHygiene.swift")
+source += "\n" + read("Sources/UnicodeHygiene/RepairedUTF8.swift")
 with tempfile.TemporaryDirectory(prefix="awesomux-branch-snapshot-") as temporary:
     temp = Path(temporary)
     (temp / "check.swift").write_text(source)
@@ -121,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix="awesomux-branch-snapshot-") as temporar
     (temp / "templates").mkdir()
     environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null",
                        GIT_TEMPLATE_DIR=str(temp / "templates"))
-    subprocess.run(["swiftc", "-parse-as-library", str(temp / "check.swift"), "-o", str(temp / "check")], check=True, env=environment)
+    subprocess.run(["swiftc", "-package-name", "awesomux", "-parse-as-library", str(temp / "check.swift"), "-o", str(temp / "check")], check=True, env=environment)
     for index, branch in enumerate(["oldbranch", "old\u202ebranch"]):
         repository = temp / f"repo-{index}"
         repository.mkdir()

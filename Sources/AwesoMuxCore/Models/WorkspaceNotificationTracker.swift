@@ -30,6 +30,14 @@ public struct WorkspaceNotificationTracker: Sendable {
         var kind: WorkspaceNotificationEvent.Kind
     }
 
+    private struct DeliveryOptions {
+        let outputMarksNeedsAttention: Bool
+        let notifyOnNeedsAttention: Bool
+        let notifyOnTurnDone: Bool
+        let turnDoneAlertsWhenFocused: Bool
+        let now: Date
+    }
+
     public mutating func notificationEvents(
         afterUpdating groups: [SessionGroup],
         selectedSessionID: TerminalSession.ID?,
@@ -47,6 +55,9 @@ public struct WorkspaceNotificationTracker: Sendable {
         var seenPaneIDs = Set<TerminalPane.ID>()
         var deferredPaneIDs = Set<TerminalPane.ID>()
 
+        let options = DeliveryOptions(
+            outputMarksNeedsAttention: outputMarksNeedsAttention, notifyOnNeedsAttention: notifyOnNeedsAttention,
+            notifyOnTurnDone: notifyOnTurnDone, turnDoneAlertsWhenFocused: turnDoneAlertsWhenFocused, now: now)
         for group in groups {
             for session in group.sessions {
                 let focusContext = policy.focusContext(
@@ -57,104 +68,24 @@ public struct WorkspaceNotificationTracker: Sendable {
                 for pane in session.panes {
                     seenPaneIDs.insert(pane.id)
 
-                    let previousCount = unreadCountsByPaneID[pane.id] ?? 0
-                    let currentCount = pane.unreadNotificationCount
-
-                    // Muted workspaces swallow banners rather than defer them:
-                    // advance the baseline so unmuting later doesn't burst-fire
-                    // banners for attention that arrived while muted.
-                    // The sidebar rollup still shows the unread state, so
-                    // nothing is silently lost — it's just not interruptive.
-                    if session.notificationsMuted {
-                        unreadCountsByPaneID[pane.id] = currentCount
-                        continue
-                    }
-
-                    let attentionEligible = policy.isAttentionEligible(
-                        attentionReason: pane.attentionReason,
-                        outputMarksNeedsAttention: outputMarksNeedsAttention
-                    )
-
-                    // Turn-end (.waiting, no blocking prompt) is opt-in and,
-                    // unless the focused sub-option is on, fires only for a
-                    // workspace you are not currently looking at — the in-app
-                    // chrome already carries a focused turn-end.
-                    let turnDoneFocusOK =
-                        focusContext != .selectedWorkspaceActive
-                        || turnDoneAlertsWhenFocused
-                    let waitingTurnCompletionCanNotify =
-                        notifyOnTurnDone
-                        && pane.agentExecutionState == .waiting
-                        && pane.attentionReason == nil
-                        && outputMarksNeedsAttention
-                        && turnDoneFocusOK
-
-                    // Agent `done`/`error` deliberately never reach Notification
-                    // Center: completion is not an interruption, and errors
-                    // already have loud in-app chrome.
-                    if !attentionEligible && !waitingTurnCompletionCanNotify {
-                        // Pane is no longer notification-eligible (e.g. acked into
-                        // .running). Reset its baseline so a later attention
-                        // episode starts from zero.
-                        unreadCountsByPaneID[pane.id] = currentCount
-                        continue
-                    }
-
-                    // Gate the needs-attention channel on its own toggle so the
-                    // tracker's fire/kind decision matches what the bridge will
-                    // actually deliver. A needs-attention pane the user has
-                    // toggled off must not (a) claim the workspace banner as
-                    // `.needsAttention` only for `shouldDeliver` to drop it, nor
-                    // (b) advance its baseline and starve a deliverable turn-done
-                    // sibling. Attention eligibility alone knows
-                    // `attentionReason != nil`, not the toggle.
-                    let needsAttentionCanNotify =
-                        attentionEligible
-                        && focusContext != .selectedWorkspaceActive
-                        && notifyOnNeedsAttention
-                    if needsAttentionCanNotify || waitingTurnCompletionCanNotify,
-                        currentCount > previousCount
+                    guard
+                        let kind = notificationKind(
+                            for: pane, muted: session.notificationsMuted,
+                            focusContext: focusContext, options: options, deferredPaneIDs: &deferredPaneIDs)
+                    else { continue }
+                    if firingSessionIDs.insert(session.id).inserted {
+                        pendingEmissions.append(PendingEmission(session: session, groupName: group.name, kind: kind))
+                    } else if kind == .needsAttention,
+                        let index = pendingEmissions.firstIndex(where: {
+                            $0.session.id == session.id
+                        })
                     {
-                        // Codex fires PermissionRequest before automatic review as
-                        // well as human approval. Give short-lived requests time to
-                        // resolve, without guessing which reviewer will handle them.
-                        if needsAttentionCanNotify, pane.agentKind == .codex,
-                            pane.attentionReason == .permissionPrompt
-                        {
-                            let deadline = permissionDeadlines[pane.id] ?? now.addingTimeInterval(10)
-                            if now < deadline {
-                                permissionDeadlines[pane.id] = deadline
-                                deferredPaneIDs.insert(pane.id)
-                                continue
-                            }
-                        }
-                        // A single banner covers every pane that crossed its
-                        // baseline. Advance them all to avoid a repeat banner.
-                        // The sidebar still shows unread siblings.
-                        unreadCountsByPaneID[pane.id] = currentCount
-                        if firingSessionIDs.insert(session.id).inserted {
-                            // Needs-attention is louder: if a real attention
-                            // channel fired, label the workspace banner as such
-                            // even when a sibling turn-end also crossed.
-                            let kind: WorkspaceNotificationEvent.Kind =
-                                needsAttentionCanNotify ? .needsAttention : .turnDone
-                            pendingEmissions.append(PendingEmission(session: session, groupName: group.name, kind: kind))
-                        } else if needsAttentionCanNotify,
-                            let index = pendingEmissions.firstIndex(where: {
-                                $0.session.id == session.id
-                            })
-                        {
-                            // A louder sibling crossed after the first pane already
-                            // seeded a quieter turn-done kind for this workspace.
-                            // Upgrade so "needs-attention wins" holds regardless of
-                            // pane tree order — not just when the attention pane is
-                            // reached first.
-                            pendingEmissions[index].kind = .needsAttention
-                        }
-                    } else {
-                        // Hold the baseline so a deferred banner re-surfaces on a
-                        // later focus-loss re-evaluation.
-                        unreadCountsByPaneID[pane.id] = previousCount
+                        // A louder sibling crossed after the first pane already
+                        // seeded a quieter turn-done kind for this workspace.
+                        // Upgrade so "needs-attention wins" holds regardless of
+                        // pane tree order — not just when the attention pane is
+                        // reached first.
+                        pendingEmissions[index].kind = .needsAttention
                     }
                 }
             }
@@ -173,6 +104,98 @@ public struct WorkspaceNotificationTracker: Sendable {
         }
         permissionDeadlines = permissionDeadlines.filter { deferredPaneIDs.contains($0.key) }
 
+        return events(for: pendingEmissions, in: groups)
+    }
+
+    private mutating func notificationKind(
+        for pane: TerminalPane, muted: Bool, focusContext: WorkspaceNotificationPolicy.FocusContext,
+        options: DeliveryOptions, deferredPaneIDs: inout Set<TerminalPane.ID>
+    ) -> WorkspaceNotificationEvent.Kind? {
+        let previousCount = unreadCountsByPaneID[pane.id] ?? 0
+        let currentCount = pane.unreadNotificationCount
+
+        // Muted workspaces swallow banners rather than defer them:
+        // advance the baseline so unmuting later doesn't burst-fire
+        // banners for attention that arrived while muted.
+        // The sidebar rollup still shows the unread state, so
+        // nothing is silently lost — it's just not interruptive.
+        if muted {
+            unreadCountsByPaneID[pane.id] = currentCount
+            return nil
+        }
+
+        let attentionEligible = policy.isAttentionEligible(
+            attentionReason: pane.attentionReason,
+            outputMarksNeedsAttention: options.outputMarksNeedsAttention
+        )
+
+        // Turn-end (.waiting, no blocking prompt) is opt-in and,
+        // unless the focused sub-option is on, fires only for a
+        // workspace you are not currently looking at — the in-app
+        // chrome already carries a focused turn-end.
+        let turnDoneFocusOK =
+            focusContext != .selectedWorkspaceActive
+            || options.turnDoneAlertsWhenFocused
+        let waitingTurnCompletionCanNotify =
+            options.notifyOnTurnDone
+            && pane.agentExecutionState == .waiting
+            && pane.attentionReason == nil
+            && options.outputMarksNeedsAttention
+            && turnDoneFocusOK
+
+        // Agent `done`/`error` deliberately never reach Notification
+        // Center: completion is not an interruption, and errors
+        // already have loud in-app chrome.
+        if !attentionEligible && !waitingTurnCompletionCanNotify {
+            // Pane is no longer notification-eligible (e.g. acked into
+            // .running). Reset its baseline so a later attention
+            // episode starts from zero.
+            unreadCountsByPaneID[pane.id] = currentCount
+            return nil
+        }
+
+        // Gate the needs-attention channel on its own toggle so the
+        // tracker's fire/kind decision matches what the bridge will
+        // actually deliver. A needs-attention pane the user has
+        // toggled off must not (a) claim the workspace banner as
+        // `.needsAttention` only for `shouldDeliver` to drop it, nor
+        // (b) advance its baseline and starve a deliverable turn-done
+        // sibling. Attention eligibility alone knows
+        // `attentionReason != nil`, not the toggle.
+        let needsAttentionCanNotify =
+            attentionEligible
+            && focusContext != .selectedWorkspaceActive
+            && options.notifyOnNeedsAttention
+        if needsAttentionCanNotify || waitingTurnCompletionCanNotify,
+            currentCount > previousCount
+        {
+            // Codex fires PermissionRequest before automatic review as
+            // well as human approval. Give short-lived requests time to
+            // resolve, without guessing which reviewer will handle them.
+            if needsAttentionCanNotify, pane.agentKind == .codex,
+                pane.attentionReason == .permissionPrompt
+            {
+                let deadline = permissionDeadlines[pane.id] ?? options.now.addingTimeInterval(10)
+                if options.now < deadline {
+                    permissionDeadlines[pane.id] = deadline
+                    deferredPaneIDs.insert(pane.id)
+                    return nil
+                }
+            }
+            // A single banner covers every pane that crossed its
+            // baseline. Advance them all to avoid a repeat banner.
+            // The sidebar still shows unread siblings.
+            unreadCountsByPaneID[pane.id] = currentCount
+            return needsAttentionCanNotify ? .needsAttention : .turnDone
+        } else {
+            // Hold the baseline so a deferred banner re-surfaces on a
+            // later focus-loss re-evaluation.
+            unreadCountsByPaneID[pane.id] = previousCount
+        }
+        return nil
+    }
+
+    private func events(for pendingEmissions: [PendingEmission], in groups: [SessionGroup]) -> [WorkspaceNotificationEvent] {
         guard !pendingEmissions.isEmpty else {
             return []
         }

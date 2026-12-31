@@ -202,7 +202,7 @@ extension RemoteHelperInstaller {
         remote: RemoteTarget,
         platform: Platform
     ) async -> Bool {
-        return await RemoteAdditionalSSHFeaturesSheetPresenter.shared.present(
+        return await RemoteSSHFeaturesSheetPresenter.shared.present(
             action: action == .install ? .install : .update,
             destination: remote.sshDestination,
             platform: platformName(platform),

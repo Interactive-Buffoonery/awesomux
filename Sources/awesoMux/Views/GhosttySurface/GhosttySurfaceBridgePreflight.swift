@@ -22,8 +22,8 @@ extension GhosttySurfaceNSView {
                 for: pane.terminalSessionID
             )
         {
-            lifecycleState.recoveryBridgePreflight = (
-                generation, pane.terminalSessionID, expectationToken
+            lifecycleState.recoveryBridgePreflight = .init(
+                generation: generation, sessionID: pane.terminalSessionID, expectationToken: expectationToken
             )
         }
         commandBridgeEnactor.bridgePreflightInFlight = true
@@ -123,6 +123,7 @@ extension GhosttySurfaceNSView {
 
             await view.finishBridgePreflight(outcome: outcome, attempt: self, helperPath: helperPath)
         }
+
         private var isCurrent: Bool {
             guard let view else { return false }
             return view.lifecycleState.bridgePreflightGeneration == generation
@@ -130,8 +131,8 @@ extension GhosttySurfaceNSView {
                 && view.sessionID == expectedWorkspaceSessionID
                 && view.pane.terminalSessionID == terminalSessionID
                 && view.pane.executionPlan.remoteTarget == remote
-
         }
+
         private func verifyHelper(home: String, helperPath: String) async -> Bool {
             var helperSupportsBridge = await dependencies.helperSupportsBridge(
                 controlPath,
@@ -146,13 +147,13 @@ extension GhosttySurfaceNSView {
                     home,
                     helperPath,
                     view?.window,
-
                     { isCurrent }
                 )
             }
 
             return helperSupportsBridge
         }
+
         private func browserHelper(home: String, helperPath: String) async -> String? {
             var browserHelperPath: String?
             if runtime.remoteBrowserSettingsStore?.workspaces.value.remoteBrowserEnabled == true {
@@ -166,7 +167,6 @@ extension GhosttySurfaceNSView {
                     _ = await RemoteHelperInstaller.offerAdditionalSSHFeatures(
                         destination: .init(remote: remote, controlPath: controlPath, remoteHome: home, helperPath: helperPath),
                         window: view?.window,
-
                         authorityIsCurrent: {
                             isCurrent
                                 && runtime.remoteBrowserSettingsStore?.workspaces.value.remoteBrowserEnabled == true
@@ -216,11 +216,9 @@ extension GhosttySurfaceNSView {
     /// `outcome == nil` is the pre-preflight `$HOME`-capture failure (fail open).
     private func finishBridgePreflight(
         outcome: BridgeAttachPreflight.Outcome?,
-
         attempt: BridgeAttempt,
         helperPath: String? = nil
     ) async {
-
         let generation = attempt.generation
         // Keep `bridgePreflightInFlight` true until this method returns so a
         // published live-coordinator Observation cannot re-enter
@@ -258,6 +256,7 @@ extension GhosttySurfaceNSView {
 
         await launchBridge(outcome: outcome, attempt: attempt, helperPath: helperPath)
     }
+
     private func canComplete(_ attempt: BridgeAttempt) -> Bool {
         let generation = attempt.generation
         // The view may have been re-pointed to a DIFFERENT terminal session while
@@ -285,6 +284,7 @@ extension GhosttySurfaceNSView {
 
         return !stale && canCreate
     }
+
     private func launchBridge(outcome: BridgeAttachPreflight.Outcome?, attempt: BridgeAttempt, helperPath: String?) async {
         let baseCommand = attempt.baseCommand
         let generation = attempt.generation
@@ -344,5 +344,4 @@ extension GhosttySurfaceNSView {
         invalidateBridgePreflight()
         commandBridgeEnactor.clearStateForLocalShellFallback()
     }
-
 }

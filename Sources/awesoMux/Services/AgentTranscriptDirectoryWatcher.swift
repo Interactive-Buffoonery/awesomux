@@ -67,25 +67,10 @@ final class AgentTranscriptDirectoryWatcher {
             },
             copyDescription: nil
         )
-        let callback: FSEventStreamCallback = {
-            _, callbackInfo, eventCount, eventPaths, eventFlags, _ in
-            guard eventCount > 0, let callbackInfo else { return }
-            let box = Unmanaged<CallbackBox>.fromOpaque(callbackInfo).takeUnretainedValue()
-            let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] ?? []
-            let rescanFlags = FSEventStreamEventFlags(
-                kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
-                    | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged
-            )
-            let isRelevant = (0..<min(Int(eventCount), paths.count)).contains { index in
-                eventFlags[index] & rescanFlags != 0 || box.matchesPath(paths[index])
-            }
-            guard isRelevant else { return }
-            MainActor.assumeIsolated { box.onChange() }
-        }
         guard
             let created = FSEventStreamCreate(
                 nil,
-                callback,
+                Self.callback,
                 &context,
                 [rootURL.standardizedFileURL.path] as CFArray,
                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
@@ -107,6 +92,22 @@ final class AgentTranscriptDirectoryWatcher {
         }
         stream = created
         return true
+    }
+
+    private static let callback: FSEventStreamCallback = {
+        _, callbackInfo, eventCount, eventPaths, eventFlags, _ in
+        guard eventCount > 0, let callbackInfo else { return }
+        let box = Unmanaged<CallbackBox>.fromOpaque(callbackInfo).takeUnretainedValue()
+        let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] ?? []
+        let rescanFlags = FSEventStreamEventFlags(
+            kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
+                | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged
+        )
+        let isRelevant = (0..<min(Int(eventCount), paths.count)).contains { index in
+            eventFlags[index] & rescanFlags != 0 || box.matchesPath(paths[index])
+        }
+        guard isRelevant else { return }
+        MainActor.assumeIsolated { box.onChange() }
     }
 
     func stop() {

@@ -15,7 +15,14 @@ final class GhosttySurfaceLifecycleState {
     var remoteHandoffTask: Task<Void, Never>?
     var bridgePreflightTask: Task<Void, Never>?
     var bridgePreflightGeneration: UInt64 = 0
-    var recoveryBridgePreflight: (generation: UInt64, sessionID: TerminalSessionID, expectationToken: UUID)?
+
+    struct RecoveryPreflight {
+        let generation: UInt64
+        let sessionID: TerminalSessionID
+        let expectationToken: UUID
+    }
+
+    var recoveryBridgePreflight: RecoveryPreflight?
     var bridgePreflightDependencies = BridgePreflightDependencies.live
     var nextMouseSurfaceIncarnationID: UInt64 = 0
     var mouseSurfaceIncarnationID: UInt64?

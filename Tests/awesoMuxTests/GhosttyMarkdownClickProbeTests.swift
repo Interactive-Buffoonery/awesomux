@@ -19,13 +19,17 @@ import Testing
     ])
     func acceptsStandaloneNames(_ text: String, accepted: Bool) {
         #expect(
-            (GhosttyMarkdownClickProbe.filename(text, start: 8, length: 10, columns: 12, rows: 4, visible: true) { _ in " " } != nil)
+            (GhosttyMarkdownClickProbe.filename(text, selection: .init(start: 8, length: 10, columns: 12, rows: 4, visible: true)) { _ in
+                " "
+            } != nil)
                 == accepted)
     }
 
     @Test func wrappedWideAndCombiningNamesUseCellOffsets() {
         var cells: [UInt64] = []
-        let name = GhosttyMarkdownClickProbe.filename("文cafe\u{301}.md", start: 8, length: 8, columns: 12, rows: 4, visible: true) {
+        let name = GhosttyMarkdownClickProbe.filename(
+            "文cafe\u{301}.md", selection: .init(start: 8, length: 8, columns: 12, rows: 4, visible: true)
+        ) {
             cells.append($0)
             return " "
         }
@@ -42,8 +46,10 @@ import Testing
             var read = false
             #expect(
                 GhosttyMarkdownClickProbe.filename(
-                    "notes.md", start: UInt64(start), length: UInt64(length),
-                    columns: UInt64(columns), rows: UInt64(rows), visible: visible
+                    "notes.md",
+                    selection: .init(
+                        start: UInt64(start), length: UInt64(length),
+                        columns: UInt64(columns), rows: UInt64(rows), visible: visible)
                 ) { _ in
                     read = true; return " "
                 } == nil)
@@ -59,12 +65,14 @@ import Testing
     func rejectsJoinedNamesOnEitherSide(_ neighbor: String?, accepted: Bool) {
         if accepted {
             #expect(
-                GhosttyMarkdownClickProbe.filename("notes.md", start: 8, length: 7, columns: 12, rows: 4, visible: true) { _ in neighbor }
+                GhosttyMarkdownClickProbe.filename("notes.md", selection: .init(start: 8, length: 7, columns: 12, rows: 4, visible: true)) {
+                    _ in neighbor
+                }
                     == "notes.md")
         }
         for blockedCell: UInt64 in [7, 16] {
             #expect(
-                GhosttyMarkdownClickProbe.filename("notes.md", start: 8, length: 7, columns: 12, rows: 4, visible: true) {
+                GhosttyMarkdownClickProbe.filename("notes.md", selection: .init(start: 8, length: 7, columns: 12, rows: 4, visible: true)) {
                     $0 == blockedCell ? neighbor : " "
                 } == (accepted ? "notes.md" : nil))
         }
@@ -73,7 +81,7 @@ import Testing
     @Test func explicitHyperlinkLabelKeepsNativeRouting() {
         #expect(
             GhosttyMarkdownClickProbe.filename(
-                "notes.md", start: 8, length: 7, columns: 12, rows: 4, visible: true, hasNativeLink: true
+                "notes.md", selection: .init(start: 8, length: 7, columns: 12, rows: 4, visible: true), hasNativeLink: true
             ) { _ in " " } == nil)
         var link = GhosttyNativeLinkState()
         link.beginPositionUpdate()

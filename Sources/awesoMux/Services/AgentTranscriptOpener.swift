@@ -271,6 +271,9 @@ enum AgentTranscriptOpener {
         }
     }
 
+}
+
+extension AgentTranscriptOpener {
     // MARK: Localized document chrome
 
     /// The app layer owns localization (ADR-0014), so the words awesoMux writes

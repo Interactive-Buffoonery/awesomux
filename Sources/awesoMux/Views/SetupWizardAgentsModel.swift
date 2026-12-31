@@ -40,7 +40,7 @@ final class SetupWizardAgentsModel {
         case .claudeCode: \.claudeCode
         case .codex: \.codex
         case .openCode: \.openCode
-        case .pi: \.pi
+        case .piAgent: \.pi
         case .grok: \.grok
         case .antigravity: \.antigravity
         }

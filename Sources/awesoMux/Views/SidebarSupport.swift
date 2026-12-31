@@ -75,36 +75,18 @@ struct ProjectTint {
 
     /// The index is only a fallback for groups not yet adopted by SessionStore.
     init(group: SessionGroup, index: Int) {
-        let resolvedAccent = Self.accent(for: group.resolvedColor(at: index))
+        let resolvedAccent = group.resolvedColor(at: index).tintAccent
 
         accent = resolvedAccent
         hue = Color.aw.tint(resolvedAccent)
         borderHue = Color.aw.tintBorder(resolvedAccent)
     }
 
-    static func accent(for color: WorkspaceGroupColor) -> AwTintAccent {
-        switch color {
-        case .mauve: .mauve
-        case .peach: .peach
-        case .green: .green
-        case .teal: .teal
-        case .blue: .blue
-        case .pink: .pink
-        case .yellow: .yellow
-        case .red: .red
-        case .gray: .gray
-        case .sky: .sky
-        case .lavender: .lavender
-        case .coral: .coral
-        case .silver: .silver
-        }
-    }
-
-    /// File-private so `SidebarGroupView`'s color menu can render the
+    /// The group header color menu renders the
     /// swatch preview using the exact same hue mapping the rendered tint
     /// will use — keeps the picker and the dot in lockstep.
     static func color(for color: WorkspaceGroupColor) -> Color {
-        Color.aw.tint(accent(for: color))
+        Color.aw.tint(color.tintAccent)
     }
 }
 
@@ -197,5 +179,25 @@ extension View {
     ) -> some View {
         // Keep the native source mounted when its drag enables the destinations.
         onDrop(of: enabled ? [.utf8PlainText] : [], delegate: delegate)
+    }
+}
+
+extension WorkspaceGroupColor {
+    var tintAccent: AwTintAccent {
+        switch self {
+        case .mauve: .mauve
+        case .peach: .peach
+        case .green: .green
+        case .teal: .teal
+        case .blue: .blue
+        case .pink: .pink
+        case .yellow: .yellow
+        case .red: .red
+        case .gray: .gray
+        case .sky: .sky
+        case .lavender: .lavender
+        case .coral: .coral
+        case .silver: .silver
+        }
     }
 }

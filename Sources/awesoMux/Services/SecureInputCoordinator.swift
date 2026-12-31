@@ -7,7 +7,7 @@ import os
 @MainActor
 final class SecureInputCoordinator {
     enum Mode: Equatable {
-        case on
+        case enabled
         case off
         case toggle
     }
@@ -77,7 +77,7 @@ final class SecureInputCoordinator {
 
     func apply(_ mode: Mode, for paneID: TerminalPane.ID) {
         switch mode {
-        case .on:
+        case .enabled:
             requestingPaneIDs.insert(paneID)
         case .off:
             requestingPaneIDs.remove(paneID)

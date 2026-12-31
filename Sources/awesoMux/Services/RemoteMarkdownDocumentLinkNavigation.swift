@@ -67,42 +67,10 @@ enum RemoteMarkdownDocumentLinkNavigation {
             return nil
         }
         defer { coordinator?.finish(sessionID: sessionID, identity: reference.identity) }
-        let sourceDocument: DocumentPane?
-        if let sourceDocumentID {
-            sourceDocument = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?.tab(id: sourceDocumentID)
-        } else {
-            sourceDocument = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?.tab(forRemoteResource: source)
-        }
-        guard let sourceDocument,
-            sourceDocument.remoteResourceIdentity == source,
-            let captured = RemoteMarkdownReadRouting.origin(
-                sessionID: sessionID, paneID: paneID, documentID: sourceDocument.id, store: sessionStore
-            ),
-            let read = await RemoteMarkdownReadRouting.authorize(
-                path: reference.remotePath, origin: captured, store: sessionStore, locksPath: true),
-            RemoteMarkdownReadRouting.consume(read, store: sessionStore)
-        else { return nil }
-        let prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt
-        if let startAttempt {
-            prepared = startAttempt(reference)
-        } else if let fetch {
-            let cohort = RemoteMarkdownFetchCoordinator.Cohort()
-            cohort.add(.document)
-            prepared = .init(
-                cohort: cohort,
-                ownsAnnouncements: true,
-                task: Task { await fetch(reference) },
-                isNew: true,
-                onCoalesced: nil,
-                onRegistered: nil
-            )
-        } else {
-            prepared = read.fetcher(store: sessionStore).startAttempt(
-                reference,
-                consumer: .document,
-                announcementSessionID: sessionID
-            )
-        }
+        let navigation = Navigation(
+            sessionStore: sessionStore, sessionID: sessionID, paneID: paneID, source: source, reference: reference, url: url)
+        guard let read = await navigation.authorize(sourceDocumentID: sourceDocumentID) else { return nil }
+        let prepared = navigation.prepare(read, startAttempt: startAttempt, fetch: fetch)
         let origin = RemoteMarkdownFetchProgressCoordinator.Origin.document
         _ = progress.begin(
             sessionID: sessionID,
@@ -134,36 +102,110 @@ enum RemoteMarkdownDocumentLinkNavigation {
             if attempt.cohort.claimOutcome(sessionID: sessionID) { onFetchFailure() }
             return nil
         }
-        // Checked after the fetch so a tab opened or closed elsewhere during
-        // the SSH round trip is not judged against a stale snapshot.
-        let targetAlreadyOpen =
-            sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?
-            .tab(forRemoteResource: reference.identity) != nil
-        let openedID = RemoteMarkdownTabRefresh.apply(
-            outcome,
-            in: sessionID,
-            associatedWith: paneID,
-            sessionStore: sessionStore,
-            readPolicy: read.attempt.readPolicy,
-            selectingTab: true,
-            announceOutcome: false
-        )
+        let (openedID, targetAlreadyOpen) = navigation.apply(outcome, read: read)
         let ownsOutcome = openedID != nil && attempt.cohort.claimOutcome(sessionID: sessionID)
         if ownsOutcome { onAnnounceOutcome(outcome) }
-        // Stale cache and failure pages contradict the cue; a session gone
-        // mid-fetch returns nil from apply. Existing tabs must confirm that
-        // their mounted viewport or saved unmounted anchor was reset first.
-        if let openedID,
-            case .fresh = outcome,
-            let fragment = url.fragment,
-            !fragment.isEmpty
-        {
-            let landedAtTop =
-                !targetAlreadyOpen || onScrollFragmentTargetToTop(openedID)
-            if ownsOutcome, landedAtTop {
-                onAnnounceFragmentOpened()
-            }
-        }
+        let landedAtTop = navigation.handleFragment(
+            outcome, openedID: openedID, targetAlreadyOpen: targetAlreadyOpen,
+            onScrollFragmentTargetToTop: onScrollFragmentTargetToTop)
+        if ownsOutcome, landedAtTop { onAnnounceFragmentOpened() }
         return openedID
+    }
+
+    @MainActor
+    private struct Navigation {
+        let sessionStore: SessionStore
+        let sessionID: TerminalSession.ID
+        let paneID: TerminalPane.ID?
+        let source: ResourceIdentity
+        let reference: RemoteMarkdownReference
+        let url: URL
+
+        func authorize(sourceDocumentID: DocumentPane.ID?) async -> RemoteMarkdownReadRouting.Read? {
+            let sourceDocument: DocumentPane?
+            if let sourceDocumentID {
+                sourceDocument = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?.tab(id: sourceDocumentID)
+            } else {
+                sourceDocument = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?.tab(forRemoteResource: source)
+            }
+            guard let sourceDocument,
+                sourceDocument.remoteResourceIdentity == source,
+                let captured = RemoteMarkdownReadRouting.origin(
+                    sessionID: sessionID, paneID: paneID, documentID: sourceDocument.id, store: sessionStore
+                ),
+                let read = await RemoteMarkdownReadRouting.authorize(
+                    path: reference.remotePath, origin: captured, store: sessionStore, locksPath: true),
+                RemoteMarkdownReadRouting.consume(read, store: sessionStore)
+            else { return nil }
+            return read
+        }
+
+        func prepare(
+            _ read: RemoteMarkdownReadRouting.Read,
+            startAttempt: (@MainActor (RemoteMarkdownReference) -> RemoteMarkdownFetchCoordinator.PreparedAttempt)?,
+            fetch: (@MainActor (RemoteMarkdownReference) async -> RemoteMarkdownFetchOutcome?)?
+        ) -> RemoteMarkdownFetchCoordinator.PreparedAttempt {
+            let prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt
+            if let startAttempt {
+                prepared = startAttempt(reference)
+            } else if let fetch {
+                let cohort = RemoteMarkdownFetchCoordinator.Cohort()
+                cohort.add(.document)
+                prepared = .init(
+                    cohort: cohort,
+                    ownsAnnouncements: true,
+                    task: Task { await fetch(reference) },
+                    isNew: true,
+                    onCoalesced: nil,
+                    onRegistered: nil
+                )
+            } else {
+                prepared = read.fetcher(store: sessionStore).startAttempt(
+                    reference,
+                    consumer: .document,
+                    announcementSessionID: sessionID
+                )
+            }
+            return prepared
+        }
+
+        func handleFragment(
+            _ outcome: RemoteMarkdownFetchOutcome, openedID: DocumentPane.ID?, targetAlreadyOpen: Bool,
+            onScrollFragmentTargetToTop: @MainActor (DocumentPane.ID) -> Bool
+        ) -> Bool {
+            // Stale cache and failure pages contradict the cue; a session gone
+            // mid-fetch returns nil from apply. Existing tabs must confirm that
+            // their mounted viewport or saved unmounted anchor was reset first.
+            if let openedID,
+                case .fresh = outcome,
+                let fragment = url.fragment,
+                !fragment.isEmpty
+            {
+                let landedAtTop =
+                    !targetAlreadyOpen || onScrollFragmentTargetToTop(openedID)
+                return landedAtTop
+            }
+            return false
+        }
+
+        func apply(_ outcome: RemoteMarkdownFetchOutcome, read: RemoteMarkdownReadRouting.Read) -> (
+            openedID: DocumentPane.ID?, targetAlreadyOpen: Bool
+        ) {
+            // Checked after the fetch so a tab opened or closed elsewhere during
+            // the SSH round trip is not judged against a stale snapshot.
+            let targetAlreadyOpen =
+                sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?
+                .tab(forRemoteResource: reference.identity) != nil
+            let openedID = RemoteMarkdownTabRefresh.apply(
+                outcome,
+                in: sessionID,
+                associatedWith: paneID,
+                sessionStore: sessionStore,
+                readPolicy: read.attempt.readPolicy,
+                selectingTab: true,
+                announceOutcome: false
+            )
+            return (openedID, targetAlreadyOpen)
+        }
     }
 }

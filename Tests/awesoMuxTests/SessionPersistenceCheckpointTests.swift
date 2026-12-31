@@ -13,46 +13,46 @@ extension SessionPersistenceDomainTests {
             let directory = try TemporaryDirectory(prefix: "session-checkpoints")
             let scheduler = TestScheduler()
             try await SessionPersistence.withTemporarySupportDirectoryAsync(
-                directory.url, sleep: { await scheduler.wait(for: $0) }
-            ) {
-                let store = Self.store()
-                let session = try #require(store.groups.first?.sessions.first)
-                let paneID = session.activePaneID
-                store.onDisplayOnlyTitleWrite = { [weak store] in
-                    guard let store else { return }
-                    SessionPersistence.save(store) { result in
-                        #expect(throws: Never.self) { try result.get() }
-                    }
-                }
-                defer { store.onDisplayOnlyTitleWrite = nil }
-
-                for window in 1...3 {
-                    for update in 1...5 {
-                        store.updatePane(sessionID: session.id, paneID: paneID, title: "title-\(window)-\(update)")
-                        // Each update arrives while the 500 ms window is still
-                        // pending. Scheduling must not restart for these saves.
-                        await drainMainQueue(rounds: 1)
-                        if update == 3 {
-                            _ = store.renameGroup(id: store.groups[0].id, to: "structural-\(window)")
-                            store.addSession(title: "added-\(window)", groupName: store.groups[0].name)
-                            SessionPersistence.save(store) { result in
-                                #expect(throws: Never.self) { try result.get() }
-                            }
+                directory.url, sleep: { await scheduler.wait(for: $0) },
+                operation: {
+                    let store = Self.store()
+                    let session = try #require(store.groups.first?.sessions.first)
+                    let paneID = session.activePaneID
+                    store.onDisplayOnlyTitleWrite = { [weak store] in
+                        guard let store else { return }
+                        SessionPersistence.save(store) { result in
+                            #expect(throws: Never.self) { try result.get() }
                         }
                     }
-                    try #require(await waitUntil { scheduler.sleeperCount == 1 })
-                    scheduler.advanceOneCycle()
-                    try #require(
-                        await waitUntilEventually {
-                            (try? Self.read(directory.url).groups.first?.sessions.first?.title) == "title-\(window)-5"
-                        })
-                    let saved = try Self.read(directory.url)
-                    #expect(saved.groups[0].name == "structural-\(window)")
-                    #expect(saved.groups[0].sessions.count == window + 1)
-                    #expect(saved.groups[0].sessions.last?.title == "added-\(window)")
-                    #expect(saved.groups[0].sessions[0].title == "title-\(window)-5")
-                }
-            }
+                    defer { store.onDisplayOnlyTitleWrite = nil }
+
+                    for window in 1...3 {
+                        for update in 1...5 {
+                            store.updatePane(sessionID: session.id, paneID: paneID, title: "title-\(window)-\(update)")
+                            // Each update arrives while the 500 ms window is still
+                            // pending. Scheduling must not restart for these saves.
+                            await drainMainQueue(rounds: 1)
+                            if update == 3 {
+                                _ = store.renameGroup(id: store.groups[0].id, to: "structural-\(window)")
+                                store.addSession(title: "added-\(window)", groupName: store.groups[0].name)
+                                SessionPersistence.save(store) { result in
+                                    #expect(throws: Never.self) { try result.get() }
+                                }
+                            }
+                        }
+                        try #require(await waitUntil { scheduler.sleeperCount == 1 })
+                        scheduler.advanceOneCycle()
+                        try #require(
+                            await waitUntilEventually {
+                                (try? Self.read(directory.url).groups.first?.sessions.first?.title) == "title-\(window)-5"
+                            })
+                        let saved = try Self.read(directory.url)
+                        #expect(saved.groups[0].name == "structural-\(window)")
+                        #expect(saved.groups[0].sessions.count == window + 1)
+                        #expect(saved.groups[0].sessions.last?.title == "added-\(window)")
+                        #expect(saved.groups[0].sessions[0].title == "title-\(window)-5")
+                    }
+                })
         }
 
         @Test("restore disable and recovery blocking cancel a scheduled checkpoint", arguments: [false, true])
@@ -60,34 +60,34 @@ extension SessionPersistenceDomainTests {
             let directory = try TemporaryDirectory(prefix: "session-checkpoint-cancel")
             let scheduler = TestScheduler()
             try await SessionPersistence.withTemporarySupportDirectoryAsync(
-                directory.url, sleep: { await scheduler.wait(for: $0) }
-            ) {
-                let store = Self.store()
-                SessionPersistence.save(store) { _ in Issue.record("cancelled checkpoint completed") }
-                #expect(await waitUntil { scheduler.sleeperCount == 1 })
-                let url = directory.url.appending(path: "session-state.json")
-                let protected = Data("{invalid-json".utf8)
-                if recovery {
-                    try protected.write(to: url)
-                    #expect(SessionPersistence.load().recoveryWarning?.preventsInitialSave == true)
-                } else {
-                    SessionPersistence.restoreWorkspacesDidTurnOff()
-                }
-                scheduler.advanceOneCycle()
-                await drainMainQueue()
-                if recovery {
-                    #expect(try Data(contentsOf: url) == protected)
-                } else {
-                    #expect(!FileManager.default.fileExists(atPath: url.path))
-                    #expect(SessionPersistence.validateSnapshotForNewlyEnabledRestore() == nil)
-                    var completed = false
-                    SessionPersistence.save(store) { _ in completed = true }
+                directory.url, sleep: { await scheduler.wait(for: $0) },
+                operation: {
+                    let store = Self.store()
+                    SessionPersistence.save(store) { _ in Issue.record("cancelled checkpoint completed") }
                     #expect(await waitUntil { scheduler.sleeperCount == 1 })
+                    let url = directory.url.appending(path: "session-state.json")
+                    let protected = Data("{invalid-json".utf8)
+                    if recovery {
+                        try protected.write(to: url)
+                        #expect(SessionPersistence.load().recoveryWarning?.preventsInitialSave == true)
+                    } else {
+                        SessionPersistence.restoreWorkspacesDidTurnOff()
+                    }
                     scheduler.advanceOneCycle()
-                    #expect(await waitUntilEventually { completed })
-                    #expect(try Self.read(directory.url).groups[0].name == "initial")
-                }
-            }
+                    await drainMainQueue()
+                    if recovery {
+                        #expect(try Data(contentsOf: url) == protected)
+                    } else {
+                        #expect(!FileManager.default.fileExists(atPath: url.path))
+                        #expect(SessionPersistence.validateSnapshotForNewlyEnabledRestore() == nil)
+                        var completed = false
+                        SessionPersistence.save(store) { _ in completed = true }
+                        #expect(await waitUntil { scheduler.sleeperCount == 1 })
+                        scheduler.advanceOneCycle()
+                        #expect(await waitUntilEventually { completed })
+                        #expect(try Self.read(directory.url).groups[0].name == "initial")
+                    }
+                })
         }
 
         @Test("a delayed older write cannot overwrite a checkpoint or quit flush", arguments: [false, true])
@@ -102,32 +102,32 @@ extension SessionPersistenceDomainTests {
                     // Only the first dispatched write is held; a newer one can
                     // finish first, exercising the stale-writer ordering.
                     await Self.holdFirstWrite(writeGate)
-                }
-            ) {
-                let store = Self.store()
-                SessionPersistence.save(store) { _ in Issue.record("superseded write completed") }
-                #expect(await waitUntil { scheduler.sleeperCount == 1 })
-                scheduler.advanceOneCycle()
-                #expect(await waitUntil { writeGate.waiterCount == 1 })
-                let olderWrite = try #require(SessionPersistence.pendingWrite)
-                _ = store.renameGroup(id: store.groups[0].id, to: "newer")
-                var completed = false
-                SessionPersistence.save(store) { _ in completed = true }
-                #expect(await waitUntil { scheduler.sleeperCount == 1 })
-                if flush {
-                    #expect(throws: Never.self) { try SessionPersistence.flush(store).get() }
+                },
+                operation: {
+                    let store = Self.store()
+                    SessionPersistence.save(store) { _ in Issue.record("superseded write completed") }
+                    #expect(await waitUntil { scheduler.sleeperCount == 1 })
                     scheduler.advanceOneCycle()
-                    await drainMainQueue()
-                    #expect(!completed)
-                } else {
-                    scheduler.advanceOneCycle()
-                    #expect(await waitUntilEventually { completed })
-                }
-                #expect(try Self.read(directory.url).groups[0].name == "newer")
-                writeGate.open()
-                await olderWrite.value
-                #expect(try Self.read(directory.url).groups[0].name == "newer")
-            }
+                    #expect(await waitUntil { writeGate.waiterCount == 1 })
+                    let olderWrite = try #require(SessionPersistence.pendingWrite)
+                    _ = store.renameGroup(id: store.groups[0].id, to: "newer")
+                    var completed = false
+                    SessionPersistence.save(store) { _ in completed = true }
+                    #expect(await waitUntil { scheduler.sleeperCount == 1 })
+                    if flush {
+                        #expect(throws: Never.self) { try SessionPersistence.flush(store).get() }
+                        scheduler.advanceOneCycle()
+                        await drainMainQueue()
+                        #expect(!completed)
+                    } else {
+                        scheduler.advanceOneCycle()
+                        #expect(await waitUntilEventually { completed })
+                    }
+                    #expect(try Self.read(directory.url).groups[0].name == "newer")
+                    writeGate.open()
+                    await olderWrite.value
+                    #expect(try Self.read(directory.url).groups[0].name == "newer")
+                })
         }
 
         private static func holdFirstWrite(_ gate: AsyncGate) async {
