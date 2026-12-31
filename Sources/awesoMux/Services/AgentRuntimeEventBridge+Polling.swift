@@ -71,13 +71,13 @@ extension AgentRuntimeEventBridge {
                 rebuildSource(for: paneID, resetOffset: true)
                 continue
             }
-            poll(paneID: paneID)
+            pollRuntimeEvents(paneID: paneID)
         }
     }
 
     // MARK: - Reading
 
-    func poll(paneID: TerminalPane.ID) {
+    func pollRuntimeEvents(paneID: TerminalPane.ID) {
         guard let watch = watches[paneID] else {
             return
         }

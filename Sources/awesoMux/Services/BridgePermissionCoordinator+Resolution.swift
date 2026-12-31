@@ -103,8 +103,8 @@ extension BridgePermissionCoordinator {
         // `Task {}` inherits this MainActor isolation, so `sleep` suspends on the
         // main actor and `processExpirations()` runs same-actor (no hop) — which
         // is exactly the serialization the one-authoritative-instance rule wants.
-        expiryTask = Task { [weak self, sleep] in
-            await sleep(delay)
+        expiryTask = Task { [weak self, waitForExpiry = sleep] in
+            await waitForExpiry(delay)
             guard !Task.isCancelled else { return }
             // Re-check master switch on every timer fire so a mid-session
             // toggle-off drains live prompts without waiting for a new admit.

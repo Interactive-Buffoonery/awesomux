@@ -104,10 +104,10 @@ final class SidebarPeekModel {
     /// Seam for the grace wait (INT-557): tests inject a controllable gate so
     /// the 220ms grace "elapses" on command instead of racing real wall-clock
     /// sleeps under parallel test scheduling. Production uses the real sleep.
-    @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
+    @ObservationIgnored private let waitForHideGrace: @Sendable (Duration) async -> Void
 
     init(sleep: @Sendable @escaping (Duration) async -> Void = { try? await ContinuousClock().sleep(for: $0) }) {
-        self.sleep = sleep
+        self.waitForHideGrace = sleep
     }
 
     func show(
@@ -209,10 +209,10 @@ final class SidebarPeekModel {
     func requestHide(for id: TerminalSession.ID) {
         guard session?.id == id else { return }
         hideGraceTask?.cancel()
-        // `sleep` captured by value, self stays weak and unwraps only after the
+        // `waitForHideGrace` captured by value, self stays weak and unwraps only after the
         // wait — the pending grace must not extend the model's lifetime.
-        hideGraceTask = Task { @MainActor [weak self, sleep] in
-            await sleep(.milliseconds(220))
+        hideGraceTask = Task { @MainActor [weak self, waitForHideGrace] in
+            await waitForHideGrace(.milliseconds(220))
             guard !Task.isCancelled, let self, !self.isPointerOverCard else { return }
             self.hide(for: id)
         }
@@ -332,8 +332,8 @@ final class SidebarPeekModel {
     func requestHideGroup(for id: SessionGroup.ID) {
         guard group?.id == id else { return }
         hideGraceTask?.cancel()
-        hideGraceTask = Task { @MainActor [weak self, sleep] in
-            await sleep(.milliseconds(220))
+        hideGraceTask = Task { @MainActor [weak self, waitForHideGrace] in
+            await waitForHideGrace(.milliseconds(220))
             guard !Task.isCancelled, let self, !self.isPointerOverCard else { return }
             self.hideGroup(for: id)
         }

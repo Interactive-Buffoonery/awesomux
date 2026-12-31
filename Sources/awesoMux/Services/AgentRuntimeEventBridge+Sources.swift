@@ -130,7 +130,7 @@ extension AgentRuntimeEventBridge {
         watch.hasLoggedSourceFailure = false
 
         source.resume()
-        poll(paneID: paneID)
+        pollRuntimeEvents(paneID: paneID)
         cancelSourceRetryIfUnneeded()
     }
 
@@ -151,7 +151,7 @@ extension AgentRuntimeEventBridge {
             return
         }
 
-        poll(paneID: paneID)
+        pollRuntimeEvents(paneID: paneID)
     }
 
     /// Tear down + re-open the dispatch source against the file currently at
@@ -210,7 +210,7 @@ extension AgentRuntimeEventBridge {
                     self.touchEventFile(at: watch.fileURL, logFailure: false)
                     self.startSource(for: pendingPaneID)
                 } else if watch.needsDrainRetry {
-                    self.poll(paneID: pendingPaneID)
+                    self.pollRuntimeEvents(paneID: pendingPaneID)
                 }
             }
             if self.watches.values.allSatisfy({ $0.source != nil && !$0.needsDrainRetry }) {

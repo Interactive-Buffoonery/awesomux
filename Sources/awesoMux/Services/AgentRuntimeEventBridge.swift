@@ -143,7 +143,7 @@ final class AgentRuntimeEventBridge {
     }
 
     func drainRuntimeEventsForTesting(paneID: TerminalPane.ID) {
-        poll(paneID: paneID)
+        pollRuntimeEvents(paneID: paneID)
     }
 
     func retrySourceForTesting(paneID: TerminalPane.ID) {
