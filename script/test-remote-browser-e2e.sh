@@ -81,6 +81,7 @@ swift build --product awesoMuxBridgeHelper
 helper="$(swift build --show-bin-path)/awesoMuxBridgeHelper"
 test -x "$helper"
 
+AWESOMUX_APPKIT_TEST_HOST=1 \
 AWESOMUX_BROWSER_E2E=1 \
 AWESOMUX_BROWSER_E2E_SSH_CONFIG="$fixture_dir/ssh_config" \
 AWESOMUX_BROWSER_E2E_HELPER="$helper" \
