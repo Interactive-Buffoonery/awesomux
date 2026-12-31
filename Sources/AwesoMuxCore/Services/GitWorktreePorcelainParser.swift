@@ -99,7 +99,7 @@ public struct GitWorktreePorcelainParser: Sendable {
         }
     }
 
-    private func parseRecord(_ fields: [String], isMainWorktree: Bool) throws -> GitWorktreeRecord {
+    private struct RecordFields {
         var path: String?
         var head: String?
         var branch: String?
@@ -108,24 +108,14 @@ public struct GitWorktreePorcelainParser: Sendable {
         var locked: String?
         var prunable: String?
 
-        for field in fields {
-            let (key, value) = splitField(field)
+        mutating func add(_ key: String, value: String?) throws {
             switch key {
             case "worktree":
-                guard path == nil, let value, !value.isEmpty else {
-                    throw RecordError("Record has a missing or duplicate worktree path")
-                }
-                path = value
+                path = try required(value, replacing: path, name: "worktree path")
             case "HEAD":
-                guard head == nil, let value, !value.isEmpty else {
-                    throw RecordError("Record has a missing or duplicate HEAD object ID")
-                }
-                head = value
+                head = try required(value, replacing: head, name: "HEAD object ID")
             case "branch":
-                guard branch == nil, let value, !value.isEmpty else {
-                    throw RecordError("Record has a missing or duplicate branch ref")
-                }
-                branch = value
+                branch = try required(value, replacing: branch, name: "branch ref")
             case "detached":
                 detached = true
             case "bare":
@@ -135,17 +125,32 @@ public struct GitWorktreePorcelainParser: Sendable {
             case "prunable":
                 prunable = value ?? ""
             default:
-                continue
+                return
             }
         }
 
-        guard let path else {
+        private func required(_ value: String?, replacing current: String?, name: String) throws -> String {
+            guard current == nil, let value, !value.isEmpty else {
+                throw RecordError("Record has a missing or duplicate \(name)")
+            }
+            return value
+        }
+    }
+
+    private func parseRecord(_ fields: [String], isMainWorktree: Bool) throws -> GitWorktreeRecord {
+        var record = RecordFields()
+        for field in fields {
+            let (key, value) = splitField(field)
+            try record.add(key, value: value)
+        }
+
+        guard let path = record.path else {
             throw RecordError("Record is missing its worktree path")
         }
-        guard !(detached && branch != nil) else {
+        guard !(record.detached && record.branch != nil) else {
             throw RecordError("Record cannot be both detached and on a branch")
         }
-        guard bare || detached || branch != nil else {
+        guard record.bare || record.detached || record.branch != nil else {
             throw RecordError("Record has no branch, detached, or bare state")
         }
 
@@ -154,14 +159,14 @@ public struct GitWorktreePorcelainParser: Sendable {
             .resolvingSymlinksInPath()
         return GitWorktreeRecord(
             canonicalPath: canonicalPath,
-            headObjectID: head,
-            branchRef: branch,
-            isDetached: detached,
-            displayBranch: displayBranch(branch: branch, detached: detached, bare: bare),
+            headObjectID: record.head,
+            branchRef: record.branch,
+            isDetached: record.detached,
+            displayBranch: displayBranch(branch: record.branch, detached: record.detached, bare: record.bare),
             isMainWorktree: isMainWorktree,
-            isBare: bare,
-            lockReason: locked,
-            prunableReason: prunable
+            isBare: record.bare,
+            lockReason: record.locked,
+            prunableReason: record.prunable
         )
     }
 

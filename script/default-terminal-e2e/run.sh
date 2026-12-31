@@ -30,6 +30,8 @@ exec > >(tee "$OUTPUT/run.log") 2>&1
 trap 'result=$?; if [[ $result -ne 0 ]]; then printf "FAIL: evidence retained at %s\n" "$OUTPUT"; fi' EXIT
 
 inputs=(
+  "Sources/UnicodeHygiene/UnicodeHygiene.swift"
+  "Sources/UnicodeHygiene/RepairedUTF8.swift"
   "Sources/awesoMux/Services/DefaultTerminalSettingsModel.swift"
   "Sources/awesoMux/Services/TerminalFileOpenRequest.swift"
   "Tests/AwesoMuxTestSupport/ProcessBoundedWait.swift"
@@ -50,6 +52,12 @@ source_diff_sha256="$(git -C "$ROOT" diff --binary --no-ext-diff --no-textconv H
 } > "$OUTPUT/source-receipt.txt"
 
 swiftc -swift-version 6 -module-cache-path "$OUTPUT/module-cache" \
+  -package-name awesomux -module-name UnicodeHygiene -emit-library -static \
+  -emit-module -emit-module-path "$OUTPUT/UnicodeHygiene.swiftmodule" \
+  "$ROOT/Sources/UnicodeHygiene/UnicodeHygiene.swift" \
+  "$ROOT/Sources/UnicodeHygiene/RepairedUTF8.swift" -o "$OUTPUT/libUnicodeHygiene.a"
+swiftc -swift-version 6 -module-cache-path "$OUTPUT/module-cache" \
+  -package-name awesomux -I "$OUTPUT" -L "$OUTPUT" -lUnicodeHygiene \
   "$ROOT/Sources/awesoMux/Services/DefaultTerminalSettingsModel.swift" \
   "$ROOT/Sources/awesoMux/Services/TerminalFileOpenRequest.swift" \
   "$ROOT/Tests/AwesoMuxTestSupport/ProcessBoundedWait.swift" \

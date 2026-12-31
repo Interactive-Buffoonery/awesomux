@@ -3,13 +3,13 @@ import Foundation
 
 enum AgentIntegrationInstallProvider: String, Codable, CaseIterable, Hashable, Sendable {
     case openCode = "open_code"
-    case pi
+    case piAgent = "pi"
 
     var templateRelativePath: String {
         switch self {
         case .openCode:
             "AgentIntegrations/open_code/awesomux-opencode-status.js.template"
-        case .pi:
+        case .piAgent:
             "AgentIntegrations/pi/awesomux-pi-status.ts.template"
         }
     }
@@ -18,7 +18,7 @@ enum AgentIntegrationInstallProvider: String, Codable, CaseIterable, Hashable, S
         switch self {
         case .openCode:
             "awesomux-opencode-status/index.js"
-        case .pi:
+        case .piAgent:
             "awesomux-pi-status.ts"
         }
     }
@@ -29,7 +29,7 @@ enum AgentIntegrationInstallProvider: String, Codable, CaseIterable, Hashable, S
             homeDirectory
                 .appending(path: ".config", directoryHint: .isDirectory)
                 .appending(path: "opencode", directoryHint: .isDirectory)
-        case .pi:
+        case .piAgent:
             homeDirectory
                 .appending(path: ".pi", directoryHint: .isDirectory)
                 .appending(path: "agent", directoryHint: .isDirectory)
@@ -40,7 +40,7 @@ enum AgentIntegrationInstallProvider: String, Codable, CaseIterable, Hashable, S
         switch self {
         case .openCode:
             configHome.appending(path: "plugins", directoryHint: .isDirectory)
-        case .pi:
+        case .piAgent:
             configHome.appending(path: "extensions", directoryHint: .isDirectory)
         }
     }
@@ -146,7 +146,7 @@ struct AgentIntegrationInstaller {
         installStateDirectoryURL.appending(path: "install-manifest.json")
     }
 
-    private var manifestStore: AgentInstallManifestStore<AgentIntegrationInstallManifest> {
+    var manifestStore: AgentInstallManifestStore<AgentIntegrationInstallManifest> {
         AgentInstallManifestStore(
             manifestURL: manifestURL,
             legacyManifestURL: legacyInstallStateDirectoryURL.appending(path: "install-manifest.json"),
@@ -215,15 +215,7 @@ struct AgentIntegrationInstaller {
         let lock = try acquireInstallStateLock()
         defer { lock.release() }
 
-        var manifest: AgentIntegrationInstallManifest
-        if updateOnly {
-            manifest = try manifestStore.loadCurrentAssumingLock()
-            guard !Task.isCancelled, updateState(provider: provider, setup: setup, homeDirectory: homeDirectory) == .available
-            else { throw AgentIntegrationInstallerError.installStateUnavailable }
-        } else {
-            try manifestStore.importLegacyIfNeededAssumingLock()
-            manifest = try loadManifestForMutationRecoveringEmptyUnsupported()
-        }
+        var manifest = try installationManifest(provider: provider, setup: setup, homeDirectory: homeDirectory, updateOnly: updateOnly)
         let renderedSnapshots = try snapshots(at: renderedFileURL(provider: provider, setup: setup))
         let renderedInstall: AgentIntegrationRenderedInstall
         let installedURL = try destinationFileURL(
@@ -232,22 +224,11 @@ struct AgentIntegrationInstaller {
             configuredConfigHome: setup.configHome
         )
         let priorRecord = manifest.records.first { $0.matchesSetup(provider: provider) }
-        let priorInstalledPath = priorRecord?.installedPath
         let priorRenderedPath = priorRecord?.renderedPath
-        let priorInstalledURL = priorInstalledPath.map { URL(fileURLWithPath: $0) }
+        let priorInstalledURL = (priorRecord?.installedPath).map { URL(fileURLWithPath: $0) }
         let destinationSnapshots = try snapshots(at: installedURL)
         let priorSnapshots = priorInstalledURL == installedURL ? [] : try priorInstalledURL.map { try snapshots(at: $0) } ?? []
-        // A fresh render would erase the evidence needed to distinguish an
-        // app update from a local edit. Check every surviving part first,
-        // including the single-file OpenCode install that became the bridge.
-        let previousFiles = priorInstalledURL.map { managedFiles(at: $0).map { $0.resolvingSymlinksInPath() } } ?? []
-        let previousSources = priorRenderedPath.map { managedFiles(at: URL(fileURLWithPath: $0)) } ?? []
-        for snapshot in destinationSnapshots where snapshot.data != nil {
-            guard let index = previousFiles.firstIndex(of: snapshot.url.resolvingSymlinksInPath()), previousSources.indices.contains(index),
-                let expected = try existingFileData(at: previousSources[index]), expected == snapshot.data
-            else { throw AgentIntegrationInstallerError.installedFileModified(snapshot.url) }
-        }
-
+        try verifyDestination(destinationSnapshots, priorInstalledURL: priorInstalledURL, priorRenderedPath: priorRenderedPath)
         if updateOnly {
             guard !Task.isCancelled, destinationSnapshots.allSatisfy({ $0.data != nil }),
                 updateState(provider: provider, setup: setup, homeDirectory: homeDirectory) == .available
@@ -278,14 +259,7 @@ struct AgentIntegrationInstaller {
                 try writePrivateFile(Data(contentsOf: source), to: destination)
             }
 
-            let record = AgentIntegrationInstallRecord(
-                provider: provider,
-                binaryPath: normalizedOptional(setup.binaryPath),
-                configHome: normalizedOptional(setup.configHome),
-                templatePath: renderedInstall.templateURL.path,
-                renderedPath: renderedInstall.renderedURL.path,
-                installedPath: installedURL.path
-            )
+            let record = installationRecord(provider: provider, setup: setup, renderedInstall: renderedInstall, installedURL: installedURL)
             manifest.upsert(record)
             try saveManifest(manifest)
         } catch let operationError {
@@ -297,6 +271,48 @@ struct AgentIntegrationInstaller {
             renderedInstall: renderedInstall,
             installedURL: installedURL
         )
+    }
+
+    private func installationRecord(
+        provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup, renderedInstall: AgentIntegrationRenderedInstall,
+        installedURL: URL
+    ) -> AgentIntegrationInstallRecord {
+        return AgentIntegrationInstallRecord(
+            provider: provider,
+            binaryPath: normalizedOptional(setup.binaryPath),
+            configHome: normalizedOptional(setup.configHome),
+            templatePath: renderedInstall.templateURL.path,
+            renderedPath: renderedInstall.renderedURL.path,
+            installedPath: installedURL.path
+        )
+    }
+
+    private func verifyDestination(_ destinationSnapshots: [FileSnapshot], priorInstalledURL: URL?, priorRenderedPath: String?) throws {
+        // A fresh render would erase the evidence needed to distinguish an
+        // app update from a local edit. Check every surviving part first,
+        // including the single-file OpenCode install that became the bridge.
+        let previousFiles = priorInstalledURL.map { managedFiles(at: $0).map { $0.resolvingSymlinksInPath() } } ?? []
+        let previousSources = priorRenderedPath.map { managedFiles(at: URL(fileURLWithPath: $0)) } ?? []
+        for snapshot in destinationSnapshots where snapshot.data != nil {
+            guard let index = previousFiles.firstIndex(of: snapshot.url.resolvingSymlinksInPath()), previousSources.indices.contains(index),
+                let expected = try existingFileData(at: previousSources[index]), expected == snapshot.data
+            else { throw AgentIntegrationInstallerError.installedFileModified(snapshot.url) }
+        }
+    }
+
+    private func installationManifest(
+        provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup, homeDirectory: URL, updateOnly: Bool
+    ) throws -> AgentIntegrationInstallManifest {
+        var manifest: AgentIntegrationInstallManifest
+        if updateOnly {
+            manifest = try manifestStore.loadCurrentAssumingLock()
+            guard !Task.isCancelled, updateState(provider: provider, setup: setup, homeDirectory: homeDirectory) == .available
+            else { throw AgentIntegrationInstallerError.installStateUnavailable }
+        } else {
+            try manifestStore.importLegacyIfNeededAssumingLock()
+            manifest = try loadManifestForMutationRecoveringEmptyUnsupported()
+        }
+        return manifest
     }
 
     @discardableResult
@@ -333,398 +349,6 @@ struct AgentIntegrationInstaller {
 
     /// Cap for status-time install/template reads (availability guard).
     static let maximumTemplateCompareByteCount = 512 * 1024
-}
-
-extension AgentIntegrationInstaller {
-    enum UpdateState: Equatable, Sendable {
-        case current, available, repair, modified, unsupportedFolders
-    }
-
-    /// Only a complete install at this setup's original destination qualifies.
-    /// Recheck under the install lock before replacing any file.
-    func updateState(
-        provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup, homeDirectory: URL
-    ) -> UpdateState {
-        guard (setup.additionalConfigHomes ?? []).isEmpty else { return .unsupportedFolders }
-        guard setup.enabled,
-            case .loaded(let manifest) = loadManifestState(),
-            manifest.version == AgentIntegrationInstallManifest.currentVersion,
-            manifest.records.count(where: { $0.provider == provider }) == 1,
-            let record = manifest.records.first(where: { $0.provider == provider }),
-            record.binaryPath == normalizedOptional(setup.binaryPath),
-            record.configHome == normalizedOptional(setup.configHome),
-            let entry = try? destinationFileURL(provider: provider, homeDirectory: homeDirectory, configuredConfigHome: setup.configHome),
-            record.installedPath == entry.path
-        else { return .repair }
-        let rendered = renderedFileURL(provider: provider, setup: setup)
-        guard record.renderedPath == rendered.path,
-            (try? fileManager.attributesOfItem(atPath: manifestURL.path)[.type]) as? FileAttributeType == .typeRegular
-        else { return .repair }
-        do {
-            try validatePackageDirectory(at: entry)
-            try validatePackageDirectory(at: rendered)
-            var changed = false
-            var missing = false
-            for ((source, file), baseline) in zip(
-                templateFiles(provider: provider, templateURL: templateURL(provider: provider), entryURL: entry),
-                managedFiles(at: rendered)
-            ) {
-                guard fileManager.fileExists(atPath: file.path) else {
-                    missing = true
-                    continue
-                }
-                guard let installed = checkedContents(file), let original = checkedContents(baseline), installed == original,
-                    let bundled = checkedContents(source)
-                else { return .modified }
-                if installed != bundled { changed = true }
-            }
-            if missing { return .repair }
-            return changed ? .available : .current
-        } catch {
-            return .modified
-        }
-    }
-
-    // Parent folders may be linked into a dotfiles checkout. Check the file
-    // itself here and the OpenCode package directory in validatePackageDirectory.
-    private func checkedContents(_ file: URL) -> Data? {
-        guard let attributes = try? fileManager.attributesOfItem(atPath: file.path),
-            attributes[.type] as? FileAttributeType == .typeRegular,
-            let size = attributes[.size] as? NSNumber, size.intValue <= Self.maximumTemplateCompareByteCount
-        else { return nil }
-        return try? Data(contentsOf: file)
-    }
-
-    private func isOpenCodePackageEntry(_ url: URL) -> Bool {
-        url.lastPathComponent == "index.js" && url.deletingLastPathComponent().lastPathComponent == "awesomux-opencode-status"
-    }
-
-    private func managedFiles(at entry: URL) -> [URL] {
-        isOpenCodePackageEntry(entry)
-            ? [entry, entry.deletingLastPathComponent().appending(path: "tui.js"), openCodeBridgeURL(for: entry)]
-            : [entry]
-    }
-
-    private func openCodeBridgeURL(for entry: URL) -> URL {
-        entry.deletingLastPathComponent().deletingLastPathComponent().appending(path: "awesomux-opencode-status.js")
-    }
-
-    private func templateFiles(provider: AgentIntegrationInstallProvider, templateURL: URL, entryURL: URL) -> [(URL, URL)] {
-        var files = [(templateURL, entryURL)]
-        if provider == .openCode {
-            files.append(
-                (
-                    templateURL.deletingLastPathComponent().appending(path: "awesomux-opencode-tui.js.template"),
-                    entryURL.deletingLastPathComponent().appending(path: "tui.js")
-                ))
-            files.append(
-                (
-                    templateURL.deletingLastPathComponent().appending(path: "awesomux-opencode-legacy.js.template"),
-                    openCodeBridgeURL(for: entryURL)
-                ))
-        }
-        return files
-    }
-
-    private func validatePackageDirectory(at entry: URL) throws {
-        guard isOpenCodePackageEntry(entry) else { return }
-        let bridge = openCodeBridgeURL(for: entry)
-        if (try? fileManager.attributesOfItem(atPath: bridge.path)[.type]) as? FileAttributeType == .typeSymbolicLink {
-            throw AgentIntegrationInstallerError.installedFileModified(bridge)
-        }
-        let directory = entry.deletingLastPathComponent()
-        guard fileManager.fileExists(atPath: directory.path) else { return }
-        let values = try directory.resourceValues(forKeys: [.isSymbolicLinkKey])
-        guard values.isSymbolicLink != true else {
-            throw AgentIntegrationInstallerError.installedFileModified(directory)
-        }
-        let files = try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isSymbolicLinkKey])
-        for file in files {
-            guard ["index.js", "tui.js"].contains(file.lastPathComponent),
-                try file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true
-            else { throw AgentIntegrationInstallerError.installedFileModified(file) }
-        }
-    }
-
-    private func snapshots(at entry: URL) throws -> [FileSnapshot] {
-        try validatePackageDirectory(at: entry)
-        return try managedFiles(at: entry).map { file in
-            if let attributes = try? fileManager.attributesOfItem(atPath: file.path),
-                attributes[.type] as? FileAttributeType != .typeRegular
-            {
-                throw AgentIntegrationInstallerError.installedFileModified(file)
-            }
-            return FileSnapshot(data: try existingFileData(at: file), url: file)
-        }
-    }
-
-    private func removeManagedFile(at installedURL: URL, renderedPath: String) throws {
-        try validatePackageDirectory(at: installedURL)
-        let renderedURL = URL(fileURLWithPath: renderedPath)
-        let files = managedFiles(at: installedURL)
-        let sources = managedFiles(at: renderedURL)
-        guard files.count == sources.count else {
-            throw AgentIntegrationInstallerError.installedFileModified(installedURL)
-        }
-        // Validate every part before removing any, so a modified client cannot
-        // leave the server part removed while its manifest still claims both.
-        for (file, source) in zip(files, sources) where fileManager.fileExists(atPath: file.path) {
-            guard let expected = try existingFileData(at: source), try Data(contentsOf: file) == expected else {
-                throw AgentIntegrationInstallerError.installedFileModified(file)
-            }
-        }
-        for file in files where fileManager.fileExists(atPath: file.path) {
-            try fileManager.removeItem(at: file)
-        }
-        if isOpenCodePackageEntry(installedURL), fileManager.fileExists(atPath: installedURL.deletingLastPathComponent().path) {
-            try fileManager.removeItem(at: installedURL.deletingLastPathComponent())
-        }
-    }
-
-    private func existingFileData(at url: URL) throws -> Data? {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return nil
-        }
-        return try Data(contentsOf: url)
-    }
-
-    private func restoreFile(_ data: Data?, at url: URL) throws {
-        if let data {
-            try createProviderDirectory(url.deletingLastPathComponent())
-            try writePrivateFile(data, to: url)
-        } else if fileManager.fileExists(atPath: url.path) {
-            try fileManager.removeItem(at: url)
-        }
-        let directory = url.deletingLastPathComponent()
-        if data == nil, directory.lastPathComponent == "awesomux-opencode-status",
-            fileManager.fileExists(atPath: directory.path),
-            try fileManager.contentsOfDirectory(atPath: directory.path).isEmpty
-        {
-            try fileManager.removeItem(at: directory)
-        }
-    }
-
-    private func throwAfterRollingBack(
-        _ snapshots: [FileSnapshot],
-        operationError: Error
-    ) throws -> Never {
-        var firstFailure: (url: URL, error: Error)?
-        for snapshot in snapshots {
-            do {
-                try restoreFile(snapshot.data, at: snapshot.url)
-            } catch {
-                if firstFailure == nil {
-                    firstFailure = (snapshot.url, error)
-                }
-            }
-        }
-
-        if let firstFailure {
-            throw AgentIntegrationInstallerError.fileRollbackFailed(
-                firstFailure.url,
-                operationError: operationError.localizedDescription,
-                rollbackError: firstFailure.error.localizedDescription
-            )
-        }
-        throw operationError
-    }
-
-    private struct FileSnapshot {
-        var data: Data?
-        var url: URL
-    }
-}
-
-extension AgentIntegrationInstaller {
-    func destinationFileURL(
-        provider: AgentIntegrationInstallProvider,
-        homeDirectory: URL,
-        configuredConfigHome: String? = nil
-    ) throws -> URL {
-        let configHome = try configHomeURL(
-            configuredConfigHome,
-            defaultURL: provider.globalConfigHome(homeDirectory: homeDirectory)
-        )
-        let directory = provider.globalExtensionDirectory(configHome: configHome)
-        return directory.appending(path: provider.renderedFileName)
-    }
-
-    func validateExecutablePath(_ path: String?) throws -> URL? {
-        guard let path = normalizedOptional(path) else {
-            return nil
-        }
-        guard path.hasPrefix("/") else {
-            throw AgentIntegrationInstallerError.invalidPath(path)
-        }
-
-        let url = URL(fileURLWithPath: path)
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-            throw AgentIntegrationInstallerError.executableNotFound(url)
-        }
-        guard !isDirectory.boolValue else {
-            throw AgentIntegrationInstallerError.executableIsDirectory(url)
-        }
-        guard fileManager.isExecutableFile(atPath: url.path) else {
-            throw AgentIntegrationInstallerError.executableNotExecutable(url)
-        }
-
-        return url
-    }
-
-    func validateConfigHomePath(_ path: String?) throws -> URL? {
-        guard let path = normalizedOptional(path) else {
-            return nil
-        }
-        return try configHomeURL(path, defaultURL: nil)
-    }
-
-    func loadManifest() throws -> AgentIntegrationInstallManifest {
-        try manifest(from: manifestStore.loadState())
-    }
-
-    func loadManifestState() -> AgentInstallManifestLoadState<AgentIntegrationInstallManifest> {
-        manifestStore.loadStateReadOnly()
-    }
-
-    private func saveManifest(_ manifest: AgentIntegrationInstallManifest) throws {
-        var manifest = manifest
-        manifest.version = AgentIntegrationInstallManifest.currentVersion
-        if let manifestWriter {
-            try manifestWriter(manifest)
-            return
-        }
-        try manifestStore.save(manifest)
-    }
-
-    private func loadManifestForMutationRecoveringEmptyUnsupported() throws
-        -> AgentIntegrationInstallManifest
-    {
-        do {
-            return try manifestStore.loadForMutationRecoveringEmptyUnsupported()
-        } catch let error as AgentInstallManifestLoadError {
-            throw installerError(for: error)
-        }
-    }
-
-    private func manifest(
-        from state: AgentInstallManifestLoadState<AgentIntegrationInstallManifest>
-    ) throws -> AgentIntegrationInstallManifest {
-        switch state {
-        case .missing:
-            return .empty
-        case .loaded(let manifest):
-            return manifest
-        case .failed(let error):
-            throw installerError(for: error)
-        }
-    }
-
-    private func installerError(
-        for error: AgentInstallManifestLoadError
-    ) -> AgentIntegrationInstallerError {
-        switch error {
-        case .unreadable:
-            .installManifestUnreadable
-        case .corrupt:
-            .installManifestCorrupt
-        case .busy:
-            .installStateBusy
-        case .unavailable:
-            .installStateUnavailable
-        case .recoverableUnsupportedVersion(let version):
-            .unsupportedManifestVersion(version)
-        case .unsupportedVersion(let version):
-            .unsupportedManifestVersion(version)
-        }
-    }
-
-    private func acquireInstallStateLock() throws -> AgentIntegrationInstallStateLock {
-        do {
-            return try AgentIntegrationInstallStateLock.acquire(
-                in: installStateDirectoryURL,
-                fileManager: fileManager
-            )
-        } catch AgentIntegrationInstallStateLockError.busy {
-            throw AgentIntegrationInstallerError.installStateBusy
-        }
-    }
-
-    private func configHomeURL(_ path: String?, defaultURL: URL?) throws -> URL {
-        guard let path = normalizedOptional(path) else {
-            if let defaultURL {
-                return defaultURL
-            }
-            throw AgentIntegrationInstallerError.invalidPath("")
-        }
-        guard path.hasPrefix("/") else {
-            throw AgentIntegrationInstallerError.invalidPath(path)
-        }
-
-        let url = URL(fileURLWithPath: path, isDirectory: true)
-        var isDirectory: ObjCBool = false
-        if fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory),
-            !isDirectory.boolValue
-        {
-            throw AgentIntegrationInstallerError.configHomeIsNotDirectory(url)
-        }
-        return url
-    }
-
-    private func createPrivateDirectory(_ url: URL) throws {
-        try createDirectory(url, preservesExistingPermissions: false)
-    }
-
-    private func createProviderDirectory(_ url: URL) throws {
-        try createDirectory(url, preservesExistingPermissions: true)
-    }
-
-    private func createDirectory(_ url: URL, preservesExistingPermissions: Bool) throws {
-        var isDirectory: ObjCBool = false
-        if fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) {
-            guard isDirectory.boolValue else {
-                throw AgentIntegrationInstallerError.configHomeIsNotDirectory(url)
-            }
-            if !preservesExistingPermissions {
-                do {
-                    try fileManager.setOwnerOnlyPermissions(onDirectoryAt: url)
-                } catch {
-                    throw AgentIntegrationInstallerError.directoryPermissionsUpdateFailed(
-                        url,
-                        error.localizedDescription
-                    )
-                }
-            }
-        } else {
-            try fileManager.createOwnerOnlyDirectory(at: url)
-        }
-    }
-
-    private func writePrivateFile(_ data: Data, to url: URL) throws {
-        try fileManager.writeOwnerOnlyFile(at: url, contents: data)
-    }
-
-    private func stableSetupID(
-        provider: AgentIntegrationInstallProvider,
-        setup: AgentIntegrationSetup
-    ) -> String {
-        let key = [
-            provider.rawValue,
-            normalizedOptional(setup.binaryPath) ?? "",
-            normalizedOptional(setup.configHome) ?? "",
-        ].joined(separator: "\u{1F}")
-        var hash: UInt64 = 14_695_981_039_346_656_037
-        for byte in key.utf8 {
-            hash ^= UInt64(byte)
-            hash &*= 1_099_511_628_211
-        }
-        return String(format: "%016llx", hash)
-    }
-
-    func normalizedOptional(_ value: String?) -> String? {
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? nil : trimmed
-    }
 }
 
 private extension AgentIntegrationInstallManifest {

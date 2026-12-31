@@ -54,10 +54,8 @@ extension BranchChangesCompletionTests {
         var completedWrites: [URL] = []
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: terminal.id,
-            ticket: stale,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, stale),
+            target: (store, coordinator),
             completeWrite: { completedWrites.append($0) },
             alert: { alerts.append($0) }
         )
@@ -113,10 +111,8 @@ extension BranchChangesCompletionTests {
         var alerts: [BranchChangesFailure] = []
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: gonePaneID,
-            ticket: ticket,
-            store: store,
-            coordinator: coordinator,
+            source: (gonePaneID, ticket),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { alerts.append($0) }
         )
@@ -149,10 +145,8 @@ extension BranchChangesCompletionTests {
         var alerts: [BranchChangesFailure] = []
         BranchChangesCompletion.apply(
             .failure(.superseded),
-            paneID: terminal.id,
-            ticket: ticket,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, ticket),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { alerts.append($0) }
         )
@@ -188,11 +182,9 @@ extension BranchChangesCompletionTests {
         var completedWrites: [URL] = []
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: terminal.id,
+            source: (terminal.id, ticket),
             originatingDocumentID: closed,
-            ticket: ticket,
-            store: store,
-            coordinator: coordinator,
+            target: (store, coordinator),
             completeWrite: { completedWrites.append($0) },
             alert: { alerts.append($0) }
         )
@@ -232,11 +224,9 @@ extension BranchChangesCompletionTests {
 
         BranchChangesCompletion.apply(
             .failure(.gitUnavailable),
-            paneID: terminal.id,
+            source: (terminal.id, ticket),
             originatingDocumentID: closed,
-            ticket: ticket,
-            store: store,
-            coordinator: coordinator,
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { alerts.append($0) }
         )
@@ -271,19 +261,15 @@ extension BranchChangesCompletionTests {
 
         BranchChangesCompletion.apply(
             .success(currentRender),
-            paneID: terminal.id,
-            ticket: current,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, current),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { _ in }
         )
         BranchChangesCompletion.apply(
             .success(staleRender),
-            paneID: terminal.id,
-            ticket: stale,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, stale),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { _ in }
         )

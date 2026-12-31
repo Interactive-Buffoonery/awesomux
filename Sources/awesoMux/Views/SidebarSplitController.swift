@@ -176,33 +176,7 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
     required init?(coder: NSCoder) { nil }
 
     override func loadView() {
-        splitView.isVertical = true
-        splitView.dividerStyle = .thin
-        splitView.delegate = self
-        // A user divider drag runs a synchronous tracking loop inside the split
-        // view's mouseDown; commit the settled width when it returns.
-        splitView.onDragEnded = { [weak self] in
-            guard let self, !self.isSidebarHidden else { return }
-            self.onCommitWidth?(self.sidebarPaneWidth)
-        }
-        splitView.sidebarWidthProvider = { [weak self] in self?.sidebarPaneWidth }
-        addChild(sidebarChild)
-        addChild(detailChild)
-        // NSSplitView treats its direct subviews as panes (index 0 = leading).
-        // The sidebar renders from the root-level `sidebarHostView` full-time;
-        // `sidebarPaneContainer` is a permanently empty width-reservation spacer
-        // that the host mirrors while the sidebar is persistently visible.
-        sidebarChild.view.translatesAutoresizingMaskIntoConstraints = true
-        sidebarHostView.addSubview(sidebarChild.view)
-        sidebarChild.view.frame = sidebarHostView.bounds
-        sidebarChild.view.autoresizingMask = [.width, .height]
-        if sidebarPosition == .left {
-            splitView.addSubview(sidebarPaneContainer)
-            splitView.addSubview(detailChild.view)
-        } else {
-            splitView.addSubview(detailChild.view)
-            splitView.addSubview(sidebarPaneContainer)
-        }
+        installSplitPanes()
         edgeTrackingView.isHidden = !isEdgeTrackingEnabled
         edgeTrackingView.position = sidebarPosition
         edgeTrackingView.onPointerMove = { [weak self] pointerX, width in
@@ -245,6 +219,36 @@ final class SidebarSplitController: NSViewController, NSSplitViewDelegate {
         root.addSubview(edgeTrackingView)
         view = root
         installApplicationActivityObserversIfNeeded()
+    }
+
+    private func installSplitPanes() {
+        splitView.isVertical = true
+        splitView.dividerStyle = .thin
+        splitView.delegate = self
+        // A user divider drag runs a synchronous tracking loop inside the split
+        // view's mouseDown; commit the settled width when it returns.
+        splitView.onDragEnded = { [weak self] in
+            guard let self, !self.isSidebarHidden else { return }
+            self.onCommitWidth?(self.sidebarPaneWidth)
+        }
+        splitView.sidebarWidthProvider = { [weak self] in self?.sidebarPaneWidth }
+        addChild(sidebarChild)
+        addChild(detailChild)
+        // NSSplitView treats its direct subviews as panes (index 0 = leading).
+        // The sidebar renders from the root-level `sidebarHostView` full-time;
+        // `sidebarPaneContainer` is a permanently empty width-reservation spacer
+        // that the host mirrors while the sidebar is persistently visible.
+        sidebarChild.view.translatesAutoresizingMaskIntoConstraints = true
+        sidebarHostView.addSubview(sidebarChild.view)
+        sidebarChild.view.frame = sidebarHostView.bounds
+        sidebarChild.view.autoresizingMask = [.width, .height]
+        if sidebarPosition == .left {
+            splitView.addSubview(sidebarPaneContainer)
+            splitView.addSubview(detailChild.view)
+        } else {
+            splitView.addSubview(detailChild.view)
+            splitView.addSubview(sidebarPaneContainer)
+        }
     }
 
     override func viewDidLayout() {
@@ -338,6 +342,10 @@ extension SidebarSplitController {
         sidebarPosition = position
         edgeTrackingView.position = position
         guard isViewLoaded else { return }
+        reorderPanes(position: position, width: width, preservesVisibleOverlay: preservesVisibleOverlay)
+    }
+
+    private func reorderPanes(position: AppearanceConfig.SidebarPosition, width: CGFloat, preservesVisibleOverlay: Bool) {
         view.needsLayout = true
         let responder = view.window?.firstResponder
         let ownsResponder = [sidebarChild.view, detailChild.view].contains { root in

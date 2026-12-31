@@ -19,7 +19,7 @@ struct SidebarPinnedSectionView: View {
     let workspacesWithBackgroundedFloatingWork: Set<TerminalSession.ID>
     let duplicateDisambiguationBySessionID: [TerminalSession.ID: SidebarDuplicateDisambiguation]
     let markSeenSessionIDs: Set<TerminalSession.ID>
-    let actions: SidebarLiftedRowActions
+    let actions: SidebarSessionActions
     /// Reorder within the pinned section (final-index convention, matching
     /// `SessionStore.movePinnedSession`). Powers both the tile's keyboard
     /// Move Up/Down actions and the pointer drag-reorder drop delegate.
@@ -231,7 +231,7 @@ struct SidebarPinnedSectionView: View {
         liveTitles: LiveTitles
     ) -> some View {
         let session = item.entry.session
-        SidebarSessionTile(
+        SidebarSessionRow(
             session: session,
             canMarkSeen: markSeenSessionIDs.contains(session.id),
             match: item.entry.match,
@@ -241,54 +241,30 @@ struct SidebarPinnedSectionView: View {
             ),
             isActive: session.id == selectedSessionID,
             displayMode: displayMode,
-            isKeyboardFocused: focusedRowTarget.wrappedValue == .session(session.id),
             showsSearchFocusCue: focusedSearchSessionID == session.id,
             jumpIndex: jumpIndexBySessionID[session.id],
             hasBackgroundedFloatingWork:
                 workspacesWithBackgroundedFloatingWork.contains(session.id),
-            isPromotedInsertion: false,
-            isPromotionPulseActive: false,
             isFiltering: isFiltering,
             duplicateDisambiguation: duplicateDisambiguationBySessionID[session.id],
             indexInGroup: index,
             sessionCountInGroup: pinned.count,
-            // No prev/next-group move actions from the pinned section: the tile
-            // isn't positioned relative to group neighbors here.
-            previousNeighborGroup: nil,
-            nextNeighborGroup: nil,
             otherGroups: allGroups.filter { $0.id != item.originGroup.id },
             verticalPadding: density.sessionTileVerticalPadding,
             tintedHighContrast: appSettingsStore.appearance.value.tintedHighContrast,
             alwaysShowJumpNumbers: appSettingsStore.appearance.value.alwaysShowJumpNumbers,
-            onSelect: { actions.onSelect(session) },
-            onNewSessionHere: { actions.onNewSessionHere(session) },
-            onAcknowledge: { actions.onAcknowledge(session) },
+            actions: actions,
             onMoveWithinGroup: { onMovePinned(index, $0) },
-            onMoveToGroup: { destinationGroupID in
-                actions.onMoveToGroup(session.id, destinationGroupID)
-            },
-            onClose: { actions.onClose(session) },
-            onClear: { actions.onClear(session) },
-            onRename: { actions.onRename(session) },
-            onSetEmoji: { actions.onSetEmoji(session) },
-            onRemoveEmoji: { actions.onRemoveEmoji(session) },
-            canMakeWorkspaceManaged: actions.canMakeWorkspaceManaged(session),
-            onMakeWorkspaceManaged: { actions.onMakeWorkspaceManaged(session) },
-            onToggleNotificationsMute: { actions.onToggleNotificationsMute(session) },
             isPinned: true,
-            onTogglePin: { actions.onTogglePin(session) },
             originGroupPhrase: SidebarVisibleRows.originGroupPhrase(
                 liftedBecause: .pinned,
                 originGroupName: item.originGroup.name
             ),
-            onDragStarted: { onWorkspaceDragStarted(session.id) },
+            onWorkspaceDragStarted: onWorkspaceDragStarted,
             onDragEnded: onDragEnded,
             focusedRowTarget: focusedRowTarget,
-            isKeyboardNavigatingValue: isKeyboardNavigating,
             liveTitles: liveTitles,
             isKeyboardNavigating: $isKeyboardNavigating
-        )
-        .equatable()
-        .modifier(SidebarPaneDropTarget(sessionID: session.id, displayMode: displayMode))
+        ).tile
     }
 }

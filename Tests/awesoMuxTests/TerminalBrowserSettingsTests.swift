@@ -3,6 +3,7 @@ import AwesoMuxCore
 import Darwin
 import Foundation
 import Testing
+import UnicodeHygiene
 @testable import awesoMux
 
 @MainActor
@@ -166,6 +167,6 @@ struct TerminalBrowserSettingsTests {
             guard count > 0 else { break }
             data.append(contentsOf: buffer.prefix(count))
         }
-        return String(decoding: data, as: UTF8.self)
+        return UnicodeHygiene.repairedUTF8(data)
     }
 }

@@ -5,21 +5,20 @@ enum TerminalPanelCloseTarget: Equatable {
 }
 
 enum TerminalPanelCommandRouter {
-    static func target(
-        popUpIsKey: Bool,
-        floatingIsKey: Bool,
-        popUpIsVisible: Bool,
-        floatingIsVisible: Bool,
-        popUpOrder: Int?,
-        floatingOrder: Int?
-    ) -> TerminalPanelCloseTarget {
-        if popUpIsKey { return .popUp }
-        if floatingIsKey { return .floating }
-        if popUpIsVisible, floatingIsVisible {
-            return (popUpOrder ?? .max) <= (floatingOrder ?? .max) ? .popUp : .floating
+    struct PanelState {
+        let isKey: Bool
+        let isVisible: Bool
+        let order: Int?
+    }
+
+    static func target(popUp: PanelState, floating: PanelState) -> TerminalPanelCloseTarget {
+        if popUp.isKey { return .popUp }
+        if floating.isKey { return .floating }
+        if popUp.isVisible, floating.isVisible {
+            return (popUp.order ?? .max) <= (floating.order ?? .max) ? .popUp : .floating
         }
-        if popUpIsVisible { return .popUp }
-        if floatingIsVisible { return .floating }
+        if popUp.isVisible { return .popUp }
+        if floating.isVisible { return .floating }
         return .none
     }
 }

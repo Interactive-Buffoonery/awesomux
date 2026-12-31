@@ -165,13 +165,15 @@ enum AnnotationSaveRecovery {
                 localized: "The selection changed. Copy the draft and select the text again.",
                 comment: "Save recovery announcement for a stale text selection")
         case .copyOnly:
-            hasRecoverableDraft
-                ? String(
+            if hasRecoverableDraft {
+                String(
                     localized: "The annotation changed or was removed. Copy the draft before closing.",
                     comment: "Save recovery announcement when an annotation draft can be copied")
-                : String(
+            } else {
+                String(
                     localized: "The annotation changed or was removed.",
                     comment: "Save recovery announcement when an annotation no longer exists")
+            }
         case .oversizeCopyOnly:
             oversizeMessage
         case .failed:

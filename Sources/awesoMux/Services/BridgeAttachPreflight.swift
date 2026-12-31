@@ -1,82 +1,7 @@
+import UnicodeHygiene
 import AwesoMuxBridgeProtocol
 import AwesoMuxCore
 import Foundation
-
-/// Orders synchronous app-termination cleanup after any remote mutation that
-/// an attach already started, while preventing the attach from starting another
-/// mutation after termination begins. The approved-quit path awaits this
-/// barrier asynchronously before replying to AppKit, so the main thread stays
-/// responsive without allowing process exit ahead of cleanup.
-final class BridgePreflightTerminationBarrier: @unchecked Sendable {
-    enum Terminated: Error {
-        case requested
-    }
-
-    private let condition = NSCondition()
-    private var activeMutationCount = 0
-    private var isTerminationRequested = false
-    private var cancellation: (@Sendable () -> Void)?
-
-    func installCancellation(_ cancellation: @escaping @Sendable () -> Void) {
-        let shouldCancel = condition.withLock {
-            self.cancellation = cancellation
-            return isTerminationRequested
-        }
-        if shouldCancel { cancellation() }
-    }
-
-    func clearCancellation() {
-        condition.withLock { cancellation = nil }
-    }
-
-    func requestTermination() {
-        let cancellation = condition.withLock {
-            isTerminationRequested = true
-            return self.cancellation
-        }
-        cancellation?()
-    }
-
-    func performMutation<T: Sendable>(
-        _ operation: @Sendable () async throws -> T
-    ) async throws -> T {
-        guard beginMutation() else { throw Terminated.requested }
-        defer { finishMutation() }
-        return try await operation()
-    }
-
-    func waitUntilDrained() {
-        condition.lock()
-        while activeMutationCount > 0 {
-            condition.wait()
-        }
-        condition.unlock()
-    }
-
-    func waitUntilDrainedAsync() async {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global().async {
-                self.waitUntilDrained()
-                continuation.resume()
-            }
-        }
-    }
-
-    private func beginMutation() -> Bool {
-        condition.withLock {
-            guard !isTerminationRequested else { return false }
-            activeMutationCount += 1
-            return true
-        }
-    }
-
-    private func finishMutation() {
-        condition.withLock {
-            activeMutationCount -= 1
-            if activeMutationCount == 0 { condition.broadcast() }
-        }
-    }
-}
 
 /// The async make-before-break state machine for one remote-bridge attach.
 ///
@@ -94,87 +19,6 @@ final class BridgePreflightTerminationBarrier: @unchecked Sendable {
 /// tears down whatever new resources it had staged and never touches the live
 /// generation.
 actor BridgeAttachPreflight {
-    private actor ReadyCompletion {
-        private var isComplete = false
-        private var waiters: [CheckedContinuation<Void, Never>] = []
-
-        func wait() async {
-            guard !isComplete else { return }
-            await withCheckedContinuation { waiters.append($0) }
-        }
-
-        func complete() {
-            guard !isComplete else { return }
-            isComplete = true
-            waiters.forEach { $0.resume() }
-            waiters.removeAll()
-        }
-    }
-
-    private struct InFlight {
-        let task: Task<Outcome, Never>
-        let readyCompletion: ReadyCompletion?
-    }
-
-    private struct CurrentGeneration {
-        let listener: PreparedListener
-        let remote: RemoteTarget
-        let controlPath: String
-    }
-
-    /// A bound local listener's socket path and shutdown hook. The preflight
-    /// needs no other part of `BridgeConnectionActor`'s interface.
-    struct PreparedListener: Sendable {
-        let socketPath: String
-        let shutdown: @Sendable () async -> Void
-    }
-
-    enum DegradedReason: Sendable, Equatable {
-        /// `BridgeChannel.mint` returned nil — an unusable remote home.
-        case mintFailed
-        case listenerFailed
-        /// The bridge-ready pane command could not be assembled.
-        case commandFailed
-        case forwardFailed
-        /// The socket failed the owner-only check or the probe itself failed.
-        case admissionRejected
-        /// The atomic state-file publish failed.
-        case publishFailed
-    }
-
-    enum Outcome: Sendable, Equatable {
-        /// The new generation is live and published; `command` is the
-        /// env-prefixed remote command the caller spawns the pane with.
-        case ready(channel: BridgeChannel, command: String)
-        /// Fail-open to no-bridge; the terminal stays usable. The old
-        /// generation, if any, is untouched.
-        case degraded(DegradedReason)
-        /// A newer attach superseded this one before it committed.
-        case cancelled
-    }
-
-    struct Request: Sendable {
-        let session: TerminalSessionID
-        let remote: RemoteTarget
-        let controlPath: String
-        let remoteHome: String
-        let helperPath: String
-        /// Builds the pane-spawn command once the channel's state-file path is
-        /// minted. Production uses this boundary to put the bridge env wrapper
-        /// inside SSH's remote command rather than on the local `amx` process.
-        let commandBuilder: @Sendable (BridgeChannel) -> String?
-    }
-
-    // Closures with live defaults, not protocols — one real implementation each.
-    typealias ExecChannel = @Sendable (_ command: String, _ stdin: Data?) async throws -> Data
-    typealias MakeListener = @Sendable (_ token: String, _ session: TerminalSessionID) async throws -> PreparedListener
-    typealias StageGeneration =
-        @Sendable (
-            _ request: Request, _ channel: BridgeChannel, _ listener: PreparedListener,
-            _ terminationBarrier: BridgePreflightTerminationBarrier
-        ) async -> Void
-    typealias UnstageGeneration = @Sendable (_ token: String) async -> Void
-
     private let ledger: BridgeSocketLedger
     private let execChannel: ExecChannel
     private let makeListener: MakeListener
@@ -300,6 +144,9 @@ actor BridgeAttachPreflight {
         return true
     }
 
+}
+
+extension BridgeAttachPreflight {
     // MARK: - Sequence
 
     private func run(
@@ -421,7 +268,7 @@ actor BridgeAttachPreflight {
         }
         guard
             AmxBackend.bridgeAdmissionPassed(
-                statOutput: String(decoding: admissionOutput, as: UTF8.self)
+                statOutput: UnicodeHygiene.repairedUTF8(admissionOutput)
             )
         else {
             await rollbackNew(request: request, channel: channel, listener: listener)
@@ -540,26 +387,4 @@ actor BridgeAttachPreflight {
         }
     }
 
-    // MARK: - Live seam defaults
-
-    /// Runs one exec channel over the shared ControlMaster and returns its
-    /// stdout. `BoundedCommandRunner` executes the assembled `ssh` command
-    /// through the login shell so `-S <ControlPath>` and the piped stdin
-    /// behave exactly as the assembly built them.
-    private static let liveExecChannel: ExecChannel = { command, stdin in
-        try await BridgeExecChannel.run(command: command, stdin: stdin)
-    }
-
-    /// Binds a listener without starting its accept loop. Callers must inject
-    /// a listener factory that also retains a supervisor and drains frames
-    /// before starting acceptance.
-    private static let liveMakeListener: MakeListener = { token, session in
-        let connection = try BridgeConnectionActor(
-            expectedToken: token,
-            expectedSession: session.rawValue
-        )
-        return PreparedListener(socketPath: connection.socketPath) {
-            await connection.shutdown()
-        }
-    }
 }

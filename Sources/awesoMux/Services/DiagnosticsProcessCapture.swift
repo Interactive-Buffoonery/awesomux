@@ -3,6 +3,12 @@ import AwesoMuxCore
 import Foundation
 
 enum DiagnosticsProcessCapture {
+    private static func requiresDiscovery(_ purpose: DiagnosticsCapturePurpose) -> Bool {
+        switch purpose {
+        case let .sample(_, rediscoverDaemons, _): rediscoverDaemons
+        case .refresh: true
+        }
+    }
     /// Process snapshot + optional daemon discovery. Safe to call off the MainActor:
     /// pure value inputs, process I/O via `AmxBackend`, pure tree build.
     static func capture(
@@ -10,15 +16,10 @@ enum DiagnosticsProcessCapture {
         at date: Date,
         purpose: DiagnosticsCapturePurpose
     ) async -> DiagnosticsCaptureResult? {
-        let needsDaemonList: Bool =
-            switch purpose {
-            case let .sample(_, rediscoverDaemons, _): rediscoverDaemons
-            case .refresh: true
-            }
 
         let processRows: [DiagnosticsRawProcess]
         let listResult: [LiveDaemon]?
-        if needsDaemonList {
+        if requiresDiscovery(purpose) {
             // Independent subprocesses — run in parallel so refresh/rediscovery
             // pay the max of the two timeouts, not the sum.
             async let rowsTask = AmxBackend.currentDiagnosticsProcessSnapshot()
@@ -39,21 +40,9 @@ enum DiagnosticsProcessCapture {
         let daemonListAvailable: Bool
         switch purpose {
         case let .sample(knownDaemons, rediscoverDaemons, lastListAvailable):
-            if rediscoverDaemons {
-                if let listResult {
-                    daemons = listResult
-                    discoveredDaemons = listResult
-                    daemonListAvailable = true
-                } else {
-                    daemons = knownDaemons
-                    discoveredDaemons = nil
-                    daemonListAvailable = false
-                }
-            } else {
-                daemons = knownDaemons
-                discoveredDaemons = nil
-                daemonListAvailable = lastListAvailable
-            }
+            daemons = listResult ?? knownDaemons
+            discoveredDaemons = listResult
+            daemonListAvailable = rediscoverDaemons ? listResult != nil : lastListAvailable
         case let .refresh(fallbackDaemons):
             daemons = listResult ?? fallbackDaemons
             discoveredDaemons = listResult

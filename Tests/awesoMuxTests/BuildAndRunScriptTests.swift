@@ -162,28 +162,7 @@ struct BuildAndRunScriptTests {
         let sourceURL = tempDir.url.appendingPathComponent("\(helperName).c")
         let helperURL = tempDir.url.appendingPathComponent(helperName)
 
-        let source = """
-            #include <unistd.h>
-            #include <sys/wait.h>
-            int main(int argc, char **argv) {
-                pid_t pid = fork();
-                if (pid == 0) {
-                    execvp(argv[1], &argv[1]);
-                    _exit(127);
-                }
-                int status = 0;
-                waitpid(pid, &status, 0);
-                return WEXITSTATUS(status);
-            }
-            """
-        try source.write(to: sourceURL, atomically: true, encoding: .utf8)
-
-        let compile = Process()
-        compile.executableURL = URL(fileURLWithPath: "/usr/bin/clang")
-        compile.arguments = ["-O0", "-o", helperURL.path, sourceURL.path]
-        try compile.run()
-        try compile.waitUntilExitEventually()
-        try #require(compile.terminationStatus == 0, "clang failed to compile the ancestor-process test helper")
+        try compileAncestorHelper(sourceURL: sourceURL, helperURL: helperURL)
 
         let bash = """
             set -euo pipefail
@@ -210,6 +189,31 @@ struct BuildAndRunScriptTests {
             output: captured.stdout,
             error: captured.stderr
         )
+    }
+
+    private static func compileAncestorHelper(sourceURL: URL, helperURL: URL) throws {
+        let source = """
+            #include <unistd.h>
+            #include <sys/wait.h>
+            int main(int argc, char **argv) {
+                pid_t pid = fork();
+                if (pid == 0) {
+                    execvp(argv[1], &argv[1]);
+                    _exit(127);
+                }
+                int status = 0;
+                waitpid(pid, &status, 0);
+                return WEXITSTATUS(status);
+            }
+            """
+        try source.write(to: sourceURL, atomically: true, encoding: .utf8)
+
+        let compile = Process()
+        compile.executableURL = URL(fileURLWithPath: "/usr/bin/clang")
+        compile.arguments = ["-O0", "-o", helperURL.path, sourceURL.path]
+        try compile.run()
+        try compile.waitUntilExitEventually()
+        try #require(compile.terminationStatus == 0, "clang failed to compile the ancestor-process test helper")
     }
 
     private static func runCandidatePIDsPSFailureSnippet() throws -> ShellResult {

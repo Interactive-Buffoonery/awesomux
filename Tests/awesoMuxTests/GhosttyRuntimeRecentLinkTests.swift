@@ -19,7 +19,10 @@ struct GhosttyRuntimeRecentLinkTests {
         )
         try Data("# Test".utf8).write(to: fileURL)
 
-        let (store, session, pane) = makeStore(workingDirectory: directory.path)
+        let setup = makeStore(workingDirectory: directory.path)
+        let store = setup.store
+        let session = setup.session
+        let pane = setup.pane
         await GhosttyRuntime.openRecentLink(
             "docs/readme.md",
             in: session.id,
@@ -30,7 +33,9 @@ struct GhosttyRuntimeRecentLinkTests {
     }
 
     @Test func missingCapturedPaneFailsClosed() async {
-        let (store, session, _) = makeStore(workingDirectory: "/tmp")
+        let setup = makeStore(workingDirectory: "/tmp")
+        let store = setup.store
+        let session = setup.session
         await GhosttyRuntime.openRecentLink(
             "readme.md",
             in: session.id,
@@ -54,7 +59,10 @@ struct GhosttyRuntimeRecentLinkTests {
         try Data("# Test".utf8).write(to: homeFileURL)
         defer { try? FileManager.default.removeItem(at: homeFileURL) }
 
-        let (store, session, pane) = makeStore(workingDirectory: "/tmp")
+        let setup = makeStore(workingDirectory: "/tmp")
+        let store = setup.store
+        let session = setup.session
+        let pane = setup.pane
         var routed: [URL] = []
         var rejectedCount = 0
         GhosttyRuntime.setOpenDocumentHandler { routed.append($0) }
@@ -84,10 +92,16 @@ struct GhosttyRuntimeRecentLinkTests {
         #expect(rejectedCount == 1)
     }
 
+}
+
+extension GhosttyRuntimeRecentLinkTests {
     @Test func unsupportedSchemeFailsClosed() async {
         GhosttyRuntime.resetTerminalLinkOpenFailurePresenterForTesting()
         defer { GhosttyRuntime.resetTerminalLinkOpenFailurePresenterForTesting() }
-        let (store, session, pane) = makeStore(workingDirectory: "/tmp")
+        let setup = makeStore(workingDirectory: "/tmp")
+        let store = setup.store
+        let session = setup.session
+        let pane = setup.pane
         var routed: [URL] = []
         var didPresentFailure = false
         GhosttyRuntime.setOpenDocumentHandler { routed.append($0) }
@@ -235,23 +249,11 @@ struct GhosttyRuntimeRecentLinkTests {
             RemoteMarkdownFetchProgressCoordinator.shared.resetForTesting()
         }
 
-        let target = try #require(RemoteTarget(parsing: "deploy@example.com"))
-        let pane = TerminalPane(
-            title: "remote",
-            workingDirectory: "/local",
-            remoteWorkingDirectory: "/srv/project",
-            executionPlan: .ssh(.init(target: target))
-        )
-        let session = makeSession(pane)
-        let store = makeStore(session)
-        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
-        let view = runtime.surfaceView(
-            sessionStore: store,
-            session: session,
-            pane: pane,
-            enabledAgentRuntimeFileDropSources: [],
-            grokIconEnabled: false
-        )
+        let setup = try remoteLinkSetup()
+        let store = setup.store
+        let session = setup.session
+        let pane = setup.pane
+        let (runtime, view) = linkSurface(setup)
         defer { runtime.discardAllSurfaces() }
 
         let hold = AsyncGate()
@@ -295,16 +297,47 @@ struct GhosttyRuntimeRecentLinkTests {
         #expect(store.session(id: session.id)?.layout.firstDocumentGroup == nil)
     }
 
+    private func remoteLinkSetup() throws -> RecentLinkFixture {
+        let target = try #require(RemoteTarget(parsing: "deploy@example.com"))
+        let pane = TerminalPane(
+            title: "remote",
+            workingDirectory: "/local",
+            remoteWorkingDirectory: "/srv/project",
+            executionPlan: .ssh(.init(target: target))
+        )
+        let session = makeSession(pane)
+        let store = makeStore(session)
+        return RecentLinkFixture(store: store, session: session, pane: pane)
+    }
+
+    private func linkSurface(_ setup: RecentLinkFixture) -> (GhosttyRuntime, GhosttySurfaceNSView) {
+        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
+        let view = runtime.surfaceView(
+            sessionStore: setup.store,
+            session: setup.session,
+            pane: setup.pane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false
+        )
+        return (runtime, view)
+    }
+
+    private struct RecentLinkFixture {
+        let store: SessionStore
+        let session: TerminalSession
+        let pane: TerminalPane
+    }
+
     private func makeStore(
         workingDirectory: String
-    ) -> (SessionStore, TerminalSession, TerminalPane) {
+    ) -> RecentLinkFixture {
         let pane = TerminalPane(
             title: "pane",
             workingDirectory: workingDirectory,
             executionPlan: .local
         )
         let session = makeSession(pane)
-        return (makeStore(session), session, pane)
+        return RecentLinkFixture(store: makeStore(session), session: session, pane: pane)
     }
 
     private func makeSession(_ pane: TerminalPane) -> TerminalSession {

@@ -34,144 +34,19 @@ final class DocumentComposeTabActionHandler {
         }
     }
 
-    @MainActor
-    final class FocusIntent {
-        private weak var window: NSWindow?
-        private weak var dismissingSheet: NSWindow?
-        private weak var initiatingEvent: NSEvent?
-        private var inputMonitor: Any?
-        private var windowObservers: [NSObjectProtocol] = []
-        private let isContextCurrent: (@MainActor () -> Bool)?
-        let waitsForSheetDismissal: Bool
-
-        init?(in window: NSWindow?) {
-            guard let window, window.isKeyWindow, window.attachedSheet == nil else { return nil }
-            self.window = window
-            waitsForSheetDismissal = false
-            isContextCurrent = nil
-            installInputMonitor()
-        }
-
-        init?(
-            dismissingSheetIn window: NSWindow?,
-            initiatingEvent: NSEvent?,
-            isContextCurrent: @escaping @MainActor () -> Bool
-        ) {
-            guard let window, let sheet = window.attachedSheet,
-                sheet.sheetParent === window, NSApp.isActive,
-                NSApp.keyWindow == nil || NSApp.keyWindow === window || NSApp.keyWindow === sheet,
-                NSApp.modalWindow == nil || NSApp.modalWindow === sheet
-            else { return nil }
-            self.window = window
-            dismissingSheet = sheet
-            self.initiatingEvent = initiatingEvent
-            self.isContextCurrent = isContextCurrent
-            waitsForSheetDismissal = true
-            installInputMonitor()
-            observeSheetTransition()
-        }
-
-        var targetWindow: NSWindow? { window }
-
-        private func installInputMonitor() {
-            inputMonitor = NSEvent.addLocalMonitorForEvents(
-                matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
-            ) { [weak self] event in
-                self?.handleSubsequentInput(event)
-                return event
-            }
-        }
-
-        var isActive: Bool {
-            guard waitsForSheetDismissal else {
-                return inputMonitor != nil && window?.isKeyWindow == true && window?.attachedSheet == nil
-            }
-            guard inputMonitor != nil, let window, NSApp.isActive, isContextCurrent?() == true else { return false }
-            let originalSheetIsAttached =
-                dismissingSheet != nil
-                && window.attachedSheet === dismissingSheet
-            // A closing sheet can remain key after detaching. Readiness still
-            // requires the content window to be key and free of any modal.
-            return (window.attachedSheet == nil || originalSheetIsAttached)
-                && (NSApp.keyWindow == nil || NSApp.keyWindow === window
-                    || (dismissingSheet != nil && NSApp.keyWindow === dismissingSheet))
-                && (NSApp.modalWindow == nil
-                    || (dismissingSheet != nil && NSApp.modalWindow === dismissingSheet))
-        }
-
-        var isReadyForHandoff: Bool {
-            isActive && window?.isKeyWindow == true && window?.attachedSheet == nil && NSApp.modalWindow == nil
-        }
-
-        func handleSubsequentInput(_ event: NSEvent) {
-            if waitsForSheetDismissal {
-                if event === initiatingEvent { return }
-                if let eventWindow = event.window,
-                    eventWindow !== window && eventWindow !== dismissingSheet
-                {
-                    return
-                }
-            } else if let eventWindow = event.window, eventWindow !== window {
-                return
-            }
-            cancel()
-        }
-
-        func cancel() {
-            if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
-            inputMonitor = nil
-            for observer in windowObservers {
-                NotificationCenter.default.removeObserver(observer)
-            }
-            windowObservers = []
-        }
-
-        private func observeSheetTransition() {
-            let center = NotificationCenter.default
-            for name in [NSWindow.willBeginSheetNotification, NSWindow.willCloseNotification] {
-                windowObservers.append(
-                    center.addObserver(
-                        forName: name, object: nil, queue: .main
-                    ) { [weak self] notification in
-                        nonisolated(unsafe) let notification = notification
-                        MainActor.assumeIsolated {
-                            guard let self, let window = self.window,
-                                notification.object as? NSWindow === window
-                            else { return }
-                            self.cancel()
-                        }
-                    })
-            }
-            windowObservers.append(
-                center.addObserver(
-                    forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
-                ) { [weak self] notification in
-                    nonisolated(unsafe) let notification = notification
-                    MainActor.assumeIsolated {
-                        guard let self, let activatedWindow = notification.object as? NSWindow else { return }
-                        if activatedWindow !== self.window && activatedWindow !== self.dismissingSheet {
-                            self.cancel()
-                        }
-                    }
-                })
-            windowObservers.append(
-                center.addObserver(
-                    forName: NSApplication.didResignActiveNotification, object: NSApp, queue: .main
-                ) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.cancel() }
-                })
-        }
-
-        isolated deinit { cancel() }
+    struct ScrollCapture {
+        let session: TerminalSession.ID
+        let tab: DocumentPane.ID
+        let capture: () -> Bool
     }
 
-    @ObservationIgnored var scrollCaptures: [UUID: (TerminalSession.ID, DocumentPane.ID, () -> Bool)] = [:]
+    @ObservationIgnored var scrollCaptures: [UUID: ScrollCapture] = [:]
 
     @discardableResult
     func captureScroll(in sessionID: TerminalSession.ID, tabID: DocumentPane.ID) -> Bool {
         var capturedDraft = false
-        for (session, tab, capture) in scrollCaptures.values where session == sessionID && tab == tabID {
-            if capture() { capturedDraft = true }
+        for entry in scrollCaptures.values where entry.session == sessionID && entry.tab == tabID {
+            if entry.capture() { capturedDraft = true }
         }
         return capturedDraft
     }
@@ -362,5 +237,138 @@ final class DocumentComposeTabActionHandler {
         documentID: DocumentPane.ID?
     ) {
         _ = consumeFileBrowserRequest(in: sessionID, groupID: groupID, documentID: documentID)
+    }
+}
+
+extension DocumentComposeTabActionHandler {
+    @MainActor
+    final class FocusIntent {
+        private weak var window: NSWindow?
+        private weak var dismissingSheet: NSWindow?
+        private weak var initiatingEvent: NSEvent?
+        private var inputMonitor: Any?
+        private var windowObservers: [NSObjectProtocol] = []
+        private let isContextCurrent: (@MainActor () -> Bool)?
+        let waitsForSheetDismissal: Bool
+
+        init?(in window: NSWindow?) {
+            guard let window, window.isKeyWindow, window.attachedSheet == nil else { return nil }
+            self.window = window
+            waitsForSheetDismissal = false
+            isContextCurrent = nil
+            installInputMonitor()
+        }
+
+        init?(
+            dismissingSheetIn window: NSWindow?,
+            initiatingEvent: NSEvent?,
+            isContextCurrent: @escaping @MainActor () -> Bool
+        ) {
+            guard let window, let sheet = window.attachedSheet,
+                sheet.sheetParent === window, NSApp.isActive,
+                NSApp.keyWindow == nil || NSApp.keyWindow === window || NSApp.keyWindow === sheet,
+                NSApp.modalWindow == nil || NSApp.modalWindow === sheet
+            else { return nil }
+            self.window = window
+            dismissingSheet = sheet
+            self.initiatingEvent = initiatingEvent
+            self.isContextCurrent = isContextCurrent
+            waitsForSheetDismissal = true
+            installInputMonitor()
+            observeSheetTransition()
+        }
+
+        var targetWindow: NSWindow? { window }
+
+        private func installInputMonitor() {
+            inputMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+            ) { [weak self] event in
+                self?.handleSubsequentInput(event)
+                return event
+            }
+        }
+
+        var isActive: Bool {
+            guard waitsForSheetDismissal else {
+                return inputMonitor != nil && window?.isKeyWindow == true && window?.attachedSheet == nil
+            }
+            guard inputMonitor != nil, let window, NSApp.isActive, isContextCurrent?() == true else { return false }
+            let originalSheetIsAttached =
+                dismissingSheet != nil
+                && window.attachedSheet === dismissingSheet
+            // A closing sheet can remain key after detaching. Readiness still
+            // requires the content window to be key and free of any modal.
+            return (window.attachedSheet == nil || originalSheetIsAttached)
+                && (NSApp.keyWindow == nil || NSApp.keyWindow === window
+                    || (dismissingSheet != nil && NSApp.keyWindow === dismissingSheet))
+                && (NSApp.modalWindow == nil
+                    || (dismissingSheet != nil && NSApp.modalWindow === dismissingSheet))
+        }
+
+        var isReadyForHandoff: Bool {
+            isActive && window?.isKeyWindow == true && window?.attachedSheet == nil && NSApp.modalWindow == nil
+        }
+
+        func handleSubsequentInput(_ event: NSEvent) {
+            if waitsForSheetDismissal {
+                if event === initiatingEvent { return }
+                if let eventWindow = event.window,
+                    eventWindow !== window && eventWindow !== dismissingSheet
+                {
+                    return
+                }
+            } else if let eventWindow = event.window, eventWindow !== window {
+                return
+            }
+            cancel()
+        }
+
+        func cancel() {
+            if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
+            inputMonitor = nil
+            for observer in windowObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            windowObservers = []
+        }
+
+        private func observeSheetTransition() {
+            let center = NotificationCenter.default
+            for name in [NSWindow.willBeginSheetNotification, NSWindow.willCloseNotification] {
+                windowObservers.append(
+                    center.addObserver(
+                        forName: name, object: nil, queue: .main
+                    ) { [weak self] notification in
+                        nonisolated(unsafe) let notification = notification
+                        MainActor.assumeIsolated {
+                            guard let self, let window = self.window,
+                                notification.object as? NSWindow === window
+                            else { return }
+                            self.cancel()
+                        }
+                    })
+            }
+            windowObservers.append(
+                center.addObserver(
+                    forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+                ) { [weak self] notification in
+                    nonisolated(unsafe) let notification = notification
+                    MainActor.assumeIsolated {
+                        guard let self, let activatedWindow = notification.object as? NSWindow else { return }
+                        if activatedWindow !== self.window && activatedWindow !== self.dismissingSheet {
+                            self.cancel()
+                        }
+                    }
+                })
+            windowObservers.append(
+                center.addObserver(
+                    forName: NSApplication.didResignActiveNotification, object: NSApp, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.cancel() }
+                })
+        }
+
+        isolated deinit { cancel() }
     }
 }

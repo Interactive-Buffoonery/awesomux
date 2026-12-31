@@ -10,12 +10,12 @@ extension CodexHookAuthorityViewTests {
         let fixture = makeFixture(shellActivity: .idle)
         let approval = "Would you like to run the following command?\n› 1. Yes, proceed\n2. No, and tell Codex what to do differently"
         fixture.view.applyVisibleAgentSample(
-            approval, agentText: approval, now: 100, liveAgentKind: .codex, foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            approval, agentText: approval, now: 100, liveAgentKind: .codex, foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.agentState == .needsAttention)
         fixture.view.markNeedsAttentionPromptAnswered()
         #expect(fixture.store.selectedSession?.attentionReason == nil)
         fixture.view.applyVisibleAgentSample(
-            approval, agentText: approval, now: 103, liveAgentKind: .codex, foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            approval, agentText: approval, now: 103, liveAgentKind: .codex, foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == nil)
     }
 
@@ -26,19 +26,19 @@ extension CodexHookAuthorityViewTests {
         state.hasObservedAgentActivity = true
         ageActivity(in: fixture)
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: 100, liveAgentKind: .codex, foregroundCommand: nil, foregroundIncarnation: nil)
+            questionText, agentText: questionText, now: 100, liveAgentKind: .codex, foreground: .init(command: nil, incarnation: nil))
         #expect(fixture.store.selectedSession?.activePane?.lastAgentStateChangeAt != .distantPast)
         for now in [111.0, 122.0] {
             // Make the existing coarsening interval eligible without a real-time wait or a production clock seam.
             ageActivity(in: fixture)
             fixture.view.applyVisibleAgentSample(
-                questionText, agentText: questionText, now: now, liveAgentKind: .codex, foregroundCommand: nil, foregroundIncarnation: nil)
+                questionText, agentText: questionText, now: now, liveAgentKind: .codex, foreground: .init(command: nil, incarnation: nil))
             #expect(fixture.store.selectedSession?.activePane?.lastAgentStateChangeAt == .distantPast)
             #expect(state.lastDetectedVisibleText.isEmpty)
         }
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: 133, liveAgentKind: .codex, foregroundCommand: "codex",
-            foregroundIncarnation: incarnation)
+            questionText, agentText: questionText, now: 133, liveAgentKind: .codex,
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == .userInputRequired)
     }
 
@@ -48,13 +48,13 @@ extension CodexHookAuthorityViewTests {
         fixture.view.terminalEventState.hasObservedAgentActivity = true
         let composer = "› Ask Codex to do anything\nGPT-6.1-Sol low · ~\n← for agents · ? for shortcuts"
         fixture.view.applyVisibleAgentSample(
-            composer, agentText: composer, now: 100, liveAgentKind: .codex, foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            composer, agentText: composer, now: 100, liveAgentKind: .codex, foreground: .init(command: "codex", incarnation: incarnation))
         fixture.view.applyVisibleAgentSample(
-            "Loading", agentText: "Loading", now: 101, liveAgentKind: .codex, foregroundCommand: nil, foregroundIncarnation: nil)
+            "Loading", agentText: "Loading", now: 101, liveAgentKind: .codex, foreground: .init(command: nil, incarnation: nil))
         #expect(fixture.view.terminalEventState.lastAccessibilityReportedVisibleText == "Loading")
         ageActivity(in: fixture)
         fixture.view.applyVisibleAgentSample(
-            composer, agentText: composer, now: 102, liveAgentKind: .codex, foregroundCommand: "codex", foregroundIncarnation: incarnation)
+            composer, agentText: composer, now: 102, liveAgentKind: .codex, foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.view.terminalEventState.lastAccessibilityReportedVisibleText == composer)
         #expect(fixture.store.selectedSession?.activePane?.lastAgentStateChangeAt != .distantPast)
     }
@@ -63,12 +63,12 @@ extension CodexHookAuthorityViewTests {
     func explicitDismissalRetainsItsBoundary() {
         let fixture = makeFixture(shellActivity: .idle)
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: 100, liveAgentKind: .codex, foregroundCommand: "codex",
-            foregroundIncarnation: incarnation)
+            questionText, agentText: questionText, now: 100, liveAgentKind: .codex,
+            foreground: .init(command: "codex", incarnation: incarnation))
         fixture.store.acknowledgeAllSessions()
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: 103, liveAgentKind: .codex, foregroundCommand: "codex",
-            foregroundIncarnation: incarnation)
+            questionText, agentText: questionText, now: 103, liveAgentKind: .codex,
+            foreground: .init(command: "codex", incarnation: incarnation))
         #expect(fixture.store.selectedSession?.attentionReason == nil)
         #expect(fixture.store.selectedSession?.unreadNotificationCount == 0)
         fixture.view.markNeedsAttentionPromptAnswered()
@@ -88,8 +88,8 @@ extension CodexHookAuthorityViewTests {
         ageActivity(in: fixture)
         fixture.view.terminalEventState.hasObservedAgentActivity = true
         fixture.view.applyVisibleAgentSample(
-            questionText, agentText: questionText, now: 100, liveAgentKind: .codex, foregroundCommand: "codex",
-            foregroundIncarnation: incarnation)
+            questionText, agentText: questionText, now: 100, liveAgentKind: .codex,
+            foreground: .init(command: "codex", incarnation: incarnation))
         fixture.view.applyDetectedAgentOutput(AgentOutputDetection(state: .needsAttention, codexUI: .question))
         fixture.view.markNeedsAttentionPromptAnswered()
         #expect(fixture.store.selectedSession?.activePane?.agentKind == .shell)

@@ -1,3 +1,4 @@
+import UnicodeHygiene
 import Darwin
 import Foundation
 
@@ -183,8 +184,8 @@ struct ProcessCommandRunner: CommandRunner {
 
             return CommandResult(
                 exitCode: execution.process.terminationStatus,
-                stdout: String(decoding: stdout, as: UTF8.self),
-                stderr: String(decoding: stderr, as: UTF8.self)
+                stdout: UnicodeHygiene.repairedUTF8(stdout),
+                stderr: UnicodeHygiene.repairedUTF8(stderr)
             )
         } onCancel: {
             // If spawn is still blocked, didSpawn() starts this escalation once

@@ -6,7 +6,7 @@ import Testing
 // Serialized: several tests open the same link, and the default open latch is
 // process-wide, so overlap between tests would drop an open.
 @Suite("RemoteMarkdownDocumentLinkNavigation", .serialized)
-struct RemoteMarkdownDocumentLinkNavigationTests {
+struct RemoteMarkdownLinkNavigationTests {
     func remoteIdentity(
         path: String = "/repo/docs/README.md",
         target: String = "my-purple"
@@ -133,7 +133,7 @@ struct RemoteMarkdownDocumentLinkNavigationTests {
 }
 
 @Suite("Remote markdown attributed document links")
-struct RemoteMarkdownAttributedDocumentLinkTests {
+struct RemoteMarkdownAttributedLinkTests {
     private func remoteIdentity(
         path: String = "/repo/docs/README.md"
     ) -> ResourceIdentity {

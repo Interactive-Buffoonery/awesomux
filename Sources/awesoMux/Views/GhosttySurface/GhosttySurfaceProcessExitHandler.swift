@@ -42,31 +42,7 @@ extension GhosttySurfaceNSView {
             return
         }
 
-        // Record the error on the EXITING pane while it is
-        // still in the layout, BEFORE `closePane` removes it. Recording first
-        // lands the badge on the correct pane and never on the surviving
-        // sibling. Capture focus before any teardown: once the surface is gone
-        // this view detaches from its window and `terminalIsFocused` reads false,
-        // defeating the "don't badge when focused" guard.
-        let wasFocused = terminalIsFocused
-        let now = Date().timeIntervalSinceReferenceDate
-        let shouldSignal = commandExitCache.shouldSignalSiblingPaneExit(
-            now: now,
-            paneCount: liveCount
-        )
-        if shouldSignal {
-            sessionStore.recordSiblingPaneExitError(
-                in: sessionID,
-                exitingPaneID: paneID,
-                terminalIsFocused: wasFocused
-            )
-            let sessionTitle =
-                sessionStore.session(id: sessionID)?.title
-                ?? session.title
-            TerminalAccessibilityAnnouncer.announceSiblingPaneExitError(
-                sessionTitle: sessionTitle
-            )
-        }
+        signalSiblingExitIfNeeded(liveCount: liveCount)
         // Consume-and-clear the cache regardless of whether we signaled, so the
         // next close can't double-attribute this exit code to a sibling. The
         // contract documented above `clearStaleErrorState` expects the cache to
@@ -216,4 +192,31 @@ extension GhosttySurfaceNSView {
         }
     }
 
+    private func signalSiblingExitIfNeeded(liveCount: Int) {
+        // Record the error on the EXITING pane while it is
+        // still in the layout, BEFORE `closePane` removes it. Recording first
+        // lands the badge on the correct pane and never on the surviving
+        // sibling. Capture focus before any teardown: once the surface is gone
+        // this view detaches from its window and `terminalIsFocused` reads false,
+        // defeating the "don't badge when focused" guard.
+        let wasFocused = terminalIsFocused
+        let now = Date().timeIntervalSinceReferenceDate
+        let shouldSignal = commandExitCache.shouldSignalSiblingPaneExit(
+            now: now,
+            paneCount: liveCount
+        )
+        if shouldSignal {
+            sessionStore.recordSiblingPaneExitError(
+                in: sessionID,
+                exitingPaneID: paneID,
+                terminalIsFocused: wasFocused
+            )
+            let sessionTitle =
+                sessionStore.session(id: sessionID)?.title
+                ?? session.title
+            TerminalAccessibilityAnnouncer.announceSiblingPaneExitError(
+                sessionTitle: sessionTitle
+            )
+        }
+    }
 }

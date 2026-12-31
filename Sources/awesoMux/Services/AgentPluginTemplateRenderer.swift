@@ -1,3 +1,4 @@
+import UnicodeHygiene
 import AwesoMuxConfig
 import Foundation
 import os
@@ -297,7 +298,7 @@ struct AgentPluginTemplateRenderer: @unchecked Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         let encoded = try encoder.encode(value)
-        let string = String(decoding: encoded, as: UTF8.self)
+        let string = UnicodeHygiene.repairedUTF8(encoded)
         return String(string.dropFirst().dropLast())
     }
 

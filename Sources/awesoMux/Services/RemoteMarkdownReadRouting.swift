@@ -115,10 +115,11 @@ enum RemoteMarkdownReadRouting {
             : nil
         guard
             let choice = await present(
-                target: target,
-                suggestedAlias: proposedTarget.map(\.sshDestination) ?? prefill,
-                path: chosenPath, locksPath: locksPath || (binding != nil && !path.isEmpty),
-                fixedBaseDirectory: binding?.baseDirectory, suggestedBaseDirectory: suggestedBase,
+                Confirmation(
+                    target: target,
+                    suggestedAlias: proposedTarget.map(\.sshDestination) ?? prefill,
+                    path: chosenPath, locksPath: locksPath || (binding != nil && !path.isEmpty),
+                    fixedBaseDirectory: binding?.baseDirectory, suggestedBaseDirectory: suggestedBase),
                 isCurrent: { current(origin, store: store) == origin }
             ), current(origin, store: store) == origin, !Task.isCancelled,
             let reference = RemoteMarkdownReference.make(typedPath: choice.path, target: choice.target)
@@ -151,9 +152,17 @@ enum RemoteMarkdownReadRouting {
 
     private static var presenting = false
 
+    private struct Confirmation {
+        let target: RemoteTarget?
+        let suggestedAlias: String
+        let path: String
+        let locksPath: Bool
+        let fixedBaseDirectory: String?
+        let suggestedBaseDirectory: String?
+    }
+
     private static func present(
-        target: RemoteTarget?, suggestedAlias: String, path: String, locksPath: Bool, fixedBaseDirectory: String?,
-        suggestedBaseDirectory: String?, isCurrent: @escaping () -> Bool
+        _ request: Confirmation, isCurrent: @escaping () -> Bool
     ) async -> Choice? {
         guard !presenting, let parent = NSApp.keyWindow ?? NSApp.mainWindow, parent.attachedSheet == nil else { return nil }
         presenting = true
@@ -180,8 +189,8 @@ enum RemoteMarkdownReadRouting {
                 )
             }
             let view = RemoteMarkdownReadConfirmationSheet(
-                target: target, suggestedAlias: suggestedAlias, initialPath: path, locksPath: locksPath,
-                fixedBaseDirectory: fixedBaseDirectory, suggestedBaseDirectory: suggestedBaseDirectory,
+                target: request.target, suggestedAlias: request.suggestedAlias, initialPath: request.path, locksPath: request.locksPath,
+                fixedBaseDirectory: request.fixedBaseDirectory, suggestedBaseDirectory: request.suggestedBaseDirectory,
                 isCurrent: isCurrent, complete: finish
             )
             let host = NSHostingController(

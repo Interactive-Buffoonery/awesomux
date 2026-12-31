@@ -8,7 +8,7 @@ struct RemoteAdditionalSSHFeaturesSheet: View {
     @State private var rememberAllHosts = false
     @State private var saveError: String?
 
-    let request: RemoteAdditionalSSHFeaturesSheetPresenter.Request
+    let request: RemoteSSHFeaturesSheetPresenter.Request
     let onContinue: () -> Void
     let onInstall: () -> Void
 

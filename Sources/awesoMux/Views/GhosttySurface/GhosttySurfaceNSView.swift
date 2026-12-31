@@ -361,4 +361,4 @@ final class GhosttySurfaceNSView: NSView {
     }
 }
 
-extension GhosttySurfaceNSView: RemoteMarkdownFetchProgressSurfacePresenting {}
+extension GhosttySurfaceNSView: RemoteMarkdownProgressPresenting {}

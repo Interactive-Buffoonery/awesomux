@@ -29,14 +29,14 @@ public enum AgentTranscriptImporter {
     enum Provider: CaseIterable {
         case claudeCode
         case codex
-        case pi
+        case piAgent
         case antigravity
 
         init?(agentKind: AgentKind) {
             switch agentKind {
             case .claudeCode: self = .claudeCode
             case .codex: self = .codex
-            case .pi: self = .pi
+            case .pi: self = .piAgent
             case .antigravity: self = .antigravity
             case .openCode, .grok, .hermes, .shell, .generic: return nil
             }
@@ -46,7 +46,7 @@ public enum AgentTranscriptImporter {
             switch self {
             case .claudeCode: .claudeCode
             case .codex: .codex
-            case .pi: .pi
+            case .piAgent: .pi
             case .antigravity: .antigravity
             }
         }
@@ -57,7 +57,7 @@ public enum AgentTranscriptImporter {
                 configHome.appending(path: "projects", directoryHint: .isDirectory)
             case .codex:
                 configHome.appending(path: "sessions", directoryHint: .isDirectory)
-            case .pi:
+            case .piAgent:
                 configHome.appending(path: "sessions", directoryHint: .isDirectory)
             case .antigravity:
                 configHome
@@ -72,7 +72,7 @@ public enum AgentTranscriptImporter {
                 return fileName == "\(sessionID).jsonl"
             case .codex:
                 return fileName.hasPrefix("rollout-") && fileName.hasSuffix("-\(sessionID).jsonl")
-            case .pi:
+            case .piAgent:
                 // Pi names files `{timestamp}_{sessionID}.jsonl`. A suffix-only
                 // match would treat `…_my_foo.jsonl` as session `foo`. The
                 // timestamp prefix uses hyphens, so rejecting any `_` in the
@@ -97,7 +97,7 @@ public enum AgentTranscriptImporter {
                 switch self {
                 case .claudeCode where type == "user" || type == "assistant": return true
                 case .codex where AgentTranscriptRenderer.isCodexConversationRecord(record): return true
-                case .pi where type == "message" || type == "custom_message": return true
+                case .piAgent where type == "message" || type == "custom_message": return true
                 case .antigravity where type == "USER_INPUT" || type == "PLANNER_RESPONSE": return true
                 default: continue
                 }

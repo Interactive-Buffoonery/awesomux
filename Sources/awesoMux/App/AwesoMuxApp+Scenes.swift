@@ -129,7 +129,7 @@ extension AwesoMuxApp {
                     appDelegate.requestNotificationAuthorizationIfNeeded(
                         notificationPrimeInputs(isLaunchEvaluation: false))
                     NotificationCenter.default.post(
-                        name: .awEmptyWorkspaceInitialFocusShouldRestore, object: NSApp)
+                        name: .awEmptyWorkspaceRestoreInitialFocus, object: NSApp)
                 }
                 .task(id: worktreeRepositorySelectionID) {
                     await refreshWorktreeRepositoryContext()

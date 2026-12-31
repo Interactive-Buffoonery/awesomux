@@ -77,25 +77,25 @@ struct SidebarGroupView: View {
 
     @State private var rowFrames: [TerminalSession.ID: CGRect] = [:]
     @State private var rowFrameCache = SidebarDragFrameCache<TerminalSession.ID>()
-    @State private var workspaceDropIndex: Int?
-    @State private var suppressedWorkspaceDragID: UUID?
+    @State var workspaceDropIndex: Int?
+    @State var suppressedWorkspaceDragID: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // Read here (ungated) and passed into the tile as a compared snapshot —
     // in-tile store reads stale behind the tile's `.equatable()` gate (PR #428).
-    @Environment(AppSettingsStore.self) private var appSettingsStore
+    @Environment(AppSettingsStore.self) var appSettingsStore
 
     private var coordinateSpaceName: String { "sidebar-group-\(group.id.uuidString)" }
 
-    private var otherGroups: [SessionGroup] {
+    var otherGroups: [SessionGroup] {
         allGroups.filter { $0.id != group.id }
     }
 
-    private var previousNeighborGroup: SessionGroup? {
+    var previousNeighborGroup: SessionGroup? {
         guard resolvedGroupIndex > 0 else { return nil }
         return allGroups[resolvedGroupIndex - 1]
     }
 
-    private var nextNeighborGroup: SessionGroup? {
+    var nextNeighborGroup: SessionGroup? {
         guard resolvedGroupIndex < allGroups.count - 1 else { return nil }
         return allGroups[resolvedGroupIndex + 1]
     }
@@ -329,109 +329,5 @@ extension SidebarGroupView {
                 clearWorkspaceHoverState()
             }
         }
-    }
-}
-
-extension SidebarGroupView {
-
-    private func setWorkspaceDropIndex(_ index: Int?) {
-        let next = activeDragID != nil && !isCurrentWorkspaceDragSuppressed ? index : nil
-        if workspaceDropIndex != next {
-            workspaceDropIndex = next
-        }
-    }
-
-    private func clearWorkspaceHoverState(suppressingCurrentDrag: Bool = false) {
-        if suppressingCurrentDrag, let activeDragID {
-            suppressedWorkspaceDragID = activeDragID
-        }
-        workspaceDropIndex = nil
-    }
-
-    private var isCurrentWorkspaceDragSuppressed: Bool {
-        activeDragID != nil && activeDragID == suppressedWorkspaceDragID
-    }
-
-    @ViewBuilder
-    private func sessionRow(
-        entry: SidebarSessionEntry,
-        offset: Int,
-        rowOtherGroups: [SessionGroup],
-        liveTitles: LiveTitles
-    ) -> some View {
-        let session = entry.session
-        SidebarSessionTile(
-            session: session,
-            canMarkSeen: markSeenSessionIDs.contains(session.id),
-            match: entry.match,
-            tint: tint,
-            isActive: selectedSessionID == session.id,
-            displayMode: displayMode,
-            isKeyboardFocused: focusedRowTarget.wrappedValue == .session(session.id),
-            showsSearchFocusCue: focusedSearchSessionID == session.id,
-            jumpIndex: jumpIndexBySessionID[session.id],
-            hasBackgroundedFloatingWork:
-                workspacesWithBackgroundedFloatingWork.contains(session.id),
-            isPromotedInsertion: promotedSessionID == session.id,
-            isPromotionPulseActive: promotionPulseSessionID == session.id,
-            isFiltering: isFiltering,
-            duplicateDisambiguation:
-                duplicateDisambiguationBySessionID[session.id],
-            indexInGroup: offset,
-            sessionCountInGroup: entries.count,
-            previousNeighborGroup: previousNeighborGroup,
-            nextNeighborGroup: nextNeighborGroup,
-            otherGroups: rowOtherGroups,
-            verticalPadding: density.sessionTileVerticalPadding,
-            tintedHighContrast: appSettingsStore.appearance.value.tintedHighContrast,
-            alwaysShowJumpNumbers: appSettingsStore.appearance.value.alwaysShowJumpNumbers,
-            onSelect: {
-                onSelect(session)
-            },
-            onNewSessionHere: {
-                onNewSessionHere(session)
-            },
-            onAcknowledge: {
-                onAcknowledge(session)
-            },
-            onMoveWithinGroup: { newIndex in
-                onMoveSession(session.id, group.id, newIndex)
-            },
-            onMoveToGroup: { destinationGroupID in
-                onMoveSession(session.id, destinationGroupID, SessionStore.appendIndex)
-            },
-            onClose: {
-                onClose(session)
-            },
-            onClear: {
-                onClear(session)
-            },
-            onRename: {
-                onRename(session)
-            },
-            onSetEmoji: { onSetEmoji(session) },
-            onRemoveEmoji: { onRemoveEmoji(session) },
-            canMakeWorkspaceManaged: canMakeWorkspaceManaged(session),
-            onMakeWorkspaceManaged: {
-                onMakeWorkspaceManaged(session)
-            },
-            onToggleNotificationsMute: {
-                onToggleNotificationsMute(session)
-            },
-            isPinned: false,
-            onTogglePin: {
-                onTogglePin(session)
-            },
-            onDragStarted: {
-                onWorkspaceDragStarted(session.id)
-            },
-            onDragEnded: onDragEnded,
-            focusedRowTarget: focusedRowTarget,
-            isKeyboardNavigatingValue: isKeyboardNavigating,
-            liveTitles: liveTitles,
-            isKeyboardNavigating: $isKeyboardNavigating
-        )
-        .equatable()
-        .modifier(SidebarPaneDropTarget(sessionID: session.id, displayMode: displayMode))
     }
 }

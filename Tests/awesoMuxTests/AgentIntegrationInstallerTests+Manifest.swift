@@ -64,9 +64,9 @@ extension AgentIntegrationInstallerTests {
             let home = directory.appending(path: "home", directoryHint: .isDirectory)
 
             #expect(throws: AgentIntegrationInstallerError.unsupportedManifestVersion(unsupportedVersion)) {
-                try installer.install(provider: .pi, setup: setup, homeDirectory: home)
+                try installer.install(provider: .piAgent, setup: setup, homeDirectory: home)
             }
-            #expect(!FileManager.default.fileExists(atPath: installer.renderedFileURL(provider: .pi, setup: setup).path))
+            #expect(!FileManager.default.fileExists(atPath: installer.renderedFileURL(provider: .piAgent, setup: setup).path))
         }
     }
 
@@ -81,7 +81,7 @@ extension AgentIntegrationInstallerTests {
                 withIntermediateDirectories: true
             )
             let unsupportedVersion = AgentIntegrationInstallManifest.currentVersion + 1
-            let record = Self.record(provider: .pi, installedPath: "/tmp/future-pi")
+            let record = Self.record(provider: .piAgent, installedPath: "/tmp/future-pi")
             try Self.writeManifest(
                 .init(version: unsupportedVersion, records: [record]),
                 to: installer.manifestURL
@@ -90,13 +90,13 @@ extension AgentIntegrationInstallerTests {
             let home = directory.appending(path: "home", directoryHint: .isDirectory)
 
             #expect(throws: AgentIntegrationInstallerError.unsupportedManifestVersion(unsupportedVersion)) {
-                try installer.install(provider: .pi, setup: setup, homeDirectory: home)
+                try installer.install(provider: .piAgent, setup: setup, homeDirectory: home)
             }
-            #expect(!FileManager.default.fileExists(atPath: installer.renderedFileURL(provider: .pi, setup: setup).path))
+            #expect(!FileManager.default.fileExists(atPath: installer.renderedFileURL(provider: .piAgent, setup: setup).path))
             #expect(
                 !FileManager.default.fileExists(
                     atPath: try installer.destinationFileURL(
-                        provider: .pi,
+                        provider: .piAgent,
                         homeDirectory: home
                     ).path))
         }
@@ -124,17 +124,17 @@ extension AgentIntegrationInstallerTests {
 
                 if invalidState == "corrupt" {
                     #expect(throws: AgentIntegrationInstallerError.installManifestCorrupt) {
-                        try installer.install(provider: .pi, setup: setup, homeDirectory: home)
+                        try installer.install(provider: .piAgent, setup: setup, homeDirectory: home)
                     }
                 } else {
                     #expect(throws: AgentIntegrationInstallerError.installManifestUnreadable) {
-                        try installer.install(provider: .pi, setup: setup, homeDirectory: home)
+                        try installer.install(provider: .piAgent, setup: setup, homeDirectory: home)
                     }
                 }
-                #expect(!FileManager.default.fileExists(atPath: installer.renderedFileURL(provider: .pi, setup: setup).path))
+                #expect(!FileManager.default.fileExists(atPath: installer.renderedFileURL(provider: .piAgent, setup: setup).path))
                 #expect(
                     !FileManager.default.fileExists(
-                        atPath: try installer.destinationFileURL(provider: .pi, homeDirectory: home).path
+                        atPath: try installer.destinationFileURL(provider: .piAgent, homeDirectory: home).path
                     )
                 )
             }
@@ -157,13 +157,13 @@ extension AgentIntegrationInstallerTests {
                 .write(to: installer.manifestURL)
 
             let installed = try installer.install(
-                provider: .pi,
+                provider: .piAgent,
                 setup: .init(enabled: true),
                 homeDirectory: directory.appending(path: "home", directoryHint: .isDirectory)
             )
 
             #expect(FileManager.default.fileExists(atPath: installed.installedURL.path))
-            #expect(try installer.loadManifest().records.map(\.provider) == [.pi])
+            #expect(try installer.loadManifest().records.map(\.provider) == [.piAgent])
             let backups = try FileManager.default.contentsOfDirectory(
                 at: installer.manifestURL.deletingLastPathComponent(),
                 includingPropertiesForKeys: nil

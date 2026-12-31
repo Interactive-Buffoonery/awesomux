@@ -49,9 +49,7 @@ extension ProcessAgentPluginRunner {
             setup: liveSetup,
             refs: refs,
             currentRef: currentRef,
-            recordedRef: recordedRef,
-            executable: executable,
-            args: args
+            recordedRef: recordedRef
         )
     }
 
@@ -123,9 +121,7 @@ extension ProcessAgentPluginRunner {
         setup: AgentIntegrationSetup,
         refs: [AgentPluginMarketplaceRef],
         currentRef: AgentPluginMarketplaceRef,
-        recordedRef: AgentPluginMarketplaceRef?,
-        executable: String,
-        args: [String]
+        recordedRef: AgentPluginMarketplaceRef?
     ) async -> AgentPluginStatusReport {
         let entries: [ClaudePluginListEntry]
         do {
@@ -181,19 +177,27 @@ extension ProcessAgentPluginRunner {
             status = await claudeInstallStatus(entry: entry, setup: setup)
         }
 
+        let listed = entries.filter { candidate in refs.contains { candidate.matches($0) } }
+        return claudeUpdateReport(status: status, setup: setup, entry: entry, listed: listed, identity: (currentRef, legacy))
+    }
+
+    private func claudeUpdateReport(
+        status: AgentPluginStatus, setup: AgentIntegrationSetup, entry: ClaudePluginListEntry, listed: [ClaudePluginListEntry],
+        identity: (current: AgentPluginMarketplaceRef, legacy: Bool)
+    ) -> AgentPluginStatusReport {
+        let (currentRef, legacy) = identity
         var report = AgentPluginStatusReport(status: status, presence: .present)
         guard status.hasUpdate || status == .enabled else { return report }
         let root = renderer.renderedTreeURL(provider: .claudeCode)
         let expected = root.appending(path: "plugins/\(currentRef.pluginName)")
         let loadsInPlace = entry.readFromFolder.map { AgentPluginInstallManifest.sameFolder(expected.path, $0) } ?? false
-        let listed = entries.filter { candidate in refs.contains { candidate.matches($0) } }
         // A confirmed install also replaces our rendered tree, including when
         // an older CLI can only identify a cache or an earlier plugin name.
         let caches = listed.compactMap { $0.readFromFolder == nil ? $0.installPath : nil }
         switch claudeUpdate(setup: setup, cachedCopies: caches) {
         case .verified
         where !legacy && loadsInPlace && entry.enabled && !entry.projectEnabled && entry.scope == "user"
-            && entry.marketplace == currentRef.marketplaceName && entries.count(where: { $0.matches(currentRef) }) == 1:
+            && entry.marketplace == currentRef.marketplaceName && listed.count(where: { $0.matches(currentRef) }) == 1:
             report.status = .updateAvailable(AgentPluginSourceFingerprint.outdatedInstallGuidance)
             report.canUpdateDirectly = true
         case .reviewedInstall(missingFiles: true) where loadsInPlace && status == .enabled:

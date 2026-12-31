@@ -44,6 +44,21 @@ enum GhosttyCursorMapper {
             .grabbing
         case GHOSTTY_MOUSE_SHAPE_POINTER:
             .pointer
+        case GHOSTTY_MOUSE_SHAPE_VERTICAL_TEXT:
+            .verticalText
+        case GHOSTTY_MOUSE_SHAPE_CONTEXT_MENU:
+            .contextMenu
+        case GHOSTTY_MOUSE_SHAPE_CROSSHAIR:
+            .crosshair
+        case GHOSTTY_MOUSE_SHAPE_NOT_ALLOWED:
+            .notAllowed
+        default:
+            resizeStyle(for: shape)
+        }
+    }
+
+    private static func resizeStyle(for shape: ghostty_action_mouse_shape_e) -> GhosttyCursorStyle? {
+        switch shape {
         case GHOSTTY_MOUSE_SHAPE_W_RESIZE:
             .resizeWest
         case GHOSTTY_MOUSE_SHAPE_E_RESIZE:
@@ -56,14 +71,6 @@ enum GhosttyCursorMapper {
             .resizeNorthSouth
         case GHOSTTY_MOUSE_SHAPE_EW_RESIZE:
             .resizeEastWest
-        case GHOSTTY_MOUSE_SHAPE_VERTICAL_TEXT:
-            .verticalText
-        case GHOSTTY_MOUSE_SHAPE_CONTEXT_MENU:
-            .contextMenu
-        case GHOSTTY_MOUSE_SHAPE_CROSSHAIR:
-            .crosshair
-        case GHOSTTY_MOUSE_SHAPE_NOT_ALLOWED:
-            .notAllowed
         default:
             nil
         }

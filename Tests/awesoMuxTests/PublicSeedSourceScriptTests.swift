@@ -156,45 +156,10 @@ struct PublicSeedSourceScriptTests {
         try Data(publicText.utf8).write(to: root.appending(path: "PUBLIC.md"))
         try runGit(["init"], at: root)
 
-        if ignoredUntrackedText != nil || trackedIgnoredText != nil {
-            try Data("secret-dir/\n".utf8).write(to: root.appending(path: ".gitignore"))
-            let ignoredDirectory = root.appending(path: "secret-dir", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(
-                at: ignoredDirectory,
-                withIntermediateDirectories: true
-            )
-            let ignoredText = try #require(ignoredUntrackedText ?? trackedIgnoredText)
-            try Data(ignoredText.utf8).write(to: ignoredDirectory.appending(path: "leak.md"))
-            if trackedIgnoredText != nil {
-                // Keep the fixture faithful to the tracked-but-ignored scenario.
-                try runGit(["add", "-f", ".gitignore", "secret-dir/leak.md"], at: root)
-            }
-        }
+        try prepareIgnoredFiles(
+            in: root, ignoredUntrackedText: ignoredUntrackedText, trackedIgnoredText: trackedIgnoredText, ignoredDistText: ignoredDistText)
 
-        if let ignoredDistText {
-            try Data("dist/\n".utf8).write(to: root.appending(path: ".gitignore"))
-            let bundleDirectory = root.appending(path: "dist/awesoMux.app/Contents/MacOS", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: bundleDirectory, withIntermediateDirectories: true)
-            try Data(ignoredDistText.utf8).write(to: bundleDirectory.appending(path: "awesoMux"))
-        }
-
-        if let purgedDirectory {
-            let path = root.appending(path: purgedDirectory, directoryHint: .isDirectory)
-            switch purgedPathKind {
-            case .directory:
-                try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
-                try Data(purgedFileText.utf8).write(to: path.appending(path: "resurrected.md"))
-            case .danglingSymlink:
-                try FileManager.default.createDirectory(
-                    at: path.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                try FileManager.default.createSymbolicLink(
-                    atPath: path.path,
-                    withDestinationPath: root.appending(path: "no-such-target").path
-                )
-            }
-        }
+        try preparePurgedPath(in: root, directory: purgedDirectory, text: purgedFileText, kind: purgedPathKind)
 
         var environment = ProcessInfo.processInfo.environment
         if failingRipgrep {
@@ -222,6 +187,54 @@ struct PublicSeedSourceScriptTests {
             error += captured.stderr
         }
         return ShellResult(status: status, output: output, error: error)
+    }
+
+    private func prepareIgnoredFiles(in root: URL, ignoredUntrackedText: String?, trackedIgnoredText: String?, ignoredDistText: String?)
+        throws
+    {
+        if ignoredUntrackedText != nil || trackedIgnoredText != nil {
+            try Data("secret-dir/\n".utf8).write(to: root.appending(path: ".gitignore"))
+            let ignoredDirectory = root.appending(path: "secret-dir", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(
+                at: ignoredDirectory,
+                withIntermediateDirectories: true
+            )
+            let ignoredText = try #require(ignoredUntrackedText ?? trackedIgnoredText)
+            try Data(ignoredText.utf8).write(to: ignoredDirectory.appending(path: "leak.md"))
+            if trackedIgnoredText != nil {
+                // Keep the fixture faithful to the tracked-but-ignored scenario.
+                try runGit(["add", "-f", ".gitignore", "secret-dir/leak.md"], at: root)
+            }
+        }
+
+        if let ignoredDistText {
+            try Data("dist/\n".utf8).write(to: root.appending(path: ".gitignore"))
+            let bundleDirectory = root.appending(path: "dist/awesoMux.app/Contents/MacOS", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: bundleDirectory, withIntermediateDirectories: true)
+            try Data(ignoredDistText.utf8).write(to: bundleDirectory.appending(path: "awesoMux"))
+        }
+    }
+
+    private func preparePurgedPath(
+        in root: URL, directory purgedDirectory: String?, text purgedFileText: String, kind purgedPathKind: PurgedPathKind
+    ) throws {
+        if let purgedDirectory {
+            let path = root.appending(path: purgedDirectory, directoryHint: .isDirectory)
+            switch purgedPathKind {
+            case .directory:
+                try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+                try Data(purgedFileText.utf8).write(to: path.appending(path: "resurrected.md"))
+            case .danglingSymlink:
+                try FileManager.default.createDirectory(
+                    at: path.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try FileManager.default.createSymbolicLink(
+                    atPath: path.path,
+                    withDestinationPath: root.appending(path: "no-such-target").path
+                )
+            }
+        }
     }
 
     private func runGit(_ arguments: [String], at root: URL) throws {

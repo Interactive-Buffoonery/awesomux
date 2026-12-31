@@ -99,7 +99,7 @@ struct PrimaryPaneTreeContext {
 }
 
 extension EnvironmentValues {
-    @Entry var primaryPaneTreeContext: PrimaryPaneTreeContext? = nil
+    @Entry var primaryPaneTreeContext: PrimaryPaneTreeContext?
 }
 
 /// Only the measurement probe has generation-dependent view identity.

@@ -6,10 +6,6 @@ import Foundation
 struct AgentRuntimeConsent: Equatable, Sendable {
     var enabledFileDropSources: Set<AgentRuntimeSource>
 
-    init(enabledFileDropSources: Set<AgentRuntimeSource>) {
-        self.enabledFileDropSources = enabledFileDropSources
-    }
-
     static func enabledFileDropSources(from integrations: AgentIntegrationsConfig) -> Set<AgentRuntimeSource> {
         // This allowlist gates file-drop providers only; Claude/Codex/Grok hooks
         // are provider-managed and trusted once they reach the pane-scoped sink.

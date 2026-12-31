@@ -35,9 +35,15 @@ struct GhosttyGeneratedConfigOverlayParseTests {
         }
     }
 
-    private static var generatedOverlays: [(name: String, filePrefix: String, contents: String)] {
+    private struct Overlay {
+        let name: String
+        let filePrefix: String
+        let contents: String
+    }
+
+    private static var generatedOverlays: [Overlay] {
         var overlays = [
-            (
+            Overlay(
                 name: "runtime defaults",
                 filePrefix: "test-awesomux-defaults",
                 contents: GhosttyRuntimeDefaults.defaultConfigContents
@@ -53,7 +59,7 @@ struct GhosttyGeneratedConfigOverlayParseTests {
                         copyOnSelect: copyOnSelect
                     )
                     overlays.append(
-                        (
+                        Overlay(
                             name: "terminal \(clipboardWritePolicy.rawValue) read=\(confirmClipboardRead) copy=\(copyOnSelect.rawValue)",
                             filePrefix: "test-awesomux-terminal",
                             contents: terminalConfig.ghosttyOverrideConfigContents
@@ -64,7 +70,7 @@ struct GhosttyGeneratedConfigOverlayParseTests {
 
         for appearance in terminalAppearances {
             overlays.append(
-                (
+                Overlay(
                     name: appearance.name,
                     filePrefix: "test-awesomux-appearance",
                     contents: appearance.preferences.ghosttyOverrideConfigContents

@@ -105,7 +105,7 @@ package struct AwesoMuxApp: App {
     @State var remoteMarkdownTypedPathHistory = RemoteMarkdownTypedPathHistory()
     @State var remoteFileContextEditor = RemoteFileContextEditor.shared
     @State var sshFeaturesPresenter =
-        RemoteAdditionalSSHFeaturesSheetPresenter.shared
+        RemoteSSHFeaturesSheetPresenter.shared
     // True only after a request sheet's content appeared. `onDismiss` semantics
     // for an item that never mounted are unverified, and a wedge heal that nils
     // a request must never count as a dismissal for the shared offer replay.

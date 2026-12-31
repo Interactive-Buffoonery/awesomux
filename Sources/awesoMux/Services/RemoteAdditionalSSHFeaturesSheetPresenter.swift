@@ -3,7 +3,7 @@ import Observation
 
 @MainActor
 @Observable
-final class RemoteAdditionalSSHFeaturesSheetPresenter {
+final class RemoteSSHFeaturesSheetPresenter {
     enum Action: Equatable, Sendable {
         case install
         case update
@@ -17,7 +17,7 @@ final class RemoteAdditionalSSHFeaturesSheetPresenter {
         let installPath: String
     }
 
-    static let shared = RemoteAdditionalSSHFeaturesSheetPresenter()
+    static let shared = RemoteSSHFeaturesSheetPresenter()
 
     var request: Request? {
         didSet {

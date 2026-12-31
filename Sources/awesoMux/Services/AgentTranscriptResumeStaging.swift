@@ -54,8 +54,7 @@ enum AgentTranscriptResumeStaging {
     ///   - sessionLogExists: Injected so tests can drive the probe's timing;
     ///     the default runs the real directory walk off the main actor.
     static func stage(
-        identity: AgentTranscriptIdentity,
-        documentID: DocumentPane.ID,
+        document: (AgentTranscriptIdentity, DocumentPane.ID),
         layout: TerminalPaneLayout,
         integrations: AgentIntegrationsConfig,
         foregroundComm: @MainActor (TerminalPane.ID) -> String?,
@@ -65,6 +64,7 @@ enum AgentTranscriptResumeStaging {
                 AgentTranscriptIdentity, PaneExecutionPlan, URL, AgentIntegrationSetup
             ) async -> Bool = detachedSessionLogExists
     ) async -> Outcome {
+        let (identity, documentID) = document
         guard let command = AgentTranscriptResumePolicy.command(for: identity) else {
             return .unavailable(.noResumeSyntax(identity.agentKind))
         }

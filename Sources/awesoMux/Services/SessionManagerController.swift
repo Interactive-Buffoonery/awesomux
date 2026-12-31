@@ -181,44 +181,48 @@ final class SessionManagerController {
                 model.setActivationState(id: nil, status: nil)
                 return
             }
-            switch result {
-            case let .opened(sessionID, paneID):
-                model.setActivationState(id: nil, status: nil)
-                panel?.postAnnouncement(SessionManagerPrimaryAction.open.successLabel(for: row.label))
-                onSelect(sessionID, paneID)
-                dismiss()
-            case let .restored(sessionID, paneID):
-                model.setActivationState(id: nil, status: nil)
-                panel?.postAnnouncement(SessionManagerPrimaryAction.restore.successLabel(for: row.label))
-                onSelect(sessionID, paneID)
-                dismiss()
-            case let .recovered(sessionID, paneID):
-                model.setActivationState(id: nil, status: nil)
-                panel?.postAnnouncement(SessionManagerPrimaryAction.recover.successLabel(for: row.label))
-                onSelect(sessionID, paneID)
-                dismiss()
-            case .unavailable:
-                let message = String(
-                    localized: "Session is no longer available.",
-                    comment: "Session Manager activation failed because the daemon disappeared"
-                )
-                model.setActivationState(id: nil, status: message)
-                panel?.postAnnouncement(message)
-            case .changed:
-                let message = String(
-                    localized: "Session state changed. The list was refreshed.",
-                    comment: "Session Manager activation stopped because the selected daemon changed"
-                )
-                model.setActivationState(id: nil, status: message)
-                panel?.postAnnouncement(message)
-            case .inventoryUnavailable:
-                let message = String(
-                    localized: "Couldn't verify the session. Try again.",
-                    comment: "Session Manager could not verify the daemon before activation"
-                )
-                model.setActivationState(id: nil, status: message)
-                panel?.postAnnouncement(message)
-            }
+            present(result, for: row, model: model)
+        }
+    }
+
+    private func present(_ result: SessionManagerModel.ActivationResult, for row: DaemonRow, model: SessionManagerModel) {
+        switch result {
+        case let .opened(sessionID, paneID):
+            model.setActivationState(id: nil, status: nil)
+            panel?.postAnnouncement(SessionManagerPrimaryAction.open.successLabel(for: row.label))
+            onSelect(sessionID, paneID)
+            dismiss()
+        case let .restored(sessionID, paneID):
+            model.setActivationState(id: nil, status: nil)
+            panel?.postAnnouncement(SessionManagerPrimaryAction.restore.successLabel(for: row.label))
+            onSelect(sessionID, paneID)
+            dismiss()
+        case let .recovered(sessionID, paneID):
+            model.setActivationState(id: nil, status: nil)
+            panel?.postAnnouncement(SessionManagerPrimaryAction.recover.successLabel(for: row.label))
+            onSelect(sessionID, paneID)
+            dismiss()
+        case .unavailable:
+            let message = String(
+                localized: "Session is no longer available.",
+                comment: "Session Manager activation failed because the daemon disappeared"
+            )
+            model.setActivationState(id: nil, status: message)
+            panel?.postAnnouncement(message)
+        case .changed:
+            let message = String(
+                localized: "Session state changed. The list was refreshed.",
+                comment: "Session Manager activation stopped because the selected daemon changed"
+            )
+            model.setActivationState(id: nil, status: message)
+            panel?.postAnnouncement(message)
+        case .inventoryUnavailable:
+            let message = String(
+                localized: "Couldn't verify the session. Try again.",
+                comment: "Session Manager could not verify the daemon before activation"
+            )
+            model.setActivationState(id: nil, status: message)
+            panel?.postAnnouncement(message)
         }
     }
 

@@ -53,14 +53,14 @@ extension AgentIntegrationInstallerTests {
             let home = directory.appending(path: "home", directoryHint: .isDirectory)
             let setup = AgentIntegrationSetup(enabled: true)
             let installed = try installer.install(
-                provider: .pi,
+                provider: .piAgent,
                 setup: setup,
                 homeDirectory: home
             )
             try Data("// user edit\n".utf8).write(to: installed.installedURL)
 
             #expect(throws: AgentIntegrationInstallerError.installedFileModified(installed.installedURL)) {
-                try installer.uninstall(provider: .pi)
+                try installer.uninstall(provider: .piAgent)
             }
             #expect(FileManager.default.fileExists(atPath: installed.installedURL.path))
         }

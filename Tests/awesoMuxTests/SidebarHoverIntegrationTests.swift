@@ -28,7 +28,10 @@ struct SidebarHoverIntegrationTests {
 
     @Test("persistent visibility commands drive actual hidden and split host outcomes")
     func persistentVisibilityUsesNativeHostOutcomes() throws {
-        let (model, defaults, suiteName) = try makeModel(hidden: true)
+        let setup = try makeModel(hidden: true)
+        let model = setup.model
+        let defaults = setup.defaults
+        let suiteName = setup.suiteName
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let controller = makeController()
         #expect(controller.setPersistentSidebarVisible(false))
@@ -283,17 +286,19 @@ extension SidebarHoverIntegrationTests {
         return controller
     }
 
-    private func makeModel(hidden: Bool) throws -> (
-        model: SidebarPresentationModel,
-        defaults: UserDefaults,
-        suiteName: String
-    ) {
+    private struct HoverModel {
+        let model: SidebarPresentationModel
+        let defaults: UserDefaults
+        let suiteName: String
+    }
+
+    private func makeModel(hidden: Bool) throws -> HoverModel {
         let suiteName = "SidebarHoverIntegrationTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         let store = SidebarPresentationPreferenceStore(defaults: defaults)
         store.saveHidden(hidden)
-        return (SidebarPresentationModel(store: store), defaults, suiteName)
+        return HoverModel(model: SidebarPresentationModel(store: store), defaults: defaults, suiteName: suiteName)
     }
 
 }

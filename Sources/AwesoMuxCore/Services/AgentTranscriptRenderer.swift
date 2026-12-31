@@ -52,10 +52,10 @@ public enum AgentTranscriptRenderer {
             let exhausted = window >= fileSize || window >= ceiling
             let rendered: Rendered
             do {
-                if provider != .pi,
+                if provider != .piAgent,
                     let reverse = try renderReverseWindow(
-                        transcript, provider: provider, chrome: chrome, window: window,
-                        isFinalWindow: exhausted, budgetBytes: budgetBytes
+                        transcript, provider: provider, chrome: chrome,
+                        window: (bytes: window, isFinal: exhausted), budgetBytes: budgetBytes
                     )
                 {
                     rendered = reverse
@@ -63,9 +63,11 @@ public enum AgentTranscriptRenderer {
                     let tail = try transcript.handle.readSuffix(maximumBytes: window)
                     rendered = render(
                         jsonlTail: tail.data, provider: provider, chrome: chrome,
-                        sessionID: transcript.sessionID, hasEarlierBytes: tail.startOffset > 0,
-                        startsOnRecordBoundary: tail.precedingByte == UInt8(ascii: "\n"),
-                        isFinalWindow: exhausted, budgetBytes: budgetBytes
+                        sessionID: transcript.sessionID,
+                        window: .init(
+                            hasEarlierBytes: tail.startOffset > 0,
+                            startsOnRecordBoundary: tail.precedingByte == UInt8(ascii: "\n"),
+                            isFinalWindow: exhausted, budgetBytes: budgetBytes)
                     )
                 }
             } catch {
@@ -82,13 +84,12 @@ public enum AgentTranscriptRenderer {
         _ transcript: AgentTranscript,
         provider: AgentTranscriptImporter.Provider,
         chrome: Chrome,
-        window: Int,
-        isFinalWindow: Bool,
+        window: (bytes: Int, isFinal: Bool),
         budgetBytes: Int
     ) throws(SecureFileReadError) -> Rendered? {
         let handle = transcript.handle
         let end = handle.readableSize
-        let start = end > UInt64(window) ? end - UInt64(window) : 0
+        let start = end > UInt64(window.bytes) ? end - UInt64(window.bytes) : 0
         var dropsLeadingFragment = false
         if start > 0 {
             let boundary = try handle.readRange((start - 1)..<(start + 1))
@@ -113,14 +114,14 @@ public enum AgentTranscriptRenderer {
             if let chunk, !output.append(chunk) {
                 // The fixed pass can still report the omitted leading fragment
                 // when the first renderable record exceeds a custom budget.
-                if isFinalWindow, dropsLeadingFragment, output.isEmpty { return nil }
+                if window.isFinal, dropsLeadingFragment, output.isEmpty { return nil }
                 break
             }
         }
 
         // Re-anchor through the fixed reader if the file shrank during the walk.
         guard !records.readShort, handle.readableSize >= end else { return nil }
-        return output.finish(droppedFragmentBytes: isFinalWindow ? records.droppedFragmentBytes : nil)
+        return output.finish(droppedFragmentBytes: window.isFinal ? records.droppedFragmentBytes : nil)
     }
 
     /// Assistant reads use one bounded window, independent of viewer budgets.
@@ -137,9 +138,11 @@ public enum AgentTranscriptRenderer {
             return .success(
                 render(
                     jsonlTail: tail.data, provider: provider, chrome: chrome,
-                    sessionID: transcript.sessionID, hasEarlierBytes: tail.startOffset > 0,
-                    startsOnRecordBoundary: tail.precedingByte == UInt8(ascii: "\n"),
-                    isFinalWindow: true, budgetBytes: budgetBytes
+                    sessionID: transcript.sessionID,
+                    window: .init(
+                        hasEarlierBytes: tail.startOffset > 0,
+                        startsOnRecordBoundary: tail.precedingByte == UInt8(ascii: "\n"),
+                        isFinalWindow: true, budgetBytes: budgetBytes)
                 ))
         } catch {
             return .failure(.unreadable(error))
@@ -148,32 +151,32 @@ public enum AgentTranscriptRenderer {
 
     // MARK: Pure render
 
-    /// Renders the newest turns in `jsonlTail` that fit inside `budgetBytes`.
+    struct RenderWindow {
+        let hasEarlierBytes: Bool
+        /// Only meaningful when the window has earlier bytes.
+        var startsOnRecordBoundary = false
+        /// When the reader cannot widen the window, report dropped records even if none rendered.
+        let isFinalWindow: Bool
+        let budgetBytes: Int
+    }
+
+    /// Renders the newest turns in `jsonlTail` that fit inside `window.budgetBytes`.
     ///
     /// Pure and synchronous: no I/O, no actor, no clock. Records are walked
     /// newest-first and the accumulated result is reversed at the end, so the
     /// window is "as much recent history as fits" rather than a turn count — and
     /// so a full budget truncates at the *start* of the document, on a whole
     /// record boundary, never mid-turn at the end.
-    ///
-    /// - Parameter startsOnRecordBoundary: Whether the window begins where a
-    ///   record does. Only meaningful alongside `hasEarlierBytes`.
-    /// - Parameter isFinalWindow: Whether the caller can still widen the window.
-    ///   When it cannot, a pass that rendered nothing must say what it dropped
-    ///   instead of returning an empty document.
     static func render(
         jsonlTail: Data,
         provider: AgentTranscriptImporter.Provider,
         chrome: Chrome,
         sessionID: String,
-        hasEarlierBytes: Bool,
-        startsOnRecordBoundary: Bool = false,
-        isFinalWindow: Bool,
-        budgetBytes: Int
+        window: RenderWindow
     ) -> Rendered {
         var lines = jsonlTail.split(separator: UInt8(ascii: "\n"))
         // A window that starts mid-file usually starts mid-record, so its first
-        // line is a fragment and is dropped. `startsOnRecordBoundary` is the
+        // line is a fragment and is dropped. `window.startsOnRecordBoundary` is the
         // reader's one-byte answer to "did it, though": `Data.split` omits
         // empty subsequences, so a window landing exactly after a newline
         // yields a COMPLETE first record, and dropping it would both lose a
@@ -182,16 +185,16 @@ public enum AgentTranscriptRenderer {
         // The fragment's length is kept because it is the only evidence left of
         // a record the window could not contain.
         var droppedFragmentBytes: Int?
-        if hasEarlierBytes, !startsOnRecordBoundary, !lines.isEmpty {
+        if window.hasEarlierBytes, !window.startsOnRecordBoundary, !lines.isEmpty {
             droppedFragmentBytes = lines.removeFirst().count
         }
 
-        let piBranch = provider == .pi ? piBranchIndex(in: lines) : nil
+        let piBranch = provider == .piAgent ? piBranchIndex(in: lines) : nil
         // Without any Pi entry ids, show the window with a notice that branch
         // membership could not be established.
         var output = JSONLOutput(
-            chrome: chrome, sessionID: sessionID, budgetBytes: budgetBytes,
-            hasEarlierBytes: hasEarlierBytes, branchUnavailable: provider == .pi && piBranch == nil
+            chrome: chrome, sessionID: sessionID, budgetBytes: window.budgetBytes,
+            hasEarlierBytes: window.hasEarlierBytes, branchUnavailable: provider == .piAgent && piBranch == nil
         )
         for index in lines.indices.reversed() {
             let line = lines[index]
@@ -211,7 +214,7 @@ public enum AgentTranscriptRenderer {
             }
             if !output.append(chunk) { break }
         }
-        return output.finish(droppedFragmentBytes: isFinalWindow ? droppedFragmentBytes : nil)
+        return output.finish(droppedFragmentBytes: window.isFinalWindow ? droppedFragmentBytes : nil)
     }
 
     private static func renderRecord(
@@ -226,7 +229,7 @@ public enum AgentTranscriptRenderer {
         switch provider {
         case .claudeCode: return renderClaudeRecord(record, type: type)
         case .codex: return renderCodexRecord(record, type: type)
-        case .pi: return renderPiRecord(record, type: type)
+        case .piAgent: return renderPiRecord(record, type: type)
         case .antigravity: return renderAntigravityRecord(record, type: type)
         }
     }
@@ -254,6 +257,10 @@ public enum AgentTranscriptRenderer {
         }
         guard let blocks = message["content"] as? [Any] else { return nil }
 
+        return renderClaudeBlocks(blocks, type: type, isSidechain: isSidechain)
+    }
+
+    private static func renderClaudeBlocks(_ blocks: [Any], type: String, isSidechain: Bool) -> String? {
         var chunks: [String] = []
         for case let block as [String: Any] in blocks {
             guard let kind = block["type"] as? String else { continue }

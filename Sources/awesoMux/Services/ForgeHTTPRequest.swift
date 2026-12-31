@@ -51,6 +51,14 @@ struct ForgeRequest: Sendable {
             isMutation: mutation, resourceKey: resourceKey, minimumAge: minimumAge, optionalDetail: optionalDetail)
     }
 
+    private static func isValidPath(_ path: String) -> Bool {
+        let segments = path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+        return
+            path.hasPrefix("/") && path.utf8.count <= 2048
+            && segments.allSatisfy { segment in
+                !segment.isEmpty && segment != "." && segment != ".." && segment.utf8.allSatisfy { Self.pathBytes.contains($0) }
+            }
+    }
     func prepare(for profile: SourceControlProfile) throws -> URLRequest {
         guard SourceControlRemote.normalizedHost(profile.host) == profile.host,
             minimumAge.isFinite, minimumAge >= 0
@@ -60,13 +68,7 @@ struct ForgeRequest: Sendable {
         let body: Data?
         switch endpoint {
         case .rest(let path, let query, let verb, let payload):
-            let segments = path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
-            let validPath =
-                path.hasPrefix("/") && path.utf8.count <= 2048
-                && segments.allSatisfy { segment in
-                    !segment.isEmpty && segment != "." && segment != ".." && segment.utf8.allSatisfy { Self.pathBytes.contains($0) }
-                }
-            guard validPath, ["GET", "POST", "PATCH", "PUT", "DELETE"].contains(verb),
+            guard Self.isValidPath(path), ["GET", "POST", "PATCH", "PUT", "DELETE"].contains(verb),
                 verb != "GET" || payload == nil,
                 (payload?.count ?? 0) <= 512 * 1024,
                 var components = URLComponents(url: profile.apiBaseURL, resolvingAgainstBaseURL: false)

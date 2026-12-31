@@ -52,25 +52,30 @@ struct SidebarGroupColorIdentityTests {
             #expect(accent(store.groups[0], at: 0) == added)
             #expect(accent(store.groups[1], at: 1) == original[ids[1]])
         default:
-            let undo = UndoManager()
-            undo.groupsByEvent = false
-            store.undoManager = undo
-            undo.beginUndoGrouping()
-            store.moveGroup(from: 1, to: 0)
-            undo.endUndoGrouping()
-            #expect(store.groups[0].id == ids[1])
-            assertRemembered(store)
-            let snapshot = store.snapshot()
-            undo.undo()
-            #expect(store.groups[0].id == ids[0])
-            assertRemembered(store)
-            undo.redo()
-            #expect(store.groups[0].id == ids[1])
-            assertRemembered(store)
-            let restored = SessionStore()
-            restored.replaceState(restoring: snapshot)
-            assertRemembered(restored)
+            checkUndoAndRestore(store, assertRemembered: assertRemembered)
         }
+    }
+
+    private func checkUndoAndRestore(_ store: SessionStore, assertRemembered: (SessionStore) -> Void) {
+        let ids = store.groups.map(\.id)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        store.undoManager = undo
+        undo.beginUndoGrouping()
+        store.moveGroup(from: 1, to: 0)
+        undo.endUndoGrouping()
+        #expect(store.groups[0].id == ids[1])
+        assertRemembered(store)
+        let snapshot = store.snapshot()
+        undo.undo()
+        #expect(store.groups[0].id == ids[0])
+        assertRemembered(store)
+        undo.redo()
+        #expect(store.groups[0].id == ids[1])
+        assertRemembered(store)
+        let restored = SessionStore()
+        restored.replaceState(restoring: snapshot)
+        assertRemembered(restored)
     }
 
     @Test(arguments: [#""unknown""#, "42", #"{"bad":"shape"}"#, "null"])

@@ -48,23 +48,7 @@ struct BranchChangesCompletionTests {
             activePaneID: terminal.id
         )
         let store = SessionStore(groups: [SessionGroup(name: "work", sessions: [session])])
-        let originalIdentity = try #require(
-            BranchChangesIdentity(
-                gitBranch: "feature/old",
-                baseRef: "refs/remotes/origin/main",
-                repositoryName: "awesomux"
-            )
-        )
-        let originalURL = FileManager.default.temporaryDirectory
-            .appending(path: "awesomux-origin-\(UUID().uuidString).branch-changes.md")
-        let existing = try #require(
-            store.openDocumentPane(
-                fileURL: originalURL,
-                in: session.id,
-                associatedWith: terminal.id,
-                branchChangesIdentity: originalIdentity
-            )
-        )
+        let existing = try openOriginalTab(store: store, session: session, terminal: terminal)
         let originalTab = try #require(
             store.session(id: session.id)?.layout.firstDocumentGroup?.tab(id: existing)
         )
@@ -78,11 +62,9 @@ struct BranchChangesCompletionTests {
 
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: terminal.id,
+            source: (terminal.id, ticket),
             originatingDocumentID: existing,
-            ticket: ticket,
-            store: store,
-            coordinator: coordinator,
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { Issue.record("unexpected failure alert: \($0)") },
             comparisonDidChange: { changedComparisons.append($0) },
@@ -102,6 +84,26 @@ struct BranchChangesCompletionTests {
         #expect(focusRequests.count == 1)
         #expect(focusRequests.first?.0 == existing)
         #expect(focusRequests.first?.1 == session.id)
+    }
+
+    private func openOriginalTab(store: SessionStore, session: TerminalSession, terminal: TerminalPane) throws -> DocumentPane.ID {
+        let originalIdentity = try #require(
+            BranchChangesIdentity(
+                gitBranch: "feature/old",
+                baseRef: "refs/remotes/origin/main",
+                repositoryName: "awesomux"
+            )
+        )
+        let originalURL = FileManager.default.temporaryDirectory
+            .appending(path: "awesomux-origin-\(UUID().uuidString).branch-changes.md")
+        return try #require(
+            store.openDocumentPane(
+                fileURL: originalURL,
+                in: session.id,
+                associatedWith: terminal.id,
+                branchChangesIdentity: originalIdentity
+            )
+        )
     }
 
     // MARK: - Superseded tab Refresh
@@ -135,10 +137,8 @@ struct BranchChangesCompletionTests {
 
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: terminal.id,
-            ticket: menu,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, menu),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { Issue.record("unexpected failure alert: \($0)") },
             refreshWasSuperseded: { interrupted.append($0) }
@@ -151,10 +151,8 @@ struct BranchChangesCompletionTests {
         let later = coordinator.begin(paneID: terminal.id)
         BranchChangesCompletion.apply(
             .success(try render(markdown: "# later\n", branch: "feature/later")),
-            paneID: terminal.id,
-            ticket: later,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, later),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { Issue.record("unexpected failure alert: \($0)") },
             refreshWasSuperseded: { _ in Issue.record("no Refresh was in flight") }
@@ -185,10 +183,8 @@ struct BranchChangesCompletionTests {
         let sameSlot = coordinator.begin(paneID: terminal.id)
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: terminal.id,
-            ticket: sameSlot,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, sameSlot),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { Issue.record("unexpected failure alert: \($0)") },
             refreshWasSuperseded: { _ in Issue.record("the tab itself was refreshed") }
@@ -200,10 +196,8 @@ struct BranchChangesCompletionTests {
         let afterClose = coordinator.begin(paneID: terminal.id)
         BranchChangesCompletion.apply(
             .success(try render(markdown: "# closed\n", branch: "feature/new")),
-            paneID: terminal.id,
-            ticket: afterClose,
-            store: store,
-            coordinator: coordinator,
+            source: (terminal.id, afterClose),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { Issue.record("unexpected failure alert: \($0)") },
             refreshWasSuperseded: { _ in Issue.record("the interrupted tab is gone") }
@@ -238,10 +232,8 @@ struct BranchChangesCompletionTests {
         var alerts: [BranchChangesFailure] = []
         BranchChangesCompletion.apply(
             .success(result),
-            paneID: moving.id,
-            ticket: ticket,
-            store: store,
-            coordinator: coordinator,
+            source: (moving.id, ticket),
+            target: (store, coordinator),
             completeWrite: { _ in },
             alert: { alerts.append($0) }
         )

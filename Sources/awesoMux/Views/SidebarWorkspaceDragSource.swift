@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 extension EnvironmentValues {
     @Entry var isSidebarWorkspaceDragActive = false
     @Entry var isNativeSidebarRow = false
-    @Entry var sidebarWorkspaceRotorNamespace: Namespace.ID? = nil
+    @Entry var sidebarWorkspaceRotorNamespace: Namespace.ID?
 }
 
 /// Uses the same native end callback as PaneDragSource, including Escape and off-window drops.

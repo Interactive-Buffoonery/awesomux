@@ -1,4 +1,9 @@
 import Foundation
+import UnicodeHygiene
+
+package func readCapturedOutput(at url: URL) throws -> String {
+    UnicodeHygiene.repairedUTF8(try Data(contentsOf: url))
+}
 
 /// Thrown when ``captureOutput(of:deadline:)``'s bounded wait expires.
 ///
@@ -115,7 +120,7 @@ public func captureOutput(
     }
 
     return (
-        stdout: String(decoding: try Data(contentsOf: stdoutURL), as: UTF8.self),
-        stderr: String(decoding: try Data(contentsOf: stderrURL), as: UTF8.self)
+        stdout: try readCapturedOutput(at: stdoutURL),
+        stderr: try readCapturedOutput(at: stderrURL)
     )
 }

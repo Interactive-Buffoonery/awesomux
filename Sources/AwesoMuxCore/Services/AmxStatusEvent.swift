@@ -91,7 +91,7 @@ extension AmxStatusEvent {
     /// Both shapes share `event`, `token`, `session`, and `ts`. The shape-
     /// specific fields are optional so a single struct handles both without
     /// a custom `init(from:)`.
-    private struct Wire: Decodable {
+    fileprivate struct Wire: Decodable {
         let event: String
         let token: String
         let session: String
@@ -104,12 +104,6 @@ extension AmxStatusEvent {
         // session-end-only fields
         let reason: String?
         let code: Int?
-
-        enum CodingKeys: String, CodingKey {
-            case event, token, session, created, code, reason
-            case daemonPid = "daemon_pid"
-            case daemonCreatedAt = "daemon_created_at"
-        }
 
         var asAmxStatusEvent: AmxStatusEvent? {
             let kind: Kind
@@ -164,5 +158,13 @@ private extension SessionEndReason {
         case "shell-exit": self = .shellExit
         default: self = .unknown
         }
+    }
+}
+
+extension AmxStatusEvent.Wire {
+    enum CodingKeys: String, CodingKey {
+        case event, token, session, created, code, reason
+        case daemonPid = "daemon_pid"
+        case daemonCreatedAt = "daemon_created_at"
     }
 }

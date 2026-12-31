@@ -48,7 +48,10 @@ extension RemoteMarkdownTabRefreshTests {
             RemoteMarkdownReference.linkURL(forMarkdownDestination: destination, relativeTo: source)
         )
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-\(cachePrefix)-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         _ = try #require(
             store.openDocumentPane(
                 fileURL: cacheURL, in: sessionID, remoteResourceIdentity: source,

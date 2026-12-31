@@ -167,8 +167,7 @@ extension AgentTranscriptRenderer {
         """
         # \(inlineSafe(chrome.title))
 
-        \(inlineSafe(chrome.sessionLabel)) `\(inlineSafe(sessionID))`
-
+        \(inlineSafe(chrome.sessionLabel)) `\(inlineSafe(sessionID))`\n\n
         """
     }
 
@@ -181,10 +180,7 @@ extension AgentTranscriptRenderer {
     }
 
     static func italicNotice(_ sentence: String) -> String {
-        """
-        _\(inlineSafe(sentence, limit: 300))_
-
-        """
+        "_\(inlineSafe(sentence, limit: 300))_\n\n"
     }
 
     /// A record too large to parse still has to be visible: a silent drop looks

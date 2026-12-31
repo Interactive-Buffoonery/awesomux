@@ -128,28 +128,7 @@ extension GhosttySurfaceNSView {
 
         var actions: [(String, @MainActor @Sendable () -> Void)] = []
         if localLink {
-            func opening(_ destination: TerminalConfig.LocalLinkDestination) -> @MainActor @Sendable () -> Void {
-                { [weak self] in
-                    Task { @MainActor in
-                        guard let self, let live = liveLinkPane(),
-                            destination != .terminalBrowser || live.isLocalBrowserSource
-                        else { return }
-                        await GhosttyRuntime.openURLAction(OpenURLAction(value), from: self, localDestination: destination)
-                    }
-                }
-            }
-            if pane.isLocalBrowserSource, runtime.terminalBrowserSettings?.canOpen(from: sessionStore) == true {
-                actions.append(
-                    (
-                        String(localized: "Open in Terminal Browser", comment: "Open a local link in the workspace’s Terminal Browser."),
-                        opening(.terminalBrowser)
-                    ))
-            }
-            actions.append(
-                (
-                    String(localized: "Open in Default Browser", comment: "Open a local link in the Mac’s default browser."),
-                    opening(.defaultBrowser)
-                ))
+            actions = localLinkActions(value: value, pane: pane, liveLinkPane: liveLinkPane)
         } else {
             actions = [
                 (
@@ -162,14 +141,7 @@ extension GhosttySurfaceNSView {
                 (String(localized: "Open in Browser"), { @MainActor @Sendable in GhosttyRuntime.openURL(url) }),
             ]
         }
-        actions.append(
-            (
-                String(localized: "Copy URL", comment: "Copy the terminal link to the clipboard."),
-                { @MainActor @Sendable in
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
-                }
-            ))
+        actions.append(copyLinkAction(url))
         if isPullRequest {
             actions.insert(
                 (
@@ -177,6 +149,55 @@ extension GhosttySurfaceNSView {
                     { @MainActor @Sendable in TerminalPRLinks.shared.link(url, session: session, pane: pane) }
                 ), at: 1)
         }
+
+        insertLinkActions(actions, into: menu, liveLinkPane: liveLinkPane)
+        return menu
+    }
+
+    private typealias LinkAction = (String, @MainActor @Sendable () -> Void)
+    private func copyLinkAction(_ url: URL) -> LinkAction {
+        (
+            String(localized: "Copy URL", comment: "Copy the terminal link to the clipboard."),
+            { @MainActor @Sendable in
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            }
+        )
+    }
+
+    private func localLinkActions(value: String, pane: TerminalPane, liveLinkPane: @escaping @MainActor @Sendable () -> TerminalPane?)
+        -> [LinkAction]
+    {
+        var actions: [LinkAction] = []
+        func opening(_ destination: TerminalConfig.LocalLinkDestination) -> @MainActor @Sendable () -> Void {
+            { [weak self] in
+                Task { @MainActor in
+                    guard let self, let live = liveLinkPane(),
+                        destination != .terminalBrowser || live.isLocalBrowserSource
+                    else { return }
+                    await GhosttyRuntime.openURLAction(OpenURLAction(value), from: self, localDestination: destination)
+                }
+            }
+        }
+        if pane.isLocalBrowserSource, runtime.terminalBrowserSettings?.canOpen(from: sessionStore) == true {
+            actions.append(
+                (
+                    String(localized: "Open in Terminal Browser", comment: "Open a local link in the workspace’s Terminal Browser."),
+                    opening(.terminalBrowser)
+                ))
+        }
+        actions.append(
+            (
+                String(localized: "Open in Default Browser", comment: "Open a local link in the Mac’s default browser."),
+                opening(.defaultBrowser)
+            ))
+
+        return actions
+    }
+
+    private func insertLinkActions(
+        _ actions: [LinkAction], into menu: NSMenu, liveLinkPane: @escaping @MainActor @Sendable () -> TerminalPane?
+    ) {
         for (index, action) in actions.enumerated() {
             let target = TerminalLinkMenuAction {
                 guard liveLinkPane() != nil else { return }
@@ -188,7 +209,6 @@ extension GhosttySurfaceNSView {
             menu.insertItem(item, at: index)
         }
         menu.insertItem(.separator(), at: actions.count)
-        return menu
     }
 
     /// Presents the same menu for the context-menu keyboard shortcut and the

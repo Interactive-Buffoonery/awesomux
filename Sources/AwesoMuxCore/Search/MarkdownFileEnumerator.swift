@@ -61,80 +61,66 @@ public enum MarkdownFileEnumerator {
             return []
         }
 
-        var entries: [MarkdownFileEntry] = []
-        collectMarkdownFiles(
-            in: rootURL,
-            root: rootURL,
-            depth: 0,
-            options: options,
-            fileManager: fileManager,
-            entries: &entries
-        )
-        return entries
+        var walk = Walk(root: rootURL, options: options, fileManager: fileManager)
+        walk.collectMarkdownFiles(in: rootURL, depth: 0)
+        return walk.entries
     }
 
-    private static func collectMarkdownFiles(
-        in directory: URL,
-        root: URL,
-        depth: Int,
-        options: Options,
-        fileManager: FileManager,
-        entries: inout [MarkdownFileEntry]
-    ) {
-        guard entries.count < options.maxCount else { return }
+    private struct Walk {
+        let root: URL
+        let options: Options
+        let fileManager: FileManager
+        var entries: [MarkdownFileEntry] = []
 
-        // `.fileSizeKey` rides along on the stat this walk already performs for
-        // every child, so the browser can mark over-cap files for free.
-        let resourceKeys: Set<URLResourceKey> = [
-            .isDirectoryKey,
-            .isRegularFileKey,
-            .isSymbolicLinkKey,
-            .fileSizeKey,
-        ]
-        let children =
-            (try? fileManager.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: Array(resourceKeys),
-                options: []
-            )) ?? []
-
-        for child in children.sorted(by: compareURLsByPath) {
+        mutating func collectMarkdownFiles(in directory: URL, depth: Int) {
             guard entries.count < options.maxCount else { return }
 
-            let values = try? child.resourceValues(forKeys: resourceKeys)
-            if values?.isSymbolicLink == true {
-                continue
-            }
+            // `.fileSizeKey` rides along on the stat this walk already performs for
+            // every child, so the browser can mark over-cap files for free.
+            let resourceKeys: Set<URLResourceKey> = [
+                .isDirectoryKey,
+                .isRegularFileKey,
+                .isSymbolicLinkKey,
+                .fileSizeKey,
+            ]
+            let children =
+                (try? fileManager.contentsOfDirectory(
+                    at: directory,
+                    includingPropertiesForKeys: Array(resourceKeys),
+                    options: []
+                )) ?? []
 
-            if values?.isDirectory == true {
-                guard depth < options.maxDepth,
-                    !options.skippedDirectoryNames.contains(child.lastPathComponent)
+            for child in children.sorted(by: MarkdownFileEnumerator.compareURLsByPath) {
+                guard entries.count < options.maxCount else { return }
+
+                let values = try? child.resourceValues(forKeys: resourceKeys)
+                if values?.isSymbolicLink == true {
+                    continue
+                }
+
+                if values?.isDirectory == true {
+                    guard depth < options.maxDepth,
+                        !options.skippedDirectoryNames.contains(child.lastPathComponent)
+                    else {
+                        continue
+                    }
+                    collectMarkdownFiles(in: child, depth: depth + 1)
+                    continue
+                }
+
+                guard values?.isRegularFile == true,
+                    DocumentURLValidator.allowedExtensions.contains(child.pathExtension.lowercased())
                 else {
                     continue
                 }
-                collectMarkdownFiles(
-                    in: child,
-                    root: root,
-                    depth: depth + 1,
-                    options: options,
-                    fileManager: fileManager,
-                    entries: &entries
-                )
-                continue
-            }
 
-            guard values?.isRegularFile == true,
-                DocumentURLValidator.allowedExtensions.contains(child.pathExtension.lowercased())
-            else {
-                continue
+                entries.append(
+                    MarkdownFileEntry(
+                        url: child.standardizedFileURL,
+                        relativePath: MarkdownFileEnumerator.relativePath(for: child.standardizedFileURL, root: root),
+                        fileSizeBytes: values?.fileSize
+                    ))
             }
-
-            entries.append(
-                MarkdownFileEntry(
-                    url: child.standardizedFileURL,
-                    relativePath: relativePath(for: child.standardizedFileURL, root: root),
-                    fileSizeBytes: values?.fileSize
-                ))
         }
     }
 

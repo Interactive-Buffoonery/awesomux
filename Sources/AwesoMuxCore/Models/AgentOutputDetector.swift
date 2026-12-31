@@ -53,10 +53,6 @@ public struct AgentOutputDetector: Sendable {
         let cueAgentKind = liveAgentKind == .shell ? inferredAgentKind : liveAgentKind
         guard containsNeedsAttentionPrompt(normalized, agentKind: cueAgentKind) else { return nil }
         let isChoice: (String) -> Bool = { $0.contains("[y]") || $0.contains("[n]") || $0.contains("[y/") }
-        let hasInlineQuestion: (String) -> Bool = { line in
-            let choice = ["[y", "[n]"].compactMap { line.range(of: $0)?.lowerBound }.min()
-            return choice.map { !line[..<$0].trimmingCharacters(in: .whitespaces).isEmpty } ?? false
-        }
         let isHeading: (String) -> Bool = { line in
             let content = dropDecorativePrefix(line[...])
             return Self.attentionPromptHeadings.contains { hasTokenBoundedPrefix(content, $0) }
@@ -86,31 +82,41 @@ public struct AgentOutputDetector: Sendable {
             }
         } else {
             end = last
-            var firstChoice = last
-            while firstChoice > 0, !hasInlineQuestion(trimmed[firstChoice]),
-                trimmed[firstChoice - 1].isEmpty || isChoice(trimmed[firstChoice - 1])
-            {
-                firstChoice -= 1
-            }
-            // A question-bearing choice row starts a new block, even directly after older choices.
-            let lowerBound = trimmed[..<firstChoice].lastIndex(where: isChoice).map { $0 + 1 } ?? 0
-            let paragraphStart = trimmed[lowerBound..<firstChoice].lastIndex(where: \.isEmpty).map { $0 + 1 } ?? lowerBound
-            if let marker = trimmed[paragraphStart..<firstChoice].lastIndex(where: isHeading) {
-                start = marker
-            } else if let command = trimmed[paragraphStart..<firstChoice].lastIndex(where: { $0.hasPrefix("command:") }) {
-                start = command
-            } else if hasInlineQuestion(trimmed[firstChoice]) {
-                start = firstChoice
-            } else if let question = trimmed[paragraphStart..<firstChoice].lastIndex(where: { line in
-                !line.hasPrefix("-") && containsActionPrompt(line)
-            }) {
-                start = question
-            } else {
-                start = trimmed[paragraphStart..<firstChoice].lastIndex(where: { !$0.isEmpty }) ?? firstChoice
-            }
+            start = choicePromptStart(in: trimmed, last: last, isChoice: isChoice, isHeading: isHeading)
         }
         // Recognition folds case; identity preserves the actual command text, including case and accents.
         return originalLines[start...end].joined(separator: "\n")
+    }
+
+    private func choicePromptStart(
+        in trimmed: [String], last: Int, isChoice: (String) -> Bool, isHeading: (String) -> Bool
+    ) -> Int {
+        let hasInlineQuestion: (String) -> Bool = { line in
+            let choice = ["[y", "[n]"].compactMap { line.range(of: $0)?.lowerBound }.min()
+            return choice.map { !line[..<$0].trimmingCharacters(in: .whitespaces).isEmpty } ?? false
+        }
+        var firstChoice = last
+        while firstChoice > 0, !hasInlineQuestion(trimmed[firstChoice]),
+            trimmed[firstChoice - 1].isEmpty || isChoice(trimmed[firstChoice - 1])
+        {
+            firstChoice -= 1
+        }
+        // A question-bearing choice row starts a new block, even directly after older choices.
+        let lowerBound = trimmed[..<firstChoice].lastIndex(where: isChoice).map { $0 + 1 } ?? 0
+        let paragraphStart = trimmed[lowerBound..<firstChoice].lastIndex(where: \.isEmpty).map { $0 + 1 } ?? lowerBound
+        if let marker = trimmed[paragraphStart..<firstChoice].lastIndex(where: isHeading) {
+            return marker
+        } else if let command = trimmed[paragraphStart..<firstChoice].lastIndex(where: { $0.hasPrefix("command:") }) {
+            return command
+        } else if hasInlineQuestion(trimmed[firstChoice]) {
+            return firstChoice
+        } else if let question = trimmed[paragraphStart..<firstChoice].lastIndex(where: { line in
+            !line.hasPrefix("-") && containsActionPrompt(line)
+        }) {
+            return question
+        } else {
+            return trimmed[paragraphStart..<firstChoice].lastIndex(where: { !$0.isEmpty }) ?? firstChoice
+        }
     }
 
     public func detectedState(
@@ -159,6 +165,24 @@ public struct AgentOutputDetector: Sendable {
             }
         }
 
+        let context = cueContext(normalized, lines: lines, liveAgentKind: liveAgentKind, assumingAgentContext: assumingAgentContext)
+        return activity(in: normalized, lines: lines, liveAgentKind: liveAgentKind, context: context)
+    }
+
+    private struct CueContext {
+        let hasGrokIdentity: Bool
+        let hasStrongHermesIdentity: Bool
+        let treatAsHermes: Bool
+        let canEvaluateStateCues: Bool
+        let canEvaluateAttentionCues: Bool
+        let stateCueAgentKind: AgentKind?
+        let attentionCueAgentKind: AgentKind?
+    }
+
+    private func cueContext(
+        _ normalized: String, lines: [Substring], liveAgentKind: AgentKind, assumingAgentContext: Bool
+    ) -> CueContext {
+        let liveKindIsCodex = liveAgentKind == .codex
         let hasStatefulAgentContext = containsStatefulAgentContext(lines)
         let hasGrokIdentity = containsConfidentGrokIdentity(normalized)
         let hasStrongHermesIdentity = containsStrongHermesIdentity(
@@ -190,6 +214,16 @@ public struct AgentOutputDetector: Sendable {
             hasGrokIdentity
             ? AgentKind.grok
             : (hasStrongHermesIdentity ? AgentKind.hermes : stateCueAgentKind)
+        return CueContext(
+            hasGrokIdentity: hasGrokIdentity, hasStrongHermesIdentity: hasStrongHermesIdentity, treatAsHermes: treatAsHermes,
+            canEvaluateStateCues: canEvaluateStateCues, canEvaluateAttentionCues: canEvaluateAttentionCues,
+            stateCueAgentKind: stateCueAgentKind, attentionCueAgentKind: attentionCueAgentKind)
+    }
+
+    private func activity(
+        in normalized: String, lines: [Substring], liveAgentKind: AgentKind, context: CueContext
+    ) -> AgentOutputDetection? {
+        let liveKindIsCodex = liveAgentKind == .codex
 
         // Grok Build currently does not invoke plugin lifecycle hooks (verified
         // against 0.2.x), so the sidebar cannot rely on UserPromptSubmit /
@@ -198,11 +232,11 @@ public struct AgentOutputDetector: Sendable {
         // scrollback, which sticks after the turn ends. Live activity is checked
         // BEFORE attention so a mid-turn subagent transcript that still contains
         // an old `[y/n]` line does not beat an active thinking cue.
-        if hasGrokIdentity && containsGrokThinkingCue(normalized) {
+        if context.hasGrokIdentity && containsGrokThinkingCue(normalized) {
             return AgentOutputDetection(state: .thinking, agentKind: .grok)
         }
 
-        if treatAsHermes && containsHermesThinkingCue(lines) {
+        if context.treatAsHermes && containsHermesThinkingCue(lines) {
             return AgentOutputDetection(state: .thinking, agentKind: .hermes)
         }
 
@@ -210,29 +244,29 @@ public struct AgentOutputDetector: Sendable {
         // prose: a hookless (shared app-server) pane has no hook to correct it.
         if liveKindIsCodex
             ? containsCodexApprovalPrompt(lines)
-            : canEvaluateAttentionCues
+            : context.canEvaluateAttentionCues
                 && containsNeedsAttentionPrompt(
                     normalized,
-                    agentKind: liveAgentKind == .shell ? attentionCueAgentKind : liveAgentKind
+                    agentKind: liveAgentKind == .shell ? context.attentionCueAgentKind : liveAgentKind
                 )
         {
-            return AgentOutputDetection(state: .needsAttention, agentKind: attentionCueAgentKind)
+            return AgentOutputDetection(state: .needsAttention, agentKind: context.attentionCueAgentKind)
         }
 
         // Claude thinking/done needles must not drive Hermes (or Grok): leftover
         // Claude chrome is common after SSH, and Hermes has no Stop hooks to
         // clear a false `.thinking` or `.done`.
         let skipClaudeStateCues =
-            treatAsHermes
-            || hasGrokIdentity
+            context.treatAsHermes
+            || context.hasGrokIdentity
             || liveAgentKind == .grok
-        if canEvaluateStateCues && !skipClaudeStateCues && containsThinkingCue(normalized) {
-            return AgentOutputDetection(state: .thinking, agentKind: stateCueAgentKind)
+        if context.canEvaluateStateCues && !skipClaudeStateCues && containsThinkingCue(normalized) {
+            return AgentOutputDetection(state: .thinking, agentKind: context.stateCueAgentKind)
         }
 
         // Codex ends a turn at its composer, not with completion prose.
-        if canEvaluateStateCues && !skipClaudeStateCues && !liveKindIsCodex && containsDoneCue(normalized) {
-            return AgentOutputDetection(state: .done, agentKind: stateCueAgentKind)
+        if context.canEvaluateStateCues && !skipClaudeStateCues && !liveKindIsCodex && containsDoneCue(normalized) {
+            return AgentOutputDetection(state: .done, agentKind: context.stateCueAgentKind)
         }
 
         // Identity without a live activity cue: light the Grok/Codex/… icon and
@@ -243,8 +277,8 @@ public struct AgentOutputDetector: Sendable {
             lines: lines,
             allowsPromptLaunch: true,
             allowsGrokIdentity: true,
-            hasGrokIdentity: hasGrokIdentity,
-            hasStrongHermesIdentity: hasStrongHermesIdentity
+            hasGrokIdentity: context.hasGrokIdentity,
+            hasStrongHermesIdentity: context.hasStrongHermesIdentity
         )
         // A bannerless Codex viewport counts as idle only at its composer, so
         // a transcript overlay or pager mid-turn cannot clear thinking.

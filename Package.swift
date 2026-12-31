@@ -178,7 +178,7 @@ import PackageDescription
             .target(name: "SecureFileIO"),
             .target(
                 name: "AwesoMuxTestSupport",
-                dependencies: ["AwesoMuxBridgeProtocol", "AwesoMuxCore"],
+                dependencies: ["AwesoMuxBridgeProtocol", "AwesoMuxCore", "UnicodeHygiene"],
                 path: "Tests/AwesoMuxTestSupport"
             ),
             .target(
@@ -264,7 +264,7 @@ import PackageDescription
                 name: "awesoMuxTests",
                 dependencies: [
                     "awesoMux", "AwesoMuxBridgeProtocol", "AwesoMuxBridgeHelperSupport", "AwesoMuxCore", "AwesoMuxTestSupport",
-                    "AwesoMuxAppKitTestHost", "DesignSystem", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess",
+                    "AwesoMuxAppKitTestHost", "DesignSystem", "AwesoMuxLocalAPI", "AwesoMuxLocalAPIAccess", "UnicodeHygiene",
                 ],
                 exclude: ["LocalAPIE2E"]
             ),

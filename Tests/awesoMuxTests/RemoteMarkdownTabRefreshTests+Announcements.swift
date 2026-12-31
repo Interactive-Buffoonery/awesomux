@@ -10,7 +10,10 @@ extension RemoteMarkdownTabRefreshTests {
     func checkRestoreUsesFetchCohortInsteadOfHistoricalDocumentProgress() async throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-restore-next-cohort-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         let progress = RemoteMarkdownFetchProgressCoordinator()
         _ = progress.begin(sessionID: sessionID, identity: identity, origin: .document)
         let restoreCohort = RemoteMarkdownFetchCoordinator.Cohort()
@@ -37,7 +40,10 @@ extension RemoteMarkdownTabRefreshTests {
     func checkRefreshDefersNilToFailurePresenter() async throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-refresh-presenter-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         let cohort = RemoteMarkdownFetchCoordinator.Cohort()
         _ = cohort.register(.failurePresenter, sessionID: sessionID)
         var failures = 0
@@ -69,7 +75,10 @@ extension RemoteMarkdownTabRefreshTests {
     func checkRestoreFailureOwnershipIsSessionScoped() async throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-restore-session-scope-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         let cohort = RemoteMarkdownFetchCoordinator.Cohort()
         _ = cohort.register(.failurePresenter, sessionID: UUID())
         var failures = 0
@@ -99,7 +108,10 @@ extension RemoteMarkdownTabRefreshTests {
     func checkLaterRefreshCohortOwnsSuccess() async throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-refresh-next-success-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         let progress = RemoteMarkdownFetchProgressCoordinator()
         _ = progress.begin(
             sessionID: sessionID,
@@ -139,7 +151,10 @@ extension RemoteMarkdownTabRefreshTests {
     func checkLaterRefreshCohortOwnsFailure() async throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-refresh-next-failure-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         let progress = RemoteMarkdownFetchProgressCoordinator()
         _ = progress.begin(
             sessionID: sessionID,
@@ -172,7 +187,10 @@ extension RemoteMarkdownTabRefreshTests {
     func checkRestoreKeepsSameCohortDocumentPresentationOwnership() async throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-restore-same-cohort-\(UUID().uuidString).md")
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         let progress = RemoteMarkdownFetchProgressCoordinator()
         _ = progress.begin(sessionID: sessionID, identity: identity, origin: .document)
         let sharedCohort = RemoteMarkdownFetchCoordinator.Cohort()

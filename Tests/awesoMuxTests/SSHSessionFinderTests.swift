@@ -7,6 +7,29 @@ import Testing
 struct SSHSessionFinderTests {
     @Test(arguments: ["banner", "foreign", "hostile", "tabbed-name", "error", "ended", "raw-text", "missing", "malformed"])
     func parsesSessionInventory(scenario: String) throws {
+        let output = inventoryOutput(scenario)
+
+        let inventory = SSHSessionInventory.parse(Data(output.utf8))
+        if scenario == "missing" || scenario == "malformed" {
+            #expect(inventory == nil)
+        } else {
+            let inventory = try #require(inventory)
+            if ["banner", "ended", "raw-text"].contains(scenario) {
+                let row = try #require(inventory.sessions.first)
+                #expect(inventory.sessions.count == 1)
+                #expect(row.name.rawValue == "dev")
+                #expect(row.pid == 123)
+                #expect(row.created == 10)
+                #expect(row.clients == (scenario == "banner" ? 2 : 0))
+                #expect(row.cwd == (scenario == "banner" ? "/tmp/a b" : nil))
+            } else {
+                #expect(inventory.sessions.isEmpty)
+                #expect(inventory.skipped == 1)
+            }
+        }
+    }
+
+    private func inventoryOutput(_ scenario: String) -> String {
         let marker = "awesomux-sessions:team-\n"
         let output: String
         switch scenario {
@@ -33,25 +56,7 @@ struct SSHSessionFinderTests {
         default:
             output = marker + "name=team-dev\tpid=broken\tclients=0\tcreated=10\n"
         }
-
-        let inventory = SSHSessionInventory.parse(Data(output.utf8))
-        if scenario == "missing" || scenario == "malformed" {
-            #expect(inventory == nil)
-        } else {
-            let inventory = try #require(inventory)
-            if ["banner", "ended", "raw-text"].contains(scenario) {
-                let row = try #require(inventory.sessions.first)
-                #expect(inventory.sessions.count == 1)
-                #expect(row.name.rawValue == "dev")
-                #expect(row.pid == 123)
-                #expect(row.created == 10)
-                #expect(row.clients == (scenario == "banner" ? 2 : 0))
-                #expect(row.cwd == (scenario == "banner" ? "/tmp/a b" : nil))
-            } else {
-                #expect(inventory.sessions.isEmpty)
-                #expect(inventory.skipped == 1)
-            }
-        }
+        return output
     }
 
     @Test(arguments: ["replaced", "replaced-after-check", "missing-after-check", "unacknowledged", "ended"])

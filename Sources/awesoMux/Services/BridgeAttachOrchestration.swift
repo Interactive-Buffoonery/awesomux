@@ -174,7 +174,7 @@ extension GhosttyRuntime {
     @MainActor
     static func updateBridgePermissionPromptAttention(
         sessionStore: SessionStore, sessionID: TerminalSession.ID, paneID: TerminalPane.ID,
-        countDelta: Int, hasPending: Bool, surfaceView: GhosttySurfaceNSView?
+        countDelta: Int, hasPending: Bool, surfaceView: GhosttySurfaceNSView? = nil
     ) {
         let previousReason = sessionStore.session(id: sessionID)?.layout.pane(id: paneID)?.attentionReason
         sessionStore.updatePermissionPromptAttention(

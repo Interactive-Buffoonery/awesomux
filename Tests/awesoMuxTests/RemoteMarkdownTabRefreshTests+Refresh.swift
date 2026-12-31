@@ -12,10 +12,13 @@ extension RemoteMarkdownTabRefreshTests {
         let identity = remoteIdentity()
         let path = "/tmp/awesomux-refresh-closed-\(UUID().uuidString).md"
         defer { RemoteSnapshotStalePolicy.note(nil, path: path) }
-        let (store, sessionID, tabID) = try storeWithRemoteTab(
+        let setup = try storeWithRemoteTab(
             identity: identity,
             cacheURL: URL(fileURLWithPath: path)
         )
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         store.closeDocumentPane(documentID: tabID, in: sessionID)
         #expect(store.session(id: sessionID)?.layout.firstDocumentGroup == nil)
 
@@ -45,10 +48,13 @@ extension RemoteMarkdownTabRefreshTests {
             RemoteSnapshotStalePolicy.note(nil, path: path)
             RemoteSnapshotStalePolicy.note(nil, path: failurePath)
         }
-        let (store, sessionID, tabID) = try storeWithRemoteTab(
+        let setup = try storeWithRemoteTab(
             identity: identity,
             cacheURL: URL(fileURLWithPath: path)
         )
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
 
         let outcome = await RemoteMarkdownTabRefresh.refresh(
             identity: identity,
@@ -77,10 +83,13 @@ extension RemoteMarkdownTabRefreshTests {
         let identity = remoteIdentity()
         let path = "/tmp/awesomux-refresh-nil-\(UUID().uuidString).md"
         defer { RemoteSnapshotStalePolicy.note(nil, path: path) }
-        let (store, sessionID, tabID) = try storeWithRemoteTab(
+        let setup = try storeWithRemoteTab(
             identity: identity,
             cacheURL: URL(fileURLWithPath: path)
         )
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
 
         let outcome = await RemoteMarkdownTabRefresh.refresh(
             identity: identity,
@@ -178,7 +187,9 @@ extension RemoteMarkdownTabRefreshTests {
     func selectedRestoreTargetIsTheVisibleTab() throws {
         let identity = remoteIdentity()
         let cacheURL = URL(fileURLWithPath: "/tmp/awesomux-restore-selected-\(UUID().uuidString).md")
-        let (store, sessionID, _) = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let setup = try storeWithRemoteTab(identity: identity, cacheURL: cacheURL)
+        let store = setup.store
+        let sessionID = setup.sessionID
         let target = try #require(RemoteMarkdownTabRefresh.restoreTargets(in: store).first)
         #expect(RemoteMarkdownTabRefresh.isSelectedRestoreTarget(target, in: store))
 
@@ -198,10 +209,13 @@ extension RemoteMarkdownTabRefreshTests {
         let identity = remoteIdentity()
         let path = "/tmp/awesomux-failure-page-\(UUID().uuidString).failure.md"
         defer { RemoteSnapshotStalePolicy.note(nil, path: path) }
-        let (store, sessionID, tabID) = try storeWithRemoteTab(
+        let setup = try storeWithRemoteTab(
             identity: identity,
             cacheURL: URL(fileURLWithPath: path)
         )
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
 
         let probe = AnnouncementProbe()
         let previous = TerminalAccessibilityAnnouncer.announcementPoster

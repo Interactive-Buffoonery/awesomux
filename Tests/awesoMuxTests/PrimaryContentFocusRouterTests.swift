@@ -28,7 +28,7 @@ struct PrimaryContentFocusRouterTests {
     func noSelectedSessionRoutesToRealEmptyAction() async throws {
         let application = NSApplication.shared
         let sessionStore = SessionStore(groups: [])
-        let initialFocusRequest = EmptyWorkspaceInitialAccessibilityFocusRequest(
+        let initialFocusRequest = EmptyWorkspaceInitialFocusRequest(
             applicationIsActive: { false })
         let detail = NSHostingController(
             rootView: EmptyWorkspaceView(
@@ -38,22 +38,7 @@ struct PrimaryContentFocusRouterTests {
                 canReopenWorkspace: false,
                 newWorkspace: KeyboardShortcutCatalog.newWorkspace,
                 initialAccessibilityFocusRequest: initialFocusRequest))
-        let frame = CGRect(x: 0, y: 0, width: 720, height: 480)
-        let window = ReadinessWindow(
-            contentRect: frame,
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false)
-        let contentView = NSView(frame: frame)
-        window.contentView = contentView
-        detail.view.frame = contentView.bounds
-        detail.view.autoresizingMask = [.width, .height]
-        contentView.addSubview(detail.view)
-        window.awesoMuxWindowRole = .primaryContent
-        window.alphaValue = 0
-        window.reportsKey = true
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        let (window, contentView) = hostEmptyWorkspace(detail)
         defer {
             window.awesoMuxWindowRole = nil
             window.orderOut(nil)
@@ -82,6 +67,26 @@ struct PrimaryContentFocusRouterTests {
         #expect(outcome?.accessibilityFocusSucceeded == true)
         #expect(window.firstResponder === targetView)
         #expect(target.isAccessibilityFocused())
+    }
+
+    private func hostEmptyWorkspace(_ detail: NSViewController) -> (ReadinessWindow, NSView) {
+        let frame = CGRect(x: 0, y: 0, width: 720, height: 480)
+        let window = ReadinessWindow(
+            contentRect: frame,
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false)
+        let contentView = NSView(frame: frame)
+        window.contentView = contentView
+        detail.view.frame = contentView.bounds
+        detail.view.autoresizingMask = [.width, .height]
+        contentView.addSubview(detail.view)
+        window.awesoMuxWindowRole = .primaryContent
+        window.alphaValue = 0
+        window.reportsKey = true
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        return (window, contentView)
     }
 
     @Test("non-key primary does not move keyboard or accessibility focus")

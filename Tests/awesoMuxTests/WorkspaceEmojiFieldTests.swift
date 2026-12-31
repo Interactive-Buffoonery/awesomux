@@ -63,18 +63,7 @@ struct WorkspaceEmojiFieldTests {
         field.requestPicker(0)
         await drainMainQueue(rounds: 1)
         #expect(presentations == 1)
-        let button = NSButton()
-        window.contentView?.addSubview(button)
-        #expect(window.makeFirstResponder(button))
-        field.string = "🍕"
-        field.requestPicker(1)
-        window.testIsKey = false
-        await drainMainQueue(rounds: 1)
-        #expect(presentations == 1)
-        window.testIsKey = true
-        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-        await drainMainQueue(rounds: 1)
-        #expect(presentations == 2)
+        await checkPickerAfterResign(window: window, field: field, presentations: { presentations })
         window.contentView = nil
         field.openCharacterPalette = { editor in
             #expect(editor.window?.firstResponder === editor)
@@ -91,6 +80,21 @@ struct WorkspaceEmojiFieldTests {
             reattached.contentView = nil
             reattached.close()
         }
+    }
+
+    private func checkPickerAfterResign(window: EmojiTestWindow, field: WorkspaceEmojiTextView, presentations: () -> Int) async {
+        let button = NSButton()
+        window.contentView?.addSubview(button)
+        #expect(window.makeFirstResponder(button))
+        field.string = "🍕"
+        field.requestPicker(1)
+        window.testIsKey = false
+        await drainMainQueue(rounds: 1)
+        #expect(presentations() == 1)
+        window.testIsKey = true
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        await drainMainQueue(rounds: 1)
+        #expect(presentations() == 2)
     }
 
 }

@@ -22,7 +22,8 @@ commands = [
     ["swiftc", "-swift-version", "6", "-package-name", "awesomux", "-parse-as-library", "-I", str(build), "-L", str(build),
      "-lAwesoMuxConfig", "-Xlinker", "-rpath", "-Xlinker", str(build),
      *[str(root / "Sources/awesoMux/Services" / name) for name in
-       ["AgentIntegrationInstaller.swift", "AgentInstallManifestStore.swift", "AgentIntegrationInstallStateLock.swift"]],
+       ["AgentIntegrationInstaller.swift", "AgentIntegrationInstaller+Files.swift",
+        "AgentIntegrationInstaller+Manifest.swift", "AgentInstallManifestStore.swift", "AgentIntegrationInstallStateLock.swift"]],
      str(root / "script/opencode-integration-e2e/InstallerDriver.swift"), "-o", str(build / "driver")],
     [str(build / "driver"), str(fixture), str(root / "Resources")],
 ]

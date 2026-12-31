@@ -104,6 +104,10 @@ final class SidebarInteractionMonitor {
                     self.clearForWindowLoss()
                 }
             })
+        observeMenuTracking()
+    }
+
+    private func observeMenuTracking() {
         observations.append(
             notificationCenter.addObserver(
                 forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main

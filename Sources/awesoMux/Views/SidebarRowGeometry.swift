@@ -40,7 +40,9 @@ struct SidebarRowGeometry: View {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            NotificationCenter.default.removeObserver(self)
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+            center.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
             var ancestor: NSView? = self
             while let view = ancestor {
                 view.postsFrameChangedNotifications = true

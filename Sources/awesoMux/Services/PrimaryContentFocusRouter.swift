@@ -41,21 +41,7 @@ enum PrimaryContentFocusRouter {
             return nil
         }
         guard let session = sessionStore.selectedSession else {
-            guard
-                let target = EmptyWorkspaceAccessibilityFocusHandoff.target(
-                    in: window.contentView) as? NSView
-            else { return nil }
-            if request.requiresKeyboardFocus {
-                guard window.makeFirstResponder(target) else { return nil }
-            }
-            if request.requiresAccessibilityFocus {
-                target.setAccessibilityFocused(true)
-                guard target.isAccessibilityFocused() else { return nil }
-            }
-            return SidebarFocusHandoffOutcome(
-                destination: target,
-                keyboardFocusSucceeded: request.requiresKeyboardFocus,
-                accessibilityFocusSucceeded: request.requiresAccessibilityFocus)
+            return focusEmptyWorkspace(request, in: window)
         }
         guard session.activePane?.remoteReconnect == nil else {
             return nil
@@ -82,6 +68,23 @@ enum PrimaryContentFocusRouter {
             accessibilityFocusSucceeded: request.requiresAccessibilityFocus)
     }
 
+    private static func focusEmptyWorkspace(_ request: SidebarFocusHandoffRequest, in window: NSWindow) -> SidebarFocusHandoffOutcome? {
+        guard
+            let target = EmptyWorkspaceAccessibilityFocusHandoff.target(
+                in: window.contentView) as? NSView
+        else { return nil }
+        if request.requiresKeyboardFocus {
+            guard window.makeFirstResponder(target) else { return nil }
+        }
+        if request.requiresAccessibilityFocus {
+            target.setAccessibilityFocused(true)
+            guard target.isAccessibilityFocused() else { return nil }
+        }
+        return SidebarFocusHandoffOutcome(
+            destination: target,
+            keyboardFocusSucceeded: request.requiresKeyboardFocus,
+            accessibilityFocusSucceeded: request.requiresAccessibilityFocus)
+    }
     static func terminalSurface(
         in view: NSView?,
         sessionID: TerminalSession.ID,

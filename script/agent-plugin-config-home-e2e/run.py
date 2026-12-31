@@ -36,8 +36,7 @@ services = [
     'CommandRunner', 'ProcessCommandRunner', 'ProcessCodexAppServerClient',
     'ProcessCodexAppServerTransport', 'CodexAppServerClient', 'CodexHookEntry', 'JSONValue', 'OneShotFlag',
 ]
-modules = {
-    'SecureFileIO': ['Sources/SecureFileIO/SecureFileReader.swift'],
+base_modules = {
     'AwesoMuxBridgeProtocol': ['Sources/AwesoMuxBridgeProtocol/AgentKind.swift',
                                'Sources/AwesoMuxBridgeProtocol/MonotonicClock.swift'],
     'AwesoMuxConfig': ['Sources/AwesoMuxConfig/AgentIntegrationsConfig.swift',
@@ -67,6 +66,27 @@ def compile_driver(ref, name):
         destination.write_bytes(subprocess.check_output(['git', 'show', f'{ref}:{relative}'], cwd=root))
         return destination
 
+    def swift_files(directory):
+        if ref:
+            return subprocess.check_output(
+                ['git', 'ls-tree', '-r', '--name-only', ref, '--', directory], cwd=root, text=True
+            ).splitlines()
+        return sorted(str(path.relative_to(root)) for path in (root / directory).glob('*.swift'))
+
+    # Resolve each driver's split files and imports against its own revision.
+    directory = 'Sources/awesoMux/Services'
+    app_files = [f'{directory}/{service}.swift' for service in services]
+    prefixes = ('AgentPluginRunner+', 'ProcessAgentPluginRunner+', 'ProcessCommandRunner+')
+    for path in swift_files(directory):
+        filename = Path(path).name
+        if filename in ('ProcessExecution.swift', 'ProcessCodexAppServerChild.swift') or (
+                filename.startswith(prefixes) and filename.endswith('.swift')):
+            app_files.append(path)
+    app_paths = [materialize(f) for f in app_files]
+    modules = {'SecureFileIO': [f for f in swift_files('Sources/SecureFileIO') if f.endswith('.swift')], **base_modules}
+    if any('import UnicodeHygiene' in path.read_text() for path in app_paths):
+        modules['UnicodeHygiene'] = [f for f in swift_files('Sources/UnicodeHygiene') if f.endswith('.swift')]
+
     hashes = {}
     for module, files in modules.items():
         paths = [materialize(f) for f in files]
@@ -82,18 +102,6 @@ def compile_driver(ref, name):
             print(result.stderr, file=sys.stderr)
             sys.exit(f'{name}: module {module} failed to compile')
 
-    # Older revisions have different provider and update extensions.
-    directory = 'Sources/awesoMux/Services'
-    if ref:
-        filenames = subprocess.check_output(
-            ['git', 'ls-tree', '--name-only', f'{ref}:{directory}'], cwd=root, text=True
-        ).splitlines()
-    else:
-        filenames = [p.name for p in (root / directory).iterdir()]
-    app_files = [f'{directory}/{service}.swift' for service in services]
-    app_files.extend(f'{directory}/{f}' for f in sorted(filenames)
-                     if f.startswith('ProcessAgentPluginRunner+') and f.endswith('.swift'))
-    app_paths = [materialize(f) for f in app_files]
     hashes.update({f: hashlib.sha256(p.read_bytes()).hexdigest() for f, p in zip(app_files, app_paths)})
     command = ['swiftc', '-swift-version', '6', '-package-name', 'awesomux', '-parse-as-library', '-I', str(target), '-L', str(target),
                *[f'-l{m}' for m in modules], '-Xlinker', '-rpath', '-Xlinker', str(target),

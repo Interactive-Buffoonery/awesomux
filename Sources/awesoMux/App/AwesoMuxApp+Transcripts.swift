@@ -214,8 +214,10 @@ extension AwesoMuxApp {
             result,
             paneID: paneID,
             store: sessionStore,
-            completeWrite: { AgentTranscriptStore().completeWrite(at: $0) },
-            schedulePrune: { SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore) },
+            cache: (
+                { AgentTranscriptStore().completeWrite(at: $0) },
+                { SessionPersistence.scheduleGeneratedDocumentPrune(keeping: sessionStore) }
+            ),
             alert: showAgentTranscriptFailureAlert,
             requestFocus: requestFocus
         )
@@ -268,8 +270,7 @@ extension AwesoMuxApp {
         }
         Task { @MainActor in
             let outcome = await AgentTranscriptResumeStaging.stage(
-                identity: identity,
-                documentID: tab.id,
+                document: (identity, tab.id),
                 layout: session.layout,
                 integrations: appSettingsStore.agentIntegrations.value,
                 foregroundComm: { ghosttyRuntime.foregroundComm(in: $0) },

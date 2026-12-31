@@ -77,15 +77,17 @@ extension AwesoMuxApp {
         let popUpWindow = popUpTerminalController.ownedWindow
         let floatingWindow = floatingPanelController.ownedWindow
         let closeTarget = TerminalPanelCommandRouter.target(
-            popUpIsKey: popUpWindow?.isKeyWindow == true,
-            floatingIsKey: floatingWindow?.isKeyWindow == true,
-            // Expanded, not `isVisible`: a minimized companion is a parked
-            // corner tab, and letting it claim Cmd-W would swallow pane-close
-            // app-wide while the tab sits in the corner.
-            popUpIsVisible: popUpTerminalController.isExpanded,
-            floatingIsVisible: floatingPanelController.isVisible,
-            popUpOrder: popUpWindow.flatMap(orderedWindows.firstIndex),
-            floatingOrder: floatingWindow.flatMap(orderedWindows.firstIndex)
+            popUp: .init(
+                isKey: popUpWindow?.isKeyWindow == true,
+                // A minimized companion parks in a corner tab and must leave Cmd-W to the pane.
+                isVisible: popUpTerminalController.isExpanded,
+                order: popUpWindow.flatMap(orderedWindows.firstIndex)
+            ),
+            floating: .init(
+                isKey: floatingWindow?.isKeyWindow == true,
+                isVisible: floatingPanelController.isVisible,
+                order: floatingWindow.flatMap(orderedWindows.firstIndex)
+            )
         )
         if closeTarget == .popUp, popUpTerminalController.performCloseShortcut() {
             return

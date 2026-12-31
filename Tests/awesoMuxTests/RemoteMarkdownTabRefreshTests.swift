@@ -83,10 +83,16 @@ struct RemoteMarkdownTabRefreshTests {
         )
     }
 
+    struct RemoteTab {
+        let store: SessionStore
+        let sessionID: TerminalSession.ID
+        let tabID: DocumentPane.ID
+    }
+
     func storeWithRemoteTab(
         identity: ResourceIdentity,
         cacheURL: URL
-    ) throws -> (store: SessionStore, sessionID: TerminalSession.ID, tabID: DocumentPane.ID) {
+    ) throws -> RemoteTab {
         let store = SessionStore()
         let sessionID = store.addSession(workingDirectory: "/tmp")
         let session = try #require(store.session(id: sessionID))
@@ -98,13 +104,16 @@ struct RemoteMarkdownTabRefreshTests {
                 associatedWith: terminalID,
                 remoteResourceIdentity: identity
             ))
-        return (store, sessionID, tabID)
+        return RemoteTab(store: store, sessionID: sessionID, tabID: tabID)
     }
 
     @Test("restore without opt-in keeps saved tabs and never fetches")
     func restoreWithoutOptInKeepsSavedCopy() async throws {
         let path = "/tmp/restore-opt-out-\(UUID()).md"
-        let (store, sessionID, tabID) = try storeWithRemoteTab(identity: remoteIdentity(), cacheURL: URL(fileURLWithPath: path))
+        let setup = try storeWithRemoteTab(identity: remoteIdentity(), cacheURL: URL(fileURLWithPath: path))
+        let store = setup.store
+        let sessionID = setup.sessionID
+        let tabID = setup.tabID
         defer { RemoteSnapshotStalePolicy.note(nil, path: path) }
         let localPath = "/tmp/local-\(UUID()).md"
         _ = store.openDocumentPane(fileURL: URL(fileURLWithPath: localPath), in: sessionID)
@@ -137,7 +146,8 @@ struct RemoteMarkdownTabRefreshTests {
     @Test("restore without opt-in leaves failure pages without a saved-copy banner")
     func restoreWithoutOptInPreservesFailurePage() throws {
         let path = "/tmp/restore-opt-out-\(UUID()).failure.md"
-        let (store, _, _) = try storeWithRemoteTab(identity: remoteIdentity(), cacheURL: URL(fileURLWithPath: path))
+        let setup = try storeWithRemoteTab(identity: remoteIdentity(), cacheURL: URL(fileURLWithPath: path))
+        let store = setup.store
         RemoteMarkdownTabRefresh.scheduleRestoreRefresh(for: store, automaticallyRefresh: false)
         #expect(RemoteSnapshotStalePolicy.bannerKind(path: path) == nil)
     }
@@ -204,10 +214,12 @@ extension RemoteMarkdownTabRefreshTests {
         let identity = remoteIdentity()
         let path = "/tmp/awesomux-refresh-\(UUID().uuidString).md"
         defer { RemoteSnapshotStalePolicy.note(nil, path: path) }
-        let (store, sessionID, _) = try storeWithRemoteTab(
+        let setup = try storeWithRemoteTab(
             identity: identity,
             cacheURL: URL(fileURLWithPath: path)
         )
+        let store = setup.store
+        let sessionID = setup.sessionID
 
         RemoteMarkdownTabRefresh.apply(
             .cached(snapshot(path: path, identity: identity), staleReason: .oversize),
@@ -286,22 +298,8 @@ extension RemoteMarkdownTabRefreshTests {
         let terminalID = session.activePaneID
         // Restore remaps a missing pane id to nil; that is the dead
         // association footer Refresh and restore re-fetch both see.
-        let liveTab = try #require(
-            store.openDocumentPane(
-                fileURL: URL(fileURLWithPath: pathLive),
-                in: sessionID,
-                associatedWith: nil,
-                remoteResourceIdentity: identityLive,
-                associationPolicy: .preserveNil
-            ))
-        let restoreTab = try #require(
-            store.openDocumentPane(
-                fileURL: URL(fileURLWithPath: pathRestore),
-                in: sessionID,
-                associatedWith: nil,
-                remoteResourceIdentity: identityRestore,
-                associationPolicy: .preserveNil
-            ))
+        let liveTab = try openUnassociatedTab(in: store, sessionID: sessionID, path: pathLive, identity: identityLive)
+        let restoreTab = try openUnassociatedTab(in: store, sessionID: sessionID, path: pathRestore, identity: identityRestore)
         #expect(
             store.session(id: sessionID)?.layout.firstDocumentGroup?
                 .tab(id: liveTab)?.associatedTerminalPaneID == nil)
@@ -329,6 +327,19 @@ extension RemoteMarkdownTabRefreshTests {
         #expect(group.tab(id: restoreTab)?.associatedTerminalPaneID == nil)
     }
 
+    private func openUnassociatedTab(in store: SessionStore, sessionID: TerminalSession.ID, path: String, identity: ResourceIdentity) throws
+        -> DocumentPane.ID
+    {
+        try #require(
+            store.openDocumentPane(
+                fileURL: URL(fileURLWithPath: path),
+                in: sessionID,
+                associatedWith: nil,
+                remoteResourceIdentity: identity,
+                associationPolicy: .preserveNil
+            ))
+    }
+
     @Test(
         "each live cohort has exactly one outcome speaker",
         arguments: [
@@ -349,6 +360,13 @@ extension RemoteMarkdownTabRefreshTests {
             try await checkSameFileNilFetchKeepsLinkFailureAfterTabCloses()
         case "cancelledRefreshDefersNilFailureToSameFileLink":
             try await checkCancelledRefreshDefersNilFailureToSameFileLink()
+        default:
+            try await checkRefreshAndRestoreOwnership(scenario)
+        }
+    }
+
+    private func checkRefreshAndRestoreOwnership(_ scenario: String) async throws {
+        switch scenario {
         case "restoreDefersFailureToSameFileLink":
             try await checkRestoreDefersFailureToSameFileLink()
         case "restoreUsesFetchCohortInsteadOfHistoricalDocumentProgress":

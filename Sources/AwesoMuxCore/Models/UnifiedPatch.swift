@@ -63,7 +63,7 @@ public struct UnifiedPatch: Equatable, Sendable {
     /// provider's per-file patch. A full Git patch supplies headers itself.
     public init(data: Data, isTruncated: Bool = false, filePath: String? = nil, previousPath: String? = nil) {
         var parser = Parser(filePath: filePath, previousPath: previousPath)
-        for (index, line) in Self.lines(in: String(decoding: data, as: UTF8.self), cut: isTruncated).enumerated() {
+        for (index, line) in Self.lines(in: UnicodeHygiene.repairedUTF8(data), cut: isTruncated).enumerated() {
             parser.consume(line[...], index: index + 1)
         }
         parser.finishFile()
@@ -359,7 +359,7 @@ private extension UnifiedPatch {
                 default: decoded.append(unescapedByte(escaped))
                 }
             }
-            return String(decoding: decoded, as: UTF8.self)
+            return UnicodeHygiene.repairedUTF8(decoded)
         }
 
         private func unescapedByte(_ escaped: UInt8) -> UInt8 {

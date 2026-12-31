@@ -1,4 +1,5 @@
 import Foundation
+import UnicodeHygiene
 
 // MARK: - GitStatusInfo
 
@@ -33,7 +34,7 @@ struct GitStatusInfo: Equatable, Sendable {
         var behind = 0
         var head: String?
 
-        for rawLine in String(decoding: data, as: UTF8.self)
+        for rawLine in UnicodeHygiene.repairedUTF8(data)
             .split(whereSeparator: { $0 == "\n" || $0 == "\r" })
         {
             if rawLine.hasPrefix("#") {

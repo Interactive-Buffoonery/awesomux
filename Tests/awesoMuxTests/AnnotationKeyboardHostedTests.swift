@@ -69,19 +69,7 @@ struct AnnotationKeyboardHostedTests {
             contentRect: NSRect(x: 0, y: 0, width: 640, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close(); window.contentView = nil }
-        let host = NSHostingView(
-            rootView: VStack {
-                ForEach(0..<2) { index in
-                    FullCommentPopover(
-                        displayNumber: index + 1,
-                        annotation: PlanAnnotation(id: "fixture-\(index)", author: .user, payload: "note", anchor: .span),
-                        quotedText: "fixture", onEdit: { _ in .saved }, onDelete: { .saved }, onSetStatus: { _ in .saved },
-                        onReply: { text in
-                            replies.append("\(index):\(text)")
-                            return .saved
-                        })
-                }
-            })
+        let host = replyEditors { replies.append($0) }
         window.contentView = host
         window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
@@ -125,6 +113,22 @@ struct AnnotationKeyboardHostedTests {
             await SidebarHostedTestHarness.drainMainQueue()
         }
         #expect(replies == ["1:second", "0:first"])
+    }
+
+    private func replyEditors(record: @escaping @MainActor (String) -> Void) -> NSView {
+        NSHostingView(
+            rootView: VStack {
+                ForEach(0..<2) { index in
+                    FullCommentPopover(
+                        displayNumber: index + 1,
+                        annotation: PlanAnnotation(id: "fixture-\(index)", author: .user, payload: "note", anchor: .span),
+                        quotedText: "fixture", onEdit: { _ in .saved }, onDelete: { .saved }, onSetStatus: { _ in .saved },
+                        onReply: { text in
+                            record("\(index):\(text)")
+                            return .saved
+                        })
+                }
+            })
     }
 
     @Test(arguments: ["note", "rich", "reply", "edit", "compose"])
@@ -245,160 +249,5 @@ struct AnnotationKeyboardHostedTests {
         await SidebarHostedTestHarness.drainMainQueue()
         #expect(fixture.submissions.isEmpty)
     }
-
-}
-
-@MainActor
-private final class AnnotationKeyboardFixture {
-    let scenario: String
-    let window: SidebarHostedTestWindow
-    var submissions: [String] = []
-    var callbackVersions: [Int] = []
-    var editor: NSTextView!
-    var holdSaves = false
-    var saveOutcome = AnnotationSaveOutcome.saved
-    private var pendingSave: CheckedContinuation<AnnotationSaveOutcome, Never>?
-    private var host: NSHostingView<AnyView>!
-    private var root = AnyView(EmptyView())
-
-    func record(_ text: String, version: Int) async -> AnnotationSaveOutcome {
-        submissions.append(text)
-        callbackVersions.append(version)
-        if holdSaves { return await withCheckedContinuation { pendingSave = $0 } }
-        return saveOutcome
-    }
-
-    func finishSave() {
-        pendingSave?.resume(returning: .saved)
-        pendingSave = nil
-    }
-
-    func setEnabled(_ enabled: Bool) {
-        host.rootView = AnyView(root.disabled(!enabled))
-        SidebarHostedTestHarness.settleMainRunLoop()
-    }
-
-    init(scenario: String) throws {
-        self.scenario = scenario
-        _ = NSApplication.shared
-        window = SidebarHostedTestWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        let root = makeRoot(version: 0)
-        self.root = root
-        host = NSHostingView(rootView: AnyView(root.disabled(false)))
-        window.contentView = host
-        window.alphaValue = 0
-        window.makeKeyAndOrderFront(nil)
-        host.layoutSubtreeIfNeeded()
-        SidebarHostedTestHarness.settleMainRunLoop()
-        if scenario == "edit" {
-            window.setContentSize(NSSize(width: 300, height: host.fittingSize.height))
-            host.layoutSubtreeIfNeeded()
-            SidebarHostedTestHarness.settleMainRunLoop()
-            // Hidden SwiftUI hosts omit AX children. Hit-test the real header's
-            // Edit button; requiring the resulting editor detects layout drift.
-            let point = NSPoint(x: 248, y: host.bounds.height - 20)
-            for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
-                let event = NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
-                window.sendEvent(event)
-            }
-            SidebarHostedTestHarness.settleMainRunLoop()
-        }
-        if scenario == "reply" {
-            let field = try #require(
-                SidebarHostedTestHarness.firstDescendant(of: NSTextField.self, in: host, where: { $0.placeholderString == "Reply…" }))
-            field.selectText(nil)
-            editor = try #require(field.currentEditor() as? NSTextView)
-            #expect(editor.isFieldEditor)
-            #expect(editor is AnnotationAcceptChordTextView)
-        } else {
-            editor = try #require(SidebarHostedTestHarness.firstDescendant(of: NSTextView.self, in: host))
-            #expect(window.makeFirstResponder(editor))
-        }
-        #expect(window.firstResponder === editor)
-        editor.selectAll(nil)
-    }
-
-    func focusEditor() throws {
-        if scenario == "reply" {
-            let field = try #require(
-                SidebarHostedTestHarness.firstDescendant(of: NSTextField.self, in: host, where: { $0.placeholderString == "Reply…" }))
-            field.selectText(nil)
-            editor = try #require(field.currentEditor() as? NSTextView)
-        } else {
-            #expect(window.makeFirstResponder(editor))
-        }
-        #expect(window.firstResponder === editor)
-    }
-
-    func refreshCallbacks() {
-        root = makeRoot(version: 1)
-        setEnabled(true)
-    }
-
-    private func makeRoot(version: Int) -> AnyView {
-        let annotation = PlanAnnotation(id: "fixture", author: .user, payload: "original", anchor: .span)
-        let root: AnyView
-        switch scenario {
-        case "note":
-            root = AnyView(
-                DocumentNoteSheet(
-                    note: nil,
-                    onAdd: { [weak self] text in
-                        await self?.record(text, version: version) ?? .saved
-                    }, onEdit: { _, _ in .saved }, onSetStatus: { _, _ in .saved }, onDelete: { _ in .saved }, onClose: {}))
-        case "rich":
-            root = AnyView(
-                RichInputComposerSheet(
-                    seed: "", title: "Fixture", reviewedFilePath: "/tmp/annotation-keyboard-fixture.md", receivingTerminal: "Disposable",
-                    capturedWorkingDirectory: "/tmp", isCopy: true,
-                    onSend: { [weak self] text in
-                        self?.submissions.append(text); self?.callbackVersions.append(version); return .sent
-                    }, onClose: {}))
-        case "compose":
-            root = AnyView(
-                ComposeCommentPopover(
-                    onSave: { [weak self] text, _ in
-                        await self?.record(text, version: version) ?? .saved
-                    }, onCancel: {}))
-        default:
-            root = AnyView(
-                FullCommentPopover(
-                    displayNumber: 1, annotation: annotation, quotedText: "Fixture",
-                    onEdit: { [weak self] text in
-                        await self?.record(text, version: version) ?? .saved
-                    }, onDelete: { .saved }, onSetStatus: { _ in .saved },
-                    onReply: { [weak self] text in
-                        await self?.record(text, version: version) ?? .saved
-                    }))
-        }
-        return root
-    }
-
-    func enter(_ text: String) {
-        editor.insertText(text, replacementRange: editor.selectedRange())
-        SidebarHostedTestHarness.settleMainRunLoop()
-    }
-
-    func key(_ code: UInt16, modifiers: NSEvent.ModifierFlags = [], repeated: Bool = false) {
-        let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, characters: code == 76 ? "\u{3}" : "\r",
-            charactersIgnoringModifiers: code == 76 ? "\u{3}" : "\r", isARepeat: repeated, keyCode: code)!
-        // Enter through the hosted window's equivalent route, including SwiftUI
-        // button fallbacks; direct subclass calls cannot prove this ordering.
-        let markedBefore = editor.hasMarkedText()
-        let handled = window.performKeyEquivalent(with: event)
-        if !handled { NSApp.sendEvent(event) }
-        SidebarHostedTestHarness.settleMainRunLoop()
-        print(
-            "annotation-route surface=\(scenario) key=\(code) modifiers=\(modifiers.rawValue) repeat=\(repeated) equivalent=\(handled) marked=\(markedBefore)->\(editor.hasMarkedText()) selected=\(editor.selectedRange()) text=\(String(reflecting: editor.string))"
-        )
-    }
-
-    func close() { finishSave(); window.close(); window.contentView = nil }
 
 }

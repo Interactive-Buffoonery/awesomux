@@ -115,13 +115,7 @@ struct BridgeAttachTeardownWiringTests {
             syncExec: { _ in }
         )
         fixture.runtime.bridgeGenerationRegistry = registry
-        let old = try #require(
-            BridgeChannel.mint(
-                session: fixture.terminalSessionID,
-                previousGeneration: 0,
-                localSocketPath: "/tmp/old.sock",
-                remoteHome: "/Users/example"
-            ))
+        let old = try mintChannel(fixture, previous: 0, path: "/tmp/old.sock")
         let shutdownGate = BridgeTeardownGate()
         registry.register(
             BridgeGenerationRegistry.Generation(
@@ -140,13 +134,7 @@ struct BridgeAttachTeardownWiringTests {
             return
         }
 
-        let replacement = try #require(
-            BridgeChannel.mint(
-                session: fixture.terminalSessionID,
-                previousGeneration: old.gen,
-                localSocketPath: "/tmp/replacement.sock",
-                remoteHome: "/Users/example"
-            ))
+        let replacement = try mintChannel(fixture, previous: old.gen, path: "/tmp/replacement.sock")
         registry.register(
             BridgeGenerationRegistry.Generation(
                 controlPath: "/tmp/replacement.ctl",
@@ -162,6 +150,16 @@ struct BridgeAttachTeardownWiringTests {
         await shutdownGate.release()
         await shutdownGate.waitUntilCompleted()
         #expect(registry.currentToken(for: fixture.terminalSessionID) == replacement.token)
+    }
+
+    private func mintChannel(_ fixture: Fixture, previous: Int, path: String) throws -> BridgeChannel {
+        try #require(
+            BridgeChannel.mint(
+                session: fixture.terminalSessionID,
+                previousGeneration: previous,
+                localSocketPath: path,
+                remoteHome: "/Users/example"
+            ))
     }
 
     // MARK: - Dispose preserves

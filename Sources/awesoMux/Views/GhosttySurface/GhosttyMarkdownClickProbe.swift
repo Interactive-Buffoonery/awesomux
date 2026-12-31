@@ -33,10 +33,23 @@ enum GhosttyMarkdownClickProbe {
         surface != nil && surface == reportedSurface && reported == press
     }
 
+    struct GridSelection {
+        let start: UInt64
+        let length: UInt64
+        let columns: UInt64
+        let rows: UInt64
+        let visible: Bool
+    }
+
     static func filename(
-        _ text: String, start: UInt64, length: UInt64, columns: UInt64, rows: UInt64, visible: Bool, hasNativeLink: Bool = false,
+        _ text: String, selection: GridSelection, hasNativeLink: Bool = false,
         readCell: (UInt64) -> String?
     ) -> String? {
+        let start = selection.start
+        let length = selection.length
+        let columns = selection.columns
+        let rows = selection.rows
+        let visible = selection.visible
         let value = MarkdownLinkIntercept.strippingTrailingSentencePunctuation(text)
         guard !hasNativeLink, !value.isEmpty,
             value.unicodeScalars.allSatisfy({

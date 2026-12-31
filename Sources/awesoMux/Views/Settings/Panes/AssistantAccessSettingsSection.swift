@@ -101,10 +101,11 @@ struct AssistantAccessSettingsSection: View {
             DecisionSheet(
                 title: String(localized: "Remove app?"),
                 detail: String(localized: "\(connection.label) will lose access right away. Other apps keep their access."),
-                action: String(localized: "Remove"), cancel: { revoking = nil }
-            ) {
-                revoke(connection)
-            }
+                action: String(localized: "Remove"), cancel: { revoking = nil },
+                accept: {
+                    revoke(connection)
+                }
+            )
         }
     }
 

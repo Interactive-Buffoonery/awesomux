@@ -103,7 +103,8 @@ enum EmptyWorkspaceAccessibilityFocusHandoff {
         guard !clippedBounds.isEmpty else { return false }
         let frameInRoot = view.convert(clippedBounds, to: root)
         let rootVisibleBounds = root.bounds.intersection(root.visibleRect)
-        return !frameInRoot.intersection(rootVisibleBounds).isEmpty
+        let visibleFrame = frameInRoot.intersection(rootVisibleBounds)
+        return !visibleFrame.isEmpty
     }
 }
 

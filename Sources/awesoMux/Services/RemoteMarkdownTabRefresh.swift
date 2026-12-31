@@ -102,7 +102,7 @@ enum RemoteMarkdownTabRefresh {
         in sessionID: TerminalSession.ID,
         associatedWith paneID: TerminalPane.ID?,
         sessionStore: SessionStore,
-        selectingTab: Bool,
+        selectingTab: Bool = false,
         announceOutcome: Bool = false,
         announceFailure: Bool = false,
         coordinator: RemoteMarkdownRefreshCoordinator? = nil,

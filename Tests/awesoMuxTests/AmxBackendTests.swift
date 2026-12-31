@@ -33,24 +33,7 @@ struct AmxBackendAttachCommandTests {
     func attachCommandPreservesShellArguments(scenario: String) throws {
         let directory = try TemporaryDirectory(prefix: "amx-shell-quoting")
         let root = directory.url
-        let suffix: String
-        switch scenario {
-        case "spaces": suffix = "weird path/amx"
-        case "quote": suffix = "a'b/amx"
-        case "hostile": suffix = "'; touch pwned #/amx"
-        default: suffix = "Apps/awesoMux.app/Contents/MacOS/amx"
-        }
-        let executable = root.appending(path: suffix)
-        try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(
-            """
-            #!/bin/sh
-            printf '%s\\000' "$ZMX_DIR" "$ZMX_DIR_MODE" "$AMX_STATUS_FILE" "$AMX_STATUS_TOKEN" "$ZDOTDIR" "$GHOSTTY_ZSH_ZDOTDIR" "$GHOSTTY_SHELL_INTEGRATION_XDG_DIR" "$XDG_DATA_DIRS"
-            /usr/bin/env > captured-env
-            printf '%s\\000' "$@"
-            """.utf8
-        ).write(to: executable)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        let executable = try makeExecutable(in: root, scenario: scenario)
         let id = try #require(TerminalSessionID(rawValue: "abc123-def"))
         let socketDirectory = scenario == "socket" ? "/weird dir/amx" : "/tmp/amx"
         let statusPath = "/tmp/weird dir/abc123-sp-aabb.status.jsonl"
@@ -88,6 +71,28 @@ struct AmxBackendAttachCommandTests {
         let environment = try String(contentsOf: root.appending(path: "captured-env"), encoding: .utf8)
         #expect(!environment.contains("inherited-sentinel"))
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "pwned").path))
+    }
+
+    private func makeExecutable(in root: URL, scenario: String) throws -> URL {
+        let suffix: String
+        switch scenario {
+        case "spaces": suffix = "weird path/amx"
+        case "quote": suffix = "a'b/amx"
+        case "hostile": suffix = "'; touch pwned #/amx"
+        default: suffix = "Apps/awesoMux.app/Contents/MacOS/amx"
+        }
+        let executable = root.appending(path: suffix)
+        try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(
+            """
+            #!/bin/sh
+            printf '%s\\000' "$ZMX_DIR" "$ZMX_DIR_MODE" "$AMX_STATUS_FILE" "$AMX_STATUS_TOKEN" "$ZDOTDIR" "$GHOSTTY_ZSH_ZDOTDIR" "$GHOSTTY_SHELL_INTEGRATION_XDG_DIR" "$XDG_DATA_DIRS"
+            /usr/bin/env > captured-env
+            printf '%s\\000' "$@"
+            """.utf8
+        ).write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        return executable
     }
 
     enum ClaudeChildContextScrubCase: String, CaseIterable {

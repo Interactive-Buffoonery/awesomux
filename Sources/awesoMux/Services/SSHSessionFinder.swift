@@ -1,3 +1,4 @@
+import UnicodeHygiene
 import AwesoMuxCore
 import Foundation
 
@@ -23,6 +24,18 @@ struct SSHSessionInventory: Sendable {
     private let prefix: String
     private let unavailable: Set<RemoteSessionName>
 
+    private static func columns(in row: Substring) -> (fields: [Substring: Substring], keys: [Substring]) {
+        var fields: [Substring: Substring] = [:]
+        var keys: [Substring] = []
+        for field in row.split(separator: "\t", omittingEmptySubsequences: false) {
+            let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            keys.append(pair[0])
+            guard pair.count == 2 else { continue }
+            // User labels come last and may reuse a core key.
+            if fields[pair[0]] == nil { fields[pair[0]] = pair[1] }
+        }
+        return (fields, keys)
+    }
     static func parse(_ data: Data) -> Self? {
         let lines = data.split(separator: 0x0A, omittingEmptySubsequences: false)
         guard lines.last?.isEmpty == true,
@@ -40,21 +53,13 @@ struct SSHSessionInventory: Sendable {
             let row = line.hasPrefix("→ ") || line.hasPrefix("  ") ? line.dropFirst(2) : line[...]
             // Stock zmx prints folders and commands as is, so they can add tabs and lines.
             if index > 0, !row.hasPrefix("name=") { continue }
-            var fields: [Substring: Substring] = [:]
-            var keys: [Substring] = []
-            for field in row.split(separator: "\t", omittingEmptySubsequences: false) {
-                let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                keys.append(pair[0])
-                guard pair.count == 2 else { continue }
-                // User labels come last and may reuse a core key.
-                if fields[pair[0]] == nil { fields[pair[0]] = pair[1] }
-            }
+            let (fields, keys) = columns(in: row)
             guard row.hasPrefix("name="), let wireName = fields["name"] else { return nil }
             // Any other column order means the name itself contains a tab.
             let isUnavailable = keys.starts(with: ["name", "err", "status"])
             guard isUnavailable || keys.starts(with: ["name", "pid", "clients", "created"]),
                 wireName.utf8.starts(with: prefix.utf8),
-                let name = RemoteSessionName(rawValue: String(decoding: wireName.utf8.dropFirst(prefix.utf8.count), as: UTF8.self))
+                let name = RemoteSessionName(rawValue: UnicodeHygiene.repairedUTF8(wireName.utf8.dropFirst(prefix.utf8.count)))
             else {
                 skipped += 1
                 continue

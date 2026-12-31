@@ -70,27 +70,7 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
     ) -> AgentIntegrationProviderProbe {
         let installer = makeInstaller()
 
-        let manifestObservation: AgentIntegrationManifestObservation
-        switch installer.loadManifestState() {
-        case .missing:
-            manifestObservation = .missing
-        case .loaded(let manifest):
-            let installedPath = manifest.records.first { $0.provider == provider }?.installedPath
-            manifestObservation = .loaded(installedPath: installedPath)
-        case .failed(.recoverableUnsupportedVersion(let version)):
-            manifestObservation = .recoverableUnsupportedVersion(version)
-        case .failed(.unsupportedVersion(let version)):
-            manifestObservation = .unsupportedVersion(version)
-        case .failed(.corrupt):
-            manifestObservation = .corrupt
-        case .failed(.unreadable):
-            manifestObservation = .unreadable
-        case .failed(.busy):
-            manifestObservation = .busy
-        case .failed(.unavailable):
-            manifestObservation = .unavailable
-        }
-
+        let manifestObservation = observeManifest(installer, provider: provider)
         let templateURL = installer.templateURL(provider: provider)
         let renderedURL = installer.renderedFileURL(provider: provider, setup: setup)
         let globalInstallURL = try? installer.destinationFileURL(
@@ -99,27 +79,7 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
             configuredConfigHome: setup.configHome
         )
 
-        // Disabled providers never stat their configured paths; the card shows
-        // the defaults as unset previews regardless of what is on disk.
-        let binaryValidation: AgentIntegrationPathValidation
-        let configHomeValidation: AgentIntegrationPathValidation
-        if setup.enabled {
-            binaryValidation = Self.validateExecutable(
-                installer: installer,
-                provider: provider,
-                path: setup.binaryPath
-            )
-            configHomeValidation = Self.validateConfigHome(
-                installer: installer,
-                provider: provider,
-                path: setup.configHome,
-                homeDirectoryURL: homeDirectoryURL
-            )
-        } else {
-            binaryValidation = .unset(provider.defaultBinaryPath)
-            configHomeValidation = .unset(provider.globalConfigHome(homeDirectory: homeDirectoryURL).path)
-        }
-
+        let (binaryValidation, configHomeValidation) = validatePaths(installer, provider: provider, setup: setup)
         let recordedInstalledPath: String?
         if case .loaded(let path) = manifestObservation {
             recordedInstalledPath = path
@@ -161,6 +121,58 @@ actor AgentIntegrationProbeService: AgentIntegrationProbing {
             renderedExists: false,
             updateState: .repair
         )
+    }
+
+    private func observeManifest(_ installer: AgentIntegrationInstaller, provider: AgentIntegrationInstallProvider)
+        -> AgentIntegrationManifestObservation
+    {
+        let manifestObservation: AgentIntegrationManifestObservation
+        switch installer.loadManifestState() {
+        case .missing:
+            manifestObservation = .missing
+        case .loaded(let manifest):
+            let installedPath = manifest.records.first { $0.provider == provider }?.installedPath
+            manifestObservation = .loaded(installedPath: installedPath)
+        case .failed(.recoverableUnsupportedVersion(let version)):
+            manifestObservation = .recoverableUnsupportedVersion(version)
+        case .failed(.unsupportedVersion(let version)):
+            manifestObservation = .unsupportedVersion(version)
+        case .failed(.corrupt):
+            manifestObservation = .corrupt
+        case .failed(.unreadable):
+            manifestObservation = .unreadable
+        case .failed(.busy):
+            manifestObservation = .busy
+        case .failed(.unavailable):
+            manifestObservation = .unavailable
+        }
+        return manifestObservation
+    }
+
+    private func validatePaths(
+        _ installer: AgentIntegrationInstaller, provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup
+    ) -> (AgentIntegrationPathValidation, AgentIntegrationPathValidation) {
+        // Disabled providers never stat their configured paths; the card shows
+        // the defaults as unset previews regardless of what is on disk.
+        let binaryValidation: AgentIntegrationPathValidation
+        let configHomeValidation: AgentIntegrationPathValidation
+        if setup.enabled {
+            binaryValidation = Self.validateExecutable(
+                installer: installer,
+                provider: provider,
+                path: setup.binaryPath
+            )
+            configHomeValidation = Self.validateConfigHome(
+                installer: installer,
+                provider: provider,
+                path: setup.configHome,
+                homeDirectoryURL: homeDirectoryURL
+            )
+        } else {
+            binaryValidation = .unset(provider.defaultBinaryPath)
+            configHomeValidation = .unset(provider.globalConfigHome(homeDirectory: homeDirectoryURL).path)
+        }
+        return (binaryValidation, configHomeValidation)
     }
 
     func updateIfAvailable(provider: AgentIntegrationInstallProvider, setup: AgentIntegrationSetup) -> Bool {

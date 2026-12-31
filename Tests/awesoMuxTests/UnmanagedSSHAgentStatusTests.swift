@@ -34,12 +34,12 @@ struct UnmanagedSSHAgentStatusTests {
             ? "✻ Baked for 49s · done 6:53 PM\n\n※ recap: Explained how to use esc to interrupt.\n\n" + claude
             : "• Worked for 40s\n\n" + codex
         func sample(_ active: String, history: String, age: TimeInterval = 0) {
-            view.terminalEventState.sshForegroundObservation = (
-                PaneStoreWriteKey(sessionID: session.id, paneID: pane.id), "ssh", 100 - age
+            view.terminalEventState.sshForegroundObservation = .init(
+                pane: PaneStoreWriteKey(sessionID: session.id, paneID: pane.id), command: "ssh", sampledAt: 100 - age
             )
             view.applyVisibleAgentSample(
                 history, agentText: active, now: 100, liveAgentKind: kind,
-                foregroundCommand: "ssh", foregroundIncarnation: nil)
+                foreground: .init(command: "ssh", incarnation: nil))
         }
 
         if kind == .claudeCode {

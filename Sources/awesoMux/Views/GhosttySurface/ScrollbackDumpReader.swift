@@ -1,4 +1,5 @@
 import Foundation
+import UnicodeHygiene
 
 enum ScrollbackDumpReader {
     enum Result: Equatable, Sendable {
@@ -25,7 +26,7 @@ enum ScrollbackDumpReader {
             guard status == 0 || allowsRecentOutput else { return .failed }
             guard written >= 0, written <= buffer.count else { return .failed }
             let bytes = buffer.prefix(written)
-            guard status == 2 else { return .loaded(String(decoding: bytes, as: UTF8.self)) }
+            guard status == 2 else { return .loaded(UnicodeHygiene.repairedUTF8(bytes)) }
             // The native reader retries at whole rows, so a recent suffix
             // should be valid UTF-8. Reject a broken cut instead of repairing it.
             guard let text = String(bytes: bytes, encoding: .utf8) else { return .failed }

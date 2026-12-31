@@ -42,36 +42,9 @@ enum BoundedProcessRunner {
         delay: Delay? = nil
     ) async throws -> Data {
         try Task.checkCancellation()
-        let execution: Execution
-        do {
-            try Task.checkCancellation()
-            execution = try Execution(
-                executableURL: executableURL,
-                arguments: arguments,
-                delay: delay
-            )
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw ExecError.spawnFailed
-        }
-
+        let execution = try spawn(executableURL, arguments: arguments, delay: delay)
         let outputTooLarge = OneShotFlag()
-        let stdoutTask = Task.detached { @Sendable in
-            await runBlocking {
-                var output = Data()
-                let reader = execution.stdoutPipe.fileHandleForReading
-                while let chunk = try? reader.read(upToCount: 8 * 1024), !chunk.isEmpty {
-                    guard output.count + chunk.count <= maximumOutputByteCount else {
-                        outputTooLarge.set()
-                        execution.terminateThenKill()
-                        break
-                    }
-                    output.append(chunk)
-                }
-                return output
-            }
-        }
+        let stdoutTask = collectOutput(execution, maximumOutputByteCount: maximumOutputByteCount, outputTooLarge: outputTooLarge)
 
         let writerTask = Task.detached { @Sendable in
             await runBlocking {
@@ -86,26 +59,7 @@ enum BoundedProcessRunner {
         // is exactly what a hang guard needs. Tests supply `delay` to take control of
         // when — or whether — it fires.
         let timedOut = OneShotFlag()
-        let fireTimeout = { @Sendable in
-            timedOut.set()
-            execution.terminateThenKill()
-        }
-        // Built only on the branch that resumes it: a `DispatchSource` starts
-        // suspended, and releasing one that was never resumed traps in libdispatch.
-        var timeoutTimer: DispatchSourceTimer?
-        var timeoutTask: Task<Void, Never>?
-        if let delay {
-            timeoutTask = Task.detached { @Sendable in
-                do { try await delay(timeout) } catch { return }
-                fireTimeout()
-            }
-        } else {
-            let timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
-            timer.schedule(deadline: .now() + dispatchInterval(timeout))
-            timer.setEventHandler(handler: fireTimeout)
-            timer.resume()
-            timeoutTimer = timer
-        }
+        let (timeoutTimer, timeoutTask) = armTimeout(timeout, delay: delay, timedOut: timedOut, execution: execution)
         let waitTask = Task.detached { @Sendable in
             await runBlocking { execution.waitForExit() }
         }
@@ -139,6 +93,65 @@ enum BoundedProcessRunner {
         return result.stdout
     }
 
+    private static func spawn(_ executableURL: URL, arguments: [String], delay: Delay?) throws -> Execution {
+        let execution: Execution
+        do {
+            try Task.checkCancellation()
+            execution = try Execution(
+                executableURL: executableURL,
+                arguments: arguments,
+                delay: delay
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ExecError.spawnFailed
+        }
+        return execution
+    }
+    private static func armTimeout(_ timeout: Duration, delay: Delay?, timedOut: OneShotFlag, execution: Execution) -> (
+        DispatchSourceTimer?, Task<Void, Never>?
+    ) {
+        let fireTimeout = { @Sendable in
+            timedOut.set()
+            execution.terminateThenKill()
+        }
+        // Built only on the branch that resumes it: a `DispatchSource` starts
+        // suspended, and releasing one that was never resumed traps in libdispatch.
+        var timeoutTimer: DispatchSourceTimer?
+        var timeoutTask: Task<Void, Never>?
+        if let delay {
+            timeoutTask = Task.detached { @Sendable in
+                do { try await delay(timeout) } catch { return }
+                fireTimeout()
+            }
+        } else {
+            let timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
+            timer.schedule(deadline: .now() + dispatchInterval(timeout))
+            timer.setEventHandler(handler: fireTimeout)
+            timer.resume()
+            timeoutTimer = timer
+        }
+        return (timeoutTimer, timeoutTask)
+    }
+    private static func collectOutput(_ execution: Execution, maximumOutputByteCount: Int, outputTooLarge: OneShotFlag) -> Task<Data, Never>
+    {
+        Task.detached { @Sendable in
+            await runBlocking {
+                var output = Data()
+                let reader = execution.stdoutPipe.fileHandleForReading
+                while let chunk = try? reader.read(upToCount: 8 * 1024), !chunk.isEmpty {
+                    guard output.count + chunk.count <= maximumOutputByteCount else {
+                        outputTooLarge.set()
+                        execution.terminateThenKill()
+                        break
+                    }
+                    output.append(chunk)
+                }
+                return output
+            }
+        }
+    }
     /// `DispatchTime` has no `+` for `Duration`, and the Dispatch paths above are the
     /// ones that must keep working when the cooperative pool is jammed.
     fileprivate static func dispatchInterval(_ duration: Duration) -> DispatchTimeInterval {
@@ -200,6 +213,9 @@ enum BoundedProcessRunner {
         return true
     }
 
+}
+
+extension BoundedProcessRunner {
     private final class Execution: @unchecked Sendable {
         let stdinPipe = Pipe()
         let stdoutPipe = Pipe()
@@ -217,22 +233,7 @@ enum BoundedProcessRunner {
             }
             defer { posix_spawn_file_actions_destroy(&fileActions) }
 
-            let stdinRead = stdinPipe.fileHandleForReading.fileDescriptor
-            let stdinWrite = stdinPipe.fileHandleForWriting.fileDescriptor
-            let stdoutRead = stdoutPipe.fileHandleForReading.fileDescriptor
-            let stdoutWrite = stdoutPipe.fileHandleForWriting.fileDescriptor
-            guard posix_spawn_file_actions_adddup2(&fileActions, stdinRead, STDIN_FILENO) == 0,
-                posix_spawn_file_actions_adddup2(&fileActions, stdoutWrite, STDOUT_FILENO) == 0,
-                posix_spawn_file_actions_addopen(
-                    &fileActions, STDERR_FILENO, "/dev/null", O_WRONLY, 0
-                ) == 0,
-                [stdinRead, stdinWrite, stdoutRead, stdoutWrite].allSatisfy({
-                    posix_spawn_file_actions_addclose(&fileActions, $0) == 0
-                })
-            else {
-                throw ExecError.spawnFailed
-            }
-
+            try configurePipes(&fileActions)
             var attributes: posix_spawnattr_t?
             guard posix_spawnattr_init(&attributes) == 0 else {
                 throw ExecError.spawnFailed
@@ -270,7 +271,25 @@ enum BoundedProcessRunner {
 
             try? stdinPipe.fileHandleForReading.close()
             try? stdoutPipe.fileHandleForWriting.close()
-            _ = fcntl(stdinWrite, F_SETNOSIGPIPE, 1)
+            _ = fcntl(stdinPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        }
+        private func configurePipes(_ fileActions: inout posix_spawn_file_actions_t?) throws {
+            let stdinRead = stdinPipe.fileHandleForReading.fileDescriptor
+            let stdinWrite = stdinPipe.fileHandleForWriting.fileDescriptor
+            let stdoutRead = stdoutPipe.fileHandleForReading.fileDescriptor
+            let stdoutWrite = stdoutPipe.fileHandleForWriting.fileDescriptor
+            guard posix_spawn_file_actions_adddup2(&fileActions, stdinRead, STDIN_FILENO) == 0,
+                posix_spawn_file_actions_adddup2(&fileActions, stdoutWrite, STDOUT_FILENO) == 0,
+                posix_spawn_file_actions_addopen(
+                    &fileActions, STDERR_FILENO, "/dev/null", O_WRONLY, 0
+                ) == 0,
+                [stdinRead, stdinWrite, stdoutRead, stdoutWrite].allSatisfy({
+                    posix_spawn_file_actions_addclose(&fileActions, $0) == 0
+                })
+            else {
+                throw ExecError.spawnFailed
+            }
+
         }
 
         func waitForExit() -> Int32 {

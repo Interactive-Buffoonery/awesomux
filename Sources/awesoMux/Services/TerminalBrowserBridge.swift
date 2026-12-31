@@ -76,23 +76,7 @@ final class TerminalBrowserBridge {
                 try? FileManager.default.removeItem(at: directory)
             }
         }
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        let path = socketPath.utf8CString
-        guard socketDescriptor >= 0, path.count <= MemoryLayout.size(ofValue: address.sun_path),
-            fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC) == 0,
-            fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0
-        else { throw POSIXError(.EIO) }
-        withUnsafeMutableBytes(of: &address.sun_path) { destination in
-            path.withUnsafeBytes { destination.copyBytes(from: $0) }
-        }
-        let bound = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-            }
-        }
-        guard bound == 0, listen(socketDescriptor, 8) == 0 else { throw POSIXError(.EIO) }
+        try Self.bindListener(socketDescriptor, socketPath: socketPath)
         let queue = DispatchQueue(label: "awesomux.terminal-browser", qos: .utility)
         let clients = DispatchSemaphore(value: 4)
         listener = DispatchSource.makeReadSource(fileDescriptor: socketDescriptor, queue: queue)
@@ -140,89 +124,24 @@ final class TerminalBrowserBridge {
         return await Task.detached(priority: .utility) { Self.executablePath(path) == target }.value
     }
 
-    static func response(
-        to request: Request, preparation: SplitPreparation?, deadline: ContinuousClock.Instant, store: SessionStore, runtime: GhosttyRuntime
-    ) async -> [String: Any] {
-        func error(_ message: String) -> [String: Any] { ["error": ["message": message]] }
-        if request.method == "hello" {
-            guard request.params.protocolVersion == 1 else {
-                return error(
-                    String(
-                        localized: "Unsupported protocol",
-                        comment: "Terminal Browser error when the client protocol version is not supported."))
+    private static func bindListener(_ socketDescriptor: Int32, socketPath: String) throws {
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let path = socketPath.utf8CString
+        guard socketDescriptor >= 0, path.count <= MemoryLayout.size(ofValue: address.sun_path),
+            fcntl(socketDescriptor, F_SETFD, FD_CLOEXEC) == 0,
+            fcntl(socketDescriptor, F_SETFL, O_NONBLOCK) == 0
+        else { throw POSIXError(.EIO) }
+        withUnsafeMutableBytes(of: &address.sun_path) { destination in
+            path.withUnsafeBytes { destination.copyBytes(from: $0) }
+        }
+        let bound = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(socketDescriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
-            return ["result": ["name": "awesoMux", "methods": ["getCurrentPane", "split"]]]
         }
-
-        guard request.method == "getCurrentPane" || request.method == "split" else {
-            return error(
-                String(
-                    localized: "Unsupported request",
-                    comment: "Terminal Browser error when the client requests an unknown method."))
-        }
-
-        guard let tty = request.params.tty,
-            let device = terminalDevice(tty),
-            let caller = request.caller,
-            terminalDevice(pid: caller.pid) == device,
-            let match = runtime.localAPIProcessSources().first(where: { _, source in
-                guard case .foreground(let pid) = source else { return false }
-                return terminalDevice(pid: pid) == device
-            }),
-            let workspaceID = store.localAPIWorkspaceIDs()[match.key],
-            let workspace = store.session(id: workspaceID),
-            let source = workspace.layout.pane(id: match.key),
-            case .local = source.executionPlan, !source.isBrowser, source.remoteHost == nil, source.pendingRemoteSSHTarget == nil,
-            !runtime.isCommandBridgeEnabled
-        else {
-            if request.method == "getCurrentPane" { return ["result": ["pane": NSNull()]] }
-            return error(
-                String(
-                    localized: "The caller must be in a local shell pane with the command bridge disabled",
-                    comment: "Terminal Browser error when the caller is not in an eligible local pane."))
-        }
-
-        let pane = Pane(id: source.id, tab: workspace.id)
-        if request.method == "getCurrentPane" {
-            return ["result": ["pane": ["id": pane.id.uuidString, "tab": pane.tab.uuidString]]]
-        }
-
-        guard request.params.from == pane,
-            store.selectedSessionID == workspace.id, workspace.activePaneID == source.id,
-            let preparation
-        else {
-            return error(
-                String(
-                    localized: "Only the active local pane can open a Terminal Browser split",
-                    comment: "Terminal Browser error when the caller tries to split a pane that is not active."))
-        }
-
-        if case .rejected(let message) = preparation { return error(message) }
-        guard case .launch(let command, let directory, let target) = preparation,
-            .now < deadline,
-            let newPane = store.splitPane(on: .right, in: workspace.id, workingDirectory: directory, browserTarget: target)
-        else {
-            return error(
-                String(
-                    localized: "Could not create the terminal split",
-                    comment: "Terminal Browser error when awesoMux cannot add a pane for the browser."))
-        }
-        runtime.noteInteractiveSplit(newPane, from: source.id)
-        let created = await withCheckedContinuation { completion in
-            runtime.queueTerminalBrowserLaunch(
-                paneID: newPane, command: command, deadline: deadline, completion: completion,
-                rollback: { [weak store] in
-                    guard let store, store.sessionIDContainingPane(newPane) == workspaceID,
-                        let layout = store.session(id: workspaceID)?.layout, layout.paneCount > 1
-                    else { return }
-                    _ = store.closePane(id: newPane, in: workspaceID, origin: .processExit)
-                })
-        }
-        if created { return ["result": [String: String]()] }
-        return error(
-            String(
-                localized: "Could not start Terminal Browser in the new pane",
-                comment: "Terminal Browser error when the new pane did not start the browser."))
+        guard bound == 0, listen(socketDescriptor, 8) == 0 else { throw POSIXError(.EIO) }
     }
 }
 
@@ -249,52 +168,60 @@ extension TerminalBrowserBridge {
         let waitDeadline = DispatchTime.now() + 3
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         let transport = LocalAPIIO(deadline: deadline, cancelled: { false })
+        guard let request = readRequest(from: socketDescriptor, transport: transport, peer: peer) else { return }
+        let preparation: SplitPreparation? =
+            if request.method != "split" {
+                nil
+            } else if executablePath(configuredExecutable) != approvedExecutable {
+                .executableChanged
+            } else {
+                prepareSplit(request, executable: approvedExecutable)
+            }
+        // The main actor never waits for socket I/O.
+        let finished = DispatchSemaphore(value: 0)
+        let reply = Mutex<Data?>(nil)
+        Task { @MainActor in
+            defer { finished.signal() }
+            guard .now < deadline else { return }
+            var response = await handle(request, preparation, deadline)
+            response["id"] = request.id
+            guard var data = try? JSONSerialization.data(withJSONObject: response) else { return }
+            data.append(10)
+            reply.withLock { $0 = data }
+        }
+        guard finished.wait(timeout: waitDeadline) == .success,
+            let data = reply.withLock({ $0 })
+        else { return }
+        sendReply(data, to: socketDescriptor, transport: transport)
+    }
+
+    private nonisolated static func readRequest(from socketDescriptor: Int32, transport: LocalAPIIO, peer: pid_t) -> Request? {
         var buffer = Data()
         var bytes = [UInt8](repeating: 0, count: 4096)
         while buffer.count <= 32_768 {
-            guard (try? transport.wait(socketDescriptor, events: Int16(POLLIN))) != nil else { return }
+            guard (try? transport.wait(socketDescriptor, events: Int16(POLLIN))) != nil else { return nil }
             let count = bytes.withUnsafeMutableBytes { recv(socketDescriptor, $0.baseAddress, $0.count, 0) }
             if count < 0, errno == EAGAIN || errno == EINTR { continue }
-            guard count > 0 else { return }
+            guard count > 0 else { return nil }
             buffer.append(contentsOf: bytes.prefix(count))
             guard let newline = buffer.firstIndex(of: 10) else { continue }
             guard newline <= 32_768,
                 let request = try? JSONDecoder().decode(Request.self, from: buffer.prefix(upTo: newline)),
                 request.caller?.pid == peer
-            else { return }
+            else { return nil }
+            return request
+        }
+        return nil
+    }
 
-            let preparation: SplitPreparation? =
-                if request.method != "split" {
-                    nil
-                } else if executablePath(configuredExecutable) != approvedExecutable {
-                    .executableChanged
-                } else {
-                    prepareSplit(request, executable: approvedExecutable)
-                }
-            // The main actor never waits for socket I/O.
-            let finished = DispatchSemaphore(value: 0)
-            let reply = Mutex<Data?>(nil)
-            Task { @MainActor in
-                defer { finished.signal() }
-                guard .now < deadline else { return }
-                var response = await handle(request, preparation, deadline)
-                response["id"] = request.id
-                guard var data = try? JSONSerialization.data(withJSONObject: response) else { return }
-                data.append(10)
-                reply.withLock { $0 = data }
-            }
-            guard finished.wait(timeout: waitDeadline) == .success,
-                let data = reply.withLock({ $0 })
-            else { return }
-            var offset = 0
-            while offset < data.count {
-                guard (try? transport.wait(socketDescriptor, events: Int16(POLLOUT))) != nil else { return }
-                let written = data.withUnsafeBytes { send(socketDescriptor, $0.baseAddress!.advanced(by: offset), data.count - offset, 0) }
-                if written < 0, errno == EAGAIN || errno == EINTR { continue }
-                guard written > 0 else { return }
-                offset += written
-            }
-            return
+    private nonisolated static func sendReply(_ data: Data, to socketDescriptor: Int32, transport: LocalAPIIO) {
+        var offset = 0
+        while offset < data.count {
+            guard (try? transport.wait(socketDescriptor, events: Int16(POLLOUT))) != nil else { return }
+            let written = data.withUnsafeBytes { send(socketDescriptor, $0.baseAddress!.advanced(by: offset), data.count - offset, 0) }
+            if written < 0, errno == EAGAIN || errno == EINTR { continue }
+            guard written > 0 else { return }
+            offset += written
         }
     }
 

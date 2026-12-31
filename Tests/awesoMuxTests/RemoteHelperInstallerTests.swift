@@ -15,19 +15,23 @@ struct RemoteHelperInstallerTests {
         for policy in WorkspaceConfig.RemoteHelperInstallPolicy.allCases {
             for answer in [false, true] {
                 var confirmations = 0
-                let approved = await RemoteHelperInstaller.approveInstallation(policy: { policy }) {
-                    confirmations += 1
-                    return answer
-                }
+                let approved = await RemoteHelperInstaller.approveInstallation(
+                    policy: { policy },
+                    confirmation: {
+                        confirmations += 1
+                        return answer
+                    })
                 #expect(confirmations == (policy == .ask ? 1 : 0))
                 #expect(approved == (policy == .alwaysInstall || (policy == .ask && answer)))
             }
         }
         var policy = WorkspaceConfig.RemoteHelperInstallPolicy.ask
-        let approved = await RemoteHelperInstaller.approveInstallation(policy: { policy }) {
-            policy = .neverAsk
-            return true
-        }
+        let approved = await RemoteHelperInstaller.approveInstallation(
+            policy: { policy },
+            confirmation: {
+                policy = .neverAsk
+                return true
+            })
         #expect(!approved)
     }
 
@@ -176,6 +180,9 @@ struct RemoteHelperInstallerTests {
         }
     }
 
+}
+
+extension RemoteHelperInstallerTests {
     @Test("platform gate identifies supported remote helper builds")
     func platformGate() {
         #expect(

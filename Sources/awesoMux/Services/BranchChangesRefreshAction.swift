@@ -28,7 +28,7 @@ struct BranchChangesRefreshAction {
         _ originatingDocumentID: DocumentPane.ID?,
         _ completion: @escaping @MainActor () -> Void
     ) {
-        runComparison(paneID, originatingDocumentID, .branchAndEdits, nil, { _ in }) { _ in completion() }
+        runComparison(paneID, originatingDocumentID, .branchAndEdits, nil, { _ in }, { _ in completion() })
     }
 
 }

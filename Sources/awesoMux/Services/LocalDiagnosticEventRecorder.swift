@@ -78,18 +78,8 @@ final class LocalDiagnosticEventRecorder {
         case .runtimeEventFileUnavailable:
             let summary = String(localized: "Runtime event file could not be read safely", comment: "Diagnostics event summary")
             return Presentation(severity: .error, category: .runtime, summary: summary, isMalformedOrDropped: false)
-        case .configurationReloaded(.manual):
-            let summary = String(localized: "Manual configuration reload succeeded", comment: "Diagnostics event summary")
-            return Presentation(severity: .info, category: .configuration, summary: summary, isMalformedOrDropped: false)
-        case .configurationReloaded(.watcher):
-            let summary = String(localized: "File watcher configuration reload succeeded", comment: "Diagnostics event summary")
-            return Presentation(severity: .info, category: .configuration, summary: summary, isMalformedOrDropped: false)
-        case .configurationRejected(.manual):
-            let summary = String(localized: "Manual configuration reload was rejected", comment: "Diagnostics event summary")
-            return Presentation(severity: .error, category: .configuration, summary: summary, isMalformedOrDropped: false)
-        case .configurationRejected(.watcher):
-            let summary = String(localized: "File watcher configuration reload was rejected", comment: "Diagnostics event summary")
-            return Presentation(severity: .error, category: .configuration, summary: summary, isMalformedOrDropped: false)
+        case .configurationReloaded(let trigger): return reloadPresentation(trigger)
+        case .configurationRejected(let trigger): return rejectionPresentation(trigger)
         case .configurationReset:
             let summary = String(localized: "Configuration was reset after the file was removed", comment: "Diagnostics event summary")
             return Presentation(severity: .warning, category: .configuration, summary: summary, isMalformedOrDropped: false)
@@ -97,26 +87,55 @@ final class LocalDiagnosticEventRecorder {
             let summary = String(
                 localized: "Configuration could not be reset after the file was removed", comment: "Diagnostics event summary")
             return Presentation(severity: .error, category: .configuration, summary: summary, isMalformedOrDropped: false)
-        case .restoreArchived:
-            let summary = String(
-                localized: "Saved workspaces could not be decoded; the original snapshot was archived", comment: "Diagnostics event summary"
-            )
-            return Presentation(severity: .error, category: .restore, summary: summary, isMalformedOrDropped: false)
-        case .restoreSanitized:
-            let summary = String(
-                localized: "Unsafe saved workspace fields were sanitized during restore", comment: "Diagnostics event summary")
-            return Presentation(severity: .warning, category: .restore, summary: summary, isMalformedOrDropped: false)
-        case .terminalReady:
-            return terminalInfo(String(localized: "Terminal runtime initialized", comment: "Diagnostics event summary"))
-        case .terminalReloaded:
-            return terminalInfo(String(localized: "Terminal runtime reloaded", comment: "Diagnostics event summary"))
-        case .terminalFailed:
-            let summary = String(localized: "Terminal runtime failed to initialize", comment: "Diagnostics event summary")
-            return Presentation(severity: .error, category: .terminal, summary: summary, isMalformedOrDropped: false)
+        case .restoreArchived, .restoreSanitized:
+            return restorePresentation(archived: input == .restoreArchived)
+        case .terminalReady, .terminalReloaded, .terminalFailed:
+            return terminalPresentation(input)
         case .processSamplingFailed:
             let summary = String(localized: "Process resource sample was unavailable", comment: "Diagnostics event summary")
             return Presentation(severity: .warning, category: .runtime, summary: summary, isMalformedOrDropped: false)
         }
     }
 
+    private static func restorePresentation(archived: Bool) -> Presentation {
+        if archived {
+            let summary = String(
+                localized: "Saved workspaces could not be decoded; the original snapshot was archived", comment: "Diagnostics event summary"
+            )
+            return Presentation(severity: .error, category: .restore, summary: summary, isMalformedOrDropped: false)
+        }
+        let summary = String(
+            localized: "Unsafe saved workspace fields were sanitized during restore", comment: "Diagnostics event summary")
+        return Presentation(severity: .warning, category: .restore, summary: summary, isMalformedOrDropped: false)
+    }
+    private static func terminalPresentation(_ input: LocalDiagnosticEventInput) -> Presentation {
+        if input == .terminalReady {
+            return terminalInfo(String(localized: "Terminal runtime initialized", comment: "Diagnostics event summary"))
+        }
+        if input == .terminalReloaded {
+            return terminalInfo(String(localized: "Terminal runtime reloaded", comment: "Diagnostics event summary"))
+        }
+        let summary = String(localized: "Terminal runtime failed to initialize", comment: "Diagnostics event summary")
+        return Presentation(severity: .error, category: .terminal, summary: summary, isMalformedOrDropped: false)
+    }
+    private static func reloadPresentation(_ trigger: LocalDiagnosticConfigurationTrigger) -> Presentation {
+        switch trigger {
+        case .manual:
+            let summary = String(localized: "Manual configuration reload succeeded", comment: "Diagnostics event summary")
+            return Presentation(severity: .info, category: .configuration, summary: summary, isMalformedOrDropped: false)
+        case .watcher:
+            let summary = String(localized: "File watcher configuration reload succeeded", comment: "Diagnostics event summary")
+            return Presentation(severity: .info, category: .configuration, summary: summary, isMalformedOrDropped: false)
+        }
+    }
+    private static func rejectionPresentation(_ trigger: LocalDiagnosticConfigurationTrigger) -> Presentation {
+        switch trigger {
+        case .manual:
+            let summary = String(localized: "Manual configuration reload was rejected", comment: "Diagnostics event summary")
+            return Presentation(severity: .error, category: .configuration, summary: summary, isMalformedOrDropped: false)
+        case .watcher:
+            let summary = String(localized: "File watcher configuration reload was rejected", comment: "Diagnostics event summary")
+            return Presentation(severity: .error, category: .configuration, summary: summary, isMalformedOrDropped: false)
+        }
+    }
 }

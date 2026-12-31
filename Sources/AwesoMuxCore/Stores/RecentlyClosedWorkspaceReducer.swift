@@ -312,6 +312,13 @@ extension RecentlyClosedWorkspaceReducer {
         }
     }
 
+    private static func availablePaneID(_ original: TerminalPane.ID, seen: inout Set<TerminalPane.ID>) -> TerminalPane.ID {
+        if seen.insert(original).inserted { return original }
+        var fresh = UUID()
+        while !seen.insert(fresh).inserted { fresh = UUID() }
+        return fresh
+    }
+
     private static func reidentifiedPane(
         _ pane: TerminalPane,
         indexHint: Int,
@@ -321,17 +328,8 @@ extension RecentlyClosedWorkspaceReducer {
     ) -> TerminalPane {
         // Keep the pane's own id so its agent runtime event file (keyed on
         // pane.id) reattaches; remint only if it collides with a live pane.
-        let newID: TerminalPane.ID
-        let preservedPaneID: Bool
-        if seenPaneIDs.insert(pane.id).inserted {
-            newID = pane.id
-            preservedPaneID = true
-        } else {
-            var fresh = UUID()
-            while !seenPaneIDs.insert(fresh).inserted { fresh = UUID() }
-            newID = fresh
-            preservedPaneID = false
-        }
+        let newID = availablePaneID(pane.id, seen: &seenPaneIDs)
+        let preservedPaneID = newID == pane.id
         let sanitisedTitle = SessionStoreText.restoredTitle(
             pane.title,
             fallbackForAgent: pane.agentKind,

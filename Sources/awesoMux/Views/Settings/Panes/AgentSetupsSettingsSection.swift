@@ -79,11 +79,12 @@ struct AgentSetupsSettingsSection: View {
             DecisionSheet(
                 title: String(localized: "Remove “\(setup.name)”?"),
                 detail: String(localized: "This removes the launch choice. Shared status hooks are unchanged."),
-                action: String(localized: "Remove"), cancel: { removing = nil }
-            ) {
-                store.remove(id: setup.id)
-                removing = nil
-            }
+                action: String(localized: "Remove"), cancel: { removing = nil },
+                accept: {
+                    store.remove(id: setup.id)
+                    removing = nil
+                }
+            )
         }
     }
 }
