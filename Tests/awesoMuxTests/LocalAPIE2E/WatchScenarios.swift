@@ -10,42 +10,9 @@
 
     extension LocalAPIE2E {
         @MainActor static func runWatchScenarios(helper: String, artifact: URL) async throws {
-            let home = artifact.appendingPathComponent("home").resolvingSymlinksInPath()
-            let environment = ProcessInfo.processInfo.environment
-            let support = try FileManager.default.url(
-                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
-            )
             let profile = AppRuntimeProfile.current
-            guard case .development(.some) = profile, Bundle.main.bundleURL.resolvingSymlinksInPath().path.hasPrefix(artifact.path + "/"),
-                support.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
-                environment["HOME"] == home.path, environment["XDG_CONFIG_HOME"] == artifact.path,
-                environment["SHELL"] == "/bin/sh", AmxBackend.bundledExecutableURL() != nil
-            else {
-                throw E2EFailure(
-                    message: """
-                        Run script/local-api-e2e/watch.sh for an isolated home, daemon directory and pinned amx
-                        Bundle: \(Bundle.main.bundleURL.path); profile: \(profile.environmentValue)
-                        Support: \(support.path); expected home: \(home.path); HOME: \(environment["HOME"] ?? "missing")
-                        Config: \(environment["XDG_CONFIG_HOME"] ?? "missing"); artifact: \(artifact.path)
-                        Shell: \(environment["SHELL"] ?? "missing"); bundled amx: \(AmxBackend.bundledExecutableURL()?.path ?? "missing")
-                        """)
-            }
+            let home = try prepareWatchEnvironment(profile: profile, artifact: artifact)
             let daemonDirectory = profile.amxSocketDirectoryPath
-            guard mkdir(daemonDirectory, 0o700) == 0 else {
-                throw E2EFailure(message: "Could not reserve fresh daemon directory \(daemonDirectory)")
-            }
-            do {
-                try daemonDirectory.write(to: artifact.appendingPathComponent("daemon-directory"), atomically: true, encoding: .utf8)
-            } catch {
-                _ = rmdir(daemonDirectory)
-                throw error
-            }
-
-            let config = artifact.appendingPathComponent("ghostty")
-            try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
-            try "command = /usr/bin/env \"HOME=\(home.path)\" ENV=/dev/null /bin/sh\nshell-integration = none\n".write(
-                to: config.appendingPathComponent("config.ghostty"), atomically: true, encoding: .utf8
-            )
             _ = NSApplication.shared
             let runtime = GhosttyRuntime()
             guard runtime.isReady else { throw E2EFailure(message: "Ghostty runtime did not initialize") }
@@ -104,13 +71,115 @@
                 for owned in [pane, frontPane, legacy, reloadPane] { _ = await AmxBackend.killSession(owned.terminalSessionID) }
             }
 
+            func track(_ child: Process) { children.append(child) }
+            let scenario = WatchJourney(
+                helper: helper, artifact: artifact, home: home, profile: profile, frontPane: frontPane, pane: pane, remote: remote,
+                legacy: legacy, reloadPane: reloadPane, front: front, back: back, legacyWorkspace: legacyWorkspace, store: store,
+                runtime: runtime, access: access, observer: observer, controller: controller, amx: amx, name: name, id: id, track: track)
+            do {
+                try await scenario.checkDaemonAccess()
+                try await scenario.checkWatchAdmission()
+                let target = try await scenario.bootstrapWatch()
+                let (streams, replacement) = try await scenario.checkWatchCapacity(target)
+                try await scenario.checkScopeChanges(target, streams: streams, replacement: replacement)
+                try await scenario.checkWatchTeardown()
+                await cleanup()
+            } catch {
+                await cleanup()
+                throw error
+            }
+        }
+
+        @MainActor private static func prepareWatchEnvironment(profile: AppRuntimeProfile, artifact: URL) throws -> URL {
+            let home = artifact.appendingPathComponent("home").resolvingSymlinksInPath()
+            let environment = ProcessInfo.processInfo.environment
+            let support = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+            )
+            guard case .development(.some) = profile, Bundle.main.bundleURL.resolvingSymlinksInPath().path.hasPrefix(artifact.path + "/"),
+                support.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"),
+                environment["HOME"] == home.path, environment["XDG_CONFIG_HOME"] == artifact.path,
+                environment["SHELL"] == "/bin/sh", AmxBackend.bundledExecutableURL() != nil
+            else {
+                throw E2EFailure(
+                    message: """
+                        Run script/local-api-e2e/watch.sh for an isolated home, daemon directory and pinned amx
+                        Bundle: \(Bundle.main.bundleURL.path); profile: \(profile.environmentValue)
+                        Support: \(support.path); expected home: \(home.path); HOME: \(environment["HOME"] ?? "missing")
+                        Config: \(environment["XDG_CONFIG_HOME"] ?? "missing"); artifact: \(artifact.path)
+                        Shell: \(environment["SHELL"] ?? "missing"); bundled amx: \(AmxBackend.bundledExecutableURL()?.path ?? "missing")
+                        """)
+            }
+            let daemonDirectory = profile.amxSocketDirectoryPath
+            guard mkdir(daemonDirectory, 0o700) == 0 else {
+                throw E2EFailure(message: "Could not reserve fresh daemon directory \(daemonDirectory)")
+            }
+            do {
+                try daemonDirectory.write(to: artifact.appendingPathComponent("daemon-directory"), atomically: true, encoding: .utf8)
+            } catch {
+                _ = rmdir(daemonDirectory)
+                throw error
+            }
+
+            let config = artifact.appendingPathComponent("ghostty")
+            try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+            try "command = /usr/bin/env \"HOME=\(home.path)\" ENV=/dev/null /bin/sh\nshell-integration = none\n".write(
+                to: config.appendingPathComponent("config.ghostty"), atomically: true, encoding: .utf8
+            )
+            return home
+        }
+
+        @MainActor private static func drainCleanExitBeforeWatchWrites(
+            release: URL, channel: AmxStatusChannel, watcher: AmxStatusFileWatcher
+        ) throws {
+            // Hold this main-actor turn until the real attach reports the exit,
+            // so supervision starts before the watch can commit its last output.
+            try Data().write(to: release)
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            repeat {
+                if let status = try? String(contentsOf: channel.fileURL, encoding: .utf8),
+                    AmxStatusEvent.parseLines(status, expectedToken: channel.token).contains(where: {
+                        $0.kind == .sessionEnd(reason: .shellExit, code: 0)
+                    })
+                {
+                    watcher.drainPendingEvents()
+                    return
+                }
+                usleep(5_000)
+            } while ContinuousClock.now < deadline
+            throw E2EFailure(message: "The zmx attach did not report the clean shell exit")
+        }
+
+        @MainActor private struct WatchJourney {
+            let helper: String
+            let artifact: URL
+            let home: URL
+            let profile: AppRuntimeProfile
+            let frontPane: TerminalPane
+            let pane: TerminalPane
+            let remote: TerminalPane
+            let legacy: TerminalPane
+            let reloadPane: TerminalPane
+            let front: TerminalSession
+            let back: TerminalSession
+            let legacyWorkspace: TerminalSession
+            let store: SessionStore
+            let runtime: GhosttyRuntime
+            let access: LocalAPIAccessStore
+            let observer: LocalAPIConnectionGrant
+            let controller: LocalAPIConnectionGrant
+            let amx: BoundedCommandRunner
+            let name: [String]
+            let id: [String]
+            let track: @MainActor (Process) -> Void
+
             func check(_ condition: Bool, _ label: String) throws {
                 guard condition else { throw E2EFailure(message: label) }
                 print("PASS: \(label)")
             }
 
             func call(_ operation: LocalAPIOperation, _ args: [String]) async throws -> LocalAPIResponse {
-                try await callHelper(
+                try await LocalAPIE2E.callHelper(
                     helper: helper, profile: profile.environmentValue, name: controller.label, operation: operation, extra: args
                 )
             }
@@ -119,7 +188,7 @@
                 let child = try WatchChild(
                     helper: helper, profile: profile.environmentValue, grant: grant, args: args, artifact: artifact, label: label
                 )
-                children.append(child.process)
+                track(child.process)
                 return child
             }
 
@@ -157,13 +226,13 @@
                 guard let view = runtime.cachedSurfaceView(for: pane.id),
                     let channel = view.commandBridgeEnactor.statusChannel, let watcher = view.commandBridgeEnactor.statusWatcher
                 else { throw E2EFailure(message: "Missing the exiting shell's status feed") }
-                try drainCleanExitBeforeWatchWrites(release: release, channel: channel, watcher: watcher)
+                try LocalAPIE2E.drainCleanExitBeforeWatchWrites(release: release, channel: channel, watcher: watcher)
                 guard view.commandBridgeEnactor.exitProbeInFlight, view.surface != nil else {
                     throw E2EFailure(message: "Clean exit did not start draining the active watch")
                 }
             }
 
-            do {
+            func checkDaemonAccess() async throws {
                 runtime.configureCommandBridgeEnabledProvider { true }
                 let recovery = AmxBackend.bridgeAttachCommand(
                     for: remote.terminalSessionID, status: nil, remote: remote.executionPlan.remoteTarget!,
@@ -208,6 +277,9 @@
                     "Pasting into an older session preserves its upgrade notice"
                 )
                 runtime.discardSurface(for: legacy.id)
+            }
+
+            func checkWatchAdmission() async throws {
                 runtime.configureCommandBridgeEnabledProvider { false }
                 try access.setGloballyEnabled(true)
                 let off = try watch("bridge-off", grant: controller.label, name)
@@ -226,6 +298,9 @@
                 let outOfScope = try watch("out-of-scope", grant: observer.label, ["--pane", front.activePaneID.uuidString])
                 try await outOfScope.expectError("not_found")
 
+            }
+
+            func bootstrapWatch() async throws -> LocalAPIPane {
                 let restored = try await call(.list, [])
                 guard let restoredTarget = restored.panes?.first(where: { $0.paneID == pane.id }) else {
                     throw E2EFailure(message: "Restored watch target missing from list")
@@ -245,7 +320,7 @@
                         && store.selectedSessionID == front.id && store.session(id: front.id)?.activePaneID == front.activePaneID,
                     "Pinned Control watch starts a restored Codex pane headlessly and returns its new shell target"
                 )
-                let pin = id + ["--target-version", target.targetVersion.uuidString]
+
                 try await send("printf 'FIXTURE_%s:%s\\n' \"$SHELL\" \"$HOME\"")
                 let isolatedShell = Data("FIXTURE_/bin/sh:\(home.path)".utf8)
                 try await bootstrap.wait { WatchChild.bytes("output", in: $0).range(of: isolatedShell) != nil }
@@ -257,6 +332,11 @@
                 let stale = try watch("stale", grant: observer.label, id + ["--target-version", UUID().uuidString])
                 try await stale.expectError("stale_target")
 
+                return target
+            }
+
+            func checkWatchCapacity(_ target: LocalAPIPane) async throws -> ([WatchChild], WatchChild) {
+                let pin = id + ["--target-version", target.targetVersion.uuidString]
                 let streams = try (0..<4).map { try watch("stream-\($0)", grant: observer.label, $0 == 0 ? name : pin) }
                 for stream in streams {
                     try await stream.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
@@ -292,6 +372,11 @@
                 try await slow.expectError("transport_failure")
                 try check(replacement.process.isRunning, "A stalled watch drops while a draining watch receives later output")
 
+                return (streams, replacement)
+            }
+
+            func checkScopeChanges(_ target: LocalAPIPane, streams: [WatchChild], replacement: WatchChild) async throws {
+                let pin = id + ["--target-version", target.targetVersion.uuidString]
                 try await send("printf 'IDLE_%s\\n' READY; /bin/sleep 20")
                 for stream in [replacement] + streams.dropFirst(2) {
                     try await stream.wait { WatchChild.bytes("output", in: $0).range(of: Data("IDLE_READY".utf8)) != nil }
@@ -316,7 +401,9 @@
                     throw E2EFailure(message: "Moved pane missing from list")
                 }
                 try check(movedTarget.targetVersion != target.targetVersion, "An idle watch ends when a pane moves away and back")
+            }
 
+            func checkWatchTeardown() async throws {
                 let global = try watch("global-off", grant: controller.label, id)
                 try await global.wait { $0.contains { $0["type"] as? String == "snapshot_end" } }
                 try access.setGloballyEnabled(false)
@@ -357,32 +444,7 @@
                         "Watch client rejects a Control close request before it can close the pane"
                     )
                 }
-                await cleanup()
-            } catch {
-                await cleanup()
-                throw error
             }
-        }
-
-        @MainActor private static func drainCleanExitBeforeWatchWrites(
-            release: URL, channel: AmxStatusChannel, watcher: AmxStatusFileWatcher
-        ) throws {
-            // Hold this main-actor turn until the real attach reports the exit,
-            // so supervision starts before the watch can commit its last output.
-            try Data().write(to: release)
-            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-            repeat {
-                if let status = try? String(contentsOf: channel.fileURL, encoding: .utf8),
-                    AmxStatusEvent.parseLines(status, expectedToken: channel.token).contains(where: {
-                        $0.kind == .sessionEnd(reason: .shellExit, code: 0)
-                    })
-                {
-                    watcher.drainPendingEvents()
-                    return
-                }
-                usleep(5_000)
-            } while ContinuousClock.now < deadline
-            throw E2EFailure(message: "The zmx attach did not report the clean shell exit")
         }
     }
 

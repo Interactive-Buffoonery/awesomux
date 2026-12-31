@@ -13,7 +13,7 @@ extension RemoteHandoffTests {
     struct RemoteHandoffRemediationTests {
         @Test(
             "Linux install and update use verified architecture and version matched artifacts, then require another paste",
-            arguments: [RemoteHelperInstaller.LinuxArchitecture.aarch64, .x86_64],
+            arguments: [RemoteHelperInstaller.LinuxArchitecture.aarch64, .intel64],
             [RemoteHelperInstaller.Capability.missing, .incompatible]
         )
         func linuxRemediation(

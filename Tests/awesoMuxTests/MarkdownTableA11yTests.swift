@@ -10,13 +10,20 @@ import Testing
 
 @MainActor
 private final class FixedStyleScrollView: NSScrollView {
-    var requestedStyle: NSScroller.Style = .overlay
+    var requestedStyle: NSScroller.Style?
 
     // AppKit reconciles scroller styles with system preferences during layout.
     override var scrollerStyle: NSScroller.Style {
         get { super.scrollerStyle }
-        set { super.scrollerStyle = requestedStyle }
+        set { super.scrollerStyle = requestedStyle ?? newValue }
     }
+}
+
+private struct WideTableHarness {
+    let scrollView: NSScrollView
+    let textView: NSTextView
+    let coordinator: MarkdownTextViewCoordinator
+    let attr: NSMutableAttributedString
 }
 
 /// TextKit 2 text view inside a scroll view, configured like `makeNSView` after
@@ -28,12 +35,7 @@ private final class FixedStyleScrollView: NSScrollView {
 @MainActor
 private func makeWideTableHarness(
     source: String, paneWidth: CGFloat = 300, scrollerStyle: NSScroller.Style = .overlay
-) -> (
-    scrollView: NSScrollView,
-    textView: NSTextView,
-    coordinator: MarkdownTextViewCoordinator,
-    attr: NSMutableAttributedString
-) {
+) -> WideTableHarness {
     let scrollView = FixedStyleScrollView(frame: NSRect(x: 0, y: 0, width: paneWidth, height: 400))
     scrollView.requestedStyle = scrollerStyle
     // Deterministic wrap basis: the machine-dependent default (legacy when a
@@ -63,7 +65,7 @@ private func makeWideTableHarness(
     coordinator.lastDoc = doc
     coordinator.currentAttr = attr
     coordinator.noteStorageReplaced()
-    return (scrollView, textView, coordinator, attr)
+    return WideTableHarness(scrollView: scrollView, textView: textView, coordinator: coordinator, attr: attr)
 }
 
 @MainActor
@@ -94,9 +96,11 @@ struct WideTableOverflowTests {
     @Test("prose wraps at the pane width while a wide table overflows it")
     func proseWrapsWideTableOverflows() throws {
         let prose = (1...80).map { "word\($0)" }.joined(separator: " ")
-        let (_, textView, _, attr) = makeWideTableHarness(
+        let harness = makeWideTableHarness(
             source: prose + "\n\n" + wideTableSource
         )
+        let textView = harness.textView
+        let attr = harness.attr
 
         let text = attr.string as NSString
         let proseRange = text.range(of: prose)
@@ -130,9 +134,12 @@ struct WideTableOverflowTests {
     @Test("source-anchor restore preserves the horizontal scroll position")
     func anchorRestorePreservesHorizontalScroll() {
         let prose = "Intro paragraph before the table."
-        let (scrollView, textView, coordinator, _) = makeWideTableHarness(
+        let harness = makeWideTableHarness(
             source: prose + "\n\n" + wideTableSource
         )
+        let scrollView = harness.scrollView
+        let textView = harness.textView
+        let coordinator = harness.coordinator
         #expect(textView.frame.width > 300, "premise: horizontal range exists")
 
         textView.scroll(NSPoint(x: 120, y: 0))
@@ -149,7 +156,11 @@ struct WideTableOverflowTests {
     @Test("a clip-view notification rewraps visible prose", arguments: [NSScroller.Style.overlay, .legacy])
     func resizeNotificationRewrapsProse(scrollerStyle: NSScroller.Style) async throws {
         let prose = (1...80).map { "word\($0)" }.joined(separator: " ")
-        let (scroll, text, coordinator, attr) = makeWideTableHarness(source: prose, scrollerStyle: scrollerStyle)
+        let harness = makeWideTableHarness(source: prose, scrollerStyle: scrollerStyle)
+        let scroll = harness.scrollView
+        let text = harness.textView
+        let coordinator = harness.coordinator
+        let attr = harness.attr
         let range = (attr.string as NSString).range(of: prose)
         let before = try #require(CommentBadgeOverlay.cellRectInTextView(range: range, in: text))
         scroll.contentView.postsFrameChangedNotifications = true
@@ -243,19 +254,30 @@ struct TableAXLazyMaterializationTests {
 
     private static let source = "| Name | Status |\n| - | - |\n| Rocket | Good |\n| Bella | Fine |"
 
+    private struct OverlayHarness {
+        let scrollView: NSScrollView
+        let textView: NSTextView
+        let overlay: CommentBadgeOverlay
+    }
+
     private func makeOverlay(
         source: String = TableAXLazyMaterializationTests.source
-    ) -> (scrollView: NSScrollView, textView: NSTextView, overlay: CommentBadgeOverlay) {
-        let (scrollView, textView, _, attr) = makeWideTableHarness(source: source)
+    ) -> OverlayHarness {
+        let harness = makeWideTableHarness(source: source)
+        let scrollView = harness.scrollView
+        let textView = harness.textView
+        let attr = harness.attr
         let overlay = CommentBadgeOverlay(frame: textView.bounds)
         textView.addSubview(overlay)
         overlay.updateBadges(attr: attr, textView: textView)
-        return (scrollView, textView, overlay)
+        return OverlayHarness(scrollView: scrollView, textView: textView, overlay: overlay)
     }
 
     @Test("a structural change drops the built tree and the next query rebuilds it")
     func structuralChangeInvalidates() throws {
-        let (_, textView, overlay) = makeOverlay()
+        let harness = makeOverlay()
+        let textView = harness.textView
+        let overlay = harness.overlay
         let original = try #require(overlay.tableAccessibilityElements.first)
         let originalRows = try #require(original.accessibilityRows() as? [NSAccessibilityElement])
         let originalCells = try #require(originalRows[1].accessibilityChildren() as? [NSAccessibilityElement])
@@ -278,7 +300,9 @@ struct TableAXLazyMaterializationTests {
             emptyRow
             ? "| A | B |\n| - | - |\n| x | y |\n|  |  |\n| z | w |"
             : Self.source
-        let (scrollView, _, overlay) = makeOverlay(source: source)
+        let harness = makeOverlay(source: source)
+        let scrollView = harness.scrollView
+        let overlay = harness.overlay
         let rowCount = emptyRow ? 4 : 3
 
         // The whole point of deferring: the tree is built by the first query,

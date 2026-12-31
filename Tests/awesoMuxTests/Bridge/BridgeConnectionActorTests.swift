@@ -51,7 +51,7 @@ struct BridgeConnectionActorTests {
         if bogusHello {
             try squatter.write(
                 try BridgeHandshake.hello(
-                    proto: "awesomux-bridge-v1", token: "bogus", session: "session", ts: 1, helper: "test"
+                    proto: "awesomux-bridge-v1", token: "bogus", session: "session", timestamp: 1, helper: "test"
                 ).encodedLine())
             _ = try await nextFrame(from: actor.frames)
         }
@@ -63,7 +63,7 @@ struct BridgeConnectionActorTests {
             delivery.frame
                 == .handshake(
                     .hello(
-                        proto: "awesomux-bridge-v1", token: "token", session: "session", ts: 1, helper: "test"
+                        proto: "awesomux-bridge-v1", token: "token", session: "session", timestamp: 1, helper: "test"
                     )))
     }
 
@@ -79,7 +79,7 @@ struct BridgeConnectionActorTests {
             _ = try await nextFrame(from: actor.frames)
             try client.write(helloLine)
         case "inbound-ack":
-            try client.write(try BridgeHandshake.helloAck(session: "session", proto: "awesomux-bridge-v1", ts: 1).encodedLine())
+            try client.write(try BridgeHandshake.helloAck(session: "session", proto: "awesomux-bridge-v1", timestamp: 1).encodedLine())
         case "envelope-first":
             try client.write(try envelope(.paneRename(title: "premature"), id: "before-hello").encodedLine())
         default: Issue.record("Unknown violation")
@@ -162,13 +162,15 @@ struct BridgeConnectionActorTests {
         #expect(second.replacedConnection == oldHello.connection)
         #expect(second.generation != first.generation)
         #expect(await oldClient.waitForEOF(timeoutMilliseconds: 10_000))
-        #expect(await actor.send(.helloAck(session: "session", proto: "awesomux-bridge-v1", ts: 2), generation: first.generation) == false)
+        #expect(
+            await actor.send(.helloAck(session: "session", proto: "awesomux-bridge-v1", timestamp: 2), generation: first.generation)
+                == false)
         #expect(await newClient.waitForReadable(timeoutMilliseconds: 50) == false)
-        #expect(await actor.send(.helloAck(session: "session", proto: "awesomux-bridge-v1", ts: 2), generation: second.generation))
+        #expect(await actor.send(.helloAck(session: "session", proto: "awesomux-bridge-v1", timestamp: 2), generation: second.generation))
         #expect(
             BridgeHandshake.parse(line: try await newClient.readLine())
                 == .helloAck(
-                    session: "session", proto: "awesomux-bridge-v1", ts: 2
+                    session: "session", proto: "awesomux-bridge-v1", timestamp: 2
                 ))
     }
 
@@ -190,7 +192,7 @@ struct BridgeConnectionActorTests {
     private var helloLine: String {
         get throws {
             try BridgeHandshake.hello(
-                proto: "awesomux-bridge-v1", token: "token", session: "session", ts: 1, helper: "test"
+                proto: "awesomux-bridge-v1", token: "token", session: "session", timestamp: 1, helper: "test"
             ).encodedLine()
         }
     }

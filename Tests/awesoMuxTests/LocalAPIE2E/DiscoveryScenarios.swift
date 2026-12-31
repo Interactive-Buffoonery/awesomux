@@ -39,16 +39,7 @@
             }
 
             func run(_ arguments: [String], sandboxed: Bool = false) async throws -> (status: Int32, stdout: String) {
-                try await Task.detached {
-                    let process = Process()
-                    process.executableURL = URL(fileURLWithPath: sandboxed ? "/usr/bin/sandbox-exec" : helper)
-                    process.arguments =
-                        sandboxed ? ["-p", "(version 1)(allow default)(deny network-outbound)", helper] + arguments : arguments
-                    defer { if process.isRunning { process.terminate() } }
-                    let output = try captureOutput(of: process, deadline: .seconds(10))
-                    if !output.stderr.isEmpty { print(output.stderr) }
-                    return (process.terminationStatus, output.stdout)
-                }.value
+                try await runDiscoveryHelper(helper, arguments: arguments, sandboxed: sandboxed)
             }
 
             var failures: [String] = []
@@ -121,6 +112,21 @@
                 "unreadable endpoint directory reports insecure_endpoint", output: restricted.stdout
             )
             guard failures.isEmpty else { throw E2EFailure(message: failures.joined(separator: "\n")) }
+        }
+
+        private static func runDiscoveryHelper(
+            _ helper: String, arguments: [String], sandboxed: Bool
+        ) async throws -> (status: Int32, stdout: String) {
+            try await Task.detached {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: sandboxed ? "/usr/bin/sandbox-exec" : helper)
+                process.arguments =
+                    sandboxed ? ["-p", "(version 1)(allow default)(deny network-outbound)", helper] + arguments : arguments
+                defer { if process.isRunning { process.terminate() } }
+                let output = try captureOutput(of: process, deadline: .seconds(10))
+                if !output.stderr.isEmpty { print(output.stderr) }
+                return (process.terminationStatus, output.stdout)
+            }.value
         }
     }
 #endif

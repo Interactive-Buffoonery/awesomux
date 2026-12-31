@@ -144,7 +144,9 @@ struct BridgeGenerationRegistryTests {
             }
         }
     }
+}
 
+extension BridgeGenerationRegistryTests {
     // MARK: - Idempotency + unknown session
 
     @Test("teardown deletes its own captured path, never a successor re-mint's")
@@ -280,7 +282,9 @@ struct BridgeGenerationRegistryTests {
         await remoteCleanup.release()
         await teardown.value
     }
+}
 
+extension BridgeGenerationRegistryTests {
     // MARK: - App-quit sweep
 
     @Test("the quit sweep runs exact-path cancel + rm for every live generation")

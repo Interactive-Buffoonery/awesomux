@@ -18,7 +18,7 @@ struct BridgeConnectionSupervisorTests {
             #expect(
                 BridgeHandshake.parse(line: ackLine)
                     == .helloAck(
-                        session: "session", proto: "awesomux-bridge-v1", ts: 42
+                        session: "session", proto: "awesomux-bridge-v1", timestamp: 42
                     ))
         }
     }
@@ -32,7 +32,7 @@ struct BridgeConnectionSupervisorTests {
             // would turn this into a silent close instead of a nack.
             try client.write(
                 try BridgeHandshake.hello(
-                    proto: "awesomux-bridge-v2", token: "also-wrong", session: "session", ts: 1, helper: "test"
+                    proto: "awesomux-bridge-v2", token: "also-wrong", session: "session", timestamp: 1, helper: "test"
                 ).encodedLine())
 
             let nackLine = try await client.readLine()
@@ -51,7 +51,7 @@ struct BridgeConnectionSupervisorTests {
             let client = try UnixSocketClient(path: path)
             try client.write(
                 try BridgeHandshake.hello(
-                    proto: "awesomux-bridge-v1", token: token, session: session, ts: 1, helper: "test"
+                    proto: "awesomux-bridge-v1", token: token, session: session, timestamp: 1, helper: "test"
                 ).encodedLine())
             #expect(await client.waitForEOF(timeoutMilliseconds: 10_000))
             #expect(await recorder.lostConnections.values.isEmpty)
@@ -116,7 +116,7 @@ struct BridgeConnectionSupervisorTests {
     private var helloLine: String {
         get throws {
             try BridgeHandshake.hello(
-                proto: "awesomux-bridge-v1", token: "token", session: "session", ts: 1, helper: "test"
+                proto: "awesomux-bridge-v1", token: "token", session: "session", timestamp: 1, helper: "test"
             ).encodedLine()
         }
     }

@@ -81,7 +81,9 @@ struct BranchChangesOpenerTests {
     ) -> BoundedCommandResult {
         .success(Data("\(root.path)\n\(head)\n\(base)\n\(headRef)\n".utf8))
     }
+}
 
+extension BranchChangesOpenerTests {
     // MARK: - The subprocess gate
 
     enum SubprocessAdmissionCase: String, CaseIterable {
@@ -209,7 +211,9 @@ struct BranchChangesOpenerTests {
             }
         )
     }
+}
 
+extension BranchChangesOpenerTests {
     // MARK: - Base resolution ladder
 
     struct BaseRefCase: Sendable {
@@ -305,7 +309,9 @@ struct BranchChangesOpenerTests {
             try await checkUnreadableBookendFailsClosed()
         }
     }
+}
 
+extension BranchChangesOpenerTests {
     private func checkTruncatedListingIsNotMissingBase() async throws {
         let repository = try ValidatedRepository()
         defer { repository.remove() }
@@ -455,7 +461,9 @@ struct BranchChangesOpenerTests {
         )
         #expect(result == .failure(.repositoryChanged))
     }
+}
 
+extension BranchChangesOpenerTests {
     // MARK: - Diff outcomes
 
     @Test("a truncated diff is rendered and marked incomplete")
@@ -664,7 +672,9 @@ struct BranchChangesOpenerTests {
         #expect(!references.branchChanges.contains(userFile))
         #expect(references.agentTranscripts.isEmpty)
     }
+}
 
+extension BranchChangesOpenerTests {
     // MARK: - Integration
 
     @Test("a .git file redirected to an unrelated repository is refused")

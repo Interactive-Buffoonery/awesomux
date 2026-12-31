@@ -70,6 +70,11 @@ struct SidebarHoverIntegrationTests {
 
     @Test("stale or mismatched pane drops preserve gesture identity")
     func staleOrMismatchedPaneDropNeverMovesAPane() throws {
+        checkHoverPublication()
+        try checkDropGenerations()
+    }
+
+    private func checkHoverPublication() {
         #expect(
             SidebarDragPointerPolicy.hoverPublication(
                 isDragActive: true,
@@ -90,7 +95,9 @@ struct SidebarHoverIntegrationTests {
                 wasDragActive: false,
                 resampledPointerInside: false
             ) == nil)
+    }
 
+    private func checkDropGenerations() throws {
         // A drop decoder can finish after AppKit ends this drag or a newer drag.
         // Only the captured generation may move the captured running pane.
         let first = TerminalPane(title: "first", workingDirectory: "~", executionPlan: .local)

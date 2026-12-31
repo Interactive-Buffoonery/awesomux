@@ -168,7 +168,9 @@ struct BridgeAttachAssemblyTests {
             )
         }
     }
+}
 
+extension BridgeAttachAssemblyTests {
     // MARK: - State-file write — the exec-channel command
 
     @Test("state-file write keeps secrets on stdin and quotes the captured path")
@@ -220,12 +222,18 @@ struct BridgeAttachAssemblyTests {
     @Test("state-file write's directory gate behaves identically under GNU and BSD stat")
     func stateFileWriteDirectoryGateIsPortable() throws {
         let uid = String(getuid())
-        let cases: [(owner: String, mode: String, publishes: Bool, expectation: String)] = [
-            (uid, "700", true, "an owner-only 0700 directory publishes"),
-            ("4294967294", "700", false, "a directory owned by another user is rejected"),
-            (uid, "755", false, "a group/world-accessible directory is rejected"),
-            ("", "", false, "empty stat output fails closed"),
-            ("drwx------", "drwx------", false, "malformed stat output fails closed"),
+        struct DirectoryProbe {
+            let owner: String
+            let mode: String
+            let publishes: Bool
+            let expectation: String
+        }
+        let cases: [DirectoryProbe] = [
+            .init(owner: uid, mode: "700", publishes: true, expectation: "an owner-only 0700 directory publishes"),
+            .init(owner: "4294967294", mode: "700", publishes: false, expectation: "a directory owned by another user is rejected"),
+            .init(owner: uid, mode: "755", publishes: false, expectation: "a group/world-accessible directory is rejected"),
+            .init(owner: "", mode: "", publishes: false, expectation: "empty stat output fails closed"),
+            .init(owner: "drwx------", mode: "drwx------", publishes: false, expectation: "malformed stat output fails closed"),
         ]
         for dialect in Self.statDialects {
             for probe in cases {
@@ -269,7 +277,9 @@ struct BridgeAttachAssemblyTests {
         #expect(!write.command.contains("/Users/e'd"))
         #expect(write.command.contains("/Users/e'\\''"))
     }
+}
 
+extension BridgeAttachAssemblyTests {
     @Test("state write cannot interleave with an identity-checked stale delete")
     func stateWriteSerializesWithStaleDelete() async throws {
         let fileManager = FileManager.default
@@ -422,7 +432,9 @@ struct BridgeAttachAssemblyTests {
         #expect(second.terminationStatus == 0)
         #expect(!fileManager.fileExists(atPath: lockURL.path))
     }
+}
 
+extension BridgeAttachAssemblyTests {
     @Test("an owner publishing its lease cannot have its empty lock parent stolen")
     func publishingLeaseCannotHaveParentStolen() async throws {
         let fileManager = FileManager.default
@@ -610,7 +622,9 @@ struct BridgeAttachAssemblyTests {
         #expect(second.terminationStatus == 0)
         #expect(fileManager.fileExists(atPath: secondEnteredURL.path))
     }
+}
 
+extension BridgeAttachAssemblyTests {
     @Test("a reused live PID with a different process identity is stale")
     func reusedPIDLeaseIsRecovered() async throws {
         let fileManager = FileManager.default
@@ -711,7 +725,9 @@ struct BridgeAttachAssemblyTests {
         #expect(!command.contains("exec \"$SHELL\""))
         #expect(command.contains("'AMX_STATUS_FILE=/tmp/amx/abc123.status.jsonl'"))
     }
+}
 
+extension BridgeAttachAssemblyTests {
     // MARK: - Scrub anchor: exact-name -u tokens, no globs
 
     /// Extracts the value following each `-u` flag — exact names only, never
@@ -791,7 +807,9 @@ struct BridgeAttachAssemblyTests {
         // Remote + status still scrubs the agent keys.
         #expect(scrubbedNames(in: command).isSuperset(of: Self.sshCrossingScrubKeys))
     }
+}
 
+extension BridgeAttachAssemblyTests {
     private struct StatDialect {
         let name: String
         let script: String

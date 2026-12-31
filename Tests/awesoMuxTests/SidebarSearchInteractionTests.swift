@@ -150,41 +150,7 @@ private final class SidebarSearchHostedFixture {
             pinnedSessionIDs: sessions.first.map { [$0.id] } ?? []
         )
         runtime = GhosttyRuntime()
-        let settings = AppSettingsStore(legacySnapshotProvider: { nil })
-        let sidebarRoot = SidebarView(
-            sessionStore: store,
-            ghosttyRuntime: runtime,
-            workspacesWithBackgroundedFloatingWork: [],
-            promotedSessionID: nil,
-            promotionPulseSessionID: nil,
-            onCloseWorkspace: { _ in },
-            onClearWorkspace: { _ in },
-            onCloseWorkspaceGroup: { _ in },
-            onRenameWorkspace: { _ in },
-            onSetWorkspaceEmoji: { _ in },
-            onRemoveWorkspaceEmoji: { _ in },
-            onRenameWorkspaceGroup: { _ in },
-            onNewWorkspaceGroup: {},
-            onConnectViaSSH: { _ in },
-            canMakeWorkspaceManaged: { _ in false },
-            onMakeWorkspaceManaged: { _ in },
-            onOpenQuickSettings: {},
-            onOpenAgentSettings: {},
-            onShowWelcomeTour: {},
-            onToggleCommandPalette: {},
-            onFocusPane: { _, _ in },
-            focusRequestID: nil,
-            sidebarLiveWidth: SidebarLiveWidth(value: 320),
-            resampleSidebarPointer: { nil },
-            onSidebarHover: { _ in }
-        )
-        .environment(settings)
-        .environment(UpdateController())
-        .environment(AgentPluginSettingsViewModel())
-        .environment(SidebarPeekModel())
-        .appearanceBridge(settings)
-
-        let sidebar = NSHostingController(rootView: sidebarRoot)
+        let sidebar = Self.makeSidebar(store: store, runtime: runtime)
         let detail = NSViewController()
         let controller = SidebarSplitController(
             sidebar: sidebar,
@@ -253,6 +219,44 @@ private final class SidebarSearchHostedFixture {
                 in: sidebar.view
             )
         )
+    }
+
+    private static func makeSidebar(store: SessionStore, runtime: GhosttyRuntime) -> NSViewController {
+        let settings = AppSettingsStore(legacySnapshotProvider: { nil })
+        let sidebarRoot = SidebarView(
+            sessionStore: store,
+            ghosttyRuntime: runtime,
+            workspacesWithBackgroundedFloatingWork: [],
+            promotedSessionID: nil,
+            promotionPulseSessionID: nil,
+            onCloseWorkspace: { _ in },
+            onClearWorkspace: { _ in },
+            onCloseWorkspaceGroup: { _ in },
+            onRenameWorkspace: { _ in },
+            onSetWorkspaceEmoji: { _ in },
+            onRemoveWorkspaceEmoji: { _ in },
+            onRenameWorkspaceGroup: { _ in },
+            onNewWorkspaceGroup: {},
+            onConnectViaSSH: { _ in },
+            canMakeWorkspaceManaged: { _ in false },
+            onMakeWorkspaceManaged: { _ in },
+            onOpenQuickSettings: {},
+            onOpenAgentSettings: {},
+            onShowWelcomeTour: {},
+            onToggleCommandPalette: {},
+            onFocusPane: { _, _ in },
+            focusRequestID: nil,
+            sidebarLiveWidth: SidebarLiveWidth(value: 320),
+            resampleSidebarPointer: { nil },
+            onSidebarHover: { _ in }
+        )
+        .environment(settings)
+        .environment(UpdateController())
+        .environment(AgentPluginSettingsViewModel())
+        .environment(SidebarPeekModel())
+        .appearanceBridge(settings)
+
+        return NSHostingController(rootView: sidebarRoot)
     }
 
     func sendArrow(

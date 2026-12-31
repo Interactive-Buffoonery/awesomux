@@ -181,7 +181,9 @@ struct RemoteHandoffTests {
                 remoteHome: "/home/me", sessionID: sessionID, expectedBytes: 3
             ) == nil)
     }
+}
 
+extension RemoteHandoffTests {
     @Test("transfer streams source bytes on stdin without exposing the source path")
     func transferStreamsSourceBytes() async throws {
         let directory = try TemporaryDirectory(prefix: "handoff-transfer")
@@ -322,25 +324,27 @@ struct RemoteHandoffTests {
         }
     }
 
+    private struct TransferHarness {
+        let directory: TemporaryDirectory
+        let source: RemoteHandoff.PreparedSource
+        let executable: URL
+        let remote: RemoteTarget
+        let sessionID: TerminalSessionID
+    }
+
     private func transferHarness(
         directory: TemporaryDirectory? = nil,
         scriptBody: String
-    ) async throws -> (
-        directory: TemporaryDirectory,
-        source: RemoteHandoff.PreparedSource,
-        executable: URL,
-        remote: RemoteTarget,
-        sessionID: TerminalSessionID
-    ) {
+    ) async throws -> TransferHarness {
         let directory = try directory ?? TemporaryDirectory(prefix: "handoff-transfer")
         let sourceURL = directory.url.appendingPathComponent("notes.md")
         try Data("abc".utf8).write(to: sourceURL)
-        return (
-            directory,
-            try await RemoteHandoff.prepare(.markdown(sourceURL)),
-            try shellScript(in: directory, body: scriptBody),
-            try #require(RemoteTarget(parsing: "me@example")),
-            try #require(TerminalSessionID(rawValue: "session-1"))
+        return TransferHarness(
+            directory: directory,
+            source: try await RemoteHandoff.prepare(.markdown(sourceURL)),
+            executable: try shellScript(in: directory, body: scriptBody),
+            remote: try #require(RemoteTarget(parsing: "me@example")),
+            sessionID: try #require(TerminalSessionID(rawValue: "session-1"))
         )
     }
 

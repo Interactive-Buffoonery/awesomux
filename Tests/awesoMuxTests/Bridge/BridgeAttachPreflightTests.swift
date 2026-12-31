@@ -215,7 +215,9 @@ struct BridgeAttachPreflightTests {
             return
         }
     }
+}
 
+extension BridgeAttachPreflightTests {
     // MARK: - Single-flight cancel-and-restart
 
     @Test(
@@ -354,6 +356,9 @@ struct BridgeAttachPreflightTests {
         )
     }
 
+}
+
+extension BridgeAttachPreflightTests {
     @MainActor
     @Test("quit drains a committed generation before surface promotion")
     func quitDrainsCommittedGenerationBeforePromotion() async throws {
@@ -501,45 +506,19 @@ struct BridgeAttachPreflightTests {
         #expect(commands.values.isEmpty)
     }
 
+}
+
+extension BridgeAttachPreflightTests {
     @MainActor
     @Test("stale ready local teardown releases a replacement before remote cleanup")
     func staleReadyLocalTeardownReleasesReplacementBeforeRemoteCleanup() async throws {
         let timeline = TimelineLog()
         let publishGate = PublishGate()
         let teardownGate = PublishGate()
-        let listenerCounter = ListenerCounter()
         let factoryCounter = FactoryCounter()
-        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
+        let runtime = makeSuspendedRuntime(
+            timeline: timeline, publishGate: publishGate, teardownGate: teardownGate, factoryCounter: factoryCounter)
         let ledger = runtime.bridgeSocketLedger
-        runtime.bridgeAttachPreflightFactoryOverride = { _ in
-            factoryCounter.value += 1
-            return BridgeAttachPreflight(
-                ledger: ledger,
-                now: { Date(timeIntervalSince1970: 1_000_000) },
-                execChannel: { command, _ in
-                    await timeline.record("exec:\(command)")
-                    if command.contains("cat >") {
-                        await publishGate.waitOnce()
-                    }
-                    if command.contains("stat -c %a") { return Data("600\n".utf8) }
-                    return Data()
-                },
-                makeListener: { _, _ in
-                    let path = "/tmp/fake-listener-\(await listenerCounter.next()).sock"
-                    await timeline.record("bind:\(path)")
-                    return BridgeAttachPreflight.PreparedListener(socketPath: path) {
-                        await timeline.record("shutdown:\(path)")
-                    }
-                }
-            )
-        }
-        runtime.bridgeGenerationRegistry = BridgeGenerationRegistry(
-            ledger: ledger,
-            execChannel: { command in
-                await teardownGate.waitOnce()
-                return Data(command.utf8)
-            }
-        )
         let pane = TerminalPane(
             title: "bridge",
             workingDirectory: "/tmp",
@@ -615,6 +594,45 @@ struct BridgeAttachPreflightTests {
         let publishIndices = commands.indices.filter { commands[$0].contains("cat >") }
         #expect(publishIndices.count == 2)
         #expect(await ledger.previousGeneration(for: Self.session) == 1)
+    }
+
+    @MainActor
+    private func makeSuspendedRuntime(
+        timeline: TimelineLog, publishGate: PublishGate, teardownGate: PublishGate, factoryCounter: FactoryCounter
+    ) -> GhosttyRuntime {
+        let listenerCounter = ListenerCounter()
+        let runtime = GhosttyRuntime(initialCommandBridgeEnabled: true)
+        let ledger = runtime.bridgeSocketLedger
+        runtime.bridgeAttachPreflightFactoryOverride = { _ in
+            factoryCounter.value += 1
+            return BridgeAttachPreflight(
+                ledger: ledger,
+                now: { Date(timeIntervalSince1970: 1_000_000) },
+                execChannel: { command, _ in
+                    await timeline.record("exec:\(command)")
+                    if command.contains("cat >") {
+                        await publishGate.waitOnce()
+                    }
+                    if command.contains("stat -c %a") { return Data("600\n".utf8) }
+                    return Data()
+                },
+                makeListener: { _, _ in
+                    let path = "/tmp/fake-listener-\(await listenerCounter.next()).sock"
+                    await timeline.record("bind:\(path)")
+                    return BridgeAttachPreflight.PreparedListener(socketPath: path) {
+                        await timeline.record("shutdown:\(path)")
+                    }
+                }
+            )
+        }
+        runtime.bridgeGenerationRegistry = BridgeGenerationRegistry(
+            ledger: ledger,
+            execChannel: { command in
+                await teardownGate.waitOnce()
+                return Data(command.utf8)
+            }
+        )
+        return runtime
     }
 
     // MARK: - Owner-only admission parse
