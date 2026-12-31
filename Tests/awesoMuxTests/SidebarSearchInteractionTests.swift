@@ -79,7 +79,7 @@ struct SidebarSearchInteractionTests {
             #expect(fixture.runtime.cachedSurfaceView(for: fixture.sessions[expected].activePaneID) === target)
         }
         if scenario == "modified" {
-            fixture.sendArrow(.up, modifiers: .option)
+            fixture.sendArrow(.upArrow, modifiers: .option)
             #expect(fixture.window.firstResponder is NSTextView)
         } else {
             for press in 0..<(nested ? 16 : scenario == "wrapped" ? 4 : 2) {
@@ -106,19 +106,19 @@ struct SidebarSearchInteractionTests {
 @MainActor
 private final class SidebarSearchHostedFixture {
     enum Arrow {
-        case up
+        case upArrow
         case down
 
         var keyCode: UInt16 {
             switch self {
-            case .up: 126
+            case .upArrow: 126
             case .down: 125
             }
         }
 
         var characters: String {
             switch self {
-            case .up: "\u{F700}"
+            case .upArrow: "\u{F700}"
             case .down: "\u{F701}"
             }
         }

@@ -327,11 +327,11 @@ struct DaemonGarbageCollectorTests {
     // MARK: - Orphan attach signaling
 
     enum OrphanSignallingCase: String, CaseIterable {
-        case orphanSignalFailsClosedWhenTermSampleIsUnavailable
+        case refuseTermWithoutSample = "orphanSignalFailsClosedWhenTermSampleIsUnavailable"
         case orphanSignalRechecksIdentityBeforeTerm
         case orphanSignalRechecksIdentityBeforeKill
-        case orphanSignalFailsClosedWhenKillSampleIsUnavailable
-        case orphanSignalSkipsEscalationWhenGraceWaitIsCancelled
+        case refuseKillWithoutSample = "orphanSignalFailsClosedWhenKillSampleIsUnavailable"
+        case cancelledGraceWaitSkipsEscalation = "orphanSignalSkipsEscalationWhenGraceWaitIsCancelled"
         case orphanSignalEscalatesStableIdentity
     }
 
@@ -345,7 +345,7 @@ struct DaemonGarbageCollectorTests {
         let observations: [[DaemonGCPlan.AttachProcessSample]]
         let expectedSignals: [String]
         switch scenario {
-        case .orphanSignalFailsClosedWhenTermSampleIsUnavailable:
+        case .refuseTermWithoutSample:
             observations = []
             expectedSignals = []
         case .orphanSignalRechecksIdentityBeforeTerm:
@@ -354,10 +354,10 @@ struct DaemonGarbageCollectorTests {
         case .orphanSignalRechecksIdentityBeforeKill:
             observations = [[stillExpected], [replacement]]
             expectedSignals = ["\(expected.pid):\(SIGTERM)"]
-        case .orphanSignalFailsClosedWhenKillSampleIsUnavailable:
+        case .refuseKillWithoutSample:
             observations = [[stillExpected]]
             expectedSignals = ["\(expected.pid):\(SIGTERM)"]
-        case .orphanSignalSkipsEscalationWhenGraceWaitIsCancelled:
+        case .cancelledGraceWaitSkipsEscalation:
             // A second matching sample means only the cancellation can stop SIGKILL.
             observations = [[stillExpected], [orphanSample(etimeSeconds: 3_602)]]
             expectedSignals = ["\(expected.pid):\(SIGTERM)"]
@@ -367,7 +367,7 @@ struct DaemonGarbageCollectorTests {
         }
         let samples = SampleSequence(observations)
         let signals = SignalRecorder()
-        let cancelGraceWait = scenario == .orphanSignalSkipsEscalationWhenGraceWaitIsCancelled
+        let cancelGraceWait = scenario == .cancelledGraceWaitSkipsEscalation
         let task = Task {
             await DaemonGarbageCollector.signalConfirmedOrphanAttachClients(
                 [expected],

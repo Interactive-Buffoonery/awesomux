@@ -1,0 +1,195 @@
+import AwesoMuxBridgeProtocol
+import AwesoMuxTestSupport
+import Foundation
+import Testing
+@testable import AwesoMuxCore
+
+extension WorkspaceAttentionReducerTests {
+    @Test("markSessionNeedsAttention's update keeps a pending prompt lifted")
+    func markSessionNeedsAttentionKeepsPendingPrompt() {
+        var session = TerminalSession(
+            title: "claude",
+            workingDirectory: "~",
+            agentKind: .claudeCode,
+            attentionReason: .permissionPrompt
+        )
+
+        // Exactly the update `SessionStore.markSessionNeedsAttention` builds for
+        // the generic background-output path in `GhosttySurfaceTerminalEvents`.
+        _ = WorkspaceAttentionReducer.updatePane(
+            &session,
+            paneID: session.activePaneID,
+            update: .init(agentState: .needsAttention, unreadNotificationDelta: 1),
+            now: Date(timeIntervalSince1970: 1)
+        )
+
+        #expect(session.attentionReason == .permissionPrompt)
+        #expect(session.needsUserInput)
+        #expect(session.unreadNotificationCount == 1)
+    }
+
+    @Test("one pane's waiting clears only its own attention; a sibling stays loud")
+    func updatePaneIsScopedToOnePane() throws {
+        // The regression PR #149 faked with the `isSinglePane` gate: in a split,
+        // clearing one pane's attention must NOT touch the sibling's.
+        // `.bell` rather than `.permissionPrompt`: this test is about pane
+        // SCOPING, and only a retractable (low-priority) reason clears through
+        // an inferred update at all — the pending-prompt case is covered by
+        // `inferredClear`.
+        let needy = TerminalPane(
+            title: "codex",
+            workingDirectory: "~",
+            agentKind: .codex,
+            attentionReason: .bell,
+            executionPlan: .local
+        )
+        let sibling = TerminalPane(
+            title: "claude",
+            workingDirectory: "~",
+            agentKind: .claudeCode,
+            attentionReason: .userInputRequired,
+            executionPlan: .local
+        )
+        var session = TerminalSession(
+            title: "split",
+            workingDirectory: "~",
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .pane(needy),
+                    second: .pane(sibling)
+                )),
+            activePaneID: needy.id
+        )
+
+        _ = WorkspaceAttentionReducer.updatePane(
+            &session,
+            paneID: needy.id,
+            update: .init(agentExecutionState: .waiting, clearsAttention: true),
+            now: Date()
+        )
+
+        #expect(session.layout.pane(id: needy.id)?.attentionReason == nil)
+        #expect(session.layout.pane(id: sibling.id)?.attentionReason == .userInputRequired)
+        #expect(session.needsAcknowledgement == true)
+    }
+
+    @Test("a pane process error bumps unread only on first unfocused transition")
+    func paneErrorsBumpUnreadOnlyOnFirstTransition() throws {
+        var session = TerminalSession(
+            title: "codex",
+            workingDirectory: "~",
+            agentKind: .codex,
+            agentState: .running
+        )
+
+        let first = WorkspaceAttentionReducer.recordPaneExitError(
+            &session,
+            paneID: session.activePaneID,
+            terminalIsFocused: false
+        )
+        let second = WorkspaceAttentionReducer.recordPaneExitError(
+            &session,
+            paneID: session.activePaneID,
+            terminalIsFocused: false
+        )
+
+        #expect(session.attentionReason == .processError)
+        #expect(session.unreadNotificationCount == 1)
+        #expect(first?.newCount == 1)
+        #expect(second == nil)
+    }
+
+    @Test("recordPaneExitError does not overwrite an existing live prompt")
+    func paneErrorPreservesExistingPrompt() {
+        // Consistency: a pane already showing a permission prompt must keep
+        // it — a late process-exit error must not silently replace the reason the
+        // user still needs to act on.
+        var session = TerminalSession(
+            title: "codex",
+            workingDirectory: "~",
+            agentKind: .codex,
+            attentionReason: .permissionPrompt
+        )
+
+        let change = WorkspaceAttentionReducer.recordPaneExitError(
+            &session,
+            paneID: session.activePaneID,
+            terminalIsFocused: false
+        )
+
+        #expect(session.attentionReason == .permissionPrompt)
+        // Already in needs-attention, so no new unread bump either.
+        #expect(change == nil)
+    }
+
+    @Test("acknowledgePane clears unread and pending attention", arguments: [3, 0])
+    func acknowledgePaneClearsBoth(unread: Int) {
+        var session = TerminalSession(
+            title: "codex",
+            workingDirectory: "~",
+            agentKind: .codex,
+            attentionReason: .permissionPrompt,
+            unreadNotificationCount: unread
+        )
+
+        let change = WorkspaceAttentionReducer.acknowledgePane(
+            &session,
+            paneID: session.activePaneID
+        )
+        #expect(session.unreadNotificationCount == 0)
+        #expect(session.attentionReason == nil)
+        #expect(!session.needsUserInput)
+        if unread == 0 {
+            #expect(change == nil)
+        } else {
+            #expect(change?.oldCount == unread)
+            #expect(change?.newCount == 0)
+        }
+    }
+
+    @Test("acknowledgement sweeps clear every pending pane", arguments: [false, true])
+    func acknowledgeAllPanesClearsEveryPaneInSession(allSessions: Bool) {
+        let codexPane = TerminalPane(
+            title: "a", workingDirectory: "~", agentKind: .codex,
+            attentionReason: .permissionPrompt, unreadNotificationCount: 2,
+            executionPlan: .local
+        )
+        let claudePane = TerminalPane(
+            title: "b", workingDirectory: "~", agentKind: .claudeCode,
+            attentionReason: .userInputRequired, unreadNotificationCount: 1,
+            executionPlan: .local
+        )
+        var session = TerminalSession(
+            title: "split",
+            workingDirectory: "~",
+            layout: .split(
+                TerminalSplit(
+                    orientation: .vertical,
+                    first: .pane(codexPane),
+                    second: .pane(claudePane)
+                )),
+            activePaneID: codexPane.id
+        )
+
+        let change: WorkspaceAttentionReducer.UnreadChange?
+        if allSessions {
+            var groups = [SessionGroup(name: "main", sessions: [session])]
+            WorkspaceAttentionReducer.acknowledgeAllSessions(in: &groups)
+            session = groups[0].sessions[0]
+            change = nil
+        } else {
+            change = WorkspaceAttentionReducer.acknowledgeAllPanes(in: &session)
+        }
+
+        // Legacy full dismissal clears every pane; mark-as-seen preserves explicit requests.
+        #expect(session.layout.pane(id: codexPane.id)?.attentionReason == nil)
+        #expect(session.layout.pane(id: claudePane.id)?.attentionReason == nil)
+        #expect(session.unreadNotificationCount == 0)
+        #expect(session.needsAcknowledgement == false)
+        if !allSessions {
+            #expect(change?.oldCount == 3)
+            #expect(change?.newCount == 0)
+        }
+    }
+}

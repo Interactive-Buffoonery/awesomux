@@ -314,10 +314,11 @@ struct BridgeGenerationRegistryTests {
         // Each command sleeps far past the budget; the sweep must still return
         // in ~budget by abandoning the still-running background work.
         let harness = Harness(slowSyncExecSeconds: 5)
-        for i in 0..<3 {
+        for index in 0..<3 {
             harness.registry.register(
-                harness.generation(channel: Self.channel(session: TerminalSessionID(rawValue: "s\(i)-bridge")!, remoteSuffix: "s\(i)")),
-                for: TerminalSessionID(rawValue: "s\(i)-bridge")!
+                harness.generation(
+                    channel: Self.channel(session: TerminalSessionID(rawValue: "s\(index)-bridge")!, remoteSuffix: "s\(index)")),
+                for: TerminalSessionID(rawValue: "s\(index)-bridge")!
             )
         }
 

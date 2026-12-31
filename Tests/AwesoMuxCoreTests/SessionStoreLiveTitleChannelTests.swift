@@ -156,34 +156,12 @@ struct SessionStoreLiveTitleChannelTests {
         let base = Date(timeIntervalSince1970: 1_000_000)
         store.updatePane(sessionID: fixture.sessionID, paneID: fixture.paneID, title: "frame 0", now: base)
         store.updatePane(sessionID: fixture.sessionID, paneID: fixture.paneID, title: "frame 1", now: base.addingTimeInterval(0.2))
-        let paneWake = TrackingFlag()
         switch writer {
         case .renameSession:
             store.renameSession(id: fixture.sessionID, title: "release prep")
             #expect(box.workspaceTitle == "release prep")
         case .renamePane, .reset, .publishingInactivePane:
-            _ = try #require(store.splitActivePane(orientation: .horizontal, in: fixture.sessionID))
-            if writer == .reset {
-                #expect(store.renamePane(sessionID: fixture.sessionID, paneID: fixture.paneID, title: "pinned"))
-                store.updatePane(
-                    sessionID: fixture.sessionID, paneID: fixture.paneID, title: "cargo build", now: base.addingTimeInterval(0.3))
-                #expect(box.coarsePaneTitles[fixture.paneID] == "pinned")
-                #expect(store.resetPaneTitle(sessionID: fixture.sessionID, paneID: fixture.paneID))
-                #expect(box.paneTitles[fixture.paneID] == "cargo build")
-            } else if writer == .renamePane {
-                #expect(store.renamePane(sessionID: fixture.sessionID, paneID: fixture.paneID, title: "logs"))
-                #expect(box.paneTitles[fixture.paneID] == "logs")
-            } else {
-                withObservationTracking {
-                    _ = box.paneTitle(for: fixture.paneID)
-                } onChange: {
-                    paneWake.set()
-                }
-                store.updatePane(
-                    sessionID: fixture.sessionID, paneID: fixture.paneID, title: "cargo build", workingDirectory: NSHomeDirectory())
-                #expect(paneWake.value)
-                #expect(box.paneTitle(for: fixture.paneID) == "cargo build")
-            }
+            try checkSplitWriter(writer, fixture: fixture, box: box, base: base)
         case .publishingReport:
             store.updatePane(
                 sessionID: fixture.sessionID, paneID: fixture.paneID, title: "cargo build", workingDirectory: NSHomeDirectory())
@@ -216,6 +194,33 @@ struct SessionStoreLiveTitleChannelTests {
         #expect(box.paneTitles == titles)
         #expect(box.coarseWorkspaceTitle == current.title)
         #expect(box.coarsePaneTitles == titles)
+    }
+
+    private func checkSplitWriter(_ writer: Writer, fixture: Fixture, box: LiveTitleBox, base: Date) throws {
+        let store = fixture.store
+        let paneWake = TrackingFlag()
+        _ = try #require(store.splitActivePane(orientation: .horizontal, in: fixture.sessionID))
+        if writer == .reset {
+            #expect(store.renamePane(sessionID: fixture.sessionID, paneID: fixture.paneID, title: "pinned"))
+            store.updatePane(
+                sessionID: fixture.sessionID, paneID: fixture.paneID, title: "cargo build", now: base.addingTimeInterval(0.3))
+            #expect(box.coarsePaneTitles[fixture.paneID] == "pinned")
+            #expect(store.resetPaneTitle(sessionID: fixture.sessionID, paneID: fixture.paneID))
+            #expect(box.paneTitles[fixture.paneID] == "cargo build")
+        } else if writer == .renamePane {
+            #expect(store.renamePane(sessionID: fixture.sessionID, paneID: fixture.paneID, title: "logs"))
+            #expect(box.paneTitles[fixture.paneID] == "logs")
+        } else {
+            withObservationTracking {
+                _ = box.paneTitle(for: fixture.paneID)
+            } onChange: {
+                paneWake.set()
+            }
+            store.updatePane(
+                sessionID: fixture.sessionID, paneID: fixture.paneID, title: "cargo build", workingDirectory: NSHomeDirectory())
+            #expect(paneWake.value)
+            #expect(box.paneTitle(for: fixture.paneID) == "cargo build")
+        }
     }
 
     private struct Fixture {

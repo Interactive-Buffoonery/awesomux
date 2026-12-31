@@ -357,6 +357,13 @@ final class AgentPluginSettingsViewModel {
         return nil
     }
 
+    var fileUpdates: Set<AgentIntegrationInstallProvider> = []
+    var manualFileUpdateRevision = 0
+    private(set) var automaticFileUpdateRevisions: [AgentIntegrationInstallProvider: Int] = [:]
+}
+
+extension AgentPluginSettingsViewModel {
+
     // MARK: Confirmation
 
     func confirmation(
@@ -366,10 +373,6 @@ final class AgentPluginSettingsViewModel {
     ) -> AgentPluginConfirmation {
         runner.confirmation(for: action, provider: target.provider, setup: self.setup(for: target, from: setup))
     }
-
-    var fileUpdates: Set<AgentIntegrationInstallProvider> = []
-    var manualFileUpdateRevision = 0
-    private(set) var automaticFileUpdateRevisions: [AgentIntegrationInstallProvider: Int] = [:]
 
     func checkFileUpdate(
         provider: AgentIntegrationInstallProvider, integrations: AgentIntegrationsConfig, stillCurrent: @MainActor @Sendable () -> Bool

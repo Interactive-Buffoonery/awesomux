@@ -3,29 +3,58 @@ import Testing
 
 @Suite("AttributedMarkdownBuilder")
 struct AttributedMarkdownBuilderTests {
-    private func sub(_ s: String, _ r: Range<Int>) -> String { String(decoding: Array(s.utf8)[r], as: UTF8.self) }
+    private func sourceSlice(_ source: String, _ range: Range<Int>) throws -> String {
+        try #require(String(validating: Array(source.utf8)[range], as: UTF8.self))
+    }
 
-    @Test(
-        arguments: [
-            ("a **b** c", "b", true, "b", "**b**"),
-            ("see `foo` ok", "foo", false, "`foo`", nil),
-            ("a &amp; b", "a & b", false, "a &amp; b", nil),
-        ] as [(String, String, Bool, String, String?)])
-    func preciseMappings(source: String, text: String, precise: Bool, slice: String, enclosing: String?) throws {
-        let run = try #require(AttributedMarkdownBuilder.build(source).runs.first { $0.text == text })
-        #expect(run.preciseMapping == precise)
-        #expect(sub(source, try #require(run.sourceRange)) == slice)
-        if let enclosing { #expect(sub(source, try #require(run.enclosingRange)) == enclosing) }
+    private struct MappingCase {
+        let source: String
+        let text: String
+        let precise: Bool
+        let slice: String
+        let enclosing: String?
     }
 
     @Test(
         arguments: [
-            ("<mark>a</mark> then <mark>b</mark><!-- USER COMMENT 1: note -->", ["b"], "note", ["a"]),
-            ("<mark>a</mark><!-- USER COMMENT 1: first --> and <mark>b</mark><!-- USER COMMENT 1: second -->", ["a"], "first", ["b"]),
-            ("<mark>a</mark></mark><!-- USER COMMENT 1: note -->", ["a"], "note", []),
-            ("<mark>a</mark><!-- USER COMMENT 0: x -->", [], nil, ["a"]),
-        ] as [(String, [String], String?, [String])])
-    func malformedMarks(source: String, marked: [String], payload: String?, unmarked: [String]) {
+            MappingCase(source: "a **b** c", text: "b", precise: true, slice: "b", enclosing: "**b**"),
+            MappingCase(source: "see `foo` ok", text: "foo", precise: false, slice: "`foo`", enclosing: nil),
+            MappingCase(source: "a &amp; b", text: "a & b", precise: false, slice: "a &amp; b", enclosing: nil),
+        ])
+    private func preciseMappings(scenario: MappingCase) throws {
+        let source = scenario.source
+        let text = scenario.text
+        let precise = scenario.precise
+        let slice = scenario.slice
+        let enclosing = scenario.enclosing
+        let run = try #require(AttributedMarkdownBuilder.build(source).runs.first { $0.text == text })
+        #expect(run.preciseMapping == precise)
+        #expect(try sourceSlice(source, try #require(run.sourceRange)) == slice)
+        if let enclosing { #expect(try sourceSlice(source, try #require(run.enclosingRange)) == enclosing) }
+    }
+
+    private struct MarkCase {
+        let source: String
+        let marked: [String]
+        let payload: String?
+        let unmarked: [String]
+    }
+
+    @Test(
+        arguments: [
+            MarkCase(
+                source: "<mark>a</mark> then <mark>b</mark><!-- USER COMMENT 1: note -->", marked: ["b"], payload: "note", unmarked: ["a"]),
+            MarkCase(
+                source: "<mark>a</mark><!-- USER COMMENT 1: first --> and <mark>b</mark><!-- USER COMMENT 1: second -->", marked: ["a"],
+                payload: "first", unmarked: ["b"]),
+            MarkCase(source: "<mark>a</mark></mark><!-- USER COMMENT 1: note -->", marked: ["a"], payload: "note", unmarked: []),
+            MarkCase(source: "<mark>a</mark><!-- USER COMMENT 0: x -->", marked: [], payload: nil, unmarked: ["a"]),
+        ])
+    private func malformedMarks(scenario: MarkCase) {
+        let source = scenario.source
+        let marked = scenario.marked
+        let payload = scenario.payload
+        let unmarked = scenario.unmarked
         let doc = AttributedMarkdownBuilder.build(source)
         #expect(doc.runs.filter { $0.markID == "1" }.map(\.text) == marked)
         #expect(doc.annotation(id: "1")?.payload == payload)
@@ -44,8 +73,8 @@ struct AttributedMarkdownBuilderTests {
         for (column, expected) in [firstColumn, .right].enumerated() {
             let alignment = doc.runs.lazy.compactMap { run -> TableColumnAlignment? in
                 switch run.style {
-                case let .tableHeader(_, _, c, a) where c == column: return a
-                case let .tableCell(_, _, c, a) where c == column: return a
+                case let .tableHeader(_, _, index, alignment) where index == column: return alignment
+                case let .tableCell(_, _, index, alignment) where index == column: return alignment
                 default: return nil
                 }
             }.first

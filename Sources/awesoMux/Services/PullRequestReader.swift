@@ -54,50 +54,7 @@ struct PullRequestReader: Sendable {
     func discussion(id: String, cursors: Cursors?, intent: ForgeIntent) async throws -> Result<DiscussionPage> {
         if !Self.unsupportedDiscussions.contains(repository.profile) {
             do {
-                var fields = "id"
-                var declarations = ""
-                var arguments: [String: String] = [:]
-                func connection(_ field: String, cursor: String?, limit: Int, selection: String) {
-                    guard cursors == nil || cursor != nil else { return }
-                    let before: String
-                    if let cursor {
-                        declarations += ", $\(field): String"
-                        arguments[field] = cursor
-                        before = ", before: $\(field)"
-                    } else {
-                        before = ""
-                    }
-                    fields += """
-                         \(field)(last: \(limit)\(before)) {
-                             nodes { \(selection) }
-                             pageInfo { hasPreviousPage startCursor }
-                         }
-                        """
-                }
-                connection("comments", cursor: cursors?.comments, limit: 10, selection: Self.commentFields)
-                connection(
-                    "reviews", cursor: cursors?.reviews, limit: 10,
-                    selection: """
-                        \(Self.commentFields) state commit { oid }
-                        """)
-                connection(
-                    "reviewThreads", cursor: cursors?.threads, limit: 5,
-                    selection: """
-                        id path diffSide startDiffSide line startLine originalLine originalStartLine
-                        isOutdated isResolved viewerCanReply viewerCanResolve viewerCanUnresolve
-                        comments(first: 5) {
-                            nodes { \(Self.threadCommentFields) }
-                            pageInfo { hasNextPage endCursor }
-                        }
-                        """)
-                let result: Result<(GraphDiscussion, String)> = try await graphQL(
-                    fields, key: "discussion", intent: intent, declarations: declarations,
-                    arguments: arguments
-                )
-                return try map(result) {
-                    guard $0.0.id == id else { throw ForgeError.notFound }
-                    return $0.0.page
-                }
+                return try await graphDiscussion(id: id, cursors: cursors, intent: intent)
             } catch ForgeError.unsupported {
                 Self.unsupportedDiscussions.insert(repository.profile)
                 if cursors != nil { throw ForgeError.unsupported }
@@ -112,6 +69,54 @@ struct PullRequestReader: Sendable {
                 discussion: PullRequestDiscussion(comments: $0.map(\.comment), reviewThreadsAvailable: false),
                 cursors: Cursors(comments: nextPage(page, count: $0.count))
             )
+        }
+    }
+
+    @MainActor
+    private func graphDiscussion(id: String, cursors: Cursors?, intent: ForgeIntent) async throws -> Result<DiscussionPage> {
+        var fields = "id"
+        var declarations = ""
+        var arguments: [String: String] = [:]
+        func connection(_ field: String, cursor: String?, limit: Int, selection: String) {
+            guard cursors == nil || cursor != nil else { return }
+            let before: String
+            if let cursor {
+                declarations += ", $\(field): String"
+                arguments[field] = cursor
+                before = ", before: $\(field)"
+            } else {
+                before = ""
+            }
+            fields += """
+                 \(field)(last: \(limit)\(before)) {
+                     nodes { \(selection) }
+                     pageInfo { hasPreviousPage startCursor }
+                 }
+                """
+        }
+        connection("comments", cursor: cursors?.comments, limit: 10, selection: Self.commentFields)
+        connection(
+            "reviews", cursor: cursors?.reviews, limit: 10,
+            selection: """
+                \(Self.commentFields) state commit { oid }
+                """)
+        connection(
+            "reviewThreads", cursor: cursors?.threads, limit: 5,
+            selection: """
+                id path diffSide startDiffSide line startLine originalLine originalStartLine
+                isOutdated isResolved viewerCanReply viewerCanResolve viewerCanUnresolve
+                comments(first: 5) {
+                    nodes { \(Self.threadCommentFields) }
+                    pageInfo { hasNextPage endCursor }
+                }
+                """)
+        let result: Result<(GraphDiscussion, String)> = try await graphQL(
+            fields, key: "discussion", intent: intent, declarations: declarations,
+            arguments: arguments
+        )
+        return try map(result) {
+            guard $0.0.id == id else { throw ForgeError.notFound }
+            return $0.0.page
         }
     }
 
@@ -185,6 +190,11 @@ struct PullRequestReader: Sendable {
                 if cursor != nil { throw ForgeError.unsupported }
             }
         }
+        return try await restChecks(head: head, cursor: cursor, intent: intent)
+    }
+
+    @MainActor
+    private func restChecks(head: String, cursor: String?, intent: ForgeIntent) async throws -> Result<ChecksPage> {
         guard head.count == 40 || head.count == 64,
             head.utf8.allSatisfy({
                 (48...57).contains($0) || (97...102).contains($0)
@@ -205,13 +215,13 @@ struct PullRequestReader: Sendable {
         } catch ForgeError.unsupported {
             return try await statusContexts(head: head, page: 1, intent: intent)
         }
-        if page == 1, result.value.check_runs.isEmpty {
+        if page == 1, result.value.checkRuns.isEmpty {
             return try await statusContexts(head: head, page: 1, intent: intent)
         }
         return map(result) {
             ChecksPage(
-                checks: $0.check_runs.map { $0.check(head: head) },
-                cursor: nextPage(page, count: $0.check_runs.count) ?? "statuses:1"
+                checks: $0.checkRuns.map { $0.check(head: head) },
+                cursor: nextPage(page, count: $0.checkRuns.count) ?? "statuses:1"
             )
         }
     }
@@ -233,7 +243,9 @@ struct PullRequestReader: Sendable {
     static let threadCommentFields = """
         \(commentFields) replyTo { id } commit { oid } originalCommit { oid }
         """
+}
 
+extension PullRequestReader {
     private func map<A, B>(_ result: Result<A>, _ transform: (A) throws -> B) rethrows -> Result<B> {
         Result<B>(value: try transform(result.value), credentialGeneration: result.credentialGeneration)
     }

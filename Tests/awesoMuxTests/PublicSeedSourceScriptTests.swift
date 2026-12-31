@@ -6,7 +6,7 @@ import Testing
 struct PublicSeedSourceScriptTests {
     enum LinearURLsCase: String, CaseIterable {
         case linearIssueLinksAreAllowed
-        case nonIssueLinearWorkspaceLinksRemainRejected
+        case rejectNonIssueLinearLinks = "nonIssueLinearWorkspaceLinksRemainRejected"
     }
 
     @Test(arguments: LinearURLsCase.allCases)
@@ -19,7 +19,7 @@ struct PublicSeedSourceScriptTests {
 
             #expect(result.status == 0)
             #expect(result.output.contains("check_public_seed_source: clean."))
-        case .nonIssueLinearWorkspaceLinksRemainRejected:
+        case .rejectNonIssueLinearLinks:
             let result = try runGuard(
                 publicText: "https://linear.app/" + "interactive-buffoonery/project/private-plan"
             )

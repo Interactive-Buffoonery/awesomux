@@ -3,27 +3,69 @@ import Testing
 @testable import AwesoMuxCore
 
 @Suite struct WorkspaceNotificationTrackerTests {
+    private struct NotificationCase {
+        let selected: Bool
+        let active: Bool
+        let initialState: AgentState
+        let state: AgentState
+        let initialUnread: Int
+        let delta: Int
+        let turnDone: Bool
+        let focusedTurnDone: Bool
+        let outputAttention: Bool
+        let muted: Bool
+        let expected: [WorkspaceNotificationEvent.Kind]
+    }
+
     @Test(arguments: [
-        (
-            false, true, AgentState.running, AgentState.needsAttention, 0, 1, false, false, true, false,
-            [WorkspaceNotificationEvent.Kind.needsAttention]
+        NotificationCase(
+            selected: false, active: true, initialState: AgentState.running, state: AgentState.needsAttention, initialUnread: 0, delta: 1,
+            turnDone: false, focusedTurnDone: false, outputAttention: true, muted: false,
+            expected: [WorkspaceNotificationEvent.Kind.needsAttention]
         ),
-        (true, true, .idle, .needsAttention, 0, 1, false, false, true, false, []),
-        (false, true, .waiting, .waiting, 0, 1, true, false, true, false, [.turnDone]),
-        (false, true, .waiting, .waiting, 0, 1, false, false, true, false, []),
-        (true, true, .waiting, .waiting, 0, 1, true, false, true, false, []),
-        (true, true, .waiting, .waiting, 0, 1, true, true, true, false, [.turnDone]),
-        (true, false, .idle, .needsAttention, 0, 1, false, false, true, false, [.needsAttention]),
-        (false, true, .needsAttention, .needsAttention, 1, 0, false, false, true, false, []),
-        (false, false, .idle, .needsAttention, 0, 1, false, false, false, false, []),
-        (false, false, .idle, .needsAttention, 0, 1, false, false, true, true, []),
-        (false, false, .waiting, .waiting, 0, 1, true, false, true, true, []),
+        NotificationCase(
+            selected: true, active: true, initialState: .idle, state: .needsAttention, initialUnread: 0, delta: 1, turnDone: false,
+            focusedTurnDone: false, outputAttention: true, muted: false, expected: []),
+        NotificationCase(
+            selected: false, active: true, initialState: .waiting, state: .waiting, initialUnread: 0, delta: 1, turnDone: true,
+            focusedTurnDone: false, outputAttention: true, muted: false, expected: [.turnDone]),
+        NotificationCase(
+            selected: false, active: true, initialState: .waiting, state: .waiting, initialUnread: 0, delta: 1, turnDone: false,
+            focusedTurnDone: false, outputAttention: true, muted: false, expected: []),
+        NotificationCase(
+            selected: true, active: true, initialState: .waiting, state: .waiting, initialUnread: 0, delta: 1, turnDone: true,
+            focusedTurnDone: false, outputAttention: true, muted: false, expected: []),
+        NotificationCase(
+            selected: true, active: true, initialState: .waiting, state: .waiting, initialUnread: 0, delta: 1, turnDone: true,
+            focusedTurnDone: true, outputAttention: true, muted: false, expected: [.turnDone]),
+        NotificationCase(
+            selected: true, active: false, initialState: .idle, state: .needsAttention, initialUnread: 0, delta: 1, turnDone: false,
+            focusedTurnDone: false, outputAttention: true, muted: false, expected: [.needsAttention]),
+        NotificationCase(
+            selected: false, active: true, initialState: .needsAttention, state: .needsAttention, initialUnread: 1, delta: 0,
+            turnDone: false, focusedTurnDone: false, outputAttention: true, muted: false, expected: []),
+        NotificationCase(
+            selected: false, active: false, initialState: .idle, state: .needsAttention, initialUnread: 0, delta: 1, turnDone: false,
+            focusedTurnDone: false, outputAttention: false, muted: false, expected: []),
+        NotificationCase(
+            selected: false, active: false, initialState: .idle, state: .needsAttention, initialUnread: 0, delta: 1, turnDone: false,
+            focusedTurnDone: false, outputAttention: true, muted: true, expected: []),
+        NotificationCase(
+            selected: false, active: false, initialState: .waiting, state: .waiting, initialUnread: 0, delta: 1, turnDone: true,
+            focusedTurnDone: false, outputAttention: true, muted: true, expected: []),
     ])
-    func notificationGating(
-        selected: Bool, active: Bool, initialState: AgentState, state: AgentState, initialUnread: Int, delta: Int,
-        turnDone: Bool, focusedTurnDone: Bool, outputAttention: Bool, muted: Bool,
-        expected: [WorkspaceNotificationEvent.Kind]
-    ) {
+    private func notificationGating(scenario: NotificationCase) {
+        let selected = scenario.selected
+        let active = scenario.active
+        let initialState = scenario.initialState
+        let state = scenario.state
+        let initialUnread = scenario.initialUnread
+        let delta = scenario.delta
+        let turnDone = scenario.turnDone
+        let focusedTurnDone = scenario.focusedTurnDone
+        let outputAttention = scenario.outputAttention
+        let muted = scenario.muted
+        let expected = scenario.expected
         let paneID = TerminalPane.ID()
         let session = makeSession(
             title: "agent", state: initialState,
@@ -71,248 +113,7 @@ import Testing
         #expect(sessions.map { contexts[$0.id] } == expected.map(Optional.some))
     }
 
-    @Test(arguments: [false, true])
-    func testEmitsAgainAfterNotificationsAreAcknowledged(removed: Bool) {
-        let paneID = TerminalPane.ID()
-        let session = makeSession(title: "agent", paneID: paneID)
-        var tracker = WorkspaceNotificationTracker(groups: [
-            SessionGroup(name: "awesoMux", sessions: [session])
-        ])
-
-        let firstAttentionSession = makeSession(
-            id: session.id,
-            title: "agent",
-            state: .needsAttention,
-            unreadNotificationCount: 1, paneID: paneID
-        )
-        #expect(
-            tracker.notificationEvents(
-                afterUpdating: [
-                    SessionGroup(name: "awesoMux", sessions: [firstAttentionSession])
-                ],
-                selectedSessionID: nil
-            ).count == 1)
-
-        let acknowledgedSession = makeSession(
-            id: session.id,
-            title: "agent",
-            state: .running,
-            unreadNotificationCount: 0, paneID: paneID
-        )
-        #expect(
-            tracker.notificationEvents(
-                afterUpdating: removed
-                    ? []
-                    : [
-                        SessionGroup(name: "awesoMux", sessions: [acknowledgedSession])
-                    ],
-                selectedSessionID: session.id
-            ).isEmpty)
-
-        let secondAttentionSession = makeSession(
-            id: session.id,
-            title: "agent",
-            state: .needsAttention,
-            unreadNotificationCount: 1, paneID: paneID
-        )
-        let groups = [SessionGroup(name: "awesoMux", sessions: [secondAttentionSession])]
-        let events = tracker.notificationEvents(afterUpdating: groups, selectedSessionID: nil)
-        #expect(events.map(\.kind) == [.needsAttention])
-        #expect(events.map(\.sessionID) == [session.id])
-        #expect(tracker.notificationEvents(afterUpdating: groups, selectedSessionID: nil).isEmpty)
-    }
-
-    @Test func testDoesNotReEmitInterruptiveAfterDeliveryWhenFocusFlaps() {
-        // Once the deferred banner has fired, repeated focus toggles should
-        // not spam additional notifications for the same attention episode.
-        let session = makeSession(title: "agent")
-        var tracker = WorkspaceNotificationTracker(groups: [
-            SessionGroup(name: "awesoMux", sessions: [session])
-        ])
-
-        let attentionSession = makeSession(
-            id: session.id,
-            title: "agent",
-            state: .needsAttention,
-            unreadNotificationCount: 1
-        )
-
-        // Fire the initial deferred banner via attended → unattended.
-        #expect(
-            tracker.notificationEvents(
-                afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
-                selectedSessionID: session.id,
-                isAppActive: true
-            ).isEmpty)
-        let firstFire = tracker.notificationEvents(
-            afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
-            selectedSessionID: session.id,
-            isAppActive: false
-        )
-        #expect(
-            firstFire == [
-                WorkspaceNotificationEvent(
-                    sessionID: session.id,
-                    title: "agent",
-                    groupName: "awesoMux",
-                    workingDirectory: "~",
-                    agentKind: .claudeCode,
-                    unreadNotificationCount: 1
-                )
-            ])
-
-        // User comes back, looks away again — same count, baseline now
-        // matches current. No new event.
-        #expect(
-            tracker.notificationEvents(
-                afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
-                selectedSessionID: session.id,
-                isAppActive: true
-            ).isEmpty)
-        #expect(
-            tracker.notificationEvents(
-                afterUpdating: [SessionGroup(name: "awesoMux", sessions: [attentionSession])],
-                selectedSessionID: session.id,
-                isAppActive: false
-            ).isEmpty)
-    }
-
-    @Test func testNotificationSubtitleSanitizesDynamicDetails() {
-        let event = WorkspaceNotificationEvent(
-            sessionID: TerminalSession.ID(),
-            title: "agent\u{202E}",
-            displayContext: "web\u{200B}",
-            agentKind: .claudeCode,
-            unreadNotificationCount: 1
-        )
-
-        #expect(event.notificationSubtitle(showWorkspaceDetails: true) == "agent · web")
-    }
-
-    @Test(arguments: [false, true])
-    func testMutedWorkspaceSwallowsBannerRatherThanDeferringToUnmute(newAttention: Bool) {
-        // Mute advances the baseline, so unmuting later must not burst-fire a
-        // banner for attention that arrived while muted (INT-598). Pin the pane
-        // id: the baseline is per-pane, so the same pane must persist across the
-        // mute → unmute passes for the baseline to carry over.
-        let paneID = TerminalPane.ID()
-        let session = makeSession(title: "agent", notificationsMuted: true, paneID: paneID)
-        var tracker = WorkspaceNotificationTracker(groups: [
-            SessionGroup(name: "awesoMux", sessions: [session])
-        ])
-
-        // The muted step mints its own fresh pane — harmless here, because the
-        // muted branch swallows unconditionally and overwrites the baseline for
-        // whatever pane it sees. The unmute step below reuses THIS pane's
-        // identity, since the per-pane baseline the tracker carries is keyed by
-        // pane ID, not session ID (which makeSession preserves but the pane UUID
-        // does not).
-        let mutedAttentionSession = makeSession(
-            id: session.id,
-            title: "agent",
-            state: .needsAttention,
-            unreadNotificationCount: 1,
-            notificationsMuted: true,
-            paneID: paneID
-        )
-        #expect(
-            tracker.notificationEvents(
-                afterUpdating: [
-                    SessionGroup(name: "awesoMux", sessions: [mutedAttentionSession])
-                ],
-                selectedSessionID: nil,
-                isAppActive: false
-            ).isEmpty)
-
-        // Derive the unmuted session by value-copy + flag flip so the pane UUID
-        // carries. A fresh makeSession would mint a new pane, orphaning the
-        // muted-era baseline and burst-firing a banner the mute was meant to
-        // swallow — the production path mutates one pane in place.
-        var unmutedAttentionSession = mutedAttentionSession
-        unmutedAttentionSession.notificationsMuted = false
-        if newAttention {
-            guard case .pane(var pane) = unmutedAttentionSession.layout else {
-                Issue.record("expected single-pane layout from makeSession"); return
-            }
-            pane.unreadNotificationCount = 2
-            unmutedAttentionSession.layout = .pane(pane)
-        }
-        let events = tracker.notificationEvents(
-            afterUpdating: [SessionGroup(name: "awesoMux", sessions: [unmutedAttentionSession])],
-            selectedSessionID: nil,
-            isAppActive: false
-        )
-        #expect(events.count == (newAttention ? 1 : 0))
-        if newAttention { #expect(events.first?.sessionID == session.id) }
-    }
-
-    @Test func testMutedSiblingDoesNotSuppressUnmutedWorkspace() {
-        let muted = makeSession(title: "muted", notificationsMuted: true)
-        let loud = makeSession(title: "loud")
-        var tracker = WorkspaceNotificationTracker(groups: [
-            SessionGroup(name: "awesoMux", sessions: [muted, loud])
-        ])
-
-        let events = tracker.notificationEvents(
-            afterUpdating: [
-                SessionGroup(
-                    name: "awesoMux",
-                    sessions: [
-                        makeSession(
-                            id: muted.id,
-                            title: "muted",
-                            state: .needsAttention,
-                            unreadNotificationCount: 1,
-                            notificationsMuted: true
-                        ),
-                        makeSession(
-                            id: loud.id,
-                            title: "loud",
-                            state: .needsAttention,
-                            unreadNotificationCount: 1
-                        ),
-                    ])
-            ],
-            selectedSessionID: nil,
-            isAppActive: false
-        )
-
-        #expect(events.map(\.sessionID) == [loud.id])
-    }
-
-    @Test(arguments: [false, true])
-    func testNeedsAttentionWinsWhenTurnDonePaneIsEarlierInTreeOrder(needsAttentionEnabled: Bool) {
-        // A turn-done pane earlier in tree order than a needs-attention pane must
-        // still yield a .needsAttention banner — "louder wins" cannot depend on
-        // which pane the loop reaches first.
-        let turnDone = TerminalPane(
-            title: "codex", workingDirectory: "~", agentKind: .codex,
-            agentExecutionState: .waiting, attentionReason: nil,
-            executionPlan: .local
-        )
-        let needy = TerminalPane(
-            title: "claude", workingDirectory: "~", agentKind: .claudeCode,
-            agentExecutionState: .waiting, attentionReason: .permissionPrompt,
-            executionPlan: .local,
-        )
-        let first = needsAttentionEnabled ? turnDone : needy
-        let second = needsAttentionEnabled ? needy : turnDone
-        let session = makeSplitSession(first: first, second: second)
-        var tracker = WorkspaceNotificationTracker(groups: [
-            SessionGroup(name: "awesoMux", sessions: [session])
-        ])
-        let updated = makeSplitSession(id: session.id, first: bumpUnread(first), second: bumpUnread(second))
-        let events = tracker.notificationEvents(
-            afterUpdating: [SessionGroup(name: "awesoMux", sessions: [updated])],
-            selectedSessionID: nil,
-            isAppActive: false,
-            notifyOnNeedsAttention: needsAttentionEnabled,
-            notifyOnTurnDone: true
-        )
-        #expect(events.map(\.kind) == (needsAttentionEnabled ? [.needsAttention] : [.turnDone]))
-    }
-
-    private func bumpUnread(_ pane: TerminalPane) -> TerminalPane {
+    func bumpUnread(_ pane: TerminalPane) -> TerminalPane {
         TerminalPane(
             id: pane.id,
             title: pane.title,
@@ -325,7 +126,7 @@ import Testing
         )
     }
 
-    private func makeSplitSession(
+    func makeSplitSession(
         id: TerminalSession.ID = TerminalSession.ID(),
         first: TerminalPane,
         second: TerminalPane
@@ -343,7 +144,7 @@ import Testing
         )
     }
 
-    private func makeSession(
+    func makeSession(
         id: TerminalSession.ID = TerminalSession.ID(),
         title: String,
         state: AgentState = .idle,

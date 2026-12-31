@@ -12,31 +12,7 @@ struct AppSettingsStoreTests {
         let fixture = try TemporaryAppSettingsFixture()
         defer { fixture.cleanUp() }
         let path = "/example/terminal-browser"
-        try fixture.writeConfig(
-            """
-            # Keep the file header
-            [appearance] # Keep the theme comment
-            theme = "dark"
-
-            [terminal]
-
-            \u{20}\u{20}\u{20}
-            copy_on_select = "off"
-            # Keep this preference
-            terminal_browser_executable = "\(path)" # browser path
-            terminal_browser_saved_executable = "/unused"
-            local_link_destination = "ask" # local link choice
-            custom_shell_integration = true
-            custom_note = \"\"\"
-            first line
-            \"\"\"
-
-            [custom]
-            flag = true
-
-            [[custom.items]]
-            name = "keep me"
-            """)
+        try writeBrowserConfig(fixture, path: path)
         let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
         store.bootstrap()
 
@@ -75,6 +51,38 @@ struct AppSettingsStoreTests {
         #expect(try codec.decode(ordinarySave).terminal.copyOnSelect == .on)
         #expect(try codec.decode(ordinarySave).terminal.localLinkDestination == .terminalBrowser)
 
+        try checkHandwrittenConfig(fixture, store: store, path: path)
+    }
+
+    private func writeBrowserConfig(_ fixture: TemporaryAppSettingsFixture, path: String) throws {
+        try fixture.writeConfig(
+            """
+            # Keep the file header
+            [appearance] # Keep the theme comment
+            theme = "dark"
+
+            [terminal]
+
+            \u{20}\u{20}\u{20}
+            copy_on_select = "off"
+            # Keep this preference
+            terminal_browser_executable = "\(path)" # browser path
+            terminal_browser_saved_executable = "/unused"
+            local_link_destination = "ask" # local link choice
+            custom_shell_integration = true
+            custom_note = \"\"\"
+            first line
+            \"\"\"
+
+            [custom]
+            flag = true
+
+            [[custom.items]]
+            name = "keep me"
+            """)
+    }
+
+    private func checkHandwrittenConfig(_ fixture: TemporaryAppSettingsFixture, store: AppSettingsStore, path: String) throws {
         for handwritten in [
             "terminal.terminal_browser_executable = \"\(path)\" # Browser setup",
             "terminal = { terminal_browser_executable = \"\(path)\", command_bridge_enabled = false } # Browser setup",
@@ -139,9 +147,9 @@ struct AppSettingsStoreTests {
     func failedReplacementPreservesMemoryAndDisk() throws {
         let fixture = try TemporaryAppSettingsFixture()
         defer { fixture.cleanUp() }
-        var v1 = AwesoMuxConfig.defaultValue
-        v1.advanced.configSchemaVersion = 1
-        try fixture.writeConfig(try codec.encodeString(v1))
+        var legacyConfig = AwesoMuxConfig.defaultValue
+        legacyConfig.advanced.configSchemaVersion = 1
+        try fixture.writeConfig(try codec.encodeString(legacyConfig))
         let store = AppSettingsStore(fileStore: fixture.store, legacySnapshotProvider: { nil })
         store.bootstrap()
         let invalidBytes = Data("[appearance]\ntheme =".utf8)

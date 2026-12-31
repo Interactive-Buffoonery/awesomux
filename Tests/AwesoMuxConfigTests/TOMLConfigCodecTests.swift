@@ -5,17 +5,7 @@ import TOML
 
 @Suite("TOMLConfigCodec")
 struct TOMLConfigCodecTests {
-    private let codec = TOMLConfigCodec()
-
-    private struct ParsedUnknownHeaders: Decodable {
-        let external: [String: [String: Bool]]
-        let literalExternalTool: [String: Bool]
-
-        enum CodingKeys: String, CodingKey {
-            case external
-            case literalExternalTool = "external.tool"
-        }
-    }
+    let codec = TOMLConfigCodec()
 
     @Test("129 always-managed destinations are rejected before writing", arguments: [false, true])
     func alwaysManagedDestinationsOverTableLimitRejected(remote: Bool) throws {
@@ -31,414 +21,6 @@ struct TOMLConfigCodecTests {
 
         #expect(throws: expectedError) { try codec.encode(config) }
         #expect(throws: expectedError) { try codec.encodeString(config) }
-    }
-
-    private struct RoundTripCase: Sendable, CustomTestStringConvertible {
-        let name: String
-        let source: String
-        let verify: @Sendable (AwesoMuxConfig, String, AwesoMuxConfig) throws -> Void
-        var testDescription: String { name }
-    }
-
-    private static var roundTripCases: [RoundTripCase] {
-        let codec = TOMLConfigCodec()
-        var cases: [RoundTripCase] = []
-        cases.append(
-            RoundTripCase(name: "missingSidebarDefaultUsesWorkspaces", source: defaultTOML) { _, encoded, _ in
-                #expect(encoded.contains("default_sidebar = \"workspaces\""))
-            })
-        for mode in ["workspaces", "agents"] {
-            cases.append(
-                RoundTripCase(
-                    name: "sidebarDefaultRoundTrips-\(mode)",
-                    source: defaultTOML.replacing("[appearance]", with: "[appearance]\ndefault_sidebar = \"\(mode)\"")
-                ) { decoded, encoded, _ in
-                    #expect(!decoded.unknownAppearanceTableLines.contains("default_sidebar"))
-                    #expect(encoded.contains("default_sidebar = \"\(mode)\""))
-                })
-        }
-        for version in [1, 2] {
-            let source = defaultTOML.replacing("config_schema_version = 2", with: "config_schema_version = \(version)")
-            cases.append(
-                RoundTripCase(name: "remoteMarkdownLaunchRefreshDefaultsOffV\(version)", source: source) { decoded, _, reDecoded in
-                    #expect(!GeneralConfig.defaultValue.refreshRemoteMarkdownOnLaunch)
-                    #expect(!decoded.general.refreshRemoteMarkdownOnLaunch)
-                    #expect(!reDecoded.general.refreshRemoteMarkdownOnLaunch)
-                })
-        }
-        cases.append(
-            RoundTripCase(
-                name: "remoteMarkdownLaunchRefreshOptInRoundTrips",
-                source: defaultTOML.replacing(
-                    "restore_workspaces = true", with: "restore_workspaces = true\nrefresh_remote_markdown_on_launch = true")
-            ) { decoded, reEncoded, reDecoded in
-                #expect(
-                    TOMLConfigCodec().unknownOwnedSectionKeys(inLines: ["[general]", "refresh_remote_markdown_on_launch = true"]).isEmpty)
-                #expect(decoded.general.refreshRemoteMarkdownOnLaunch)
-                #expect(reEncoded.contains("refresh_remote_markdown_on_launch = true"))
-                #expect(reDecoded.general.refreshRemoteMarkdownOnLaunch)
-            })
-        do {
-            let toml =
-                defaultTOML + """
-
-                    [external_tool]
-                    enabled = true
-                    note = "kept outside awesoMux schema"
-                    """
-            cases.append(
-                RoundTripCase(name: "unknownTopLevelTableSurvivesLoadAndSave", source: toml) { _, reEncoded, reDecoded in
-                    #expect(reEncoded.contains("[external_tool]"))
-                    #expect(reEncoded.contains("enabled = true"))
-                    #expect(reEncoded.contains("kept outside awesoMux schema"))
-                    #expect(reDecoded.unknownTopLevelTables["external_tool"]?.contains("enabled = true") == true)
-                })
-        }
-        do {
-            let toml =
-                defaultTOML + """
-
-                    [external.tool]
-                    bare = true
-
-                    ["external.tool"]
-                    quoted = true
-
-                    ["external tool"]
-                    spaced = true
-
-                    [""]
-                    empty = true
-
-                    ["éxternal"]
-                    unicode = true
-
-                    [external."tool space"]
-                    partial = true
-
-                    ["name]#"]
-                    brackets = true
-
-                    ["quote\\\"key"]
-                    escaped = true
-                    """
-            cases.append(
-                RoundTripCase(name: "quotedUnknownTableHeadersRemainValidAndDistinct", source: toml) { decoded, reEncoded, reDecoded in
-                    let parsed = try TOMLDecoder().decode(ParsedUnknownHeaders.self, from: reEncoded)
-
-                    #expect(decoded.unknownTopLevelTables["external.tool"]?.contains("bare = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#""external.tool""#]?.contains("quoted = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#""external tool""#]?.contains("spaced = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#""""#]?.contains("empty = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#""éxternal""#]?.contains("unicode = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#"external."tool space""#]?.contains("partial = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#""name]#""#]?.contains("brackets = true") == true)
-                    #expect(decoded.unknownTopLevelTables[#""quote\"key""#]?.contains("escaped = true") == true)
-                    #expect(decoded.unknownTopLevelTables.count == 8)
-                    #expect(reEncoded.contains("[external.tool]"))
-                    #expect(reEncoded.contains(#"["external.tool"]"#))
-                    #expect(reEncoded.contains(#"["external tool"]"#))
-                    #expect(reEncoded.contains(#"[""]"#))
-                    #expect(reEncoded.contains(#"["éxternal"]"#))
-                    #expect(reEncoded.contains(#"[external."tool space"]"#))
-                    #expect(reEncoded.contains(#"["name]#"]"#))
-                    #expect(reEncoded.contains(#"["quote\"key"]"#))
-                    #expect(reDecoded.unknownTopLevelTables.count == 8)
-                    #expect(parsed.external["tool"]?["bare"] == true)
-                    #expect(parsed.literalExternalTool["quoted"] == true)
-                })
-        }
-        do {
-            let toml = defaultTOML.replacing(
-                #"clipboard_write_policy = "ask""#,
-                with: """
-                    clipboard_write_policy = "ask"
-                    custom_shell_integration = true
-                    """
-            )
-            cases.append(
-                RoundTripCase(name: "unknownTerminalKeySurvivesLoadAndSave", source: toml) { decoded, reEncoded, reDecoded in
-                    #expect(decoded.unknownTerminalTableLines.contains("custom_shell_integration = true"))
-                    #expect(reEncoded.contains("custom_shell_integration = true"))
-                    #expect(reDecoded.unknownTerminalTableLines.contains("custom_shell_integration = true"))
-                })
-        }
-        do {
-            let appearanceExtras = [
-                "glow_strength = 0.65",
-                "custom_ml = \"\"\"",
-                #"\""""#,
-                "[not_a_table]",
-                "still content",
-                "\"\"\"",
-            ].joined(separator: "\n")
-            let toml = defaultTOML.replacing("glow_strength = 0.65", with: appearanceExtras)
-            cases.append(
-                RoundTripCase(name: "escapedQuoteInsideMultilineStringDoesNotTerminateIt", source: toml) { decoded, reEncoded, reDecoded in
-                    #expect(decoded.unknownTopLevelTables["not_a_table"] == nil)
-                    #expect(reEncoded.contains("still content"))
-                    #expect(reEncoded.contains("[not_a_table]"))
-                    #expect(reEncoded.components(separatedBy: "[not_a_table]").count - 1 == 1)
-                    #expect(reDecoded.unknownAppearanceTableLines.contains("still content"))
-                })
-        }
-        do {
-            let appearanceExtras = [
-                "glow_strength = 0.65",
-                "custom_prompts = [",
-                "\"\"\"",
-                "alpha",
-                "[not_a_table]",
-                "\"\"\",",
-                #""beta""#,
-                "]",
-            ].joined(separator: "\n")
-            let toml = defaultTOML.replacing("glow_strength = 0.65", with: appearanceExtras)
-            cases.append(
-                RoundTripCase(name: "multilineStringInsideArrayDoesNotSplitSection", source: toml) { decoded, reEncoded, reDecoded in
-                    #expect(decoded.unknownTopLevelTables["not_a_table"] == nil)
-                    #expect(reEncoded.contains("custom_prompts = ["))
-                    #expect(reEncoded.contains("alpha"))
-                    #expect(reEncoded.contains(#""beta""#))
-                    #expect(reEncoded.components(separatedBy: "[not_a_table]").count - 1 == 1)
-                    #expect(reDecoded.unknownAppearanceTableLines.contains(#""beta""#))
-                })
-        }
-        do {
-            let toml =
-                defaultTOML
-                .replacing(
-                    """
-                    clipboard_write_policy = "ask"
-                    confirm_clipboard_read = true
-                    """,
-                    with: """
-                        clipboard_write_policy = "ask"
-                        confirm_clipboard_read = true
-                        custom_multiline = \"\"\"
-                        first line
-                        [appearance]
-                        second line
-                        \"\"\"
-                        """
-                )
-                .replacing(
-                    "glow_strength = 0.65",
-                    with: """
-                        glow_strength = 0.65
-                        custom_note = "preserved appearance extra"
-                        """
-                )
-            cases.append(
-                RoundTripCase(name: "headerShapedLineInsideMultilineExtraDoesNotCorruptLaterSectionSplice", source: toml) {
-                    _, reEncoded, reDecoded in
-                    #expect(
-                        reEncoded.contains(
-                            """
-                            custom_multiline = \"\"\"
-                            first line
-                            [appearance]
-                            second line
-                            \"\"\"
-                            """))
-                    #expect(reEncoded.contains(#"custom_note = "preserved appearance extra""#))
-                    #expect(reEncoded.components(separatedBy: "[appearance]").count - 1 == 2)
-                    #expect(reDecoded.unknownTerminalTableLines.contains("[appearance]"))
-                    #expect(reDecoded.unknownAppearanceTableLines.contains(#"custom_note = "preserved appearance extra""#))
-                })
-        }
-        do {
-            let toml =
-                defaultTOML
-                .replacing(
-                    "glow_strength = 0.65",
-                    with: "glow_strength = 0.65\nfont_ligatures = true"
-                )
-                .replacing("\n", with: "\r\n")
-            cases.append(
-                RoundTripCase(name: "crlfInputPreservesUnknownSectionKeys", source: toml) { decoded, reEncoded, _ in
-                    #expect(decoded.unknownAppearanceTableLines.contains("font_ligatures = true"))
-                    #expect(!decoded.unknownAppearanceTableLines.contains("\r"))
-                    #expect(reEncoded.contains("font_ligatures = true"))
-                })
-        }
-        do {
-            let toml = defaultTOML.replacing(
-                #"clipboard_write_policy = "ask""#,
-                with: """
-                    "clipboard_write_policy" = "allow"
-                    "copy_on_select" = "on"
-                    """
-            )
-            cases.append(
-                RoundTripCase(name: "quotedOwnedTerminalKeysDoNotReEncodeAsUnknownLines", source: toml) { decoded, reEncoded, _ in
-                    #expect(decoded.terminal.clipboardWritePolicy == .allow)
-                    #expect(decoded.terminal.copyOnSelect == .on)
-                    #expect(reEncoded.contains(#"clipboard_write_policy = "allow""#))
-                    #expect(reEncoded.contains(#"copy_on_select = "on""#))
-                    #expect(reEncoded.components(separatedBy: "clipboard_write_policy").count - 1 == 1)
-                    #expect(reEncoded.components(separatedBy: "copy_on_select").count - 1 == 1)
-                    #expect(!reEncoded.contains(#""clipboard_write_policy" = "allow""#))
-                    #expect(!reEncoded.contains(#""copy_on_select" = "on""#))
-                    #expect(throws: Never.self) { try codec.decode(reEncoded) }
-                })
-        }
-        do {
-            let toml = defaultTOML.replacing(
-                #"clipboard_write_policy = "ask""#,
-                with: """
-                    'clipboard_write_policy' = "allow"
-                    'copy_on_select' = "on"
-                    """
-            )
-            cases.append(
-                RoundTripCase(name: "singleQuotedOwnedTerminalKeysReload", source: toml) { decoded, reEncoded, reDecoded in
-                    #expect(decoded.terminal.clipboardWritePolicy == .allow)
-                    #expect(decoded.terminal.copyOnSelect == .on)
-                    #expect(reEncoded.components(separatedBy: "copy_on_select").count - 1 == 1)
-                    #expect(reEncoded.components(separatedBy: "clipboard_write_policy").count - 1 == 1)
-                    #expect(!reEncoded.contains("'copy_on_select'"))
-                    #expect(reDecoded.terminal.copyOnSelect == .on)
-                    #expect(reDecoded.terminal.clipboardWritePolicy == .allow)
-                })
-        }
-        do {
-            let toml = defaultTOML.replacing(
-                #"clipboard_write_policy = "ask""#,
-                with: """
-                    "copy\\u005Fon_select" = "on"
-                    clipboard_write_policy = "ask"
-                    """
-            )
-            cases.append(
-                RoundTripCase(name: "escapedBasicStringOwnedTerminalKeysReload", source: toml) { decoded, reEncoded, _ in
-                    #expect(decoded.terminal.copyOnSelect == .on)
-                    #expect(reEncoded.components(separatedBy: "copy_on_select").count - 1 == 1)
-                    #expect(throws: Never.self) { try codec.decode(reEncoded) }
-                })
-        }
-        do {
-            let toml = defaultTOML.replacing(
-                #"clipboard_write_policy = "ask""#,
-                with: """
-                    clipboard_write_policy = "ask"
-                    "emoji_\\U0001F600_key" = true
-                    """
-            )
-            cases.append(
-                RoundTripCase(name: "unicodeEscapedUnknownKeysRoundTrip", source: toml) { decoded, reEncoded, _ in
-                    #expect(decoded.terminal.clipboardWritePolicy == .ask)
-                    #expect(throws: Never.self) { try codec.decode(reEncoded) }
-                })
-        }
-        do {
-            let toml = defaultTOML.replacing(
-                "[terminal]",
-                with: #"["terminal"]"#
-            )
-            cases.append(
-                RoundTripCase(name: "quotedTerminalHeaderReload", source: toml) { decoded, reEncoded, _ in
-                    #expect(decoded.terminal.clipboardWritePolicy == .ask)
-                    #expect(reEncoded.components(separatedBy: "[terminal]").count - 1 == 1)
-                    #expect(!reEncoded.contains(#"["terminal"]"#))
-                    #expect(throws: Never.self) { try codec.decode(reEncoded) }
-                })
-        }
-        do {
-            let replacement = [
-                "",
-                "   ",
-                "custom_note = \"\"\"",
-                "first line",
-                "\"\"\"",
-                #"copy_on_select = "off""#,
-                #"clipboard_write_policy = "ask""#,
-                "confirm_clipboard_read = true",
-            ].joined(separator: "\n")
-            let toml = defaultTOML.replacing(
-                """
-                clipboard_write_policy = "ask"
-                confirm_clipboard_read = true
-                """,
-                with: replacement
-            )
-
-            cases.append(
-                RoundTripCase(name: "leading terminal lines", source: toml) { _, reEncoded, reDecoded in
-                    let thirdEncoded = try codec.encodeString(reDecoded)
-                    let thirdDecoded = try codec.decode(thirdEncoded)
-                    let fourthEncoded = try codec.encodeString(thirdDecoded)
-
-                    #expect(
-                        reEncoded.contains(
-                            """
-                            custom_note = \"\"\"
-                            first line
-                            \"\"\"
-                            copy_on_select = "off"
-                            """))
-                    #expect(reDecoded.terminal.copyOnSelect == .off)
-                    #expect(thirdEncoded == reEncoded)
-                    #expect(fourthEncoded == reEncoded)
-
-                })
-        }
-        do {
-            let appearanceReplacement = [
-                "",
-                "   ",
-                "custom_note = '''",
-                "first line",
-                "'''",
-                "glow_strength = 0.4",
-            ].joined(separator: "\n")
-            let appearanceTOML = defaultTOML.replacing(
-                "glow_strength = 0.65",
-                with: appearanceReplacement
-            )
-            cases.append(
-                RoundTripCase(name: "leading appearance lines", source: appearanceTOML) { _, reEncoded, reDecoded in
-
-                    #expect(
-                        reEncoded.contains(
-                            """
-                            custom_note = '''
-                            first line
-                            '''
-                            glow_strength = 0.4
-                            """))
-                    #expect(reDecoded.appearance.glowStrength == 0.4)
-                })
-        }
-        do {
-            let headers = [
-                (header: #"[workspaces.managed_ssh_always_managed."foo]bar"]"#, key: "foo]bar"),
-                (header: #"[workspaces.managed_ssh_always_managed.'foo]bar']"#, key: "foo]bar"),
-                (header: #"[workspaces.managed_ssh_always_managed."foo\"]bar"]"#, key: #"foo"]bar"#),
-            ]
-
-            for entry in headers {
-                cases.append(
-                    RoundTripCase(
-                        name: entry.header,
-                        source: defaultTOML + "\n[external_tool]\nenabled = true\n\n" + entry.header
-                            + "\nsession_name = \"remote-session\"\n"
-                    ) { decoded, _, _ in
-                        #expect(decoded.unknownTopLevelTables["external_tool"] == "enabled = true")
-                        #expect(decoded.workspaces.managedSSHAlwaysManaged[entry.key]?.sessionName == "remote-session")
-                    })
-            }
-        }
-        return cases
-    }
-
-    @Test(arguments: roundTripCases)
-    private func unknownContentRoundTrips(entry: RoundTripCase) throws {
-        let decoded = try codec.decode(entry.source)
-        let reEncoded = try codec.encodeString(decoded)
-        let reDecoded = try codec.decode(reEncoded)
-        try entry.verify(decoded, reEncoded, reDecoded)
-        #expect(try codec.encodeString(reDecoded) == reEncoded)
     }
 
     private struct InvalidValueCase: Sendable {
@@ -598,6 +180,9 @@ struct TOMLConfigCodecTests {
         }
     }
 
+}
+
+extension TOMLConfigCodecTests {
     @Test("invalid TOML syntax reports line and column")
     func invalidSyntaxReportsLineAndColumn() throws {
         do {
@@ -713,8 +298,10 @@ struct TOMLConfigCodecTests {
         #expect(reDecoded.unknownTopLevelTables["not_a_table"] == nil)
         #expect(try codec.encodeString(reDecoded) == reEncoded)
     }
+}
 
-    private static let defaultTOML = """
+extension TOMLConfigCodecTests {
+    static let defaultTOML = """
         [general]
         restore_workspaces = true
         sidebar_compact_mode = false
@@ -759,4 +346,14 @@ struct TOMLConfigCodecTests {
         [advanced]
         config_schema_version = 2
         """
+}
+
+struct ParsedUnknownHeaders: Decodable {
+    let external: [String: [String: Bool]]
+    let literalExternalTool: [String: Bool]
+
+    enum CodingKeys: String, CodingKey {
+        case external
+        case literalExternalTool = "external.tool"
+    }
 }

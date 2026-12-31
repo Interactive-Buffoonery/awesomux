@@ -391,6 +391,9 @@ struct SessionManagerPanel: View {
         }
         return label
     }
+}
+
+extension SessionManagerPanel {
 
     // MARK: Row
 
@@ -570,6 +573,9 @@ struct SessionManagerPanel: View {
         parts.append(row.shortID)
         return parts.joined(separator: ", ")
     }
+}
+
+extension SessionManagerPanel {
 
     // MARK: Reap confirm
 

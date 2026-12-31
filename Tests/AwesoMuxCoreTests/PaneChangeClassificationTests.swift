@@ -34,34 +34,50 @@ struct PaneChangeClassificationTests {
     /// verdict can only be that field's doing — building two panes from a factory
     /// would compare fresh `id`s as well and stay green with the field deleted.
     @Test(arguments: Self.classificationCases)
-    func classifiesMutation(name: String, mutate: @Sendable (inout TerminalPane) -> Void, expected: PaneLayoutReducer.PaneChangeKind) {
+    private func classifiesMutation(scenario: Mutation) {
+        let name = scenario.name
+        let mutate = scenario.mutate
+        let expected = scenario.expected
         let old = Self.basePane()
         var new = old
         mutate(&new)
         #expect(PaneLayoutReducer.paneChangeKind(from: old, to: new) == expected, "\(name)")
     }
 
-    private static let classificationCases: [(String, @Sendable (inout TerminalPane) -> Void, PaneLayoutReducer.PaneChangeKind)] = [
-        ("workingDirectory", { $0.workingDirectory = "/var" }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("remoteHost", { $0.remoteHost = "other-box" }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("remoteSSHTarget", { $0.remoteSSHTarget = "other" }, PaneLayoutReducer.PaneChangeKind.durable),
-        (
-            "hasConsumedManagedSSHWorkspaceOffer", { $0.hasConsumedManagedSSHWorkspaceOffer = true },
-            PaneLayoutReducer.PaneChangeKind.durable
+    private struct Mutation {
+        let name: String
+        let mutate: @Sendable (inout TerminalPane) -> Void
+        let expected: PaneLayoutReducer.PaneChangeKind
+    }
+
+    private static let classificationCases: [Mutation] = [
+        Mutation(name: "workingDirectory", mutate: { $0.workingDirectory = "/var" }, expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(name: "remoteHost", mutate: { $0.remoteHost = "other-box" }, expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(name: "remoteSSHTarget", mutate: { $0.remoteSSHTarget = "other" }, expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(
+            name: "hasConsumedManagedSSHWorkspaceOffer", mutate: { $0.hasConsumedManagedSSHWorkspaceOffer = true },
+            expected: PaneLayoutReducer.PaneChangeKind.durable
         ),
-        ("pendingRemoteSSHTarget", { $0.pendingRemoteSSHTarget = nil }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("hasObservedPendingRemoteSSHProcess", { $0.hasObservedPendingRemoteSSHProcess = true }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("remoteWorkingDirectory", { $0.remoteWorkingDirectory = "/srv/other" }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("remoteConnectionHealth", { $0.remoteConnectionHealth = .possiblyStale }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("progressReport", { $0.progressReport = nil }, PaneLayoutReducer.PaneChangeKind.durable),
-        ("title", { $0.title = "cargo build" }, .displayOnly),
-        ("liveTerminalTitle", { $0.liveTerminalTitle = "cargo build" }, .displayOnly),
-        ("identical", { _ in }, .unchanged),
-        (
-            "durable and title",
-            {
+        Mutation(
+            name: "pendingRemoteSSHTarget", mutate: { $0.pendingRemoteSSHTarget = nil }, expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(
+            name: "hasObservedPendingRemoteSSHProcess", mutate: { $0.hasObservedPendingRemoteSSHProcess = true },
+            expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(
+            name: "remoteWorkingDirectory", mutate: { $0.remoteWorkingDirectory = "/srv/other" },
+            expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(
+            name: "remoteConnectionHealth", mutate: { $0.remoteConnectionHealth = .possiblyStale },
+            expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(name: "progressReport", mutate: { $0.progressReport = nil }, expected: PaneLayoutReducer.PaneChangeKind.durable),
+        Mutation(name: "title", mutate: { $0.title = "cargo build" }, expected: .displayOnly),
+        Mutation(name: "liveTerminalTitle", mutate: { $0.liveTerminalTitle = "cargo build" }, expected: .displayOnly),
+        Mutation(name: "identical", mutate: { _ in }, expected: .unchanged),
+        Mutation(
+            name: "durable and title",
+            mutate: {
                 $0.title = "cargo build"; $0.liveTerminalTitle = "cargo build"; $0.workingDirectory = "/var"
-            }, .durable
+            }, expected: .durable
         ),
     ]
 

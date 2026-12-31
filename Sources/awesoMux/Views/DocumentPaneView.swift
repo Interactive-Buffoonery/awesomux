@@ -295,6 +295,9 @@ struct DocumentPaneSendBar: View {
             comment: "Send-bar button title naming the agent identified in the target terminal"
         )
     }
+}
+
+extension DocumentPaneSendBar {
 
     // MARK: - Branch changes footer
 
@@ -525,6 +528,9 @@ struct DocumentPaneSendBar: View {
         remoteRefreshRequested = true
         remoteMarkdownRefresh.run(session.id, pane.id) { remoteRefreshRequested = false }
     }
+}
+
+extension DocumentPaneSendBar {
 
     var body: some View {
         HStack(spacing: 0) {
@@ -621,6 +627,9 @@ struct DocumentPaneSendBar: View {
             nudgeFailed = false
         }
     }
+}
+
+extension DocumentPaneSendBar {
 
     // MARK: - Resume
 
@@ -1477,7 +1486,11 @@ struct DocumentPaneView: View {
     ) -> Bool {
         kind == nil && isShowingReadError
     }
+}
 
+extension DocumentPaneView {
+
+    @ViewBuilder
     var body: some View {
         let reloadTaskID = ReloadTaskID(
             fileURL: pane.fileURL,
@@ -1751,6 +1764,9 @@ struct DocumentPaneView: View {
             // each reload caller resets it (watcher → fresh offset, reset paths → nil).
         }
     }
+}
+
+extension DocumentPaneView {
 
     // MARK: - Sub-views
 
@@ -1851,17 +1867,17 @@ struct DocumentPaneView: View {
                                 )
                             },
                             selectionTouchesMark: spanTouchesMark || isReadOnly || !annotationsInteractive,
-                            onTextViewAvailable: { tv in
-                                markdownNSTextView = tv
-                                onTextViewAvailable?(tv)
-                                if let textView = tv as? SelectionAwareTextView {
+                            onTextViewAvailable: { nativeTextView in
+                                markdownNSTextView = nativeTextView
+                                onTextViewAvailable?(nativeTextView)
+                                if let textView = nativeTextView as? SelectionAwareTextView {
                                     let onAttachment = textView.onWindowAttachment
                                     textView.onWindowAttachment = { [weak textView] in
                                         onAttachment?()
                                         if let textView { scheduleAnnotationDraftRestore(on: textView) }
                                     }
                                 }
-                                if tv.window != nil { scheduleAnnotationDraftRestore(on: tv) }
+                                if nativeTextView.window != nil { scheduleAnnotationDraftRestore(on: nativeTextView) }
                             },
                             textAccessibilityLabel: doc.runs.isEmpty
                                 ? String(localized: "\(pane.title) is empty")
@@ -1875,7 +1891,7 @@ struct DocumentPaneView: View {
                             // the "select-to-copy" case where user cancelled then re-selects —
                             // the popover already closed on Cancel/Esc/click-away, so re-selection
                             // correctly re-opens the composer with a clean state).
-                            onSelectionFinalized: { span, trailingRect, tv in
+                            onSelectionFinalized: { span, trailingRect, nativeTextView in
                                 guard !isReadOnly, let snapshot else { return }
                                 if let existing = nsPopover, existing.isShown {
                                     return
@@ -1883,7 +1899,7 @@ struct DocumentPaneView: View {
                                 showComposePopover(
                                     span: span,
                                     pillRect: trailingRect,
-                                    anchorView: tv,
+                                    anchorView: nativeTextView,
                                     doc: doc,
                                     snapshot: snapshot
                                 )
@@ -1939,15 +1955,15 @@ struct DocumentPaneView: View {
                                     guard let snapshot,
                                         let span = selectedSourceSpan, !spanTouchesMark
                                     else { return }
-                                    if let tv = markdownNSTextView {
+                                    if let nativeTextView = markdownNSTextView {
                                         // Anchor to the VISIBLE clip-view centre,
-                                        // not tv.bounds.midY (which is the full document height and
+                                        // not nativeTextView.bounds.midY (which is the full document height and
                                         // will be offscreen when the document is scrolled). The clip
                                         // view's visibleRect in text-view coordinates always resolves
                                         // to somewhere the popover can appear.
                                         let visibleInTV =
-                                            tv.enclosingScrollView?
-                                            .contentView.bounds ?? tv.visibleRect
+                                            nativeTextView.enclosingScrollView?
+                                            .contentView.bounds ?? nativeTextView.visibleRect
                                         let centRect = NSRect(
                                             x: visibleInTV.midX - 10,
                                             y: visibleInTV.midY - 10,
@@ -1957,7 +1973,7 @@ struct DocumentPaneView: View {
                                         showComposePopover(
                                             span: span,
                                             pillRect: centRect,
-                                            anchorView: tv,
+                                            anchorView: nativeTextView,
                                             doc: doc,
                                             snapshot: snapshot
                                         )
@@ -2010,8 +2026,8 @@ struct DocumentPaneView: View {
                     // leave the pane unfocused when the sheet goes away.
                     // onDismiss covers every path (Esc, close button,
                     // programmatic).
-                    if let tv = markdownNSTextView {
-                        tv.window?.makeFirstResponder(tv)
+                    if let nativeTextView = markdownNSTextView {
+                        nativeTextView.window?.makeFirstResponder(nativeTextView)
                     }
                 }
             ) {
@@ -2102,6 +2118,9 @@ struct DocumentPaneView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+}
+
+extension DocumentPaneView {
 
     /// Slim chrome row above the document: the single whole-document note on
     /// the leading edge and the inline resolved filter on the trailing edge.
@@ -2225,6 +2244,9 @@ struct DocumentPaneView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
     }
+}
+
+extension DocumentPaneView {
 
     // MARK: - Popover presentation
 
@@ -2457,10 +2479,10 @@ struct DocumentPaneView: View {
         ) { [box] _ in
             // queue: .main guarantees main-thread delivery.
             MainActor.assumeIsolated {
-                let tv = box.textView
-                tv?.window?.makeFirstResponder(tv)
-                if let t = box.token {
-                    NotificationCenter.default.removeObserver(t)
+                let nativeTextView = box.textView
+                nativeTextView?.window?.makeFirstResponder(nativeTextView)
+                if let observerToken = box.token {
+                    NotificationCenter.default.removeObserver(observerToken)
                     box.token = nil
                 }
             }
@@ -2474,6 +2496,9 @@ struct DocumentPaneView: View {
         var token: NSObjectProtocol?
         weak var textView: NSTextView?
     }
+}
+
+extension DocumentPaneView {
 
     // MARK: - Annotation writes
 
@@ -2772,6 +2797,9 @@ struct DocumentPaneView: View {
         reloadGeneration = generation
         return generation
     }
+}
+
+extension DocumentPaneView {
 
     // MARK: - Watcher
 
@@ -2973,27 +3001,27 @@ struct DocumentPaneView: View {
         // uses `Text(String)`, which is the non-localizing initializer, so a
         // raw string built here would reach the user in English regardless of
         // locale. Resolving at construction keeps the call site unchanged.
-        let q = "\u{201C}\(pane.title)\u{201D}"
+        let quotedTitle = "\u{201C}\(pane.title)\u{201D}"
         switch reason {
         case .notFileURL:
             return String(
-                localized: "Can't open \(q): the path is not a local file URL.",
+                localized: "Can't open \(quotedTitle): the path is not a local file URL.",
                 comment: "Document pane error; the placeholder is the quoted file name")
         case .badExtension:
             let allowed = DocumentURLValidator.allowedExtensions.sorted().joined(separator: ", ")
             return String(
-                localized: "Can't open \(q): only these file types are supported: \(allowed).",
+                localized: "Can't open \(quotedTitle): only these file types are supported: \(allowed).",
                 comment:
                     "Document pane error; first placeholder is the quoted file name, second is a comma-separated extension list"
             )
         case .tooLarge:
             let cap = DocumentURLValidator.maxFileSizeMegabytes
             return String(
-                localized: "Can't open \(q): file exceeds the \(cap) MB size limit.",
+                localized: "Can't open \(quotedTitle): file exceeds the \(cap) MB size limit.",
                 comment: "Document pane error; first placeholder is the quoted file name, second is the cap in whole megabytes")
         case .unreadable:
             return String(
-                localized: "Can't open \(q): the file couldn't be read (missing or no permission).",
+                localized: "Can't open \(quotedTitle): the file couldn't be read (missing or no permission).",
                 comment: "Document pane error; the placeholder is the quoted file name")
         }
     }

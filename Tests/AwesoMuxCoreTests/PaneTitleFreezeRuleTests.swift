@@ -10,57 +10,57 @@ struct PaneTitleFreezeRuleTests {
 
     @Test
     func resetClearsFlagAndReadoptsLiveTitle() throws {
-        var s = session()
-        let paneID = s.activePaneID
-        s = try #require(
+        var workspace = session()
+        let paneID = workspace.activePaneID
+        workspace = try #require(
             PaneLayoutReducer.updatePane(
-                in: s, paneID: paneID, title: "claude", workingDirectory: nil, localHostnames: []
+                in: workspace, paneID: paneID, title: "claude", workingDirectory: nil, localHostnames: []
             ))
-        s = try #require(PaneLayoutReducer.renamePane(in: s, paneID: paneID, title: "My Backend"))
+        workspace = try #require(PaneLayoutReducer.renamePane(in: workspace, paneID: paneID, title: "My Backend"))
         // While frozen the live title keeps being cached.
-        s = try #require(
+        workspace = try #require(
             PaneLayoutReducer.updatePane(
-                in: s, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
+                in: workspace, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
             ))
-        s = try #require(PaneLayoutReducer.resetPaneTitle(in: s, paneID: paneID))
-        #expect(s.layout.pane(id: paneID)?.isTitleUserEdited == false)
-        #expect(s.layout.pane(id: paneID)?.title == "zsh")
+        workspace = try #require(PaneLayoutReducer.resetPaneTitle(in: workspace, paneID: paneID))
+        #expect(workspace.layout.pane(id: paneID)?.isTitleUserEdited == false)
+        #expect(workspace.layout.pane(id: paneID)?.title == "zsh")
     }
 
     @Test
     func renameRejectsBlankTitle() {
-        let s = session()
-        #expect(PaneLayoutReducer.renamePane(in: s, paneID: s.activePaneID, title: "   ") == nil)
+        let workspace = session()
+        #expect(PaneLayoutReducer.renamePane(in: workspace, paneID: workspace.activePaneID, title: "   ") == nil)
     }
 
     // MARK: - Lone-pane carve-out (agent renames must be visible)
 
     @Test
     func lonePinnedPaneWorkspaceTitleIgnoresLaterLiveTitle() throws {
-        var s = session(title: "claude")
-        let paneID = s.activePaneID
-        s = try #require(PaneLayoutReducer.renamePane(in: s, paneID: paneID, title: "My Backend"))
+        var workspace = session(title: "claude")
+        let paneID = workspace.activePaneID
+        workspace = try #require(PaneLayoutReducer.renamePane(in: workspace, paneID: paneID, title: "My Backend"))
         // A later OSC title keeps being cached for reset, but must not clobber
         // the pinned workspace title while the pane stays lone + pinned.
-        s = try #require(
+        workspace = try #require(
             PaneLayoutReducer.updatePane(
-                in: s, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
+                in: workspace, paneID: paneID, title: "zsh", workingDirectory: nil, localHostnames: []
             ))
-        #expect(s.title == "My Backend")
-        #expect(s.layout.pane(id: paneID)?.title == "My Backend")
-        #expect(s.layout.pane(id: paneID)?.isTitleUserEdited == true)
-        #expect(s.layout.pane(id: paneID)?.liveTerminalTitle == "zsh")
+        #expect(workspace.title == "My Backend")
+        #expect(workspace.layout.pane(id: paneID)?.title == "My Backend")
+        #expect(workspace.layout.pane(id: paneID)?.isTitleUserEdited == true)
+        #expect(workspace.layout.pane(id: paneID)?.liveTerminalTitle == "zsh")
     }
 
     @Test
     func userRenamedWorkspaceStillWinsOverLonePaneRename() throws {
-        var s = session(title: "My Workspace")
-        s.isTitleUserEdited = true
-        let paneID = s.activePaneID
-        s = try #require(PaneLayoutReducer.renamePane(in: s, paneID: paneID, title: "My Backend"))
+        var workspace = session(title: "My Workspace")
+        workspace.isTitleUserEdited = true
+        let paneID = workspace.activePaneID
+        workspace = try #require(PaneLayoutReducer.renamePane(in: workspace, paneID: paneID, title: "My Backend"))
         // The pane pin lands, but the user's explicit workspace name wins.
-        #expect(s.layout.pane(id: paneID)?.title == "My Backend")
-        #expect(s.title == "My Workspace")
+        #expect(workspace.layout.pane(id: paneID)?.title == "My Backend")
+        #expect(workspace.title == "My Workspace")
     }
 
     @Test(

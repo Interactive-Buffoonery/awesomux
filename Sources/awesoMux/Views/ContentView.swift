@@ -300,11 +300,14 @@ struct ContentView: View {
             }
     }
 
-    private var applyNativeSidebarVisibility: (Bool) -> SidebarPersistentVisibilityDeliveryResult {
+    private var applyNativeSidebarVisibility: (Bool) -> SidebarVisibilityDeliveryResult {
         { visible in
             splitProxy.setPersistentVisible?(visible) ?? .deferredUntilHostReady
         }
     }
+}
+
+extension ContentView {
 
     private func deliverPendingSidebarPresentationCommand() {
         guard let command = sidebarPresentationCommandMailbox.pending else { return }
@@ -342,14 +345,7 @@ struct ContentView: View {
         hostingWindow.makeFirstResponder(nil)
     }
 
-    private func content(sidebarWidth: CGFloat) -> some View {
-        // Read backgrounded-work HERE in ContentView's body so the @Observable
-        // subscription registers at this layer (hoisting the read into the hosted
-        // sidebar closure would move the subscription and leave stale dots).
-        let backgroundedWork = floatingPanelController.workspacesWithBackgroundedRunningWork
-        let promotedSessionID = floatingPanelController.promotedSessionID
-        let promotionPulseSessionID = floatingPanelController.promotionPulseSessionID
-        let sidebarPosition = appliedSidebarPosition
+    private var sidebarEdgeTabStyle: SidebarEdgeTabPolicy.Style? {
         let hasAttention =
             SidebarEdgeTabPolicy.shouldScanAttention(
                 isPersistentlyHidden: sidebarPresentation.userWantsHidden,
@@ -370,6 +366,91 @@ struct ContentView: View {
             hasAttention: hasAttention,
             isControlActive: controlActiveState != .inactive
         )
+        return edgeTabStyle
+    }
+
+    private func sessionDetail(edgeTabStyle: SidebarEdgeTabPolicy.Style?, sidebarPosition: AppearanceConfig.SidebarPosition) -> some View {
+        SessionDetailView(
+            session: sessionStore.selectedSession,
+            primaryPaneTree: primaryPaneTree,
+            sessionStore: sessionStore,
+            ghosttyRuntime: ghosttyRuntime,
+            onRenameWorkspace: onRenameWorkspace,
+            onManagedSSHWorkspaceOffer: onManagedSSHWorkspaceOffer,
+            onManageSSHConnection: onManageSSHConnection,
+            onReopenClosedWorkspace: onReopenClosedWorkspace,
+            onOpenSelectedWorkspaceInIDE: onOpenSelectedWorkspaceInIDE,
+            onOpenSelectedWorkspaceInIDEWithApp: onOpenSelectedWorkspaceInIDEWithApp,
+            onFooterHeightChange: onTerminalFooterHeightChange,
+            hasRecoveryWarning: hasRecoveryWarning,
+            edgeTabStyle: edgeTabStyle,
+            edgeTabVisibilitySource: sidebarPresentation.visibilitySource,
+            sidebarPosition: sidebarPosition,
+            onFocusAgentPane: onFocusAgentPane
+        )
+        .environment(appSettingsStore)
+        .environment(documentTabActions)
+        .environment(branchChangesCoordinator)
+        .environment(remoteMarkdownRefreshCoordinator)
+        .environment(remoteMarkdownFetchProgressCoordinator)
+        .environment(documentTabActions)
+        .environment(\.workspaceTabActions, workspaceTabActions)
+        .environment(\.branchChangesRefresh, branchChangesRefresh)
+        .environment(\.remoteMarkdownRefresh, remoteMarkdownRefresh)
+        .appearanceBridge(appSettingsStore)
+    }
+
+    private func workspaceSidebar(
+        backgroundedWork: Set<TerminalSession.ID>, promotedSessionID: TerminalSession.ID?, promotionPulseSessionID: TerminalSession.ID?
+    ) -> some View {
+        SidebarView(
+            sessionStore: sessionStore,
+            ghosttyRuntime: ghosttyRuntime,
+            workspacesWithBackgroundedFloatingWork: backgroundedWork,
+            promotedSessionID: promotedSessionID,
+            promotionPulseSessionID: promotionPulseSessionID,
+            onCloseWorkspace: onCloseWorkspace,
+            onClearWorkspace: onClearWorkspace,
+            onCloseWorkspaceGroup: onCloseWorkspaceGroup,
+            onRenameWorkspace: onRenameWorkspace,
+            onSetWorkspaceEmoji: onSetWorkspaceEmoji,
+            onRemoveWorkspaceEmoji: onRemoveWorkspaceEmoji,
+            onRenameWorkspaceGroup: onRenameWorkspaceGroup,
+            onNewWorkspaceGroup: onNewWorkspaceGroup,
+            onConnectViaSSH: onConnectViaSSH,
+            canMakeWorkspaceManaged: canMakeWorkspaceManaged,
+            onMakeWorkspaceManaged: onMakeWorkspaceManaged,
+            onOpenQuickSettings: onOpenQuickSettings,
+            onOpenAgentSettings: onOpenAgentSettings,
+            onShowWelcomeTour: onShowWelcomeTour,
+            onToggleCommandPalette: onToggleCommandPalette,
+            onFocusPane: onFocusAgentPane,
+            focusRequestID: deliveredSidebarFocusRequestID,
+            sidebarLiveWidth: sidebarLiveWidth,
+            resampleSidebarPointer: {
+                splitProxy.resampleSidebarPointer?()
+            },
+            onSidebarHover: { inside in
+                sidebarPresentation.sidebarPointerChanged(inside)
+                splitProxy.sidebarPointerChanged?(inside)
+            }
+        )
+        .environment(appSettingsStore)
+        .environment(updateController)
+        .environment(agentPlugins)
+        .environment(peekModel)
+        .appearanceBridge(appSettingsStore)
+    }
+
+    private func content(sidebarWidth: CGFloat) -> some View {
+        // Read backgrounded-work HERE in ContentView's body so the @Observable
+        // subscription registers at this layer (hoisting the read into the hosted
+        // sidebar closure would move the subscription and leave stale dots).
+        let backgroundedWork = floatingPanelController.workspacesWithBackgroundedRunningWork
+        let promotedSessionID = floatingPanelController.promotedSessionID
+        let promotionPulseSessionID = floatingPanelController.promotionPulseSessionID
+        let sidebarPosition = appliedSidebarPosition
+        let edgeTabStyle = sidebarEdgeTabStyle
         return VStack(spacing: 0) {
             AppTitlebarView(
                 session: sessionStore.selectedSession,
@@ -389,9 +470,9 @@ struct ContentView: View {
                 onLiveWidthChange: { width in sidebarLiveWidth.value = width },
                 onCommitWidth: { width in commitSidebarWidth(width) },
                 onSidebarFocusHandoff: onFocusActiveTerminal,
-                onEdgePointerMove: { x, width in
+                onEdgePointerMove: { pointerX, width in
                     sidebarPresentation.pointerMoved(
-                        x: x,
+                        x: pointerX,
                         width: width,
                         position: appliedSidebarPosition
                     )
@@ -402,73 +483,12 @@ struct ContentView: View {
                 },
                 onSidebarInteractionChanged: sidebarPresentation.sidebarInteractionChanged,
                 sidebar: {
-                    SidebarView(
-                        sessionStore: sessionStore,
-                        ghosttyRuntime: ghosttyRuntime,
-                        workspacesWithBackgroundedFloatingWork: backgroundedWork,
-                        promotedSessionID: promotedSessionID,
-                        promotionPulseSessionID: promotionPulseSessionID,
-                        onCloseWorkspace: onCloseWorkspace,
-                        onClearWorkspace: onClearWorkspace,
-                        onCloseWorkspaceGroup: onCloseWorkspaceGroup,
-                        onRenameWorkspace: onRenameWorkspace,
-                        onSetWorkspaceEmoji: onSetWorkspaceEmoji,
-                        onRemoveWorkspaceEmoji: onRemoveWorkspaceEmoji,
-                        onRenameWorkspaceGroup: onRenameWorkspaceGroup,
-                        onNewWorkspaceGroup: onNewWorkspaceGroup,
-                        onConnectViaSSH: onConnectViaSSH,
-                        canMakeWorkspaceManaged: canMakeWorkspaceManaged,
-                        onMakeWorkspaceManaged: onMakeWorkspaceManaged,
-                        onOpenQuickSettings: onOpenQuickSettings,
-                        onOpenAgentSettings: onOpenAgentSettings,
-                        onShowWelcomeTour: onShowWelcomeTour,
-                        onToggleCommandPalette: onToggleCommandPalette,
-                        onFocusPane: onFocusAgentPane,
-                        focusRequestID: deliveredSidebarFocusRequestID,
-                        sidebarLiveWidth: sidebarLiveWidth,
-                        resampleSidebarPointer: {
-                            splitProxy.resampleSidebarPointer?()
-                        },
-                        onSidebarHover: { inside in
-                            sidebarPresentation.sidebarPointerChanged(inside)
-                            splitProxy.sidebarPointerChanged?(inside)
-                        }
-                    )
-                    .environment(appSettingsStore)
-                    .environment(updateController)
-                    .environment(agentPlugins)
-                    .environment(peekModel)
-                    .appearanceBridge(appSettingsStore)
+                    workspaceSidebar(
+                        backgroundedWork: backgroundedWork, promotedSessionID: promotedSessionID,
+                        promotionPulseSessionID: promotionPulseSessionID)
                 },
                 detail: {
-                    SessionDetailView(
-                        session: sessionStore.selectedSession,
-                        primaryPaneTree: primaryPaneTree,
-                        sessionStore: sessionStore,
-                        ghosttyRuntime: ghosttyRuntime,
-                        onRenameWorkspace: onRenameWorkspace,
-                        onManagedSSHWorkspaceOffer: onManagedSSHWorkspaceOffer,
-                        onManageSSHConnection: onManageSSHConnection,
-                        onReopenClosedWorkspace: onReopenClosedWorkspace,
-                        onOpenSelectedWorkspaceInIDE: onOpenSelectedWorkspaceInIDE,
-                        onOpenSelectedWorkspaceInIDEWithApp: onOpenSelectedWorkspaceInIDEWithApp,
-                        onFooterHeightChange: onTerminalFooterHeightChange,
-                        hasRecoveryWarning: hasRecoveryWarning,
-                        edgeTabStyle: edgeTabStyle,
-                        edgeTabVisibilitySource: sidebarPresentation.visibilitySource,
-                        sidebarPosition: sidebarPosition,
-                        onFocusAgentPane: onFocusAgentPane
-                    )
-                    .environment(appSettingsStore)
-                    .environment(documentTabActions)
-                    .environment(branchChangesCoordinator)
-                    .environment(remoteMarkdownRefreshCoordinator)
-                    .environment(remoteMarkdownFetchProgressCoordinator)
-                    .environment(documentTabActions)
-                    .environment(\.workspaceTabActions, workspaceTabActions)
-                    .environment(\.branchChangesRefresh, branchChangesRefresh)
-                    .environment(\.remoteMarkdownRefresh, remoteMarkdownRefresh)
-                    .appearanceBridge(appSettingsStore)
+                    sessionDetail(edgeTabStyle: edgeTabStyle, sidebarPosition: sidebarPosition)
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -485,6 +505,9 @@ struct ContentView: View {
             }
         }
     }
+}
+
+extension ContentView {
 
     private func applySidebarPosition(_ position: AppearanceConfig.SidebarPosition) {
         let positionChanged = position != appliedSidebarPosition
@@ -1019,10 +1042,10 @@ struct WindowDragRenameHandle: NSViewRepresentable {
             guard let mouseDownEvent else { return }
             let start = convert(mouseDownEvent.locationInWindow, from: nil)
             let current = convert(event.locationInWindow, from: nil)
-            let dx = current.x - start.x
-            let dy = current.y - start.y
+            let deltaX = current.x - start.x
+            let deltaY = current.y - start.y
             // 3pt mirrors AppKit's own drag slop; below it it's still a click.
-            guard (dx * dx + dy * dy) >= 9 else { return }
+            guard (deltaX * deltaX + deltaY * deltaY) >= 9 else { return }
             self.mouseDownEvent = nil
             // Hand the *original* mouseDown event to the Window Server drag —
             // the documented contract for performWindowDragWithEvent.

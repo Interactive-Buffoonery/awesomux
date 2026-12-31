@@ -11,102 +11,8 @@
 // writer sees exactly the markers the parser renders.
 
 import Foundation
-import Markdown
 
 public enum PlanAnnotationWriter {
-    // MARK: - Located markers
-
-    /// One parser-visible marker and its UTF-8 byte range in the source.
-    struct LocatedMarker {
-        enum Kind {
-            case amx(PlanAnnotationMarker)
-            case legacy(number: Int, note: String)
-        }
-
-        let byteRange: Range<Int>
-        let kind: Kind
-    }
-
-    /// Every marker the parser would see, in document order.
-    static func locatedMarkers(in source: String) -> [LocatedMarker] {
-        let mapper = SourceOffsetMapper(source: source)
-        let document = Document(parsing: source)
-        let sourceByteCount = source.utf8.count
-        var result: [LocatedMarker] = []
-        var sourceBytes: [UInt8]?
-
-        func record(text: String, range: Range<Int>) {
-            let trimmed = text.trimmingCharacters(in: .whitespaces)
-            if let marker = PlanAnnotationMarker.parse(trimmed) {
-                result.append(LocatedMarker(byteRange: range, kind: .amx(marker)))
-            } else if let (n, note) = parseLegacy(trimmed) {
-                result.append(LocatedMarker(byteRange: range, kind: .legacy(number: n, note: note)))
-            }
-        }
-
-        // An HTMLBlock's rawHTML drops container prefixes (a blockquote's
-        // "> "), so byte positions come from re-finding the comment on each
-        // SOURCE line the block spans, not from walking rawHTML offsets.
-        func recordBlockLines(_ block: HTMLBlock) {
-            guard let r = block.range else { return }
-            for lineNumber in r.lowerBound.line...r.upperBound.line {
-                guard let lineStart = mapper.utf8Offset(forLine: lineNumber, column: 1) else { continue }
-                let lineEnd =
-                    mapper.utf8Offset(forLine: lineNumber + 1, column: 1).map { $0 - 1 }
-                    ?? sourceByteCount
-                if sourceBytes == nil { sourceBytes = Array(source.utf8) }
-                let lineText = String(decoding: sourceBytes![lineStart..<lineEnd], as: UTF8.self)
-                guard let lo = lineText.range(of: "<!--"),
-                    let hi = lineText.range(of: "-->", options: .backwards),
-                    lo.lowerBound < hi.upperBound
-                else { continue }
-                let comment = String(lineText[lo.lowerBound..<hi.upperBound])
-                let start = lineStart + lineText[..<lo.lowerBound].utf8.count
-                record(text: comment, range: start..<(start + comment.utf8.count))
-            }
-        }
-
-        func visit(_ node: any Markup) {
-            if let inline = node as? InlineHTML {
-                if let range = mapper.byteRange(of: inline) {
-                    record(text: inline.rawHTML, range: range)
-                }
-                return
-            }
-            if let block = node as? HTMLBlock {
-                recordBlockLines(block)
-                return
-            }
-            if node is CodeBlock || node is InlineCode { return }
-            for child in node.children { visit(child) }
-        }
-
-        visit(document)
-        return result.sorted { $0.byteRange.lowerBound < $1.byteRange.lowerBound }
-    }
-
-    // MARK: - Queries
-
-    /// Every annotation id in `source` (AMX and legacy), for collision-free
-    /// id generation.
-    public static func existingIDs(in source: String) -> Set<String> {
-        existingIDs(in: locatedMarkers(in: source))
-    }
-
-    /// Overload for callers that already paid for a `locatedMarkers` parse —
-    /// each `locatedMarkers` call re-parses the whole document.
-    static func existingIDs(in markers: [LocatedMarker]) -> Set<String> {
-        var ids: Set<String> = []
-        for marker in markers {
-            switch marker.kind {
-            case .amx(.annotation(let a)): ids.insert(a.id)
-            case .legacy(let n, _): ids.insert(String(n))
-            case .amx(.note): break
-            }
-        }
-        return ids
-    }
-
     // MARK: - Insert
 
     /// Wrap `span` (UTF-8 byte range) in `<mark>…</mark>` followed by a new
@@ -133,12 +39,11 @@ public enum PlanAnnotationWriter {
             ).serialized()
         else { return nil }
         let bytes = Array(source.utf8)
-        let before = String(decoding: bytes[..<span.lowerBound], as: UTF8.self)
-        let inner = String(decoding: bytes[span], as: UTF8.self)
-        let after =
-            span.upperBound == bytes.count
-            ? ""
-            : String(decoding: bytes[span.upperBound...], as: UTF8.self)
+        guard span.lowerBound >= 0, span.upperBound <= bytes.count,
+            let before = String(validating: bytes[..<span.lowerBound], as: UTF8.self),
+            let inner = String(validating: bytes[span], as: UTF8.self),
+            let after = String(validating: bytes[span.upperBound...], as: UTF8.self)
+        else { return nil }
         return (before + "<mark>\(inner)</mark>" + marker + after, newID)
     }
 
@@ -184,11 +89,7 @@ public enum PlanAnnotationWriter {
             updated.status = .open
         }
         guard let marker = PlanAnnotationMarker.annotation(updated).serialized() else { return nil }
-        return byteSplice(
-            source,
-            replacing: target.byteRange,
-            with: marker
-        )
+        return applyingEdits([(target.byteRange, marker)], to: source)
     }
 
     /// Append a thread note. It lands immediately after the annotation's
@@ -275,84 +176,18 @@ public enum PlanAnnotationWriter {
         return applyingEdits(edits, to: source)
     }
 
-    // MARK: - Marker resolution helpers
-
-    struct ResolvedAnnotation {
-        let byteRange: Range<Int>
-        let annotation: PlanAnnotationMarker.Annotation
-        let kind: LocatedMarker.Kind
-    }
-
-    private static func annotationOccurrences(
-        id: String,
-        in markers: [LocatedMarker]
-    ) -> [ResolvedAnnotation] {
-        markers.compactMap { marker in
-            switch marker.kind {
-            case .amx(.annotation(let a)) where a.id == id:
-                return ResolvedAnnotation(byteRange: marker.byteRange, annotation: a, kind: marker.kind)
-            case .legacy(let n, let note) where String(n) == id:
-                return ResolvedAnnotation(
-                    byteRange: marker.byteRange,
-                    annotation: .init(id: id, author: .user, payload: note),
-                    kind: marker.kind
-                )
-            default:
-                return nil
-            }
-        }
-    }
-
-    private static func uniqueAnnotation(
-        id: String,
-        in markers: [LocatedMarker]
-    ) -> ResolvedAnnotation? {
-        let occurrences = annotationOccurrences(id: id, in: markers)
-        guard occurrences.count == 1 else { return nil }
-        return occurrences[0]
-    }
-
-    private static func parseLegacy(_ comment: String) -> (Int, String)? {
-        guard comment.hasPrefix("<!--"), comment.hasSuffix("-->") else { return nil }
-        let inner = comment.dropFirst(4).dropLast(3).trimmingCharacters(in: .whitespaces)
-        guard inner.uppercased().hasPrefix("USER COMMENT") else { return nil }
-        let after = inner.dropFirst("USER COMMENT".count).trimmingCharacters(in: .whitespaces)
-        guard let colon = after.firstIndex(of: ":"),
-            let n = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
-            n > 0
-        else { return nil }
-        let note = after[after.index(after: colon)...]
-            .trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "\\|", with: "|")
-        return (n, note)
-    }
-
     /// Apply edits back-to-front against one shared byte buffer, so earlier
     /// ranges stay valid and the document is copied once per operation instead
     /// of once per edit.
     private static func applyingEdits(
         _ edits: [(range: Range<Int>, replacement: String)],
         to source: String
-    ) -> String {
+    ) -> String? {
         var bytes = Array(source.utf8)
         for edit in edits.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
             bytes.replaceSubrange(edit.range, with: edit.replacement.utf8)
         }
-        return String(decoding: bytes, as: UTF8.self)
-    }
-
-    private static func byteSplice(
-        _ source: String,
-        replacing range: Range<Int>,
-        with replacement: String
-    ) -> String {
-        let bytes = Array(source.utf8)
-        let before = String(decoding: bytes[..<range.lowerBound], as: UTF8.self)
-        let after =
-            range.upperBound == bytes.count
-            ? ""
-            : String(decoding: bytes[range.upperBound...], as: UTF8.self)
-        return before + replacement + after
+        return String(validating: bytes, as: UTF8.self)
     }
 
     /// True when `range` is the only non-whitespace content on its line.
@@ -397,18 +232,18 @@ public enum PlanAnnotationWriter {
         else { return nil }
         let closeStart = closeEnd - closeTag.count
 
-        var i = closeStart - openTag.count
-        while i >= 0 {
-            if bytes[i..<(i + openTag.count)].elementsEqual(openTag) {
-                let inner = String(decoding: bytes[(i + openTag.count)..<closeStart], as: UTF8.self)
-                return (i..<markerRange.upperBound, inner)
+        var offset = closeStart - openTag.count
+        while offset >= 0 {
+            if bytes[offset..<(offset + openTag.count)].elementsEqual(openTag) {
+                guard let inner = String(validating: bytes[(offset + openTag.count)..<closeStart], as: UTF8.self) else { return nil }
+                return (offset..<markerRange.upperBound, inner)
             }
-            if i + closeTag.count <= closeStart,
-                bytes[i..<(i + closeTag.count)].elementsEqual(closeTag)
+            if offset + closeTag.count <= closeStart,
+                bytes[offset..<(offset + closeTag.count)].elementsEqual(closeTag)
             {
                 return nil
             }
-            i -= 1
+            offset -= 1
         }
         return nil
     }

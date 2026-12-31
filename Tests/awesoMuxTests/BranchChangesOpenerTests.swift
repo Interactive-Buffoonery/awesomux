@@ -144,62 +144,70 @@ struct BranchChangesOpenerTests {
     func validatedPaneRoot(_ scenario: ValidatedPaneRootCase) async throws {
         switch scenario {
         case .everyInvocationUsesTheValidatedRoot:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let nested = repository.root.appending(path: "deep/nested", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
-            let runner = SpyGitRunner(responses: [
-                .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))],
-            ])
-            _ = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: nested.path)
-            )
-
-            let expected = repository.root.resolvingSymlinksInPath().standardizedFileURL.path
-            for invocation in runner.invocations {
-                #expect(invocation.directory.standardizedFileURL.path == expected)
-            }
+            try await checkEveryInvocationUsesTheValidatedRoot()
         case .openUsesExplicitPane:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let target = try #require(RemoteTarget(parsing: "user@host"))
-            // The active pane is remote: consulting it instead of the explicit pane
-            // short-circuits to `.remotePane` before a single command runs.
-            let active = TerminalPane(
-                title: "ssh",
-                workingDirectory: "/tmp",
-                executionPlan: .ssh(SSHExecution(target: target))
-            )
-            let explicit = TerminalPane(
-                title: "zsh",
-                workingDirectory: repository.root.path,
-                executionPlan: .local
-            )
-            var session = TerminalSession(
-                title: "s",
-                workingDirectory: "/tmp",
-                layout: .split(
-                    TerminalSplit(orientation: .horizontal, first: .pane(active), second: .pane(explicit))
-                )
-            )
-            session.activePaneID = active.id
-            let runner = SpyGitRunner(responses: [
-                .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))],
-            ])
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session,
-                pane: explicit,
-                claimingSlot: { _ in true }
-            )
-            #expect(result.success != nil)
-            let expected = repository.root.resolvingSymlinksInPath().standardizedFileURL.path
-            #expect(!runner.invocations.isEmpty)
-            #expect(
-                runner.invocations.allSatisfy {
-                    $0.directory.standardizedFileURL.path == expected
-                }
-            )
+            try await checkOpenUsesExplicitPane()
         }
+    }
+
+    private func checkEveryInvocationUsesTheValidatedRoot() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let nested = repository.root.appending(path: "deep/nested", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        let runner = SpyGitRunner(responses: [
+            .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))],
+        ])
+        _ = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: nested.path)
+        )
+
+        let expected = repository.root.resolvingSymlinksInPath().standardizedFileURL.path
+        for invocation in runner.invocations {
+            #expect(invocation.directory.standardizedFileURL.path == expected)
+        }
+    }
+
+    private func checkOpenUsesExplicitPane() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let target = try #require(RemoteTarget(parsing: "user@host"))
+        // The active pane is remote: consulting it instead of the explicit pane
+        // short-circuits to `.remotePane` before a single command runs.
+        let active = TerminalPane(
+            title: "ssh",
+            workingDirectory: "/tmp",
+            executionPlan: .ssh(SSHExecution(target: target))
+        )
+        let explicit = TerminalPane(
+            title: "zsh",
+            workingDirectory: repository.root.path,
+            executionPlan: .local
+        )
+        var session = TerminalSession(
+            title: "s",
+            workingDirectory: "/tmp",
+            layout: .split(
+                TerminalSplit(orientation: .horizontal, first: .pane(active), second: .pane(explicit))
+            )
+        )
+        session.activePaneID = active.id
+        let runner = SpyGitRunner(responses: [
+            .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))],
+        ])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session,
+            pane: explicit,
+            claimingSlot: { _ in true }
+        )
+        #expect(result.success != nil)
+        let expected = repository.root.resolvingSymlinksInPath().standardizedFileURL.path
+        #expect(!runner.invocations.isEmpty)
+        #expect(
+            runner.invocations.allSatisfy {
+                $0.directory.standardizedFileURL.path == expected
+            }
+        )
     }
 
     // MARK: - Base resolution ladder
@@ -257,7 +265,7 @@ struct BranchChangesOpenerTests {
     }
 
     enum FailureOutcomesCase: String, CaseIterable {
-        case truncatedListingWithNoMatchIsNotAMissingDefaultBranch
+        case truncatedListingIsNotMissingBase = "truncatedListingWithNoMatchIsNotAMissingDefaultBranch"
         case noDefaultBranch
         case baseResolutionFailureIsItsOwnAnswer
         case missingGitIsNamed
@@ -273,135 +281,179 @@ struct BranchChangesOpenerTests {
     @Test(arguments: FailureOutcomesCase.allCases)
     func failureOutcomes(_ scenario: FailureOutcomesCase) async throws {
         switch scenario {
-        case .truncatedListingWithNoMatchIsNotAMissingDefaultBranch:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            // main and master may well be in this repository — they were simply
-            // past the cap. Reporting "no default branch" would assert their absence.
-            let runner = SpyGitRunner(responses: [.refs: [.outputTruncated(Data("refs/heads/aardvark\t\nrefs/heads/badge".utf8))]])
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.baseResolutionFailed))
+        case .truncatedListingIsNotMissingBase:
+            try await checkTruncatedListingIsNotMissingBase()
         case .noDefaultBranch:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/heads/trunk", "")])]])
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.noDefaultBranch))
-
+            try await checkNoDefaultBranch()
         case .baseResolutionFailureIsItsOwnAnswer:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let runner = SpyGitRunner(responses: [.refs: [.timedOut(outputTruncated: false)]])
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.baseResolutionFailed))
+            try await checkBaseResolutionFailureIsItsOwnAnswer()
         case .missingGitIsNamed:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let runner = SpyGitRunner(responses: [.refs: [.executableNotFound]])
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.gitUnavailable))
+            try await checkMissingGitIsNamed()
         case .oversizeDiffIsRefused:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let cacheDirectory = repository.cacheDirectory
-            let runner = SpyGitRunner(responses: [
-                .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.timedOut(outputTruncated: true)],
-            ])
-            let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.diffTooLarge))
-            #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
+            try await checkOversizeDiffIsRefused()
         case .timeoutWritesNothing:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let cacheDirectory = repository.cacheDirectory
-            let runner = SpyGitRunner(responses: [
-                .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.timedOut(outputTruncated: false)],
-            ])
-            let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.diffTimedOut))
-            #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
+            try await checkTimeoutWritesNothing()
         case .invocationFailureIsNotReportedAsTimeout:
-            for outcome in [BoundedCommandResult.spawnFailure, .outputNotDrained] {
-                let repository = try ValidatedRepository()
-                defer { repository.remove() }
-                let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [outcome]])
-
-                let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                    session: session(workingDirectory: repository.root.path)
-                )
-
-                #expect(result == .failure(.diffInvocationFailed))
-            }
+            try await checkInvocationFailureIsNotReportedAsTimeout()
         case .nonZeroExitCarriesTheCode:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.nonZeroExit(129)]])
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.diffFailed(exitCode: 129)))
+            try await checkNonZeroExitCarriesTheCode()
         case .headMovementDiscardsTheDiff:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let cacheDirectory = repository.cacheDirectory
-            let runner = SpyGitRunner(
-                responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
-                snapshot: [
-                    .currentRepository,
-                    .snapshot(
-                        Self.repositorySnapshot(
-                            root: repository.root,
-                            head: String(repeating: "c", count: 40)
-                        )),
-                ])
-            let result = await opener(runner, cacheDirectory: cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-            #expect(result == .failure(.repositoryChanged))
-            #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
+            try await checkHeadMovementDiscardsTheDiff()
         case .baseMovementDiscardsTheDiff:
-            let repository = try ValidatedRepository()
-            defer { repository.remove() }
-            let runner = SpyGitRunner(
-                responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
-                snapshot: [
-                    .snapshot(Self.repositorySnapshot(root: repository.root)),
-                    .snapshot(
-                        Self.repositorySnapshot(
-                            root: repository.root,
-                            base: String(repeating: "c", count: 40)
-                        )),
-                ])
-
-            let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
-                session: session(workingDirectory: repository.root.path)
-            )
-
-            #expect(result == .failure(.repositoryChanged))
-            #expect(!FileManager.default.fileExists(atPath: repository.cacheDirectory.path))
+            try await checkBaseMovementDiscardsTheDiff()
         case .unreadableBookendFailsClosed:
+            try await checkUnreadableBookendFailsClosed()
+        }
+    }
+
+    private func checkTruncatedListingIsNotMissingBase() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        // main and master may well be in this repository — they were simply
+        // past the cap. Reporting "no default branch" would assert their absence.
+        let runner = SpyGitRunner(responses: [.refs: [.outputTruncated(Data("refs/heads/aardvark\t\nrefs/heads/badge".utf8))]])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.baseResolutionFailed))
+    }
+
+    private func checkNoDefaultBranch() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/heads/trunk", "")])]])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.noDefaultBranch))
+
+    }
+
+    private func checkBaseResolutionFailureIsItsOwnAnswer() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let runner = SpyGitRunner(responses: [.refs: [.timedOut(outputTruncated: false)]])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.baseResolutionFailed))
+    }
+
+    private func checkMissingGitIsNamed() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let runner = SpyGitRunner(responses: [.refs: [.executableNotFound]])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.gitUnavailable))
+    }
+
+    private func checkOversizeDiffIsRefused() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let cacheDirectory = repository.cacheDirectory
+        let runner = SpyGitRunner(responses: [
+            .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.timedOut(outputTruncated: true)],
+        ])
+        let result = await opener(runner, cacheDirectory: cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.diffTooLarge))
+        #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
+    }
+
+    private func checkTimeoutWritesNothing() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let cacheDirectory = repository.cacheDirectory
+        let runner = SpyGitRunner(responses: [
+            .refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.timedOut(outputTruncated: false)],
+        ])
+        let result = await opener(runner, cacheDirectory: cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.diffTimedOut))
+        #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
+    }
+
+    private func checkInvocationFailureIsNotReportedAsTimeout() async throws {
+        for outcome in [BoundedCommandResult.spawnFailure, .outputNotDrained] {
             let repository = try ValidatedRepository()
             defer { repository.remove() }
-            let runner = SpyGitRunner(
-                responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
-                snapshot: [.currentRepository, .snapshot(.spawnFailure)])
+            let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [outcome]])
+
             let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
                 session: session(workingDirectory: repository.root.path)
             )
-            #expect(result == .failure(.repositoryChanged))
+
+            #expect(result == .failure(.diffInvocationFailed))
         }
+    }
+
+    private func checkNonZeroExitCarriesTheCode() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let runner = SpyGitRunner(responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.nonZeroExit(129)]])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.diffFailed(exitCode: 129)))
+    }
+
+    private func checkHeadMovementDiscardsTheDiff() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let cacheDirectory = repository.cacheDirectory
+        let runner = SpyGitRunner(
+            responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
+            snapshot: [
+                .currentRepository,
+                .snapshot(
+                    Self.repositorySnapshot(
+                        root: repository.root,
+                        head: String(repeating: "c", count: 40)
+                    )),
+            ])
+        let result = await opener(runner, cacheDirectory: cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.repositoryChanged))
+        #expect(!FileManager.default.fileExists(atPath: cacheDirectory.path))
+    }
+
+    private func checkBaseMovementDiscardsTheDiff() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let runner = SpyGitRunner(
+            responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
+            snapshot: [
+                .snapshot(Self.repositorySnapshot(root: repository.root)),
+                .snapshot(
+                    Self.repositorySnapshot(
+                        root: repository.root,
+                        base: String(repeating: "c", count: 40)
+                    )),
+            ])
+
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+
+        #expect(result == .failure(.repositoryChanged))
+        #expect(!FileManager.default.fileExists(atPath: repository.cacheDirectory.path))
+    }
+
+    private func checkUnreadableBookendFailsClosed() async throws {
+        let repository = try ValidatedRepository()
+        defer { repository.remove() }
+        let runner = SpyGitRunner(
+            responses: [.refs: [Self.refListing([("refs/remotes/origin/main", "")])], .diff: [.success(Data("+diff\n".utf8))]],
+            snapshot: [.currentRepository, .snapshot(.spawnFailure)])
+        let result = await opener(runner, cacheDirectory: repository.cacheDirectory).open(
+            session: session(workingDirectory: repository.root.path)
+        )
+        #expect(result == .failure(.repositoryChanged))
     }
 
     // MARK: - Diff outcomes

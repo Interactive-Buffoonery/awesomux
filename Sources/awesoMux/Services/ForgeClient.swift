@@ -195,7 +195,9 @@ actor ForgeClient {
         activeReadProfiles = activeReadProfiles.filter { $0.value != profileID }
         await reads.cancel { $0.profile.id == profileID }
     }
+}
 
+extension ForgeClient {
     private func credential(for profile: SourceControlProfile, intent: ForgeIntent, action: UUID) async throws -> Credentials {
         do {
             let credential = try await credentialReads.perform(profile, intent: intent) {
@@ -374,7 +376,9 @@ actor ForgeClient {
         }
         return response
     }
+}
 
+extension ForgeClient {
     private func budgeted<Value: Sendable>(
         _ profile: SourceControlProfile, account: String?, resource: String, intent: ForgeIntent,
         action: UUID, countsHTTP: Bool = true, optionalDetail: Bool = false,

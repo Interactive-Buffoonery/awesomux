@@ -10,21 +10,27 @@ import Testing
         path: ResourcePath(rawValue: "/srv/skills/network-hosts/SKILL.md")
     )
 
-    private func makeTwoTerminalSession() -> (session: TerminalSession, t1: TerminalPane, t2: TerminalPane) {
-        let t1 = TerminalPane(title: "t1", workingDirectory: "/tmp", executionPlan: .local)
-        let t2 = TerminalPane(title: "t2", workingDirectory: "/tmp", executionPlan: .local)
+    private struct TwoTerminals {
+        let session: TerminalSession
+        let firstPane: TerminalPane
+        let secondPane: TerminalPane
+    }
+
+    private func makeTwoTerminalSession() -> TwoTerminals {
+        let firstPane = TerminalPane(title: "t1", workingDirectory: "/tmp", executionPlan: .local)
+        let secondPane = TerminalPane(title: "t2", workingDirectory: "/tmp", executionPlan: .local)
         var session = TerminalSession(
             title: "s",
             workingDirectory: "/tmp",
             layout: .split(
                 TerminalSplit(
                     orientation: .vertical,
-                    first: .pane(t1),
-                    second: .pane(t2)
+                    first: .pane(firstPane),
+                    second: .pane(secondPane)
                 ))
         )
-        session.activePaneID = t1.id
-        return (session, t1, t2)
+        session.activePaneID = firstPane.id
+        return TwoTerminals(session: session, firstPane: firstPane, secondPane: secondPane)
     }
 
     private func openTab(
@@ -44,9 +50,10 @@ import Testing
 
     @Test(arguments: SendCase.allCases)
     private func sendTarget(scenario: SendCase) {
-        let t1 = TerminalPane(title: "t1", workingDirectory: "/tmp/one", executionPlan: .local)
-        let t2 = TerminalPane(title: "t2", workingDirectory: "/tmp/two", executionPlan: .local)
-        let association: TerminalPane.ID? = scenario == .storedAssociation ? t2.id : scenario == .staleAssociation ? TerminalPane.ID() : nil
+        let firstPane = TerminalPane(title: "t1", workingDirectory: "/tmp/one", executionPlan: .local)
+        let secondPane = TerminalPane(title: "t2", workingDirectory: "/tmp/two", executionPlan: .local)
+        let association: TerminalPane.ID? =
+            scenario == .storedAssociation ? secondPane.id : scenario == .staleAssociation ? TerminalPane.ID() : nil
         let doc = DocumentPane(fileURL: URL(fileURLWithPath: "/tmp/a.md"), title: "a.md", associatedTerminalPaneID: association)
         let group = TerminalPaneLayout.documentGroup(DocumentGroup(tabs: [doc], selectedTabID: doc.id))
         let layout: TerminalPaneLayout
@@ -54,17 +61,18 @@ import Testing
         case .storedAssociation:
             layout = .split(
                 TerminalSplit(
-                    orientation: .vertical, first: .pane(t2),
-                    second: .split(TerminalSplit(orientation: .vertical, first: .pane(t1), second: group))))
+                    orientation: .vertical, first: .pane(secondPane),
+                    second: .split(TerminalSplit(orientation: .vertical, first: .pane(firstPane), second: group))))
         case .ambiguousSibling:
             layout = .split(
                 TerminalSplit(
-                    orientation: .vertical, first: .split(TerminalSplit(orientation: .horizontal, first: .pane(t1), second: .pane(t2))),
+                    orientation: .vertical,
+                    first: .split(TerminalSplit(orientation: .horizontal, first: .pane(firstPane), second: .pane(secondPane))),
                     second: group))
         case .directSibling, .staleAssociation:
-            layout = .split(TerminalSplit(orientation: .vertical, first: .pane(t1), second: group))
+            layout = .split(TerminalSplit(orientation: .vertical, first: .pane(firstPane), second: group))
         }
-        let expected = scenario == .storedAssociation ? t2.id : scenario == .directSibling ? t1.id : nil
+        let expected = scenario == .storedAssociation ? secondPane.id : scenario == .directSibling ? firstPane.id : nil
         #expect(layout.documentSendTarget(for: doc.id)?.id == expected)
     }
 
@@ -96,12 +104,14 @@ import Testing
     }
 
     @Test func localReopenOfSnapshotCacheFilePreservesReadOnlyOrigin() throws {
-        let (session, t1, _) = makeTwoTerminalSession()
+        let fixture = makeTwoTerminalSession()
+        let session = fixture.session
+        let firstPane = fixture.firstPane
         let url = URL(fileURLWithPath: "/tmp/3a70fb49e7a91c2.md")
         let (opened, tabID) = try #require(
             PaneLayoutReducer.openDocumentTab(
                 fileURL: url,
-                associatedTerminalPaneID: t1.id,
+                associatedTerminalPaneID: firstPane.id,
                 remoteResourceIdentity: remoteIdentity,
                 in: session,
                 now: Date()
@@ -112,7 +122,7 @@ import Testing
         let (reopened, reopenedTabID) = try #require(
             PaneLayoutReducer.openDocumentTab(
                 fileURL: url,
-                associatedTerminalPaneID: t1.id,
+                associatedTerminalPaneID: firstPane.id,
                 in: opened,
                 now: Date()
             ))
@@ -124,7 +134,9 @@ import Testing
     }
 
     @Test func samePathOnLocalAndTwoHostsStaysDistinct() throws {
-        let (session, t1, _) = makeTwoTerminalSession()
+        let fixture = makeTwoTerminalSession()
+        let session = fixture.session
+        let firstPane = fixture.firstPane
         let localURL = URL(fileURLWithPath: "/repo/README.md")
         let cacheURL = URL(fileURLWithPath: "/tmp/remote-cache.md")
         let hostA = ResourceIdentity(
@@ -139,14 +151,14 @@ import Testing
         let (localOpened, localID) = try #require(
             PaneLayoutReducer.openDocumentTab(
                 fileURL: localURL,
-                associatedTerminalPaneID: t1.id,
+                associatedTerminalPaneID: firstPane.id,
                 in: session,
                 now: Date()
             ))
         let (hostAOpened, hostAID) = try #require(
             PaneLayoutReducer.openDocumentTab(
                 fileURL: cacheURL,
-                associatedTerminalPaneID: t1.id,
+                associatedTerminalPaneID: firstPane.id,
                 remoteResourceIdentity: hostA,
                 in: localOpened,
                 now: Date()
@@ -154,7 +166,7 @@ import Testing
         let (hostBOpened, hostBID) = try #require(
             PaneLayoutReducer.openDocumentTab(
                 fileURL: cacheURL,
-                associatedTerminalPaneID: t1.id,
+                associatedTerminalPaneID: firstPane.id,
                 remoteResourceIdentity: hostB,
                 in: hostAOpened,
                 now: Date()
@@ -165,11 +177,13 @@ import Testing
     }
 
     @Test func remoteSnapshotCannotBeReplacedInPlace() throws {
-        let (session, t1, _) = makeTwoTerminalSession()
+        let fixture = makeTwoTerminalSession()
+        let session = fixture.session
+        let firstPane = fixture.firstPane
         let (opened, tabID) = try #require(
             PaneLayoutReducer.openDocumentTab(
                 fileURL: URL(fileURLWithPath: "/tmp/cache.md"),
-                associatedTerminalPaneID: t1.id,
+                associatedTerminalPaneID: firstPane.id,
                 remoteResourceIdentity: remoteIdentity,
                 in: session,
                 now: Date()
@@ -184,25 +198,30 @@ import Testing
     }
 
     @Test func dedupDoesNotOverwriteLiveAssociation() throws {
-        let (session, t1, t2) = makeTwoTerminalSession()
+        let fixture = makeTwoTerminalSession()
+        let session = fixture.session
+        let firstPane = fixture.firstPane
+        let secondPane = fixture.secondPane
 
-        let (first, tabA) = try #require(openTab("/tmp/a.md", associatedWith: t1.id, in: session))
+        let (first, tabA) = try #require(openTab("/tmp/a.md", associatedWith: firstPane.id, in: session))
         // Reopen the same file "from" the other terminal.
-        let (second, reopenedID) = try #require(openTab("/tmp/a.md", associatedWith: t2.id, in: first))
+        let (second, reopenedID) = try #require(openTab("/tmp/a.md", associatedWith: secondPane.id, in: first))
 
         #expect(reopenedID == tabA)
         let group = try #require(second.layout.firstDocumentGroup)
         #expect(
-            group.tab(id: tabA)?.associatedTerminalPaneID == t1.id,
+            group.tab(id: tabA)?.associatedTerminalPaneID == firstPane.id,
             "reopening an open file must not silently retarget a LIVE association"
         )
     }
 
     @MainActor
     @Test func facadeCanPreserveNilAssociationForDocumentLinkOpens() throws {
-        let (session, _, t2) = makeTwoTerminalSession()
+        let fixture = makeTwoTerminalSession()
+        let session = fixture.session
+        let secondPane = fixture.secondPane
         var focused = session
-        focused.activePaneID = t2.id
+        focused.activePaneID = secondPane.id
         let store = SessionStore(
             groups: [SessionGroup(name: "main", sessions: [focused])],
             selectedSessionID: focused.id

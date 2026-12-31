@@ -217,7 +217,9 @@ enum DaemonGarbageCollector {
         let reaped = targets.filter { !remaining.contains($0.id) }.count
         log.notice("daemon GC: \(reaped)/\(targets.count) targeted session(s) absent from final list")
     }
+}
 
+extension DaemonGarbageCollector {
     /// Terminates leaked `amx attach` clients reparented to launchd
     /// (Interactive-Buffoonery/awesomux#183): each one pins its daemon's
     /// `clients` count >= 1 forever, permanently defeating `reapable` above.
@@ -392,7 +394,9 @@ enum DaemonGarbageCollector {
         }
         return terminated.count
     }
+}
 
+extension DaemonGarbageCollector {
     /// Removes leaked per-attach `*.status.jsonl` files — anything not
     /// protected by an attached client, the grace window, or strict name
     /// attribution (Interactive-Buffoonery/awesomux#184). Decision logic
@@ -401,9 +405,9 @@ enum DaemonGarbageCollector {
     /// both abort, deleting nothing. Internal (not private) with an
     /// injectable directory so the abort-on-nil and deletion behavior are
     /// testable against a temp directory.
-    // Blocking FileManager IO on the cooperative pool — launch-once,
-    // .utility, O(directory entries); hop to a DispatchQueue if the launch
-    // scan ever stalls.
+    /// Blocking FileManager IO on the cooperative pool — launch-once,
+    /// .utility, O(directory entries); hop to a DispatchQueue if the launch
+    /// scan ever stalls.
     nonisolated static func sweepStaleStatusFiles(
         live: [LiveDaemon]?,
         gcStart: Int,
@@ -504,9 +508,9 @@ enum DaemonGarbageCollector {
     /// enumerated (absent or IO error) — distinct from an empty result — so the
     /// caller can tell "scan failed" from "scanned, found nothing" (the
     /// restore-race metric must not report a false zero on a failed scan).
-    // Blocking FileManager IO on the cooperative pool — launch-once,
-    // .utility, O(directory entries); hop to a DispatchQueue if the launch
-    // scan ever stalls.
+    /// Blocking FileManager IO on the cooperative pool — launch-once,
+    /// .utility, O(directory entries); hop to a DispatchQueue if the launch
+    /// scan ever stalls.
     nonisolated private static func candidateFiles(
         in directory: String,
         matching predicate: (String) -> Bool

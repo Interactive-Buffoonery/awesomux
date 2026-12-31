@@ -373,6 +373,9 @@ struct PullRequestReviewComposer: View {
                 .disabled(!isEditing)
         }
     }
+}
+
+extension PullRequestReviewComposer {
 
     private func confirmationView(_ confirmation: PullRequestReviewConfirmation) -> some View {
         let identity = target.identity

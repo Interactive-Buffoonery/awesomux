@@ -19,13 +19,15 @@ struct ForgeHTTPResponse: Sendable {
     }
 
     private struct GraphQLQuota: Decodable {
-        struct Payload: Decodable {
-            struct RateLimit: Decodable {
-                let cost: Int
-            }
-            let rateLimit: RateLimit
-        }
-        let data: Payload
+        let data: QuotaPayload
+    }
+
+    private struct QuotaPayload: Decodable {
+        let rateLimit: RateLimit
+    }
+
+    private struct RateLimit: Decodable {
+        let cost: Int
     }
 
     var ambiguousMutationThrottle: Bool {
@@ -64,9 +66,9 @@ enum ForgeHTTPTransport {
         let feedback: ForgeBudgetFeedback
     }
 
-    static func send(
-        _ request: URLRequest, proxy: URL?, protocolClasses: [AnyClass]
-    ) async throws -> ForgeHTTPResponse {
+    private static func configuration(
+        for request: URLRequest, proxy: URL?, protocolClasses: [AnyClass]
+    ) throws -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         if !protocolClasses.isEmpty { config.protocolClasses = protocolClasses }
         config.timeoutIntervalForRequest = 15
@@ -99,6 +101,13 @@ enum ForgeHTTPTransport {
             // An empty legacy dictionary overrides even explicit proxyConfigurations.
             config.connectionProxyDictionary = [:]
         }
+        return config
+    }
+
+    static func send(
+        _ request: URLRequest, proxy: URL?, protocolClasses: [AnyClass]
+    ) async throws -> ForgeHTTPResponse {
+        let config = try configuration(for: request, proxy: proxy, protocolClasses: protocolClasses)
         let session = URLSession(configuration: config, delegate: Delegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         do {

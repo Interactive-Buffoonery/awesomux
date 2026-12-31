@@ -289,6 +289,9 @@ struct PullRequestPaneView: View {
         guard let conversation, let key = descriptionDraftKey else { return false }
         return conversation.drafts[key] != nil
     }
+}
+
+extension PullRequestPaneView {
 
     var body: some View {
         VStack(spacing: 0) {
@@ -528,6 +531,9 @@ struct PullRequestPaneView: View {
                 .padding(AwSpacing.panelPadding)
         }
     }
+}
+
+extension PullRequestPaneView {
 
     private func reader(_ feed: PullRequestFeed, _ summary: PullRequestSummary) -> some View {
         ScrollViewReader { proxy in
@@ -796,6 +802,9 @@ struct PullRequestPaneView: View {
             .awButtonStyle(.link, wraps: true)
         }
     }
+}
+
+extension PullRequestPaneView {
 
     private func branchPair(_ summary: PullRequestSummary) -> some View {
         ViewThatFits(in: .horizontal) {
@@ -964,6 +973,9 @@ struct PullRequestPaneView: View {
     }
 
     private var rule: some View { Rectangle().fill(Color.aw.border2).frame(height: 1).accessibilityHidden(true) }
+}
+
+extension PullRequestPaneView {
 
     private func show(_ view: PullRequestViewState.View, jump: PublishedChangesView.ReviewJump? = nil) {
         reviewJump = jump

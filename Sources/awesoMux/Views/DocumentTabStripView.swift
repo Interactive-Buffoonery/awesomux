@@ -225,6 +225,9 @@ struct DocumentTabStripView: View {
                     comment: "Accessibility label for the document viewer's tab strip"
                 ))
     }
+}
+
+extension DocumentTabStripView {
 
     private func menuLabel(_ title: String, icon: String, isOpen: Bool) -> some View {
         Label(title, systemImage: isOpen ? "checkmark" : icon)

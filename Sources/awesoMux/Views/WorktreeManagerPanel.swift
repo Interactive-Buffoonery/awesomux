@@ -263,6 +263,9 @@ struct WorktreeManagerPanel: View {
             }
         }
     }
+}
+
+extension WorktreeManagerPanel {
 
     private func rowView(_ row: WorktreeManagerRow) -> some View {
         HStack(spacing: 10) {
@@ -384,15 +387,5 @@ struct WorktreeManagerPanel: View {
             comment:
                 "Accessibility label for a worktree row. Includes its action, branch state, branch name, current or linked state, open state, and path."
         )
-    }
-}
-
-/// Trailing-component path condensing for the row list, kept separate from
-/// SwiftUI so it's directly unit-testable.
-enum WorktreePathDisplay {
-    static func condensed(_ path: String, keepingTrailingComponents count: Int = 2) -> String {
-        let components = path.split(separator: "/", omittingEmptySubsequences: true)
-        guard components.count > count else { return path }
-        return "…/" + components.suffix(count).joined(separator: "/")
     }
 }

@@ -100,87 +100,95 @@ struct AgentTranscriptLiveRefreshTests {
     func obsoleteRenderCannotCommit(_ scenario: ObsoleteRenderCannotCommitCase) async throws {
         switch scenario {
         case .supersededRenderCannotCommit:
-            let directory = try TemporaryDirectory(prefix: "awesomux-live-refresh")
-            defer { withExtendedLifetime(directory) {} }
-            let pinned = try transcript(in: directory)
-            // One gate across both generations, exactly as the view's `@State`
-            // holds it across a `.task(id:)` change.
-            let gate = AgentTranscriptRenderGate()
-            let cache = CacheRecorder()
-            let scheduler = TestScheduler()
-
-            let superseded = AgentTranscriptLiveRefresh(
-                gate: gate,
-                pinned: pinned,
-                onPin: { _ in },
-                discover: { .failure(.unreadable(.wrongOwner)) },
-                refresh: { _, shouldCommit in
-                    await scheduler.wait(for: .zero)
-                    if shouldCommit() { await cache.write("old") }
-                    return .success(renderedCacheURL)
-                },
-                watch: FakeWatch().operation
-            )
-            let supersededTask = Task { await superseded.run() }
-            #expect(await waitUntil { scheduler.sleeperCount == 1 })
-
-            supersededTask.cancel()
-
-            let current = AgentTranscriptLiveRefresh(
-                gate: gate,
-                pinned: pinned,
-                onPin: { _ in },
-                discover: { .failure(.unreadable(.wrongOwner)) },
-                refresh: { _, shouldCommit in
-                    if shouldCommit() { await cache.write("new") }
-                    return .success(renderedCacheURL)
-                },
-                watch: FakeWatch().operation
-            )
-            let currentTask = Task { await current.run() }
-            #expect(await waitUntil { cache.writes == ["new"] })
-
-            // Release the superseded render only now, so it finishes last.
-            scheduler.advanceOneCycle()
-            await supersededTask.value
-            currentTask.cancel()
-            await currentTask.value
-
-            #expect(cache.writes == ["new"], "a late render must not overwrite newer cache bytes")
+            try await checkSupersededRenderCannotCommit()
         case .cancelledRenderCannotCommit:
-            let directory = try TemporaryDirectory(prefix: "awesomux-live-refresh")
-            defer { withExtendedLifetime(directory) {} }
-            let pinned = try transcript(in: directory)
-            let cache = CacheRecorder()
-            let scheduler = TestScheduler()
-            let watch = FakeWatch()
-
-            let loop = AgentTranscriptLiveRefresh(
-                gate: AgentTranscriptRenderGate(),
-                pinned: pinned,
-                onPin: { _ in },
-                discover: { .failure(.unreadable(.wrongOwner)) },
-                refresh: { _, shouldCommit in
-                    await scheduler.wait(for: .zero)
-                    if shouldCommit() { await cache.write("cancelled") }
-                    return .success(renderedCacheURL)
-                },
-                watch: watch.operation
-            )
-            let task = Task { await loop.run() }
-            #expect(await waitUntil { scheduler.sleeperCount == 1 })
-
-            task.cancel()
-            await drainMainQueue()
-            #expect(
-                watch.stopCount == 1,
-                "cancellation must stop the exact watcher before detached rendering returns"
-            )
-            scheduler.advanceOneCycle()
-            await task.value
-
-            #expect(cache.writes.isEmpty, "a cancelled render must not reach the cache")
+            try await checkCancelledRenderCannotCommit()
         }
+    }
+
+    private func checkSupersededRenderCannotCommit() async throws {
+        let directory = try TemporaryDirectory(prefix: "awesomux-live-refresh")
+        defer { withExtendedLifetime(directory) {} }
+        let pinned = try transcript(in: directory)
+        // One gate across both generations, exactly as the view's `@State`
+        // holds it across a `.task(id:)` change.
+        let gate = AgentTranscriptRenderGate()
+        let cache = CacheRecorder()
+        let scheduler = TestScheduler()
+
+        let superseded = AgentTranscriptLiveRefresh(
+            gate: gate,
+            pinned: pinned,
+            onPin: { _ in },
+            discover: { .failure(.unreadable(.wrongOwner)) },
+            refresh: { _, shouldCommit in
+                await scheduler.wait(for: .zero)
+                if shouldCommit() { await cache.write("old") }
+                return .success(renderedCacheURL)
+            },
+            watch: FakeWatch().operation
+        )
+        let supersededTask = Task { await superseded.run() }
+        #expect(await waitUntil { scheduler.sleeperCount == 1 })
+
+        supersededTask.cancel()
+
+        let current = AgentTranscriptLiveRefresh(
+            gate: gate,
+            pinned: pinned,
+            onPin: { _ in },
+            discover: { .failure(.unreadable(.wrongOwner)) },
+            refresh: { _, shouldCommit in
+                if shouldCommit() { await cache.write("new") }
+                return .success(renderedCacheURL)
+            },
+            watch: FakeWatch().operation
+        )
+        let currentTask = Task { await current.run() }
+        #expect(await waitUntil { cache.writes == ["new"] })
+
+        // Release the superseded render only now, so it finishes last.
+        scheduler.advanceOneCycle()
+        await supersededTask.value
+        currentTask.cancel()
+        await currentTask.value
+
+        #expect(cache.writes == ["new"], "a late render must not overwrite newer cache bytes")
+    }
+
+    private func checkCancelledRenderCannotCommit() async throws {
+        let directory = try TemporaryDirectory(prefix: "awesomux-live-refresh")
+        defer { withExtendedLifetime(directory) {} }
+        let pinned = try transcript(in: directory)
+        let cache = CacheRecorder()
+        let scheduler = TestScheduler()
+        let watch = FakeWatch()
+
+        let loop = AgentTranscriptLiveRefresh(
+            gate: AgentTranscriptRenderGate(),
+            pinned: pinned,
+            onPin: { _ in },
+            discover: { .failure(.unreadable(.wrongOwner)) },
+            refresh: { _, shouldCommit in
+                await scheduler.wait(for: .zero)
+                if shouldCommit() { await cache.write("cancelled") }
+                return .success(renderedCacheURL)
+            },
+            watch: watch.operation
+        )
+        let task = Task { await loop.run() }
+        #expect(await waitUntil { scheduler.sleeperCount == 1 })
+
+        task.cancel()
+        await drainMainQueue()
+        #expect(
+            watch.stopCount == 1,
+            "cancellation must stop the exact watcher before detached rendering returns"
+        )
+        scheduler.advanceOneCycle()
+        await task.value
+
+        #expect(cache.writes.isEmpty, "a cancelled render must not reach the cache")
     }
 
     // MARK: - Failure mapping

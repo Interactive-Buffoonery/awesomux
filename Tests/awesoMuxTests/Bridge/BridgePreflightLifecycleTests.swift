@@ -379,66 +379,74 @@ struct BridgePreflightLifecycleTests {
     func invalidationStopsBeforeNextStage(scenario: String) async throws {
         switch scenario {
         case "invalidationDuringHomeResolutionStopsBeforeHelper":
-            let fixture = try makeFixture()
-            let home = SuspendedStage<String?>(fallback: nil)
-            fixture.view.lifecycleState.bridgePreflightDependencies = BridgePreflightDependencies(
-                resolveRemoteHome: { _, _ in await home.wait() },
-                helperSupportsBridge: { _, _, _ in
-                    Issue.record("helper probe must not run after home-stage invalidation")
-                    return true
-                },
-                attach: { _, _ in
-                    Issue.record("attach must not run after home-stage invalidation")
-                    return .cancelled
-                }
-            )
-
-            fixture.view.createSurfaceIfNeeded()
-            await home.waitUntilSuspended()
-            fixture.policy.bridgeEnabled = false
-            fixture.view.update(
-                sessionStore: fixture.store,
-                session: fixture.session,
-                pane: fixture.pane,
-                enabledAgentRuntimeFileDropSources: [],
-                grokIconEnabled: false
-            )
-            await home.resume(returning: "/Users/alice")
-            await home.waitUntilCompleted()
-            await drainMainQueue(rounds: 1)
-
-            #expect(fixture.surfaceCommands.values.isEmpty)
-            #expect(fixture.view.lifecycleState.bridgePreflightTask == nil)
+            try await checkInvalidationDuringHomeResolutionStopsBeforeHelper()
         case "invalidationDuringHelperProbeStopsBeforeAttach":
-            let fixture = try makeFixture()
-            let helper = SuspendedStage<Bool>(fallback: false)
-            fixture.view.lifecycleState.bridgePreflightDependencies = BridgePreflightDependencies(
-                resolveRemoteHome: { _, _ in "/Users/alice" },
-                helperSupportsBridge: { _, _, _ in await helper.wait() },
-                attach: { _, _ in
-                    Issue.record("attach must not run after helper-stage invalidation")
-                    return .cancelled
-                }
-            )
-
-            fixture.view.createSurfaceIfNeeded()
-            await helper.waitUntilSuspended()
-            fixture.policy.bridgeEnabled = false
-            fixture.view.update(
-                sessionStore: fixture.store,
-                session: fixture.session,
-                pane: fixture.pane,
-                enabledAgentRuntimeFileDropSources: [],
-                grokIconEnabled: false
-            )
-            await helper.resume(returning: true)
-            await helper.waitUntilCompleted()
-            await drainMainQueue(rounds: 1)
-
-            #expect(fixture.surfaceCommands.values.isEmpty)
-            #expect(fixture.view.lifecycleState.bridgePreflightTask == nil)
+            try await checkInvalidationDuringHelperProbeStopsBeforeAttach()
         default: Issue.record("Unknown scenario: \(scenario)")
         }
+    }
+
+    private func checkInvalidationDuringHomeResolutionStopsBeforeHelper() async throws {
+        let fixture = try makeFixture()
+        let home = SuspendedStage<String?>(fallback: nil)
+        fixture.view.lifecycleState.bridgePreflightDependencies = BridgePreflightDependencies(
+            resolveRemoteHome: { _, _ in await home.wait() },
+            helperSupportsBridge: { _, _, _ in
+                Issue.record("helper probe must not run after home-stage invalidation")
+                return true
+            },
+            attach: { _, _ in
+                Issue.record("attach must not run after home-stage invalidation")
+                return .cancelled
+            }
+        )
+
+        fixture.view.createSurfaceIfNeeded()
+        await home.waitUntilSuspended()
+        fixture.policy.bridgeEnabled = false
+        fixture.view.update(
+            sessionStore: fixture.store,
+            session: fixture.session,
+            pane: fixture.pane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false
+        )
+        await home.resume(returning: "/Users/alice")
+        await home.waitUntilCompleted()
+        await drainMainQueue(rounds: 1)
+
+        #expect(fixture.surfaceCommands.values.isEmpty)
+        #expect(fixture.view.lifecycleState.bridgePreflightTask == nil)
+    }
+
+    private func checkInvalidationDuringHelperProbeStopsBeforeAttach() async throws {
+        let fixture = try makeFixture()
+        let helper = SuspendedStage<Bool>(fallback: false)
+        fixture.view.lifecycleState.bridgePreflightDependencies = BridgePreflightDependencies(
+            resolveRemoteHome: { _, _ in "/Users/alice" },
+            helperSupportsBridge: { _, _, _ in await helper.wait() },
+            attach: { _, _ in
+                Issue.record("attach must not run after helper-stage invalidation")
+                return .cancelled
+            }
+        )
+
+        fixture.view.createSurfaceIfNeeded()
+        await helper.waitUntilSuspended()
+        fixture.policy.bridgeEnabled = false
+        fixture.view.update(
+            sessionStore: fixture.store,
+            session: fixture.session,
+            pane: fixture.pane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false
+        )
+        await helper.resume(returning: true)
+        await helper.waitUntilCompleted()
+        await drainMainQueue(rounds: 1)
+
+        #expect(fixture.surfaceCommands.values.isEmpty)
+        #expect(fixture.view.lifecycleState.bridgePreflightTask == nil)
     }
 
     @Test("approved helper setup resumes the managed bridge attach")

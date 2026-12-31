@@ -71,13 +71,13 @@ struct BranchDiffSectionIndex: Equatable {
     /// the SAME spans or a heading silently loses its chrome.
     static func headingSpans(in runs: [RenderedRun]) -> [Range<Int>] {
         var spans: [Range<Int>] = []
-        var i = 0
-        while i < runs.count {
-            guard case .heading(level: 2) = runs[i].style else { i += 1; continue }
-            var end = i
+        var start = 0
+        while start < runs.count {
+            guard case .heading(level: 2) = runs[start].style else { start += 1; continue }
+            var end = start
             while end < runs.count, case .heading(level: 2) = runs[end].style { end += 1 }
-            spans.append(i..<end)
-            i = end
+            spans.append(start..<end)
+            start = end
         }
         return spans
     }

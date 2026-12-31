@@ -216,6 +216,9 @@ struct PullRequestMergeConfirmationView: View {
             loadID = UUID()
         }
     }
+}
+
+extension PullRequestMergeConfirmationView {
 
     @ViewBuilder
     private func confirmationFields(_ confirmation: PullRequestMergeConfirmation) -> some View {
@@ -367,6 +370,9 @@ struct PullRequestMergeConfirmationView: View {
             presentations.setCommitDraft(draft, for: target, method: option.method)
         }
     }
+}
+
+extension PullRequestMergeConfirmationView {
 
     private func performPreparation() {
         guard matchesRevision, inspectedRevision, closedStatus == nil else { return }

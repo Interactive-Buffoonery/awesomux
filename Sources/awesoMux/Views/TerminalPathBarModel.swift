@@ -384,6 +384,9 @@ private struct PathInfo {
         let suffix = String(path.dropFirst(homePath.count))
         return suffix.isEmpty ? "~" : "~" + suffix
     }
+}
+
+extension PathInfo {
 
     // MARK: - Filesystem walks
 
@@ -557,6 +560,9 @@ private struct PathInfo {
         let expected = dotGitFileURL.resolvingSymlinksInPath().standardizedFileURL
         return backlinkURLResolved.path == expected.path
     }
+}
+
+extension PathInfo {
 
     // MARK: - Branch parsing
 

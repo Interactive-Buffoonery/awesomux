@@ -18,7 +18,7 @@ struct GhosttySurfaceMouseButtonPolicy<SurfaceIdentity: Equatable> {
     }
 
     private enum PendingRelease {
-        case sent(to: SurfaceIdentity)
+        case sent(surface: SurfaceIdentity)
         case suppressed
     }
 
@@ -52,7 +52,7 @@ struct GhosttySurfaceMouseButtonPolicy<SurfaceIdentity: Equatable> {
             return .suppress
         }
 
-        pendingReleases[button] = .sent(to: surfaceIdentity)
+        pendingReleases[button] = .sent(surface: surfaceIdentity)
         return .send
     }
 

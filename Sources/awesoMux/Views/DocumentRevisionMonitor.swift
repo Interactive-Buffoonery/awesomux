@@ -183,6 +183,9 @@ final class DocumentRevisionMonitor {
     func remainingExpandedTime(of total: Duration, for tab: DocumentPane) -> Duration? {
         indicators.remainingExpandedTime(of: total, for: tab)
     }
+}
+
+extension DocumentRevisionMonitor {
 
     // MARK: - Lifecycle
 
@@ -341,6 +344,9 @@ final class DocumentRevisionMonitor {
         lastAnnouncedSource = [:]
         pendingReconcileTabIDs = []
     }
+}
+
+extension DocumentRevisionMonitor {
 
     // MARK: - Event processing
 

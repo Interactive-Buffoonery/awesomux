@@ -201,6 +201,9 @@ struct AgentsSettingsPane: View {
             cardModel.cancelPendingWork()
         }
     }
+}
+
+extension AgentsSettingsPane {
 
     // MARK: - CLI-driven (Claude Code / Codex / Grok) plumbing
 
@@ -422,6 +425,9 @@ struct AgentsSettingsPane: View {
         }
         pluginViewModel.settingsTasks = [:]
     }
+}
+
+extension AgentsSettingsPane {
 
     private func normalizedOptional(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {

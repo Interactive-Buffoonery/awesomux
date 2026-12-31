@@ -49,8 +49,8 @@ import Testing
         // Pre-v5 shape after layer-1 decode: each doc is a single-tab group at
         // its original split position, each beside a DIFFERENT terminal:
         // .split(.split(t1, groupA), .split(t2, groupB))
-        let t1 = TerminalPane(title: "t1", workingDirectory: "/tmp", executionPlan: .local)
-        let t2 = TerminalPane(title: "t2", workingDirectory: "/tmp", executionPlan: .local)
+        let firstPane = TerminalPane(title: "t1", workingDirectory: "/tmp", executionPlan: .local)
+        let secondPane = TerminalPane(title: "t2", workingDirectory: "/tmp", executionPlan: .local)
         let tabA = makeTab("a.md")
         let tabB = makeTab("b.md")
         let groupA = singleTabGroup(tabA)
@@ -60,11 +60,11 @@ import Testing
                 orientation: .horizontal,
                 first: .split(
                     TerminalSplit(
-                        orientation: .vertical, first: .pane(t1), second: .documentGroup(groupA)
+                        orientation: .vertical, first: .pane(firstPane), second: .documentGroup(groupA)
                     )),
                 second: .split(
                     TerminalSplit(
-                        orientation: .vertical, first: .pane(t2), second: .documentGroup(groupB)
+                        orientation: .vertical, first: .pane(secondPane), second: .documentGroup(groupB)
                     ))
             ))
 
@@ -75,15 +75,15 @@ import Testing
         #expect(merged.tabs.map(\.id) == [tabA.id, tabB.id], "later groups' tabs append in tree order")
         #expect(merged.selectedTabID == tabA.id, "first tab selected for determinism")
         #expect(
-            merged.tab(id: tabA.id)?.associatedTerminalPaneID == t1.id,
+            merged.tab(id: tabA.id)?.associatedTerminalPaneID == firstPane.id,
             "each document keeps the terminal it was actually next to"
         )
         #expect(
-            merged.tab(id: tabB.id)?.associatedTerminalPaneID == t2.id,
+            merged.tab(id: tabB.id)?.associatedTerminalPaneID == secondPane.id,
             "backfill runs BEFORE the fold moves a group away from its split"
         )
         // groupB's leaf collapsed out; both terminals survive.
-        #expect(migrated.paneIDs == [t1.id, t2.id])
+        #expect(migrated.paneIDs == [firstPane.id, secondPane.id])
     }
 
     @Test func existingAssociationIsNotOverwrittenByBackfill() throws {

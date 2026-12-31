@@ -10,7 +10,7 @@ struct WorkspaceGroupRenameSheet: View {
     let onSave: (String) -> Void
 
     @State private var draftName: String
-    @State private var adjustmentAnnouncementGate = WorkspaceGroupNameAdjustmentAnnouncementGate()
+    @State private var adjustmentAnnouncementGate = GroupNameAdjustmentAnnouncementGate()
     @FocusState private var isNameFocused: Bool
 
     init(

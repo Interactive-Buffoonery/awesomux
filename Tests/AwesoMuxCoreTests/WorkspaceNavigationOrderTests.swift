@@ -3,35 +3,37 @@ import Testing
 @testable import AwesoMuxCore
 
 @Suite struct WorkspaceNavigationOrderTests {
-    private func groups() -> (groups: [SessionGroup], a: TerminalSession, b: TerminalSession, c: TerminalSession, d: TerminalSession) {
-        let a = TerminalSession(title: "a", workingDirectory: "~")
-        let b = TerminalSession(title: "b", workingDirectory: "~")
-        let c = TerminalSession(title: "c", workingDirectory: "~")
-        let d = TerminalSession(title: "d", workingDirectory: "~")
-        let groups = [
-            SessionGroup(name: "One", sessions: [a, b]),
-            SessionGroup(name: "Two", sessions: [c, d]),
-        ]
-        return (groups, a, b, c, d)
+    private struct Fixture {
+        let first = TerminalSession(title: "a", workingDirectory: "~")
+        let second = TerminalSession(title: "b", workingDirectory: "~")
+        let third = TerminalSession(title: "c", workingDirectory: "~")
+        let fourth = TerminalSession(title: "d", workingDirectory: "~")
+
+        var groups: [SessionGroup] {
+            [
+                SessionGroup(name: "One", sessions: [first, second]),
+                SessionGroup(name: "Two", sessions: [third, fourth]),
+            ]
+        }
     }
 
     @Test func traversalWalksEveryWorkspaceWhenAStickyReleasesMidRun() {
-        let f = groups()
+        let fixture = Fixture()
         // b starts lifted (needs input). Walking off it releases the sticky, so
         // the order collapses to plain group order on the very next press.
         let lifted = WorkspaceNavigationOrder.liftedFirstSessionIDs(
-            in: f.groups,
-            liftedSessionIDs: [f.b.id],
+            in: fixture.groups,
+            liftedSessionIDs: [fixture.second.id],
             pinnedSessionIDs: []
         )
         let afterRelease = WorkspaceNavigationOrder.liftedFirstSessionIDs(
-            in: f.groups,
+            in: fixture.groups,
             pinnedSessionIDs: []
         )
-        #expect(lifted == [f.b.id, f.a.id, f.c.id, f.d.id])
-        #expect(afterRelease == [f.a.id, f.b.id, f.c.id, f.d.id])
+        #expect(lifted == [fixture.second.id, fixture.first.id, fixture.third.id, fixture.fourth.id])
+        #expect(afterRelease == [fixture.first.id, fixture.second.id, fixture.third.id, fixture.fourth.id])
 
-        var selection = f.b.id
+        var selection = fixture.second.id
         var run: WorkspaceNavigationOrder.TraversalRun?
         var visited = [selection]
         // First press sees the lifted order; every later press sees the
@@ -53,39 +55,39 @@ import Testing
             visited.append(selection)
         }
         // Without a pinned run this yields b, a, b, a — c and d never reached.
-        #expect(visited == [f.b.id, f.a.id, f.c.id, f.d.id])
+        #expect(visited == [fixture.second.id, fixture.first.id, fixture.third.id, fixture.fourth.id])
     }
 
     @Test func closingAnUnselectedWorkspaceMidRunNeverSelectsIt() {
-        let f = groups()
+        let fixture = Fixture()
         let order = WorkspaceNavigationOrder.liftedFirstSessionIDs(
-            in: f.groups,
+            in: fixture.groups,
             pinnedSessionIDs: []
         )
         let first = WorkspaceNavigationOrder.step(
             offset: 1,
-            currentSelection: f.a.id,
+            currentSelection: fixture.first.id,
             run: nil,
             freshOrder: order
         )
-        #expect(first?.selection == f.b.id)
+        #expect(first?.selection == fixture.second.id)
 
         // c closes while b stays selected, so the run survives — but its
         // captured order still lists c.
         let afterClose = WorkspaceNavigationOrder.liftedFirstSessionIDs(
             in: [
-                SessionGroup(name: "One", sessions: [f.a, f.b]),
-                SessionGroup(name: "Two", sessions: [f.d]),
+                SessionGroup(name: "One", sessions: [fixture.first, fixture.second]),
+                SessionGroup(name: "Two", sessions: [fixture.fourth]),
             ],
             pinnedSessionIDs: []
         )
         let next = WorkspaceNavigationOrder.step(
             offset: 1,
-            currentSelection: f.b.id,
+            currentSelection: fixture.second.id,
             run: first?.run,
             freshOrder: afterClose
         )
-        #expect(next?.selection == f.d.id)
-        #expect(next?.run?.order.contains(f.c.id) == false)
+        #expect(next?.selection == fixture.fourth.id)
+        #expect(next?.run?.order.contains(fixture.third.id) == false)
     }
 }

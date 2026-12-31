@@ -27,7 +27,7 @@ public enum BridgeHandshake: Sendable, Equatable {
     }
 
     public static func parse(data: Data) -> BridgeHandshake? {
-        guard let wire = try? decoder.decode(Wire.self, from: data) else {
+        guard let wire = try? decoder.decode(BridgeHandshakeWire.self, from: data) else {
             return nil
         }
 
@@ -37,15 +37,15 @@ public enum BridgeHandshake: Sendable, Equatable {
         switch wire.type {
         case "hello":
             guard let proto = wire.proto, let token = wire.token, let session = wire.session,
-                let ts = wire.ts, let helper = wire.helper
+                let timestamp = wire.timestamp, let helper = wire.helper
             else { return nil }
-            return .hello(proto: proto, token: token, session: session, ts: ts, helper: helper)
+            return .hello(proto: proto, token: token, session: session, ts: timestamp, helper: helper)
 
         case "hello-ack":
-            guard let session = wire.session, let proto = wire.proto, let ts = wire.ts else {
+            guard let session = wire.session, let proto = wire.proto, let timestamp = wire.timestamp else {
                 return nil
             }
-            return .helloAck(session: session, proto: proto, ts: ts)
+            return .helloAck(session: session, proto: proto, ts: timestamp)
 
         case "hello-nack":
             guard let supported = wire.supported else {
@@ -69,9 +69,8 @@ public enum BridgeHandshake: Sendable, Equatable {
     /// `parse` would then drop, without duplicating validation a second
     /// time on the encode path.
     public func encodedLine() throws -> String {
-        let data = try Self.encoder.encode(Wire(handshake: self))
-        let line = String(decoding: data, as: UTF8.self)
-        guard Self.parse(line: line) == self else {
+        let data = try Self.encoder.encode(BridgeHandshakeWire(handshake: self))
+        guard let line = String(data: data, encoding: .utf8), Self.parse(line: line) == self else {
             throw EncodingError.invalidValue(
                 self,
                 EncodingError.Context(codingPath: [], debugDescription: "BridgeHandshake failed its own round-trip validation")
@@ -79,37 +78,42 @@ public enum BridgeHandshake: Sendable, Equatable {
         }
         return line
     }
+}
 
-    private struct Wire: Codable {
-        var type: String
-        var proto: String?
-        var token: String?
-        var session: String?
-        var ts: Double?
-        var helper: String?
-        var supported: [String]?
+private struct BridgeHandshakeWire: Codable {
+    var type: String
+    var proto: String?
+    var token: String?
+    var session: String?
+    var timestamp: Double?
+    var helper: String?
+    var supported: [String]?
 
-        init(handshake: BridgeHandshake) {
-            switch handshake {
-            case .hello(let proto, let token, let session, let ts, let helper):
-                type = "hello"
-                self.proto = proto
-                self.token = token
-                self.session = session
-                self.ts = ts
-                self.helper = helper
-            case .helloAck(let session, let proto, let ts):
-                type = "hello-ack"
-                self.session = session
-                self.proto = proto
-                self.ts = ts
-            case .helloNack(let supported):
-                type = "hello-nack"
-                self.supported = supported
-            case .helloBusy(let proto):
-                type = "hello-busy"
-                self.proto = proto
-            }
+    enum CodingKeys: String, CodingKey {
+        case type, proto, token, session, helper, supported
+        case timestamp = "ts"
+    }
+
+    init(handshake: BridgeHandshake) {
+        switch handshake {
+        case .hello(let proto, let token, let session, let timestamp, let helper):
+            type = "hello"
+            self.proto = proto
+            self.token = token
+            self.session = session
+            self.timestamp = timestamp
+            self.helper = helper
+        case .helloAck(let session, let proto, let timestamp):
+            type = "hello-ack"
+            self.session = session
+            self.proto = proto
+            self.timestamp = timestamp
+        case .helloNack(let supported):
+            type = "hello-nack"
+            self.supported = supported
+        case .helloBusy(let proto):
+            type = "hello-busy"
+            self.proto = proto
         }
     }
 }

@@ -192,6 +192,9 @@ struct WorkspaceSettingsPane: View {
             }
         }
     }
+}
+
+extension WorkspaceSettingsPane {
 
     @ViewBuilder
     private var managedSSHSection: some View {
@@ -429,6 +432,9 @@ struct WorkspaceSettingsPane: View {
             }
         )
     }
+}
+
+extension WorkspaceSettingsPane {
 
     private var managedSSHHelperNotice: some View {
         Label(
@@ -593,6 +599,9 @@ struct WorkspaceSettingsPane: View {
         // Type and the app's own text-scale factor, and a hard 34pt clipped it.
         .frame(minHeight: Self.rowHeight)
     }
+}
+
+extension WorkspaceSettingsPane {
 
     // Symbol + color so the warning doesn't rely on color alone: the feature is
     // on but nothing was found to open with, so the titlebar control disables
@@ -695,7 +704,7 @@ struct WorkspaceSettingsPane: View {
 
             Image(nsImage: NSWorkspace.shared.icon(forFile: ide.applicationURL.path))
                 .resizable()
-                .aspectRatio(contentMode: .fit)
+                .scaledToFit()
                 .frame(width: 18, height: 18)
                 .accessibilityHidden(true)
 

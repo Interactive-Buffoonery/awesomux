@@ -26,10 +26,10 @@ public struct RemoteTarget: Equatable, Hashable, Sendable {
     public init?(parsing raw: String) {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return nil }
-        if let at = trimmed.lastIndex(of: "@") {
-            let host = String(trimmed[trimmed.index(after: at)...])
+        if let separator = trimmed.lastIndex(of: "@") {
+            let host = String(trimmed[trimmed.index(after: separator)...])
             guard !host.isEmpty else { return nil }
-            guard let target = Self(user: String(trimmed[..<at]), host: host) else { return nil }
+            guard let target = Self(user: String(trimmed[..<separator]), host: host) else { return nil }
             self = target
         } else {
             guard let target = Self(user: "", host: trimmed) else { return nil }

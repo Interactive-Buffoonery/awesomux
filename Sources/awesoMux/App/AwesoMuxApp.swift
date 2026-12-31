@@ -147,9 +147,9 @@ func resolveBlockedRecoveryWarningDecision(
 
 func shouldAcknowledgeRecoveryWarning(
     decision: RecoveryWarningDecision,
-    allowsAutomaticWritesAfterAcknowledgement: Bool
+    allowsAutomaticWritesAfterAcknowledgement permitsWrites: Bool
 ) -> Bool {
-    decision == .keepSavedFile && allowsAutomaticWritesAfterAcknowledgement
+    decision == .keepSavedFile && permitsWrites
 }
 
 package struct AwesoMuxApp: App {
@@ -178,7 +178,7 @@ package struct AwesoMuxApp: App {
     /// previous attempt instead of an empty field.
     @State private var remoteMarkdownTypedPathHistory = RemoteMarkdownTypedPathHistory()
     @State private var remoteFileContextEditor = RemoteFileContextEditor.shared
-    @State private var remoteAdditionalSSHFeaturesSheetPresenter =
+    @State private var sshFeaturesPresenter =
         RemoteAdditionalSSHFeaturesSheetPresenter.shared
     // True only after a request sheet's content appeared. `onDismiss` semantics
     // for an item that never mounted are unverified, and a wedge heal that nils
@@ -420,10 +420,10 @@ package struct AwesoMuxApp: App {
     }
 
     package var body: some Scene {
-        let remoteAdditionalSSHFeaturesRequest = remoteAdditionalSSHFeaturesSheetPresenter.request
-        let remoteAdditionalSSHFeaturesRequestBinding = Binding(
+        let remoteAdditionalSSHFeaturesRequest = sshFeaturesPresenter.request
+        let sshFeaturesBinding = Binding(
             get: { remoteAdditionalSSHFeaturesRequest },
-            set: { remoteAdditionalSSHFeaturesSheetPresenter.request = $0 }
+            set: { sshFeaturesPresenter.request = $0 }
         )
 
         Window("awesoMux", id: AwesoMuxSceneID.primary) {
@@ -748,22 +748,22 @@ package struct AwesoMuxApp: App {
                 .onAppear { activeSheetDidPresent = true }
             }
             .sheet(
-                item: remoteAdditionalSSHFeaturesRequestBinding,
+                item: sshFeaturesBinding,
                 onDismiss: {
-                    remoteAdditionalSSHFeaturesSheetPresenter.presentationDidDismiss()
+                    sshFeaturesPresenter.presentationDidDismiss()
                     handleRequestSheetDismiss()
                 }
             ) { request in
                 RemoteAdditionalSSHFeaturesSheet(
                     request: request,
                     onContinue: {
-                        remoteAdditionalSSHFeaturesSheetPresenter.choose(
+                        sshFeaturesPresenter.choose(
                             requestID: request.id,
                             install: false
                         )
                     },
                     onInstall: {
-                        remoteAdditionalSSHFeaturesSheetPresenter.choose(
+                        sshFeaturesPresenter.choose(
                             requestID: request.id,
                             install: true
                         )
@@ -2539,11 +2539,17 @@ package struct AwesoMuxApp: App {
         ) ? .proceed : .userCancelled
     }
 
+    private struct WorkspaceCloseInputs {
+        let singlePane: TerminalPane?
+        let riskReason: QuitRiskReason?
+        let riskyPaneCount: Int
+    }
+
     private static func closeWorkspaceConfirmationInputs(
         session: TerminalSession,
         floatingAtRisk: Bool,
         at now: Date
-    ) -> (singlePane: TerminalPane?, riskReason: QuitRiskReason?, riskyPaneCount: Int) {
+    ) -> WorkspaceCloseInputs {
         let riskyPanes = session.panes.filter { $0.isCloseRisk(at: now) }
         let riskyPaneCount = riskyPanes.count + (floatingAtRisk ? 1 : 0)
         let singlePane = riskyPanes.count == 1 && !floatingAtRisk ? riskyPanes.first : nil
@@ -2551,7 +2557,7 @@ package struct AwesoMuxApp: App {
             singlePane?.closeRiskReason(at: now)
             ?? (riskyPanes.contains { $0.closeRiskReason(at: now) == .indeterminate }
                 ? .indeterminate : (riskyPaneCount > 0 ? .liveForegroundProcess : nil))
-        return (singlePane, riskReason, riskyPaneCount)
+        return WorkspaceCloseInputs(singlePane: singlePane, riskReason: riskReason, riskyPaneCount: riskyPaneCount)
     }
 
     /// Log each risky pane's reason and raw quit-risk inputs when a dialog fires,
@@ -3199,7 +3205,7 @@ package struct AwesoMuxApp: App {
             || quickSettingsRequest != nil
             || remoteMarkdownPathOpenRequest != nil
             || remoteFileContextEditor.isPresented
-            || remoteAdditionalSSHFeaturesSheetPresenter.request != nil
+            || sshFeaturesPresenter.request != nil
             || ghosttyRuntime.isScrollbackDumpSheetPresented
     }
 
@@ -3539,14 +3545,14 @@ package struct AwesoMuxApp: App {
         }
     }
 
-    private struct RemoteCloseIdentity: Equatable {
-        struct Pane: Equatable {
-            let paneID: TerminalPane.ID
-            let terminalSessionID: TerminalSessionID
-            let executionPlan: PaneExecutionPlan
-        }
+    private struct RemoteClosePane: Equatable {
+        let paneID: TerminalPane.ID
+        let terminalSessionID: TerminalSessionID
+        let executionPlan: PaneExecutionPlan
+    }
 
-        let workspaces: [(TerminalSession.ID, [Pane])]
+    private struct RemoteCloseIdentity: Equatable {
+        let workspaces: [(TerminalSession.ID, [RemoteClosePane])]
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.workspaces.elementsEqual(rhs.workspaces) { left, right in

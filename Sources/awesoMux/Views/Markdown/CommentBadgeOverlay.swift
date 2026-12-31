@@ -223,10 +223,7 @@ final class CommentBadgeOverlay: NSView {
             return self
         }
         guard annotationsInteractive else { return nil }
-        for pill in pills {
-            if pill.rect.contains(local) { return self }
-        }
-        return nil
+        return pills.contains { $0.rect.contains(local) } ? self : nil
     }
 
     override func resetCursorRects() {
@@ -257,15 +254,11 @@ final class CommentBadgeOverlay: NSView {
             return
         }
         guard annotationsInteractive else { return }
-        for pill in pills {
-            if pill.rect.contains(point) {
-                if let markID = pill.markID {
-                    onPillClicked?(markID, pill.rect, self)
-                } else {
-                    onAddPillClicked?(pill.rect, self)
-                }
-                return
-            }
+        guard let pill = pills.first(where: { $0.rect.contains(point) }) else { return }
+        if let markID = pill.markID {
+            onPillClicked?(markID, pill.rect, self)
+        } else {
+            onAddPillClicked?(pill.rect, self)
         }
     }
 
@@ -408,11 +401,11 @@ final class CommentBadgeOverlay: NSView {
             var rowRects = [NSRect?](repeating: nil, count: grid.rowCount)
             var columnRects = [NSRect?](repeating: nil, count: grid.columnCount)
             var tableRect: NSRect?
-            for r in 0..<grid.rowCount {
-                for c in 0..<grid.columnCount {
-                    guard let cell = grid.cells[r][c] else { continue }
-                    rowRects[r] = rowRects[r].map { $0.union(cell.rect) } ?? cell.rect
-                    columnRects[c] = columnRects[c].map { $0.union(cell.rect) } ?? cell.rect
+            for row in 0..<grid.rowCount {
+                for column in 0..<grid.columnCount {
+                    guard let cell = grid.cells[row][column] else { continue }
+                    rowRects[row] = rowRects[row].map { $0.union(cell.rect) } ?? cell.rect
+                    columnRects[column] = columnRects[column].map { $0.union(cell.rect) } ?? cell.rect
                     tableRect = tableRect.map { $0.union(cell.rect) } ?? cell.rect
                 }
             }
@@ -421,60 +414,8 @@ final class CommentBadgeOverlay: NSView {
             guard let tableRect else { continue }
             frames[.table(grid.table)] = tableRect
 
-            // Interpolate rows/columns with no populated cell (a valid GFM
-            // all-empty row like `|  |  |` emits no runs): the row still
-            // occupies the gap between its populated neighbors, and leaving it
-            // frameless would make VoiceOver render its cells at the screen
-            // origin. Edges clamp to the table rect; adjacent empty rows share
-            // the same gap rect (they genuinely occupy the same visual band).
-            for r in 0..<grid.rowCount where rowRects[r] == nil {
-                let prevMaxY =
-                    (0..<r).reversed()
-                    .compactMap { rowRects[$0]?.maxY }.first ?? tableRect.minY
-                let nextMinY =
-                    ((r + 1)..<grid.rowCount)
-                    .compactMap { rowRects[$0]?.minY }.first ?? tableRect.maxY
-                rowRects[r] = NSRect(
-                    x: tableRect.minX, y: prevMaxY,
-                    width: tableRect.width, height: max(nextMinY - prevMaxY, 0)
-                )
-            }
-            for c in 0..<grid.columnCount where columnRects[c] == nil {
-                let prevMaxX =
-                    (0..<c).reversed()
-                    .compactMap { columnRects[$0]?.maxX }.first ?? tableRect.minX
-                let nextMinX =
-                    ((c + 1)..<grid.columnCount)
-                    .compactMap { columnRects[$0]?.minX }.first ?? tableRect.maxX
-                columnRects[c] = NSRect(
-                    x: prevMaxX, y: tableRect.minY,
-                    width: max(nextMinX - prevMaxX, 0), height: tableRect.height
-                )
-            }
-
-            for r in 0..<grid.rowCount {
-                if let rect = rowRects[r] {
-                    frames[.row(table: grid.table, row: r)] = rect
-                }
-            }
-            for c in 0..<grid.columnCount {
-                if let rect = columnRects[c] {
-                    frames[.column(table: grid.table, column: c)] = rect
-                }
-            }
-            for r in 0..<grid.rowCount {
-                for c in 0..<grid.columnCount {
-                    let node = TableAXNode.cell(table: grid.table, row: r, column: c)
-                    if let cell = grid.cells[r][c] {
-                        frames[node] = cell.rect
-                    } else if let rowRect = rowRects[r], let columnRect = columnRects[c] {
-                        frames[node] = NSRect(
-                            x: columnRect.minX, y: rowRect.minY,
-                            width: columnRect.width, height: rowRect.height
-                        )
-                    }
-                }
-            }
+            interpolateEmptyAxes(grid, tableRect: tableRect, rowRects: &rowRects, columnRects: &columnRects)
+            recordFrames(grid, rowRects: rowRects, columnRects: columnRects, frames: &frames)
         }
         return frames
     }
@@ -503,71 +444,38 @@ final class CommentBadgeOverlay: NSView {
             let tableElement = liveFrameElement(role: .table, node: .table(grid.table))
             tableElement.setAccessibilityParent(self)
 
-            // Header text per column, for the header-association labels VoiceOver
-            // reads on body cells ("Status: Active") — kept from the shipped
-            // slice so a cell remains meaningful even outside table navigation.
-            var headerText: [Int: String] = [:]
-            for c in 0..<grid.columnCount {
-                for r in 0..<grid.rowCount where grid.cells[r][c]?.grid.isHeader == true {
-                    headerText[c] = grid.cells[r][c]?.text
-                    break
-                }
-            }
-
+            let headerText = columnHeaders(in: grid)
             var rowElements: [TableCellAccessibilityElement] = []
             var headerCellElements: [TableCellAccessibilityElement] = []
             var cellsByColumn = [[TableCellAccessibilityElement]](
                 repeating: [], count: grid.columnCount)
-            for r in 0..<grid.rowCount {
+            for row in 0..<grid.rowCount {
                 let rowElement = liveFrameElement(
-                    role: .row, node: .row(table: grid.table, row: r))
+                    role: .row, node: .row(table: grid.table, row: row))
                 rowElement.setAccessibilityParent(tableElement)
-                rowElement.setAccessibilityIndex(r)
+                rowElement.setAccessibilityIndex(row)
                 var cellElements: [TableCellAccessibilityElement] = []
-                for c in 0..<grid.columnCount {
+                for column in 0..<grid.columnCount {
                     let cellElement = liveFrameElement(
-                        role: .cell, node: .cell(table: grid.table, row: r, column: c))
+                        role: .cell, node: .cell(table: grid.table, row: row, column: column))
                     cellElement.setAccessibilityParent(rowElement)
-                    cellElement.setAccessibilityRowIndexRange(NSRange(location: r, length: 1))
-                    cellElement.setAccessibilityColumnIndexRange(NSRange(location: c, length: 1))
-                    let cell = grid.cells[r][c]
-                    let text = cell?.text ?? ""
-                    if cell?.grid.isHeader == true {
-                        cellElement.setAccessibilityLabel(
-                            text.isEmpty
-                                ? String(
-                                    localized: "column header",
-                                    comment:
-                                        "VoiceOver label for an empty table header cell")
-                                : String(
-                                    localized: "\(text), column header",
-                                    comment:
-                                        "VoiceOver label for a table header cell; the variable is the header text"
-                                ))
-                        headerCellElements.append(cellElement)
-                    } else if let header = headerText[c], !header.isEmpty, !text.isEmpty {
-                        cellElement.setAccessibilityLabel(
-                            String(
-                                localized: "\(header): \(text)",
-                                comment:
-                                    "VoiceOver label for a table body cell: column header, then cell text"
-                            ))
-                    } else {
-                        cellElement.setAccessibilityLabel(text)
-                    }
+                    cellElement.setAccessibilityRowIndexRange(NSRange(location: row, length: 1))
+                    cellElement.setAccessibilityColumnIndexRange(NSRange(location: column, length: 1))
+                    let cell = grid.cells[row][column]
+                    applyLabel(to: cellElement, cell: cell, header: headerText[column], headerCellElements: &headerCellElements)
                     cellElements.append(cellElement)
-                    cellsByColumn[c].append(cellElement)
+                    cellsByColumn[column].append(cellElement)
                 }
                 rowElement.setAccessibilityChildren(cellElements)
                 rowElements.append(rowElement)
             }
 
-            let columnElements = (0..<grid.columnCount).map { c -> TableCellAccessibilityElement in
+            let columnElements = (0..<grid.columnCount).map { column -> TableCellAccessibilityElement in
                 let columnElement = liveFrameElement(
-                    role: .column, node: .column(table: grid.table, column: c))
+                    role: .column, node: .column(table: grid.table, column: column))
                 columnElement.setAccessibilityParent(tableElement)
-                columnElement.setAccessibilityIndex(c)
-                columnElement.setAccessibilityChildren(cellsByColumn[c])
+                columnElement.setAccessibilityIndex(column)
+                columnElement.setAccessibilityChildren(cellsByColumn[column])
                 return columnElement
             }
 
@@ -581,6 +489,113 @@ final class CommentBadgeOverlay: NSView {
             // parents makes non-table-aware AX clients traverse everything twice.
             tableElement.setAccessibilityChildren(rowElements)
             return tableElement
+        }
+    }
+
+    private static func interpolateEmptyAxes(
+        _ grid: TableAXGrid, tableRect: NSRect, rowRects: inout [NSRect?], columnRects: inout [NSRect?]
+    ) {
+        // Interpolate rows/columns with no populated cell (a valid GFM
+        // all-empty row like `|  |  |` emits no runs): the row still
+        // occupies the gap between its populated neighbors, and leaving it
+        // frameless would make VoiceOver render its cells at the screen
+        // origin. Edges clamp to the table rect; adjacent empty rows share
+        // the same gap rect (they genuinely occupy the same visual band).
+        for row in 0..<grid.rowCount where rowRects[row] == nil {
+            let prevMaxY =
+                (0..<row).reversed()
+                .compactMap { rowRects[$0]?.maxY }.first ?? tableRect.minY
+            let nextMinY =
+                ((row + 1)..<grid.rowCount)
+                .compactMap { rowRects[$0]?.minY }.first ?? tableRect.maxY
+            rowRects[row] = NSRect(
+                x: tableRect.minX, y: prevMaxY,
+                width: tableRect.width, height: max(nextMinY - prevMaxY, 0)
+            )
+        }
+        for column in 0..<grid.columnCount where columnRects[column] == nil {
+            let prevMaxX =
+                (0..<column).reversed()
+                .compactMap { columnRects[$0]?.maxX }.first ?? tableRect.minX
+            let nextMinX =
+                ((column + 1)..<grid.columnCount)
+                .compactMap { columnRects[$0]?.minX }.first ?? tableRect.maxX
+            columnRects[column] = NSRect(
+                x: prevMaxX, y: tableRect.minY,
+                width: max(nextMinX - prevMaxX, 0), height: tableRect.height
+            )
+        }
+    }
+
+    private static func recordFrames(_ grid: TableAXGrid, rowRects: [NSRect?], columnRects: [NSRect?], frames: inout [TableAXNode: NSRect])
+    {
+        for row in 0..<grid.rowCount {
+            if let rect = rowRects[row] {
+                frames[.row(table: grid.table, row: row)] = rect
+            }
+        }
+        for column in 0..<grid.columnCount {
+            if let rect = columnRects[column] {
+                frames[.column(table: grid.table, column: column)] = rect
+            }
+        }
+        for row in 0..<grid.rowCount {
+            for column in 0..<grid.columnCount {
+                let node = TableAXNode.cell(table: grid.table, row: row, column: column)
+                if let cell = grid.cells[row][column] {
+                    frames[node] = cell.rect
+                } else if let rowRect = rowRects[row], let columnRect = columnRects[column] {
+                    frames[node] = NSRect(
+                        x: columnRect.minX, y: rowRect.minY,
+                        width: columnRect.width, height: rowRect.height
+                    )
+                }
+            }
+        }
+    }
+
+    private func columnHeaders(in grid: TableAXGrid) -> [Int: String] {
+        // Header text per column, for the header-association labels VoiceOver
+        // reads on body cells ("Status: Active") — kept from the shipped
+        // slice so a cell remains meaningful even outside table navigation.
+        var headerText: [Int: String] = [:]
+        for column in 0..<grid.columnCount {
+            for row in 0..<grid.rowCount where grid.cells[row][column]?.grid.isHeader == true {
+                headerText[column] = grid.cells[row][column]?.text
+                break
+            }
+        }
+
+        return headerText
+    }
+
+    private func applyLabel(
+        to cellElement: TableCellAccessibilityElement, cell: LogicalTableCell?, header: String?,
+        headerCellElements: inout [TableCellAccessibilityElement]
+    ) {
+        let text = cell?.text ?? ""
+        if cell?.grid.isHeader == true {
+            cellElement.setAccessibilityLabel(
+                text.isEmpty
+                    ? String(
+                        localized: "column header",
+                        comment:
+                            "VoiceOver label for an empty table header cell")
+                    : String(
+                        localized: "\(text), column header",
+                        comment:
+                            "VoiceOver label for a table header cell; the variable is the header text"
+                    ))
+            headerCellElements.append(cellElement)
+        } else if let header, !header.isEmpty, !text.isEmpty {
+            cellElement.setAccessibilityLabel(
+                String(
+                    localized: "\(header): \(text)",
+                    comment:
+                        "VoiceOver label for a table body cell: column header, then cell text"
+                ))
+        } else {
+            cellElement.setAccessibilityLabel(text)
         }
     }
 
@@ -972,13 +987,19 @@ final class CommentBadgeOverlay: NSView {
     /// lifetime. A deallocated string zeroes the reference and the next pass
     /// simply re-scans.
     private weak var tableRangeAttr: NSAttributedString?
-    private var tableRanges: [(grid: TableCellGrid, range: NSRange, text: String)] = []
+    private struct TableCellRange {
+        let grid: TableCellGrid
+        let range: NSRange
+        let text: String
+    }
+
+    private var tableRanges: [TableCellRange] = []
 
     private func tableCellRanges(
         in attr: NSAttributedString
-    ) -> [(grid: TableCellGrid, range: NSRange, text: String)] {
+    ) -> [TableCellRange] {
         if let tableRangeAttr, tableRangeAttr === attr { return tableRanges }
-        var out: [(grid: TableCellGrid, range: NSRange, text: String)] = []
+        var out: [TableCellRange] = []
         let full = attr.string as NSString
         attr.enumerateAttribute(
             .tableCellGrid,
@@ -986,7 +1007,7 @@ final class CommentBadgeOverlay: NSView {
             options: []
         ) { value, nsRange, _ in
             guard let grid = value as? TableCellGrid, nsRange.length > 0 else { return }
-            out.append((grid, nsRange, full.substring(with: nsRange)))
+            out.append(TableCellRange(grid: grid, range: nsRange, text: full.substring(with: nsRange)))
         }
         tableRangeAttr = attr
         tableRanges = out
@@ -1091,9 +1112,9 @@ final class CommentBadgeOverlay: NSView {
             if frame.minY > containerRect.maxY { return false }
             let offset = contentStorage.offset(from: documentStart, to: fragment.rangeInElement.location)
             guard offset >= 0, offset < storage.length else { return true }
-            let y = frame.minY + inset.height
+            let rowY = frame.minY + inset.height
             if let color = storage.attribute(.diffLineTint, at: offset, effectiveRange: nil) as? NSColor {
-                let row = NSRect(x: 0, y: y, width: width, height: frame.height)
+                let row = NSRect(x: 0, y: rowY, width: width, height: frame.height)
                 // One rect per run of same-colored consecutive lines, so a block
                 // of additions is one wash with no hairline seams where rounding
                 // leaves a fraction of a point between rows.
@@ -1104,7 +1125,7 @@ final class CommentBadgeOverlay: NSView {
                 }
             }
             if storage.attribute(.diffHunkRule, at: offset, effectiveRange: nil) != nil {
-                rules.append(NSRect(x: 0, y: y, width: width, height: 1))
+                rules.append(NSRect(x: 0, y: rowY, width: width, height: 1))
             }
             return true
         }
@@ -1152,33 +1173,33 @@ final class CommentBadgeOverlay: NSView {
             // Matches the rows' paragraph spacing so each rule sits centered
             // between the row texts instead of hugging the glyphs.
             let vpad = MarkdownAttributedStringBuilder.tableRowVerticalPadding
-            var xs: [CGFloat] = [tableMinX - pad]
-            for c in 0..<columns {
-                let edge = columnMaxX[c].isFinite ? columnMaxX[c] + pad : xs.last!
-                xs.append(max(edge, xs.last!))
+            var columnEdges: [CGFloat] = [tableMinX - pad]
+            for column in 0..<columns {
+                let edge = columnMaxX[column].isFinite ? columnMaxX[column] + pad : columnEdges.last!
+                columnEdges.append(max(edge, columnEdges.last!))
             }
             // y-boundaries: table top (first populated row's minY), then each row's
             // bottom. Empty rows inherit the previous bottom. Skip the whole table if no
             // row was populated (nothing to anchor the top edge to).
             guard let tableTop = rowMinY.filter({ $0.isFinite }).min() else { continue }
-            var ys: [CGFloat] = [tableTop - vpad]
-            for r in 0..<rows {
-                let edge = rowMaxY[r].isFinite ? rowMaxY[r] + vpad : ys.last!
-                ys.append(max(edge, ys.last!))
+            var rowEdges: [CGFloat] = [tableTop - vpad]
+            for row in 0..<rows {
+                let edge = rowMaxY[row].isFinite ? rowMaxY[row] + vpad : rowEdges.last!
+                rowEdges.append(max(edge, rowEdges.last!))
             }
 
-            guard let left = xs.first, let right = xs.last,
-                let top = ys.first, let bottom = ys.last
+            guard let left = columnEdges.first, let right = columnEdges.last,
+                let top = rowEdges.first, let bottom = rowEdges.last
             else { continue }
             let line: CGFloat = 1
 
             // Vertical rules (including outer left/right).
-            for x in xs {
-                out.append(NSRect(x: x - line / 2, y: top, width: line, height: bottom - top))
+            for columnX in columnEdges {
+                out.append(NSRect(x: columnX - line / 2, y: top, width: line, height: bottom - top))
             }
             // Horizontal rules (including outer top/bottom).
-            for y in ys {
-                out.append(NSRect(x: left, y: y - line / 2, width: right - left, height: line))
+            for rowY in rowEdges {
+                out.append(NSRect(x: left, y: rowY - line / 2, width: right - left, height: line))
             }
         }
         return out

@@ -62,7 +62,7 @@ enum SidebarInsertionResolver {
     }
 
     static func insertionIndex<ID: Hashable>(
-        forDropY y: CGFloat,
+        forDropY pointerY: CGFloat,
         orderedIDs: [ID],
         frames: [ID: CGRect]
     ) -> Int? {
@@ -80,10 +80,10 @@ enum SidebarInsertionResolver {
         for (offset, id) in orderedIDs.enumerated() {
             guard let frame = frames[id] else { continue }
             fallbackIndex = offset + 1
-            if y <= frame.midY {
+            if pointerY <= frame.midY {
                 return offset
             }
-            if y > frame.midY {
+            if pointerY > frame.midY {
                 fallbackIndex = offset + 1
             }
         }

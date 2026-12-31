@@ -19,17 +19,18 @@ public enum AgentLivenessPolicy {
     /// `.bridged` deriving that proof from the daemon process tree. Everything
     /// else stays put: live/busy states may still contain the agent, while
     /// exited/indeterminate/unsampled states do not prove the shell outlived it.
-    // Two named ceilings. False-retain: a stale glyph over a busy
-    // shell (agent exited, unrelated background job remains) — tightening it
-    // needs child-process identification. False-reset: a live agent parked
-    // behind a foreground interactive subshell idling at its own prompt
-    // (shell-escape/REPL shell-out) reads .idleShell and would reset — and
-    // the reducer's post-exit latch then suppresses the live agent's later
-    // events until its next sessionStart. Unreachable for Claude Code /
-    // Codex / OpenCode (they stay the foreground process between turns,
-    // .liveCommand); if a future shell-REPL agent lands, upgrade to
-    // hysteresis (N consecutive idle samples) or a foreground-pid ==
-    // pane-root-shell-pid check before resetting.
+    ///
+    /// Two named ceilings. False-retain: a stale glyph over a busy
+    /// shell (agent exited, unrelated background job remains) — tightening it
+    /// needs child-process identification. False-reset: a live agent parked
+    /// behind a foreground interactive subshell idling at its own prompt
+    /// (shell-escape/REPL shell-out) reads .idleShell and would reset — and
+    /// the reducer's post-exit latch then suppresses the live agent's later
+    /// events until its next sessionStart. Unreachable for Claude Code /
+    /// Codex / OpenCode (they stay the foreground process between turns,
+    /// .liveCommand); if a future shell-REPL agent lands, upgrade to
+    /// hysteresis (N consecutive idle samples) or a foreground-pid ==
+    /// pane-root-shell-pid check before resetting.
     public static func shouldResetAgentChrome(
         agentKind: AgentKind,
         liveness: ForegroundProcessLiveness

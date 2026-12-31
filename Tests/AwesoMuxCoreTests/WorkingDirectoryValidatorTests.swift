@@ -27,8 +27,9 @@ import Testing
         case .file: raw = file.path; expected = nil
         case .nul: raw = "\(directory.path)\u{0}"; expected = nil
         case .encodedNul: raw = "file://localhost\(directory.path)%00"; expected = nil
-        case .system: raw = "/usr/share"; expected = "/usr/share"
-        case .symlink: raw = link.path; expected = "/usr/share"
+        case .system, .symlink:
+            raw = scenario == .system ? "/usr/share" : link.path
+            expected = "/usr/share"
         }
         #expect(WorkingDirectoryValidator.validatedReportedDirectory(raw) == expected)
     }

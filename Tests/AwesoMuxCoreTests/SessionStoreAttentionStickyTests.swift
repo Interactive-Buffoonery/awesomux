@@ -21,41 +21,41 @@ import Testing
     /// the sticky — which would leave the setter's arming path untested.
     @Test func selectingANeedyWorkspaceCapturesTheSticky() {
         let calm = TerminalSession(title: "calm", workingDirectory: "~")
-        let a = needy("alpha")
-        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [calm, a])])
+        let alpha = needy("alpha")
+        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [calm, alpha])])
         store.needsInputSectionEnabled = true
         #expect(store.attentionStickySessionID == nil)
-        store.selectedSessionID = a.id
-        #expect(store.attentionStickySessionID == a.id)
+        store.selectedSessionID = alpha.id
+        #expect(store.attentionStickySessionID == alpha.id)
     }
 
     @Test func pinnedSessionsNeverBecomeSticky() {
         // A pinned workspace renders in Pinned; holding a sticky for it would
         // hijack the tile into Needs Input the moment it is unpinned.
-        let a = needy("alpha")
-        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [a])])
+        let alpha = needy("alpha")
+        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [alpha])])
         store.needsInputSectionEnabled = true
-        store.togglePin(sessionID: a.id)
-        store.selectedSessionID = a.id
+        store.togglePin(sessionID: alpha.id)
+        store.selectedSessionID = alpha.id
         #expect(store.attentionStickySessionID == nil)
     }
 
     @Test func legacyFullDismissalReleasesTheStickyButTheDwellDoesNot() {
-        let a = needy("alpha")
-        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [a])])
+        let alpha = needy("alpha")
+        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [alpha])])
         store.needsInputSectionEnabled = true
-        store.selectedSessionID = a.id
-        store.acknowledgeSession(id: a.id, releasesAttentionSticky: false)
-        #expect(store.attentionStickySessionID == a.id)
-        store.acknowledgeAllPanes(in: a.id)
+        store.selectedSessionID = alpha.id
+        store.acknowledgeSession(id: alpha.id, releasesAttentionSticky: false)
+        #expect(store.attentionStickySessionID == alpha.id)
+        store.acknowledgeAllPanes(in: alpha.id)
         #expect(store.attentionStickySessionID == nil)
     }
 
     @Test func clearAllNotificationsDrainsTheWholeSection() {
-        let a = needy("alpha")
-        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [a])])
+        let alpha = needy("alpha")
+        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [alpha])])
         store.needsInputSectionEnabled = true
-        store.selectedSessionID = a.id
+        store.selectedSessionID = alpha.id
         store.acknowledgeAllSessions()
         #expect(store.attentionStickySessionID == nil)
         #expect(store.liftedSessionIDs.isEmpty)
@@ -65,12 +65,12 @@ import Testing
     /// stale list would keep rendering a section the setting just turned off.
     @Test func disablingTheSectionDrainsTheLiftedListAndSticky() {
         let calm = TerminalSession(title: "calm", workingDirectory: "~")
-        let a = needy("alpha")
-        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [calm, a])])
+        let alpha = needy("alpha")
+        let store = SessionStore(groups: [SessionGroup(name: "One", sessions: [calm, alpha])])
         store.needsInputSectionEnabled = true
-        store.selectedSessionID = a.id
-        #expect(store.attentionStickySessionID == a.id)
-        #expect(store.liftedSessionIDs == [a.id])
+        store.selectedSessionID = alpha.id
+        #expect(store.attentionStickySessionID == alpha.id)
+        #expect(store.liftedSessionIDs == [alpha.id])
 
         store.needsInputSectionEnabled = false
         #expect(store.liftedSessionIDs.isEmpty)

@@ -2,11 +2,11 @@ import AwesoMuxCore
 import Foundation
 
 struct IssueReader {
-    struct Entry: Decodable, Sendable {
-        struct Author: Decodable, Sendable { let login: String }
-        struct Label: Decodable, Sendable { let name: String }
-        struct PullRequest: Decodable, Sendable {}
+    struct Author: Decodable, Sendable { let login: String }
+    struct Label: Decodable, Sendable { let name: String }
+    struct PullRequest: Decodable, Sendable {}
 
+    struct Entry: Decodable, Sendable {
         let title: String
         let state: String
         let user: Author?
@@ -20,7 +20,7 @@ struct IssueReader {
 
     struct Comment: Decodable, Identifiable, Sendable {
         let id: Int
-        let user: Entry.Author?
+        let user: Author?
         let body: String?
         let createdAt: Date
     }

@@ -550,7 +550,9 @@ final class RemoteMarkdownFetchCoordinator: @unchecked Sendable {
     }
 
     private var directoryTails: [String: DirectoryTail] = [:]
+}
 
+extension RemoteMarkdownFetchCoordinator {
     /// Tail scopes. Fetches serialize per SSH target within a cache directory
     /// so tabs on independent hosts proceed in parallel instead of queueing
     /// behind one another's full SSH timeout. Prune still chains after every
@@ -930,7 +932,9 @@ struct RemoteMarkdownSnapshotFetcher: @unchecked Sendable {
             try? fileManager.removeItem(at: entry)
         }
     }
+}
 
+extension RemoteMarkdownSnapshotFetcher {
     private func fetchOutput(for reference: RemoteMarkdownReference) async -> BoundedCommandResult {
         if let fetchOverride {
             return await fetchOverride(reference)

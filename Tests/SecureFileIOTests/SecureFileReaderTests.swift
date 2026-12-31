@@ -212,13 +212,29 @@ struct SecureFileReaderTests {
         }
     }
 
+    private struct SuffixCase {
+        let initial: String
+        let changed: String
+        let limit: Int
+        let expected: String
+        let offset: UInt64
+        let preceding: UInt8?
+    }
+
     @Test(arguments: [
-        ("abcdefghij", "abc", 64, "abc", UInt64(0), UInt8?.none),
-        (String(repeating: "x", count: 4096), "abcdefghij", 4, "ghij", 6, UInt8(ascii: "f")),
-        ("abcdef", "abcdefXYZ", 3, "def", 3, UInt8(ascii: "c")),
+        SuffixCase(initial: "abcdefghij", changed: "abc", limit: 64, expected: "abc", offset: UInt64(0), preceding: UInt8?.none),
+        SuffixCase(
+            initial: String(repeating: "x", count: 4096), changed: "abcdefghij", limit: 4, expected: "ghij", offset: 6,
+            preceding: UInt8(ascii: "f")),
+        SuffixCase(initial: "abcdef", changed: "abcdefXYZ", limit: 3, expected: "def", offset: 3, preceding: UInt8(ascii: "c")),
     ])
-    func suffixFollowsFileChanges(initial: String, changed: String, limit: Int, expected: String, offset: UInt64, preceding: UInt8?) throws
-    {
+    private func suffixFollowsFileChanges(scenario: SuffixCase) throws {
+        let initial = scenario.initial
+        let changed = scenario.changed
+        let limit = scenario.limit
+        let expected = scenario.expected
+        let offset = scenario.offset
+        let preceding = scenario.preceding
         let directory = try TemporaryDirectory(prefix: "awesomux-secure-suffix")
         let file = directory.url.appending(path: "changing.md")
         defer { withExtendedLifetime(directory) {} }

@@ -370,6 +370,9 @@ struct TerminalPathBarView: View {
         else { return nil }
         return PathBarForgeBadgeKey(root: root, branch: branch, generation: SourceControlProfiles.shared.generation)
     }
+}
+
+extension TerminalPathBarView {
 
     private func requestForgeRefresh() {
         requestedForgeKey = forgeBadgeKey
@@ -714,6 +717,9 @@ struct TerminalPathBarView: View {
                 .capability(.inspectLocalFilesystem).isAllowed
             && model.revealURL != nil
     }
+}
+
+extension TerminalPathBarView {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -973,6 +979,9 @@ struct TerminalPathBarView: View {
             )
         }
     }
+}
+
+extension TerminalPathBarView {
 
     private var localContent: some View {
         ViewThatFits(in: .horizontal) {
@@ -1179,6 +1188,9 @@ struct TerminalPathBarView: View {
             )
         }
     }
+}
+
+extension TerminalPathBarView {
 
     private var pathButton: some View {
         Button {
@@ -1424,7 +1436,7 @@ struct TerminalPathBarView: View {
     private func appIcon(for ide: InstalledIDE) -> some View {
         Image(nsImage: NSWorkspace.shared.icon(forFile: ide.applicationURL.path))
             .resizable()
-            .aspectRatio(contentMode: .fit)
+            .scaledToFit()
             .frame(width: 16, height: 16)
             .accessibilityHidden(true)
     }

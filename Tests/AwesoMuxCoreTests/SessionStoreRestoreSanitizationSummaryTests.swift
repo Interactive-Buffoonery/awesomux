@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 @Suite("SessionStore restore sanitization summary")
-struct SessionStoreRestoreSanitizationSummaryTests {
+struct RestoreSanitizationSummaryTests {
 
     @Test("invalid pane working directory restores to home and records pane adjustment")
     func invalidPaneWorkingDirectoryRecordsAdjustment() throws {

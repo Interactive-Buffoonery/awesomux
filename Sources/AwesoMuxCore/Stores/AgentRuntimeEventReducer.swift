@@ -2,47 +2,47 @@ import AwesoMuxBridgeProtocol
 import Foundation
 
 struct AgentRuntimeEventReducer: Sendable {
-    struct RuntimeEventState: Sendable {
-        enum Lifecycle: Sendable {
-            case active
-            case stopped
-            case superseded
-            case supersededStopped
-            case ended
+    enum Lifecycle: Sendable {
+        case active
+        case stopped
+        case superseded
+        case supersededStopped
+        case ended
 
-            var isEnded: Bool {
-                self == .ended
-            }
+        var isEnded: Bool {
+            self == .ended
+        }
 
-            var currentIsStopped: Bool {
-                self == .stopped || self == .supersededStopped
-            }
+        var currentIsStopped: Bool {
+            self == .stopped || self == .supersededStopped
+        }
 
-            var hasSupersededLifecycle: Bool {
-                self == .superseded || self == .supersededStopped
-            }
+        var hasSupersededLifecycle: Bool {
+            self == .superseded || self == .supersededStopped
+        }
 
-            mutating func start() {
-                switch self {
-                case .stopped, .superseded, .supersededStopped, .ended:
-                    self = .superseded
-                case .active:
-                    self = .active
-                }
-            }
-
-            mutating func stop() {
-                switch self {
-                case .active, .stopped:
-                    self = .stopped
-                case .superseded, .supersededStopped:
-                    self = .supersededStopped
-                case .ended:
-                    break
-                }
+        mutating func start() {
+            switch self {
+            case .stopped, .superseded, .supersededStopped, .ended:
+                self = .superseded
+            case .active:
+                self = .active
             }
         }
 
+        mutating func stop() {
+            switch self {
+            case .active, .stopped:
+                self = .stopped
+            case .superseded, .supersededStopped:
+                self = .supersededStopped
+            case .ended:
+                break
+            }
+        }
+    }
+
+    struct RuntimeEventState: Sendable {
         static let recentEventIDCapacity = 64
         var recentEventIDs: [String] = []
         var lastAppliedTimestamp: Date?

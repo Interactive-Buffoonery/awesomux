@@ -216,7 +216,7 @@ public struct RenderedDocument: Sendable {
             let lower = max(0, range.lowerBound)
             let upper = min(runs.count, range.upperBound)
             guard lower < upper else { continue }
-            for i in lower..<upper { removed[i] = true }
+            for index in lower..<upper { removed[index] = true }
         }
         let kept = runs.indices.filter { !removed[$0] }.map { runs[$0] }
         return RenderedDocument(source: source, runs: kept, annotations: annotations, taskProgress: taskProgress)

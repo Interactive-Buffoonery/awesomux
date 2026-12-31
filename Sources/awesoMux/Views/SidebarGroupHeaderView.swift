@@ -247,6 +247,9 @@ struct SidebarGroupHeaderRow: View {
             isDragActive: effectiveDragActive
         )
     }
+}
+
+extension SidebarGroupHeaderRow {
 
     var body: some View {
         let isHighContrast = contrast == .increased
@@ -490,6 +493,9 @@ struct SidebarGroupHeaderRow: View {
                 updatePeekVisibility()
             }
     }
+}
+
+extension SidebarGroupHeaderRow {
 
     @ViewBuilder
     private func groupHeader(
@@ -682,6 +688,9 @@ struct SidebarGroupHeaderRow: View {
             }
         }
     }
+}
+
+extension SidebarGroupHeaderRow {
 
     @ViewBuilder
     private var groupAccessibilityActionsContent: some View {

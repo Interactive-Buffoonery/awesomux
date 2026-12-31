@@ -246,6 +246,9 @@ struct SidebarSessionTile: View {
             }
             .transition(promotedInsertionTransition)
     }
+}
+
+extension SidebarSessionTile {
 
     var body: some View {
         let location = session.sidebarLocation
@@ -477,6 +480,9 @@ struct SidebarSessionTile: View {
     private var canPeek: Bool {
         displayMode == .collapsed || session.layout.paneCount > 1
     }
+}
+
+extension SidebarSessionTile {
 
     /// Re-publishes this row's peek content. Id-guarded inside the model, so
     /// calling it for a row that doesn't own the card is a no-op.
@@ -695,6 +701,9 @@ struct SidebarSessionTile: View {
         }
         return liveTitles.workspace
     }
+}
+
+extension SidebarSessionTile {
 
     @ViewBuilder
     private func locationMetadata(location: SidebarSessionLocation) -> some View {
@@ -910,6 +919,9 @@ struct SidebarSessionTile: View {
             removal: .identity
         )
     }
+}
+
+extension SidebarSessionTile {
 
     private func updatePromotionPulse(active: Bool) {
         // Cancel any in-flight fade-out first: an inactive->active flip (or a

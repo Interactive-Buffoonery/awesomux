@@ -13,17 +13,26 @@ struct MarkdownDocumentWriterTests {
         return snapshot
     }
 
+    private struct StaleSourceCase {
+        let rendered: String
+        let onDisk: String
+        let retryOutput: String?
+    }
+
     @Test(
         arguments: [
-            ("rendered source", "external edit", nil),
-            ("caf\u{00E9}", "cafe\u{0301}", nil),
-            (
-                "<mark>a</mark><!-- AMX id=q3k7 by=user: old -->",
-                "heading\n\n<mark>a</mark><!-- AMX id=q3k7 by=user: old -->",
-                "heading\n\n<mark>a</mark><!-- AMX id=q3k7 by=user: preserved draft -->"
+            StaleSourceCase(rendered: "rendered source", onDisk: "external edit", retryOutput: nil),
+            StaleSourceCase(rendered: "caf\u{00E9}", onDisk: "cafe\u{0301}", retryOutput: nil),
+            StaleSourceCase(
+                rendered: "<mark>a</mark><!-- AMX id=q3k7 by=user: old -->",
+                onDisk: "heading\n\n<mark>a</mark><!-- AMX id=q3k7 by=user: old -->",
+                retryOutput: "heading\n\n<mark>a</mark><!-- AMX id=q3k7 by=user: preserved draft -->"
             ),
-        ] as [(String, String, String?)])
-    func staleSources(rendered: String, onDisk: String, retryOutput: String?) throws {
+        ])
+    private func staleSources(scenario: StaleSourceCase) throws {
+        let rendered = scenario.rendered
+        let onDisk = scenario.onDisk
+        let retryOutput = scenario.retryOutput
         let directory = try TemporaryDirectory(prefix: "awesomux-markdown-write")
         let file = directory.url.appending(path: "plan.md")
         try Data(onDisk.utf8).write(to: file)

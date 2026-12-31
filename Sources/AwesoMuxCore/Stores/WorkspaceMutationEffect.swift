@@ -3,7 +3,7 @@ import Foundation
 /// Describes derived-state repair required after a store mutation.
 ///
 /// Public `SessionStore` methods produce this; only `commit(_:now:)` consumes it.
-/// Tree writes to `_groups` stay adjacent to effect construction — this value
+/// Tree writes to `mutableGroups` stay adjacent to effect construction — this value
 /// owns **cache** repair (index, unread, risk, remote membership, selection
 /// after rebuild), not the workspace tree itself.
 struct WorkspaceMutationEffect: Equatable, Sendable {

@@ -108,10 +108,10 @@ struct DocumentFileWatcherTests {
 
             // ~15 writes across ~450 ms: far more than the ~5 windows that fit.
             var deliveredDuringTheStream = 0
-            for i in 0..<15 {
-                try "content \(i)".write(to: url, atomically: false, encoding: .utf8)
+            for index in 0..<15 {
+                try "content \(index)".write(to: url, atomically: false, encoding: .utf8)
                 try await Task.sleep(nanoseconds: 30_000_000)  // 30 ms
-                if i == 7 { deliveredDuringTheStream = counter.value }
+                if index == 7 { deliveredDuringTheStream = counter.value }
             }
             let duringStream = deliveredDuringTheStream
             let delivered = await waitUntilEventually(deadline: .seconds(10)) { counter.value >= 2 }

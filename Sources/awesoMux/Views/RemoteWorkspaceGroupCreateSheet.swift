@@ -11,7 +11,7 @@ struct RemoteWorkspaceGroupCreateSheet: View {
     @Environment(AppSettingsStore.self) private var appSettingsStore
     @State private var draftName = ""
     @State private var draftHost = ""
-    @State private var adjustmentAnnouncementGate = WorkspaceGroupNameAdjustmentAnnouncementGate()
+    @State private var adjustmentAnnouncementGate = GroupNameAdjustmentAnnouncementGate()
     @FocusState private var isHostFocused: Bool
 
     var body: some View {

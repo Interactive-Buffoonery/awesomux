@@ -70,7 +70,13 @@ final class LocalPermissionCoordinator {
     @ObservationIgnored private var scanTasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastBackstop = Date.distantPast
     @ObservationIgnored private var publishedDecisions: [UUID: LocalPermissionState] = [:]
-    @ObservationIgnored private var publicationAttempts: [UUID: (state: LocalPermissionState, count: Int, last: Date)] = [:]
+    private struct PublicationAttempt {
+        let state: LocalPermissionState
+        let count: Int
+        let last: Date
+    }
+
+    @ObservationIgnored private var publicationAttempts: [UUID: PublicationAttempt] = [:]
     @ObservationIgnored private let announcement: (String) -> Void
     @ObservationIgnored private var presentationContexts: [UUID: (LocalPermissionTarget) -> LocalPermissionPresentation.Context?] = [:]
     @ObservationIgnored private var invocationNumbers: [UUID: Int] = [:]
@@ -290,7 +296,9 @@ final class LocalPermissionCoordinator {
         for socketDescriptor in Array(clients.keys) { deliver(socketDescriptor) }
         publish()
     }
+}
 
+extension LocalPermissionCoordinator {
     private func acceptClients() {
         guard listener >= 0 else { return }
         for _ in 0..<16 {
@@ -435,7 +443,7 @@ final class LocalPermissionCoordinator {
         }
         // A terminal transition gets its own bounded publication attempts and
         // replaces an earlier escaped choice with the current choice-free state.
-        publicationAttempts[id] = (outcome.state, (attempt?.count ?? 0) + 1, Date())
+        publicationAttempts[id] = PublicationAttempt(state: outcome.state, count: (attempt?.count ?? 0) + 1, last: Date())
         guard let wire = deliveryOutcome(outcome) else { return }
         if LocalPermissionFiles.write(wire, at: file)
             || (wire.state != .delivering && LocalPermissionFiles.replaceWithTerminalOutcome(wire, at: file))

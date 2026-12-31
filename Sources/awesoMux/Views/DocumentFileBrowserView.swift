@@ -217,6 +217,9 @@ struct DocumentFileBrowserView: View {
         .disabled(rootURL == nil || isLoading)
         .opacity(rootURL == nil ? 0.45 : 1)
     }
+}
+
+extension DocumentFileBrowserView {
 
     private func focusSearch(for requestID: UUID?) {
         guard let requestID else { return }
@@ -340,6 +343,9 @@ struct DocumentFileBrowserView: View {
             }
         }
     }
+}
+
+extension DocumentFileBrowserView {
 
     /// `onOpen` replaces the document tab in place, destroying the current
     /// file's association and scroll context before the pane discovers it

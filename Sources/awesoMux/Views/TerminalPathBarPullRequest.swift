@@ -15,10 +15,4 @@ struct PullRequestInfo: Equatable, Sendable {
     let number: Int
     let url: URL
     let state: State
-
-    init(number: Int, url: URL, state: State) {
-        self.number = number
-        self.url = url
-        self.state = state
-    }
 }

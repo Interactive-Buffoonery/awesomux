@@ -298,6 +298,9 @@ struct DocumentGroupView: View {
             documentTabActions.scrollCaptures[scrollCaptureID] = nil
         }
     }
+}
+
+extension DocumentGroupView {
 
     @ViewBuilder
     private var documentContent: some View {
@@ -826,6 +829,9 @@ struct DocumentGroupView: View {
     private var liveDocumentGroupIDs: Set<AwesoMuxCore.DocumentGroup.ID> {
         DocumentRevisionMonitorRegistry.liveGroupIDs(in: sessionStore)
     }
+}
+
+extension DocumentGroupView {
 
     private func captureScrollPosition() -> Bool {
         if let (tabID, capture) = pullRequestScrollCapture, tabID == document.id {
@@ -1002,6 +1008,9 @@ struct DocumentGroupView: View {
             comment: "Help text for the Files toggle naming the folder it will browse"
         )
     }
+}
+
+extension DocumentGroupView {
 
     // MARK: - Composer
 
@@ -1209,6 +1218,10 @@ struct DocumentGroupView: View {
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
         }
+        return stageForCurrentTarget(draft, in: context)
+    }
+
+    private func stageForCurrentTarget(_ draft: String, in context: ComposerContext) -> RichInputSendResult {
         let resolution = resolveSendTarget(for: context.documentID)
         guard case .available(let target) = resolution, target.id == context.targetPaneID else {
             let reason: String
@@ -1241,6 +1254,10 @@ struct DocumentGroupView: View {
             TerminalAccessibilityAnnouncer.announce(reason)
             return .failed(reason)
         }
+        return deliverComposerText(draft, in: context)
+    }
+
+    private func deliverComposerText(_ draft: String, in context: ComposerContext) -> RichInputSendResult {
         let payload = RichInputStaging.stagedPayload(draft)
         guard !payload.isEmpty else {
             let reason =

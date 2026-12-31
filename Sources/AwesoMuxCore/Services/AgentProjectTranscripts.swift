@@ -50,10 +50,8 @@ public enum AgentProjectTranscripts {
             guard let root = roots.first(where: { $0.agentKind == kind }) else { continue }
             let scan = scan(project: project, root: root)
             incomplete = incomplete || scan.isIncomplete
-            for entry in scan.entries {
-                if preferred(entry, over: best[entry.identity]) {
-                    best[entry.identity] = entry
-                }
+            for entry in scan.entries where preferred(entry, over: best[entry.identity]) {
+                best[entry.identity] = entry
             }
         }
         let sorted = best.values.sorted {
@@ -148,22 +146,12 @@ public enum AgentProjectTranscripts {
         }
     }
 
+}
+
+extension AgentProjectTranscripts {
     private static func scan(project: URL, root: Root, sessionID: String? = nil) -> AgentProjectTranscriptListing {
         let manager = FileManager.default
-        let providerRoot: URL
-        switch root.agentKind {
-        case .claudeCode:
-            let slug = String(
-                project.path.unicodeScalars.map { scalar -> Character in
-                    switch scalar.value {
-                    case 48...57, 65...90, 97...122: Character(String(scalar))
-                    default: "-"
-                    }
-                })
-            providerRoot = root.configHome.appending(path: "projects").appending(path: slug)
-        case .codex:
-            providerRoot = root.configHome.appending(path: "sessions")
-        default:
+        guard let providerRoot = providerRoot(project: project, root: root) else {
             return AgentProjectTranscriptListing(entries: [], isIncomplete: false)
         }
         if (try? providerRoot.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
@@ -177,12 +165,67 @@ public enum AgentProjectTranscripts {
         guard isDirectory.boolValue else {
             return AgentProjectTranscriptListing(entries: [], isIncomplete: true)
         }
+        return enumerateTranscripts(in: canonicalRoot, root: root, project: project, sessionID: sessionID)
+    }
+
+    private static func providerRoot(project: URL, root: Root) -> URL? {
+        switch root.agentKind {
+        case .claudeCode:
+            let slug = String(
+                project.path.unicodeScalars.map { scalar -> Character in
+                    switch scalar.value {
+                    case 48...57, 65...90, 97...122: Character(String(scalar))
+                    default: "-"
+                    }
+                })
+            return root.configHome.appending(path: "projects").appending(path: slug)
+        case .codex:
+            return root.configHome.appending(path: "sessions")
+        default:
+            return nil
+        }
+    }
+
+    private static func shouldProbe(
+        _ url: URL, values: URLResourceValues, enumerator: FileManager.DirectoryEnumerator,
+        root: Root, sessionID: String?
+    ) -> Bool {
+        if values.isSymbolicLink == true {
+            enumerator.skipDescendants()
+            return false
+        }
+        if values.isDirectory == true {
+            // Claude is one project directory, Codex is YYYY/MM/DD only.
+            let component = url.lastPathComponent
+            let dateDirectory =
+                root.agentKind == .codex && enumerator.level <= 3
+                && component.count == (enumerator.level == 1 ? 4 : 2)
+                && component.utf8.allSatisfy { (48...57).contains($0) }
+            if !dateDirectory { enumerator.skipDescendants() }
+            return false
+        }
+        guard values.isRegularFile == true, url.pathExtension == "jsonl",
+            root.agentKind != .codex || url.lastPathComponent.hasPrefix("rollout-")
+        else { return false }
+        if let sessionID,
+            !AgentTranscriptImporter.matchesTranscriptFileName(
+                agentKind: root.agentKind, sessionID: sessionID, fileName: url.lastPathComponent
+            )
+        {
+            return false
+        }
+        return true
+    }
+
+    private static func enumerateTranscripts(
+        in canonicalRoot: URL, root: Root, project: URL, sessionID: String?
+    ) -> AgentProjectTranscriptListing {
         let keys: Set<URLResourceKey> = [
             .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey,
         ]
         var incomplete = false
         guard
-            let enumerator = manager.enumerator(
+            let enumerator = FileManager.default.enumerator(
                 at: canonicalRoot,
                 includingPropertiesForKeys: Array(keys),
                 options: [.skipsHiddenFiles, .skipsPackageDescendants],
@@ -206,56 +249,70 @@ public enum AgentProjectTranscripts {
                 incomplete = true
                 continue
             }
-            if values.isSymbolicLink == true {
-                enumerator.skipDescendants()
-                continue
-            }
-            if values.isDirectory == true {
-                // Claude is one project directory, Codex is YYYY/MM/DD only.
-                let component = url.lastPathComponent
-                let dateDirectory =
-                    root.agentKind == .codex && enumerator.level <= 3
-                    && component.count == (enumerator.level == 1 ? 4 : 2)
-                    && component.utf8.allSatisfy { (48...57).contains($0) }
-                if !dateDirectory { enumerator.skipDescendants() }
-                continue
-            }
-            guard values.isRegularFile == true, url.pathExtension == "jsonl",
-                root.agentKind != .codex || url.lastPathComponent.hasPrefix("rollout-")
-            else { continue }
-            if let sessionID,
-                !AgentTranscriptImporter.matchesTranscriptFileName(
-                    agentKind: root.agentKind, sessionID: sessionID, fileName: url.lastPathComponent
-                )
-            {
-                continue
-            }
+            guard shouldProbe(url, values: values, enumerator: enumerator, root: root, sessionID: sessionID) else { continue }
             guard probes < maximumProbesPerProvider else {
                 incomplete = true
                 break
             }
             probes += 1
-            do {
-                let handle = try SecureFileReader.open(at: url, symlinkPolicy: .rejectFinalComponent)
-                let sourcePath = handle.resolvedURL.standardizedFileURL.path
-                guard sourcePath.hasPrefix(canonicalRoot.path + "/") else {
-                    incomplete = true
-                    continue
-                }
-                if let entry = metadata(
-                    handle: handle,
-                    kind: root.agentKind,
-                    project: project,
-                    modified: values.contentModificationDate ?? .distantPast,
-                    incomplete: &incomplete
-                ) {
-                    entries.append(entry)
-                }
-            } catch {
+            guard let handle = try? openTranscript(url, in: canonicalRoot) else {
                 incomplete = true
+                continue
+            }
+            if let entry = metadata(
+                handle: handle,
+                kind: root.agentKind,
+                project: project,
+                modified: values.contentModificationDate ?? .distantPast,
+                incomplete: &incomplete
+            ) {
+                entries.append(entry)
             }
         }
         return AgentProjectTranscriptListing(entries: entries, isIncomplete: incomplete)
+    }
+
+    private static func openTranscript(_ url: URL, in canonicalRoot: URL) throws -> SecureFileReadHandle? {
+        let handle = try SecureFileReader.open(at: url, symlinkPolicy: .rejectFinalComponent)
+        let sourcePath = handle.resolvedURL.standardizedFileURL.path
+        return sourcePath.hasPrefix(canonicalRoot.path + "/") ? handle : nil
+    }
+
+    private struct TranscriptMetadata {
+        var sessionID: String?
+        var cwd: String?
+        var conversation = false
+
+        mutating func accept(_ record: [String: Any], kind: AgentKind) -> Bool {
+            let type = record["type"] as? String
+            switch kind {
+            case .codex:
+                if type == "session_meta" {
+                    guard sessionID == nil, let payload = record["payload"] as? [String: Any],
+                        payload["parent_thread_id"] == nil || payload["parent_thread_id"] is NSNull,
+                        (payload["source"] as? [String: Any])?["subagent"] == nil
+                    else { return false }
+                    sessionID = payload["id"] as? String
+                    cwd = payload["cwd"] as? String
+                }
+                conversation = conversation || AgentTranscriptRenderer.isCodexConversationRecord(record)
+            case .claudeCode:
+                // Inline children belong in the render, not in parent provenance.
+                guard (record["isSidechain"] as? Bool) != true else { return true }
+                if let reported = record["sessionId"] as? String {
+                    guard sessionID == nil || sessionID == reported else { return false }
+                    sessionID = reported
+                }
+                if let reported = record["cwd"] as? String {
+                    guard cwd == nil || cwd == reported else { return false }
+                    cwd = reported
+                }
+                conversation = conversation || type == "user" || type == "assistant"
+            default:
+                return false
+            }
+            return true
+        }
     }
 
     private static func metadata(
@@ -269,42 +326,15 @@ public enum AgentProjectTranscripts {
             incomplete = true
             return nil
         }
-        var sessionID: String?
-        var cwd: String?
-        var conversation = false
+        var result = TranscriptMetadata()
         for line in data.split(separator: UInt8(ascii: "\n")) {
             guard !Task.isCancelled else { return nil }
             guard let record = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any]
             else { continue }
-            let type = record["type"] as? String
-            switch kind {
-            case .codex:
-                if type == "session_meta" {
-                    guard sessionID == nil, let payload = record["payload"] as? [String: Any],
-                        payload["parent_thread_id"] == nil || payload["parent_thread_id"] is NSNull,
-                        (payload["source"] as? [String: Any])?["subagent"] == nil
-                    else { return nil }
-                    sessionID = payload["id"] as? String
-                    cwd = payload["cwd"] as? String
-                }
-                conversation = conversation || AgentTranscriptRenderer.isCodexConversationRecord(record)
-            case .claudeCode:
-                // Inline children belong in the render, not in parent provenance.
-                guard (record["isSidechain"] as? Bool) != true else { continue }
-                if let reported = record["sessionId"] as? String {
-                    guard sessionID == nil || sessionID == reported else { return nil }
-                    sessionID = reported
-                }
-                if let reported = record["cwd"] as? String {
-                    guard cwd == nil || cwd == reported else { return nil }
-                    cwd = reported
-                }
-                conversation = conversation || type == "user" || type == "assistant"
-            default:
-                return nil
-            }
+            guard result.accept(record, kind: kind) else { return nil }
         }
-        guard let cwd, cwd.hasPrefix("/"), cwd.utf8.count <= 4096 else {
+        var sessionID = result.sessionID
+        guard let cwd = result.cwd, cwd.hasPrefix("/"), cwd.utf8.count <= 4096 else {
             incomplete = true
             return nil
         }
@@ -324,7 +354,7 @@ public enum AgentProjectTranscripts {
         return AgentProjectTranscriptEntry(
             identity: identity, modified: modified,
             sourceURL: handle.resolvedURL, fileIdentity: handle.identity,
-            size: handle.size, containsConversation: conversation
+            size: handle.size, containsConversation: result.conversation
         )
     }
 

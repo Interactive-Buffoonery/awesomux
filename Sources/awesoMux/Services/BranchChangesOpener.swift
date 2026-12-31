@@ -185,7 +185,27 @@ struct BranchChangesOpener: Sendable {
             }
         }
 
-        let expectedHeadRef = model.gitBranch.map { "refs/heads/\($0)" } ?? "HEAD"
+        let context = ComparisonContext(rootURL: rootURL, validatedRoot: validatedRoot, gitBranch: model.gitBranch, baseRef: baseRef)
+        return await open(
+            context: context, comparison: comparison, expectedAutomaticCacheURL: expectedAutomaticCacheURL, claimingSlot: claimingSlot)
+    }
+
+    private struct ComparisonContext {
+        let rootURL: URL
+        let validatedRoot: String
+        let gitBranch: String?
+        let baseRef: String
+    }
+
+    private func open(
+        context: ComparisonContext,
+        comparison: BranchChangesComparison,
+        expectedAutomaticCacheURL: URL?,
+        claimingSlot: @Sendable (String) -> Bool
+    ) async -> Result<OpenedBranchChanges, BranchChangesFailure> {
+        let rootURL = context.rootURL
+        let baseRef = context.baseRef
+        let expectedHeadRef = context.gitBranch.map { "refs/heads/\($0)" } ?? "HEAD"
         guard
             let initialRepository = await repositorySnapshot(
                 inDirectory: rootURL,
@@ -199,7 +219,7 @@ struct BranchChangesOpener: Sendable {
 
         guard
             let identity = BranchChangesIdentity(
-                gitBranch: model.gitBranch,
+                gitBranch: context.gitBranch,
                 baseRef: baseRef,
                 repositoryName: rootURL.lastPathComponent
             )
@@ -211,8 +231,8 @@ struct BranchChangesOpener: Sendable {
         }
 
         let slotKey = Self.cacheIdentityKey(
-            validatedRepoRootPath: validatedRoot,
-            gitBranch: model.gitBranch,
+            validatedRepoRootPath: context.validatedRoot,
+            gitBranch: context.gitBranch,
             baseRef: baseRef
         )
         if let expectedAutomaticCacheURL,
@@ -221,6 +241,46 @@ struct BranchChangesOpener: Sendable {
             return .failure(.automaticComparisonChanged)
         }
 
+        switch await readValidatedSnapshot(context: context, comparison: comparison, initialRepository: initialRepository) {
+        case .success(let source):
+            return write(source, slotKey: slotKey, identity: identity, claimingSlot: claimingSlot)
+        case .failure(let failure): return .failure(failure)
+        }
+    }
+
+    private func readValidatedSnapshot(
+        context: ComparisonContext, comparison: BranchChangesComparison, initialRepository: RepositorySnapshot
+    ) async -> Result<String, BranchChangesFailure> {
+        let rootURL = context.rootURL
+        let baseRef = context.baseRef
+        let diff: Data
+        let isTruncated: Bool
+        switch await readDiff(rootURL: rootURL, baseRef: baseRef, comparison: comparison) {
+        case .success(let result): (diff, isTruncated) = result
+        case .failure(let failure): return .failure(failure)
+        }
+
+        // One immutable bookend covers all three claims the rendered document
+        // makes: which checkout, which HEAD commit, and which base commit. A
+        // branch name alone survives resets/rebases and every detached checkout;
+        // a ref name alone also survives a concurrent fetch that moves the base.
+        guard
+            let finalRepository = await repositorySnapshot(
+                inDirectory: rootURL,
+                baseRef: baseRef
+            ),
+            finalRepository == initialRepository
+        else {
+            return .failure(.repositoryChanged)
+        }
+
+        guard !Task.isCancelled else { return .failure(.superseded) }
+        return .success(LocalBranchChangesSnapshot.encode(diff: diff, isTruncated: isTruncated))
+    }
+
+    private func readDiff(
+        rootURL: URL, baseRef: String, comparison: BranchChangesComparison
+    ) async -> Result<(Data, Bool), BranchChangesFailure> {
         let diff: Data
         var isTruncated = false
         switch await runner.run(
@@ -246,23 +306,12 @@ struct BranchChangesOpener: Sendable {
         case .spawnFailure, .outputNotDrained:
             return .failure(.diffInvocationFailed)
         }
+        return .success((diff, isTruncated))
+    }
 
-        // One immutable bookend covers all three claims the rendered document
-        // makes: which checkout, which HEAD commit, and which base commit. A
-        // branch name alone survives resets/rebases and every detached checkout;
-        // a ref name alone also survives a concurrent fetch that moves the base.
-        guard
-            let finalRepository = await repositorySnapshot(
-                inDirectory: rootURL,
-                baseRef: baseRef
-            ),
-            finalRepository == initialRepository
-        else {
-            return .failure(.repositoryChanged)
-        }
-
-        guard !Task.isCancelled else { return .failure(.superseded) }
-        let source = LocalBranchChangesSnapshot.encode(diff: diff, isTruncated: isTruncated)
+    private func write(
+        _ source: String, slotKey: String, identity: BranchChangesIdentity, claimingSlot: @Sendable (String) -> Bool
+    ) -> Result<OpenedBranchChanges, BranchChangesFailure> {
         var wasSuperseded = false
         let written = cache.write(
             source,
@@ -290,7 +339,9 @@ struct BranchChangesOpener: Sendable {
             OpenedBranchChanges(fileURL: fileURL, identity: identity, source: source)
         )
     }
+}
 
+extension BranchChangesOpener {
     struct UntrackedFiles: Sendable {
         let paths: [String]
         let isTruncated: Bool
@@ -470,7 +521,9 @@ struct BranchChangesOpener: Sendable {
         ).resolvingSymlinksInPath().standardizedFileURL
         return configured == rootURL.resolvingSymlinksInPath().standardizedFileURL
     }
+}
 
+extension BranchChangesOpener {
     // MARK: Base resolution
 
     /// One bounded `for-each-ref` listing, then a client-side ladder.

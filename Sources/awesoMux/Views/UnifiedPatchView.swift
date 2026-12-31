@@ -245,6 +245,9 @@ struct UnifiedPatchView: View {
         }
         return groups.keys.sorted().map { FileGroup(directory: $0, files: groups[$0] ?? []) }
     }
+}
+
+extension UnifiedPatchView {
 
     private func fileButton(_ file: UnifiedPatch.File, compact: Bool) -> some View {
         let key = FileKey(file)
@@ -459,6 +462,9 @@ struct UnifiedPatchView: View {
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+extension UnifiedPatchView {
 
     private func patchRow(
         _ row: UnifiedPatch.Row, file: UnifiedPatch.File, complete: Bool, numberWidth: CGFloat

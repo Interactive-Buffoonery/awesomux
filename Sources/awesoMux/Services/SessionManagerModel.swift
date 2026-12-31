@@ -125,7 +125,7 @@ final class SessionManagerModel {
             lastClosedTransient: store.lastClosedTransient
         )
         var idleByID: [TerminalSessionID: Bool] = [:]
-        for d in live { idleByID[d.id] = AmxBackend.isIdle(d, snapshot: snapshot) }
+        for daemon in live { idleByID[daemon.id] = AmxBackend.isIdle(daemon, snapshot: snapshot) }
 
         let resolved = DaemonStateResolver.resolve(
             .init(
@@ -225,7 +225,9 @@ final class SessionManagerModel {
             comment: "Session Manager shows the previous list until it can check sessions again."
         )
     }
+}
 
+extension SessionManagerModel {
     /// Refresh ownership, activity, attachment and pin state as part of the
     /// final check. A successful kill command is not proof the shell exited.
     func reap(_ row: DaemonRow) async -> Bool {

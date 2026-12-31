@@ -201,7 +201,9 @@ enum RemoteHelperInstaller {
         }
         return digest
     }
+}
 
+extension RemoteHelperInstaller {
     private enum DownloadResult: Sendable {
         case checksum(Data)
         case binary(URL)
@@ -306,7 +308,9 @@ enum RemoteHelperInstaller {
             }
         }
     }
+}
 
+extension RemoteHelperInstaller {
     private static func downloadData(from url: URL) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(from: url)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -564,7 +568,9 @@ enum RemoteHelperInstaller {
             return nil
         }
     }
+}
 
+extension RemoteHelperInstaller {
     static func install(
         helper: PreparedHelper,
         remote: RemoteTarget,
@@ -783,7 +789,9 @@ enum RemoteHelperInstaller {
             throw RemoteHandoff.Failure.destinationChanged
         }
     }
+}
 
+extension RemoteHelperInstaller {
     @MainActor
     static func performApprovedInstallation(
         acquisition: @escaping @MainActor () async throws -> AcquiredHelper,
@@ -954,7 +962,9 @@ enum RemoteHelperInstaller {
             return
         }
     }
+}
 
+extension RemoteHelperInstaller {
     @MainActor
     private static func presentAdditionalSSHConfirmation(
         action: ApprovalAction,

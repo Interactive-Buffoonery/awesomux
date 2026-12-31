@@ -211,13 +211,13 @@ final class SidebarOverlayAnimator {
     private static func runAnimation(
         layer: CALayer,
         from: CGFloat,
-        to: CGFloat,
+        to destination: CGFloat,
         duration: TimeInterval,
         completion: @escaping () -> Void
     ) {
         let animation = CABasicAnimation(keyPath: "transform.translation.x")
         animation.fromValue = from
-        animation.toValue = to
+        animation.toValue = destination
         animation.duration = duration
         animation.timingFunction = CAMediaTimingFunction(name: timingFunctionName)
         CATransaction.begin()

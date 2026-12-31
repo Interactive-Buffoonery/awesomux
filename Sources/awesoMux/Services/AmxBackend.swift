@@ -227,7 +227,9 @@ enum AmxBackend {
         }
         return "\(directory)/%C"
     }
+}
 
+extension AmxBackend {
     /// `env -u` tokens shared by both attach-command overloads. The ZMX
     /// control vars and the `AMX_STATUS_*` pair are scrubbed on every attach:
     /// an awesoMux launched from inside another awesoMux pane inherits the
@@ -437,6 +439,13 @@ enum AmxBackend {
         }
     }
 
+    struct ShellIntegrationInputs {
+        let ghosttyResourcesDir: String?
+        let inheritedZDOTDIR: String?
+        let inheritedXDGDataDirs: String?
+        let shellPath: String?
+    }
+
     /// Env-derived inputs for shellIntegrationEnvTokens, resolved at attach
     /// time (post app-init sanitization). The resources dir is forwarded only
     /// when the integration subtree for the effective $SHELL actually exists
@@ -456,12 +465,7 @@ enum AmxBackend {
             let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
             return exists && isDirectory.boolValue
         }
-    ) -> (
-        ghosttyResourcesDir: String?,
-        inheritedZDOTDIR: String?,
-        inheritedXDGDataDirs: String?,
-        shellPath: String?
-    ) {
+    ) -> ShellIntegrationInputs {
         var resourcesDir = environment["GHOSTTY_RESOURCES_DIR"]
         let shellName = environment["SHELL"].map(ShellRecognition.basename)
         let probeSuffix = shellIntegrationProbeSuffix(forShellNamed: shellName)
@@ -472,8 +476,9 @@ enum AmxBackend {
         if !integrationDirExists {
             resourcesDir = nil
         }
-        return (
-            resourcesDir, environment["ZDOTDIR"], environment["XDG_DATA_DIRS"], environment["SHELL"]
+        return ShellIntegrationInputs(
+            ghosttyResourcesDir: resourcesDir, inheritedZDOTDIR: environment["ZDOTDIR"],
+            inheritedXDGDataDirs: environment["XDG_DATA_DIRS"], shellPath: environment["SHELL"]
         )
     }
 
@@ -508,7 +513,9 @@ enum AmxBackend {
             shellPath: inputs.shellPath
         )
     }
+}
 
+extension AmxBackend {
     /// Pure assembly of the `/bin/sh -c` string libghostty runs for the bridge.
     /// Split out from `bundledExecutableURL()` so the security-sensitive shell
     /// construction — the zmx control-env scrub, the explicit `ZMX_DIR` pin,
@@ -606,9 +613,9 @@ enum AmxBackend {
     static func makeStatusChannel(for sessionID: TerminalSessionID) -> AmxStatusChannel? {
         // 16 bytes = two random UInt64 values → 32 hex chars.
         var rng = SystemRandomNumberGenerator()
-        let hi = UInt64.random(in: .min ... .max, using: &rng)
-        let lo = UInt64.random(in: .min ... .max, using: &rng)
-        let token = String(format: "%016llx%016llx", hi, lo)
+        let highBits = UInt64.random(in: .min ... .max, using: &rng)
+        let lowBits = UInt64.random(in: .min ... .max, using: &rng)
+        let token = String(format: "%016llx%016llx", highBits, lowBits)
         // Embed a token prefix in the filename so the file is unique per attach.
         let filename = "\(sessionID.rawValue)-\(token.prefix(8)).status.jsonl"
         let fileURL = URL(fileURLWithPath: sessionSocketDirectory())
@@ -800,7 +807,9 @@ enum AmxBackend {
             ] + quotedRemoteWords
         return tokens.joined(separator: " ")
     }
+}
 
+extension AmxBackend {
     /// Helpers never expand `~`, so capture the absolute home for
     /// `AWESOMUX_BRIDGE_STATE` and reuse successful results per destination.
     /// Keep this probe read-only. Opening a pane must not create a bridge
@@ -1079,7 +1088,9 @@ enum AmxBackend {
         }
         return Int16(text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
+}
 
+extension AmxBackend {
     /// Where a macOS destination keeps `amx` when awesoMux is installed but
     /// nothing put the backend on `PATH` — the overwhelmingly common case, since
     /// the app ships `amx` inside its bundle and installs no shim.
@@ -1378,7 +1389,9 @@ enum AmxBackend {
             quotedRemoteWords: [shellQuote(remoteScript)]
         )
     }
+}
 
+extension AmxBackend {
     /// OSC 7 belongs to the remote shell. The local foreground job's cwd
     /// can instead be the directory where the SSH client started.
     static func reportedCwd(_ sessionID: TerminalSessionID) async -> String? {
@@ -1664,7 +1677,9 @@ enum AmxBackend {
             return nil
         }
     }
+}
 
+extension AmxBackend {
     private static func runProcessQuery(
         arguments: [String],
         maxOutputBytes: Int

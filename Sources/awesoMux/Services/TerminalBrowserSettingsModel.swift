@@ -56,6 +56,48 @@ final class TerminalBrowserSettingsModel {
         )
     }
 
+    private struct Executable: Sendable, Equatable {
+        let path: String
+        let target: String
+
+        nonisolated init?(path: String) {
+            guard let target = TerminalBrowserBridge.executablePath(path) else { return nil }
+            self.path = path
+            self.target = target
+        }
+    }
+
+    private nonisolated static let homebrewPaths = [
+        "/opt/homebrew/bin/terminal-browser",
+        "/usr/local/bin/terminal-browser",
+    ]
+    nonisolated static let defaultDiscoveryPaths =
+        ["~/.local/share/terminal-browser/app/bin/terminal-browser"] + homebrewPaths
+
+    private(set) var status: Status = .notInstalled
+    private(set) var issue: String?
+    private(set) var isApplying = false
+    private var bridge: TerminalBrowserBridge?
+    private var choice: Executable?
+    private var detected: Executable?
+    private var saved: Executable?
+    @ObservationIgnored private var approved: Executable?
+    @ObservationIgnored private var refreshID = UUID()
+    @ObservationIgnored private var stopped = false
+    @ObservationIgnored private var activationObserver: NSObjectProtocol?
+    @ObservationIgnored private weak var runtime: GhosttyRuntime?
+    @ObservationIgnored private weak var store: SessionStore?
+    private let settings: AppSettingsStore
+    private let discoveryPaths: [String]
+
+    init(settings: AppSettingsStore, discoveryPaths: [String] = defaultDiscoveryPaths) {
+        self.settings = settings
+        self.discoveryPaths = discoveryPaths
+        observeSettings()
+    }
+}
+
+extension TerminalBrowserSettingsModel {
     func requestOpen(in workspaceID: TerminalSession.ID, from paneID: TerminalPane.ID, reopening: Bool = false) {
         guard let store, let workspace = store.session(id: workspaceID), store.selectedSessionID == workspaceID else { return }
         let request = SetupRequest(
@@ -273,47 +315,9 @@ final class TerminalBrowserSettingsModel {
             GhosttyRuntime.openURL(url)
         }
     }
+}
 
-    private struct Executable: Sendable, Equatable {
-        let path: String
-        let target: String
-
-        nonisolated init?(path: String) {
-            guard let target = TerminalBrowserBridge.executablePath(path) else { return nil }
-            self.path = path
-            self.target = target
-        }
-    }
-
-    private nonisolated static let homebrewPaths = [
-        "/opt/homebrew/bin/terminal-browser",
-        "/usr/local/bin/terminal-browser",
-    ]
-    nonisolated static let defaultDiscoveryPaths =
-        ["~/.local/share/terminal-browser/app/bin/terminal-browser"] + homebrewPaths
-
-    private(set) var status: Status = .notInstalled
-    private(set) var issue: String?
-    private(set) var isApplying = false
-    private var bridge: TerminalBrowserBridge?
-    private var choice: Executable?
-    private var detected: Executable?
-    private var saved: Executable?
-    @ObservationIgnored private var approved: Executable?
-    @ObservationIgnored private var refreshID = UUID()
-    @ObservationIgnored private var stopped = false
-    @ObservationIgnored private var activationObserver: NSObjectProtocol?
-    @ObservationIgnored private weak var runtime: GhosttyRuntime?
-    @ObservationIgnored private weak var store: SessionStore?
-    private let settings: AppSettingsStore
-    private let discoveryPaths: [String]
-
-    init(settings: AppSettingsStore, discoveryPaths: [String] = defaultDiscoveryPaths) {
-        self.settings = settings
-        self.discoveryPaths = discoveryPaths
-        observeSettings()
-    }
-
+extension TerminalBrowserSettingsModel {
     func attach(runtime: GhosttyRuntime, store: SessionStore) {
         self.runtime = runtime
         self.store = store

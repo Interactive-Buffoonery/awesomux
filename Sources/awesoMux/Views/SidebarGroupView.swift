@@ -154,7 +154,9 @@ struct SidebarGroupView: View {
             isKeyboardNavigating: $isKeyboardNavigating
         )
     }
+}
 
+extension SidebarGroupView {
     @ViewBuilder
     private var groupedBody: some View {
         let sessionIDs = entries.map(\.session.id)
@@ -261,7 +263,7 @@ struct SidebarGroupView: View {
                     } else if activeDragKind == .workspace,
                         !isFiltering,
                         let workspaceDropIndex,
-                        let y = SidebarInsertionResolver.insertionY(
+                        let originY = SidebarInsertionResolver.insertionY(
                             forInsertionIndex: workspaceDropIndex,
                             orderedIDs: sessionIDs,
                             frames: dragRowFrames,
@@ -269,7 +271,7 @@ struct SidebarGroupView: View {
                         )
                     {
                         SidebarInsertionIndicator(tint: tint.hue)
-                            .offset(y: y - SidebarInsertionIndicator.height / 2)
+                            .offset(y: originY - SidebarInsertionIndicator.height / 2)
                             .allowsHitTesting(false)
                     }
                 }
@@ -328,6 +330,9 @@ struct SidebarGroupView: View {
             }
         }
     }
+}
+
+extension SidebarGroupView {
 
     private func setWorkspaceDropIndex(_ index: Int?) {
         let next = activeDragID != nil && !isCurrentWorkspaceDragSuppressed ? index : nil

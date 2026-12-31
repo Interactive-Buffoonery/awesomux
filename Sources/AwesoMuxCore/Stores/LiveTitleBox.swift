@@ -163,7 +163,7 @@ public final class LiveTitleBox {
     /// restore. The per-tick OSC path uses `adoptPaneTitle` instead.
     ///
     /// Publishes the coarse mirror **unthrottled**, and that split is the point
-    /// of having two entry points. This one rides `_groups`' own `set`/`_modify`
+    /// of having two entry points. This one rides `mutableGroups`' own `set`/`_modify`
     /// accessors (see `SessionStore.refreshLiveTitleBoxes`), so every non-tick
     /// writer reaches it by construction. Holding a rename back for the
     /// coalescing window would leave it invisible in the sidebar for up to a

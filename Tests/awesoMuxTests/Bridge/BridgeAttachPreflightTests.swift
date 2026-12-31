@@ -794,9 +794,9 @@ private struct Harness {
             return Data()
         }
         let makeListener: BridgeAttachPreflight.MakeListener = { _, _ in
-            let n = await counter.next()
-            if listenerFailsOn(n) { throw HarnessError.injected }
-            let path = "/tmp/fake-listener-\(n).sock"
+            let attempt = await counter.next()
+            if listenerFailsOn(attempt) { throw HarnessError.injected }
+            let path = "/tmp/fake-listener-\(attempt).sock"
             await timeline.record("bind:\(path)")
             return BridgeAttachPreflight.PreparedListener(socketPath: path) {
                 await timeline.record("shutdown:\(path)")

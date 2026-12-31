@@ -113,10 +113,16 @@ struct BridgeEnvelopeTests {
         ("permission-decision", #""inReplyTo":"req-1","decision":"allow","scope":"once","target":"ls""#),
     ]
 
+    private struct FrameLimit {
+        let type: String
+        let fields: String
+        let cap: Int
+    }
+
     @Test(
-        arguments: fourKiBTypes.map { ($0.type, $0.fields, 4 * 1024) }
-            + eightKiBTypes.map { ($0.type, $0.fields, 8 * 1024) })
-    func frameByteCap(entry: (type: String, fields: String, cap: Int)) {
+        arguments: fourKiBTypes.map { FrameLimit(type: $0.type, fields: $0.fields, cap: 4 * 1024) }
+            + eightKiBTypes.map { FrameLimit(type: $0.type, fields: $0.fields, cap: 8 * 1024) })
+    private func frameByteCap(entry: FrameLimit) {
         let line = paddedLine(type: entry.type, requiredFields: entry.fields, totalBytes: entry.cap)
         #expect(line.utf8.count == entry.cap)
         #expect(BridgeEnvelope.parse(line: line) != nil)

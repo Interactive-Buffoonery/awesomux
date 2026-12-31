@@ -67,7 +67,7 @@ struct PullRequestReviewConfirmation: Sendable {
             threads = []
         } else {
             guard let snapshot, snapshot.revision.matches(reviewedRevision),
-                snapshot.to == reviewedRevision.head, snapshot.comparison == .entire,
+                snapshot.destination == reviewedRevision.head, snapshot.comparison == .entire,
                 !snapshot.patch.isTruncated,
                 snapshot.credentialGeneration == target.credentialGeneration
             else { throw PullRequestWriteError.revisionChanged }

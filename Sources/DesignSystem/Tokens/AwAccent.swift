@@ -93,12 +93,12 @@ public enum AwAccent: String, CaseIterable, Sendable {
     /// Text-safe accent variants for small chrome wordmarks. Mocha keeps the
     /// standard bright accent; Latte darkens each hue enough to clear WCAG
     /// 1.4.3's 4.5:1 normal-text floor on chrome surfaces.
-    func chromeTextHex() -> (mocha: String, latte: String, mochaHC: String, latteHC: String) {
+    func chromeTextHex() -> AwColorVariants {
         switch self {
-        case .peach: ("#fab387", "#a43d05", "#ffc8a3", "#9b3d07")
-        case .mauve: ("#cba6f7", "#7929e0", "#dcc2ff", "#6f20d1")
-        case .sapphire: ("#74c7ec", "#086982", "#9ee4ff", "#00627d")
-        case .green: ("#a6e3a1", "#2b6c1e", "#c2f5bd", "#29661c")
+        case .peach: AwColorVariants(mocha: "#fab387", latte: "#a43d05", mochaHC: "#ffc8a3", latteHC: "#9b3d07")
+        case .mauve: AwColorVariants(mocha: "#cba6f7", latte: "#7929e0", mochaHC: "#dcc2ff", latteHC: "#6f20d1")
+        case .sapphire: AwColorVariants(mocha: "#74c7ec", latte: "#086982", mochaHC: "#9ee4ff", latteHC: "#00627d")
+        case .green: AwColorVariants(mocha: "#a6e3a1", latte: "#2b6c1e", mochaHC: "#c2f5bd", latteHC: "#29661c")
         }
     }
 }
@@ -106,8 +106,9 @@ public enum AwAccent: String, CaseIterable, Sendable {
 /// Views that need to re-render on accent change should read
 /// `@Environment(\.awAccent)` and pass the value through
 /// the explicit `Color.aw.accent(_:)` API.
-// Equatable so SwiftUI can prove a same-value environment rewrite is a no-op
-// for all \.awAccent readers, instead of relying on the reflection fallback.
+///
+/// Equatable so SwiftUI can prove a same-value environment rewrite is a no-op
+/// for all \.awAccent readers, instead of relying on the reflection fallback.
 public struct AwAccentResolver: Equatable, Sendable {
     public var accent: AwAccent
 

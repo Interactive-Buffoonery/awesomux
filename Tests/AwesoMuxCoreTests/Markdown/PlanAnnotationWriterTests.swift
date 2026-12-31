@@ -17,48 +17,71 @@ struct PlanAnnotationWriterTests {
         }
     }
 
+    private struct OperationCase {
+        let source: String
+        let operation: Operation
+        let id: String
+        let author: PlanAnnotationAuthor
+        let payload: String
+        let expected: String
+    }
+
     @Test(arguments: [
-        (
-            "pre <mark>a</mark><!-- AMX id=q3k7 by=user: note --> post", Operation.resolve, "q3k7", PlanAnnotationAuthor.user, "",
-            "pre <mark>a</mark><!-- AMX id=q3k7 by=user status=resolved: note --> post"
+        OperationCase(
+            source: "pre <mark>a</mark><!-- AMX id=q3k7 by=user: note --> post", operation: Operation.resolve, id: "q3k7",
+            author: PlanAnnotationAuthor.user, payload: "",
+            expected: "pre <mark>a</mark><!-- AMX id=q3k7 by=user status=resolved: note --> post"
         ),
-        (
-            "<mark>a</mark><!-- USER COMMENT 3: old \\| note --> tail", .edit, "3", .user, "new note",
-            "<mark>a</mark><!-- AMX id=3 by=user: new note --> tail"
+        OperationCase(
+            source: "<mark>a</mark><!-- USER COMMENT 3: old \\| note --> tail", operation: .edit, id: "3", author: .user,
+            payload: "new note",
+            expected: "<mark>a</mark><!-- AMX id=3 by=user: new note --> tail"
         ),
-        (
-            "<mark>a</mark><!-- AMX id=q3k7 by=user: note --> tail", .reply, "q3k7", .claudeCode, "done",
-            "<mark>a</mark><!-- AMX id=q3k7 by=user: note --><!-- AMX re=q3k7 by=claude-code: done --> tail"
+        OperationCase(
+            source: "<mark>a</mark><!-- AMX id=q3k7 by=user: note --> tail", operation: .reply, id: "q3k7", author: .claudeCode,
+            payload: "done",
+            expected: "<mark>a</mark><!-- AMX id=q3k7 by=user: note --><!-- AMX re=q3k7 by=claude-code: done --> tail"
         ),
-        ("text\n", .reply, "gone", .user, "late reply", "text\n\n<!-- AMX re=gone by=user: late reply -->\n"),
-        (
-            "see <mark>this</mark><!-- AMX id=q3k7 by=user: note --><!-- AMX re=q3k7 by=codex: reply --> ok", .remove, "q3k7", .user, "",
-            "see this ok"
+        OperationCase(
+            source: "text\n", operation: .reply, id: "gone", author: .user, payload: "late reply",
+            expected: "text\n\n<!-- AMX re=gone by=user: late reply -->\n"),
+        OperationCase(
+            source: "see <mark>this</mark><!-- AMX id=q3k7 by=user: note --><!-- AMX re=q3k7 by=codex: reply --> ok", operation: .remove,
+            id: "q3k7", author: .user, payload: "",
+            expected: "see this ok"
         ),
-        (
-            "<mark>a</mark><!-- AMX id=aa11 by=user: one --> mid <mark>b</mark><!-- AMX id=bb22 by=user: two -->", .remove, "bb22", .user,
-            "", "<mark>a</mark><!-- AMX id=aa11 by=user: one --> mid b"
+        OperationCase(
+            source: "<mark>a</mark><!-- AMX id=aa11 by=user: one --> mid <mark>b</mark><!-- AMX id=bb22 by=user: two -->",
+            operation: .remove, id: "bb22", author: .user,
+            payload: "", expected: "<mark>a</mark><!-- AMX id=aa11 by=user: one --> mid b"
         ),
-        (
-            "<mark>x</mark><!-- USER COMMENT 3: old --> tail", .reply, "3", .claudeCode, "done",
-            "<mark>x</mark><!-- AMX id=3 by=user: old --><!-- AMX re=3 by=claude-code: done --> tail"
+        OperationCase(
+            source: "<mark>x</mark><!-- USER COMMENT 3: old --> tail", operation: .reply, id: "3", author: .claudeCode, payload: "done",
+            expected: "<mark>x</mark><!-- AMX id=3 by=user: old --><!-- AMX re=3 by=claude-code: done --> tail"
         ),
-        (
-            "plan text\n", .document, "w8p2", .codex, "overall: needs rollback",
-            "plan text\n\n<!-- AMX id=w8p2 by=codex: overall: needs rollback -->\n"
+        OperationCase(
+            source: "plan text\n", operation: .document, id: "w8p2", author: .codex, payload: "overall: needs rollback",
+            expected: "plan text\n\n<!-- AMX id=w8p2 by=codex: overall: needs rollback -->\n"
         ),
-        (
-            "> context\n>\n> <!-- AMX id=w8p2 by=user: rollback missing -->\n", .resolve, "w8p2", .user, "",
-            "> context\n>\n> <!-- AMX id=w8p2 by=user status=resolved: rollback missing -->\n"
+        OperationCase(
+            source: "> context\n>\n> <!-- AMX id=w8p2 by=user: rollback missing -->\n", operation: .resolve, id: "w8p2", author: .user,
+            payload: "",
+            expected: "> context\n>\n> <!-- AMX id=w8p2 by=user status=resolved: rollback missing -->\n"
         ),
-        (
-            "text\n\n<!-- AMX id=w8p2 by=user: doc note -->\n", .reply, "w8p2", .codex, "ack",
-            "text\n\n<!-- AMX id=w8p2 by=user: doc note -->\n<!-- AMX re=w8p2 by=codex: ack -->\n"
+        OperationCase(
+            source: "text\n\n<!-- AMX id=w8p2 by=user: doc note -->\n", operation: .reply, id: "w8p2", author: .codex, payload: "ack",
+            expected: "text\n\n<!-- AMX id=w8p2 by=user: doc note -->\n<!-- AMX re=w8p2 by=codex: ack -->\n"
         ),
     ])
-    func exactOperations(source: String, operation: Operation, id: String, author: PlanAnnotationAuthor, payload: String, expected: String)
+    private func exactOperations(scenario: OperationCase)
         throws
     {
+        let source = scenario.source
+        let operation = scenario.operation
+        let id = scenario.id
+        let author = scenario.author
+        let payload = scenario.payload
+        let expected = scenario.expected
         let output = try #require(apply(operation, source: source, id: id, author: author, payload: payload))
         #expect(output == expected)
         let annotation = AttributedMarkdownBuilder.build(output).annotation(id: id)

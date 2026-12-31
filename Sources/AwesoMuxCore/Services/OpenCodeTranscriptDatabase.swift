@@ -23,6 +23,53 @@ public enum OpenCodeTranscriptDatabase {
         effectiveUID: uid_t = geteuid()
     ) -> Result<OpenCodeTranscriptSnapshot, AgentTranscriptUnavailable> {
         let databaseURL = dataHome.resolvingSymlinksInPath().appending(path: databaseFileName)
+        let database: OpaquePointer
+        switch openDatabase(databaseURL, effectiveUID: effectiveUID) {
+        case .failure(let error): return .failure(error)
+        case .success(let connection): database = connection
+        }
+        defer { sqlite3_close(database) }
+        sqlite3_busy_timeout(database, 1_000)
+        guard sqlite3_exec(database, "PRAGMA query_only = ON", nil, nil, nil) == SQLITE_OK else {
+            return .failure(.databaseUnavailable)
+        }
+
+        let isV2 = tableExists("session_v2", database: database)
+        let sessionTable = isV2 ? "session_v2" : "session"
+        switch sessionExists(database: database, sessionID: sessionID, table: sessionTable) {
+        case .success(false): return .failure(.notFound)
+        case .failure: return .failure(.databaseUnavailable)
+        case .success(true): break
+        }
+
+        let turnLimit = min(max(1, maximumTurns), Int(Int32.max) - 1)
+        let partLimit = min(max(1, maximumParts), Int(Int32.max) - 1)
+        let sourceByteLimit = max(1, maximumSourceBytes)
+        let sql = transcriptQuery(isV2: isV2)
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
+            let statement
+        else {
+            return .failure(.databaseUnavailable)
+        }
+        defer { sqlite3_finalize(statement) }
+        guard bind(sessionID, to: 1, in: statement) == SQLITE_OK,
+            sqlite3_bind_int(statement, 2, Int32(clamping: turnLimit + 1)) == SQLITE_OK,
+            sqlite3_bind_int(statement, 3, Int32(clamping: turnLimit)) == SQLITE_OK,
+            sqlite3_bind_int(statement, 4, Int32(clamping: maximumMessageBytes)) == SQLITE_OK,
+            sqlite3_bind_int(statement, 5, Int32(clamping: maximumPartBytes)) == SQLITE_OK,
+            sqlite3_bind_int(statement, 6, Int32(clamping: partLimit + 1)) == SQLITE_OK
+        else {
+            return .failure(.databaseUnavailable)
+        }
+
+        let limits = Limits(turns: turnLimit, parts: partLimit, bytes: sourceByteLimit)
+        return readMessages(statement, databaseURL: databaseURL, isV2: isV2, limits: limits)
+    }
+
+    private static func openDatabase(
+        _ databaseURL: URL, effectiveUID: uid_t
+    ) -> Result<OpaquePointer, AgentTranscriptUnavailable> {
         let path = databaseURL.path
         var metadata = stat()
         guard lstat(path, &metadata) == 0 else {
@@ -46,6 +93,20 @@ public enum OpenCodeTranscriptDatabase {
             return .failure(.databaseUnavailable)
         }
 
+        guard let (sqlitePath, flags) = sqliteLocation(for: openPath) else {
+            return .failure(.databaseUnavailable)
+        }
+        var database: OpaquePointer?
+        guard sqlite3_open_v2(sqlitePath, &database, flags, nil) == SQLITE_OK,
+            let database
+        else {
+            if let database { sqlite3_close(database) }
+            return .failure(.databaseUnavailable)
+        }
+        return .success(database)
+    }
+
+    private static func sqliteLocation(for openPath: String) -> (String, Int32)? {
         let walPath = openPath + "-wal"
         let sharedMemoryPath = openPath + "-shm"
         let hasWALSidecars =
@@ -60,179 +121,67 @@ public enum OpenCodeTranscriptDatabase {
                 url: URL(fileURLWithPath: openPath), resolvingAgainstBaseURL: false)
             components?.queryItems = [URLQueryItem(name: "immutable", value: "1")]
             guard let immutablePath = components?.string else {
-                return .failure(.databaseUnavailable)
+                return nil
             }
             sqlitePath = immutablePath
             flags |= SQLITE_OPEN_URI
         }
+        return (sqlitePath, flags)
+    }
 
-        var database: OpaquePointer?
-        guard sqlite3_open_v2(sqlitePath, &database, flags, nil) == SQLITE_OK,
-            let database
-        else {
-            if let database { sqlite3_close(database) }
-            return .failure(.databaseUnavailable)
-        }
-        defer { sqlite3_close(database) }
-        sqlite3_busy_timeout(database, 1_000)
-        guard sqlite3_exec(database, "PRAGMA query_only = ON", nil, nil, nil) == SQLITE_OK else {
-            return .failure(.databaseUnavailable)
-        }
+    private struct Limits {
+        let turns: Int
+        let parts: Int
+        let bytes: Int
+    }
 
-        let isV2 = tableExists("session_v2", database: database)
-        let sessionTable = isV2 ? "session_v2" : "session"
-        switch sessionExists(database: database, sessionID: sessionID, table: sessionTable) {
-        case .success(false): return .failure(.notFound)
-        case .failure: return .failure(.databaseUnavailable)
-        case .success(true): break
-        }
-
-        let turnLimit = min(max(1, maximumTurns), Int(Int32.max) - 1)
-        let partLimit = min(max(1, maximumParts), Int(Int32.max) - 1)
-        let sourceByteLimit = max(1, maximumSourceBytes)
-        let outputField = isV2 ? "content" : "output"
-        let renderablePart = """
-            CASE WHEN json_valid(p.data) THEN
-                CASE
-                    WHEN json_extract(p.data, '$.type') IN ('text', 'reasoning')
-                        THEN json_type(p.data, '$.text') = 'text'
-                            AND length(json_extract(p.data, '$.text')) > 0
-                    WHEN json_extract(p.data, '$.type') = 'tool'
-                        THEN COALESCE(json_type(p.data, '$.state.\(outputField)'), 'null') != 'null'
-                            OR COALESCE(json_type(p.data, '$.state.input'), 'null') != 'null'
-                    ELSE 0
-                END
-            ELSE 0 END
-            """
-        let inlinePart = renderablePart.replacingOccurrences(of: "p.data", with: "content.value")
-        let candidateMessages =
-            isV2
-            ? """
-            SELECT m.id, m.seq AS time_created, json_object('role', m.type) AS data
-            FROM session_message AS m
-            WHERE m.session_id = ?1 AND (
-                CASE WHEN json_valid(m.data) THEN
-                    (m.type IN ('user', 'synthetic', 'system')
-                     AND json_type(m.data, '$.text') = 'text'
-                     AND length(json_extract(m.data, '$.text')) > 0)
-                    OR (m.type = 'assistant' AND EXISTS (
-                        SELECT 1 FROM json_each(m.data, '$.content') AS content
-                        WHERE content.type = 'object' AND \(inlinePart) = 1
-                    ))
-                ELSE 0 END
-                OR EXISTS (
-                    SELECT 1 FROM session_part AS p
-                    WHERE p.message_id = m.id AND p.session_id = m.session_id
-                      AND \(renderablePart) = 1
-                )
-            )
-            ORDER BY m.seq DESC, m.id DESC LIMIT ?2
-            """
-            : """
-            SELECT m.id, m.time_created, m.data FROM message AS m
-            WHERE m.session_id = ?1 AND EXISTS (
-                SELECT 1 FROM part AS p
-                WHERE p.message_id = m.id AND p.session_id = m.session_id
-                  AND \(renderablePart) = 1
-            )
-            ORDER BY m.time_created DESC, m.id DESC LIMIT ?2
-            """
-        // Choose the bounded message window before expanding parts. V2 may store
-        // content inline, in ordinal rows, or as ordinal rows followed by inline
-        // content after a downgrade/re-upgrade. Normalize only retained bytes below.
-        let sources =
-            isV2
-            ? """
-            SELECT m.id AS message_id, m.session_id, -1 AS id, -1 AS time_created,
-                   json_object('type', 'text', 'text', json_extract(m.data, '$.text')) AS data
-            FROM ranked_messages AS r CROSS JOIN session_message AS m ON m.id = r.id
-            WHERE r.turn_rank <= ?3 AND m.session_id = ?1
-              AND m.type IN ('user', 'synthetic', 'system') AND json_valid(m.data)
-            UNION ALL
-            SELECT p.message_id, p.session_id, p.ordinal AS id, p.ordinal AS time_created, p.data
-            FROM ranked_messages AS r CROSS JOIN session_part AS p ON p.message_id = r.id
-            WHERE r.turn_rank <= ?3 AND p.session_id = ?1
-            UNION ALL
-            SELECT m.id AS message_id, m.session_id, CAST(content.key AS INTEGER) AS id,
-                   (SELECT COALESCE(MAX(ordinal) + 1, 0) FROM session_part
-                    WHERE message_id = m.id AND session_id = ?1) + CAST(content.key AS INTEGER) AS time_created,
-                   content.value AS data
-            FROM ranked_messages AS r CROSS JOIN session_message AS m ON m.id = r.id
-            JOIN json_each(CASE WHEN json_valid(m.data) THEN m.data ELSE '{}' END, '$.content') AS content
-            WHERE r.turn_rank <= ?3 AND m.session_id = ?1 AND m.type = 'assistant'
-              AND content.type = 'object'
-            """
-            : "SELECT id, message_id, session_id, time_created, data FROM part WHERE session_id = ?1"
-        // V2's UNION must stream as a coroutine. V1's simple table source must
-        // stay behind the ranked window so its session index bounds the lookup.
-        let partJoin =
-            isV2
-            ? "source_parts AS p CROSS JOIN ranked_messages AS r"
-            : "ranked_messages AS r JOIN part AS p"
-        let sql = """
-            WITH candidate_messages AS (\(candidateMessages)), ranked_messages AS (
-                SELECT id, time_created, data,
-                       ROW_NUMBER() OVER (ORDER BY time_created DESC, id DESC) AS turn_rank,
-                       (SELECT COUNT(*) FROM candidate_messages) AS candidate_count
-                FROM candidate_messages
-            ), source_parts AS (\(sources))
-            SELECT r.id,
-                   CASE WHEN octet_length(r.data) <= ?4 THEN r.data ELSE NULL END,
-                   CASE WHEN octet_length(p.data) <= ?5 THEN p.data ELSE NULL END,
-                   octet_length(p.data),
-                   r.candidate_count
-            FROM \(partJoin) ON p.message_id = r.id AND p.session_id = ?1
-            WHERE r.turn_rank <= ?3 AND \(renderablePart) = 1
-            ORDER BY r.time_created DESC, r.id DESC, p.time_created DESC, p.id DESC
-            LIMIT ?6
-            """
-
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
-            let statement
-        else {
-            return .failure(.databaseUnavailable)
-        }
-        defer { sqlite3_finalize(statement) }
-        guard bind(sessionID, to: 1, in: statement) == SQLITE_OK,
-            sqlite3_bind_int(statement, 2, Int32(clamping: turnLimit + 1)) == SQLITE_OK,
-            sqlite3_bind_int(statement, 3, Int32(clamping: turnLimit)) == SQLITE_OK,
-            sqlite3_bind_int(statement, 4, Int32(clamping: maximumMessageBytes)) == SQLITE_OK,
-            sqlite3_bind_int(statement, 5, Int32(clamping: maximumPartBytes)) == SQLITE_OK,
-            sqlite3_bind_int(statement, 6, Int32(clamping: partLimit + 1)) == SQLITE_OK
-        else {
-            return .failure(.databaseUnavailable)
-        }
-
+    private struct MessageBuffer {
         var descendingMessages: [OpenCodeTranscriptSnapshot.Message] = []
-        var rowCount = 0
-        var candidateCount = 0
-        var sourceByteCount = 0
-        var sourceBudgetExceeded = false
         var currentID: String?
         var currentData: Data?
         var currentParts: [OpenCodeTranscriptSnapshot.Part] = []
 
-        func flushCurrentMessage() {
+        mutating func flushCurrentMessage() {
             guard let currentID else { return }
             descendingMessages.append(
                 OpenCodeTranscriptSnapshot.Message(id: currentID, data: currentData, parts: currentParts)
             )
         }
+
+        mutating func append(_ part: OpenCodeTranscriptSnapshot.Part, id: String, statement: OpaquePointer) {
+            if currentID == id {
+                currentParts.append(part)
+            } else {
+                flushCurrentMessage()
+                currentID = id
+                currentData = OpenCodeTranscriptDatabase.data(at: 1, in: statement)
+                currentParts = [part]
+            }
+        }
+    }
+
+    private static func readMessages(
+        _ statement: OpaquePointer, databaseURL: URL, isV2: Bool, limits: Limits
+    ) -> Result<OpenCodeTranscriptSnapshot, AgentTranscriptUnavailable> {
+        var buffer = MessageBuffer()
+        var rowCount = 0
+        var candidateCount = 0
+        var sourceByteCount = 0
+        var sourceBudgetExceeded = false
         while true {
             let step = sqlite3_step(statement)
             if step == SQLITE_DONE { break }
             guard step == SQLITE_ROW else { return .failure(.databaseUnavailable) }
             rowCount += 1
             candidateCount = max(candidateCount, Int(sqlite3_column_int(statement, 4)))
-            guard rowCount <= partLimit else { continue }
+            guard rowCount <= limits.parts else { continue }
 
             let id = string(at: 0, in: statement)
-            let isNewMessage = currentID != id
+            let isNewMessage = buffer.currentID != id
             let retainedRowBytes =
                 Int(sqlite3_column_bytes(statement, 2))
                 + (isNewMessage ? Int(sqlite3_column_bytes(statement, 1)) : 0)
-            guard retainedRowBytes <= sourceByteLimit - sourceByteCount else {
+            guard retainedRowBytes <= limits.bytes - sourceByteCount else {
                 sourceBudgetExceeded = true
                 break
             }
@@ -242,18 +191,11 @@ public enum OpenCodeTranscriptDatabase {
                 data: normalizedPart(data(at: 2, in: statement), isV2: isV2),
                 byteCount: Int(sqlite3_column_int64(statement, 3))
             )
-            if currentID == id {
-                currentParts.append(part)
-            } else {
-                flushCurrentMessage()
-                currentID = id
-                currentData = data(at: 1, in: statement)
-                currentParts = [part]
-            }
+            buffer.append(part, id: id, statement: statement)
         }
-        flushCurrentMessage()
+        buffer.flushCurrentMessage()
 
-        let messages = descendingMessages.reversed().map { message in
+        let messages = buffer.descendingMessages.reversed().map { message in
             OpenCodeTranscriptSnapshot.Message(
                 id: message.id,
                 data: message.data,
@@ -264,7 +206,7 @@ public enum OpenCodeTranscriptDatabase {
             OpenCodeTranscriptSnapshot(
                 databaseURL: databaseURL,
                 messages: messages,
-                isTruncated: candidateCount > turnLimit || rowCount > partLimit
+                isTruncated: candidateCount > limits.turns || rowCount > limits.parts
                     || sourceBudgetExceeded
             )
         )
@@ -283,6 +225,9 @@ public enum OpenCodeTranscriptDatabase {
         return try? JSONSerialization.data(withJSONObject: object)
     }
 
+}
+
+extension OpenCodeTranscriptDatabase {
     private static func tableExists(_ name: String, database: OpaquePointer) -> Bool {
         var statement: OpaquePointer?
         guard

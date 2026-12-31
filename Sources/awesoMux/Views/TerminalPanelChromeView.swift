@@ -231,6 +231,9 @@ struct TerminalPanelChromeView: View {
                 comment: "Accessibility label for the Terminal Companion minimize shortcut hint."
             ))
     }
+}
+
+extension TerminalPanelChromeView {
 
     // MARK: - Shared chrome
 

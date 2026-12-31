@@ -172,105 +172,7 @@ struct AppearanceSettingsPane: View {
                 }
             }
 
-            SettingsSection(
-                index: 6,
-                title: String(localized: "Sidebar", comment: "Appearance settings section title"),
-                subtitle: String(
-                    localized: "Startup view, position, row density, and collapsed-rail behavior.",
-                    comment: "Sidebar section subtitle")
-            ) {
-                SettingsField(
-                    label: String(localized: "Default sidebar", comment: "Settings label for the sidebar view used at launch"),
-                    isFirst: true
-                ) {
-                    Picker("Default sidebar", selection: appSettingsStore.appearance.binding(\.defaultSidebar)) {
-                        Text("Workspaces").tag(AppearanceConfig.SidebarMode.workspaces)
-                        Text("Agents").tag(AppearanceConfig.SidebarMode.agents)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityLabel("Default sidebar")
-                }
-
-                SettingsField(
-                    label: String(localized: "Position", comment: "Settings field label for the sidebar position picker")
-                ) {
-                    Picker("Sidebar position", selection: appSettingsStore.appearance.binding(\.sidebarPosition)) {
-                        Text("Left").tag(AppearanceConfig.SidebarPosition.left)
-                        Text("Right").tag(AppearanceConfig.SidebarPosition.right)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityLabel("Sidebar position")
-                }
-
-                SettingsField(
-                    label: String(localized: "Compact mode", comment: "Settings field label for the sidebar compact mode toggle"),
-                    hint: String(
-                        localized: "Tighter row spacing for users with many sessions in a single workspace.",
-                        comment: "Settings field hint for the sidebar compact mode toggle"),
-                    // Bare .labelsHidden() Toggle — let the field supply its name.
-                    forwardsAccessibilityToControl: true
-                ) {
-                    // Still GeneralConfig / `general.sidebar_compact_mode` on disk:
-                    // moving the control here is a UI regrouping, not a config-key
-                    // migration.
-                    Toggle("Sidebar compact mode", isOn: appSettingsStore.general.binding(\.sidebarCompactMode))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                }
-
-                SettingsField(
-                    label: String(
-                        localized: "Always show jump numbers", comment: "Settings field label for the sidebar jump numbers toggle"),
-                    hint: String(
-                        localized:
-                            "When the sidebar is collapsed, show the ⌘1–9 jump number under each workspace. Off by default — the numbers appear while you hold ⌘.",
-                        comment: "Settings field hint for the sidebar jump numbers toggle"),
-                    // Bare .labelsHidden() Toggle — let the field supply its name.
-                    forwardsAccessibilityToControl: true
-                ) {
-                    Toggle("Always show jump numbers", isOn: appSettingsStore.appearance.binding(\.alwaysShowJumpNumbers))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                }
-
-                SettingsField(
-                    label: String(
-                        localized: "Tinted workspace colors",
-                        comment: "Settings field label for the tinted high-contrast workspace colors toggle"),
-                    hint: String(
-                        localized:
-                            "Only applies when macOS Increase Contrast is on: the active workspace border keeps its accent color instead of the neutral high-contrast gray. Off by default.",
-                        comment: "Settings field hint for the tinted high-contrast workspace colors toggle"),
-                    // Bare .labelsHidden() Toggle — let the field supply its name.
-                    forwardsAccessibilityToControl: true
-                ) {
-                    Toggle("Tinted workspace colors", isOn: appSettingsStore.appearance.binding(\.tintedHighContrast))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                }
-
-                SettingsField(
-                    label: String(
-                        localized: "Promote workspaces needing attention",
-                        comment: "Settings field label for the sidebar needs-attention section toggle"),
-                    hint: String(
-                        localized:
-                            "Move workspaces with attention alerts, completed Codex responses, or unanswered Claude Code responses to Needs Attention at the top of the sidebar. They return to their groups after you respond or clear the alert. Off by default.",
-                        comment: "Settings field hint for the sidebar needs-attention section toggle"),
-                    // Bare .labelsHidden() Toggle — let the field supply its name.
-                    forwardsAccessibilityToControl: true
-                ) {
-                    Toggle(
-                        "Promote workspaces needing attention",
-                        isOn: appSettingsStore.appearance.binding(\.promoteWorkspacesNeedingInput)
-                    )
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                }
-            }
-
+            sidebarSection
             SettingsSection(index: 7, title: String(localized: "Activity indicators", comment: "Appearance settings section title")) {
                 SettingsField(
                     label: String(localized: "Animate activity indicators", comment: "Settings field label for the agent spinner toggle"),
@@ -344,6 +246,110 @@ struct AppearanceSettingsPane: View {
                 }
             }
         )
+    }
+}
+
+extension AppearanceSettingsPane {
+
+    private var sidebarSection: some View {
+        SettingsSection(
+            index: 6,
+            title: String(localized: "Sidebar", comment: "Appearance settings section title"),
+            subtitle: String(
+                localized: "Startup view, position, row density, and collapsed-rail behavior.",
+                comment: "Sidebar section subtitle")
+        ) {
+            SettingsField(
+                label: String(localized: "Default sidebar", comment: "Settings label for the sidebar view used at launch"),
+                isFirst: true
+            ) {
+                Picker("Default sidebar", selection: appSettingsStore.appearance.binding(\.defaultSidebar)) {
+                    Text("Workspaces").tag(AppearanceConfig.SidebarMode.workspaces)
+                    Text("Agents").tag(AppearanceConfig.SidebarMode.agents)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("Default sidebar")
+            }
+
+            SettingsField(
+                label: String(localized: "Position", comment: "Settings field label for the sidebar position picker")
+            ) {
+                Picker("Sidebar position", selection: appSettingsStore.appearance.binding(\.sidebarPosition)) {
+                    Text("Left").tag(AppearanceConfig.SidebarPosition.left)
+                    Text("Right").tag(AppearanceConfig.SidebarPosition.right)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("Sidebar position")
+            }
+
+            SettingsField(
+                label: String(localized: "Compact mode", comment: "Settings field label for the sidebar compact mode toggle"),
+                hint: String(
+                    localized: "Tighter row spacing for users with many sessions in a single workspace.",
+                    comment: "Settings field hint for the sidebar compact mode toggle"),
+                // Bare .labelsHidden() Toggle — let the field supply its name.
+                forwardsAccessibilityToControl: true
+            ) {
+                // Still GeneralConfig / `general.sidebar_compact_mode` on disk:
+                // moving the control here is a UI regrouping, not a config-key
+                // migration.
+                Toggle("Sidebar compact mode", isOn: appSettingsStore.general.binding(\.sidebarCompactMode))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+
+            SettingsField(
+                label: String(
+                    localized: "Always show jump numbers", comment: "Settings field label for the sidebar jump numbers toggle"),
+                hint: String(
+                    localized:
+                        "When the sidebar is collapsed, show the ⌘1–9 jump number under each workspace. Off by default — the numbers appear while you hold ⌘.",
+                    comment: "Settings field hint for the sidebar jump numbers toggle"),
+                // Bare .labelsHidden() Toggle — let the field supply its name.
+                forwardsAccessibilityToControl: true
+            ) {
+                Toggle("Always show jump numbers", isOn: appSettingsStore.appearance.binding(\.alwaysShowJumpNumbers))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+
+            SettingsField(
+                label: String(
+                    localized: "Tinted workspace colors",
+                    comment: "Settings field label for the tinted high-contrast workspace colors toggle"),
+                hint: String(
+                    localized:
+                        "Only applies when macOS Increase Contrast is on: the active workspace border keeps its accent color instead of the neutral high-contrast gray. Off by default.",
+                    comment: "Settings field hint for the tinted high-contrast workspace colors toggle"),
+                // Bare .labelsHidden() Toggle — let the field supply its name.
+                forwardsAccessibilityToControl: true
+            ) {
+                Toggle("Tinted workspace colors", isOn: appSettingsStore.appearance.binding(\.tintedHighContrast))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+
+            SettingsField(
+                label: String(
+                    localized: "Promote workspaces needing attention",
+                    comment: "Settings field label for the sidebar needs-attention section toggle"),
+                hint: String(
+                    localized:
+                        "Move workspaces with attention alerts, completed Codex responses, or unanswered Claude Code responses to Needs Attention at the top of the sidebar. They return to their groups after you respond or clear the alert. Off by default.",
+                    comment: "Settings field hint for the sidebar needs-attention section toggle"),
+                // Bare .labelsHidden() Toggle — let the field supply its name.
+                forwardsAccessibilityToControl: true
+            ) {
+                Toggle(
+                    "Promote workspaces needing attention",
+                    isOn: appSettingsStore.appearance.binding(\.promoteWorkspacesNeedingInput)
+                )
+                .labelsHidden()
+                .toggleStyle(.switch)
+            }
+        }
     }
 
     private func commitFontSize(_ value: Double) {

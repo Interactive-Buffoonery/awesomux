@@ -7,18 +7,32 @@ struct MarkdownSelfWriteRegistryTests {
     private let url = URL(fileURLWithPath: "/tmp/awesomux-plan.md")
     private let now = ContinuousClock.now
 
+    private struct WriteContextCase {
+        let writes: [String]
+        let reads: [String]
+        let seconds: Int
+        let expected: [MarkdownSelfWriteContext?]
+    }
+
     @Test(
         arguments: [
-            (["self"], ["self"], 0, [MarkdownSelfWriteContext(source: "self", isSelfWrite: true)]),
-            (["self"], ["self", "self"], 0, [.init(source: "self", isSelfWrite: true), .init(source: "self", isSelfWrite: true)]),
-            (
-                ["first", "second"], ["second", "first"], 1,
-                [.init(source: "second", isSelfWrite: true), .init(source: "second", isSelfWrite: false)]
+            WriteContextCase(
+                writes: ["self"], reads: ["self"], seconds: 0, expected: [MarkdownSelfWriteContext(source: "self", isSelfWrite: true)]),
+            WriteContextCase(
+                writes: ["self"], reads: ["self", "self"], seconds: 0,
+                expected: [.init(source: "self", isSelfWrite: true), .init(source: "self", isSelfWrite: true)]),
+            WriteContextCase(
+                writes: ["first", "second"], reads: ["second", "first"], seconds: 1,
+                expected: [.init(source: "second", isSelfWrite: true), .init(source: "second", isSelfWrite: false)]
             ),
-            (["self"], ["self"], 6, [nil]),
-            (["self"], ["external"], 0, [.init(source: "self", isSelfWrite: false)]),
-        ] as [([String], [String], Int, [MarkdownSelfWriteContext?])])
-    func contexts(writes: [String], reads: [String], seconds: Int, expected: [MarkdownSelfWriteContext?]) {
+            WriteContextCase(writes: ["self"], reads: ["self"], seconds: 6, expected: [nil]),
+            WriteContextCase(writes: ["self"], reads: ["external"], seconds: 0, expected: [.init(source: "self", isSelfWrite: false)]),
+        ])
+    private func contexts(scenario: WriteContextCase) {
+        let writes = scenario.writes
+        let reads = scenario.reads
+        let seconds = scenario.seconds
+        let expected = scenario.expected
         var registry = MarkdownSelfWriteRegistry(validityInterval: .seconds(5))
         for (index, source) in writes.enumerated() {
             registry.record(fileURL: url, source: source, at: now.advanced(by: .seconds(index)))

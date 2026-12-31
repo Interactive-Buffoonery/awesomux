@@ -483,8 +483,8 @@ struct MarkdownTextView: NSViewRepresentable {
         context.coordinator.installAnnotationVisibilityValidator(in: textView)
 
         // Wire the mouseDown-tracking-loop callback into the coordinator.
-        textView.onSelectionFinished = { [weak coordinator = context.coordinator] tv in
-            coordinator?.handleSelectionFinished(in: tv)
+        textView.onSelectionFinished = { [weak coordinator = context.coordinator] selectionView in
+            coordinator?.handleSelectionFinished(in: selectionView)
         }
 
         // Accessibility: a non-editable, selectable document. `.staticText`
@@ -1255,8 +1255,8 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
             let scrollView = textView.enclosingScrollView
         else { return }
         returnFocusFromPinnedHeadingIfNeeded()
-        let x = scrollView.contentView.bounds.origin.x
-        textView.scroll(NSPoint(x: x, y: max(0, chrome.rowRect.minY - 4)))
+        let scrollX = scrollView.contentView.bounds.origin.x
+        textView.scroll(NSPoint(x: scrollX, y: max(0, chrome.rowRect.minY - 4)))
         // A fence-less section has nothing to fold, so its pinned header is
         // navigation only — toggling would flip the chevron and pay a rebuild
         // for a fold that never happens.
@@ -1274,8 +1274,8 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
             return
         }
         pendingSectionReanchor = nil
-        let x = scrollView.contentView.bounds.origin.x
-        textView.scroll(NSPoint(x: x, y: max(0, chrome.rowRect.minY - pending.offsetFromTop)))
+        let scrollX = scrollView.contentView.bounds.origin.x
+        textView.scroll(NSPoint(x: scrollX, y: max(0, chrome.rowRect.minY - pending.offsetFromTop)))
     }
 
     init(selectedSourceSpan: Binding<Range<Int>?>) {
@@ -1650,17 +1650,17 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
         // when the width itself didn't move.
         guard storage.length > 0 else { return }
 
-        let ns = storage.string as NSString
+        let sourceText = storage.string as NSString
         storage.beginEditing()
         // Fold edits start and end inside existing paragraphs. Resolve their
         // boundaries in live storage so heading reserves and separator styles
         // match a full rebuild, including a zero-length collapse.
         let paragraphs =
-            editedRange.map { ns.paragraphRange(for: $0) }
-            ?? NSRange(location: 0, length: ns.length)
+            editedRange.map { sourceText.paragraphRange(for: $0) }
+            ?? NSRange(location: 0, length: sourceText.length)
         var location = paragraphs.location
         while location < NSMaxRange(paragraphs) {
-            let paragraph = ns.paragraphRange(for: NSRange(location: location, length: 0))
+            let paragraph = sourceText.paragraphRange(for: NSRange(location: location, length: 0))
             location = NSMaxRange(paragraph)
             guard paragraph.length > 0 else { break }
             // Check the whole paragraph for grid membership: a row can open
@@ -1911,10 +1911,10 @@ final class MarkdownTextViewCoordinator: NSObject, NSTextViewDelegate {
             return false
         }
 
-        guard let y = targetY else { return false }
+        guard let anchorY = targetY else { return false }
 
         let inset = textView.textContainerInset
-        let scrollY = max(0, y + inset.height - 4)
+        let scrollY = max(0, anchorY + inset.height - 4)
         // Preserve the horizontal position: the source anchor is a vertical
         // concept, and wide tables give the document a real
         // horizontal range — snapping x to 0 on every reload would yank a

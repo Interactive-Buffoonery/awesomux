@@ -64,8 +64,8 @@ final class SidebarPresentationModel {
     @discardableResult
     func applyPersistentHidden(
         _ hidden: Bool,
-        applyNativeVisibility: (Bool) -> SidebarPersistentVisibilityDeliveryResult
-    ) -> SidebarPersistentVisibilityDeliveryResult {
+        applyNativeVisibility: (Bool) -> SidebarVisibilityDeliveryResult
+    ) -> SidebarVisibilityDeliveryResult {
         let deliveryResult = applyNativeVisibility(!hidden)
         guard deliveryResult == .applied else { return deliveryResult }
         clearTransientState()
@@ -76,15 +76,15 @@ final class SidebarPresentationModel {
 
     // MARK: - Authority 1: edge distance
 
-    func pointerMoved(x: CGFloat, width: CGFloat, position: AppearanceConfig.SidebarPosition) {
+    func pointerMoved(x pointerX: CGFloat, width: CGFloat, position: AppearanceConfig.SidebarPosition) {
         guard userWantsHidden else { return }
-        guard width.isFinite, width > 0, x.isFinite else {
+        guard width.isFinite, width > 0, pointerX.isFinite else {
             trackerState = .dormant
             transition(to: .dormant)
             return
         }
 
-        let clampedX = min(max(0, x), width)
+        let clampedX = min(max(0, pointerX), width)
         let distance = position == .left ? clampedX : width - clampedX
         let next: ProximityState = distance <= Self.revealDistance ? .revealed : .cue
         trackerState = next

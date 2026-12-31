@@ -128,7 +128,7 @@ enum SessionPersistence {
     )
 
     nonisolated static let maxSnapshotBytes = 4 * 1024 * 1024
-    nonisolated static let recoveryReplacementTerminationWaitTimeout: TimeInterval = 2
+    nonisolated static let recoveryTerminationWaitTimeout: TimeInterval = 2
     /// Maximum `{`/`[` nesting depth tolerated before a snapshot is treated as
     /// pathological and quarantined WITHOUT being decoded. `TerminalPaneLayout`
     /// is an `indirect enum` whose `Codable` decode recurses per nested `split`;
@@ -139,10 +139,10 @@ enum SessionPersistence {
     /// and each split level is ~3 braces in the encoded format — yet far below
     /// the recursion depth that overflows the stack, so we reject before decode
     /// is ever attempted.
-    // Kept below `TerminalSplit.maxDecodedSplitDepth` (in brace terms) so any
-    // snapshot that survives this pre-scan decodes fully and reaches the
-    // per-session use-time collapse, rather than tripping the model's decode
-    // guard and quarantining the whole snapshot — preserve that ordering.
+    /// Kept below `TerminalSplit.maxDecodedSplitDepth` (in brace terms) so any
+    /// snapshot that survives this pre-scan decodes fully and reaches the
+    /// per-session use-time collapse, rather than tripping the model's decode
+    /// guard and quarantining the whole snapshot — preserve that ordering.
     nonisolated static let maxSnapshotNestingDepth = 256
     // Not `private` so a test asserting "no write landed" can size its wait
     // against the real interval instead of a literal that goes stale silently.
@@ -338,7 +338,9 @@ enum SessionPersistence {
                 && protectedSnapshotIdentity != nil
         }
     }
+}
 
+extension SessionPersistence {
     static func load(
         afterSnapshotOpen: () throws -> Void = {},
         afterCorruptedSnapshotValidation: () throws -> Void = {},
@@ -514,7 +516,9 @@ enum SessionPersistence {
             )
         }
     }
+}
 
+extension SessionPersistence {
     /// The app-authored files a restorable layout still points at, split by the
     /// cache that owns them. One walk, because both caches prune against the
     /// same layouts at the same moments and a second traversal would only give
@@ -694,7 +698,9 @@ enum SessionPersistence {
         }
         return maxDepth
     }
+}
 
+extension SessionPersistence {
     /// Coalesces requests into fixed windows. Structural changes promote a
     /// pending title-only checkpoint to a 500 ms window. Later title requests
     /// refresh the payload and leave a structural deadline in place.
@@ -756,7 +762,7 @@ enum SessionPersistence {
     static func flush(
         _ store: SessionStore,
         whileWaitingForRecoveryWrite: () -> Void = {},
-        recoveryWriteWaitTimeout: TimeInterval = recoveryReplacementTerminationWaitTimeout
+        recoveryWriteWaitTimeout: TimeInterval = recoveryTerminationWaitTimeout
     ) -> Result<Void, RecoverySnapshotReplacementError> {
         // ONE capture for the whole terminate path. `SessionStore.snapshot()`
         // filters `recentlyClosed` against a fresh `Date()`, so two calls
@@ -925,7 +931,9 @@ enum SessionPersistence {
             )
         }
     }
+}
 
+extension SessionPersistence {
     /// Re-runs `load`'s validation without adopting the store it restores, so a
     /// caller that wants to show the user what was found can have it. The live
     /// session is authoritative here, so only the warning survives.
@@ -1238,7 +1246,9 @@ enum SessionPersistence {
         guard snapshotPathMatches(handle.identity) else { throw POSIXError(.EBUSY) }
         pruneQuarantineArchives(prefix: "session-state.pre-v8-", preservingFileName: archiveURL.lastPathComponent)
     }
+}
 
+extension SessionPersistence {
     private static func failedLoad(
         archiveResult: (url: URL?, error: String?),
         protectedSnapshotIdentity: SecureFileIdentity?
@@ -1494,7 +1504,9 @@ enum SessionPersistence {
     nonisolated private static var unsavedIncidentAnchorURL: URL {
         supportDirectoryURL.appending(path: "session-state.unsaved.incident")
     }
+}
 
+extension SessionPersistence {
     /// What the incident marker currently records. `legacy` covers a missing
     /// or unreadable marker and a stale anchor whose archive vanished: any
     /// state where an incident that predates the marker mechanism may already

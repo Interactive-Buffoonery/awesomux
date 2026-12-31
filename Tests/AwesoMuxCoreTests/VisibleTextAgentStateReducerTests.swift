@@ -283,35 +283,91 @@ struct VisibleTextAgentStateReducerTests {
             reducer.shouldApplyVisibleTextState(
                 detectedState: .waiting, liveAgentKind: kind, liveExecutionState: execution, liveDisplayState: display) == expected)
     }
+}
+
+extension VisibleTextAgentStateReducerTests {
+    private struct KindCorrectionCase {
+        let detected: AgentKind?
+        let authoritative: Bool
+        let live: AgentKind
+        let expected: AgentKind?
+        let state: AgentState
+        let execution: AgentExecutionState
+        let appliesState: Bool
+    }
 
     @Test(
         arguments: [
-            (.grok, false, .codex, nil, .thinking, .thinking, false),
-            (.grok, false, .claudeCode, nil, .thinking, .thinking, false),
-            (.grok, false, .shell, .grok, .thinking, .idle, true),
-            (.codex, true, .grok, .codex, .thinking, .thinking, false),
-            (.openCode, true, .grok, .openCode, .thinking, .thinking, false),
-            (.claudeCode, true, .grok, .claudeCode, .thinking, .thinking, false),
-            (.pi, true, .grok, .pi, .thinking, .thinking, false),
-            (.hermes, true, .grok, .hermes, .thinking, .thinking, false),
-            (.generic, true, .grok, .generic, .thinking, .thinking, false),
-            (.grok, true, .claudeCode, .grok, .thinking, .thinking, false),
-            (.hermes, true, .claudeCode, .hermes, .thinking, .thinking, false),
-            (.codex, false, .grok, nil, .thinking, .thinking, false),
-            (.openCode, false, .grok, nil, .thinking, .thinking, false),
-            (.claudeCode, false, .grok, nil, .thinking, .thinking, false),
-            (.pi, false, .grok, nil, .thinking, .thinking, false),
-            (.hermes, false, .grok, nil, .thinking, .thinking, false),
-            (.claudeCode, false, .codex, nil, .thinking, .thinking, false),
-            (.claudeCode, false, .shell, .claudeCode, .thinking, .idle, true),
-            (nil, false, .codex, nil, .output, .thinking, true),
-            (nil, false, .claudeCode, nil, .thinking, .thinking, false),
-            (.claudeCode, false, .openCode, nil, .thinking, .thinking, false),
-        ] as [(AgentKind?, Bool, AgentKind, AgentKind?, AgentState, AgentExecutionState, Bool)])
-    func kindCorrection(
-        detected: AgentKind?, authoritative: Bool, live: AgentKind, expected: AgentKind?, state: AgentState, execution: AgentExecutionState,
-        appliesState: Bool
-    ) {
+            KindCorrectionCase(
+                detected: .grok, authoritative: false, live: .codex, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .grok, authoritative: false, live: .claudeCode, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .grok, authoritative: false, live: .shell, expected: .grok, state: .thinking, execution: .idle, appliesState: true
+            ),
+            KindCorrectionCase(
+                detected: .codex, authoritative: true, live: .grok, expected: .codex, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .openCode, authoritative: true, live: .grok, expected: .openCode, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .claudeCode, authoritative: true, live: .grok, expected: .claudeCode, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .pi, authoritative: true, live: .grok, expected: .pi, state: .thinking, execution: .thinking, appliesState: false),
+            KindCorrectionCase(
+                detected: .hermes, authoritative: true, live: .grok, expected: .hermes, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .generic, authoritative: true, live: .grok, expected: .generic, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .grok, authoritative: true, live: .claudeCode, expected: .grok, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .hermes, authoritative: true, live: .claudeCode, expected: .hermes, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .codex, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .openCode, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .claudeCode, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .pi, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking, appliesState: false
+            ),
+            KindCorrectionCase(
+                detected: .hermes, authoritative: false, live: .grok, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .claudeCode, authoritative: false, live: .codex, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .claudeCode, authoritative: false, live: .shell, expected: .claudeCode, state: .thinking, execution: .idle,
+                appliesState: true),
+            KindCorrectionCase(
+                detected: nil, authoritative: false, live: .codex, expected: nil, state: .output, execution: .thinking, appliesState: true),
+            KindCorrectionCase(
+                detected: nil, authoritative: false, live: .claudeCode, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+            KindCorrectionCase(
+                detected: .claudeCode, authoritative: false, live: .openCode, expected: nil, state: .thinking, execution: .thinking,
+                appliesState: false),
+        ])
+    private func kindCorrection(scenario: KindCorrectionCase) {
+        let detected = scenario.detected
+        let authoritative = scenario.authoritative
+        let live = scenario.live
+        let expected = scenario.expected
+        let state = scenario.state
+        let execution = scenario.execution
+        let appliesState = scenario.appliesState
         #expect(
             reducer.agentKindCorrection(detectedAgentKind: detected, detectedKindIsAuthoritative: authoritative, liveAgentKind: live)
                 == expected)
