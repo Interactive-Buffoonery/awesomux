@@ -113,24 +113,19 @@ extension MarkdownBuildContext {
         guard let range = mapper.byteRange(of: table),
             range.upperBound <= source.utf8.count
         else { return [] }
-        guard
-            let tableText = String(
-                bytes: source.utf8.dropFirst(range.lowerBound).prefix(range.count),
-                encoding: .utf8
-            )
-        else { return [] }
-        // Split on any newline CHARACTER, not the "\n" scalar: in Swift `\r\n` is a
-        // single grapheme cluster, so `split(separator: "\n")` never matches in a
-        // CRLF file and the whole table collapses to one "line" — every column
-        // silently loses its alignment.
-        let lines = tableText.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        guard lines.count >= 2 else { return [] }
+        // Mixed line endings can put the mapped table end inside a UTF-8 scalar.
+        // Decode only the delimiter row. Skipping empty slices treats CRLF as one break.
+        let lines = source.utf8.dropFirst(range.lowerBound).prefix(range.count).split(maxSplits: 2) {
+            $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r")
+        }
+        guard lines.count >= 2, let delimiter = String(validating: lines[1], as: UTF8.self) else { return [] }
         // A GFM delimiter cell contains only `-`, `:`, and spaces. Splitting the raw
         // line on `|` and keeping ONLY cells that match that shape drops any block
         // prefix (`> ` for a blockquoted table, list indentation) that would otherwise
         // become a phantom leading column and shift every real column's alignment.
         let delimiterCell = Set(":- \t")
-        return lines[1]
+        return
+            delimiter
             .split(separator: "|", omittingEmptySubsequences: true)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { cell in !cell.isEmpty && cell.allSatisfy { delimiterCell.contains($0) } && cell.contains("-") }
