@@ -75,9 +75,9 @@ struct BridgeStateFileCustodyTests {
     }
 
     @Test
-    func directoryIsRejected() {
+    func directoryIsRejected() throws {
         let path = Self.makeTempPath()
-        try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: path) }
 
         #expect(BridgeStateFileCustody.read(path: path) == nil)
