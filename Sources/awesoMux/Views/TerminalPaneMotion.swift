@@ -100,12 +100,13 @@ struct TerminalPaneMotionEffect: ViewModifier {
                     // A moving cover reveals the final layout without shifting
                     // the native surface, focus chrome, or drop targets.
                     GeometryReader { geometry in
+                        let size = geometry.size
                         Rectangle()
                             .fill(terminalBackgroundColor.opacity(motion == nil ? 0 : 0.75))
                             .keyframeAnimator(initialValue: CGFloat(1), trigger: motion) { cover, progress in
                                 cover.offset(
-                                    x: motion?.axis == .horizontal ? geometry.size.width * progress : 0,
-                                    y: motion?.axis == .vertical ? geometry.size.height * progress : 0
+                                    x: motion?.axis == .horizontal ? size.width * progress : 0,
+                                    y: motion?.axis == .vertical ? size.height * progress : 0
                                 )
                             } keyframes: { _ in
                                 MoveKeyframe(0)

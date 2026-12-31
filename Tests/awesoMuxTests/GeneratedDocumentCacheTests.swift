@@ -118,13 +118,13 @@ struct GeneratedDocumentCacheTests {
 
 }
 
-private final class DeletionFailingFileManager: FileManager, @unchecked Sendable {
+private final class DeletionFailingFileManager: FileManager {
     override func removeItem(at URL: URL) throws {
         throw CocoaError(.fileWriteNoPermission)
     }
 }
 
-private final class SelectiveDeletionFailingFileManager: FileManager, @unchecked Sendable {
+private final class SelectiveDeletionFailingFileManager: FileManager {
     override func contentsOfDirectory(
         at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?, options mask: FileManager.DirectoryEnumerationOptions = []
     ) throws -> [URL] {

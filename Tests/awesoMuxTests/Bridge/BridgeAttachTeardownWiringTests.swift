@@ -18,6 +18,7 @@ struct BridgeAttachTeardownWiringTests {
 
     // MARK: - Fixture
 
+    @MainActor
     private struct Fixture {
         let runtime: GhosttyRuntime
         let view: GhosttySurfaceNSView
