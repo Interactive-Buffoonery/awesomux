@@ -19,9 +19,9 @@ enum HighlightContrast {
 
     // MARK: - Public API
 
-    /// Returns a highlight tint for `<mark>` runs that stays legible over `bg`.
+    /// Returns a highlight tint for `<mark>` runs that stays legible over `background`.
     ///
-    /// - Parameter bg: The terminal's painted background color. Pass the value
+    /// - Parameter background: The terminal's painted background color. Pass the value
     ///   from `GhosttyRuntime.terminalBackgroundColor` (already resolved through
     ///   `ghostty_config_get("background")` in `GhosttyConfigManager`) or the
     ///   `\.terminalBackgroundColor` SwiftUI environment value converted via
@@ -29,11 +29,11 @@ enum HighlightContrast {
     /// - Returns: A warm-yellow `NSColor` suitable as `.backgroundColor` on the
     ///   attributed string. Alpha is pre-multiplied into the choice rather than
     ///   composited separately so the caller needn't worry about transparency math.
-    static func color(forTerminalBackground bg: NSColor) -> NSColor {
+    static func color(forTerminalBackground background: NSColor) -> NSColor {
         // Normalize to sRGB — parity with AwColor's awRelativeLuminance so a
         // pattern/catalog color doesn't throw on component access.
         let srgb =
-            bg.usingColorSpace(.sRGB)
+            background.usingColorSpace(.sRGB)
             ?? NSColor(
                 srgbRed: 0x1e / 255, green: 0x1e / 255, blue: 0x2e / 255, alpha: 1
             )
@@ -61,9 +61,9 @@ enum HighlightContrast {
     /// a three-line formula. The implementations must stay in sync — see the comment
     /// in `AwColor.swift` ("math rather than importing these — an independent oracle").
     private static func relativeLuminance(_ color: NSColor) -> Double {
-        func linearize(_ v: CGFloat) -> Double {
-            let c = Double(v)
-            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        func linearize(_ value: CGFloat) -> Double {
+            let component = Double(value)
+            return component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * linearize(color.redComponent)
             + 0.7152 * linearize(color.greenComponent)

@@ -36,7 +36,7 @@ struct TerminalAccessibilitySnapshot {
 /// One navigation step can ask for the value, line, substring, and selection.
 /// Share the same renderer-locked read until the viewport or selection changes.
 @MainActor
-struct GhosttySurfaceAccessibilityScreenContentsCache {
+struct GhosttyScreenContentsCache {
     private var value: TerminalAccessibilitySnapshot?
     private var expiresAt: ContinuousClock.Instant?
 

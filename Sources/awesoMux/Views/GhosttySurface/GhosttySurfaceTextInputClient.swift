@@ -96,8 +96,8 @@ extension GhosttySurfaceNSView: @preconcurrency NSTextInputClient {
             return window?.convertToScreen(frame) ?? frame
         }
 
-        var x: Double = 0
-        var y: Double = 0
+        var cursorX: Double = 0
+        var cursorY: Double = 0
         var width: Double = cellSize.width
         var height: Double = cellSize.height
 
@@ -110,26 +110,26 @@ extension GhosttySurfaceNSView: @preconcurrency NSTextInputClient {
         if range.length > 0, range != selectedRange() {
             var text = ghostty_text_s()
             if ghostty_surface_read_selection(surface, &text) {
-                x = text.tl_px_x - 2
-                y = text.tl_px_y + 2
+                cursorX = text.tl_px_x - 2
+                cursorY = text.tl_px_y + 2
                 ghostty_surface_free_text(surface, &text)
             } else {
-                ghostty_surface_ime_point(surface, &x, &y, &width, &height)
+                ghostty_surface_ime_point(surface, &cursorX, &cursorY, &width, &height)
             }
         } else {
-            ghostty_surface_ime_point(surface, &x, &y, &width, &height)
+            ghostty_surface_ime_point(surface, &cursorX, &cursorY, &width, &height)
         }
 
         if range.length == 0, width > 0 {
             // Ghostty upstream #8493: a positive width doesn't make sense for
             // the dictation microphone indicator, which passes an empty range.
             width = 0
-            x += cellSize.width * Double(range.location + range.length)
+            cursorX += cellSize.width * Double(range.location + range.length)
         }
 
         let viewRect = NSRect(
-            x: x,
-            y: bounds.height - y,
+            x: cursorX,
+            y: bounds.height - cursorY,
             width: width,
             height: max(height, cellSize.height)
         )

@@ -247,7 +247,7 @@ extension GhosttySurfaceNSView {
                         || pane.hasObservedPendingRemoteSSHProcess
                         || pane.remoteHost != nil
                         || pane.remoteSSHTarget != nil
-                        || pendingSSHForegroundProbeAttemptsRemaining > 0,
+                        || remainingSSHForegroundProbes > 0,
                     hasObservedAgentActivity: terminalEventState.hasObservedAgentActivity,
                     shellHasForegroundCommand: pane.agentKind == .shell
                         && (promptIsAway ?? false)
@@ -295,7 +295,7 @@ extension GhosttySurfaceNSView {
                 livePane?.hasObservedPendingRemoteSSHProcess == true,
             shouldProbe: shouldProbe,
             pendingTargetIdentity: &pendingSSHForegroundProbeTarget,
-            attemptsRemaining: &pendingSSHForegroundProbeAttemptsRemaining,
+            attemptsRemaining: &remainingSSHForegroundProbes,
             limit: Self.pendingSSHForegroundProbeLimit
         )
 
@@ -425,7 +425,7 @@ extension GhosttySurfaceNSView {
             return
         }
         pendingSSHForegroundProbeTarget = pendingTarget
-        pendingSSHForegroundProbeAttemptsRemaining = Self.pendingSSHForegroundProbeLimit
+        remainingSSHForegroundProbes = Self.pendingSSHForegroundProbeLimit
     }
 
     nonisolated static func updatePendingSSHForegroundProbeBudget(
