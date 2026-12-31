@@ -151,96 +151,73 @@ extension PlanAnnotationMarker {
 
         guard rawPayload.utf8.count <= Self.maxPayloadBytes else { return nil }
 
+        var fields = MarkerFields()
+        for token in keysPart.split(whereSeparator: { $0 == " " || $0 == "\t" }) {
+            guard let separator = token.firstIndex(of: "=") else { return nil }
+            let key = String(token[..<separator])
+            let value = String(token[token.index(after: separator)...])
+            guard Self.isKey(key), Self.isToken(value), fields.accept(key: key, value: value) else { return nil }
+        }
+        let payload = Self.desanitize(rawPayload, usesLineEncoding: fields.usesLineEncoding)
+        guard payload.utf8.count <= Self.maxPayloadBytes else { return nil }
+        return fields.marker(payload: payload)
+    }
+
+    private struct MarkerFields {
         var id: String?
-        var re: String?
+        var replyTo: String?
         var author: PlanAnnotationAuthor?
-        var intent: PlanAnnotationIntent?
-        var status: PlanAnnotationStatus?
-        var rawIntent: String?
-        var rawStatus: String?
+        var intent: String?
+        var status: String?
         var usesLineEncoding = false
         var extras: [ExtraKey] = []
 
-        for token in keysPart.split(whereSeparator: { $0 == " " || $0 == "\t" }) {
-            guard let eq = token.firstIndex(of: "=") else { return nil }
-            let key = String(token[token.startIndex..<eq])
-            let value = String(token[token.index(after: eq)...])
-            guard Self.isKey(key), Self.isToken(value) else { return nil }
-            // For KNOWN keys the first occurrence wins, matching the render
-            // model's first-writer-wins stance. Unknown keys are all preserved
-            // — including duplicates — so a future schema's repeated field
-            // survives a rewrite through this build.
+        // Keep the first known value, but validate every author and retain all
+        // unknown fields in order so future schemas survive a rewrite.
+        mutating func accept(key: String, value: String) -> Bool {
             switch key {
-            case "id":
-                if id == nil {
-                    id = value
-                }
-            case "re":
-                if re == nil {
-                    re = value
-                }
+            case "id": id = id ?? value
+            case "re": replyTo = replyTo ?? value
             case "by":
-                guard PlanAnnotationAuthor(rawValue: value) != nil else { return nil }
-                if author == nil {
-                    author = PlanAnnotationAuthor(rawValue: value)
-                }
-            case "intent":
-                if intent == nil {
-                    // Unknown values degrade for display but keep the raw text
-                    // so a rewrite re-emits them (rewrite-compatibility).
-                    intent = PlanAnnotationIntent(rawValue: value) ?? .comment
-                    if PlanAnnotationIntent(rawValue: value) == nil { rawIntent = value }
-                }
-            case "status":
-                if status == nil {
-                    status = PlanAnnotationStatus(rawValue: value) ?? .open
-                    if PlanAnnotationStatus(rawValue: value) == nil { rawStatus = value }
-                }
-            case "encoding":
-                if value == "lines" {
-                    usesLineEncoding = true
-                } else {
-                    extras.append(ExtraKey(key: key, value: value))
-                }
+                guard let parsed = PlanAnnotationAuthor(rawValue: value) else { return false }
+                author = author ?? parsed
+            case "intent": intent = intent ?? value
+            case "status": status = status ?? value
+            case "encoding" where value == "lines": usesLineEncoding = true
             default: extras.append(ExtraKey(key: key, value: value))
             }
+            return true
         }
-        let resolvedIntent = intent ?? .comment
-        let resolvedStatus = status ?? .open
-        let payload = Self.desanitize(rawPayload, usesLineEncoding: usesLineEncoding)
-        guard payload.utf8.count <= Self.maxPayloadBytes else { return nil }
 
-        guard let author else { return nil }
-        switch (id, re) {
-        case (nil, let re?):
-            return .note(Note(annotationID: re, author: author, payload: payload, extraKeys: extras))
-        case (let id?, nil):
-            return .annotation(
-                Annotation(
-                    id: id,
-                    author: author,
-                    intent: resolvedIntent,
-                    status: resolvedStatus,
-                    payload: payload,
-                    extraKeys: extras,
-                    rawIntent: rawIntent,
-                    rawStatus: rawStatus
-                ))
-        default:
-            // Neither id nor re, or both: malformed.
-            return nil
+        func marker(payload: String) -> PlanAnnotationMarker? {
+            guard let author else { return nil }
+            switch (id, replyTo) {
+            case (nil, let parent?):
+                return .note(Note(annotationID: parent, author: author, payload: payload, extraKeys: extras))
+            case (let id?, nil):
+                let knownIntent = intent.flatMap(PlanAnnotationIntent.init(rawValue:))
+                let knownStatus = status.flatMap(PlanAnnotationStatus.init(rawValue:))
+                return .annotation(
+                    Annotation(
+                        id: id, author: author, intent: knownIntent ?? .comment, status: knownStatus ?? .open,
+                        payload: payload, extraKeys: extras,
+                        rawIntent: knownIntent == nil ? intent : nil,
+                        rawStatus: knownStatus == nil ? status : nil
+                    ))
+            default: return nil
+            }
         }
     }
 
     /// Marker keys use the grammar's lowercase-letter alphabet.
-    static func isKey(_ s: String) -> Bool {
-        !s.isEmpty && s.utf8.allSatisfy { $0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z") }
+    static func isKey(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.allSatisfy { $0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z") }
     }
 
     /// Values and ids share one constrained alphabet: nonempty `[a-z0-9-]`.
-    static func isToken(_ s: String) -> Bool {
-        !s.isEmpty
-            && s.utf8.allSatisfy {
+    static func isToken(_ text: String) -> Bool {
+        !text.isEmpty
+            && text.utf8.allSatisfy {
                 ($0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z"))
                     || ($0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9"))
                     || $0 == UInt8(ascii: "-")
@@ -297,29 +274,29 @@ extension PlanAnnotationMarker {
         let payload: String
         let extras: [ExtraKey]
         switch self {
-        case let .annotation(a):
-            keys.append("id=\(a.id)")
-            keys.append("by=\(a.author.rawValue)")
+        case let .annotation(annotation):
+            keys.append("id=\(annotation.id)")
+            keys.append("by=\(annotation.author.rawValue)")
             // A preserved unknown value wins over the degraded enum: the parse
             // guard already constrained it to the token alphabet, so re-emitting
             // it verbatim is safe and keeps a future schema's state intact.
-            if let rawIntent = a.rawIntent {
+            if let rawIntent = annotation.rawIntent {
                 keys.append("intent=\(rawIntent)")
-            } else if a.intent != .comment {
-                keys.append("intent=\(a.intent.rawValue)")
+            } else if annotation.intent != .comment {
+                keys.append("intent=\(annotation.intent.rawValue)")
             }
-            if let rawStatus = a.rawStatus {
+            if let rawStatus = annotation.rawStatus {
                 keys.append("status=\(rawStatus)")
-            } else if a.status != .open {
-                keys.append("status=\(a.status.rawValue)")
+            } else if annotation.status != .open {
+                keys.append("status=\(annotation.status.rawValue)")
             }
-            payload = a.payload
-            extras = a.extraKeys
-        case let .note(n):
-            keys.append("re=\(n.annotationID)")
-            keys.append("by=\(n.author.rawValue)")
-            payload = n.payload
-            extras = n.extraKeys
+            payload = annotation.payload
+            extras = annotation.extraKeys
+        case let .note(note):
+            keys.append("re=\(note.annotationID)")
+            keys.append("by=\(note.author.rawValue)")
+            payload = note.payload
+            extras = note.extraKeys
         }
         let alreadyLineEncoded = extras.contains { $0.key == "encoding" && $0.value == "lines" }
         // Scalar-level check: "\r\n" is a single grapheme, so Character-level

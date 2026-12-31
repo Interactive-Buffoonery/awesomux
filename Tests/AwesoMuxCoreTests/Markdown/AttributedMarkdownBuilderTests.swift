@@ -36,6 +36,7 @@ struct AttributedMarkdownBuilderTests {
     @Test(arguments: [
         ("> | L | R |\n> | :- | -: |\n> | a | b |", TableColumnAlignment.left),
         ("| A | B |\r\n| :-: | -: |\r\n| x | y |\r\n", .center),
+        ("| A | B |\n| :-: | -: |\n| x | y |\r| q | z |\r\r\n\u{10400}\u{10400}\u{10400}\n", .center),
         ("Intro 🎉🎉 with 日本語テスト before the table.\n\n| A | B |\n| :-: | -: |\n| x | y |\n", .center),
     ])
     func tableAlignments(source: String, firstColumn: TableColumnAlignment) {

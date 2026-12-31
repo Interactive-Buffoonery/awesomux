@@ -28,7 +28,7 @@ public enum AttributedMarkdownBuilder {
     /// rendered text (no markup strings, no badge characters).
     public static func build(_ source: String) -> RenderedDocument {
         let frontMatter = MarkdownFrontMatter.parse(source)
-        var ctx = Context(
+        var ctx = MarkdownBuildContext(
             source: source,
             mapper: SourceOffsetMapper(source: source),
             frontMatterRange: frontMatter?.fullRange
@@ -60,7 +60,7 @@ public enum AttributedMarkdownBuilder {
 
 // MARK: - Inline style accumulator
 
-private struct InlineStyle {
+struct MarkdownInlineStyle {
     var bold: Bool = false
     var italic: Bool = false
     var strike: Bool = false
@@ -69,7 +69,7 @@ private struct InlineStyle {
 
 // MARK: - Build context
 
-private struct Context {
+struct MarkdownBuildContext {
     let source: String
     let mapper: SourceOffsetMapper
     let frontMatterRange: Range<Int>?
@@ -126,14 +126,14 @@ private struct Context {
     mutating func emitLeaf(
         text: String,
         style: RunStyle,
-        inline: InlineStyle,
+        inline: MarkdownInlineStyle,
         source: Range<Int>?,
         enclosing: Range<Int>?
     ) {
         pendingMarkRunIndices = []
         let precise: Bool
-        if let sr = source {
-            precise = text.utf8.count == (sr.upperBound - sr.lowerBound)
+        if let range = source {
+            precise = text.utf8.count == (range.upperBound - range.lowerBound)
         } else {
             precise = false
         }
@@ -197,12 +197,12 @@ private struct Context {
             pendingMarkRunIndices = []
         } else if let marker = PlanAnnotationMarker.parse(trimmed) {
             consumeMarker(marker, forcedAnchor: nil)
-        } else if let (n, note) = Self.parseCommentMarker(trimmed) {
+        } else if let (number, note) = Self.parseCommentMarker(trimmed) {
             // Legacy markers have numeric IDs and no author field. Assume
             // user authorship when importing them.
             recordAnnotation(
                 PlanAnnotation(
-                    id: String(n),
+                    id: String(number),
                     author: .user,
                     payload: note,
                     anchor: pendingMarkRunIndices.isEmpty ? .document : .span,
@@ -218,25 +218,25 @@ private struct Context {
     /// pairing left pending by an earlier block, and must not consume it.
     mutating func consumeMarker(_ marker: PlanAnnotationMarker, forcedAnchor: PlanAnnotation.Anchor?) {
         switch marker {
-        case .annotation(let a):
+        case .annotation(let annotation):
             let anchor = forcedAnchor ?? (pendingMarkRunIndices.isEmpty ? .document : .span)
             // Span intents cannot target the whole document; demote rather
             // than guess a target (contract).
             let intent: PlanAnnotationIntent =
-                anchor == .document && a.intent != .comment
+                anchor == .document && annotation.intent != .comment
                 ? .comment
-                : a.intent
+                : annotation.intent
             recordAnnotation(
                 PlanAnnotation(
-                    id: a.id,
-                    author: a.author,
+                    id: annotation.id,
+                    author: annotation.author,
                     intent: intent,
-                    status: a.status,
-                    payload: a.payload,
+                    status: annotation.status,
+                    payload: annotation.payload,
                     anchor: anchor
                 ))
-        case .note(let n):
-            threadNotes.append((n.annotationID, PlanAnnotation.Note(author: n.author, payload: n.payload)))
+        case .note(let note):
+            threadNotes.append((note.annotationID, PlanAnnotation.Note(author: note.author, payload: note.payload)))
         }
     }
 
@@ -285,14 +285,14 @@ private struct Context {
         return result
     }
 
-    static func parseCommentMarker(_ s: String) -> (Int, String)? {
-        guard s.hasPrefix("<!--"), s.hasSuffix("-->") else { return nil }
-        let inner = s.dropFirst(4).dropLast(3).trimmingCharacters(in: .whitespaces)
+    static func parseCommentMarker(_ comment: String) -> (Int, String)? {
+        guard comment.hasPrefix("<!--"), comment.hasSuffix("-->") else { return nil }
+        let inner = comment.dropFirst(4).dropLast(3).trimmingCharacters(in: .whitespaces)
         guard inner.uppercased().hasPrefix("USER COMMENT") else { return nil }
         let after = inner.dropFirst("USER COMMENT".count).trimmingCharacters(in: .whitespaces)
         guard let colon = after.firstIndex(of: ":"),
-            let n = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
-            n > 0  // IDs are positive; reject "0"/"-3" so markID/comments keys stay sane.
+            let number = Int(after[after.startIndex..<colon].trimmingCharacters(in: .whitespaces)),
+            number > 0  // IDs are positive; reject "0"/"-3" so markID/comments keys stay sane.
         else { return nil }
         // CommentMarkerWriter escapes pipes as `\|` so a marker inside a table row
         // can't split the row. Inside a table GFM strips the escape before this
@@ -301,394 +301,6 @@ private struct Context {
         let note = after[after.index(after: colon)...]
             .trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: "\\|", with: "|")
-        return (n, note)
-    }
-
-    // MARK: Block visitor
-
-    func blockIsFrontMatter(_ node: any Markup) -> Bool {
-        guard let frontMatterRange, let range = mapper.byteRange(of: node) else { return false }
-        return frontMatterRange.lowerBound <= range.lowerBound
-            && range.upperBound <= frontMatterRange.upperBound
-    }
-
-    mutating func visitBlock(_ node: any Markup) {
-        switch node {
-        case let h as Heading:
-            for child in h.children {
-                visitInline(child, style: InlineStyle(), heading: h.level, enclosing: mapper.byteRange(of: child))
-            }
-
-        case let p as Paragraph:
-            for child in p.children {
-                visitInline(child, style: InlineStyle(), heading: nil, enclosing: mapper.byteRange(of: child))
-            }
-
-        case let code as CodeBlock:
-            // Trim trailing newline that swift-markdown appends to code strings.
-            let rawCode = code.code
-            let trimmed = rawCode.hasSuffix("\n") ? String(rawCode.dropLast()) : rawCode
-            // Source range spans the entire fenced block (including fences) → preciseMapping = false.
-            let sr = mapper.byteRange(of: code)
-            // The whole info string, so ```` ```diff title="x" ```` still counts.
-            let language = code.language?.split(whereSeparator: \.isWhitespace).first?.lowercased()
-            guard language == "diff" || language == "patch" else {
-                emitLeaf(text: trimmed, style: .code, inline: InlineStyle(), source: sr, enclosing: sr)
-                break
-            }
-            // A diff fence becomes one run per line so the view can color each
-            // line by its prefix. Each line gets its own source range when the
-            // fence body can be located verbatim in the source, so the scroll
-            // anchor's intra-run walk still lands on the line the
-            // reader was on; `enclosing` stays the whole fence so selection
-            // snapping treats it as one unit either way. An indented fence
-            // strips leading whitespace from its lines and cannot be located
-            // verbatim, so it falls back to the block range for every line.
-            let lines = trimmed.split(separator: "\n", omittingEmptySubsequences: false)
-            var cursor = fenceBodyStart(blockRange: sr, body: trimmed)
-            for (index, line) in lines.enumerated() {
-                if index > 0 {
-                    runs.append(
-                        RenderedRun(
-                            text: "\n", style: .blockSeparator, monospaced: true,
-                            sourceRange: nil, enclosingRange: nil, preciseMapping: false
-                        ))
-                }
-                // Past the cap, the remainder is one plain code run: a diff of
-                // half a million two-byte lines fits every byte budget and would
-                // otherwise become a million runs the view has to style.
-                if index == AttributedMarkdownBuilder.maximumDiffFenceLines {
-                    let rest = lines[index...].joined(separator: "\n")
-                    emitLeaf(text: rest, style: .code, inline: InlineStyle(), source: sr, enclosing: sr)
-                    break
-                }
-                let lineRange = cursor.map { $0..<($0 + line.utf8.count) }
-                cursor = cursor.map { $0 + line.utf8.count + 1 }
-                emitLeaf(
-                    text: String(line), style: .diffLine(DiffLineKind(line: line)),
-                    inline: InlineStyle(), source: lineRange ?? sr, enclosing: sr
-                )
-            }
-
-        case let quote as BlockQuote:
-            var first = true
-            for child in quote.children {
-                if !first { emitSeparator() }
-                first = false
-                visitBlock(child)
-            }
-
-        case let list as UnorderedList:
-            // Separate items with a block separator, but NOT after the last item: the
-            // build() loop already inserts a separator before the next top-level block,
-            // and a list that ends the document should not leave an orphan trailing run.
-            var firstItem = true
-            for item in list.listItems {
-                if !firstItem { emitSeparator() }
-                firstItem = false
-                let bullet: String
-                switch item.checkbox {
-                case .checked:
-                    completedTaskCount += 1
-                    taskCount += 1
-                    bullet = "☑\u{00A0}"
-                case .unchecked:
-                    taskCount += 1
-                    bullet = "☐\u{00A0}"
-                case nil:
-                    bullet = "•\u{00A0}"
-                }
-                runs.append(
-                    RenderedRun(
-                        text: bullet,
-                        style: .listBullet,
-                        sourceRange: nil,
-                        enclosingRange: nil,
-                        preciseMapping: false
-                    ))
-                var firstChild = true
-                for child in item.children {
-                    if !firstChild { emitSeparator() }
-                    firstChild = false
-                    visitBlock(child)
-                }
-            }
-
-        case let list as OrderedList:
-            var n = Int(list.startIndex)
-            var firstItem = true
-            for item in list.listItems {
-                if !firstItem { emitSeparator() }
-                firstItem = false
-                let label = "\(n).\u{00A0}"
-                runs.append(
-                    RenderedRun(
-                        text: label,
-                        style: .listNumber("\(n)."),
-                        sourceRange: nil,
-                        enclosingRange: nil,
-                        preciseMapping: false
-                    ))
-                var firstChild = true
-                for child in item.children {
-                    if !firstChild { emitSeparator() }
-                    firstChild = false
-                    visitBlock(child)
-                }
-                n += 1
-            }
-
-        case let table as Table:
-            visitTable(table)
-
-        case let html as HTMLBlock:
-            // A document-level marker nested in a blockquote or list item
-            // (the top-level case is consumed in build() before separators).
-            // Non-annotation HTML blocks keep their old behavior: no runs.
-            _ = consumeAnnotationBlock(html)
-
-        default:
-            for child in node.children { visitBlock(child) }
-        }
-    }
-
-    // MARK: Table visitor
-
-    /// Emit a GFM table as flat cell runs plus synthetic `\t` (between cells) and
-    /// `\n` (end of row) separators. Cell content is emitted through `visitInline`
-    /// so bold/links/inline-code inside cells work AND each cell's text carries its
-    /// own `sourceRange` — keeping cells commentable via source selection.
-    ///
-    /// swift-markdown's typed accessors (`table.head`, `table.body`,
-    /// `columnAlignments`) are internal to the Markdown module, so we traverse the
-    /// public `children` instead: a Table's children are its Head then Body; a
-    /// Head/Row's children are Cells; a Cell's children are inline nodes. Column
-    /// alignment is likewise unreachable via the API, so it's parsed from the
-    /// source delimiter row (`parseColumnAlignments`).
-    mutating func visitTable(_ table: Table) {
-        let serial = tableSerial
-        tableSerial += 1
-
-        let alignments = parseColumnAlignments(for: table)
-        func alignment(forColumn column: Int) -> TableColumnAlignment {
-            column < alignments.count ? alignments[column] : .left
-        }
-
-        var row = 0
-        var firstRow = true
-
-        // A Table's children are [Head, Body]; a Head is itself the header row.
-        for section in table.children {
-            if section is Table.Head {
-                emitTableRow(
-                    section, table: serial, row: row, isHeader: true,
-                    firstRow: &firstRow, alignment: alignment)
-                row += 1
-            } else if section is Table.Body {
-                for bodyRow in section.children {
-                    emitTableRow(
-                        bodyRow, table: serial, row: row, isHeader: false,
-                        firstRow: &firstRow, alignment: alignment)
-                    row += 1
-                }
-            }
-        }
-    }
-
-    /// Emit one table row (a Head or a Body Row). Cells are `\t`-separated within
-    /// the row; the row is terminated by a `\n`. `firstRow` gates the leading
-    /// separator so the first row isn't preceded by a stray newline.
-    mutating func emitTableRow(
-        _ rowNode: any Markup,
-        table: Int,
-        row: Int,
-        isHeader: Bool,
-        firstRow: inout Bool,
-        alignment: (Int) -> TableColumnAlignment
-    ) {
-        if !firstRow {
-            // Terminate the previous row's paragraph. Synthetic: no source range.
-            runs.append(
-                RenderedRun(
-                    text: "\n", style: .blockSeparator,
-                    sourceRange: nil, enclosingRange: nil, preciseMapping: false
-                ))
-        }
-        firstRow = false
-
-        var column = 0
-        for cell in rowNode.children {
-            if column > 0 {
-                // Column break inside the row. Synthetic tab; the row's tab-stop
-                // paragraph style turns it into the next column.
-                runs.append(
-                    RenderedRun(
-                        text: "\t", style: .blockSeparator,
-                        sourceRange: nil, enclosingRange: nil, preciseMapping: false
-                    ))
-            }
-            let style: RunStyle =
-                isHeader
-                ? .tableHeader(table: table, row: row, column: column, alignment: alignment(column))
-                : .tableCell(table: table, row: row, column: column, alignment: alignment(column))
-            emitTableCell(cell, style: style)
-            column += 1
-        }
-    }
-
-    /// Emit a single cell's inline content via `visitInline`, then post-stamp the
-    /// table style onto every run just emitted. Mirrors the mark-stamping trick
-    /// (`handleInlineHTML`) of bookmarking `runs.count` and rewriting by index.
-    /// An empty cell emits no content run; its column is still advanced by the
-    /// surrounding tab/newline separators.
-    mutating func emitTableCell(_ cell: any Markup, style: RunStyle) {
-        let start = runs.count
-        for child in cell.children {
-            visitInline(child, style: InlineStyle(), heading: nil, enclosing: mapper.byteRange(of: child))
-        }
-        for idx in start..<runs.count {
-            // A code run must render monospaced even after re-styling to a table cell.
-            // `.code` lives in `style`, which we overwrite here for grid membership, so
-            // carry the code-ness onto the orthogonal `monospaced` trait first.
-            if case .code = runs[idx].style { runs[idx].monospaced = true }
-            runs[idx].style = style
-        }
-    }
-
-    /// Parse per-column alignment from the table's source delimiter row. The
-    /// `columnAlignments` API is internal to swift-markdown, so we read the second
-    /// line of the table's source range (the `| :- | -: |` separator) and classify
-    /// each column by its leading/trailing colon. Returns `.left` for any column
-    /// whose delimiter has no colon, and an empty array if the delimiter can't be
-    /// located (callers default missing columns to `.left`).
-    func parseColumnAlignments(for table: Table) -> [TableColumnAlignment] {
-        // Slice the source's UTF-8 view instead of materializing every document
-        // byte once per table (N tables used to mean N full-document copies).
-        guard let range = mapper.byteRange(of: table),
-            range.upperBound <= source.utf8.count
-        else { return [] }
-        let tableText = String(
-            decoding: source.utf8.dropFirst(range.lowerBound).prefix(range.count),
-            as: UTF8.self
-        )
-        // Split on any newline CHARACTER, not the "\n" scalar: in Swift `\r\n` is a
-        // single grapheme cluster, so `split(separator: "\n")` never matches in a
-        // CRLF file and the whole table collapses to one "line" — every column
-        // silently loses its alignment.
-        let lines = tableText.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        guard lines.count >= 2 else { return [] }
-        // A GFM delimiter cell contains only `-`, `:`, and spaces. Splitting the raw
-        // line on `|` and keeping ONLY cells that match that shape drops any block
-        // prefix (`> ` for a blockquoted table, list indentation) that would otherwise
-        // become a phantom leading column and shift every real column's alignment.
-        let delimiterCell = Set(":- \t")
-        return lines[1]
-            .split(separator: "|", omittingEmptySubsequences: true)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { cell in !cell.isEmpty && cell.allSatisfy { delimiterCell.contains($0) } && cell.contains("-") }
-            .map { trimmed -> TableColumnAlignment in
-                let leading = trimmed.hasPrefix(":")
-                let trailing = trimmed.hasSuffix(":")
-                switch (leading, trailing) {
-                case (true, true): return .center
-                case (false, true): return .right
-                default: return .left
-                }
-            }
-    }
-
-    // MARK: Inline visitor
-
-    mutating func visitInline(
-        _ node: any Markup,
-        style: InlineStyle,
-        heading: Int?,
-        enclosing: Range<Int>?
-    ) {
-        switch node {
-        case let t as Text:
-            let runStyle: RunStyle = heading.map { .heading(level: $0) } ?? .body
-            emitLeaf(
-                text: t.string,
-                style: runStyle,
-                inline: style,
-                source: mapper.byteRange(of: t),
-                enclosing: enclosing
-            )
-
-        case let c as InlineCode:
-            // Use the outer node range (including backticks) so preciseMapping = false.
-            let outerRange = mapper.byteRange(of: c)
-            emitLeaf(
-                text: c.code,
-                style: .code,
-                inline: style,
-                source: outerRange,
-                enclosing: enclosing ?? outerRange
-            )
-
-        case let s as Strong:
-            var childStyle = style
-            childStyle.bold = true
-            for child in s.children {
-                visitInline(child, style: childStyle, heading: heading, enclosing: enclosing)
-            }
-
-        case let e as Emphasis:
-            var childStyle = style
-            childStyle.italic = true
-            for child in e.children {
-                visitInline(child, style: childStyle, heading: heading, enclosing: enclosing)
-            }
-
-        case let s as Strikethrough:
-            var childStyle = style
-            childStyle.strike = true
-            for child in s.children {
-                visitInline(child, style: childStyle, heading: heading, enclosing: enclosing)
-            }
-
-        case let l as Link:
-            var childStyle = style
-            childStyle.link = l.destination
-            for child in l.children {
-                visitInline(child, style: childStyle, heading: heading, enclosing: enclosing)
-            }
-
-        case is SoftBreak:
-            runs.append(
-                RenderedRun(
-                    text: " ",
-                    style: .blockSeparator,
-                    sourceRange: nil,
-                    enclosingRange: nil,
-                    preciseMapping: false
-                ))
-
-        case is LineBreak:
-            runs.append(
-                RenderedRun(
-                    text: "\n",
-                    style: .blockSeparator,
-                    sourceRange: nil,
-                    enclosingRange: nil,
-                    preciseMapping: false
-                ))
-
-        case let html as InlineHTML:
-            handleInlineHTML(html.rawHTML)
-
-        case let image as Image:
-            // Emit alt text as plain body run; no image loading.
-            let alt = image.plainText
-            if !alt.isEmpty {
-                emitLeaf(text: alt, style: .body, inline: style, source: mapper.byteRange(of: image), enclosing: enclosing)
-            }
-
-        default:
-            for child in node.children {
-                visitInline(child, style: style, heading: heading, enclosing: enclosing)
-            }
-        }
+        return (number, note)
     }
 }

@@ -41,137 +41,189 @@ public enum BridgeHelperCommand {
             return 0
         }
 
+        func contextProvider() -> Context? {
+            loadContext(environment: environment, readState: readState)
+        }
+
         if arguments == ["--self-check"] {
-            // Exit codes distinguish custody from round-trip failure even
-            // when the exec channel discards stderr.
-            guard let context = loadContext(environment: environment, readState: readState) else {
-                errorOutput("awesoMuxBridgeHelper: bridge unavailable")
-                return SelfCheckExit.unavailable
-            }
-            guard supportedBridgeProtocols.contains(context.state.proto) else {
-                errorOutput("awesoMuxBridgeHelper: incompatible protocol")
-                return SelfCheckExit.incompatibleProtocol
-            }
-            do {
-                let connection = try connect(context.state, context.session)
-                try connection.handshake(proto: context.state.proto, helper: helperVersion, wallNow: now())
-                return 0
-            } catch {
-                errorOutput("awesoMuxBridgeHelper: handshake failed")
-                return SelfCheckExit.handshakeFailed
-            }
+            return selfCheck(contextProvider: contextProvider, connect: connect, now: now, errorOutput: errorOutput)
         }
 
         if arguments.first == "receive-handoff" {
-            guard let handoff = parseHandoffArguments(arguments) else {
-                errorOutput("awesoMuxBridgeHelper: invalid handoff arguments")
-                return 64
-            }
-            do {
-                let receipt = try receiveHandoff(handoff.session, handoff.name, handoff.expectedBytes)
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.withoutEscapingSlashes]
-                guard let data = try? encoder.encode(receipt),
-                    let line = String(data: data, encoding: .utf8)
-                else {
-                    errorOutput("awesoMuxBridgeHelper: handoff failed")
-                    return 1
-                }
-                output(line)
-                return 0
-            } catch {
-                errorOutput("awesoMuxBridgeHelper: handoff failed")
-                return 1
-            }
+            return receiveFile(arguments: arguments, receiveHandoff: receiveHandoff, output: output, errorOutput: errorOutput)
         }
 
         if arguments.first == "foreground-liveness" {
-            guard arguments.count == 3,
-                arguments[1] == "--session",
-                TerminalSessionID.isValid(arguments[2])
-            else {
-                errorOutput("awesoMuxBridgeHelper: invalid liveness arguments")
-                return 64
-            }
-            guard let report = try? probeLiveness(arguments[2]),
-                let data = try? report.encoded(),
+            return reportLiveness(arguments: arguments, probeLiveness: probeLiveness, output: output, errorOutput: errorOutput)
+        }
+
+        if arguments.first == "browser-open" {
+            return openBrowser(arguments: arguments, contextProvider: contextProvider, connect: connect, now: now, errorOutput: errorOutput)
+        }
+
+        if arguments.count == 2, arguments[0] == "--emit" {
+            return emitFixture(arguments: arguments, contextProvider: contextProvider, connect: connect, now: now)
+        }
+
+        return 0
+    }
+}
+
+extension BridgeHelperCommand {
+    private static func selfCheck(
+        contextProvider: () -> Context?,
+        connect: (BridgeStateFile, String) throws -> HelperConnection,
+        now: @escaping () -> Date,
+        errorOutput: (String) -> Void
+    ) -> Int32 {
+        // Exit codes distinguish custody from round-trip failure even
+        // when the exec channel discards stderr.
+        guard let context = contextProvider() else {
+            errorOutput("awesoMuxBridgeHelper: bridge unavailable")
+            return SelfCheckExit.unavailable
+        }
+        guard supportedBridgeProtocols.contains(context.state.proto) else {
+            errorOutput("awesoMuxBridgeHelper: incompatible protocol")
+            return SelfCheckExit.incompatibleProtocol
+        }
+        do {
+            let connection = try connect(context.state, context.session)
+            try connection.handshake(proto: context.state.proto, helper: helperVersion, wallNow: now())
+            return 0
+        } catch {
+            errorOutput("awesoMuxBridgeHelper: handshake failed")
+            return SelfCheckExit.handshakeFailed
+        }
+    }
+
+    private static func receiveFile(
+        arguments: [String],
+        receiveHandoff: (String, String, Int) throws -> HandoffReceiver.Receipt,
+        output: (String) -> Void,
+        errorOutput: (String) -> Void
+    ) -> Int32 {
+        guard let handoff = parseHandoffArguments(arguments) else {
+            errorOutput("awesoMuxBridgeHelper: invalid handoff arguments")
+            return 64
+        }
+        do {
+            let receipt = try receiveHandoff(handoff.session, handoff.name, handoff.expectedBytes)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.withoutEscapingSlashes]
+            guard let data = try? encoder.encode(receipt),
                 let line = String(data: data, encoding: .utf8)
             else {
-                errorOutput("awesoMuxBridgeHelper: liveness probe failed")
+                errorOutput("awesoMuxBridgeHelper: handoff failed")
                 return 1
             }
             output(line)
             return 0
+        } catch {
+            errorOutput("awesoMuxBridgeHelper: handoff failed")
+            return 1
         }
+    }
 
-        if arguments.first == "browser-open" {
-            let suppliedURL = arguments.dropFirst().first ?? ""
-            guard let request = parseBrowserArguments(arguments) else {
-                errorOutput("awesoMuxBridgeHelper: invalid browser request")
-                if !suppliedURL.isEmpty { errorOutput(copyableBrowserURL(suppliedURL)) }
-                return 64
-            }
-            guard let context = loadContext(environment: environment, readState: readState) else {
-                return browserFailure("bridge unavailable", url: request.url, output: errorOutput)
-            }
-            do {
-                let connection = try connect(context.state, context.session)
-                let macTime = try connection.handshake(proto: browserProtocol, helper: helperVersion, wallNow: now())
-                let requestID = UUID().uuidString
-                // Expiry is evaluated by the Mac, whose clock can differ from this host's.
-                let expiresAt = macTime.addingTimeInterval(request.timeout).timeIntervalSince1970
-                try connection.send(
-                    BridgeEnvelope(
-                        token: context.state.token,
-                        session: context.session,
-                        id: requestID,
-                        ts: now().timeIntervalSince1970,
-                        message: .browserOpenRequest(
-                            BrowserOpenRequest(url: request.url, expiresAt: expiresAt)
-                        )
+    private static func reportLiveness(
+        arguments: [String],
+        probeLiveness: (String) throws -> RemoteForegroundLivenessReport,
+        output: (String) -> Void,
+        errorOutput: (String) -> Void
+    ) -> Int32 {
+        guard arguments.count == 3,
+            arguments[1] == "--session",
+            TerminalSessionID.isValid(arguments[2])
+        else {
+            errorOutput("awesoMuxBridgeHelper: invalid liveness arguments")
+            return 64
+        }
+        guard let report = try? probeLiveness(arguments[2]),
+            let data = try? report.encoded(),
+            let line = String(data: data, encoding: .utf8)
+        else {
+            errorOutput("awesoMuxBridgeHelper: liveness probe failed")
+            return 1
+        }
+        output(line)
+        return 0
+    }
+
+    private static func openBrowser(
+        arguments: [String],
+        contextProvider: () -> Context?,
+        connect: (BridgeStateFile, String) throws -> HelperConnection,
+        now: @escaping () -> Date,
+        errorOutput: (String) -> Void
+    ) -> Int32 {
+        let suppliedURL = arguments.dropFirst().first ?? ""
+        guard let request = parseBrowserArguments(arguments) else {
+            errorOutput("awesoMuxBridgeHelper: invalid browser request")
+            if !suppliedURL.isEmpty { errorOutput(copyableBrowserURL(suppliedURL)) }
+            return 64
+        }
+        guard let context = contextProvider() else {
+            return browserFailure("bridge unavailable", url: request.url, output: errorOutput)
+        }
+        do {
+            let connection = try connect(context.state, context.session)
+            let macTime = try connection.handshake(proto: browserProtocol, helper: helperVersion, wallNow: now())
+            let requestID = UUID().uuidString
+            // Expiry is evaluated by the Mac, whose clock can differ from this host's.
+            let expiresAt = macTime.addingTimeInterval(request.timeout).timeIntervalSince1970
+            try connection.send(
+                BridgeEnvelope(
+                    token: context.state.token,
+                    session: context.session,
+                    id: requestID,
+                    ts: now().timeIntervalSince1970,
+                    message: .browserOpenRequest(
+                        BrowserOpenRequest(url: request.url, expiresAt: expiresAt)
                     )
                 )
-                let deadline = connection.monotonicNow().addingTimeInterval(request.timeout)
-                let envelope = try connection.readBrowserResult(requestID: requestID, deadline: deadline)
-                guard case .browserOpenResult(let result) = envelope.message else {
-                    return browserFailure("invalid response", url: request.url, output: errorOutput)
-                }
-                guard result.outcome == .opened else {
-                    return browserFailure(result.outcome.rawValue, url: request.url, output: errorOutput)
-                }
-                return 0
-            } catch HelperConnection.ConnectionError.busy {
-                return browserFailure("busy", url: request.url, output: errorOutput)
-            } catch HelperConnection.ConnectionError.timedOut {
-                return browserFailure("expired", url: request.url, output: errorOutput)
-            } catch {
-                return browserFailure("disconnected", url: request.url, output: errorOutput)
+            )
+            let deadline = connection.monotonicNow().addingTimeInterval(request.timeout)
+            let envelope = try connection.readBrowserResult(requestID: requestID, deadline: deadline)
+            guard case .browserOpenResult(let result) = envelope.message else {
+                return browserFailure("invalid response", url: request.url, output: errorOutput)
             }
-        }
-
-        if arguments.count == 2, arguments[0] == "--emit" {
-            guard let context = loadContext(environment: environment, readState: readState),
-                supportedBridgeProtocols.contains(context.state.proto),
-                let contents = try? BoundedUTF8FileReader.read(path: arguments[1])
-            else {
-                return 0
-            }
-            do {
-                let connection = try connect(context.state, context.session)
-                try connection.handshake(proto: context.state.proto, helper: helperVersion, wallNow: now())
-                let envelopes = contents.split(whereSeparator: \.isNewline).compactMap {
-                    BridgeFixtureEvent.parse(
-                        line: String($0), token: context.state.token, session: context.session, now: now()
-                    )
-                }
-                try run(envelopes: envelopes, on: connection, context: context, now: now)
-            } catch {
-                // Provider hooks and fixture smoke both inherit the bridge's
-                // fail-silent availability contract.
+            guard result.outcome == .opened else {
+                return browserFailure(result.outcome.rawValue, url: request.url, output: errorOutput)
             }
             return 0
+        } catch HelperConnection.ConnectionError.busy {
+            return browserFailure("busy", url: request.url, output: errorOutput)
+        } catch HelperConnection.ConnectionError.timedOut {
+            return browserFailure("expired", url: request.url, output: errorOutput)
+        } catch {
+            return browserFailure("disconnected", url: request.url, output: errorOutput)
         }
+    }
 
+    private static func emitFixture(
+        arguments: [String],
+        contextProvider: () -> Context?,
+        connect: (BridgeStateFile, String) throws -> HelperConnection,
+        now: @escaping () -> Date
+    ) -> Int32 {
+        guard let context = contextProvider(),
+            supportedBridgeProtocols.contains(context.state.proto),
+            let contents = try? BoundedUTF8FileReader.read(path: arguments[1])
+        else {
+            return 0
+        }
+        do {
+            let connection = try connect(context.state, context.session)
+            try connection.handshake(proto: context.state.proto, helper: helperVersion, wallNow: now())
+            let envelopes = contents.split(whereSeparator: \.isNewline).compactMap {
+                BridgeFixtureEvent.parse(
+                    line: String($0), token: context.state.token, session: context.session, now: now()
+                )
+            }
+            try run(envelopes: envelopes, on: connection, context: context, now: now)
+        } catch {
+            // Provider hooks and fixture smoke both inherit the bridge's
+            // fail-silent availability contract.
+        }
         return 0
     }
 
@@ -239,9 +291,15 @@ public enum BridgeHelperCommand {
         }.joined()
     }
 
+    private struct HandoffArguments {
+        let session: String
+        let name: String
+        let expectedBytes: Int
+    }
+
     private static func parseHandoffArguments(
         _ arguments: [String]
-    ) -> (session: String, name: String, expectedBytes: Int)? {
+    ) -> HandoffArguments? {
         guard arguments.count == 7,
             arguments[0] == "receive-handoff",
             arguments[1] == "--session",
@@ -256,10 +314,10 @@ public enum BridgeHelperCommand {
         else {
             return nil
         }
-        return (arguments[2], arguments[4], expectedBytes)
+        return HandoffArguments(session: arguments[2], name: arguments[4], expectedBytes: expectedBytes)
     }
 
-    private struct Context {
+    struct Context {
         let state: BridgeStateFile
         let session: String
     }
@@ -276,75 +334,9 @@ public enum BridgeHelperCommand {
         }
         return Context(state: state, session: session)
     }
+}
 
-    private static func run(
-        envelopes: [BridgeEnvelope],
-        on connection: HelperConnection,
-        context: Context,
-        now: @escaping () -> Date
-    ) throws {
-        var runtime = HelperPermissionRuntime(token: context.state.token, session: context.session)
-        var requestDeadlines: [String: Date] = [:]
-
-        for envelope in envelopes {
-            guard case .permissionRequest(let request) = envelope.message else {
-                // A fixture cannot turn the helper into an app-side sender.
-                if case .permissionDecision = envelope.message { continue }
-                try connection.send(envelope)
-                continue
-            }
-
-            switch runtime.admit(envelope: envelope, now: now()) {
-            case .overflow(_, let resolved):
-                try connection.send(resolved)
-            case .rejected:
-                continue
-            case .admitted:
-                requestDeadlines[envelope.id] = Date(timeIntervalSince1970: request.expiresAt)
-                try connection.send(envelope)
-            }
-        }
-
-        while runtime.pendingCount > 0 {
-            let liveDeadlines = requestDeadlines.filter { runtime.peek(id: $0.key) != nil }
-            guard let wallDeadline = liveDeadlines.values.min() else { break }
-            let monotonicDeadline = connection.monotonicNow().addingTimeInterval(
-                max(0, wallDeadline.timeIntervalSince(now()))
-            )
-
-            do {
-                while let decision = try connection.readPermissionDecision(deadline: monotonicDeadline) {
-                    guard let outcome = runtime.acceptDecision(decision, now: now()) else { continue }
-                    if case .expired = outcome {
-                        try connection.send(
-                            expiredEnvelope(
-                                requestID: decisionID(decision) ?? "", context: context, now: now()
-                            ))
-                    }
-                    break
-                }
-            } catch HelperConnection.ConnectionError.timedOut {
-                for resolved in runtime.sweepExpired(now: wallDeadline) { try connection.send(resolved) }
-            } catch {
-                _ = runtime.connectionLost()
-                throw error
-            }
-        }
-    }
-
-    private static func decisionID(_ envelope: BridgeEnvelope) -> String? {
-        guard case .permissionDecision(let decision) = envelope.message else { return nil }
-        return decision.inReplyTo
-    }
-
-    private static func expiredEnvelope(requestID: String, context: Context, now: Date) -> BridgeEnvelope {
-        BridgeEnvelope(
-            token: context.state.token, session: context.session, id: UUID().uuidString,
-            ts: now.timeIntervalSince1970,
-            message: .permissionResolved(PermissionResolved(inReplyTo: requestID, reason: .expired))
-        )
-    }
-
+extension BridgeHelperCommand {
     public static func writeStandardOutput(_ message: String) {
         writeLine(message, to: .standardOutput)
     }
