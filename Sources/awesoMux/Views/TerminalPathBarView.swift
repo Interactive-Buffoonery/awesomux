@@ -38,6 +38,10 @@ struct TerminalPathBarView: View {
     var liveTitles: LiveTitles = .unavailable
     @Binding var presentedMenu: PathBarMenu?
 
+    // The render key feeds nonisolated equality. Read the binding directly
+    // because SwiftUI isolates the synthesized accessor to the main actor.
+    nonisolated var presentedMenuForComparison: PathBarMenu? { _presentedMenu.wrappedValue }
+
     @State var model: TerminalPathBarModel = .placeholder
     @State var installedIDEs: [InstalledIDE] = []
     @State var ideTargetURLForOpenMenu: URL?

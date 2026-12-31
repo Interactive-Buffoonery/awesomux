@@ -201,9 +201,7 @@ extension TerminalPathBarView: Equatable {
             isCommandBridgeEnabled: isCommandBridgeEnabled,
             isOpenInIDEEnabled: isOpenInIDEEnabled,
             idePriority: idePriority,
-            // Read through the wrapper storage: the `presentedMenu` accessor is
-            // main-actor isolated, and this key feeds a nonisolated `==`.
-            presentedMenu: _presentedMenu.wrappedValue,
+            presentedMenu: presentedMenuForComparison,
             isWindowActive: isWindowActive,
             accent: accent
         )

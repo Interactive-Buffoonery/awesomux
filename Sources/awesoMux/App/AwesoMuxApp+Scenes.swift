@@ -14,10 +14,7 @@ extension AwesoMuxApp {
     @SceneBuilder
     package var body: some Scene {
         let remoteAdditionalSSHFeaturesRequest = sshFeaturesPresenter.request
-        let sshFeaturesBinding = Binding(
-            get: { remoteAdditionalSSHFeaturesRequest },
-            set: { sshFeaturesPresenter.request = $0 }
-        )
+        let sshFeaturesBinding = Binding(get: { remoteAdditionalSSHFeaturesRequest }, set: { sshFeaturesPresenter.request = $0 })
 
         Window("awesoMux", id: AwesoMuxSceneID.primary) {
             let rootContent = primaryWindowContent(sshFeaturesBinding: sshFeaturesBinding)
