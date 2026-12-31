@@ -6,7 +6,7 @@ import Testing
 @testable import AwesoMuxCore
 @testable import awesoMux
 
-extension SessionPersistenceSerializationDomainTests {
+extension SessionPersistenceDomainTests {
     @MainActor
     @Suite("AgentTranscriptStore")
     struct AgentTranscriptStoreTests {

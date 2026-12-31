@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import awesoMux
 
-extension SessionPersistenceSerializationDomainTests {
+extension SessionPersistenceDomainTests {
     @MainActor
     @Suite("Session persistence checkpoint progress")
     struct SessionPersistenceCheckpointTests {
