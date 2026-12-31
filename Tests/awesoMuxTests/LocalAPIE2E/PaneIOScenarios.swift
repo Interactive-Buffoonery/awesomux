@@ -43,8 +43,26 @@
             let observer = try access.registerAgent(name: "Pane observer", scope: .workspace(back.id))
             let controller = try access.registerAgent(name: "Pane controller", level: .control, scope: .workspace(back.id))
             try access.setGloballyEnabled(true)
-            let authorization = access.runtimeAuthority.provider
             let probe = ReadProbe()
+            let server = try startPaneServer(profile: profile, access: access, store: store, runtime: runtime, probe: probe)
+            defer { server.stop() }
+
+            let scenario = PaneIOJourney(
+                helper: helper, profile: profile, artifact: artifact, pane: pane, remote: remote, front: front, back: back, store: store,
+                runtime: runtime, access: access, controller: controller, observer: observer, probe: probe, check: check)
+            let target = try await scenario.checkHeadlessAccess()
+            try await scenario.checkPaste(target)
+            try await scenario.checkKeyDelivery()
+            try await scenario.checkReadRaces(target)
+            try await scenario.checkPromptHandling(target)
+            return checks
+        }
+
+        @available(macOS 26.0, *)
+        @MainActor private static func startPaneServer(
+            profile: String, access: LocalAPIAccessStore, store: SessionStore, runtime: GhosttyRuntime, probe: ReadProbe
+        ) throws -> LocalAPIServer {
+            let authorization = access.runtimeAuthority.provider
             let server = try LocalAPIServer(profile: profile, authorization: authorization) { request, instance, lease in
                 store.bindLocalAPIInstance(instance)
                 guard let operation = LocalAPIOperation(rawValue: request.operation), operation.isPaneIO else {
@@ -75,17 +93,7 @@
                 return await read.value
             }
             server.start()
-            defer { server.stop() }
-
-            let scenario = PaneIOJourney(
-                helper: helper, profile: profile, artifact: artifact, pane: pane, remote: remote, front: front, back: back, store: store,
-                runtime: runtime, access: access, controller: controller, observer: observer, probe: probe, check: check)
-            let target = try await scenario.checkHeadlessAccess()
-            try await scenario.checkPaste(target)
-            try await scenario.checkKeyDelivery()
-            try await scenario.checkReadRaces(target)
-            try await scenario.checkPromptHandling(target)
-            return checks
+            return server
         }
 
         @MainActor private static func preparePaneEnvironment(_ artifact: URL) throws {

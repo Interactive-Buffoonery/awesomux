@@ -47,6 +47,21 @@ extension LocalAPIE2E {
         let scoped = try access.registerAgent(name: "Scoped controller", level: .control, scope: .workspace(firstWorkspace.id))
         let controller = try access.registerAgent(name: "Layout controller", level: .control, scope: .allWorkspaces)
         try access.setGloballyEnabled(true)
+        let server = try startLayoutServer(profile: profile, access: access, store: store, callbacks: callbacks)
+        defer { server.stop() }
+        let scenario = LayoutJourney(
+            helper: helper, profile: profile, shell: shell, firstAnchor: firstAnchor, secondAnchor: secondAnchor, remote: remote,
+            firstWorkspace: firstWorkspace, secondWorkspace: secondWorkspace, remoteWorkspace: remoteWorkspace, store: store,
+            callbacks: callbacks, controller: controller, observer: observer, scoped: scoped, check: check)
+        try await scenario.checkAccess()
+        let worker = try await scenario.createWorker()
+        try await scenario.checkWorkerLifecycle(worker)
+        return checks
+    }
+
+    @MainActor private static func startLayoutServer(
+        profile: String, access: LocalAPIAccessStore, store: SessionStore, callbacks: LayoutCallbacks
+    ) throws -> LocalAPIServer {
         let server = try LocalAPIServer(profile: profile, authorization: access.runtimeAuthority.provider) { request, instance, lease in
             store.localAPILayoutResponse(
                 request, instance: instance, lease: lease,
@@ -57,15 +72,7 @@ extension LocalAPIE2E {
             )
         }
         server.start()
-        defer { server.stop() }
-        let scenario = LayoutJourney(
-            helper: helper, profile: profile, shell: shell, firstAnchor: firstAnchor, secondAnchor: secondAnchor, remote: remote,
-            firstWorkspace: firstWorkspace, secondWorkspace: secondWorkspace, remoteWorkspace: remoteWorkspace, store: store,
-            callbacks: callbacks, controller: controller, observer: observer, scoped: scoped, check: check)
-        try await scenario.checkAccess()
-        let worker = try await scenario.createWorker()
-        try await scenario.checkWorkerLifecycle(worker)
-        return checks
+        return server
     }
 
     @MainActor private struct LayoutJourney {

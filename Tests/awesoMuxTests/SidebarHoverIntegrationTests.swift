@@ -118,56 +118,81 @@ struct SidebarHoverIntegrationTests {
             sessionID: other.id, sessionStore: store, coordinator: coordinator,
             setTargeted: { _ in })
         let provider = NSItemProvider(object: "pane" as NSString)
-        var completion: (@MainActor (PaneDragItem?) -> Void)?
-        let staleID = coordinator.begin(sessionID: source.id, paneID: first.id)
-        #expect(delegate.canAcceptDrop)
-        #expect(!wrongRow.canAcceptDrop)
-        #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
-        coordinator.end()
-        _ = coordinator.begin(sessionID: source.id, paneID: second.id)
-        coordinator.end()
-        let decoded1 = try #require(completion)
-        decoded1(PaneDragItem(sessionID: source.id, paneID: first.id, dragID: staleID))
-        #expect(store.groups[0].sessions.count == 2)
-        #expect(store.session(id: source.id)?.layout.paneIDs == [first.id, second.id])
+        let drag = DropFixture(
+            first: first, second: second, source: source, other: other, store: store, coordinator: coordinator,
+            delegate: delegate, provider: provider)
+        try drag.checkRejectedDrops(wrongRow: wrongRow)
+        try drag.checkAcceptedAndClosedDrops()
+        try checkRemoteDrop(coordinator: coordinator, second: second)
+    }
 
-        let rejectedID = coordinator.begin(sessionID: source.id, paneID: first.id)
-        #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
-        let decoded2 = try #require(completion)
-        decoded2(PaneDragItem(sessionID: other.id, paneID: first.id, dragID: rejectedID))
-        #expect(store.groups[0].sessions.count == 2)
-        _ = coordinator.begin(sessionID: source.id, paneID: first.id)
-        #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
-        let decoded3 = try #require(completion)
-        decoded3(nil)
-        #expect(store.groups[0].sessions.count == 2)
+    @MainActor private struct DropFixture {
+        let first: TerminalPane
+        let second: TerminalPane
+        let source: TerminalSession
+        let other: TerminalSession
+        let store: SessionStore
+        let coordinator: PaneDragCoordinator
+        let delegate: SidebarPaneDropDelegate
+        let provider: NSItemProvider
 
-        let acceptedID = coordinator.begin(sessionID: source.id, paneID: first.id)
-        #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
-        coordinator.end()
-        let decoded4 = try #require(completion)
-        decoded4(PaneDragItem(sessionID: source.id, paneID: first.id, dragID: acceptedID))
-        let moved = try #require(store.groups[0].sessions.dropFirst().first)
-        #expect(store.groups[0].sessions.map(\.id) == [source.id, moved.id, other.id])
-        #expect(store.selectedSessionID == moved.id)
-        #expect(moved.activePaneID == first.id)
-        #expect(moved.layout.pane(id: first.id)?.terminalSessionID == first.terminalSessionID)
-        #expect(moved.moveOrigin?.sourceSessionID == source.id)
-        _ = coordinator.begin(sessionID: source.id, paneID: second.id)
-        #expect(!delegate.canAcceptDrop)
-        coordinator.end()
-        #expect(store.returnPaneToSourceWorkspace(sessionID: moved.id))
-        #expect(store.session(id: source.id)?.layout.paneIDs == [first.id, second.id])
-        let closedID = coordinator.begin(sessionID: source.id, paneID: first.id)
-        #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
-        _ = store.closePane(id: first.id, in: source.id)
-        let decoded5 = try #require(completion)
-        decoded5(PaneDragItem(sessionID: source.id, paneID: first.id, dragID: closedID))
-        #expect(store.groups[0].sessions.count == 2)
-        _ = coordinator.begin(sessionID: UUID(), paneID: second.id)
-        #expect(!delegate.canAcceptDrop)
-        coordinator.end()
+        func checkRejectedDrops(wrongRow: SidebarPaneDropDelegate) throws {
+            var completion: (@MainActor (PaneDragItem?) -> Void)?
+            let staleID = coordinator.begin(sessionID: source.id, paneID: first.id)
+            #expect(delegate.canAcceptDrop)
+            #expect(!wrongRow.canAcceptDrop)
+            #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
+            coordinator.end()
+            _ = coordinator.begin(sessionID: source.id, paneID: second.id)
+            coordinator.end()
+            let decoded1 = try #require(completion)
+            decoded1(PaneDragItem(sessionID: source.id, paneID: first.id, dragID: staleID))
+            #expect(store.groups[0].sessions.count == 2)
+            #expect(store.session(id: source.id)?.layout.paneIDs == [first.id, second.id])
 
+            let rejectedID = coordinator.begin(sessionID: source.id, paneID: first.id)
+            #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
+            let decoded2 = try #require(completion)
+            decoded2(PaneDragItem(sessionID: other.id, paneID: first.id, dragID: rejectedID))
+            #expect(store.groups[0].sessions.count == 2)
+            _ = coordinator.begin(sessionID: source.id, paneID: first.id)
+            #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
+            let decoded3 = try #require(completion)
+            decoded3(nil)
+            #expect(store.groups[0].sessions.count == 2)
+        }
+
+        func checkAcceptedAndClosedDrops() throws {
+            var completion: (@MainActor (PaneDragItem?) -> Void)?
+            let acceptedID = coordinator.begin(sessionID: source.id, paneID: first.id)
+            #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
+            coordinator.end()
+            let decoded4 = try #require(completion)
+            decoded4(PaneDragItem(sessionID: source.id, paneID: first.id, dragID: acceptedID))
+            let moved = try #require(store.groups[0].sessions.dropFirst().first)
+            #expect(store.groups[0].sessions.map(\.id) == [source.id, moved.id, other.id])
+            #expect(store.selectedSessionID == moved.id)
+            #expect(moved.activePaneID == first.id)
+            #expect(moved.layout.pane(id: first.id)?.terminalSessionID == first.terminalSessionID)
+            #expect(moved.moveOrigin?.sourceSessionID == source.id)
+            _ = coordinator.begin(sessionID: source.id, paneID: second.id)
+            #expect(!delegate.canAcceptDrop)
+            coordinator.end()
+            #expect(store.returnPaneToSourceWorkspace(sessionID: moved.id))
+            #expect(store.session(id: source.id)?.layout.paneIDs == [first.id, second.id])
+            let closedID = coordinator.begin(sessionID: source.id, paneID: first.id)
+            #expect(delegate.performDrop(from: provider, decode: { _, callback in completion = callback }))
+            _ = store.closePane(id: first.id, in: source.id)
+            let decoded5 = try #require(completion)
+            decoded5(PaneDragItem(sessionID: source.id, paneID: first.id, dragID: closedID))
+            #expect(store.groups[0].sessions.count == 2)
+            _ = coordinator.begin(sessionID: UUID(), paneID: second.id)
+            #expect(!delegate.canAcceptDrop)
+            coordinator.end()
+        }
+    }
+
+    private func checkRemoteDrop(coordinator: PaneDragCoordinator, second: TerminalPane) throws {
         let remote = TerminalPane(
             title: "remote", workingDirectory: "~",
             executionPlan: .ssh(SSHExecution(target: try #require(RemoteTarget(user: "test", host: "example.com")))))
@@ -185,7 +210,9 @@ struct SidebarHoverIntegrationTests {
         #expect(!remoteDelegate.canAcceptDrop)
         coordinator.end()
     }
+}
 
+extension SidebarHoverIntegrationTests {
     @Test(arguments: ["missing", "hidden", "refusing", "accepting"])
     func emptyDetailFocus(scenario: String) {
         let root = NSView()

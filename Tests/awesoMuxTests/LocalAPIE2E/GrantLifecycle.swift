@@ -162,6 +162,10 @@ extension LocalAPIE2E.GrantJourney {
             "retired phone pairings drop on load and agent grants survive"
         )
         mixedStore.relinquishAuthority()
+        try checkLegacySchema(currentData: currentData, accessFile: accessFile)
+    }
+
+    private func checkLegacySchema(currentData: Data, accessFile: URL) throws {
         guard var legacy = try JSONSerialization.jsonObject(with: currentData) as? [String: Any],
             var legacyConnections = legacy["connections"] as? [[String: Any]]
         else { throw E2EFailure(message: "Could not prepare legacy access state fixture") }

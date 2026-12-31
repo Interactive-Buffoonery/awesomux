@@ -113,13 +113,17 @@ extension LocalAPIE2E {
         let version = try await scenario.checkTranscript()
         try await scenario.checkAuthorizationChanges(version: version)
         try await scenario.checkIdentityChanges()
+        try writeContextReport(checks, to: artifact)
+        return checks
+    }
+
+    private static func writeContextReport(_ checks: [String], to artifact: URL) throws {
         try JSONSerialization.data(
             withJSONObject: [
                 "kind": "socket/helper exact-context E2E; provider and terminal fixtures",
                 "checks": checks, "nativeHistoryProof": "separate native artifact required",
             ], options: [.prettyPrinted, .sortedKeys]
         ).write(to: artifact.appending(path: "context-report.json"))
-        return checks
     }
 
     @MainActor private static func contextEvent(

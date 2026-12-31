@@ -519,38 +519,13 @@ extension BridgeAttachPreflightTests {
         let runtime = makeSuspendedRuntime(
             timeline: timeline, publishGate: publishGate, teardownGate: teardownGate, factoryCounter: factoryCounter)
         let ledger = runtime.bridgeSocketLedger
-        let pane = TerminalPane(
-            title: "bridge",
-            workingDirectory: "/tmp",
-            executionPlan: .local
-        )
-        let session = TerminalSession(
-            title: "session",
-            workingDirectory: "/tmp",
-            layout: .pane(pane),
-            activePaneID: pane.id
-        )
-        let store = SessionStore(
-            groups: [SessionGroup(name: "awesoMux", sessions: [session])],
-            selectedSessionID: session.id
-        )
-
-        let originalActor = runtime.bridgeAttachPreflight(
-            for: Self.session,
-            paneID: pane.id,
-            workspaceSessionID: session.id,
-            sessionStore: store
-        )
+        let preflight = makePreflightProvider(runtime)
+        let originalActor = preflight()
         let original = Task { await originalActor.attachForSurfaceLifecycle(Self.request) }
         await publishGate.waitUntilSuspended()
 
         runtime.forgetBridgeAttachPreflight(for: Self.session)
-        let replacementActor = runtime.bridgeAttachPreflight(
-            for: Self.session,
-            paneID: pane.id,
-            workspaceSessionID: session.id,
-            sessionStore: store
-        )
+        let replacementActor = preflight()
         let replacementFinished = EventRecorder<Void>()
         let replacement = Task.detached {
             let outcome = await replacementActor.attachForSurfaceLifecycle(Self.request)
@@ -567,6 +542,52 @@ extension BridgeAttachPreflightTests {
             Issue.record("cancelled publish should report its committed ready outcome")
             return
         }
+        await checkTeardown(
+            runtime: runtime, channel: channel, originalActor: originalActor, teardownGate: teardownGate,
+            replacementFinished: replacementFinished)
+        guard case .ready = await replacement.value else {
+            Issue.record("replacement should publish after local cleanup")
+            return
+        }
+
+        let commands = Self.execCommands(await timeline.events)
+        let publishIndices = commands.indices.filter { commands[$0].contains("cat >") }
+        #expect(publishIndices.count == 2)
+        #expect(await ledger.previousGeneration(for: Self.session) == 1)
+    }
+
+    @MainActor
+    private func makePreflightProvider(_ runtime: GhosttyRuntime) -> @MainActor () -> BridgeAttachPreflight {
+        let pane = TerminalPane(
+            title: "bridge",
+            workingDirectory: "/tmp",
+            executionPlan: .local
+        )
+        let session = TerminalSession(
+            title: "session",
+            workingDirectory: "/tmp",
+            layout: .pane(pane),
+            activePaneID: pane.id
+        )
+        let store = SessionStore(
+            groups: [SessionGroup(name: "awesoMux", sessions: [session])],
+            selectedSessionID: session.id
+        )
+        return {
+            runtime.bridgeAttachPreflight(
+                for: Self.session,
+                paneID: pane.id,
+                workspaceSessionID: session.id,
+                sessionStore: store
+            )
+        }
+    }
+
+    @MainActor
+    private func checkTeardown(
+        runtime: GhosttyRuntime, channel: BridgeChannel, originalActor: BridgeAttachPreflight,
+        teardownGate: PublishGate, replacementFinished: EventRecorder<Void>
+    ) async {
         let staleCleanup = Task { @MainActor in
             await runtime.discardCommittedBridgeGeneration(
                 session: Self.session,
@@ -585,15 +606,6 @@ extension BridgeAttachPreflightTests {
         await teardownGate.release()
         await staleCleanup.value
         #expect(replacementFinishedBeforeRemoteCleanup)
-        guard case .ready = await replacement.value else {
-            Issue.record("replacement should publish after local cleanup")
-            return
-        }
-
-        let commands = Self.execCommands(await timeline.events)
-        let publishIndices = commands.indices.filter { commands[$0].contains("cat >") }
-        #expect(publishIndices.count == 2)
-        #expect(await ledger.previousGeneration(for: Self.session) == 1)
     }
 
     @MainActor

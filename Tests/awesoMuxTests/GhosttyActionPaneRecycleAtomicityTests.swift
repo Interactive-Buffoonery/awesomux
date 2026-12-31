@@ -227,6 +227,12 @@ extension GhosttyActionPaneRecycleAtomicityTests {
             detector.detectedOutput(in: optionChanged, liveAgentKind: .hermes),
             attentionCue: detector.attentionCue(in: optionChanged, liveAgentKind: .hermes), now: 36.6)
         #expect(harness.store.session(id: harness.sessionA.id)?.unreadNotificationCount == 1)
+        checkRetainedPermissionBlocks(harness, detector: detector, introductoryHeading: introductoryHeading)
+    }
+
+    private func checkRetainedPermissionBlocks(
+        _ harness: PaneRecycleHarness, detector: AgentOutputDetector, introductoryHeading: String
+    ) {
         for (offset, oldChoices) in ["", "\n[y] yes [n] no"].enumerated() {
             let retainedOldBlock = "Hermes\npermission needed\nCommand: previous task" + oldChoices + "\n\n" + introductoryHeading
             harness.store.markPaneSeen(sessionID: harness.sessionA.id, paneID: harness.sharedPaneID)

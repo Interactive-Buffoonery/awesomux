@@ -29,20 +29,15 @@ extension LocalAPIE2E {
         defer { try? FileManager.default.removeItem(at: supportDirectory) }
         let access = LocalAPIAccessStore(profile: profile, supportDirectoryURL: supportDirectory)
         let incarnations = [first.id: "fixture:1:100", second.id: "fixture:2:200"]
-        var beforeReturn: (() throws -> Void)?
+        let hook = AttentionHook()
         func startSession(_ paneID: UUID, _ sessionID: String) {
-            store.applyAgentRuntimeEvent(
-                AgentRuntimeEvent(
-                    source: .codex, executionState: .thinking, phase: .sessionStart,
-                    eventID: UUID().uuidString, providerSessionID: sessionID, timestamp: Date()
-                ), to: store.sessionIDContainingPane(paneID)!, paneID: paneID
-            )
+            startAttentionSession(in: store, paneID: paneID, sessionID: sessionID)
         }
         startSession(first.id, "first-session")
         startSession(second.id, "second-session")
         func makeServer() throws -> LocalAPIServer {
             try makeAttentionServer(profile: profile, access: access, store: store, incarnations: incarnations) {
-                try beforeReturn?()
+                try hook.beforeReturn?()
             }
         }
         var server = try makeServer()
@@ -59,9 +54,36 @@ extension LocalAPIE2E {
         try await scenario.checkWaitingState(empty)
         let gap = try await scenario.checkRetention(empty)
         try await scenario.checkScopeChanges()
-        beforeReturn = { try access.setGloballyEnabled(false) }
+        try await checkRestart(scenario: scenario, server: &server, makeServer: makeServer, hook: hook)
+        try writeAttentionReport(betweenChecks: betweenChecks, gap: gap, checks: checks, artifact: artifact)
+        return checks
+    }
+
+    @MainActor private final class AttentionHook {
+        var beforeReturn: (() throws -> Void)?
+    }
+
+    @MainActor private static func startAttentionSession(in store: SessionStore, paneID: UUID, sessionID: String) {
+        store.applyAgentRuntimeEvent(
+            AgentRuntimeEvent(
+                source: .codex, executionState: .thinking, phase: .sessionStart,
+                eventID: UUID().uuidString, providerSessionID: sessionID, timestamp: Date()
+            ), to: store.sessionIDContainingPane(paneID)!, paneID: paneID
+        )
+    }
+
+    @MainActor private static func checkRestart(
+        scenario: AttentionJourney, server: inout LocalAPIServer, makeServer: @MainActor () throws -> LocalAPIServer,
+        hook: AttentionHook
+    ) async throws {
+        let dot = scenario.dot
+        let other = scenario.other
+        let second = scenario.second
+        let access = scenario.access
+        let check = scenario.check
+        hook.beforeReturn = { try access.setGloballyEnabled(false) }
         let interrupted = try await scenario.call(dot)
-        beforeReturn = nil
+        hook.beforeReturn = nil
         try check(
             interrupted.error == .accessDisabled && interrupted.attentionEvents == nil,
             "global disable during capture prevents event return")
@@ -87,14 +109,19 @@ extension LocalAPIE2E {
         try check(
             restartHistory.events.count == 1 && restartHistory.events[0].change == .raised,
             "restart seeds only current attention instead of replaying old history")
-        beforeReturn = { try access.revoke(connectionID: dot.id) }
+        hook.beforeReturn = { try access.revoke(connectionID: dot.id) }
         let revoked = try await scenario.call(dot)
-        beforeReturn = nil
+        hook.beforeReturn = nil
         try check(revoked.error == .permissionDenied && revoked.attentionEvents == nil, "revocation during capture prevents event return")
         let otherHistory = try scenario.page(try await scenario.call(other))
         try check(
             otherHistory.events.count == 1 && otherHistory.events[0].paneID == second.id,
             "revoking Dot leaves the other connection usable")
+    }
+
+    private static func writeAttentionReport(
+        betweenChecks: LocalAPIAttentionPage, gap: LocalAPIAttentionPage, checks: [String], artifact: URL
+    ) throws {
         try LocalAPIContract.encoder().encode(LocalAPIResponse(attentionEvents: betweenChecks)).write(
             to: artifact.appending(path: "attention-between-checks.json"))
         try LocalAPIContract.encoder().encode(LocalAPIResponse(attentionEvents: gap)).write(
@@ -106,39 +133,7 @@ extension LocalAPIE2E {
                 "nativeRealAgentAndPhoneAcceptance": "not exercised",
             ], options: [.prettyPrinted, .sortedKeys]
         ).write(to: artifact.appending(path: "attention-report.json"))
-        return checks
     }
-
-    @MainActor private static func makeAttentionServer(
-        profile: String, access: LocalAPIAccessStore, store: SessionStore, incarnations: [UUID: String],
-        beforeReturn: @escaping @MainActor () throws -> Void
-    ) throws -> LocalAPIServer {
-            let result = try LocalAPIServer(profile: profile, authorization: access.runtimeAuthority.provider) { request, instance, lease in
-                store.bindLocalAPIInstance(instance)
-                do {
-                    let agents = store.localAPIAgents(processIncarnations: incarnations).filter {
-                        lease.statusScope.allows(workspaceID: $0.workspaceID)
-                    }
-                    let page =
-                        request.operation == LocalAPIOperation.attentionEvents.rawValue
-                        ? try store.localAPIAttentionEvents(
-                            cursor: request.cursor, limit: request.limit ?? 0, lease: lease
-                        ) : nil
-                try beforeReturn()
-                    return LocalAPIResponse(
-                        requestID: request.requestID, profile: profile, appInstanceID: instance, capturedAt: Date(),
-                        capabilities: request.operation == LocalAPIOperation.capabilities.rawValue ? LocalAPICapabilities() : nil,
-                        agents: request.operation == LocalAPIOperation.listAgents.rawValue ? agents : nil, attentionEvents: page
-                    )
-                } catch {
-                    return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
-                }
-            }
-            store.bindLocalAPIInstance(result.instanceID)
-            _ = store.localAPIAgents(processIncarnations: incarnations)
-            result.start()
-            return result
-        }
 
     @MainActor private struct AttentionJourney {
         let helper: String
@@ -244,6 +239,13 @@ extension LocalAPIE2E {
             try check(
                 betweenChecks.events.contains { $0.workspaceID == secondWorkspace.id },
                 "all-workspaces grant also sees unrelated workspace history")
+            let empty = try await checkPagination(baseline: baseline, raised: raised, resolved: resolved)
+            return (betweenChecks, empty)
+        }
+
+        func checkPagination(
+            baseline: LocalAPIAttentionPage, raised: LocalAPIAttentionPage, resolved: LocalAPIAttentionPage
+        ) async throws -> LocalAPIAttentionPage {
             let firstPage = try page(try await call(dot, cursor: baseline.nextCursor, limit: 1))
             let secondPage = try page(try await call(dot, cursor: firstPage.nextCursor, limit: 1))
             try check(
@@ -254,7 +256,7 @@ extension LocalAPIE2E {
             let empty = try page(try await call(dot, cursor: secondPage.nextCursor))
             try check(empty.events.isEmpty && !empty.hasMore, "a consumed cursor does not replay events")
             try await checkCursors(after: secondPage)
-            return (betweenChecks, empty)
+            return empty
         }
 
         func checkCursors(after secondPage: LocalAPIAttentionPage) async throws {

@@ -38,11 +38,32 @@
                 if let endpoint { try? FileManager.default.removeItem(atPath: endpoint.directoryPath) }
             }
 
-            func run(_ arguments: [String], sandboxed: Bool = false) async throws -> (status: Int32, stdout: String) {
-                try await runDiscoveryHelper(helper, arguments: arguments, sandboxed: sandboxed)
+            let arguments = ["--profile", profile.environmentValue, "--agent", agent.label, "get_capabilities"]
+            let client = DiscoveryClient(helper: helper, arguments: arguments)
+            try await client.checkHelp()
+            try await client.checkConnectionFailure(client.run(arguments), error: "app_unavailable", guidance: "Allow outside apps")
+
+            try access.setGloballyEnabled(true)
+            endpoint = try LocalAPIEndpoint(profile: profile.environmentValue)
+            try await client.checkGrants(access: access, agent: agent, workspace: workspace)
+            try await client.checkRestrictedAccess(endpoint)
+            guard client.failures.isEmpty else { throw E2EFailure(message: client.failures.joined(separator: "\n")) }
+        }
+
+        @MainActor private final class DiscoveryClient {
+            let helper: String
+            let arguments: [String]
+            var failures: [String] = []
+
+            init(helper: String, arguments: [String]) {
+                self.helper = helper
+                self.arguments = arguments
             }
 
-            var failures: [String] = []
+            func run(_ arguments: [String], sandboxed: Bool = false) async throws -> (status: Int32, stdout: String) {
+                try await LocalAPIE2E.runDiscoveryHelper(helper, arguments: arguments, sandboxed: sandboxed)
+            }
+
             func check(_ condition: Bool, _ label: String, output: String) {
                 if condition {
                     print("PASS: \(label)")
@@ -51,14 +72,16 @@
                     print("FAIL: \(label)\n\(output)")
                 }
             }
-            let help = try await run(["--help"])
-            check(
-                help.status == 0 && help.stdout.contains("--profile <profile> --agent <name>")
-                    && help.stdout.contains("get_capabilities") && help.stdout.contains("split --pane"),
-                "helper documents capabilities and pane syntax without credentials", output: help.stdout
-            )
 
-            let arguments = ["--profile", profile.environmentValue, "--agent", agent.label, "get_capabilities"]
+            func checkHelp() async throws {
+                let help = try await run(["--help"])
+                check(
+                    help.status == 0 && help.stdout.contains("--profile <profile> --agent <name>")
+                        && help.stdout.contains("get_capabilities") && help.stdout.contains("split --pane"),
+                    "helper documents capabilities and pane syntax without credentials", output: help.stdout
+                )
+            }
+
             func checkConnectionFailure(_ result: (status: Int32, stdout: String), error: String, guidance: String) throws {
                 let json = try JSONSerialization.jsonObject(with: Data(result.stdout.utf8)) as? [String: Any]
                 check(
@@ -67,15 +90,6 @@
                     "\(error) includes connection guidance", output: result.stdout
                 )
             }
-            try await checkConnectionFailure(run(arguments), error: "app_unavailable", guidance: "Allow outside apps")
-
-            try access.setGloballyEnabled(true)
-            endpoint = try LocalAPIEndpoint(profile: profile.environmentValue)
-            let observe = [
-                "get_connection_status", "get_capabilities", "list_agents", "get_agent_context", "get_attention_events", "list", "read",
-                "watch",
-            ]
-            let scopedControl = observe + ["split", "focus", "close", "paste", "key"]
 
             func checkGrant(level: String, scope: String, workspaceID: UUID?, allowed: [String]) async throws {
                 let result = try await run(arguments)
@@ -92,26 +106,35 @@
                 )
             }
 
-            try await checkGrant(level: "observe", scope: "workspace", workspaceID: workspace.id, allowed: observe)
-            try access.updateAgentGrant(connectionID: agent.id, level: .control, scope: .workspace(workspace.id))
-            try await checkGrant(level: "control", scope: "workspace", workspaceID: workspace.id, allowed: scopedControl)
-            try access.updateAgentGrant(connectionID: agent.id, level: .control, scope: .allWorkspaces)
-            try await checkGrant(level: "control", scope: "all_workspaces", workspaceID: nil, allowed: scopedControl + ["create"])
+            func checkGrants(access: LocalAPIAccessStore, agent: LocalAPIConnectionGrant, workspace: TerminalSession) async throws {
+                let observe = [
+                    "get_connection_status", "get_capabilities", "list_agents", "get_agent_context", "get_attention_events", "list", "read",
+                    "watch",
+                ]
+                let scopedControl = observe + ["split", "focus", "close", "paste", "key"]
 
-            try await checkConnectionFailure(
-                run(arguments, sandboxed: true), error: "socket_access_denied", guidance: "macOS denied"
-            )
-            guard let endpoint, chmod(endpoint.directoryPath, 0) == 0 else {
-                throw E2EFailure(message: "Could not restrict the fixture endpoint directory")
+                try await checkGrant(level: "observe", scope: "workspace", workspaceID: workspace.id, allowed: observe)
+                try access.updateAgentGrant(connectionID: agent.id, level: .control, scope: .workspace(workspace.id))
+                try await checkGrant(level: "control", scope: "workspace", workspaceID: workspace.id, allowed: scopedControl)
+                try access.updateAgentGrant(connectionID: agent.id, level: .control, scope: .allWorkspaces)
+                try await checkGrant(level: "control", scope: "all_workspaces", workspaceID: nil, allowed: scopedControl + ["create"])
             }
-            defer { chmod(endpoint.directoryPath, 0o700) }
-            let restricted = try await run(arguments)
-            let response = try JSONSerialization.jsonObject(with: Data(restricted.stdout.utf8)) as? [String: Any]
-            check(
-                restricted.status == 1 && response?["error"] as? String == "insecure_endpoint",
-                "unreadable endpoint directory reports insecure_endpoint", output: restricted.stdout
-            )
-            guard failures.isEmpty else { throw E2EFailure(message: failures.joined(separator: "\n")) }
+
+            func checkRestrictedAccess(_ endpoint: LocalAPIEndpoint?) async throws {
+                try await checkConnectionFailure(
+                    run(arguments, sandboxed: true), error: "socket_access_denied", guidance: "macOS denied"
+                )
+                guard let endpoint, chmod(endpoint.directoryPath, 0) == 0 else {
+                    throw E2EFailure(message: "Could not restrict the fixture endpoint directory")
+                }
+                defer { chmod(endpoint.directoryPath, 0o700) }
+                let restricted = try await run(arguments)
+                let response = try JSONSerialization.jsonObject(with: Data(restricted.stdout.utf8)) as? [String: Any]
+                check(
+                    restricted.status == 1 && response?["error"] as? String == "insecure_endpoint",
+                    "unreadable endpoint directory reports insecure_endpoint", output: restricted.stdout
+                )
+            }
         }
 
         private static func runDiscoveryHelper(

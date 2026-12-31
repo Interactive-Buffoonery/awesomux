@@ -115,23 +115,7 @@ extension LocalAPIE2E {
             try check(nullRequest.includeCommandEvents == nil, "null command opt-in follows optional request field conventions")
         }
 
-        func checkCommandEvents() async throws -> LocalAPIAttentionPage {
-            let baseline = try page(try await read())
-            finish(shell, code: -1, nanoseconds: 40_000_000_000)
-            finish(shell, code: 256, nanoseconds: 40_000_000_000)
-            finish(shell, code: 0, nanoseconds: 0)
-            finish(shell, code: 1, nanoseconds: 1_000_000_000)
-            finish(shell, code: 0, nanoseconds: 30_000_000_000)
-            try check(
-                try page(try await read(baseline.nextCursor)).events.isEmpty,
-                "unknown invalid initial and threshold-length completions emit nothing")
-            let selected = store.selectedSessionID
-            store.updatePermissionPromptAttention(sessionID: agentWorkspace.id, paneID: agent.id, countDelta: 1, hasPending: true)
-            let unread = store.unreadNotificationTotal
-            finish(shell, code: 0, nanoseconds: 30_000_000_001)
-            finish(shell, code: 0, nanoseconds: 30_000_000_001)
-            finish(shell, code: 7, nanoseconds: 42_500_000_000)
-            finish(agent, code: 1, nanoseconds: 40_000_000_000)
+        func checkEventFiltering() async throws {
             let omitted = try page(try await read(using: agentClient, includeCommandEvents: nil, limit: 1))
             let excluded = try page(try await read(using: agentClient, includeCommandEvents: false, limit: 1))
             try check(
@@ -150,6 +134,26 @@ extension LocalAPIE2E {
                         "command opt-in is rejected for \(operation.rawValue) even when \(flag)")
                 }
             }
+        }
+
+        func checkCommandEvents() async throws -> LocalAPIAttentionPage {
+            let baseline = try page(try await read())
+            finish(shell, code: -1, nanoseconds: 40_000_000_000)
+            finish(shell, code: 256, nanoseconds: 40_000_000_000)
+            finish(shell, code: 0, nanoseconds: 0)
+            finish(shell, code: 1, nanoseconds: 1_000_000_000)
+            finish(shell, code: 0, nanoseconds: 30_000_000_000)
+            try check(
+                try page(try await read(baseline.nextCursor)).events.isEmpty,
+                "unknown invalid initial and threshold-length completions emit nothing")
+            let selected = store.selectedSessionID
+            store.updatePermissionPromptAttention(sessionID: agentWorkspace.id, paneID: agent.id, countDelta: 1, hasPending: true)
+            let unread = store.unreadNotificationTotal
+            finish(shell, code: 0, nanoseconds: 30_000_000_001)
+            finish(shell, code: 0, nanoseconds: 30_000_000_001)
+            finish(shell, code: 7, nanoseconds: 42_500_000_000)
+            finish(agent, code: 1, nanoseconds: 40_000_000_000)
+            try await checkEventFiltering()
             let response = try await read(baseline.nextCursor)
             let completed = try page(response)
             try check(completed.events.count == 3, "each shell command emits one fact and scope excludes the other workspace")

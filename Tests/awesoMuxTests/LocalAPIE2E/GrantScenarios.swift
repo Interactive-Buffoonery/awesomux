@@ -38,20 +38,7 @@ extension LocalAPIE2E {
         let slowGrant = try initialStore.registerAgent(name: "Slow reader", scope: .allWorkspaces)
         let registrations = [firstGrant, secondGrant, slowGrant]
         let firstTokenURL = supportDirectory.appending(path: "agents/Client A.token")
-        let mode = try FileManager.default.attributesOfItem(atPath: firstTokenURL.path)[.posixPermissions] as? NSNumber
-        try check(firstGrant.level == .observe && mode?.intValue == 0o600, "registration defaults to Observe and writes a 0600 token")
-        do {
-            _ = try initialStore.registerAgent(name: "client a", scope: .allWorkspaces)
-            throw E2EFailure(message: "Duplicate agent name was accepted")
-        } catch LocalAPIAccessFailure.duplicateName {
-            try check(initialStore.state.connections == registrations, "case-insensitive duplicate registration leaves grants intact")
-        }
-        do {
-            _ = try initialStore.registerAgent(name: ".hidden", scope: .allWorkspaces)
-            throw E2EFailure(message: "agent name with a leading period is refused")
-        } catch LocalAPIAccessFailure.invalidLabel {
-            try check(initialStore.state.connections == registrations, "agent name with a leading period is refused")
-        }
+        try checkRegistration(initialStore: initialStore, firstTokenURL: firstTokenURL, registrations: registrations, check: check)
         let credentials = try registrations.map {
             try LocalAPIAgentToken.load(name: $0.label, supportDirectory: supportDirectory).credential
         }
@@ -74,6 +61,32 @@ extension LocalAPIE2E {
         try await scenario.checkRestart()
         try scenario.checkLegacyAccess()
         try scenario.checkCredentialPrivacy()
+        try writeGrantReport(checks: checks, profile: profile, artifact: artifact)
+        return checks
+    }
+
+    @MainActor private static func checkRegistration(
+        initialStore: LocalAPIAccessStore, firstTokenURL: URL, registrations: [LocalAPIConnectionGrant],
+        check: (Bool, String) throws -> Void
+    ) throws {
+        let firstGrant = registrations[0]
+        let mode = try FileManager.default.attributesOfItem(atPath: firstTokenURL.path)[.posixPermissions] as? NSNumber
+        try check(firstGrant.level == .observe && mode?.intValue == 0o600, "registration defaults to Observe and writes a 0600 token")
+        do {
+            _ = try initialStore.registerAgent(name: "client a", scope: .allWorkspaces)
+            throw E2EFailure(message: "Duplicate agent name was accepted")
+        } catch LocalAPIAccessFailure.duplicateName {
+            try check(initialStore.state.connections == registrations, "case-insensitive duplicate registration leaves grants intact")
+        }
+        do {
+            _ = try initialStore.registerAgent(name: ".hidden", scope: .allWorkspaces)
+            throw E2EFailure(message: "agent name with a leading period is refused")
+        } catch LocalAPIAccessFailure.invalidLabel {
+            try check(initialStore.state.connections == registrations, "agent name with a leading period is refused")
+        }
+    }
+
+    private static func writeGrantReport(checks: [String], profile: String, artifact: URL) throws {
         let grantReport: [String: Any] = [
             "kind": "profile-scoped grant authorization through helper token files",
             "profile": profile,
@@ -83,7 +96,6 @@ extension LocalAPIE2E {
         try JSONSerialization.data(withJSONObject: grantReport, options: [.prettyPrinted, .sortedKeys]).write(
             to: artifact.appending(path: "grant-report.json")
         )
-        return checks
     }
 
     @MainActor

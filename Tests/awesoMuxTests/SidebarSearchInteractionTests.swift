@@ -163,6 +163,22 @@ private final class SidebarSearchHostedFixture {
             frame: NSRect(x: 0, y: 0, width: 920, height: viewportHeight)
         )
 
+        surfaces = try Self.mountSurfaces(
+            mountedSurfaceIndices, sessions: sessions, runtime: runtime, store: store, detail: detail)
+        searchField = try Self.focusSearchField(
+            in: sidebar, window: window, surfaces: surfaces, focusSearchThroughAppKit: focusSearchThroughAppKit)
+        scrollView = try #require(
+            SidebarHostedTestHarness.firstDescendant(
+                of: NSScrollView.self,
+                in: sidebar.view
+            )
+        )
+    }
+
+    private static func mountSurfaces(
+        _ mountedSurfaceIndices: Set<Int>, sessions: [TerminalSession], runtime: GhosttyRuntime,
+        store: SessionStore, detail: NSViewController
+    ) throws -> [TerminalSession.ID: GhosttySurfaceNSView] {
         var createdSurfaces: [TerminalSession.ID: GhosttySurfaceNSView] = [:]
         for index in mountedSurfaceIndices.sorted() {
             _ = try #require(sessions.indices.contains(index))
@@ -179,19 +195,23 @@ private final class SidebarSearchHostedFixture {
             detail.view.addSubview(surface)
             createdSurfaces[session.id] = surface
         }
-        surfaces = createdSurfaces
         detail.view.layoutSubtreeIfNeeded()
+        return createdSurfaces
+    }
 
-        let resolvedSearchField = try #require(
+    private static func focusSearchField(
+        in sidebar: NSViewController, window: SidebarHostedTestWindow,
+        surfaces: [TerminalSession.ID: GhosttySurfaceNSView], focusSearchThroughAppKit: Bool
+    ) throws -> NSTextField {
+        let searchField = try #require(
             SidebarHostedTestHarness.firstDescendant(
                 of: NSTextField.self,
                 in: sidebar.view,
                 where: { $0.placeholderString == "Search sessions" }
             )
         )
-        searchField = resolvedSearchField
         if focusSearchThroughAppKit {
-            if let surface = createdSurfaces.values.first {
+            if let surface = surfaces.values.first {
                 _ = window.makeFirstResponder(surface)
             }
             _ = window.makeFirstResponder(searchField)
@@ -210,15 +230,10 @@ private final class SidebarSearchHostedFixture {
         }
         #expect(
             SidebarHostedTestHarness.pumpMainRunLoop(
-                until: { resolvedSearchField.stringValue == "Result" }
+                until: { searchField.stringValue == "Result" }
             )
         )
-        scrollView = try #require(
-            SidebarHostedTestHarness.firstDescendant(
-                of: NSScrollView.self,
-                in: sidebar.view
-            )
-        )
+        return searchField
     }
 
     private static func makeSidebar(store: SessionStore, runtime: GhosttyRuntime) -> NSViewController {

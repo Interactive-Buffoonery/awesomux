@@ -30,6 +30,16 @@ struct RemoteBrowserE2ETests {
         let fixture = try BrowserSSHFixture(sshConfig: sshConfig, helper: helper, artifact: artifact)
         defer { fixture.stop() }
 
+        let frames = EventRecorder<BridgeEnvelope>()
+        let sink = BrowserE2ESink()
+        let supervisor = try makeSupervisor(fixture: fixture, frames: frames, sink: sink)
+        try await runBrowserPrompts(fixture: fixture, frames: frames, sink: sink, supervisor: supervisor)
+    }
+
+    @MainActor
+    private func makeSupervisor(
+        fixture: BrowserSSHFixture, frames: EventRecorder<BridgeEnvelope>, sink: BrowserE2ESink
+    ) throws -> BridgeConnectionSupervisor {
         let actor = try BridgeConnectionActor(
             expectedToken: fixture.token,
             expectedSession: fixture.session,
@@ -38,9 +48,7 @@ struct RemoteBrowserE2ETests {
         fixture.localSocket = actor.socketPath
         try fixture.restartForward()
 
-        let frames = EventRecorder<BridgeEnvelope>()
-        let sink = BrowserE2ESink()
-        let supervisor = BridgeConnectionSupervisor(
+        return BridgeConnectionSupervisor(
             connectionActor: actor,
             expectedToken: fixture.token,
             expectedSession: fixture.session,
@@ -53,7 +61,13 @@ struct RemoteBrowserE2ETests {
                 await sink.connectionLost(generation)
             }
         )
+    }
 
+    @MainActor
+    private func runBrowserPrompts(
+        fixture: BrowserSSHFixture, frames: EventRecorder<BridgeEnvelope>, sink: BrowserE2ESink, supervisor: BridgeConnectionSupervisor
+    ) async throws {
+        let artifact = fixture.artifact
         let settings = AppSettingsStore(
             fileStore: ConfigFileStore(configURL: artifact.appending(path: "config.toml")),
             legacySnapshotProvider: { nil }
@@ -88,6 +102,29 @@ struct RemoteBrowserE2ETests {
         await supervisor.start()
         defer { Task { await supervisor.shutdown() } }
 
+        let context = PromptContext(
+            fixture: fixture, frames: frames, sink: sink, settings: settings, window: window, pasteboard: pasteboard)
+        try await checkPromptJourney(context)
+    }
+
+    private struct PromptContext {
+        let fixture: BrowserSSHFixture
+        let frames: EventRecorder<BridgeEnvelope>
+        let sink: BrowserE2ESink
+        let settings: AppSettingsStore
+        let window: NSWindow
+        let pasteboard: NSPasteboard
+    }
+
+    @MainActor
+    private func checkPromptJourney(_ context: PromptContext) async throws {
+        let fixture = context.fixture
+        let artifact = fixture.artifact
+        let frames = context.frames
+        let sink = context.sink
+        let settings = context.settings
+        let window = context.window
+        let pasteboard = context.pasteboard
         var report: [String] = []
         var completed = false
         defer {

@@ -149,9 +149,6 @@ extension PrimaryContentFocusRouterTests {
         testCase: ReconnectFocusCase
     ) async throws {
         let fixture = try disconnectedFixture()
-        let target = fixture.target
-        let pane = fixture.pane
-        let session = fixture.session
         let sessionStore = fixture.sessionStore
         let runtime = GhosttyRuntime()
         let surface = makeCoveredSurface(fixture, runtime: runtime)
@@ -161,6 +158,33 @@ extension PrimaryContentFocusRouterTests {
             window.orderOut(nil)
             runtime.discardAllSurfaces()
         }
+        let request = checkCoveredFocus(
+            surface, window: window, sentinel: sentinel, sessionStore: sessionStore, testCase: testCase)
+        let (reconnectedSession, reconnectedPane) = try checkReconnectedFocus(
+            surface, window: window, fixture: fixture, request: request, testCase: testCase)
+        if testCase.requiresKeyboardFocus {
+            await checkSplitFocus(surface, window: window, fixture: fixture, reconnectedPane: reconnectedPane)
+        }
+        surface.setAccessibilityFocused(true)
+        #expect(surface.isAccessibilityFocused())
+        var coveredPane = reconnectedPane
+        coveredPane.remoteReconnect = .disconnected(.init(target: fixture.target))
+        surface.update(
+            sessionStore: sessionStore,
+            session: reconnectedSession,
+            pane: coveredPane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false)
+        #expect(!surface.acceptsFirstResponder)
+        _ = window.makeFirstResponder(surface)
+        #expect(window.firstResponder !== surface)
+        #expect(!surface.isAccessibilityElement())
+        #expect(!surface.isAccessibilityFocused())
+    }
+
+    private func checkCoveredFocus(
+        _ surface: GhosttySurfaceNSView, window: NSWindow, sentinel: NSView, sessionStore: SessionStore, testCase: ReconnectFocusCase
+    ) -> SidebarFocusHandoffRequest {
         #expect(window.makeFirstResponder(sentinel))
         #expect(!surface.acceptsFirstResponder)
         _ = window.makeFirstResponder(surface)
@@ -183,7 +207,16 @@ extension PrimaryContentFocusRouterTests {
 
         #expect(window.firstResponder === sentinel)
         #expect(!surface.isAccessibilityFocused())
+        return request
+    }
 
+    private func checkReconnectedFocus(
+        _ surface: GhosttySurfaceNSView, window: NSWindow, fixture: DisconnectedFixture,
+        request: SidebarFocusHandoffRequest, testCase: ReconnectFocusCase
+    ) throws -> (TerminalSession, TerminalPane) {
+        let pane = fixture.pane
+        let session = fixture.session
+        let sessionStore = fixture.sessionStore
         #expect(
             sessionStore.confirmPaneRemoteReconnected(
                 sessionID: session.id,
@@ -209,40 +242,29 @@ extension PrimaryContentFocusRouterTests {
         #expect(
             outcome?.accessibilityFocusSucceeded
                 == testCase.requiresAccessibilityFocus)
+        return (reconnectedSession, reconnectedPane)
+    }
 
-        if testCase.requiresKeyboardFocus {
-            var destination = TerminalPane(
-                title: "reconnecting", workingDirectory: pane.workingDirectory, executionPlan: pane.executionPlan)
-            destination.remoteReconnect = .disconnected(.init(target: target))
-            let split = TerminalSession(
-                title: "split", workingDirectory: pane.workingDirectory,
-                layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(reconnectedPane), second: .pane(destination))),
-                activePaneID: destination.id)
-            let splitStore = SessionStore(groups: [SessionGroup(name: "remote", sessions: [split])], selectedSessionID: split.id)
-            #expect(window.firstResponder === surface)
-            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: split.id, paneID: destination.id, sessionStore: splitStore)
-            await withCheckedContinuation { continuation in
-                DispatchQueue.main.async { continuation.resume() }
-            }
-            #expect(window.firstResponder !== surface)
-            #expect(window.makeFirstResponder(surface))
+    private func checkSplitFocus(
+        _ surface: GhosttySurfaceNSView, window: NSWindow, fixture: DisconnectedFixture, reconnectedPane: TerminalPane
+    ) async {
+        let target = fixture.target
+        let pane = fixture.pane
+        var destination = TerminalPane(
+            title: "reconnecting", workingDirectory: pane.workingDirectory, executionPlan: pane.executionPlan)
+        destination.remoteReconnect = .disconnected(.init(target: target))
+        let split = TerminalSession(
+            title: "split", workingDirectory: pane.workingDirectory,
+            layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(reconnectedPane), second: .pane(destination))),
+            activePaneID: destination.id)
+        let splitStore = SessionStore(groups: [SessionGroup(name: "remote", sessions: [split])], selectedSessionID: split.id)
+        #expect(window.firstResponder === surface)
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: split.id, paneID: destination.id, sessionStore: splitStore)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
         }
-
-        surface.setAccessibilityFocused(true)
-        #expect(surface.isAccessibilityFocused())
-        var coveredPane = reconnectedPane
-        coveredPane.remoteReconnect = .disconnected(.init(target: target))
-        surface.update(
-            sessionStore: sessionStore,
-            session: reconnectedSession,
-            pane: coveredPane,
-            enabledAgentRuntimeFileDropSources: [],
-            grokIconEnabled: false)
-        #expect(!surface.acceptsFirstResponder)
-        _ = window.makeFirstResponder(surface)
         #expect(window.firstResponder !== surface)
-        #expect(!surface.isAccessibilityElement())
-        #expect(!surface.isAccessibilityFocused())
+        #expect(window.makeFirstResponder(surface))
     }
 
     private struct DisconnectedFixture {
