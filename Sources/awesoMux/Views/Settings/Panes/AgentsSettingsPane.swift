@@ -270,7 +270,7 @@ extension AgentsSettingsPane {
     private func syncDraftSetups(from integrations: AgentIntegrationsConfig) {
         draftSetups = [
             .openCode: integrations.openCode,
-            .piAgent: integrations.pi
+            .piAgent: integrations.pi,
         ]
     }
 

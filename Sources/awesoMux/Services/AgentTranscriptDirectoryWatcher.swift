@@ -12,7 +12,7 @@ import Foundation
 /// also reports changes along an initially absent root's path.
 @MainActor
 final class AgentTranscriptDirectoryWatcher {
-    private final class CallbackBox {
+    private final class CallbackBox: Sendable {
         let onChange: @MainActor () -> Void
         let matchesPath: @Sendable (String) -> Bool
 
