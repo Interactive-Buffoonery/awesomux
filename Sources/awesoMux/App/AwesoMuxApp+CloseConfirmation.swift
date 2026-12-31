@@ -131,10 +131,10 @@ extension AwesoMuxApp {
         _ action: DestructivePaneActionConfirmationPolicy.Action,
         in session: TerminalSession,
         displayedTitle: String,
-        riskReason: QuitRiskReason?,
-        at now: Date,
+        risk: (reason: QuitRiskReason?, at: Date),
         targetPane: TerminalPane
     ) -> CloseConfirmDecision {
+        let (riskReason, now) = risk
         guard !isCloseConfirmAlertPresented else { return .suppressed }
         isCloseConfirmAlertPresented = true
         defer { isCloseConfirmAlertPresented = false }
@@ -177,6 +177,13 @@ extension AwesoMuxApp {
             break
         }
 
+        return confirmRestart(in: session, displayTitle: displayTitle, targetPane: targetPane, riskReason: riskReason)
+    }
+
+    private func confirmRestart(
+        in session: TerminalSession, displayTitle: String, targetPane: TerminalPane, riskReason: QuitRiskReason?
+    ) -> CloseConfirmDecision {
+        let action = DestructivePaneActionConfirmationPolicy.Action.restartShell
         let title = String(
             localized: "Restart shell in \(displayTitle)?",
             comment:

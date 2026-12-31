@@ -68,6 +68,31 @@ extension AppDelegate {
         recents.isEnabled = recentsSubmenu.items.contains { $0.isEnabled }
         menu.addItem(recents)
 
+        addPanelCommands(to: menu)
+
+        menu.addItem(.separator())
+
+        let settings = NSMenuItem(
+            title: String(
+                localized: "Settings…",
+                comment: "Dock right-click menu item that opens the Settings window."
+            ),
+            action: #selector(dockOpenSettings),
+            keyEquivalent: ""
+        )
+        settings.target = self
+        settings.isEnabled = openSettings != nil
+        settings.keyEquivalent = ","
+        settings.keyEquivalentModifierMask = .command
+        menu.addItem(settings)
+
+        // No custom Quit item: macOS appends a native Quit to every Dock menu,
+        // and it already routes through applicationShouldTerminate — so the
+        // quit-risk confirmation gate is preserved without us adding one.
+        return menu
+    }
+
+    private func addPanelCommands(to menu: NSMenu) {
         let floatingPanel = NSMenuItem(
             title: String(
                 localized: "Show Floating Panel",
@@ -101,27 +126,6 @@ extension AppDelegate {
             && popUpTerminalController != nil
         applyShortcut(KeyboardShortcutCatalog.togglePopUpTerminal, to: popUpTerminal)
         menu.addItem(popUpTerminal)
-
-        menu.addItem(.separator())
-
-        let settings = NSMenuItem(
-            title: String(
-                localized: "Settings…",
-                comment: "Dock right-click menu item that opens the Settings window."
-            ),
-            action: #selector(dockOpenSettings),
-            keyEquivalent: ""
-        )
-        settings.target = self
-        settings.isEnabled = openSettings != nil
-        settings.keyEquivalent = ","
-        settings.keyEquivalentModifierMask = .command
-        menu.addItem(settings)
-
-        // No custom Quit item: macOS appends a native Quit to every Dock menu,
-        // and it already routes through applicationShouldTerminate — so the
-        // quit-risk confirmation gate is preserved without us adding one.
-        return menu
     }
 
     func syncMenuBarMiniStatusItem() {
