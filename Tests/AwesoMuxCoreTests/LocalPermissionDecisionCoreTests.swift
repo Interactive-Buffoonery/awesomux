@@ -142,7 +142,9 @@ struct LocalPermissionDecisionCoreTests {
         core.cancel(older.identity)
         #expect(core.outcome(replacement.identity)?.state == .pending)
     }
+}
 
+extension LocalPermissionDecisionCoreTests {
     @Test func delayedSessionStartCannotReplaceVerifiedIngress() {
         let core = LocalPermissionDecisionCore()
         let target = LocalPermissionTarget(runtimeID: UUID(), workspaceID: UUID(), paneID: UUID(), version: UUID())

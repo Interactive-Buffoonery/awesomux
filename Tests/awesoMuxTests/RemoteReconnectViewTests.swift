@@ -118,7 +118,9 @@ struct RemoteReconnectViewTests {
         #expect(paneB.remoteReconnect == nil)
         #expect(paneB.agentExecutionState == fixture.paneB.agentExecutionState)
     }
+}
 
+extension RemoteReconnectViewTests {
     // MARK: - Drivers
 
     /// Build + register a remote pane's surface view, optionally pre-spend some
