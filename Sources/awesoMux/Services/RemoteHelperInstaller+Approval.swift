@@ -9,14 +9,18 @@ import SwiftUI
 import UnicodeHygiene
 
 extension RemoteHelperInstaller {
+    struct Destination {
+        let remote: RemoteTarget
+        let controlPath: String
+        let remoteHome: String
+        let helperPath: String
+    }
+
     @MainActor
     static func performApprovedInstallation(
         acquisition: @escaping @MainActor () async throws -> AcquiredHelper,
         action: ApprovalAction,
-        remote: RemoteTarget,
-        controlPath: String,
-        remoteHome: String,
-        helperPath: String,
+        destination: Destination,
         window: NSWindow?,
         authorityIsCurrent: @escaping @MainActor () -> Bool,
         policy: (@MainActor () -> WorkspaceConfig.RemoteHelperInstallPolicy)? = nil,
@@ -45,6 +49,10 @@ extension RemoteHelperInstaller {
             presentSuccess(window: window)
         }
     ) async throws -> WorkflowOutcome {
+        let remote = destination.remote
+        let controlPath = destination.controlPath
+        let remoteHome = destination.remoteHome
+        let helperPath = destination.helperPath
         let policy = policy ?? { installPolicy(remote) }
         try checkAuthority(authorityIsCurrent)
         let approved = await approveInstallation(policy: policy) {
@@ -75,14 +83,12 @@ extension RemoteHelperInstaller {
 
     @MainActor
     static func offerAdditionalSSHFeatures(
-        remote: RemoteTarget,
-        controlPath: String,
-        remoteHome: String,
-        helperPath: String,
+        destination: Destination,
         window: NSWindow?,
         authorityIsCurrent: @escaping @MainActor () -> Bool,
         includeBrowser: Bool = false
     ) async -> Bool {
+        let remote = destination.remote
         guard installPolicy(remote) != .neverAsk else { return false }
         guard let window,
             await waitForSheetAvailability(
@@ -96,52 +102,8 @@ extension RemoteHelperInstaller {
             return false
         }
         do {
-            let capability = try await additionalSSHCapability(
-                remote: remote,
-                controlPath: controlPath,
-                helperPath: helperPath,
-                includeBrowser: includeBrowser
-            )
-            guard let action = capability.approvalAction else {
-                return capability == .supported
-            }
-            let platform = try await probePlatform(remote: remote, controlPath: controlPath)
-            var progress: AwModal?
-            defer { progress?.finish(.stop) }
-            let outcome = try await performApprovedInstallation(
-                acquisition: {
-                    progress = presentInstallProgress(remote: remote, window: window)
-                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-                    return try await acquireHelper(for: platform, version: version)
-                },
-                action: action,
-                remote: remote,
-                controlPath: controlPath,
-                remoteHome: remoteHome,
-                helperPath: helperPath,
-                window: window,
-                authorityIsCurrent: authorityIsCurrent,
-                confirmation: { action, remote, _ in
-                    await presentAdditionalSSHConfirmation(action: action, remote: remote, platform: platform)
-                },
-                installOperation: { helper, remote, controlPath, remoteHome in
-                    try await install(
-                        helper: helper, remote: remote, controlPath: controlPath, remoteHome: remoteHome,
-                        requiredProtocols: requiredProtocols + livenessRequiredProtocols
-                            + (includeBrowser ? browserRequiredProtocols : [])
-                    )
-                },
-                capabilityProbe: { remote, controlPath, helperPath in
-                    try await additionalSSHCapability(
-                        remote: remote,
-                        controlPath: controlPath,
-                        helperPath: helperPath,
-                        includeBrowser: includeBrowser
-                    )
-                },
-                successPresentation: { _ in }
-            )
-            return outcome == .installed
+            return try await installAdditionalFeatures(
+                destination: destination, window: window, authorityIsCurrent: authorityIsCurrent, includeBrowser: includeBrowser)
         } catch is CancellationError {
             return false
         } catch RemoteHandoff.Failure.destinationChanged {
@@ -153,6 +115,58 @@ extension RemoteHelperInstaller {
             presentFailure(.installationFailed, window: window)
             return false
         }
+    }
+
+    @MainActor
+    private static func installAdditionalFeatures(
+        destination: Destination, window: NSWindow, authorityIsCurrent: @escaping @MainActor () -> Bool, includeBrowser: Bool
+    ) async throws -> Bool {
+        let remote = destination.remote
+        let controlPath = destination.controlPath
+        let helperPath = destination.helperPath
+        let capability = try await additionalSSHCapability(
+            remote: remote,
+            controlPath: controlPath,
+            helperPath: helperPath,
+            includeBrowser: includeBrowser
+        )
+        guard let action = capability.approvalAction else {
+            return capability == .supported
+        }
+        let platform = try await probePlatform(remote: remote, controlPath: controlPath)
+        var progress: AwModal?
+        defer { progress?.finish(.stop) }
+        let outcome = try await performApprovedInstallation(
+            acquisition: {
+                progress = presentInstallProgress(remote: remote, window: window)
+                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+                return try await acquireHelper(for: platform, version: version)
+            },
+            action: action,
+            destination: destination,
+            window: window,
+            authorityIsCurrent: authorityIsCurrent,
+            confirmation: { action, remote, _ in
+                await presentAdditionalSSHConfirmation(action: action, remote: remote, platform: platform)
+            },
+            installOperation: { helper, remote, controlPath, remoteHome in
+                try await install(
+                    helper: helper, remote: remote, controlPath: controlPath, remoteHome: remoteHome,
+                    requiredProtocols: requiredProtocols + livenessRequiredProtocols
+                        + (includeBrowser ? browserRequiredProtocols : [])
+                )
+            },
+            capabilityProbe: { remote, controlPath, helperPath in
+                try await additionalSSHCapability(
+                    remote: remote,
+                    controlPath: controlPath,
+                    helperPath: helperPath,
+                    includeBrowser: includeBrowser
+                )
+            },
+            successPresentation: { _ in }
+        )
+        return outcome == .installed
     }
 
     @MainActor
@@ -263,58 +277,71 @@ extension RemoteHelperInstaller {
     @MainActor
     static func presentFailure(_ failure: Failure, window: NSWindow?) {
         let title: String
-        var detail = ""
         switch failure {
         case .helperProbeFailed:
             title = String(localized: "Could not check the remote helper", comment: "Remote helper probe failure title")
-            detail = String(
-                localized: "Check the SSH connection and try the file transfer again.",
-                comment: "Remote helper probe failure recovery")
         case .unsupportedPlatform:
             title = String(
                 localized: "Remote helper installation is unavailable", comment: "Unsupported remote helper platform title")
-            detail = String(
-                localized: "The remote helper supports Apple Silicon Macs running macOS 15 or later, and Linux on aarch64 or x86_64.",
-                comment: "Unsupported remote helper platform explanation")
         case .platformProbeFailed:
             title = String(localized: "Could not check the remote platform", comment: "Remote platform probe failure title")
-            detail = String(
-                localized: "Check the SSH connection and try the installation again.",
-                comment: "Remote platform probe failure recovery")
         case .bundledHelperUnavailable:
             title = String(localized: "The bundled remote helper is unavailable", comment: "Bundled helper unavailable title")
         case .unsafeRemoteLayout:
             title = String(localized: "The remote helper folder is not private", comment: "Unsafe remote helper layout title")
-            detail = String(
-                localized:
-                    "The existing ~/.awesomux and ~/.awesomux/bin paths must be regular folders owned by your remote account with permissions 700.",
-                comment: "Unsafe remote helper layout recovery instructions")
         case .installationFailed:
             title = String(localized: "Remote helper installation failed", comment: "Remote helper installation failure title")
         case .verificationFailed:
             title = String(
                 localized: "Could not verify the installed remote helper", comment: "Installed helper verification transport failure title")
-            detail = String(
-                localized: "Check the SSH connection and try the file transfer again.",
-                comment: "Installed helper verification transport failure recovery")
         case .installedHelperIncompatible:
             title = String(
                 localized: "The installed remote helper is incompatible", comment: "Installed helper verification failure title")
         case .releaseArtifactUnavailable:
             title = String(
                 localized: "Could not download the remote helper", comment: "Remote helper release download failure title")
-            detail = String(
-                localized: "Check your internet connection and try again.",
-                comment: "Remote helper release download failure recovery")
         case .releaseArtifactChecksumMismatch:
             title = String(
                 localized: "The remote helper download could not be verified",
                 comment: "Remote helper release checksum failure title")
-            detail = String(
+        }
+        AppDialog.notice(title, failureDetail(failure), in: window)
+    }
+
+    private static func failureDetail(_ failure: Failure) -> String {
+        switch failure {
+        case .helperProbeFailed:
+            String(
+                localized: "Check the SSH connection and try the file transfer again.",
+                comment: "Remote helper probe failure recovery")
+        case .unsupportedPlatform:
+            String(
+                localized: "The remote helper supports Apple Silicon Macs running macOS 15 or later, and Linux on aarch64 or x86_64.",
+                comment: "Unsupported remote helper platform explanation")
+        case .platformProbeFailed:
+            String(
+                localized: "Check the SSH connection and try the installation again.",
+                comment: "Remote platform probe failure recovery")
+        case .unsafeRemoteLayout:
+            String(
+                localized:
+                    "The existing ~/.awesomux and ~/.awesomux/bin paths must be regular folders owned by your remote account with permissions 700.",
+                comment: "Unsafe remote helper layout recovery instructions")
+        case .verificationFailed:
+            String(
+                localized: "Check the SSH connection and try the file transfer again.",
+                comment: "Installed helper verification transport failure recovery")
+        case .releaseArtifactUnavailable:
+            String(
+                localized: "Check your internet connection and try again.",
+                comment: "Remote helper release download failure recovery")
+        case .releaseArtifactChecksumMismatch:
+            String(
                 localized: "The downloaded file was not installed.",
                 comment: "Remote helper release checksum failure recovery")
+        case .bundledHelperUnavailable, .installationFailed, .installedHelperIncompatible:
+            ""
         }
-        AppDialog.notice(title, detail, in: window)
     }
 
     @MainActor

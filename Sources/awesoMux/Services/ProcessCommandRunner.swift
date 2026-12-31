@@ -107,14 +107,7 @@ struct ProcessCommandRunner: CommandRunner {
         self.readOutput = readOutput
     }
 
-    func run(
-        executable: String,
-        args: [String],
-        env: [String: String],
-        cwd: URL?
-    ) async throws -> CommandResult {
-        try Task.checkCancellation()
-
+    private func makeExecution(executable: String, args: [String], env: [String: String], cwd: URL?) throws -> ProcessExecution {
         let environment = resolvedEnvironment(env)
         let executableURL = try resolvedExecutableURL(executable: executable, environment: environment)
 
@@ -127,6 +120,18 @@ struct ProcessCommandRunner: CommandRunner {
         }
         execution.process.standardOutput = execution.stdoutPipe
         execution.process.standardError = execution.stderrPipe
+        return execution
+    }
+
+    func run(
+        executable: String,
+        args: [String],
+        env: [String: String],
+        cwd: URL?
+    ) async throws -> CommandResult {
+        try Task.checkCancellation()
+
+        let execution = try makeExecution(executable: executable, args: args, env: env, cwd: cwd)
 
         // Each reader owns its descriptor until EOF or an explicit stop. A
         // descendant can retain a writer even after the direct child exits.

@@ -153,26 +153,26 @@ enum RemoteMarkdownTabRefresh {
         let announceFailure: Bool
 
         func authorize(_ reference: RemoteMarkdownReference) async -> RemoteMarkdownReadRouting.Read? {
-        guard
-            sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?
-                .tab(id: documentID) != nil
-        else {
-            return nil
-        }
-        let livePaneID = paneID.flatMap { sessionStore.session(id: sessionID)?.layout.pane(id: $0)?.id }
-        guard
-            let captured = RemoteMarkdownReadRouting.origin(
-                sessionID: sessionID, paneID: livePaneID, documentID: documentID, store: sessionStore
-            )
-        else { return nil }
-        guard captured.documentIdentity == identity else { return nil }
-        // Background restore cannot ask for a new one-operation confirmation.
-        if !selectingTab, captured.documentReadPolicy == .confirmationRequired { return nil }
-        guard
-            let read = await RemoteMarkdownReadRouting.authorize(
-                path: reference.remotePath, origin: captured, store: sessionStore, locksPath: true
-            ), !Task.isCancelled, RemoteMarkdownReadRouting.consume(read, store: sessionStore)
-        else { return nil }
+            guard
+                sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?
+                    .tab(id: documentID) != nil
+            else {
+                return nil
+            }
+            let livePaneID = paneID.flatMap { sessionStore.session(id: sessionID)?.layout.pane(id: $0)?.id }
+            guard
+                let captured = RemoteMarkdownReadRouting.origin(
+                    sessionID: sessionID, paneID: livePaneID, documentID: documentID, store: sessionStore
+                )
+            else { return nil }
+            guard captured.documentIdentity == identity else { return nil }
+            // Background restore cannot ask for a new one-operation confirmation.
+            if !selectingTab, captured.documentReadPolicy == .confirmationRequired { return nil }
+            guard
+                let read = await RemoteMarkdownReadRouting.authorize(
+                    path: reference.remotePath, origin: captured, store: sessionStore, locksPath: true
+                ), !Task.isCancelled, RemoteMarkdownReadRouting.consume(read, store: sessionStore)
+            else { return nil }
             return read
         }
 
@@ -181,32 +181,32 @@ enum RemoteMarkdownTabRefresh {
             startAttempt: (@MainActor (RemoteMarkdownReference) -> RemoteMarkdownFetchCoordinator.PreparedAttempt)? = nil,
             fetch: (@MainActor (RemoteMarkdownReference) async -> RemoteMarkdownFetchOutcome?)? = nil
         ) -> RemoteMarkdownFetchCoordinator.PreparedAttempt {
-        // Footer Refresh shares announcement ownership with link opens for the
-        // same remote file. Keep the tab latch above as the stronger duplicate
-        // guard for repeated Refresh clicks; this identity-keyed claim only
-        // decides which otherwise-valid caller speaks.
+            // Footer Refresh shares announcement ownership with link opens for the
+            // same remote file. Keep the tab latch above as the stronger duplicate
+            // guard for repeated Refresh clicks; this identity-keyed claim only
+            // decides which otherwise-valid caller speaks.
             let consumer = RemoteMarkdownTabRefresh.fetchConsumer(announcesOutcome: announceOutcome)
-        let prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt
-        if let startAttempt {
-            prepared = startAttempt(reference)
-        } else if let fetch {
-            let cohort = RemoteMarkdownFetchCoordinator.Cohort()
-            cohort.add(consumer)
-            prepared = .init(
-                cohort: cohort,
-                ownsAnnouncements: consumer != .restore,
-                task: Task { await fetch(reference) },
-                isNew: true,
-                onCoalesced: nil,
-                onRegistered: nil
-            )
-        } else {
-            prepared = read.fetcher(store: sessionStore).startAttempt(
-                reference,
-                consumer: consumer,
-                announcementSessionID: sessionID
-            )
-        }
+            let prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt
+            if let startAttempt {
+                prepared = startAttempt(reference)
+            } else if let fetch {
+                let cohort = RemoteMarkdownFetchCoordinator.Cohort()
+                cohort.add(consumer)
+                prepared = .init(
+                    cohort: cohort,
+                    ownsAnnouncements: consumer != .restore,
+                    task: Task { await fetch(reference) },
+                    isNew: true,
+                    onCoalesced: nil,
+                    onRegistered: nil
+                )
+            } else {
+                prepared = read.fetcher(store: sessionStore).startAttempt(
+                    reference,
+                    consumer: consumer,
+                    announcementSessionID: sessionID
+                )
+            }
             return prepared
         }
 
@@ -214,17 +214,17 @@ enum RemoteMarkdownTabRefresh {
             _ prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt, progress: RemoteMarkdownFetchProgressCoordinator,
             onAnnounceLoading: @MainActor () -> Void
         ) {
-        let participatesInAnnouncementOwnership = announceOutcome || announceFailure
-        if participatesInAnnouncementOwnership {
-            _ = progress.begin(
-                sessionID: sessionID,
-                identity: identity,
-                origin: announceOutcome ? .refresh : .restore
-            )
+            let participatesInAnnouncementOwnership = announceOutcome || announceFailure
+            if participatesInAnnouncementOwnership {
+                _ = progress.begin(
+                    sessionID: sessionID,
+                    identity: identity,
+                    origin: announceOutcome ? .refresh : .restore
+                )
                 let ownsAnnouncements = prepared.ownsAnnouncements
-            if announceOutcome, ownsAnnouncements {
-                onAnnounceLoading()
-            }
+                if announceOutcome, ownsAnnouncements {
+                    onAnnounceLoading()
+                }
             }
         }
 
@@ -242,10 +242,10 @@ enum RemoteMarkdownTabRefresh {
             _ attempt: RemoteMarkdownFetchCoordinator.Attempt, read: RemoteMarkdownReadRouting.Read,
             onAnnounceOutcome: @MainActor (RemoteMarkdownFetchOutcome) -> Void, onAnnounceFailure: @MainActor () -> Void
         ) -> RemoteMarkdownFetchOutcome? {
-        let fetchedOutcome = attempt.outcome
-        guard RemoteMarkdownReadRouting.validate(read, store: sessionStore) else { return nil }
-        guard !Task.isCancelled else { return nil }
-        guard let outcome = fetchedOutcome else {
+            let fetchedOutcome = attempt.outcome
+            guard RemoteMarkdownReadRouting.validate(read, store: sessionStore) else { return nil }
+            guard !Task.isCancelled else { return nil }
+            guard let outcome = fetchedOutcome else {
                 noteFailure(attempt, onAnnounceFailure: onAnnounceFailure)
                 return nil
             }

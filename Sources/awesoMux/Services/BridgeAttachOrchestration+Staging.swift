@@ -29,16 +29,7 @@ extension GhosttyRuntime {
         let coordinator = makePermissionCoordinator(token: token, target: target, router: router)
         let adapter = makeStatusAdapter(target: target)
         let browser = makeBrowserCoordinator(token: token, target: target, router: router)
-        let frameSink: BridgeConnectionSupervisor.FrameSink = { envelope, generation in
-            switch envelope.message {
-            case .agentStatus, .paneRename, .handoffNotify:
-                await adapter.frameSink(envelope, generation)
-            case .permissionRequest, .permissionResolved:
-                await coordinator.frameSink(envelope, generation)
-            case .permissionDecision, .browserOpenRequest, .browserOpenResult:
-                break
-            }
-        }
+        let frameSink = makeFrameSink(adapter: adapter, coordinator: coordinator)
         let connectionLostSink: BridgeConnectionSupervisor.ConnectionLostSink = { [weak coordinator] _ in
             // A replacement `hello` closed the old connection WITHIN this
             // generation: default-deny its pendings locally, write nothing to the
@@ -92,6 +83,21 @@ extension GhosttyRuntime {
         let paneID: TerminalPane.ID
         let workspaceSessionID: TerminalSession.ID
         let sessionStore: SessionStore
+    }
+
+    private func makeFrameSink(adapter: BridgeAgentStatusAdapter, coordinator: BridgePermissionCoordinator)
+        -> BridgeConnectionSupervisor.FrameSink
+    {
+        { envelope, generation in
+            switch envelope.message {
+            case .agentStatus, .paneRename, .handoffNotify:
+                await adapter.frameSink(envelope, generation)
+            case .permissionRequest, .permissionResolved:
+                await coordinator.frameSink(envelope, generation)
+            case .permissionDecision, .browserOpenRequest, .browserOpenResult:
+                break
+            }
+        }
     }
 
     private func makePermissionCoordinator(token: String, target: BridgeTarget, router: BridgeDecisionRouter) -> BridgePermissionCoordinator

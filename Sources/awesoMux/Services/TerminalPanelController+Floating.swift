@@ -54,32 +54,8 @@ extension TerminalPanelController {
         }
         guard let panel else { return }
 
-        // Rebind the concrete hosting root every show so the terminal follows
-        // the active slot on workspace switch instead of going stale.
-        (panel.contentViewController as? FloatingPanelHostingController)?.rootView = AnyView(
-            TerminalPanelChromeView(
-                mode: mode,
-                sessionStore: floatingStore,
-                ghosttyRuntime: ghosttyRuntime,
-                appSettingsStore: appSettingsStore,
-                focusState: focusState,
-                parentWorkspaceTitle: parentWorkspace?.title,
-                onMinimize: {},
-                onClose: {},
-                onDismiss: { [weak self] in self?.dismiss(source: .programmatic) },
-                onMakeWorkspace: { [weak self, weak sessionStore, weak appSettingsStore] in
-                    guard let self, let sessionStore, let appSettingsStore else { return }
-                    self.promoteActiveSlot(
-                        into: sessionStore,
-                        groupName: Self.promotionDestinationGroupName(
-                            for: workspaceID,
-                            in: sessionStore.groups,
-                            fallback: appSettingsStore.workspaces.value.defaultGroup
-                        )
-                    )
-                }
-            ).ignoresSafeArea()
-        )
+        let promote = promotionAction(workspaceID: workspaceID, sessionStore: sessionStore, appSettingsStore: appSettingsStore)
+        rebindFloatingPanel(panel, store: floatingStore, runtime: ghosttyRuntime, settings: appSettingsStore, promote: promote)
         #if DEBUG
             Self.smokeRebindLogger.debug(
                 "floating-rebind workspace=\(String(describing: workspaceID), privacy: .public) session=\(String(describing: floatingStore.selectedSession?.id), privacy: .public)"
@@ -89,7 +65,16 @@ extension TerminalPanelController {
         if !NSApp.isActive {
             NSApp.activate(ignoringOtherApps: true)
         }
-        panel.onPromote = { [weak self, weak sessionStore, weak appSettingsStore] in
+        panel.onPromote = promote
+        presentFloatingPanel(panel, relativeTo: parentWindow, announcement: announcement, title: parentWorkspace?.title)
+        slots.recomputeBackgroundedRunningWork(isVisible: isVisible)
+        workspacesWithBackgroundedRunningWork = slots.workspacesWithBackgroundedRunningWork
+    }
+
+    private func promotionAction(workspaceID: TerminalSession.ID, sessionStore: SessionStore, appSettingsStore: AppSettingsStore) -> () ->
+        Void
+    {
+        return { [weak self, weak sessionStore, weak appSettingsStore] in
             guard let self, let sessionStore, let appSettingsStore else { return }
             self.promoteActiveSlot(
                 into: sessionStore,
@@ -100,6 +85,33 @@ extension TerminalPanelController {
                 )
             )
         }
+    }
+
+    private func rebindFloatingPanel(
+        _ panel: TerminalPanelWindow, store floatingStore: SessionStore, runtime ghosttyRuntime: GhosttyRuntime,
+        settings appSettingsStore: AppSettingsStore, promote: @escaping () -> Void
+    ) {
+        // Rebind the concrete hosting root every show so the terminal follows
+        // the active slot on workspace switch instead of going stale.
+        (panel.contentViewController as? FloatingPanelHostingController)?.rootView = AnyView(
+            TerminalPanelChromeView(
+                mode: mode,
+                sessionStore: floatingStore,
+                ghosttyRuntime: ghosttyRuntime,
+                appSettingsStore: appSettingsStore,
+                focusState: focusState,
+                parentWorkspaceTitle: lastParentWorkspaceTitle,
+                onMinimize: {},
+                onClose: {},
+                onDismiss: { [weak self] in self?.dismiss(source: .programmatic) },
+                onMakeWorkspace: promote
+            ).ignoresSafeArea()
+        )
+    }
+
+    private func presentFloatingPanel(
+        _ panel: TerminalPanelWindow, relativeTo parentWindow: NSWindow?, announcement: SummonAnnouncement, title: String?
+    ) {
         positionFloatingPanel(panel, relativeTo: parentWindow)
         panel.isPointerRekeyEnabled = true
         panel.makeKeyAndOrderFront(nil)
@@ -113,17 +125,14 @@ extension TerminalPanelController {
         focusTerminalSurface(in: panel)
         switch announcement {
         case .full:
-            postSummonAnnouncement(parentWorkspaceTitle: parentWorkspace?.title, concise: false)
+            postSummonAnnouncement(parentWorkspaceTitle: title, concise: false)
         case .concise:
-            postSummonAnnouncement(parentWorkspaceTitle: parentWorkspace?.title, concise: true)
+            postSummonAnnouncement(parentWorkspaceTitle: title, concise: true)
         case .restoreFocus:
-            postRestoreFocusAnnouncement(parentWorkspaceTitle: parentWorkspace?.title)
+            postRestoreFocusAnnouncement(parentWorkspaceTitle: title)
         case .none:
             break
         }
-
-        slots.recomputeBackgroundedRunningWork(isVisible: isVisible)
-        workspacesWithBackgroundedRunningWork = slots.workspacesWithBackgroundedRunningWork
     }
 
     /// One-shot floating positioning: honor a dragged panel (clamp only), else

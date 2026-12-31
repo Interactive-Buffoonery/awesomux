@@ -72,25 +72,9 @@ final class LocalAPIService {
             guard let store, let runtime else { return LocalAPIResponse(requestID: request.requestID, error: .appUnavailable) }
             let operation = LocalAPIOperation(rawValue: request.operation)
             if operation?.isLayout == true {
-                let response = store.localAPILayoutResponse(
+                return Self.layoutResponse(
                     request, instance: instance, lease: lease,
-                    didSplit: { runtime.noteInteractiveSplit($0, from: $1) },
-                    didClose: { paneID, closedWorkspace in
-                        if let closedWorkspace {
-                            evictFloatingSlot(closedWorkspace.id)
-                            runtime.discardSurfaces(for: closedWorkspace)
-                        } else {
-                            runtime.discardSurface(for: paneID)
-                        }
-                    }
-                )
-                if operation == .focus, response.error == nil, let pane = response.pane {
-                    raiseWindow()
-                    PrimaryContentFocusRouter.requestTerminalFocus(
-                        sessionID: pane.workspaceID, paneID: pane.paneID, sessionStore: store
-                    )
-                }
-                return response
+                    target: (store, runtime), actions: (raiseWindow, evictFloatingSlot))
             }
             store.bindLocalAPIInstance(instance)
             if let operation, operation.isPaneIO {
@@ -120,6 +104,107 @@ final class LocalAPIService {
             guard let self, let accessStore else { return }
             try self.setOutsideAppAccess(enabled, accessStore: accessStore)
         }
+    }
+
+    private func setOutsideAppAccess(_ enabled: Bool, accessStore: LocalAPIAccessStore) throws {
+        if enabled {
+            let server = try LocalAPIServer(
+                profile: profileValue, instanceID: instanceID,
+                authorization: accessStore.runtimeAuthority.provider, prepareWatch: prepareWatch, capture: capture
+            )
+            self.server = server
+            accessStore.setInvalidationHandler { [weak server] connectionID in
+                server?.invalidate(connectionID: connectionID)
+            }
+            server.start()
+        } else {
+            server?.stop()
+            server = nil
+        }
+    }
+
+    func stop() {
+        server?.stop()
+        server = nil
+    }
+
+    static func start(
+        store: SessionStore,
+        runtime: GhosttyRuntime,
+        accessStore: LocalAPIAccessStore,
+        raiseWindow: @escaping @MainActor () -> Void,
+        evictFloatingSlot: @escaping @MainActor (UUID) -> Void
+    ) -> LocalAPIService? {
+        // Bare SwiftPM test processes have no supported public runtime profile.
+        guard case .test = AppRuntimeProfile.current else {
+            do {
+                return try LocalAPIService(
+                    store: store, runtime: runtime, accessStore: accessStore,
+                    raiseWindow: raiseWindow, evictFloatingSlot: evictFloatingSlot
+                )
+            } catch {
+                accessStore.relinquishAuthority()
+                logger.error("Local API unavailable: \(String(describing: error), privacy: .public)")
+                return nil
+            }
+        }
+        return nil
+    }
+
+    static func sampleContextTarget(
+        paneID: UUID, store: SessionStore, runtime: GhosttyRuntime
+    ) async throws -> LocalAPIAgent {
+        let providers = try store.localAPIProviders()
+        guard let provider = providers[paneID] else { throw LocalAPIError.staleTarget }
+        let key = store.localAPIRoutingKeys()[paneID]
+        let source = runtime.localAPIProcessSources()[paneID]
+        let worker = Task.detached(priority: .utility) { source?.agentIncarnation(provider: provider) }
+        let incarnation = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        try Task.checkCancellation()
+        guard (try store.localAPIProviders())[paneID] == provider,
+            store.localAPIRoutingKeys()[paneID] == key,
+            runtime.localAPIProcessSources()[paneID] == source
+        else { throw LocalAPIError.staleTarget }
+        let incarnations = incarnation.map { [paneID: $0] } ?? [:]
+        guard let agent = store.localAPIAgents(processIncarnations: incarnations, limitedTo: [paneID]).first else {
+            throw LocalAPIError.staleTarget
+        }
+        return agent
+    }
+
+}
+
+extension LocalAPIService {
+    private static func layoutResponse(
+        _ request: LocalAPIRequest, instance: UUID, lease: LocalAPIAuthorizationLease,
+        target: (SessionStore, GhosttyRuntime), actions: (@MainActor () -> Void, @MainActor (UUID) -> Void)
+    ) -> LocalAPIResponse {
+        let (store, runtime) = target
+        let (raiseWindow, evictFloatingSlot) = actions
+        let response = store.localAPILayoutResponse(
+            request, instance: instance, lease: lease,
+            didSplit: { runtime.noteInteractiveSplit($0, from: $1) },
+            didClose: { paneID, closedWorkspace in
+                if let closedWorkspace {
+                    evictFloatingSlot(closedWorkspace.id)
+                    runtime.discardSurfaces(for: closedWorkspace)
+                } else {
+                    runtime.discardSurface(for: paneID)
+                }
+            }
+        )
+        if LocalAPIOperation(rawValue: request.operation) == .focus, response.error == nil, let pane = response.pane {
+            raiseWindow()
+            PrimaryContentFocusRouter.requestTerminalFocus(
+                sessionID: pane.workspaceID, paneID: pane.paneID, sessionStore: store
+            )
+        }
+        return response
+
     }
 
     private static func contextResponse(
@@ -240,74 +325,4 @@ final class LocalAPIService {
             lease.statusScope.allows(workspaceID: $0.workspaceID)
         }
     }
-    private func setOutsideAppAccess(_ enabled: Bool, accessStore: LocalAPIAccessStore) throws {
-        if enabled {
-            let server = try LocalAPIServer(
-                profile: profileValue, instanceID: instanceID,
-                authorization: accessStore.runtimeAuthority.provider, prepareWatch: prepareWatch, capture: capture
-            )
-            self.server = server
-            accessStore.setInvalidationHandler { [weak server] connectionID in
-                server?.invalidate(connectionID: connectionID)
-            }
-            server.start()
-        } else {
-            server?.stop()
-            server = nil
-        }
-    }
-
-    func stop() {
-        server?.stop()
-        server = nil
-    }
-
-    static func start(
-        store: SessionStore,
-        runtime: GhosttyRuntime,
-        accessStore: LocalAPIAccessStore,
-        raiseWindow: @escaping @MainActor () -> Void,
-        evictFloatingSlot: @escaping @MainActor (UUID) -> Void
-    ) -> LocalAPIService? {
-        // Bare SwiftPM test processes have no supported public runtime profile.
-        guard case .test = AppRuntimeProfile.current else {
-            do {
-                return try LocalAPIService(
-                    store: store, runtime: runtime, accessStore: accessStore,
-                    raiseWindow: raiseWindow, evictFloatingSlot: evictFloatingSlot
-                )
-            } catch {
-                accessStore.relinquishAuthority()
-                logger.error("Local API unavailable: \(String(describing: error), privacy: .public)")
-                return nil
-            }
-        }
-        return nil
-    }
-
-    static func sampleContextTarget(
-        paneID: UUID, store: SessionStore, runtime: GhosttyRuntime
-    ) async throws -> LocalAPIAgent {
-        let providers = try store.localAPIProviders()
-        guard let provider = providers[paneID] else { throw LocalAPIError.staleTarget }
-        let key = store.localAPIRoutingKeys()[paneID]
-        let source = runtime.localAPIProcessSources()[paneID]
-        let worker = Task.detached(priority: .utility) { source?.agentIncarnation(provider: provider) }
-        let incarnation = await withTaskCancellationHandler {
-            await worker.value
-        } onCancel: {
-            worker.cancel()
-        }
-        try Task.checkCancellation()
-        guard (try store.localAPIProviders())[paneID] == provider,
-            store.localAPIRoutingKeys()[paneID] == key,
-            runtime.localAPIProcessSources()[paneID] == source
-        else { throw LocalAPIError.staleTarget }
-        let incarnations = incarnation.map { [paneID: $0] } ?? [:]
-        guard let agent = store.localAPIAgents(processIncarnations: incarnations, limitedTo: [paneID]).first else {
-            throw LocalAPIError.staleTarget
-        }
-        return agent
-    }
-
 }

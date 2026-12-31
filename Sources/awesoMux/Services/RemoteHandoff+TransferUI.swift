@@ -47,37 +47,34 @@ extension GhosttySurfaceNSView {
                         source, authority: authority, window: { [weak originatingWindow] in originatingWindow },
                         authorityIsCurrent: authorityIsCurrent)
                 else { return }
-                guard let self,
-                    self.runtime.cachedSurfaceView(for: authority.paneID) === self,
-                    self.surface != nil,
-                    let currentPane = self.sessionStore
-                        .session(id: authority.appSessionID)?
-                        .layout.pane(id: authority.paneID),
-                    RemoteHandoff.authorityMatches(authority, pane: currentPane),
-                    self.runtime.sendText(
-                        TerminalInsertionEscaping.escape(remotePath),
-                        toPane: authority.paneID,
-                        focusingSurface: false
-                    )
-                else {
-                    throw RemoteHandoff.Failure.destinationChanged
-                }
-                TerminalAccessibilityAnnouncer.announce(
-                    String(localized: "Remote file transfer complete", comment: "Remote handoff completion accessibility status")
-                )
+                guard let self else { throw RemoteHandoff.Failure.destinationChanged }
+                try self.insertHandoff(remotePath, authority: authority)
             } catch is CancellationError {
                 return
-            } catch let failure as RemoteHandoff.Failure {
-                guard !Task.isCancelled, authorityIsCurrent() else { return }
-                RemoteHandoff.failurePresenter(failure, originatingWindow)
-            } catch let failure as RemoteHelperInstaller.Failure {
-                guard !Task.isCancelled, authorityIsCurrent() else { return }
-                RemoteHelperInstaller.presentFailure(failure, window: originatingWindow)
             } catch {
                 guard !Task.isCancelled, authorityIsCurrent() else { return }
-                RemoteHandoff.failurePresenter(.transferFailed, originatingWindow)
+                if let failure = error as? RemoteHelperInstaller.Failure {
+                    RemoteHelperInstaller.presentFailure(failure, window: originatingWindow)
+                } else {
+                    RemoteHandoff.failurePresenter(error as? RemoteHandoff.Failure ?? .transferFailed, originatingWindow)
+                }
             }
         }
+    }
+
+    private func insertHandoff(_ remotePath: String, authority: RemoteHandoff.Authority) throws {
+        guard isHandoffCurrent(authority),
+            self.runtime.sendText(
+                TerminalInsertionEscaping.escape(remotePath),
+                toPane: authority.paneID,
+                focusingSurface: false
+            )
+        else {
+            throw RemoteHandoff.Failure.destinationChanged
+        }
+        TerminalAccessibilityAnnouncer.announce(
+            String(localized: "Remote file transfer complete", comment: "Remote handoff completion accessibility status")
+        )
     }
 
     private func showHandoffProgress() -> NSProgressIndicator {
@@ -128,7 +125,7 @@ extension GhosttySurfaceNSView {
         let helperPath = BridgeAttachDecision.helperPath(remoteHome: remoteHome)
         guard
             try await prepareHandoff(
-                authority, controlPath: controlPath, remoteHome: remoteHome, helperPath: helperPath, window: window(),
+                .init(remote: authority.remote, controlPath: controlPath, remoteHome: remoteHome, helperPath: helperPath), window: window(),
                 authorityIsCurrent: authorityIsCurrent)
         else { return nil }
         let proposedDirectory = "~/.awesomux/handoffs/\(authority.terminalSessionID.rawValue)/"
@@ -169,14 +166,11 @@ extension GhosttySurfaceNSView {
     }
 
     private static func prepareHandoff(
-        _ authority: RemoteHandoff.Authority, controlPath: String, remoteHome: String, helperPath: String,
+        _ destination: RemoteHelperInstaller.Destination,
         window originatingWindow: NSWindow?, authorityIsCurrent: @escaping @MainActor () -> Bool
     ) async throws -> Bool {
         let helperOutcome = try await RemoteHelperInstaller.prepareHandoffHelper(
-            remote: authority.remote,
-            controlPath: controlPath,
-            remoteHome: remoteHome,
-            helperPath: helperPath,
+            destination: destination,
             window: originatingWindow,
             authorityIsCurrent: authorityIsCurrent
         )

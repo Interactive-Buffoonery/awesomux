@@ -13,6 +13,16 @@ import SwiftUI
 import os
 
 extension GhosttyRuntime {
+    /// Last collision set the menu-binding-collision warning actually logged.
+    /// `makeGhosttyConfig` (and therefore `logMenuBindingCollisionsIfAny`) runs
+    /// on every `initialize()`/`reload()`/`applyTerminalAppearance(_:)` call —
+    /// including the 75ms-debounced settings-drag path in
+    /// `TerminalAppearanceSync.swift` — so a single slider drag can trigger it
+    /// dozens of times. A `Set` (not a fire-once `Bool` like
+    /// `didLogConfigEnvironment`) so a collision set that clears and later
+    /// reappears logs again instead of going silent forever after the first hit.
+    private static var lastLoggedCollisions: Set<String> = []
+
     /// Compares awesoMux's ~25 CommandGroup menu shortcuts against
     /// currently-configured libghostty bindings, except the intentional
     /// Reload Ghostty Configuration overlap. This only warns on collisions,

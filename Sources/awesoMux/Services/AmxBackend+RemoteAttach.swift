@@ -77,8 +77,8 @@ extension AmxBackend {
     static func bridgeAttachCommand(
         executablePath: String,
         sessionID: TerminalSessionID,
-        socketDirectory: String,
-        status: AmxStatusChannel?,
+        socketDirectory: String = sessionSocketDirectory(),
+        status: AmxStatusChannel? = nil,
         remote: RemoteTarget,
         stateFilePath: String,
         helperPath: String,
@@ -126,7 +126,7 @@ extension AmxBackend {
 
     static func bridgeAttachCommand(
         for sessionID: TerminalSessionID,
-        status: AmxStatusChannel?,
+        status: AmxStatusChannel? = nil,
         remote: RemoteTarget,
         stateFilePath: String,
         helperPath: String,
@@ -140,7 +140,6 @@ extension AmxBackend {
         return bridgeAttachCommand(
             executablePath: executableURL.path,
             sessionID: sessionID,
-            socketDirectory: sessionSocketDirectory(),
             status: status,
             remote: remote,
             stateFilePath: stateFilePath,

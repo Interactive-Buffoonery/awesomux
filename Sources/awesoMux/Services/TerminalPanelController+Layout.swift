@@ -68,61 +68,69 @@ extension TerminalPanelController {
                 ?? NSScreen.screens.first?.visibleFrame
         else { return }
         if let panel {
-            liveResizeCapture.beginProgrammaticMutation()
-            defer { liveResizeCapture.endProgrammaticMutation() }
-            if panelUserPositioned {
-                // The user dragged the panel; honor their spot. Only clamp it
-                // back onto the current screen so a display change can't strand
-                // it. Do NOT reset the origin to the anchor. The child-window
-                // link (companion) already carries it when the parent moves.
-                // INT-799: clamp against the panel's OWN screen, not the
-                // parent-derived one — a deliberate drag to another monitor must
-                // not be snapped back to the parent's display.
-                let clamped = Self.clampedToScreen(
-                    origin: panel.frame.origin,
-                    size: panel.frame.size,
-                    screen: panel.screen?.visibleFrame ?? screen
-                )
-                if clamped != panel.frame.origin {
-                    panel.setFrameOrigin(clamped)
-                }
-            } else {
-                let effectiveBottomInset = mode.anchor == .center ? 0 : bottomInset
-                let size = PopUpTerminalLayout.expandedSize(
-                    preferred: preferredExpandedSize,
-                    availableFrame: reference,
-                    minimumSize: mode.minimumSize,
-                    bottomInset: effectiveBottomInset
-                )
-                panel.setFrame(
-                    NSRect(
-                        origin: Self.expandedOrigin(
-                            mode: mode.anchor,
-                            size: size,
-                            reference: reference,
-                            screen: screen,
-                            bottomInset: effectiveBottomInset
-                        ),
-                        size: size
+            reanchorPanel(panel, reference: reference, screen: screen)
+        }
+        reanchorCornerTab(reference: reference, screen: screen)
+    }
+
+    private func reanchorPanel(_ panel: NSPanel, reference: NSRect, screen: NSRect) {
+        liveResizeCapture.beginProgrammaticMutation()
+        defer { liveResizeCapture.endProgrammaticMutation() }
+        if panelUserPositioned {
+            // The user dragged the panel; honor their spot. Only clamp it
+            // back onto the current screen so a display change can't strand
+            // it. Do NOT reset the origin to the anchor. The child-window
+            // link (companion) already carries it when the parent moves.
+            // INT-799: clamp against the panel's OWN screen, not the
+            // parent-derived one — a deliberate drag to another monitor must
+            // not be snapped back to the parent's display.
+            let clamped = Self.clampedToScreen(
+                origin: panel.frame.origin,
+                size: panel.frame.size,
+                screen: panel.screen?.visibleFrame ?? screen
+            )
+            if clamped != panel.frame.origin {
+                panel.setFrameOrigin(clamped)
+            }
+        } else {
+            let effectiveBottomInset = mode.anchor == .center ? 0 : bottomInset
+            let size = PopUpTerminalLayout.expandedSize(
+                preferred: preferredExpandedSize,
+                availableFrame: reference,
+                minimumSize: mode.minimumSize,
+                bottomInset: effectiveBottomInset
+            )
+            panel.setFrame(
+                NSRect(
+                    origin: Self.expandedOrigin(
+                        mode: mode.anchor,
+                        size: size,
+                        reference: reference,
+                        screen: screen,
+                        bottomInset: effectiveBottomInset
                     ),
-                    display: panel.isVisible
-                )
-                // AppKit can veto the requested size (titlebar-inclusive minimum
-                // beats contentMinSize) and grows the frame downward, burying the
-                // footer. Re-derive the origin from the size that actually stuck.
-                if panel.frame.size != size {
-                    panel.setFrameOrigin(
-                        Self.expandedOrigin(
-                            mode: mode.anchor,
-                            size: panel.frame.size,
-                            reference: reference,
-                            screen: screen,
-                            bottomInset: effectiveBottomInset
-                        )
+                    size: size
+                ),
+                display: panel.isVisible
+            )
+            // AppKit can veto the requested size (titlebar-inclusive minimum
+            // beats contentMinSize) and grows the frame downward, burying the
+            // footer. Re-derive the origin from the size that actually stuck.
+            if panel.frame.size != size {
+                panel.setFrameOrigin(
+                    Self.expandedOrigin(
+                        mode: mode.anchor,
+                        size: panel.frame.size,
+                        reference: reference,
+                        screen: screen,
+                        bottomInset: effectiveBottomInset
                     )
-                }
+                )
             }
         }
+    }
+
+    private func reanchorCornerTab(reference: NSRect, screen: NSRect) {
         // Once the user drags the tab, keep their spot: the child-window link
         // already keeps it glued to the parent when the parent moves. Still
         // clamp it to the current screen, or a parent move to a smaller

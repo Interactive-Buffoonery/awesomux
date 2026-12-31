@@ -13,6 +13,23 @@ import SwiftUI
 import os
 
 extension GhosttyRuntime {
+    enum Readiness: String {
+        case uninitialized
+        case ready
+        case failed
+    }
+
+    private static var didInitializeProcess = false
+    private static var didLogConfigEnvironment = false
+
+    var version: String {
+        GhosttyRuntimeProbe.linkedVersion
+    }
+
+    var isReady: Bool {
+        readiness == .ready
+    }
+
     func tick() {
         guard let app else {
             return

@@ -16,6 +16,7 @@ struct PaletteCommandContext {
     let sessionStore: SessionStore
     let availability: PaletteCommandAvailability
     let actions: PaletteAppActions
+    let workspaceCount: Int
     let selected: TerminalSession?
     let presentedSelectedTitle: String?
 
@@ -24,6 +25,7 @@ struct PaletteCommandContext {
         self.sessionStore = sessionStore
         self.availability = availability
         self.actions = actions
+        workspaceCount = sessionStore.groups.reduce(0) { $0 + $1.sessions.count }
         let selected = sessionStore.selectedSession
         self.selected = selected
         presentedSelectedTitle = selectedWorkspaceTitle ?? selected?.title

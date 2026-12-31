@@ -185,17 +185,7 @@ extension GhosttyRuntime {
             activeClipboardWritePrompt = identity
             let generation = clipboardWriteGateGeneration
             defer {
-                if generation != clipboardWriteGateGeneration {
-                    // A reset ran while this dialog was up; it already
-                    // resumed any pending write and rebuilt the gate state.
-                } else if let next = pendingClipboardWrite {
-                    pendingClipboardWrite = nil
-                    activeClipboardWritePrompt = next.identity
-                    next.continuation.resume(returning: true)
-                } else {
-                    isClipboardWriteAlertPresented = false
-                    activeClipboardWritePrompt = nil
-                }
+                finishWritePrompt(generation: generation)
             }
             let parent = parentWindow ?? AppDialog.primary
             guard await AppDialog.waitForSheetSlot(on: parent), policy() != .deny else { return false }
@@ -356,11 +346,31 @@ extension GhosttyRuntime {
             }
 
             if let maximumBytes, item.len > maximumBytes { return nil }
-            let bytes = UnsafeBufferPointer(
-                start: UnsafeRawPointer(item.data).assumingMemoryBound(to: UInt8.self), count: item.len)
-            return String(decoding: bytes, as: UTF8.self)
+            // Copy the borrowed bytes before the callback returns. This initializer
+            // repairs invalid UTF-8 and preserves embedded nulls in terminal output.
+            guard item.len > 0 else { return "" }
+            let source = UnsafeRawPointer(item.data).assumingMemoryBound(to: UInt8.self)
+            return String(unsafeUninitializedCapacity: item.len) { buffer in
+                guard let destination = buffer.baseAddress else { return 0 }
+                destination.initialize(from: source, count: item.len)
+                return item.len
+            }
         }
 
         return nil
+    }
+
+    private static func finishWritePrompt(generation: Int) {
+        if generation != clipboardWriteGateGeneration {
+            // A reset ran while this dialog was up; it already
+            // resumed any pending write and rebuilt the gate state.
+        } else if let next = pendingClipboardWrite {
+            pendingClipboardWrite = nil
+            activeClipboardWritePrompt = next.identity
+            next.continuation.resume(returning: true)
+        } else {
+            isClipboardWriteAlertPresented = false
+            activeClipboardWritePrompt = nil
+        }
     }
 }

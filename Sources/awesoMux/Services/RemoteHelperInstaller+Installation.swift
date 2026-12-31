@@ -56,7 +56,7 @@ extension RemoteHelperInstaller {
             throw Failure.installationFailed
         }
 
-        let response = String(decoding: output, as: UTF8.self)
+        guard let response = String(data: output, encoding: .utf8) else { throw Failure.installationFailed }
         if response == successToken || response == successToken + "\n" {
             return
         }
@@ -89,6 +89,23 @@ extension RemoteHelperInstaller {
             )
     }
 
+    private static var layoutChecks: [String] {
+        [
+            "fail_unsafe_layout() { /bin/cat >/dev/null; printf '%s\\n' \(shellQuote(unsafeRemoteLayoutToken)); exit 0; }",
+            "uid=$(/usr/bin/id -u) || exit 1",
+            "stat_owner() { if stat_value=$(/usr/bin/stat -f '%u' \"$1\" 2>/dev/null); then printf '%s\\n' \"$stat_value\"; else /usr/bin/stat -c '%u' \"$1\" 2>/dev/null; fi; }",
+            "stat_mode() { if stat_value=$(/usr/bin/stat -f '%Lp' \"$1\" 2>/dev/null); then printf '%s\\n' \"$stat_value\"; else /usr/bin/stat -c '%a' \"$1\" 2>/dev/null; fi; }",
+            "stat_size() { if stat_value=$(/usr/bin/stat -f '%z' \"$1\" 2>/dev/null); then printf '%s\\n' \"$stat_value\"; else /usr/bin/stat -c '%s' \"$1\" 2>/dev/null; fi; }",
+            "[ -d \"$home\" ] && [ ! -L \"$home\" ] || fail_unsafe_layout",
+            "[ \"$(stat_owner \"$home\")\" = \"$uid\" ] || fail_unsafe_layout",
+            "ensure_private_dir() { dir=$1; if [ -e \"$dir\" ] || [ -L \"$dir\" ]; then [ ! -L \"$dir\" ] && [ -d \"$dir\" ] || fail_unsafe_layout; else /bin/mkdir -m 700 \"$dir\" || exit 1; fi; [ \"$(stat_owner \"$dir\")\" = \"$uid\" ] && [ \"$(stat_mode \"$dir\")\" = 700 ] || fail_unsafe_layout; }",
+            "ensure_private_dir \"$awesomux_dir\"",
+            "ensure_private_dir \"$bin_dir\"",
+            "if [ -e \"$destination\" ] || [ -L \"$destination\" ]; then [ ! -L \"$destination\" ] && [ -f \"$destination\" ] && [ \"$(stat_owner \"$destination\")\" = \"$uid\" ] || fail_unsafe_layout; fi",
+            "if [ -e \"$browser_wrapper\" ] || [ -L \"$browser_wrapper\" ]; then [ ! -L \"$browser_wrapper\" ] && [ -f \"$browser_wrapper\" ] && [ \"$(stat_owner \"$browser_wrapper\")\" = \"$uid\" ] || fail_unsafe_layout; fi",
+        ]
+    }
+
     static func bootstrapScript(
         remoteHome: String,
         expectedBytes: Int,
@@ -115,18 +132,9 @@ extension RemoteHelperInstaller {
             "bin_dir=\(binDirectory)",
             "destination=\(destination)",
             "browser_wrapper=\(browserWrapper)",
-            "fail_unsafe_layout() { /bin/cat >/dev/null; printf '%s\\n' \(shellQuote(unsafeRemoteLayoutToken)); exit 0; }",
-            "uid=$(/usr/bin/id -u) || exit 1",
-            "stat_owner() { if stat_value=$(/usr/bin/stat -f '%u' \"$1\" 2>/dev/null); then printf '%s\\n' \"$stat_value\"; else /usr/bin/stat -c '%u' \"$1\" 2>/dev/null; fi; }",
-            "stat_mode() { if stat_value=$(/usr/bin/stat -f '%Lp' \"$1\" 2>/dev/null); then printf '%s\\n' \"$stat_value\"; else /usr/bin/stat -c '%a' \"$1\" 2>/dev/null; fi; }",
-            "stat_size() { if stat_value=$(/usr/bin/stat -f '%z' \"$1\" 2>/dev/null); then printf '%s\\n' \"$stat_value\"; else /usr/bin/stat -c '%s' \"$1\" 2>/dev/null; fi; }",
-            "[ -d \"$home\" ] && [ ! -L \"$home\" ] || fail_unsafe_layout",
-            "[ \"$(stat_owner \"$home\")\" = \"$uid\" ] || fail_unsafe_layout",
-            "ensure_private_dir() { dir=$1; if [ -e \"$dir\" ] || [ -L \"$dir\" ]; then [ ! -L \"$dir\" ] && [ -d \"$dir\" ] || fail_unsafe_layout; else /bin/mkdir -m 700 \"$dir\" || exit 1; fi; [ \"$(stat_owner \"$dir\")\" = \"$uid\" ] && [ \"$(stat_mode \"$dir\")\" = 700 ] || fail_unsafe_layout; }",
-            "ensure_private_dir \"$awesomux_dir\"",
-            "ensure_private_dir \"$bin_dir\"",
-            "if [ -e \"$destination\" ] || [ -L \"$destination\" ]; then [ ! -L \"$destination\" ] && [ -f \"$destination\" ] && [ \"$(stat_owner \"$destination\")\" = \"$uid\" ] || fail_unsafe_layout; fi",
-            "if [ -e \"$browser_wrapper\" ] || [ -L \"$browser_wrapper\" ]; then [ ! -L \"$browser_wrapper\" ] && [ -f \"$browser_wrapper\" ] && [ \"$(stat_owner \"$browser_wrapper\")\" = \"$uid\" ] || fail_unsafe_layout; fi",
+        ]
+        commands.append(contentsOf: layoutChecks)
+        commands.append(contentsOf: [
             "tmp=$(/usr/bin/mktemp \(temporaryTemplate)) || exit 1",
             "wrapper_tmp=$(/usr/bin/mktemp \(wrapperTemporaryTemplate)) || exit 1",
             "trap '/bin/rm -f \"$tmp\" \"$wrapper_tmp\"' EXIT",
@@ -137,7 +145,7 @@ extension RemoteHelperInstaller {
             "if [ -x /usr/bin/shasum ]; then actual=$(/usr/bin/shasum -a 256 \"$tmp\"); elif [ -x /usr/bin/sha256sum ]; then actual=$(/usr/bin/sha256sum \"$tmp\"); else exit 1; fi",
             "[ \"${actual%% *}\" = \(shellQuote(sha256)) ] || exit 1",
             "version=$(\"$tmp\" --version 2>/dev/null) || exit 1",
-        ]
+        ])
         commands.append(
             contentsOf: requiredProtocols.map {
                 "printf '%s\\n' \"$version\" | /usr/bin/grep -Fqx \(shellQuote($0)) || exit 1"
@@ -161,10 +169,7 @@ extension RemoteHelperInstaller {
 
     @MainActor
     static func prepareHandoffHelper(
-        remote: RemoteTarget,
-        controlPath: String,
-        remoteHome: String,
-        helperPath: String,
+        destination: Destination,
         window: NSWindow?,
         authorityIsCurrent: @escaping @MainActor () -> Bool,
         version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
@@ -185,6 +190,9 @@ extension RemoteHelperInstaller {
             presentSuccess(window: $0)
         }
     ) async throws -> HandoffHelperOutcome {
+        let remote = destination.remote
+        let controlPath = destination.controlPath
+        let helperPath = destination.helperPath
         try checkAuthority(authorityIsCurrent)
         let capability = try await capabilityProbe(remote, controlPath, helperPath)
         try checkAuthority(authorityIsCurrent)
@@ -203,10 +211,7 @@ extension RemoteHelperInstaller {
                 return try await acquisition(platform, version)
             },
             action: action,
-            remote: remote,
-            controlPath: controlPath,
-            remoteHome: remoteHome,
-            helperPath: helperPath,
+            destination: destination,
             window: window,
             authorityIsCurrent: authorityIsCurrent,
             confirmation: confirmation ?? { action, remote, window in

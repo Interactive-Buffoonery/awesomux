@@ -86,7 +86,7 @@ extension GhosttyRuntime {
         data: String,
         requestKind: ClipboardRequestKind,
         paneTitle: String,
-        parentWindow: NSWindow?,
+        parentWindow: NSWindow? = nil,
         confirmClipboardRead: @autoclosure () -> Bool,
         complete: @escaping @MainActor (_ data: String, _ confirmed: Bool) -> Bool
     ) async {

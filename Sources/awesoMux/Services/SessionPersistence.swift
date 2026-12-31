@@ -331,7 +331,6 @@ enum SessionPersistence {
     }
 }
 
-
 extension SessionPersistence.SessionRecoveryWarning {
     enum Kind {
         case archivedSnapshot(archivedSnapshotURL: URL?, archiveError: String?)
@@ -340,6 +339,6 @@ extension SessionPersistence.SessionRecoveryWarning {
             summary: SessionRestoreSanitizationSummary,
             archivedSnapshotURL: URL?,
             archiveError: String?
-            )
-        }
+        )
+    }
 }

@@ -85,8 +85,7 @@ extension GhosttyRuntime {
             identity: reference.identity,
             origin: origin
         )
-        let ownsLoadingAnnouncement = prepared.ownsAnnouncements
-        if ownsLoadingAnnouncement {
+        if prepared.ownsAnnouncements {
             TerminalAccessibilityAnnouncer.announceRemoteMarkdownLoading()
         }
         defer {
@@ -97,9 +96,8 @@ extension GhosttyRuntime {
             )
         }
         let attempt = await RemoteMarkdownReadRouting.wait(for: read) { await prepared.value() }
-        let fetched = attempt.outcome
         guard RemoteMarkdownReadRouting.validate(read, store: sessionStore), !Task.isCancelled else { return }
-        guard let outcome = fetched else {
+        guard let outcome = attempt.outcome else {
             if attempt.cohort.claimOutcome(sessionID: sessionID) { remoteMarkdownFetchFailurePresenter(nil) }
             return
         }
@@ -165,6 +163,12 @@ extension GhosttyRuntime {
             return
         }
 
+        await openRelativeDocument(action, pane: pane, view: view, workspaceID: workspaceID, paneID: paneID)
+    }
+
+    private static func openRelativeDocument(
+        _ action: OpenURLAction, pane: TerminalPane, view: GhosttySurfaceNSView, workspaceID: TerminalSession.ID, paneID: TerminalPane.ID
+    ) async {
         guard MarkdownLinkIntercept.isRelativeDocumentCandidate(action.value) else {
             terminalLinkOpenFailurePresenter(view)
             return
@@ -225,8 +229,7 @@ extension GhosttyRuntime {
             identity: reference.identity,
             origin: origin
         )
-        let ownsLoadingAnnouncement = prepared.ownsAnnouncements
-        if ownsLoadingAnnouncement {
+        if prepared.ownsAnnouncements {
             TerminalAccessibilityAnnouncer.announceRemoteMarkdownLoading()
         }
         defer {
@@ -237,9 +240,8 @@ extension GhosttyRuntime {
             )
         }
         let attempt = await RemoteMarkdownReadRouting.wait(for: read) { await prepared.value() }
-        let fetched = attempt.outcome
         guard RemoteMarkdownReadRouting.validate(read, store: view.sessionStore), !Task.isCancelled else { return }
-        guard let outcome = fetched else {
+        guard let outcome = attempt.outcome else {
             if attempt.cohort.claimOutcome(sessionID: workspaceID) { remoteMarkdownFetchFailurePresenter(view) }
             return
         }
@@ -255,9 +257,7 @@ extension GhosttyRuntime {
                 currentSessionID: view.sessionID,
                 currentPaneID: view.paneID
             )
-        else {
-            return
-        }
+        else { return }
         let openedID = RemoteMarkdownTabRefresh.apply(
             outcome,
             in: workspaceID,

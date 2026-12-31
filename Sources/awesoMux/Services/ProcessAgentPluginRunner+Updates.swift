@@ -121,51 +121,51 @@ extension ProcessAgentPluginRunner {
         return true
     }
 
-        // Another profile's update or an older app's status check can
-        // refresh the shared marketplace without changing this profile's
-        // versioned cache. Verify that cache against its own receipt.
+    // Another profile's update or an older app's status check can
+    // refresh the shared marketplace without changing this profile's
+    // versioned cache. Verify that cache against its own receipt.
     private func cacheMatchesReceipt(_ cache: URL, installation: ClaudeInstallation) -> Bool {
         let record = installation.record
         let root = installation.root
         let ref = installation.ref
         let legacy = AgentPluginMarketplaceRef.legacyClaude
-            guard let record, let expected = record.sourceContentDigest,
-                record.pluginRef == ref || record.pluginRef == legacy,
-                AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path)
-            else { return false }
-            let cachePaths = AgentPluginSourceFingerprint.claudePaths(
-                pluginName: record.pluginName,
-                includesDocuments: renderer.fileManager.fileExists(
-                    atPath: cache.appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath).path
-                )
+        guard let record, let expected = record.sourceContentDigest,
+            record.pluginRef == ref || record.pluginRef == legacy,
+            AgentPluginInstallManifest.sameFolder(record.marketplaceRoot, root.path)
+        else { return false }
+        let cachePaths = AgentPluginSourceFingerprint.claudePaths(
+            pluginName: record.pluginName,
+            includesDocuments: renderer.fileManager.fileExists(
+                atPath: cache.appending(path: AgentPluginSourceFingerprint.claudeDocumentSkillPath).path
             )
-            let prefix = "plugins/\(record.pluginName)/"
-            func relative(_ path: String) -> String { String(path.dropFirst(prefix.count)) }
-            guard missingManagedFiles(at: cache, paths: cachePaths.map(relative))?.isEmpty == true else { return false }
-            let format = record.renderedContentDigest == nil ? "1" : AgentPluginTemplateRenderer.renderFormatVersion
-            let digest = AgentPluginSourceFingerprint.digest(paths: cachePaths, renderFormatVersion: format) { path in
-                let file = relative(path)
+        )
+        let prefix = "plugins/\(record.pluginName)/"
+        func relative(_ path: String) -> String { String(path.dropFirst(prefix.count)) }
+        guard missingManagedFiles(at: cache, paths: cachePaths.map(relative))?.isEmpty == true else { return false }
+        let format = record.renderedContentDigest == nil ? "1" : AgentPluginTemplateRenderer.renderFormatVersion
+        let digest = AgentPluginSourceFingerprint.digest(paths: cachePaths, renderFormatVersion: format) { path in
+            let file = relative(path)
             guard let data = readClaudeFile(cache.appending(path: file)) else { return nil }
-                return file == "hooks/hooks.json" ? renderer.sourceHooks(from: data, helperPath: record.helperPath) : data
-            }
-            return digest == expected
+            return file == "hooks/hooks.json" ? renderer.sourceHooks(from: data, helperPath: record.helperPath) : data
         }
+        return digest == expected
+    }
 
     private func claudeSource(_ path: String, installation: ClaudeInstallation, helper: AgentHookHelperPath, installed: (String) -> Data?)
         -> Data?
     {
         let prefix = installation.prefix
         let record = installation.record
-            guard let data = installed(path) else { return nil }
-            if path == prefix + "hooks/hooks.json" {
-                if let record, record.helperPath != helper.path {
-                    let original = renderer.sourceHooks(from: data, helperPath: record.helperPath)
-                    if original != nil || record.renderedContentDigest != nil { return original }
-                }
-                return renderer.sourceHooks(from: data, helperPath: helper.path)
+        guard let data = installed(path) else { return nil }
+        if path == prefix + "hooks/hooks.json" {
+            if let record, record.helperPath != helper.path {
+                let original = renderer.sourceHooks(from: data, helperPath: record.helperPath)
+                if original != nil || record.renderedContentDigest != nil { return original }
             }
-            return data
+            return renderer.sourceHooks(from: data, helperPath: helper.path)
         }
+        return data
+    }
 
     private func reviewClaudeInstallation(
         _ installation: ClaudeInstallation, allPaths: [String], installed: (String) -> Data?, source: (String) -> Data?
@@ -177,45 +177,45 @@ extension ProcessAgentPluginRunner {
         let absent = installation.absent
         let ref = installation.ref
         let marketplace = AgentPluginSourceFingerprint.claudeMarketplacePath
-            // Remove leaves the generated marketplace behind. Without a
-            // receipt, only exact shipped bytes qualify for a reviewed install.
-            let matchesOrigin =
-                record.map {
-                    ($0.pluginRef == installedRef || $0.pluginRef == legacy)
-                        && AgentPluginInstallManifest.sameFolder($0.marketplaceRoot, root.path)
-                } ?? true
-            if matchesOrigin, record?.renderedContentDigest == nil,
-                let shipped = AgentPluginSourceFingerprint.digest(paths: allPaths, renderFormatVersion: "1", content: source),
-                AgentPluginSourceFingerprint.earlierClaudeBundles.contains(shipped)
-            {
-                return .reviewedInstall()
-            }
-            // A changed renderer or catalog requires provider review. An exact
-            // snapshot distinguishes a previous install from a local edit.
-            if let expected = record?.renderedContentDigest,
-                AgentPluginSourceFingerprint.digest(
-                    paths: allPaths, renderFormatVersion: AgentPluginSourceFingerprint.snapshotVersion, content: installed) == expected
-            {
-                return .reviewedInstall()
-            }
-            // Reconstruct only missing files in memory. Every surviving byte
-            // must still verify before a confirmed reinstall can replace it.
-        if !absent.isEmpty, installedRef == ref, installation.sameCatalog || absent.contains(marketplace),
-                let restored = AgentPluginSourceFingerprint.digest(
-                paths: installation.managed,
-                    content: { path in
-                    absent.contains(path) ? try? Data(contentsOf: installation.bundle.appending(path: path)) : source(path)
-                    })
-            {
-                let matchesReceipt =
-                    record.map {
-                        $0.pluginRef == ref && AgentPluginInstallManifest.sameFolder($0.marketplaceRoot, root.path)
-                            && restored == $0.sourceContentDigest
-                    } ?? false
-            if restored == installation.current || matchesReceipt { return .reviewedInstall(missingFiles: true) }
-            }
-            return .localChanges
+        // Remove leaves the generated marketplace behind. Without a
+        // receipt, only exact shipped bytes qualify for a reviewed install.
+        let matchesOrigin =
+            record.map {
+                ($0.pluginRef == installedRef || $0.pluginRef == legacy)
+                    && AgentPluginInstallManifest.sameFolder($0.marketplaceRoot, root.path)
+            } ?? true
+        if matchesOrigin, record?.renderedContentDigest == nil,
+            let shipped = AgentPluginSourceFingerprint.digest(paths: allPaths, renderFormatVersion: "1", content: source),
+            AgentPluginSourceFingerprint.earlierClaudeBundles.contains(shipped)
+        {
+            return .reviewedInstall()
         }
+        // A changed renderer or catalog requires provider review. An exact
+        // snapshot distinguishes a previous install from a local edit.
+        if let expected = record?.renderedContentDigest,
+            AgentPluginSourceFingerprint.digest(
+                paths: allPaths, renderFormatVersion: AgentPluginSourceFingerprint.snapshotVersion, content: installed) == expected
+        {
+            return .reviewedInstall()
+        }
+        // Reconstruct only missing files in memory. Every surviving byte
+        // must still verify before a confirmed reinstall can replace it.
+        if !absent.isEmpty, installedRef == ref, installation.sameCatalog || absent.contains(marketplace),
+            let restored = AgentPluginSourceFingerprint.digest(
+                paths: installation.managed,
+                content: { path in
+                    absent.contains(path) ? try? Data(contentsOf: installation.bundle.appending(path: path)) : source(path)
+                })
+        {
+            let matchesReceipt =
+                record.map {
+                    $0.pluginRef == ref && AgentPluginInstallManifest.sameFolder($0.marketplaceRoot, root.path)
+                        && restored == $0.sourceContentDigest
+                } ?? false
+            if restored == installation.current || matchesReceipt { return .reviewedInstall(missingFiles: true) }
+        }
+        return .localChanges
+    }
 
     private func managedDirectories(for paths: [String]) -> Set<String> {
         var directories = Set<String>()

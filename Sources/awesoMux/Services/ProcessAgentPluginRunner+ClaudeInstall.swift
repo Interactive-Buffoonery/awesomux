@@ -150,6 +150,22 @@ extension ProcessAgentPluginRunner {
         )
     }
 
+    private func initialClaudeSteps(root: String, removeLegacy: Bool, probe: ClaudeInstallProbe) -> [MutationStep] {
+        var steps: [MutationStep] = [
+            MutationStep(["plugin", "validate", root], mutates: false)
+        ]
+        if removeLegacy {
+            steps.append(
+                MutationStep(
+                    ["plugin", "uninstall", AgentPluginMarketplaceRef.legacyClaude.pluginRef, "--scope", "user"],
+                    executable: probe.executable,
+                    env: probe.environment
+                )
+            )
+        }
+        return steps
+    }
+
     private func claudeInstallSteps(
         setup: AgentIntegrationSetup, ref: AgentPluginMarketplaceRef, tree: AgentPluginRenderedTree, probe: ClaudeInstallProbe
     ) async -> [MutationStep] {
@@ -167,18 +183,7 @@ extension ProcessAgentPluginRunner {
             installedEntry = legacyEntry
         }
 
-        var steps: [MutationStep] = [
-            MutationStep(["plugin", "validate", root], mutates: false)
-        ]
-        if probeRef != .legacyClaude, legacyEntry != nil {
-            steps.append(
-                MutationStep(
-                    ["plugin", "uninstall", AgentPluginMarketplaceRef.legacyClaude.pluginRef, "--scope", "user"],
-                    executable: probeExecutable,
-                    env: probeEnv
-                )
-            )
-        }
+        var steps = initialClaudeSteps(root: root, removeLegacy: probeRef != .legacyClaude && legacyEntry != nil, probe: probe)
         // `claude plugin install` keys its cache on the plugin manifest version,
         // which awesoMux never changes — reinstalling over an existing install
         // no-ops and keeps the previously baked hook config, including a dead

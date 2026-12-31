@@ -13,6 +13,26 @@ import SwiftUI
 import os
 
 extension GhosttyRuntime {
+    #if DEBUG
+        nonisolated static let logger = Logger(
+            subsystem: "com.interactivebuffoonery.awesomux",
+            category: "GhosttyRuntimeMemory"
+        )
+    #endif
+
+    nonisolated static let configEnvironmentLogger = Logger(
+        subsystem: "com.interactivebuffoonery.awesomux",
+        category: "GhosttyConfigEnvironment"
+    )
+
+    nonisolated private static let terminalDiagnosticsLogger = Logger(
+        subsystem: "com.interactivebuffoonery.awesomux",
+        category: "TerminalDiagnostics"
+    )
+
+    nonisolated private static let terminalDiagnosticsEnabled =
+        TerminalDiagnosticsConfiguration.isEnabled()
+
     func logTerminalDiagnosticsAppearance(
         event: String,
         preferences: TerminalAppearancePreferences

@@ -114,11 +114,8 @@ extension TerminalPanelController {
         into sessionStore: SessionStore,
         groupName: String
     ) {
-        guard let slots else { return }
-        guard pendingPromotionTask == nil else {
-            return
-        }
-        guard let workspaceID = slots.activeWorkspaceID,
+        guard let slots, pendingPromotionTask == nil,
+            let workspaceID = slots.activeWorkspaceID,
             let floatingStore = slots.store(for: workspaceID),
             let promotedSession = floatingStore.selectedSession
         else {
@@ -168,51 +165,60 @@ extension TerminalPanelController {
             }
             self.promotionInFlight?.didInsert = true
 
-            await self.sleep(motion.dismissDelay - motion.tabInsertionDelay)
-            guard !Task.isCancelled else { return }
-            // INT-799: a workspace switch mid-animation leaves the shared panel
-            // showing another workspace's slot. Always settle this promotion's
-            // slot (the session already lives in the main store, so skipping
-            // detach would leave dual ownership), but capture panel ownership
-            // before detach nils the active slot so the selection/focus steps
-            // below don't hijack the main window from the now-visible workspace.
-            let ownsVisiblePanel = self.slots?.activeWorkspaceID == workspaceID
-            self.detachPromotedSlot(workspaceID: workspaceID)
-            self.promotionInFlight?.didDetach = true
-            // Selection the user currently sees, captured before the settle sleep.
-            let selectionAtDetach = sessionStore.selectedSessionID
-
-            await self.sleep(motion.selectionDelay - motion.dismissDelay)
-            guard !Task.isCancelled else { return }
-            // INT-799: `ownsVisiblePanel` was snapshotted before this await; a
-            // workspace switch or a re-opened floating panel during the settle
-            // sleep makes it stale. Mirror cancelPromotion's ownership gate but
-            // revalidate against the *current* state before taking selection or
-            // focus, so a completion that lands after the user moved on can't
-            // yank the main window away from what they chose: only proceed if
-            // this promotion still owned the panel, no floating slot has since
-            // become active, and the main-store selection is still untouched.
-            if ownsVisiblePanel,
-                self.slots?.activeWorkspaceID == nil,
-                sessionStore.selectedSessionID == selectionAtDetach
-            {
-                sessionStore.selectedSessionID = promotedSessionID
-                self.promotionPulseSessionID = promotedSessionID
-                self.focusPromotedSession(sessionID: promotedSessionID, paneID: promotedPaneID)
-            }
-
-            let pulseClearDelay = motion.settleDelay - motion.selectionDelay
-            if pulseClearDelay > .zero {
-                await self.sleep(pulseClearDelay)
-            } else {
-                await Task.yield()
-            }
-            guard !Task.isCancelled else { return }
-            self.promotionPulseSessionID = nil
-            self.promotedSessionID = nil
-            self.focusState.promotionPhase = .idle
-            self.promotionInFlight = nil
+            await self.finishPromotion(
+                motion: motion, workspaceID: workspaceID, sessionStore: sessionStore, promotedSessionID: promotedSessionID,
+                promotedPaneID: promotedPaneID)
         }
+    }
+
+    private func finishPromotion(
+        motion: FloatingPanelPromotionMotion, workspaceID: TerminalSession.ID, sessionStore: SessionStore,
+        promotedSessionID: TerminalSession.ID, promotedPaneID: TerminalPane.ID
+    ) async {
+        await self.sleep(motion.dismissDelay - motion.tabInsertionDelay)
+        guard !Task.isCancelled else { return }
+        // INT-799: a workspace switch mid-animation leaves the shared panel
+        // showing another workspace's slot. Always settle this promotion's
+        // slot (the session already lives in the main store, so skipping
+        // detach would leave dual ownership), but capture panel ownership
+        // before detach nils the active slot so the selection/focus steps
+        // below don't hijack the main window from the now-visible workspace.
+        let ownsVisiblePanel = self.slots?.activeWorkspaceID == workspaceID
+        self.detachPromotedSlot(workspaceID: workspaceID)
+        self.promotionInFlight?.didDetach = true
+        // Selection the user currently sees, captured before the settle sleep.
+        let selectionAtDetach = sessionStore.selectedSessionID
+
+        await self.sleep(motion.selectionDelay - motion.dismissDelay)
+        guard !Task.isCancelled else { return }
+        // INT-799: `ownsVisiblePanel` was snapshotted before this await; a
+        // workspace switch or a re-opened floating panel during the settle
+        // sleep makes it stale. Mirror cancelPromotion's ownership gate but
+        // revalidate against the *current* state before taking selection or
+        // focus, so a completion that lands after the user moved on can't
+        // yank the main window away from what they chose: only proceed if
+        // this promotion still owned the panel, no floating slot has since
+        // become active, and the main-store selection is still untouched.
+        if ownsVisiblePanel,
+            self.slots?.activeWorkspaceID == nil,
+            sessionStore.selectedSessionID == selectionAtDetach
+        {
+            sessionStore.selectedSessionID = promotedSessionID
+            self.promotionPulseSessionID = promotedSessionID
+            self.focusPromotedSession(sessionID: promotedSessionID, paneID: promotedPaneID)
+        }
+
+        let pulseClearDelay = motion.settleDelay - motion.selectionDelay
+        if pulseClearDelay > .zero {
+            await self.sleep(pulseClearDelay)
+        } else {
+            await Task.yield()
+        }
+        guard !Task.isCancelled else { return }
+        self.promotionPulseSessionID = nil
+        self.promotedSessionID = nil
+        self.focusState.promotionPhase = .idle
+        self.promotionInFlight = nil
     }
 
     private func detachPromotedSlot(workspaceID: TerminalSession.ID) {

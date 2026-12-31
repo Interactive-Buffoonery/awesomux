@@ -164,21 +164,9 @@ func awesoMuxGhosttyAction(
     GhosttyRuntime.action(app, target: target, action: action)
 }
 
-func awesoMuxGhosttyReadClipboard(
-    _ userdata: UnsafeMutableRawPointer?,
-    _ location: ghostty_clipboard_e,
-    _ state: UnsafeMutableRawPointer,
-    _ mimes: UnsafePointer<UnsafePointer<CChar>>,
-    _ mimesLen: Int,
-    _ list: Bool
-) -> ghostty_clipboard_read_result_e {
+let awesoMuxGhosttyReadClipboard: ghostty_runtime_read_clipboard_cb = { userdata, location, state, mimes, mimesLen, list in
     GhosttyRuntime.readClipboard(
-        userdata,
-        location: location,
-        state: state,
-        mimes: mimes,
-        mimesLen: mimesLen,
-        list: list
+        userdata, location: location, state: state, mimes: mimes, mimesLen: mimesLen, list: list
     )
 }
 

@@ -143,10 +143,10 @@ final class RemoteBrowserCoordinator {
         let deadline = link.deadline
         let url = link.url
         guard Self.presentedRequest == nil, let parent = window(), parent.attachedSheet == nil else { return .finished(.busy) }
-            let presentationID = UUID()
-            Self.presentedRequest = presentationID
-            defer { if Self.presentedRequest == presentationID { Self.presentedRequest = nil } }
-            let choice = RemoteBrowserPromptChoice()
+        let presentationID = UUID()
+        Self.presentedRequest = presentationID
+        defer { if Self.presentedRequest == presentationID { Self.presentedRequest = nil } }
+        let choice = RemoteBrowserPromptChoice()
         let panel = makePrompt(link, settings: settings, choice: choice)
         let expiry = DispatchWorkItem { [weak panel] in
             MainActor.assumeIsolated { panel?.finish(.abort) }
@@ -174,33 +174,33 @@ final class RemoteBrowserCoordinator {
         let permissions = settings.workspaces.value.remoteBrowserAllowedOrigins
         let permissionCapacityAvailable =
             permissions[source].map { $0.count < 128 } ?? (permissions.count < 128)
-            let title = String(localized: "Open this link on your Mac?")
+        let title = String(localized: "Open this link on your Mac?")
         return AwModal(title: title) { finish in
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(title).dialogTitle()
-                    Text("A program on \(source) wants to open this page in your default browser.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    RemoteBrowserPromptView(
-                        source: source, url: url, warning: warning, choice: choice,
-                        canRemember: safeToRemember && !settings.isDiskConfigInvalid && permissionCapacityAvailable,
-                        rememberUnavailableReason: safeToRemember && !permissionCapacityAvailable
-                            ? String(
-                                localized:
-                                    "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another.",
-                                comment: "Remote browser prompt explanation when saved website permissions reach the configured limit"
-                            ) : nil
-                    )
-                    .frame(height: warning == nil ? 230 : 320)
-                    HStack(spacing: 10) {
-                        Button("Copy Link") { finish(.alertThirdButtonReturn) }.awButtonStyle(.ghost)
-                        Spacer()
-                        Button("Cancel") { finish(.cancel) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
-                        Button("Open Link") { finish(.OK) }.awButtonStyle(.ghost)
-                    }
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title).dialogTitle()
+                Text("A program on \(source) wants to open this page in your default browser.")
+                    .fixedSize(horizontal: false, vertical: true)
+                RemoteBrowserPromptView(
+                    source: source, url: url, warning: warning, choice: choice,
+                    canRemember: safeToRemember && !settings.isDiskConfigInvalid && permissionCapacityAvailable,
+                    rememberUnavailableReason: safeToRemember && !permissionCapacityAvailable
+                        ? String(
+                            localized:
+                                "Saved browser permissions are full. Remove a permission in Settings → Workspaces → Managed SSH to save another.",
+                            comment: "Remote browser prompt explanation when saved website permissions reach the configured limit"
+                        ) : nil
+                )
+                .frame(height: warning == nil ? 230 : 320)
+                HStack(spacing: 10) {
+                    Button("Copy Link") { finish(.alertThirdButtonReturn) }.awButtonStyle(.ghost)
+                    Spacer()
+                    Button("Cancel") { finish(.cancel) }.keyboardShortcut(.defaultAction).awButtonStyle(.primary)
+                    Button("Open Link") { finish(.OK) }.awButtonStyle(.ghost)
                 }
-                .dialogCard(width: 460)
-                .appearanceBridge(settings)
             }
+            .dialogCard(width: 460)
+            .appearanceBridge(settings)
+        }
     }
 
     private func open(
@@ -226,21 +226,21 @@ final class RemoteBrowserCoordinator {
     }
 
     private func savePermission(for source: String, origin: String, settings: AppSettingsStore) {
-            if !settings.isDiskConfigInvalid {
-                settings.workspaces.update { config in
-                    if !config.remoteBrowserAllowedOrigins[source, default: []].contains(origin) {
-                        config.remoteBrowserAllowedOrigins[source, default: []].append(origin)
-                    }
+        if !settings.isDiskConfigInvalid {
+            settings.workspaces.update { config in
+                if !config.remoteBrowserAllowedOrigins[source, default: []].contains(origin) {
+                    config.remoteBrowserAllowedOrigins[source, default: []].append(origin)
                 }
             }
-            if !settings.workspaces.value.remoteBrowserAllowedOrigins[source, default: []].contains(origin),
-                let parent = window(), parent.attachedSheet == nil
-            {
-                AppDialog.notice(
-                    String(localized: "Link opened, permission not saved"),
-                    String(localized: "You will be asked again next time. Check Settings → Advanced → Latest error for details."),
-                    in: parent)
-            }
+        }
+        if !settings.workspaces.value.remoteBrowserAllowedOrigins[source, default: []].contains(origin),
+            let parent = window(), parent.attachedSheet == nil
+        {
+            AppDialog.notice(
+                String(localized: "Link opened, permission not saved"),
+                String(localized: "You will be asked again next time. Check Settings → Advanced → Latest error for details."),
+                in: parent)
+        }
     }
 
     /// Accepts bounded HTTP(S) URLs with a host, valid port, and no unsafe display scalars.

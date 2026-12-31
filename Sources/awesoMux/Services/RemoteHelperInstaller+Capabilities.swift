@@ -120,7 +120,7 @@ extension RemoteHelperInstaller {
             return .probeFailed
         }
 
-        let output = String(decoding: data, as: UTF8.self)
+        guard let output = String(data: data, encoding: .utf8) else { return .probeFailed }
         let compatible = BridgeDoctorSignals.compatibleProtocols(
             helperVersionOutput: output,
             appSupported: Set(Self.requiredProtocols + livenessRequiredProtocols + browserRequiredProtocols)
@@ -246,7 +246,9 @@ extension RemoteHelperInstaller {
     }
 
     static func supportedPlatform(_ output: Data) -> Platform? {
-        let lines = String(decoding: output, as: UTF8.self)
+        guard let text = String(data: output, encoding: .utf8) else { return nil }
+        let lines =
+            text
             .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard lines.count == 3 else { return nil }

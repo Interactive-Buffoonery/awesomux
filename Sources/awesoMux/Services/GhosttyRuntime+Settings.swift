@@ -13,6 +13,11 @@ import SwiftUI
 import os
 
 extension GhosttyRuntime {
+    struct BridgeAttachPreflightEntry {
+        let preflight: BridgeAttachPreflight
+        var accessGeneration: UInt64
+    }
+
     func applyTerminalAppearance(_ preferences: TerminalAppearancePreferences) {
         guard let app else {
             #if DEBUG
