@@ -66,10 +66,7 @@ struct BridgePreflightDependencies {
         },
         offerHelperSetup: { controlPath, remote, remoteHome, helperPath, window, authorityIsCurrent in
             await RemoteHelperInstaller.offerAdditionalSSHFeatures(
-                remote: remote,
-                controlPath: controlPath,
-                remoteHome: remoteHome,
-                helperPath: helperPath,
+                destination: .init(remote: remote, controlPath: controlPath, remoteHome: remoteHome, helperPath: helperPath),
                 window: window,
                 authorityIsCurrent: authorityIsCurrent
             )

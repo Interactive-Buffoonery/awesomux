@@ -89,38 +89,9 @@ extension LocalAPIE2E {
             layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(first), second: .pane(shell))))
         let otherWorkspace = TerminalSession(title: "Other workspace", workingDirectory: "/tmp/shared", layout: .pane(second))
         let store = SessionStore(groups: [SessionGroup(name: "Context E2E", sessions: [workspace, otherWorkspace])])
-        func event(_ paneID: UUID, sessionID: String?, source: AgentRuntimeSource = .codex) {
-            let workspaceID = store.sessionIDContainingPane(paneID)!
-            let priorKind = store.session(id: workspaceID)!.layout.pane(id: paneID)!.agentKind
-            let priorSource: AgentRuntimeSource = priorKind == .grok ? .grok : .codex
-            store.applyAgentRuntimeEvent(
-                AgentRuntimeEvent(
-                    source: priorSource, phase: .sessionEnd, eventID: UUID().uuidString,
-                    providerSessionID: store.agentProviderSessionID(for: paneID), timestamp: Date()
-                ), to: workspaceID, paneID: paneID
-            )
-            store.applyAgentRuntimeEvent(
-                AgentRuntimeEvent(
-                    source: source, executionState: .waiting, phase: .sessionStart,
-                    eventID: UUID().uuidString, providerSessionID: sessionID, timestamp: Date()
-                ), to: store.sessionIDContainingPane(paneID)!, paneID: paneID)
-        }
-        event(first.id, sessionID: sessionID)
-        event(second.id, sessionID: otherSessionID)
+        contextEvent(store, first.id, sessionID: sessionID)
+        contextEvent(store, second.id, sessionID: otherSessionID)
         let file = logs.appending(path: "rollout-exact-\(sessionID).jsonl")
-        func transcript(_ marker: String) throws -> Data {
-            var line = try JSONSerialization.data(withJSONObject: [
-                "type": "response_item",
-                "payload": [
-                    "type": "message", "role": "assistant",
-                    "content": [
-                        ["type": "output_text", "text": marker]
-                    ],
-                ],
-            ])
-            line.append(10)
-            return line
-        }
         let exactData = try transcript("EXACT SESSION 漢字 café")
         try exactData.write(to: file)
         try transcript("UNRELATED NEWEST SESSION").write(to: logs.appending(path: "rollout-newest-\(otherSessionID).jsonl"))
@@ -135,13 +106,86 @@ extension LocalAPIE2E {
         server.start()
         defer { server.stop() }
         let registration = try access.registerAgent(name: "Context client", scope: .workspace(workspace.id))
+        let scenario = ContextJourney(
+            helper: helper, profile: profile, sessionID: sessionID, otherSessionID: otherSessionID, artifact: artifact, logs: logs,
+            file: file, exactData: exactData, first: first, second: second, workspace: workspace, otherWorkspace: otherWorkspace,
+            store: store, access: access, host: host, registration: registration, check: check)
+        let version = try await scenario.checkTranscript()
+        try await scenario.checkAuthorizationChanges(version: version)
+        try await scenario.checkIdentityChanges()
+        try writeContextReport(checks, to: artifact)
+        return checks
+    }
+
+    private static func writeContextReport(_ checks: [String], to artifact: URL) throws {
+        try JSONSerialization.data(
+            withJSONObject: [
+                "kind": "socket/helper exact-context E2E; provider and terminal fixtures",
+                "checks": checks, "nativeHistoryProof": "separate native artifact required",
+            ], options: [.prettyPrinted, .sortedKeys]
+        ).write(to: artifact.appending(path: "context-report.json"))
+    }
+
+    @MainActor private static func contextEvent(
+        _ store: SessionStore, _ paneID: UUID, sessionID: String?, source: AgentRuntimeSource = .codex
+    ) {
+        let workspaceID = store.sessionIDContainingPane(paneID)!
+        let priorKind = store.session(id: workspaceID)!.layout.pane(id: paneID)!.agentKind
+        let priorSource: AgentRuntimeSource = priorKind == .grok ? .grok : .codex
+        store.applyAgentRuntimeEvent(
+            AgentRuntimeEvent(
+                source: priorSource, phase: .sessionEnd, eventID: UUID().uuidString,
+                providerSessionID: store.agentProviderSessionID(for: paneID), timestamp: Date()
+            ), to: workspaceID, paneID: paneID
+        )
+        store.applyAgentRuntimeEvent(
+            AgentRuntimeEvent(
+                source: source, executionState: .waiting, phase: .sessionStart,
+                eventID: UUID().uuidString, providerSessionID: sessionID, timestamp: Date()
+            ), to: store.sessionIDContainingPane(paneID)!, paneID: paneID)
+    }
+
+    private static func transcript(_ marker: String) throws -> Data {
+        var line = try JSONSerialization.data(withJSONObject: [
+            "type": "response_item",
+            "payload": [
+                "type": "message", "role": "assistant",
+                "content": [
+                    ["type": "output_text", "text": marker]
+                ],
+            ],
+        ])
+        line.append(10)
+        return line
+    }
+
+    @MainActor private struct ContextJourney {
+        let helper: String
+        let profile: String
+        let sessionID: String
+        let otherSessionID: String
+        let artifact: URL
+        let logs: URL
+        let file: URL
+        let exactData: Data
+        let first: TerminalPane
+        let second: TerminalPane
+        let workspace: TerminalSession
+        let otherWorkspace: TerminalSession
+        let store: SessionStore
+        let access: LocalAPIAccessStore
+        let host: ContextHost
+        let registration: LocalAPIConnectionGrant
+        let check: @MainActor (Bool, String) throws -> Void
+
         func call(
-            version: UUID, paneID: UUID = first.id, source: LocalAPIContextSource = .transcript,
+            version: UUID, paneID: UUID? = nil, source: LocalAPIContextSource = .transcript,
             limit: Int = 24 * 1024
         ) async throws
             -> LocalAPIResponse
         {
-            try await Task.detached {
+            let paneID = paneID ?? first.id
+            return try await Task.detached { [helper, profile, registration] in
                 let process = Process()
                 let output = Pipe()
                 process.executableURL = URL(fileURLWithPath: helper)
@@ -157,127 +201,134 @@ extension LocalAPIE2E {
                 return try LocalAPIContract.decoder().decode(LocalAPIResponse.self, from: data)
             }.value
         }
-        var version = try host.sample(first.id).targetVersion
-        try check(try await call(version: version).error == .accessDisabled, "context remains globally disabled after registration")
-        try access.setGloballyEnabled(true)
-        let exact = try await call(version: version)
-        try check(
-            exact.error == nil && exact.agentContext?.content.contains("EXACT SESSION") == true
-                && exact.agentContext?.content.contains("UNRELATED") == false,
-            "same-directory newest session cannot replace the exact session")
-        try check(
-            exact.agentContext?.paneID == first.id && exact.agentContext?.providerSessionID == sessionID
-                && exact.agentContext?.source == .transcript && exact.agentContext?.untrusted == true
-                && exact.agentContext?.byteCount == exact.agentContext?.content.utf8.count,
-            "context includes identity source byte count capture time and untrusted label")
-        try LocalAPIContract.encoder().encode(exact).write(to: artifact.appending(path: "exact-context.json"))
-        try check(
-            try await call(version: try host.sample(second.id).targetVersion, paneID: second.id).error == .permissionDenied
-                && host.readCount == 1,
-            "Observe context denies another workspace before reading content")
-        try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("held"))
-        try check(
-            try await call(version: version).error == .contextUnavailable,
-            "missing exact transcript never falls back to another session or history")
-        try FileManager.default.moveItem(at: file.appendingPathExtension("held"), to: file)
-        try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("held"))
-        try FileManager.default.createSymbolicLink(
-            at: file, withDestinationURL: logs.appending(path: "rollout-newest-\(otherSessionID).jsonl"))
-        try check(try await call(version: version).error == .contextUnavailable, "symlink transcript cannot expose another session")
-        try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("refused-link"))
-        try FileManager.default.moveItem(at: file.appendingPathExtension("held"), to: file)
-        let history = try await call(version: version, source: .terminalHistory)
-        try check(
-            history.agentContext?.source == .terminalHistory && history.agentContext?.content == host.history,
-            "explicit scoped terminal history is labeled")
-        try LocalAPIContract.encoder().encode(history).write(to: artifact.appending(path: "history-context.json"))
-        try check(
-            try await call(version: version, source: .terminalHistory, limit: 1).error == .contextTooLarge,
-            "oversized native history has an explicit refusal")
-        let headerPrefix = "# Session transcript "
-        let unicode = try await call(version: version, limit: headerPrefix.utf8.count + 1)
-        try check(
-            unicode.agentContext?.content == headerPrefix && unicode.agentContext?.truncated == true,
-            "UTF-8 clipping inside a multibyte scalar preserves its boundary and reports truncation")
-        try transcript(String(repeating: "漢字 café ", count: 5000)).write(to: file)
-        let bounded = try await call(version: version, limit: Int.max)
-        try check(
-            bounded.agentContext!.byteCount <= 24 * 1024 && bounded.agentContext!.truncated,
-            "large transcript and oversized requested limit remain bounded to 24 KiB")
-        try exactData.write(to: file)
-        host.duringRead = {
-            try access.updateAgentGrant(connectionID: registration.id, level: .observe, scope: .workspace(otherWorkspace.id))
+        func checkTranscript() async throws -> UUID {
+            let version = try host.sample(first.id).targetVersion
+            try check(try await call(version: version).error == .accessDisabled, "context remains globally disabled after registration")
+            try access.setGloballyEnabled(true)
+            let exact = try await call(version: version)
+            try check(
+                exact.error == nil && exact.agentContext?.content.contains("EXACT SESSION") == true
+                    && exact.agentContext?.content.contains("UNRELATED") == false,
+                "same-directory newest session cannot replace the exact session")
+            try check(
+                exact.agentContext?.paneID == first.id && exact.agentContext?.providerSessionID == sessionID
+                    && exact.agentContext?.source == .transcript && exact.agentContext?.untrusted == true
+                    && exact.agentContext?.byteCount == exact.agentContext?.content.utf8.count,
+                "context includes identity source byte count capture time and untrusted label")
+            try LocalAPIContract.encoder().encode(exact).write(to: artifact.appending(path: "exact-context.json"))
+            try check(
+                try await call(version: try host.sample(second.id).targetVersion, paneID: second.id).error == .permissionDenied
+                    && host.readCount == 1,
+                "Observe context denies another workspace before reading content")
+            try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("held"))
+            try check(
+                try await call(version: version).error == .contextUnavailable,
+                "missing exact transcript never falls back to another session or history")
+            try FileManager.default.moveItem(at: file.appendingPathExtension("held"), to: file)
+            try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("held"))
+            try FileManager.default.createSymbolicLink(
+                at: file, withDestinationURL: logs.appending(path: "rollout-newest-\(otherSessionID).jsonl"))
+            try check(try await call(version: version).error == .contextUnavailable, "symlink transcript cannot expose another session")
+            try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("refused-link"))
+            try FileManager.default.moveItem(at: file.appendingPathExtension("held"), to: file)
+            let history = try await call(version: version, source: .terminalHistory)
+            try check(
+                history.agentContext?.source == .terminalHistory && history.agentContext?.content == host.history,
+                "explicit scoped terminal history is labeled")
+            try LocalAPIContract.encoder().encode(history).write(to: artifact.appending(path: "history-context.json"))
+            try check(
+                try await call(version: version, source: .terminalHistory, limit: 1).error == .contextTooLarge,
+                "oversized native history has an explicit refusal")
+            let headerPrefix = "# Session transcript "
+            let unicode = try await call(version: version, limit: headerPrefix.utf8.count + 1)
+            try check(
+                unicode.agentContext?.content == headerPrefix && unicode.agentContext?.truncated == true,
+                "UTF-8 clipping inside a multibyte scalar preserves its boundary and reports truncation")
+            try LocalAPIE2E.transcript(String(repeating: "漢字 café ", count: 5000)).write(to: file)
+            let bounded = try await call(version: version, limit: Int.max)
+            try check(
+                bounded.agentContext!.byteCount <= 24 * 1024 && bounded.agentContext!.truncated,
+                "large transcript and oversized requested limit remain bounded to 24 KiB")
+            try exactData.write(to: file)
+            return version
         }
-        let revoked = try await call(version: version)
-        try check(
-            revoked.agentContext == nil && [.permissionDenied, .transportFailure].contains(revoked.error),
-            "context revocation during read returns no content")
-        host.duringRead = nil
-        try access.updateAgentGrant(connectionID: registration.id, level: .observe, scope: .workspace(workspace.id))
-        version = try host.sample(first.id).targetVersion
-        host.duringRead = { host.incarnations[first.id] = "replacement-process" }
-        try check(try await call(version: version).error == .staleTarget, "process replacement during read rejects content")
-        host.duringRead = nil
-        version = try host.sample(first.id).targetVersion
-        host.duringRead = { event(first.id, sessionID: UUID().uuidString.lowercased()) }
-        try check(try await call(version: version).error == .staleTarget, "provider session switch during read rejects content")
-        host.duringRead = nil
-        event(first.id, sessionID: sessionID)
-        version = try host.sample(first.id).targetVersion
-        host.duringRead = {
-            event(first.id, sessionID: UUID().uuidString.lowercased())
-            event(first.id, sessionID: sessionID)
+
+        func checkAuthorizationChanges(version initialVersion: UUID) async throws {
+            var version = initialVersion
+            host.duringRead = {
+                try access.updateAgentGrant(connectionID: registration.id, level: .observe, scope: .workspace(otherWorkspace.id))
+            }
+            let revoked = try await call(version: version)
+            try check(
+                revoked.agentContext == nil && [.permissionDenied, .transportFailure].contains(revoked.error),
+                "context revocation during read returns no content")
+            host.duringRead = nil
+            try access.updateAgentGrant(connectionID: registration.id, level: .observe, scope: .workspace(workspace.id))
+            version = try host.sample(first.id).targetVersion
+            host.duringRead = { host.incarnations[first.id] = "replacement-process" }
+            try check(try await call(version: version).error == .staleTarget, "process replacement during read rejects content")
+            host.duringRead = nil
+            version = try host.sample(first.id).targetVersion
+            host.duringRead = { LocalAPIE2E.contextEvent(store, first.id, sessionID: UUID().uuidString.lowercased()) }
+            try check(try await call(version: version).error == .staleTarget, "provider session switch during read rejects content")
+            host.duringRead = nil
+            LocalAPIE2E.contextEvent(store, first.id, sessionID: sessionID)
+            version = try host.sample(first.id).targetVersion
+            host.duringRead = {
+                LocalAPIE2E.contextEvent(store, first.id, sessionID: UUID().uuidString.lowercased())
+                LocalAPIE2E.contextEvent(store, first.id, sessionID: sessionID)
+            }
+            try check(
+                try await call(version: version).error == .staleTarget, "provider switch away and back cannot resurrect an old target")
+            host.duringRead = nil
+            version = try host.sample(first.id).targetVersion
+            host.duringRead = { try access.setGloballyEnabled(false) }
+            let disabled = try await call(version: version)
+            try check(
+                disabled.agentContext == nil && [.accessDisabled, .transportFailure].contains(disabled.error),
+                "global disable during read returns no content")
+            host.duringRead = nil
+            try access.setGloballyEnabled(true)
         }
-        try check(try await call(version: version).error == .staleTarget, "provider switch away and back cannot resurrect an old target")
-        host.duringRead = nil
-        version = try host.sample(first.id).targetVersion
-        host.duringRead = { try access.setGloballyEnabled(false) }
-        let disabled = try await call(version: version)
-        try check(
-            disabled.agentContext == nil && [.accessDisabled, .transportFailure].contains(disabled.error),
-            "global disable during read returns no content")
-        host.duringRead = nil
-        try access.setGloballyEnabled(true)
-        version = try host.sample(first.id).targetVersion
-        host.incarnations[first.id] = nil
-        version = try host.sample(first.id).targetVersion
-        try check(try await call(version: version).error == .processIdentityUnknown, "unknown process identity denies content")
-        host.incarnations[first.id] = "fixture-process"
-        event(first.id, sessionID: nil)
-        version = try host.sample(first.id).targetVersion
-        try check(try await call(version: version).error == .noSessionIdentity, "missing provider session identity has an explicit outcome")
-        let localSnapshot = store.snapshot()
-        var remotePane = first
-        remotePane.executionPlan = .ssh(SSHExecution(target: RemoteTarget(user: "", host: "context-fixture.invalid")!))
-        let remoteWorkspace = TerminalSession(id: workspace.id, title: "Remote", workingDirectory: "/tmp/shared", layout: .pane(remotePane))
-        store.replaceState(restoring: SessionStore(groups: [SessionGroup(name: "Remote", sessions: [remoteWorkspace])]).snapshot())
-        event(first.id, sessionID: sessionID)
-        version = try host.sample(first.id).targetVersion
-        let readsBeforeRemote = host.readCount
-        try check(
-            try await call(version: version).error == .remoteContext && host.readCount == readsBeforeRemote,
-            "remote transcript returns an explicit refusal before content I/O")
-        store.replaceState(restoring: localSnapshot)
-        event(first.id, sessionID: "grok-session", source: .grok)
-        version = try host.sample(first.id).targetVersion
-        try check(try await call(version: version).error == .unsupportedProvider, "unsupported provider cannot fall through to Codex")
-        event(first.id, sessionID: sessionID)
-        version = try host.sample(first.id).targetVersion
-        host.duringRead = { _ = store.movePaneToNewWorkspace(id: first.id, in: workspace.id) }
-        try check(try await call(version: version).error == .staleTarget, "moving target to another workspace during read rejects content")
-        host.duringRead = nil
-        version = try host.sample(first.id).targetVersion
-        let movedWorkspaceID = store.sessionIDContainingPane(first.id)!
-        try access.updateAgentGrant(connectionID: registration.id, level: .observe, scope: .workspace(movedWorkspaceID))
-        host.duringRead = { store.closeSession(id: movedWorkspaceID) }
-        try check(try await call(version: version).error == .staleTarget, "closing target workspace during read rejects content")
-        host.duringRead = nil
-        try JSONSerialization.data(
-            withJSONObject: [
-                "kind": "socket/helper exact-context E2E; provider and terminal fixtures",
-                "checks": checks, "nativeHistoryProof": "separate native artifact required",
-            ], options: [.prettyPrinted, .sortedKeys]
-        ).write(to: artifact.appending(path: "context-report.json"))
-        return checks
+
+        func checkIdentityChanges() async throws {
+            var version = try host.sample(first.id).targetVersion
+            host.incarnations[first.id] = nil
+            version = try host.sample(first.id).targetVersion
+            try check(try await call(version: version).error == .processIdentityUnknown, "unknown process identity denies content")
+            host.incarnations[first.id] = "fixture-process"
+            LocalAPIE2E.contextEvent(store, first.id, sessionID: nil)
+            version = try host.sample(first.id).targetVersion
+            try check(
+                try await call(version: version).error == .noSessionIdentity, "missing provider session identity has an explicit outcome")
+            let localSnapshot = store.snapshot()
+            var remotePane = first
+            remotePane.executionPlan = .ssh(SSHExecution(target: RemoteTarget(user: "", host: "context-fixture.invalid")!))
+            let remoteWorkspace = TerminalSession(
+                id: workspace.id, title: "Remote", workingDirectory: "/tmp/shared", layout: .pane(remotePane))
+            store.replaceState(restoring: SessionStore(groups: [SessionGroup(name: "Remote", sessions: [remoteWorkspace])]).snapshot())
+            LocalAPIE2E.contextEvent(store, first.id, sessionID: sessionID)
+            version = try host.sample(first.id).targetVersion
+            let readsBeforeRemote = host.readCount
+            try check(
+                try await call(version: version).error == .remoteContext && host.readCount == readsBeforeRemote,
+                "remote transcript returns an explicit refusal before content I/O")
+            store.replaceState(restoring: localSnapshot)
+            LocalAPIE2E.contextEvent(store, first.id, sessionID: "grok-session", source: .grok)
+            version = try host.sample(first.id).targetVersion
+            try check(try await call(version: version).error == .unsupportedProvider, "unsupported provider cannot fall through to Codex")
+            LocalAPIE2E.contextEvent(store, first.id, sessionID: sessionID)
+            version = try host.sample(first.id).targetVersion
+            host.duringRead = { _ = store.movePaneToNewWorkspace(id: first.id, in: workspace.id) }
+            try check(
+                try await call(version: version).error == .staleTarget, "moving target to another workspace during read rejects content")
+            host.duringRead = nil
+            version = try host.sample(first.id).targetVersion
+            let movedWorkspaceID = store.sessionIDContainingPane(first.id)!
+            try access.updateAgentGrant(connectionID: registration.id, level: .observe, scope: .workspace(movedWorkspaceID))
+            host.duringRead = { store.closeSession(id: movedWorkspaceID) }
+            try check(try await call(version: version).error == .staleTarget, "closing target workspace during read rejects content")
+            host.duringRead = nil
+        }
     }
 }

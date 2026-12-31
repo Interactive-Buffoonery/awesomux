@@ -7,39 +7,6 @@ import UnicodeHygiene
 // Copyright (c) 2026 T3 Tools Inc. MIT license in THIRD_PARTY_NOTICES.md.
 
 public struct UnifiedPatch: Equatable, Sendable {
-    public enum Side: Hashable, Sendable {
-        case old
-        case new
-    }
-
-    public struct Location: Hashable, Sendable {
-        public let path: String
-        public let side: Side
-        public let line: Int
-
-        public init(path: String, side: Side, line: Int) {
-            self.path = path
-            self.side = side
-            self.line = line
-        }
-    }
-
-    public struct Row: Equatable, Identifiable, Sendable {
-        public enum Kind: Equatable, Sendable {
-            case context
-            case addition
-            case deletion
-            case noNewline
-        }
-
-        // The patch-wide source line distinguishes repeated or malformed hunks.
-        public let id: Int
-        public let kind: Kind
-        public let text: String
-        public let oldLine: Int?
-        public let newLine: Int?
-    }
-
     public struct Hunk: Equatable, Identifiable, Sendable {
         public let id: Int
         public let heading: String
@@ -48,11 +15,6 @@ public struct UnifiedPatch: Equatable, Sendable {
     }
 
     public struct File: Equatable, Identifiable, Sendable {
-        public struct DuplicateSection: Hashable, Sendable {
-            fileprivate let endpoints: FileEndpoints
-            fileprivate let occurrence: Int
-        }
-
         public let id: Int
         public fileprivate(set) var duplicateSection: DuplicateSection?
         public fileprivate(set) var oldPath: String?
@@ -91,26 +53,6 @@ public struct UnifiedPatch: Equatable, Sendable {
                 }
             }
             return nil
-        }
-    }
-
-    public struct ProviderFile: Sendable {
-        public enum Status: Equatable, Sendable {
-            case added
-            case modified
-            case deleted
-        }
-
-        let path: String
-        let previousPath: String?
-        let patch: String?
-        let status: Status
-
-        public init(path: String, previousPath: String? = nil, patch: String? = nil, status: Status = .modified) {
-            self.path = path
-            self.previousPath = previousPath
-            self.patch = patch
-            self.status = status
         }
     }
 
@@ -387,7 +329,7 @@ private extension UnifiedPatch {
             // For mode-only and binary changes, both path spellings are equal.
             let bytes = field.utf8
             guard bytes.count >= 5, (bytes.count - 5).isMultiple(of: 2) else { return nil }
-            let path = String(decoding: bytes.dropFirst(2).prefix((bytes.count - 5) / 2), as: UTF8.self)
+            guard let path = String(bytes: bytes.dropFirst(2).prefix((bytes.count - 5) / 2), encoding: .utf8) else { return nil }
             return field.utf8.elementsEqual("a/\(path) b/\(path)".utf8) ? path : nil
         }
 
@@ -414,17 +356,30 @@ private extension UnifiedPatch {
                         bytes.formIndex(after: &index)
                     }
                     decoded.append(UInt8(truncatingIfNeeded: value))
-                case 97: decoded.append(7)
-                case 98: decoded.append(8)
-                case 116: decoded.append(9)
-                case 110: decoded.append(10)
-                case 118: decoded.append(11)
-                case 102: decoded.append(12)
-                case 114: decoded.append(13)
-                default: decoded.append(escaped)
+                default: decoded.append(unescapedByte(escaped))
                 }
             }
             return String(decoding: decoded, as: UTF8.self)
         }
+
+        private func unescapedByte(_ escaped: UInt8) -> UInt8 {
+            switch escaped {
+            case 97: 7
+            case 98: 8
+            case 116: 9
+            case 110: 10
+            case 118: 11
+            case 102: 12
+            case 114: 13
+            default: escaped
+            }
+        }
+    }
+}
+
+extension UnifiedPatch.File {
+    public struct DuplicateSection: Hashable, Sendable {
+        fileprivate let endpoints: UnifiedPatch.FileEndpoints
+        fileprivate let occurrence: Int
     }
 }

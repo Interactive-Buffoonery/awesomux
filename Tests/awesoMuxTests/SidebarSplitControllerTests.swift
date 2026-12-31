@@ -118,7 +118,9 @@ struct SidebarSplitControllerTests {
                 pressure: 0
             ))
     }
+}
 
+extension SidebarSplitControllerTests {
     @Test(arguments: [
         (AppearanceConfig.SidebarPosition.left, CGFloat(120), CGFloat(900)),
         (.right, CGFloat(1_080), CGFloat(300)),
@@ -276,7 +278,9 @@ struct SidebarSplitControllerTests {
             #expect(proxy.usableLayoutGeneration == 1)
         }
     }
+}
 
+extension SidebarSplitControllerTests {
     @Test(arguments: ["keyboard", "expanded search", "collapsed action", "field editor", "text view", "combined", "detail"])
     func focusHandoffOnHide(source: String) throws {
         let sidebar = NSViewController()
@@ -335,7 +339,9 @@ struct SidebarSplitControllerTests {
         if source != "detail" { #expect(widthDuringHandoff > 0) }
         if source == "combined" { #expect(focused as? NSView === destination) }
     }
+}
 
+extension SidebarSplitControllerTests {
     @Test("empty workspace waits for active visible readiness and focuses only once")
     func emptyWorkspaceWaitsForActiveVisibleReadinessAndFocusesOnlyOnce() async throws {
         var applicationIsActive = false
@@ -442,7 +448,9 @@ struct SidebarSplitControllerTests {
                 .isAccessibilityFocused() == false)
         #expect(initialFocusRequest.isConsumed)
     }
+}
 
+extension SidebarSplitControllerTests {
     @Test(arguments: [false, true])
     func primaryActionButton(retiredFirst: Bool) {
         let target = EmptyWorkspacePrimaryActionFocusButton()

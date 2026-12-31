@@ -50,10 +50,9 @@ struct RemoteHelperInstallerTests {
                         return .init(prepared: prepared, cleanupDirectory: nil)
                     },
                     action: .install,
-                    remote: remote,
-                    controlPath: "/tmp/control/%C",
-                    remoteHome: "/home/me",
-                    helperPath: "/home/me/.awesomux/bin/awesomux-bridge-helper",
+                    destination: .init(
+                        remote: remote, controlPath: "/tmp/control/%C", remoteHome: "/home/me",
+                        helperPath: "/home/me/.awesomux/bin/awesomux-bridge-helper"),
                     window: nil,
                     authorityIsCurrent: { true },
                     policy: { policy },
@@ -187,7 +186,7 @@ struct RemoteHelperInstallerTests {
                 == .linux(.aarch64))
         #expect(
             RemoteHelperInstaller.supportedPlatform(Data("Linux\n6.8\nx86_64\n".utf8))
-                == .linux(.x86_64))
+                == .linux(.intel64))
         for unsupported in [
             "Darwin\n14.7\narm64\n",
             "Darwin\n26.0\nx86_64\n",

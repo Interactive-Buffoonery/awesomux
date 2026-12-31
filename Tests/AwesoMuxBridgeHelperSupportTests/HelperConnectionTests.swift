@@ -138,7 +138,7 @@ private final class TestUnixServer: @unchecked Sendable {
         else { throw TestSocketError.system }
         let line = try readLine()
         guard case .hello = BridgeHandshake.parse(line: line) else { throw TestSocketError.invalidFrame }
-        try write(BridgeHandshake.helloAck(session: session, proto: proto, ts: Date().timeIntervalSince1970).encodedLine())
+        try write(BridgeHandshake.helloAck(session: session, proto: proto, timestamp: Date().timeIntervalSince1970).encodedLine())
     }
 
     func readEnvelope() throws -> BridgeEnvelope {

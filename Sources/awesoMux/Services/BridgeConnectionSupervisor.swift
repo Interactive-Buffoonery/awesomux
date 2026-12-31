@@ -276,7 +276,7 @@ actor BridgeConnectionSupervisor {
             activeBrowserGeneration = promotion.generation
         }
         _ = await connectionActor.send(
-            .helloAck(session: expectedSession, proto: proto, ts: wallNow().timeIntervalSince1970),
+            .helloAck(session: expectedSession, proto: proto, timestamp: wallNow().timeIntervalSince1970),
             generation: promotion.generation
         )
     }

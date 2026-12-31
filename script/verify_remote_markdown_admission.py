@@ -9,8 +9,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--output', default=str(Path(__file__).resolve().parent.parent / '.build/verification/remote-markdown-admission.log'))
 args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
-source = (root / 'Sources/awesoMux/Services/RemoteMarkdownSnapshotFetcher.swift').read_text()
-coordinator = source[source.index('final class RemoteMarkdownFetchCoordinator:'):source.index('struct RemoteMarkdownSnapshotFetcher:')]
+services = root / 'Sources/awesoMux/Services'
+coordinator = '\n'.join(
+    line
+    for name in ('RemoteMarkdownFetchCoordinator.swift', 'RemoteMarkdownFetchCohort.swift')
+    for line in (services / name).read_text().splitlines()
+    if not line.startswith('import ')
+)
 stubs = '''import Foundation
 import Testing
 struct RemoteTarget: Hashable, Sendable { let sshDestination: String }

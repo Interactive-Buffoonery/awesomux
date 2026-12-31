@@ -72,25 +72,9 @@ final class LocalAPIService {
             guard let store, let runtime else { return LocalAPIResponse(requestID: request.requestID, error: .appUnavailable) }
             let operation = LocalAPIOperation(rawValue: request.operation)
             if operation?.isLayout == true {
-                let response = store.localAPILayoutResponse(
+                return Self.layoutResponse(
                     request, instance: instance, lease: lease,
-                    didSplit: { runtime.noteInteractiveSplit($0, from: $1) },
-                    didClose: { paneID, closedWorkspace in
-                        if let closedWorkspace {
-                            evictFloatingSlot(closedWorkspace.id)
-                            runtime.discardSurfaces(for: closedWorkspace)
-                        } else {
-                            runtime.discardSurface(for: paneID)
-                        }
-                    }
-                )
-                if operation == .focus, response.error == nil, let pane = response.pane {
-                    raiseWindow()
-                    PrimaryContentFocusRouter.requestTerminalFocus(
-                        sessionID: pane.workspaceID, paneID: pane.paneID, sessionStore: store
-                    )
-                }
-                return response
+                    target: (store, runtime), actions: (raiseWindow, evictFloatingSlot))
             }
             store.bindLocalAPIInstance(instance)
             if let operation, operation.isPaneIO {
@@ -100,101 +84,11 @@ final class LocalAPIService {
                 )
             }
             if operation == .agentContext {
-                return await LocalAPIContextCapture.response(
-                    request: request, instanceID: instance, lease: lease,
-                    authorization: authority.provider,
-                    sample: {
-                        guard let paneID = request.paneID else { throw LocalAPIError.invalidRequest }
-                        guard let workspaceID = store.sessionIDContainingPane(paneID) else { throw LocalAPIError.staleTarget }
-                        guard lease.statusScope.allows(workspaceID: workspaceID) else { throw LocalAPIError.permissionDenied }
-                        return try await Self.sampleContextTarget(paneID: paneID, store: store, runtime: runtime)
-                    },
-                    read: { agent, source, limit in
-                        guard let workspace = store.session(id: agent.workspaceID),
-                            let pane = workspace.layout.pane(id: agent.paneID)
-                        else { throw LocalAPIError.staleTarget }
-                        guard case .local = pane.executionPlan else { throw LocalAPIError.remoteContext }
-                        if source == .terminalHistory {
-                            return (try await runtime.localAPIHistory(paneID: agent.paneID, limit: limit), false)
-                        }
-                        guard let kind = AgentKind(rawValue: agent.provider),
-                            let home = AgentTranscriptPaneInputs.resolutionAttempts(
-                                for: kind, integrations: runtime.agentIntegrations
-                            ).first?.configHome
-                        else { throw LocalAPIError.unsupportedProvider }
-                        let plan = pane.executionPlan
-                        let chrome = AgentTranscriptOpener.localizedChrome(agentKind: kind)
-                        let worker = Task.detached(priority: .utility) {
-                            try Task.checkCancellation()
-                            return try LocalAPIContextReader.read(
-                                agentKind: kind, executionPlan: plan, configHome: home,
-                                sessionID: agent.providerSessionID, limit: limit, chrome: chrome
-                            )
-                        }
-                        let rendered = try await withTaskCancellationHandler {
-                            try await worker.value
-                        } onCancel: {
-                            worker.cancel()
-                        }
-                        return (rendered.text, rendered.isTruncated)
-                    }
-                )
+                return await Self.contextResponse(
+                    request, instance: instance, lease: lease, authorization: authority.provider, target: (store, runtime))
             }
-            var agents: [LocalAPIAgent]?
-            if operation == .listAgents {
-                let providers: [UUID: AgentKind]
-                do {
-                    providers = try store.localAPIProviders()
-                } catch {
-                    return LocalAPIResponse(requestID: request.requestID, error: .staleTarget)
-                }
-                let workspaceIDs = store.localAPIWorkspaceIDs()
-                let candidatePaneIDs = Set(
-                    workspaceIDs.compactMap { paneID, workspaceID in
-                        lease.statusScope.allows(workspaceID: workspaceID) ? paneID : nil
-                    })
-                let keys = store.localAPIRoutingKeys().filter { candidatePaneIDs.contains($0.key) }
-                let sources = runtime.localAPIProcessSources().filter { candidatePaneIDs.contains($0.key) }
-                let probeTask = Task.detached(priority: .utility) {
-                    return sources.reduce(into: [UUID: String]()) { result, item in
-                        guard !Task.isCancelled, let provider = providers[item.key], provider != .shell,
-                            let incarnation = item.value.agentIncarnation(provider: provider)
-                        else { return }
-                        result[item.key] = incarnation
-                    }
-                }
-                let incarnations = await withTaskCancellationHandler {
-                    await probeTask.value
-                } onCancel: {
-                    probeTask.cancel()
-                }
-                guard !Task.isCancelled else { return LocalAPIResponse(requestID: request.requestID, error: .cancelled) }
-                guard let currentProviders = try? store.localAPIProviders(), providers == currentProviders,
-                    keys == store.localAPIRoutingKeys().filter({ candidatePaneIDs.contains($0.key) }),
-                    sources == runtime.localAPIProcessSources().filter({ candidatePaneIDs.contains($0.key) })
-                else { return LocalAPIResponse(requestID: request.requestID, error: .staleTarget) }
-                agents = store.localAPIAgents(processIncarnations: incarnations, limitedTo: candidatePaneIDs).filter {
-                    lease.statusScope.allows(workspaceID: $0.workspaceID)
-                }
-            }
-            var attentionEvents: LocalAPIAttentionPage?
-            if operation == .attentionEvents {
-                do {
-                    attentionEvents = try store.localAPIAttentionEvents(
-                        cursor: request.cursor, limit: request.limit ?? 0, lease: lease,
-                        includeCommandEvents: request.includeCommandEvents ?? false
-                    )
-                } catch {
-                    return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
-                }
-            }
-            return LocalAPIResponse(
-                requestID: request.requestID, profile: profileValue, appInstanceID: instance,
-                capturedAt: Date(), connectionStatus: operation == .connectionStatus ? .connected : nil,
-                capabilities: operation == .capabilities ? LocalAPICapabilities(lease: lease) : nil,
-                agents: operation == .listAgents ? agents : nil,
-                attentionEvents: attentionEvents
-            )
+            return await Self.statusResponse(
+                request, instance: instance, lease: lease, profileValue: profileValue, target: (store, runtime))
         }
         self.profileValue = profileValue
         self.capture = capture
@@ -282,4 +176,153 @@ final class LocalAPIService {
         return agent
     }
 
+}
+
+extension LocalAPIService {
+    private static func layoutResponse(
+        _ request: LocalAPIRequest, instance: UUID, lease: LocalAPIAuthorizationLease,
+        target: (SessionStore, GhosttyRuntime), actions: (@MainActor () -> Void, @MainActor (UUID) -> Void)
+    ) -> LocalAPIResponse {
+        let (store, runtime) = target
+        let (raiseWindow, evictFloatingSlot) = actions
+        let response = store.localAPILayoutResponse(
+            request, instance: instance, lease: lease,
+            didSplit: { runtime.noteInteractiveSplit($0, from: $1) },
+            didClose: { paneID, closedWorkspace in
+                if let closedWorkspace {
+                    evictFloatingSlot(closedWorkspace.id)
+                    runtime.discardSurfaces(for: closedWorkspace)
+                } else {
+                    runtime.discardSurface(for: paneID)
+                }
+            }
+        )
+        if LocalAPIOperation(rawValue: request.operation) == .focus, response.error == nil, let pane = response.pane {
+            raiseWindow()
+            PrimaryContentFocusRouter.requestTerminalFocus(
+                sessionID: pane.workspaceID, paneID: pane.paneID, sessionStore: store
+            )
+        }
+        return response
+
+    }
+
+    private static func contextResponse(
+        _ request: LocalAPIRequest, instance: UUID, lease: LocalAPIAuthorizationLease,
+        authorization: LocalAPIAuthorizationProvider, target: (SessionStore, GhosttyRuntime)
+    ) async -> LocalAPIResponse {
+        let (store, runtime) = target
+        return await LocalAPIContextCapture.response(
+            request: request, instanceID: instance, lease: lease,
+            authorization: authorization,
+            sample: {
+                guard let paneID = request.paneID else { throw LocalAPIError.invalidRequest }
+                guard let workspaceID = store.sessionIDContainingPane(paneID) else { throw LocalAPIError.staleTarget }
+                guard lease.statusScope.allows(workspaceID: workspaceID) else { throw LocalAPIError.permissionDenied }
+                return try await Self.sampleContextTarget(paneID: paneID, store: store, runtime: runtime)
+            },
+            read: { agent, source, limit in
+                guard let workspace = store.session(id: agent.workspaceID),
+                    let pane = workspace.layout.pane(id: agent.paneID)
+                else { throw LocalAPIError.staleTarget }
+                guard case .local = pane.executionPlan else { throw LocalAPIError.remoteContext }
+                if source == .terminalHistory {
+                    return (try await runtime.localAPIHistory(paneID: agent.paneID, limit: limit), false)
+                }
+                guard let kind = AgentKind(rawValue: agent.provider),
+                    let home = AgentTranscriptPaneInputs.resolutionAttempts(
+                        for: kind, integrations: runtime.agentIntegrations
+                    ).first?.configHome
+                else { throw LocalAPIError.unsupportedProvider }
+                let plan = pane.executionPlan
+                let chrome = AgentTranscriptOpener.localizedChrome(agentKind: kind)
+                let worker = Task.detached(priority: .utility) {
+                    try Task.checkCancellation()
+                    return try LocalAPIContextReader.read(
+                        agentKind: kind, executionPlan: plan, configHome: home,
+                        sessionID: agent.providerSessionID, limit: limit, chrome: chrome
+                    )
+                }
+                let rendered = try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+                return (rendered.text, rendered.isTruncated)
+            }
+        )
+    }
+
+    private static func statusResponse(
+        _ request: LocalAPIRequest, instance: UUID, lease: LocalAPIAuthorizationLease,
+        profileValue: String, target: (SessionStore, GhosttyRuntime)
+    ) async -> LocalAPIResponse {
+        let (store, runtime) = target
+        let operation = LocalAPIOperation(rawValue: request.operation)
+        var agents: [LocalAPIAgent]?
+        if operation == .listAgents {
+            do {
+                agents = try await listAgents(store: store, runtime: runtime, lease: lease)
+            } catch {
+                return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
+            }
+        }
+        var attentionEvents: LocalAPIAttentionPage?
+        if operation == .attentionEvents {
+            do {
+                attentionEvents = try store.localAPIAttentionEvents(
+                    cursor: request.cursor, limit: request.limit ?? 0, lease: lease,
+                    includeCommandEvents: request.includeCommandEvents ?? false
+                )
+            } catch {
+                return LocalAPIResponse(requestID: request.requestID, error: error as? LocalAPIError ?? .transportFailure)
+            }
+        }
+        return LocalAPIResponse(
+            requestID: request.requestID, profile: profileValue, appInstanceID: instance,
+            capturedAt: Date(), connectionStatus: operation == .connectionStatus ? .connected : nil,
+            capabilities: operation == .capabilities ? LocalAPICapabilities(lease: lease) : nil,
+            agents: operation == .listAgents ? agents : nil,
+            attentionEvents: attentionEvents
+        )
+    }
+
+    private static func listAgents(
+        store: SessionStore, runtime: GhosttyRuntime, lease: LocalAPIAuthorizationLease
+    ) async throws -> [LocalAPIAgent] {
+        let providers: [UUID: AgentKind]
+        do {
+            providers = try store.localAPIProviders()
+        } catch {
+            throw LocalAPIError.staleTarget
+        }
+        let workspaceIDs = store.localAPIWorkspaceIDs()
+        let candidatePaneIDs = Set(
+            workspaceIDs.compactMap { paneID, workspaceID in
+                lease.statusScope.allows(workspaceID: workspaceID) ? paneID : nil
+            })
+        let keys = store.localAPIRoutingKeys().filter { candidatePaneIDs.contains($0.key) }
+        let sources = runtime.localAPIProcessSources().filter { candidatePaneIDs.contains($0.key) }
+        let probeTask = Task.detached(priority: .utility) {
+            return sources.reduce(into: [UUID: String]()) { result, item in
+                guard !Task.isCancelled, let provider = providers[item.key], provider != .shell,
+                    let incarnation = item.value.agentIncarnation(provider: provider)
+                else { return }
+                result[item.key] = incarnation
+            }
+        }
+        let incarnations = await withTaskCancellationHandler {
+            await probeTask.value
+        } onCancel: {
+            probeTask.cancel()
+        }
+        guard !Task.isCancelled else { throw LocalAPIError.cancelled }
+        guard let currentProviders = try? store.localAPIProviders(), providers == currentProviders,
+            keys == store.localAPIRoutingKeys().filter({ candidatePaneIDs.contains($0.key) }),
+            sources == runtime.localAPIProcessSources().filter({ candidatePaneIDs.contains($0.key) })
+        else { throw LocalAPIError.staleTarget }
+        return store.localAPIAgents(processIncarnations: incarnations, limitedTo: candidatePaneIDs).filter {
+            lease.statusScope.allows(workspaceID: $0.workspaceID)
+        }
+    }
 }

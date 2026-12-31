@@ -22,6 +22,13 @@ enum AgentHookPermission {
         guard request.isValid(now: Date()) else { return }
         let deadline = ContinuousClock.now.advanced(by: .seconds(120))
         if bridge(request, endpoint: endpoint, deadline: deadline, output: output) { return }
+        requestViaFiles(request, endpoint: endpoint, deadline: deadline, output: output)
+    }
+
+    private static func requestViaFiles(
+        _ request: LocalPermissionRequest, endpoint: LocalPermissionEndpoint,
+        deadline: ContinuousClock.Instant, output: (String) -> Bool
+    ) {
         // Arm readiness before publishing req: a fast decision must not race
         // registration. Inspect before waiting so coalesced events stay safe.
         let directoryFD = open(endpoint.directory, O_EVTONLY | O_NOFOLLOW | O_CLOEXEC)
@@ -68,14 +75,16 @@ enum AgentHookPermission {
         }
     }
 
+    private struct Decision: Encodable {
+        let behavior: LocalPermissionChoice
+    }
+
+    private struct Hook: Encodable {
+        var hookEventName = "PermissionRequest"
+        let decision: Decision
+    }
+
     private struct Reply: Encodable {
-        struct Hook: Encodable {
-            struct Decision: Encodable {
-                let behavior: LocalPermissionChoice
-            }
-            var hookEventName = "PermissionRequest"
-            let decision: Decision
-        }
         let hookSpecificOutput: Hook
     }
 
@@ -128,27 +137,39 @@ enum AgentHookPermission {
         }
         if connected != 0 {
             guard errno == EINPROGRESS || errno == EAGAIN || errno == EWOULDBLOCK else { return false }
-            // The source owns a duplicate so asynchronous cancellation cannot
-            // race closure/reuse of the connection descriptor on return.
-            let readinessFD = dup(socketDescriptor)
-            guard readinessFD >= 0 else { return false }
-            guard fcntl(readinessFD, F_SETFD, FD_CLOEXEC) == 0 else { close(readinessFD); return false }
-            let writable = DispatchSemaphore(value: 0)
-            let source = DispatchSource.makeWriteSource(fileDescriptor: readinessFD, queue: .global(qos: .utility))
-            source.setCancelHandler { close(readinessFD) }
-            source.setEventHandler { [weak source] in
-                source?.cancel()
-                writable.signal()
-            }
-            source.resume()
-            let ready = writable.wait(timeout: .now() + .seconds(1))
-            source.cancel()
-            guard ready == .success else { return false }
-            var socketError: Int32 = 0
-            var size = socklen_t(MemoryLayout<Int32>.size)
-            guard getsockopt(socketDescriptor, SOL_SOCKET, SO_ERROR, &socketError, &size) == 0, socketError == 0 else { return false }
+            guard waitForConnection(socketDescriptor) else { return false }
         }
         guard fcntl(socketDescriptor, F_SETFL, 0) == 0, send(request, socketDescriptor: socketDescriptor) else { return false }
+        return receiveResponse(request, socketDescriptor: socketDescriptor, deadline: deadline, output: output)
+    }
+
+    private static func waitForConnection(_ socketDescriptor: Int32) -> Bool {
+        // The source owns a duplicate so asynchronous cancellation cannot
+        // race closure/reuse of the connection descriptor on return.
+        let readinessFD = dup(socketDescriptor)
+        guard readinessFD >= 0 else { return false }
+        guard fcntl(readinessFD, F_SETFD, FD_CLOEXEC) == 0 else { close(readinessFD); return false }
+        let writable = DispatchSemaphore(value: 0)
+        let source = DispatchSource.makeWriteSource(fileDescriptor: readinessFD, queue: .global(qos: .utility))
+        source.setCancelHandler { close(readinessFD) }
+        source.setEventHandler { [weak source] in
+            source?.cancel()
+            writable.signal()
+        }
+        source.resume()
+        let ready = writable.wait(timeout: .now() + .seconds(1))
+        source.cancel()
+        guard ready == .success else { return false }
+        var socketError: Int32 = 0
+        var size = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(socketDescriptor, SOL_SOCKET, SO_ERROR, &socketError, &size) == 0, socketError == 0 else { return false }
+        return true
+    }
+
+    private static func receiveResponse(
+        _ request: LocalPermissionRequest, socketDescriptor: Int32,
+        deadline: ContinuousClock.Instant, output: (String) -> Bool
+    ) -> Bool {
         var accumulated = Data()
         var bytes = [UInt8](repeating: 0, count: 2048)
         while ContinuousClock.now < deadline, Date() < request.expiresAt {

@@ -51,6 +51,12 @@ public enum BridgeFrameReader {
     /// Partial-line age limit before the connection is treated as hostile/broken.
     public static let partialLineDeadline: TimeInterval = 10
 
+    public struct ReadResult: Sendable {
+        public let frames: [Frame]
+        public let tail: PendingTail
+        public let action: Action
+    }
+
     /// - Parameters:
     ///   - data: Freshly read bytes from the connection.
     ///   - pendingTail: Partial-line bytes (and their start time) carried
@@ -72,7 +78,7 @@ public enum BridgeFrameReader {
         now: Date,
         expectedToken: String,
         expectedSession: String
-    ) -> (frames: [Frame], tail: PendingTail, action: Action) {
+    ) -> ReadResult {
         let buffer: Data
         if pendingTail.bytes.isEmpty {
             buffer = data
@@ -83,13 +89,13 @@ public enum BridgeFrameReader {
         }
 
         guard !buffer.isEmpty else {
-            return (frames: [], tail: .empty, action: .none)
+            return ReadResult(frames: [], tail: .empty, action: .none)
         }
 
         guard let lastNewlineIndex = buffer.lastIndex(of: 0x0A) else {
             // No newline anywhere — the whole buffer is one partial line.
             if buffer.count >= maximumLineByteCount {
-                return (frames: [], tail: .empty, action: .close(reason: .unterminatedLineTooLarge))
+                return ReadResult(frames: [], tail: .empty, action: .close(reason: .unterminatedLineTooLarge))
             }
             // The deadline is evaluated only while the line is still
             // incomplete: bytes in *this* call that deliver the newline are
@@ -102,9 +108,9 @@ public enum BridgeFrameReader {
             // measures); a brand-new partial line starts its clock now.
             let startedAt = pendingTail.startedAt ?? now
             if now.timeIntervalSince(startedAt) > partialLineDeadline {
-                return (frames: [], tail: .empty, action: .close(reason: .partialLineDeadline))
+                return ReadResult(frames: [], tail: .empty, action: .close(reason: .partialLineDeadline))
             }
-            return (frames: [], tail: PendingTail(bytes: buffer, startedAt: startedAt), action: .none)
+            return ReadResult(frames: [], tail: PendingTail(bytes: buffer, startedAt: startedAt), action: .none)
         }
 
         let completeEnd = buffer.index(after: lastNewlineIndex)
@@ -117,11 +123,11 @@ public enum BridgeFrameReader {
         let frames = Self.decodeLines(in: completeSlice, expectedToken: expectedToken, expectedSession: expectedSession)
 
         if remainder.count >= maximumLineByteCount {
-            return (frames: frames, tail: .empty, action: .close(reason: .unterminatedLineTooLarge))
+            return ReadResult(frames: frames, tail: .empty, action: .close(reason: .unterminatedLineTooLarge))
         }
 
         let newTail = remainder.isEmpty ? PendingTail.empty : PendingTail(bytes: remainder, startedAt: now)
-        return (frames: frames, tail: newTail, action: .none)
+        return ReadResult(frames: frames, tail: newTail, action: .none)
     }
 
     /// `slice` always ends with the newline that terminated its last line

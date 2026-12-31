@@ -126,7 +126,9 @@ struct PrimaryContentFocusRouterTests {
         #expect(window.firstResponder === sentinel)
         #expect(!target.isAccessibilityFocused())
     }
+}
 
+extension PrimaryContentFocusRouterTests {
     @Test(
         "reconnect-covered selected surface rejects focus until reconnect clears",
         arguments: [
@@ -146,59 +148,43 @@ struct PrimaryContentFocusRouterTests {
     func reconnectCoveredSelectedSurfaceRejectsFocus(
         testCase: ReconnectFocusCase
     ) async throws {
-        let target = try #require(RemoteTarget(user: "deploy", host: "prod.example"))
-        var pane = TerminalPane(
-            title: "remote",
-            workingDirectory: "/home/deploy",
-            executionPlan: .ssh(SSHExecution(target: target)))
-        pane.remoteReconnect = .disconnected(.init(target: target))
-        let session = TerminalSession(
-            title: "remote",
-            workingDirectory: pane.workingDirectory,
-            layout: .pane(pane),
-            activePaneID: pane.id)
-        let sessionStore = SessionStore(
-            groups: [SessionGroup(name: "remote", sessions: [session])],
-            selectedSessionID: session.id)
+        let fixture = try disconnectedFixture()
+        let sessionStore = fixture.sessionStore
         let runtime = GhosttyRuntime()
-        let surface = runtime.surfaceView(
-            sessionStore: sessionStore,
-            session: session,
-            pane: pane,
-            enabledAgentRuntimeFileDropSources: [],
-            grokIconEnabled: false)
-        surface.update(
-            sessionStore: sessionStore,
-            session: session,
-            pane: pane,
-            enabledAgentRuntimeFileDropSources: [],
-            grokIconEnabled: false)
-        let frame = CGRect(x: 0, y: 0, width: 720, height: 480)
-        let root = NSView(frame: frame)
-        let sentinel = FirstResponderView(
-            frame: CGRect(x: 20, y: 20, width: 120, height: 24))
-        root.addSubview(sentinel)
-        let container = GhosttySurfaceContainerView(
-            contentSize: CGSize(width: 520, height: 360))
-        container.frame = CGRect(x: 160, y: 40, width: 520, height: 360)
-        root.addSubview(container)
-        container.mount(surface, isActive: false, contentSize: container.bounds.size)
-        let window = ReadinessWindow(
-            contentRect: frame,
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false)
-        window.contentView = root
-        window.awesoMuxWindowRole = .primaryContent
-        window.alphaValue = 0
-        window.reportsKey = true
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        let surface = makeCoveredSurface(fixture, runtime: runtime)
+        let (window, sentinel) = hostCoveredSurface(surface)
         defer {
             window.awesoMuxWindowRole = nil
             window.orderOut(nil)
             runtime.discardAllSurfaces()
         }
+        let request = checkCoveredFocus(
+            surface, window: window, sentinel: sentinel, sessionStore: sessionStore, testCase: testCase)
+        let (reconnectedSession, reconnectedPane) = try checkReconnectedFocus(
+            surface, window: window, fixture: fixture, request: request, testCase: testCase)
+        if testCase.requiresKeyboardFocus {
+            await checkSplitFocus(surface, window: window, fixture: fixture, reconnectedPane: reconnectedPane)
+        }
+        surface.setAccessibilityFocused(true)
+        #expect(surface.isAccessibilityFocused())
+        var coveredPane = reconnectedPane
+        coveredPane.remoteReconnect = .disconnected(.init(target: fixture.target))
+        surface.update(
+            sessionStore: sessionStore,
+            session: reconnectedSession,
+            pane: coveredPane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false)
+        #expect(!surface.acceptsFirstResponder)
+        _ = window.makeFirstResponder(surface)
+        #expect(window.firstResponder !== surface)
+        #expect(!surface.isAccessibilityElement())
+        #expect(!surface.isAccessibilityFocused())
+    }
+
+    private func checkCoveredFocus(
+        _ surface: GhosttySurfaceNSView, window: NSWindow, sentinel: NSView, sessionStore: SessionStore, testCase: ReconnectFocusCase
+    ) -> SidebarFocusHandoffRequest {
         #expect(window.makeFirstResponder(sentinel))
         #expect(!surface.acceptsFirstResponder)
         _ = window.makeFirstResponder(surface)
@@ -221,7 +207,16 @@ struct PrimaryContentFocusRouterTests {
 
         #expect(window.firstResponder === sentinel)
         #expect(!surface.isAccessibilityFocused())
+        return request
+    }
 
+    private func checkReconnectedFocus(
+        _ surface: GhosttySurfaceNSView, window: NSWindow, fixture: DisconnectedFixture,
+        request: SidebarFocusHandoffRequest, testCase: ReconnectFocusCase
+    ) throws -> (TerminalSession, TerminalPane) {
+        let pane = fixture.pane
+        let session = fixture.session
+        let sessionStore = fixture.sessionStore
         #expect(
             sessionStore.confirmPaneRemoteReconnected(
                 sessionID: session.id,
@@ -247,40 +242,97 @@ struct PrimaryContentFocusRouterTests {
         #expect(
             outcome?.accessibilityFocusSucceeded
                 == testCase.requiresAccessibilityFocus)
-
-        if testCase.requiresKeyboardFocus {
-            var destination = TerminalPane(
-                title: "reconnecting", workingDirectory: pane.workingDirectory, executionPlan: pane.executionPlan)
-            destination.remoteReconnect = .disconnected(.init(target: target))
-            let split = TerminalSession(
-                title: "split", workingDirectory: pane.workingDirectory,
-                layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(reconnectedPane), second: .pane(destination))),
-                activePaneID: destination.id)
-            let splitStore = SessionStore(groups: [SessionGroup(name: "remote", sessions: [split])], selectedSessionID: split.id)
-            #expect(window.firstResponder === surface)
-            PrimaryContentFocusRouter.requestTerminalFocus(sessionID: split.id, paneID: destination.id, sessionStore: splitStore)
-            await withCheckedContinuation { continuation in
-                DispatchQueue.main.async { continuation.resume() }
-            }
-            #expect(window.firstResponder !== surface)
-            #expect(window.makeFirstResponder(surface))
-        }
-
-        surface.setAccessibilityFocused(true)
-        #expect(surface.isAccessibilityFocused())
-        var coveredPane = reconnectedPane
-        coveredPane.remoteReconnect = .disconnected(.init(target: target))
-        surface.update(
-            sessionStore: sessionStore,
-            session: reconnectedSession,
-            pane: coveredPane,
-            enabledAgentRuntimeFileDropSources: [],
-            grokIconEnabled: false)
-        #expect(!surface.acceptsFirstResponder)
-        _ = window.makeFirstResponder(surface)
-        #expect(window.firstResponder !== surface)
-        #expect(!surface.isAccessibilityElement())
-        #expect(!surface.isAccessibilityFocused())
+        return (reconnectedSession, reconnectedPane)
     }
 
+    private func checkSplitFocus(
+        _ surface: GhosttySurfaceNSView, window: NSWindow, fixture: DisconnectedFixture, reconnectedPane: TerminalPane
+    ) async {
+        let target = fixture.target
+        let pane = fixture.pane
+        var destination = TerminalPane(
+            title: "reconnecting", workingDirectory: pane.workingDirectory, executionPlan: pane.executionPlan)
+        destination.remoteReconnect = .disconnected(.init(target: target))
+        let split = TerminalSession(
+            title: "split", workingDirectory: pane.workingDirectory,
+            layout: .split(TerminalSplit(orientation: .horizontal, first: .pane(reconnectedPane), second: .pane(destination))),
+            activePaneID: destination.id)
+        let splitStore = SessionStore(groups: [SessionGroup(name: "remote", sessions: [split])], selectedSessionID: split.id)
+        #expect(window.firstResponder === surface)
+        PrimaryContentFocusRouter.requestTerminalFocus(sessionID: split.id, paneID: destination.id, sessionStore: splitStore)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(window.firstResponder !== surface)
+        #expect(window.makeFirstResponder(surface))
+    }
+
+    private struct DisconnectedFixture {
+        let target: RemoteTarget
+        let pane: TerminalPane
+        let session: TerminalSession
+        let sessionStore: SessionStore
+    }
+
+    private func makeCoveredSurface(_ fixture: DisconnectedFixture, runtime: GhosttyRuntime) -> GhosttySurfaceNSView {
+        let sessionStore = fixture.sessionStore
+        let pane = fixture.pane
+        let session = fixture.session
+        let surface = runtime.surfaceView(
+            sessionStore: sessionStore,
+            session: session,
+            pane: pane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false)
+        surface.update(
+            sessionStore: sessionStore,
+            session: session,
+            pane: pane,
+            enabledAgentRuntimeFileDropSources: [],
+            grokIconEnabled: false)
+        return surface
+    }
+
+    private func disconnectedFixture() throws -> DisconnectedFixture {
+        let target = try #require(RemoteTarget(user: "deploy", host: "prod.example"))
+        var pane = TerminalPane(
+            title: "remote",
+            workingDirectory: "/home/deploy",
+            executionPlan: .ssh(SSHExecution(target: target)))
+        pane.remoteReconnect = .disconnected(.init(target: target))
+        let session = TerminalSession(
+            title: "remote",
+            workingDirectory: pane.workingDirectory,
+            layout: .pane(pane),
+            activePaneID: pane.id)
+        let sessionStore = SessionStore(
+            groups: [SessionGroup(name: "remote", sessions: [session])],
+            selectedSessionID: session.id)
+        return DisconnectedFixture(target: target, pane: pane, session: session, sessionStore: sessionStore)
+    }
+
+    private func hostCoveredSurface(_ surface: GhosttySurfaceNSView) -> (ReadinessWindow, FirstResponderView) {
+        let frame = CGRect(x: 0, y: 0, width: 720, height: 480)
+        let root = NSView(frame: frame)
+        let sentinel = FirstResponderView(
+            frame: CGRect(x: 20, y: 20, width: 120, height: 24))
+        root.addSubview(sentinel)
+        let container = GhosttySurfaceContainerView(
+            contentSize: CGSize(width: 520, height: 360))
+        container.frame = CGRect(x: 160, y: 40, width: 520, height: 360)
+        root.addSubview(container)
+        container.mount(surface, isActive: false, contentSize: container.bounds.size)
+        let window = ReadinessWindow(
+            contentRect: frame,
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false)
+        window.contentView = root
+        window.awesoMuxWindowRole = .primaryContent
+        window.alphaValue = 0
+        window.reportsKey = true
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        return (window, sentinel)
+    }
 }

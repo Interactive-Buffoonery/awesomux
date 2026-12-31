@@ -67,7 +67,9 @@ check_ssh_credentials() {
 
 check_ghostty_app_actions() {
     local runtime=Sources/awesoMux/Services/GhosttyRuntime.swift claimed tag count
+    local bindings=Sources/awesoMux/Services/GhosttyRuntime+MenuBindings.swift
     [[ -f "$runtime" ]] || return 0
+    if [[ -f "$bindings" ]]; then runtime="$bindings"; fi
     claimed="$(sed -n '/func shouldClaimIgnoredGhosttyApplicationAction(/,/return true/p' "$runtime" | sed 's://.*$::')"
     for tag in $GHOSTTY_IGNORED_APP_ACTIONS; do
         tag="GHOSTTY_ACTION_$tag"

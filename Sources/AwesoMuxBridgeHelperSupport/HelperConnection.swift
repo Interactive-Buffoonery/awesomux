@@ -116,7 +116,7 @@ public final class HelperConnection {
                 proto: proto,
                 token: token,
                 session: session,
-                ts: wallNow.timeIntervalSince1970,
+                timestamp: wallNow.timeIntervalSince1970,
                 helper: helper
             ).encodedLine()
         )
@@ -175,6 +175,9 @@ public final class HelperConnection {
         throw ConnectionError.timedOut
     }
 
+}
+
+extension HelperConnection {
     private func readFrame(deadline: Date) throws -> BridgeFrameReader.Frame {
         while true {
             if let frame = takeQueuedFrame() {
@@ -184,29 +187,7 @@ public final class HelperConnection {
                 throw ConnectionError.protocolViolation
             }
 
-            let remaining = deadline.timeIntervalSince(monotonicNow())
-            guard remaining > 0 else { throw ConnectionError.timedOut }
-            var descriptor = pollfd(fd: socketDescriptor, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0)
-            let pollInterval: TimeInterval
-            if let tailStartedAt = tail.startedAt {
-                // An idle connection can sleep until its real request deadline;
-                // only a partial line needs an earlier wake for the reader's
-                // resource-hostage deadline.
-                let partialRemaining =
-                    BridgeFrameReader.partialLineDeadline
-                    - monotonicNow().timeIntervalSince(tailStartedAt)
-                pollInterval = min(remaining, max(0.001, partialRemaining + 0.001))
-            } else {
-                pollInterval = remaining
-            }
-            let timeoutMilliseconds = Int32(min(pollInterval * 1_000, Double(Int32.max)).rounded(.up))
-            #if canImport(Darwin)
-                let pollResult = Darwin.poll(&descriptor, 1, timeoutMilliseconds)
-            #elseif canImport(Glibc)
-                let pollResult = Glibc.poll(&descriptor, 1, timeoutMilliseconds)
-            #elseif canImport(Musl)
-                let pollResult = Musl.poll(&descriptor, 1, timeoutMilliseconds)
-            #endif
+            let pollResult = try pollForFrame(deadline: deadline)
             if pollResult < 0 {
                 if errno == EINTR { continue }
                 throw ConnectionError.closed
@@ -228,20 +209,51 @@ public final class HelperConnection {
             }
             guard byteCount > 0 else { throw ConnectionError.closed }
 
-            let result = BridgeFrameReader.consume(
-                Data(readBuffer.prefix(byteCount)),
-                pendingTail: tail,
-                now: monotonicNow(),
-                expectedToken: token,
-                expectedSession: session
-            )
-            tail = result.tail
-            queuedFrames.append(contentsOf: result.frames)
-            if case .close = result.action {
-                closeAfterQueuedFrames = true
-                if queuedFramesCursor >= queuedFrames.count {
-                    throw ConnectionError.protocolViolation
-                }
+            try enqueueFrames(byteCount: byteCount)
+        }
+    }
+
+    private func pollForFrame(deadline: Date) throws -> Int32 {
+        let remaining = deadline.timeIntervalSince(monotonicNow())
+        guard remaining > 0 else { throw ConnectionError.timedOut }
+        var descriptor = pollfd(fd: socketDescriptor, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0)
+        let pollInterval: TimeInterval
+        if let tailStartedAt = tail.startedAt {
+            // An idle connection can sleep until its real request deadline;
+            // only a partial line needs an earlier wake for the reader's
+            // resource-hostage deadline.
+            let partialRemaining =
+                BridgeFrameReader.partialLineDeadline
+                - monotonicNow().timeIntervalSince(tailStartedAt)
+            pollInterval = min(remaining, max(0.001, partialRemaining + 0.001))
+        } else {
+            pollInterval = remaining
+        }
+        let timeoutMilliseconds = Int32(min(pollInterval * 1_000, Double(Int32.max)).rounded(.up))
+        #if canImport(Darwin)
+            let pollResult = Darwin.poll(&descriptor, 1, timeoutMilliseconds)
+        #elseif canImport(Glibc)
+            let pollResult = Glibc.poll(&descriptor, 1, timeoutMilliseconds)
+        #elseif canImport(Musl)
+            let pollResult = Musl.poll(&descriptor, 1, timeoutMilliseconds)
+        #endif
+        return pollResult
+    }
+
+    private func enqueueFrames(byteCount: Int) throws {
+        let result = BridgeFrameReader.consume(
+            Data(readBuffer.prefix(byteCount)),
+            pendingTail: tail,
+            now: monotonicNow(),
+            expectedToken: token,
+            expectedSession: session
+        )
+        tail = result.tail
+        queuedFrames.append(contentsOf: result.frames)
+        if case .close = result.action {
+            closeAfterQueuedFrames = true
+            if queuedFramesCursor >= queuedFrames.count {
+                throw ConnectionError.protocolViolation
             }
         }
     }

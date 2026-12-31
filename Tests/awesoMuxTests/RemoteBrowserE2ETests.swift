@@ -30,6 +30,16 @@ struct RemoteBrowserE2ETests {
         let fixture = try BrowserSSHFixture(sshConfig: sshConfig, helper: helper, artifact: artifact)
         defer { fixture.stop() }
 
+        let frames = EventRecorder<BridgeEnvelope>()
+        let sink = BrowserE2ESink()
+        let supervisor = try makeSupervisor(fixture: fixture, frames: frames, sink: sink)
+        try await runBrowserPrompts(fixture: fixture, frames: frames, sink: sink, supervisor: supervisor)
+    }
+
+    @MainActor
+    private func makeSupervisor(
+        fixture: BrowserSSHFixture, frames: EventRecorder<BridgeEnvelope>, sink: BrowserE2ESink
+    ) throws -> BridgeConnectionSupervisor {
         let actor = try BridgeConnectionActor(
             expectedToken: fixture.token,
             expectedSession: fixture.session,
@@ -38,9 +48,7 @@ struct RemoteBrowserE2ETests {
         fixture.localSocket = actor.socketPath
         try fixture.restartForward()
 
-        let frames = EventRecorder<BridgeEnvelope>()
-        let sink = BrowserE2ESink()
-        let supervisor = BridgeConnectionSupervisor(
+        return BridgeConnectionSupervisor(
             connectionActor: actor,
             expectedToken: fixture.token,
             expectedSession: fixture.session,
@@ -53,7 +61,13 @@ struct RemoteBrowserE2ETests {
                 await sink.connectionLost(generation)
             }
         )
+    }
 
+    @MainActor
+    private func runBrowserPrompts(
+        fixture: BrowserSSHFixture, frames: EventRecorder<BridgeEnvelope>, sink: BrowserE2ESink, supervisor: BridgeConnectionSupervisor
+    ) async throws {
+        let artifact = fixture.artifact
         let settings = AppSettingsStore(
             fileStore: ConfigFileStore(configURL: artifact.appending(path: "config.toml")),
             legacySnapshotProvider: { nil }
@@ -88,6 +102,29 @@ struct RemoteBrowserE2ETests {
         await supervisor.start()
         defer { Task { await supervisor.shutdown() } }
 
+        let context = PromptContext(
+            fixture: fixture, frames: frames, sink: sink, settings: settings, window: window, pasteboard: pasteboard)
+        try await checkPromptJourney(context)
+    }
+
+    private struct PromptContext {
+        let fixture: BrowserSSHFixture
+        let frames: EventRecorder<BridgeEnvelope>
+        let sink: BrowserE2ESink
+        let settings: AppSettingsStore
+        let window: NSWindow
+        let pasteboard: NSPasteboard
+    }
+
+    @MainActor
+    private func checkPromptJourney(_ context: PromptContext) async throws {
+        let fixture = context.fixture
+        let artifact = fixture.artifact
+        let frames = context.frames
+        let sink = context.sink
+        let settings = context.settings
+        let window = context.window
+        let pasteboard = context.pasteboard
         var report: [String] = []
         var completed = false
         defer {
@@ -98,8 +135,34 @@ struct RemoteBrowserE2ETests {
         }
         func record(_ value: String) { report.append(value) }
 
+        try await checkAvailability(fixture: fixture, settings: settings, record: record)
+        try await checkPendingPrompt(fixture: fixture, window: window, artifact: artifact, frames: frames, record: record)
+        try await checkCopy(fixture: fixture, window: window, pasteboard: pasteboard, record: record)
+        let receiver = try BrowserHitReceiver(artifact: artifact)
+        defer { receiver.stop() }
+        try await checkRememberedOrigin(fixture: fixture, window: window, settings: settings, receiver: receiver, record: record)
+        try await checkPromptLifetime(fixture: fixture, window: window, record: record)
+        try await checkCancelledCopy(fixture: fixture, window: window, pasteboard: pasteboard, sink: sink, record: record)
+        try await checkSkewedClock(fixture: fixture, window: window, record: record)
+        try await checkActorExpiry(fixture: fixture, sink: sink, record: record)
+
+        try saveEnlargedTextPrompt(
+            source: fixture.destination,
+            url: try #require(URL(string: "https://example.invalid/a/long/path?with=query#fragment")),
+            to: artifact.appending(path: "browser-prompt-enlarged-text.png")
+        )
+        record("PASS the prompt view rendered at 135 percent interface text scale")
+        completed = true
+
+    }
+
+}
+
+extension RemoteBrowserE2ETests {
+    @MainActor
+    private func checkAvailability(fixture: BrowserSSHFixture, settings: AppSettingsStore, record: (String) -> Void) async throws {
         let helperCopy = fixture.stateFile.deletingLastPathComponent().appending(path: "helper")
-        try FileManager.default.copyItem(atPath: helper, toPath: helperCopy.path)
+        try FileManager.default.copyItem(atPath: fixture.helper, toPath: helperCopy.path)
         let wrapperCapability = try await RemoteHelperInstaller.additionalSSHCapability(
             remote: try #require(RemoteTarget(parsing: fixture.destination)),
             controlPath: "/tmp/awesomux-browser-e2e-unused.sock",
@@ -109,7 +172,7 @@ struct RemoteBrowserE2ETests {
                 let probe = command.dropFirst(4)
                     .replacingOccurrences(of: "ControlMaster=auto", with: "ControlMaster=no")
                     .replacingOccurrences(of: "ControlPersist=60", with: "ControlPersist=no")
-                let configured = "ssh -F " + BrowserSSHFixture.shellQuote(sshConfig) + " " + probe
+                let configured = "ssh -F " + BrowserSSHFixture.shellQuote(fixture.sshConfig) + " " + probe
                 return try await BridgeExecChannel.run(command: configured, stdin: stdin)
             }
         )
@@ -125,7 +188,12 @@ struct RemoteBrowserE2ETests {
         try #require(disabled.status == 1 && disabled.stderr.contains("browser open disabled"))
         settings.workspaces.update { $0.remoteBrowserEnabled = true }
         record("PASS disabled setting rejects a new request")
+    }
 
+    @MainActor
+    private func checkPendingPrompt(
+        fixture: BrowserSSHFixture, window: NSWindow, artifact: URL, frames: EventRecorder<BridgeEnvelope>, record: (String) -> Void
+    ) async throws {
         let pending = fixture.runBrowserTask(url: "https://example.invalid/pending", timeout: 20)
         let sheet = try await requireSheet(on: window)
         try assertPromptButtonsAreInsideSheet(in: sheet)
@@ -151,7 +219,10 @@ struct RemoteBrowserE2ETests {
         try #require(cancelled.status == 1 && cancelled.stderr.contains("browser open cancelled"))
         try await requireSheetDismissal(sheet, on: window)
         record("PASS Cancel returns cancelled")
+    }
 
+    @MainActor
+    private func checkCopy(fixture: BrowserSSHFixture, window: NSWindow, pasteboard: NSPasteboard, record: (String) -> Void) async throws {
         let copyURL = "https://example.invalid/copy%20path?q=one%26two#fragment"
         let copy = fixture.runBrowserTask(url: copyURL, timeout: 20)
         let copySheet = try await requireSheet(on: window)
@@ -165,9 +236,12 @@ struct RemoteBrowserE2ETests {
         try #require(pasteboard.string(forType: .string) == copyURL)
         try await requireSheetDismissal(copySheet, on: window)
         record("PASS Copy Link copies the exact URL and returns copied")
+    }
 
-        let receiver = try BrowserHitReceiver(artifact: artifact)
-        defer { receiver.stop() }
+    @MainActor
+    private func checkRememberedOrigin(
+        fixture: BrowserSSHFixture, window: NSWindow, settings: AppSettingsStore, receiver: BrowserHitReceiver, record: (String) -> Void
+    ) async throws {
         let openURL = "http://127.0.0.1:\(try await receiver.port())/opened?source=ssh"
         let open = fixture.runBrowserTask(url: openURL, timeout: 30)
         let openSheet = try await requireSheet(on: window)
@@ -197,7 +271,10 @@ struct RemoteBrowserE2ETests {
         try #require(revokedResult.stderr.contains("browser open cancelled"))
         try await requireSheetDismissal(revokedSheet, on: window)
         record("PASS revoking the remembered origin restores the prompt")
+    }
 
+    @MainActor
+    private func checkPromptLifetime(fixture: BrowserSSHFixture, window: NSWindow, record: (String) -> Void) async throws {
         let expiring = fixture.runBrowserTask(url: "https://example.invalid/expiry", timeout: 1)
         let expiringSheet = try await requireSheet(on: window)
         let expired = try await expiring.value
@@ -220,7 +297,12 @@ struct RemoteBrowserE2ETests {
         let reconnectedResult = try await reconnected.value
         try #require(reconnectedResult.stderr.contains("browser open cancelled"))
         record("PASS a fresh tunnel reconnect serves a new browser request")
+    }
 
+    @MainActor
+    private func checkCancelledCopy(
+        fixture: BrowserSSHFixture, window: NSWindow, pasteboard: NSPasteboard, sink: BrowserE2ESink, record: (String) -> Void
+    ) async throws {
         let cancelledCopyURL = "https://example.invalid/cancelled-during-connection-check"
         pasteboard.clearContents()
         pasteboard.setString("browser-e2e-cancellation-sentinel", forType: .string)
@@ -232,7 +314,10 @@ struct RemoteBrowserE2ETests {
         try await requireSheetDismissal(cancelledCopySheet, on: window)
         try #require(pasteboard.string(forType: .string) == "browser-e2e-cancellation-sentinel")
         record("Clipboard after cancellation: \(pasteboard.string(forType: .string) ?? "empty")")
+    }
 
+    @MainActor
+    private func checkSkewedClock(fixture: BrowserSSHFixture, window: NSWindow, record: (String) -> Void) async throws {
         let skewed = Task.detached {
             let clock = ContinuousClock()
             let deadline = clock.now.advanced(by: .seconds(15))
@@ -264,7 +349,10 @@ struct RemoteBrowserE2ETests {
         let skewedResult = try await skewed.value
         try #require(skewedResult == 1)
         record("Prompt with remote clock five minutes behind: \(skewedPromptAppeared)")
+    }
 
+    @MainActor
+    private func checkActorExpiry(fixture: BrowserSSHFixture, sink: BrowserE2ESink, record: (String) -> Void) async throws {
         sink.ignoreNextRequest = true
         let expiryWithoutCoordinator = Task.detached { () throws -> BrowserOpenOutcome in
             let connection = try HelperConnection.connect(
@@ -289,17 +377,10 @@ struct RemoteBrowserE2ETests {
         let actorExpiry = try await expiryWithoutCoordinator.value
         try #require(actorExpiry == .expired)
         record("PASS actor returns correlated expiry when the UI consumer cannot reply")
-
-        try saveEnlargedTextPrompt(
-            source: fixture.destination,
-            url: try #require(URL(string: "https://example.invalid/a/long/path?with=query#fragment")),
-            to: artifact.appending(path: "browser-prompt-enlarged-text.png")
-        )
-        record("PASS the prompt view rendered at 135 percent interface text scale")
-        completed = true
-
     }
+}
 
+extension RemoteBrowserE2ETests {
     @MainActor
     private func requireSheet(on window: NSWindow, excluding oldSheet: NSWindow? = nil) async throws -> NSWindow {
         let appeared = await waitUntilEventually(deadline: .seconds(8)) {

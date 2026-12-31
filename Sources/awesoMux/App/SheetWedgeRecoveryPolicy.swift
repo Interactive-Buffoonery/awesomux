@@ -60,30 +60,32 @@ enum SheetWedgeRecoveryPolicy {
 
     /// Pure mapping from the request vars to their stable keys, so the
     /// snapshot construction is testable without a hosting harness.
-    static func pendingRequestKeys(
-        workspaceEdit: Bool,
-        paneEdit: Bool,
-        workspaceGroupCreate: Bool,
-        remoteWorkspaceGroupCreate: Bool,
-        sshWorkspaceConnect: Bool,
-        workspaceGroupRename: Bool,
-        projectTranscripts: Bool,
-        missionControl: Bool,
-        quickSettings: Bool,
-        remoteMarkdownPathOpen: Bool
-    ) -> Set<String> {
-        var keys: Set<String> = []
-        if workspaceEdit { keys.insert(RequestKey.workspaceEdit) }
-        if paneEdit { keys.insert(RequestKey.paneEdit) }
-        if workspaceGroupCreate { keys.insert(RequestKey.workspaceGroupCreate) }
-        if remoteWorkspaceGroupCreate { keys.insert(RequestKey.remoteWorkspaceGroupCreate) }
-        if sshWorkspaceConnect { keys.insert(RequestKey.sshWorkspaceConnect) }
-        if workspaceGroupRename { keys.insert(RequestKey.workspaceGroupRename) }
-        if projectTranscripts { keys.insert(RequestKey.projectTranscripts) }
-        if missionControl { keys.insert(RequestKey.missionControl) }
-        if quickSettings { keys.insert(RequestKey.quickSettings) }
-        if remoteMarkdownPathOpen { keys.insert(RequestKey.remoteMarkdownPathOpen) }
-        return keys
+    struct PendingRequests {
+        let workspaceEdit: Bool
+        let paneEdit: Bool
+        let workspaceGroupCreate: Bool
+        let remoteWorkspaceGroupCreate: Bool
+        let sshWorkspaceConnect: Bool
+        let workspaceGroupRename: Bool
+        let projectTranscripts: Bool
+        let missionControl: Bool
+        let quickSettings: Bool
+        let remoteMarkdownPathOpen: Bool
+
+        var keys: Set<String> {
+            var keys: Set<String> = []
+            if workspaceEdit { keys.insert(RequestKey.workspaceEdit) }
+            if paneEdit { keys.insert(RequestKey.paneEdit) }
+            if workspaceGroupCreate { keys.insert(RequestKey.workspaceGroupCreate) }
+            if remoteWorkspaceGroupCreate { keys.insert(RequestKey.remoteWorkspaceGroupCreate) }
+            if sshWorkspaceConnect { keys.insert(RequestKey.sshWorkspaceConnect) }
+            if workspaceGroupRename { keys.insert(RequestKey.workspaceGroupRename) }
+            if projectTranscripts { keys.insert(RequestKey.projectTranscripts) }
+            if missionControl { keys.insert(RequestKey.missionControl) }
+            if quickSettings { keys.insert(RequestKey.quickSettings) }
+            if remoteMarkdownPathOpen { keys.insert(RequestKey.remoteMarkdownPathOpen) }
+            return keys
+        }
     }
 
     /// Keys that are wedged and safe to clear. A key heals only when it was

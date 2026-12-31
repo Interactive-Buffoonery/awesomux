@@ -350,7 +350,14 @@ actor BridgeAttachPreflight {
             await listener.shutdown()
             return .cancelled
         }
+        return await stageAndForward(
+            request, channel: channel, listener: listener, terminationBarrier: terminationBarrier, readyCommand: readyCommand)
+    }
 
+    private func stageAndForward(
+        _ request: Request, channel: BridgeChannel, listener: PreparedListener,
+        terminationBarrier: BridgePreflightTerminationBarrier, readyCommand: String
+    ) async -> Outcome {
         // Make every generation visible to the synchronous app-termination
         // sweep before the first remote mutation. Promotion later moves this
         // exact captured generation into the live session slot; failures remove
@@ -382,6 +389,14 @@ actor BridgeAttachPreflight {
             return .cancelled
         }
 
+        return await admitForward(
+            request, channel: channel, listener: listener, terminationBarrier: terminationBarrier, readyCommand: readyCommand)
+    }
+
+    private func admitForward(
+        _ request: Request, channel: BridgeChannel, listener: PreparedListener,
+        terminationBarrier: BridgePreflightTerminationBarrier, readyCommand: String
+    ) async -> Outcome {
         // 5. A same-UID process can rebind the socket between this check
         //    and publication. It is already inside the trust boundary,
         //    and the per-attach token still gates every frame.
@@ -412,6 +427,14 @@ actor BridgeAttachPreflight {
             await rollbackNew(request: request, channel: channel, listener: listener)
             return .degraded(.admissionRejected)
         }
+        return await publishGeneration(
+            request, channel: channel, listener: listener, terminationBarrier: terminationBarrier, readyCommand: readyCommand)
+    }
+
+    private func publishGeneration(
+        _ request: Request, channel: BridgeChannel, listener: PreparedListener,
+        terminationBarrier: BridgePreflightTerminationBarrier, readyCommand: String
+    ) async -> Outcome {
         // 6. Atomic state-file publish — the readiness commit.
         guard
             let write = AmxBackend.bridgeStateFileWriteCommand(

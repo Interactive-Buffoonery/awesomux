@@ -88,7 +88,7 @@ extension SessionPersistenceDomainTests.SessionPersistenceLoadTests {
 
             let protectedResult = SessionPersistence.load()
             let warning = try #require(protectedResult.recoveryWarning)
-            #expect(warning.allowsAutomaticWritesAfterAcknowledgement)
+            #expect(warning.permitsWritesAfterAcknowledgement)
 
             let replacementData = try JSONEncoder().encode(
                 Self.snapshot(groupName: "replacement")

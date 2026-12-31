@@ -160,6 +160,13 @@ public enum AgentHookEventMapper {
             EventMapping(executionState: .error, phase: .notification)
         case "Notification", "notification":
             EventMapping(attentionReason: .userInputRequired, phase: .notification)
+        default:
+            grokEndMapping(hookEventName: hookEventName, reason: reason)
+        }
+    }
+
+    private static func grokEndMapping(hookEventName: String, reason: String?) -> EventMapping? {
+        switch hookEventName {
         case "Stop":
             baseMapping["Stop"]
         case "stop":

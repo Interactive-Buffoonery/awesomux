@@ -150,6 +150,93 @@ private final class SidebarSearchHostedFixture {
             pinnedSessionIDs: sessions.first.map { [$0.id] } ?? []
         )
         runtime = GhosttyRuntime()
+        let sidebar = Self.makeSidebar(store: store, runtime: runtime)
+        let detail = NSViewController()
+        let controller = SidebarSplitController(
+            sidebar: sidebar,
+            detail: detail,
+            applicationIsActive: { true }
+        )
+        controller.terminalMinimumWidth = 320
+        window = SidebarHostedTestHarness.makePrimarySplitWindow(
+            controller: controller,
+            frame: NSRect(x: 0, y: 0, width: 920, height: viewportHeight)
+        )
+
+        surfaces = try Self.mountSurfaces(
+            mountedSurfaceIndices, sessions: sessions, runtime: runtime, store: store, detail: detail)
+        searchField = try Self.focusSearchField(
+            in: sidebar, window: window, surfaces: surfaces, focusSearchThroughAppKit: focusSearchThroughAppKit)
+        scrollView = try #require(
+            SidebarHostedTestHarness.firstDescendant(
+                of: NSScrollView.self,
+                in: sidebar.view
+            )
+        )
+    }
+
+    private static func mountSurfaces(
+        _ mountedSurfaceIndices: Set<Int>, sessions: [TerminalSession], runtime: GhosttyRuntime,
+        store: SessionStore, detail: NSViewController
+    ) throws -> [TerminalSession.ID: GhosttySurfaceNSView] {
+        var createdSurfaces: [TerminalSession.ID: GhosttySurfaceNSView] = [:]
+        for index in mountedSurfaceIndices.sorted() {
+            _ = try #require(sessions.indices.contains(index))
+            let session = sessions[index]
+            let pane = try #require(session.activePane)
+            let surface = runtime.surfaceView(
+                sessionStore: store,
+                session: session,
+                pane: pane,
+                enabledAgentRuntimeFileDropSources: [],
+                grokIconEnabled: false
+            )
+            surface.frame = NSRect(x: 20, y: 20 + index, width: 280, height: 180)
+            detail.view.addSubview(surface)
+            createdSurfaces[session.id] = surface
+        }
+        detail.view.layoutSubtreeIfNeeded()
+        return createdSurfaces
+    }
+
+    private static func focusSearchField(
+        in sidebar: NSViewController, window: SidebarHostedTestWindow,
+        surfaces: [TerminalSession.ID: GhosttySurfaceNSView], focusSearchThroughAppKit: Bool
+    ) throws -> NSTextField {
+        let searchField = try #require(
+            SidebarHostedTestHarness.firstDescendant(
+                of: NSTextField.self,
+                in: sidebar.view,
+                where: { $0.placeholderString == "Search sessions" }
+            )
+        )
+        if focusSearchThroughAppKit {
+            if let surface = surfaces.values.first {
+                _ = window.makeFirstResponder(surface)
+            }
+            _ = window.makeFirstResponder(searchField)
+        } else {
+            searchField.selectText(nil)
+        }
+        SidebarHostedTestHarness.settleMainRunLoop()
+        _ = try #require(searchField.currentEditor() as? NSTextView)
+
+        for key in Self.queryKeys {
+            SidebarHostedTestHarness.sendKey(
+                to: window,
+                keyCode: key.keyCode,
+                characters: key.character
+            )
+        }
+        #expect(
+            SidebarHostedTestHarness.pumpMainRunLoop(
+                until: { searchField.stringValue == "Result" }
+            )
+        )
+        return searchField
+    }
+
+    private static func makeSidebar(store: SessionStore, runtime: GhosttyRuntime) -> NSViewController {
         let settings = AppSettingsStore(legacySnapshotProvider: { nil })
         let sidebarRoot = SidebarView(
             sessionStore: store,
@@ -184,75 +271,7 @@ private final class SidebarSearchHostedFixture {
         .environment(SidebarPeekModel())
         .appearanceBridge(settings)
 
-        let sidebar = NSHostingController(rootView: sidebarRoot)
-        let detail = NSViewController()
-        let controller = SidebarSplitController(
-            sidebar: sidebar,
-            detail: detail,
-            applicationIsActive: { true }
-        )
-        controller.terminalMinimumWidth = 320
-        window = SidebarHostedTestHarness.makePrimarySplitWindow(
-            controller: controller,
-            frame: NSRect(x: 0, y: 0, width: 920, height: viewportHeight)
-        )
-
-        var createdSurfaces: [TerminalSession.ID: GhosttySurfaceNSView] = [:]
-        for index in mountedSurfaceIndices.sorted() {
-            _ = try #require(sessions.indices.contains(index))
-            let session = sessions[index]
-            let pane = try #require(session.activePane)
-            let surface = runtime.surfaceView(
-                sessionStore: store,
-                session: session,
-                pane: pane,
-                enabledAgentRuntimeFileDropSources: [],
-                grokIconEnabled: false
-            )
-            surface.frame = NSRect(x: 20, y: 20 + index, width: 280, height: 180)
-            detail.view.addSubview(surface)
-            createdSurfaces[session.id] = surface
-        }
-        surfaces = createdSurfaces
-        detail.view.layoutSubtreeIfNeeded()
-
-        let resolvedSearchField = try #require(
-            SidebarHostedTestHarness.firstDescendant(
-                of: NSTextField.self,
-                in: sidebar.view,
-                where: { $0.placeholderString == "Search sessions" }
-            )
-        )
-        searchField = resolvedSearchField
-        if focusSearchThroughAppKit {
-            if let surface = createdSurfaces.values.first {
-                _ = window.makeFirstResponder(surface)
-            }
-            _ = window.makeFirstResponder(searchField)
-        } else {
-            searchField.selectText(nil)
-        }
-        SidebarHostedTestHarness.settleMainRunLoop()
-        _ = try #require(searchField.currentEditor() as? NSTextView)
-
-        for key in Self.queryKeys {
-            SidebarHostedTestHarness.sendKey(
-                to: window,
-                keyCode: key.keyCode,
-                characters: key.character
-            )
-        }
-        #expect(
-            SidebarHostedTestHarness.pumpMainRunLoop(
-                until: { resolvedSearchField.stringValue == "Result" }
-            )
-        )
-        scrollView = try #require(
-            SidebarHostedTestHarness.firstDescendant(
-                of: NSScrollView.self,
-                in: sidebar.view
-            )
-        )
+        return NSHostingController(rootView: sidebarRoot)
     }
 
     func sendArrow(

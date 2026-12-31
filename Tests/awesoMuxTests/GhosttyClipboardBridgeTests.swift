@@ -79,20 +79,26 @@ struct GhosttyClipboardBridgeTests {
 
     @Test("clipboard writes honor binary payload lengths")
     func clipboardWritePayloadLength() {
-        let cases: [([UInt8], Int, Int?, String?)] = [
-            (Array("payloadTRAILER".utf8) + [0], 7, nil, "payload"),
-            (Array("trailer".utf8) + [0], 0, nil, ""),
-            ([65, 0, 66, 0], 3, nil, "A\0B"),
-            ([65, 66, 0], 2, 1, nil),
-            ([0, 65, 66, 0], 3, 1, nil),
-            ([65, 66, 0], 2, 2, "AB"),
+        struct Payload {
+            let bytes: [UInt8]
+            let length: Int
+            let maximum: Int?
+            let expected: String?
+        }
+        let cases: [Payload] = [
+            .init(bytes: Array("payloadTRAILER".utf8) + [0], length: 7, maximum: nil, expected: "payload"),
+            .init(bytes: Array("trailer".utf8) + [0], length: 0, maximum: nil, expected: ""),
+            .init(bytes: [65, 0, 66, 0], length: 3, maximum: nil, expected: "A\0B"),
+            .init(bytes: [65, 66, 0], length: 2, maximum: 1, expected: nil),
+            .init(bytes: [0, 65, 66, 0], length: 3, maximum: 1, expected: nil),
+            .init(bytes: [65, 66, 0], length: 2, maximum: 2, expected: "AB"),
         ]
-        for (bytes, length, maximum, expected) in cases {
+        for payload in cases {
             "text/plain".withCString { mime in
-                bytes.withUnsafeBytes { buffer in
+                payload.bytes.withUnsafeBytes { buffer in
                     var item = ghostty_clipboard_content_s(
-                        mime: mime, data: buffer.baseAddress!.assumingMemoryBound(to: CChar.self), len: length)
-                    #expect(GhosttyRuntime.textPlainContent(from: &item, count: 1, maximumBytes: maximum) == expected)
+                        mime: mime, data: buffer.baseAddress!.assumingMemoryBound(to: CChar.self), len: payload.length)
+                    #expect(GhosttyRuntime.textPlainContent(from: &item, count: 1, maximumBytes: payload.maximum) == payload.expected)
                 }
             }
         }
@@ -331,12 +337,18 @@ struct GhosttyClipboardBridgeTests {
 /// deliverable text. No shared state, so no serialization needed.
 @Suite("Ghostty clipboard confirm payload decoding")
 struct GhosttyClipboardConfirmPreviewTests {
+    struct Representation: Sendable {
+        let mime: String
+        let bytes: [UInt8]?
+        let len: Int?
+    }
+
     /// Builds a `ghostty_clipboard_confirm_s` over C memory that stays valid
     /// for the duration of `body`, mirroring how libghostty owns the payload
     /// only for its callback duration. Empty data still has a nonnull pointer,
     /// matching the public header contract.
     private func withConfirm(
-        _ representations: [(mime: String, bytes: [UInt8]?, len: Int?)],
+        _ representations: [Representation],
         _ body: (ghostty_clipboard_confirm_s) -> Void
     ) {
         var contents: [ghostty_clipboard_content_s] = []
@@ -392,20 +404,28 @@ struct GhosttyClipboardConfirmPreviewTests {
     }
 
     struct PayloadCase: Sendable {
-        let representations: [(mime: String, bytes: [UInt8]?, len: Int?)]
+        let representations: [Representation]
         let preview: String
         let deliverable: String?
     }
     @Test(arguments: [
-        PayloadCase(representations: [("text/plain", Array("rm -rf /".utf8), nil)], preview: "rm -rf /", deliverable: "rm -rf /"),
         PayloadCase(
-            representations: [("image/png", [0x89, 0x50], nil), ("text/plain", Array("hello".utf8), nil)], preview: "hello",
+            representations: [.init(mime: "text/plain", bytes: Array("rm -rf /".utf8), len: nil)], preview: "rm -rf /",
+            deliverable: "rm -rf /"),
+        PayloadCase(
+            representations: [
+                .init(mime: "image/png", bytes: [0x89, 0x50], len: nil), .init(mime: "text/plain", bytes: Array("hello".utf8), len: nil),
+            ], preview: "hello",
             deliverable: "hello"),
         PayloadCase(
-            representations: [("image/png", [0x89, 0x50, 0x4E], nil), ("application/octet-stream", Array(repeating: 0, count: 12), nil)],
+            representations: [
+                .init(mime: "image/png", bytes: [0x89, 0x50, 0x4E], len: nil),
+                .init(mime: "application/octet-stream", bytes: Array(repeating: 0, count: 12), len: nil),
+            ],
             preview: "image/png (3 bytes)\napplication/octet-stream (12 bytes)", deliverable: nil),
-        PayloadCase(representations: [("text/plain", [0xFF, 0xFE], nil)], preview: "text/plain (2 bytes)", deliverable: nil),
-        PayloadCase(representations: [("text/plain", [], nil)], preview: "", deliverable: ""),
+        PayloadCase(
+            representations: [.init(mime: "text/plain", bytes: [0xFF, 0xFE], len: nil)], preview: "text/plain (2 bytes)", deliverable: nil),
+        PayloadCase(representations: [.init(mime: "text/plain", bytes: [], len: nil)], preview: "", deliverable: ""),
         PayloadCase(representations: [], preview: "", deliverable: nil),
     ])
     func payloadDecoding(testCase: PayloadCase) {

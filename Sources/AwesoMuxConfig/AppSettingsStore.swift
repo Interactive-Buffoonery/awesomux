@@ -257,6 +257,9 @@ public final class AppSettingsStore {
         }
     }
 
+}
+
+extension AppSettingsStore {
     public func startWatching() {
         guard watcher == nil else {
             return

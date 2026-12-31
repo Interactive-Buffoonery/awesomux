@@ -15,22 +15,22 @@ public enum GhosttyRuntimeDefaults {
     /// pages (`scrollback-compression`, upstream default on), which cuts
     /// physical memory for cold history without changing how much history is
     /// retained — so the numbers above still describe retention, not RSS.
-    //
-    // The viewport and active-boundary page stay resident. Other pages
-    // become eligible for compression on the next idle tick offscreen.
-    // Activity postpones the idle timer, so the worst case for a pane being
-    // actively scrolled is still the full uncompressed budget.
-    // INT-397 recorded sticky GPU-buffer growth (IOAccelerator
-    // DIRTY+SWAPPED) from scrollback fill at the OLD cap, and whether that
-    // cost scales with the cap is unanswered. The one-surface 5MB baseline
-    // (`--perf` phys_footprint, macOS 26.5): ~220 MiB cold, ~246 MiB after a
-    // ~6MB scrollback fill, with IOAccelerator (graphics) 21 → 41 MiB that
-    // only a later surface close released or swapped. Re-measure that
-    // cold-vs-fill delta before raising this further.
-    // The budget is per surface with no app-level total — N concurrently
-    // *filled* panes retain N × this cap (8 busy agent panes ≈ 512MB where
-    // the old cap held ≈ 40MB). VoiceOver reads only the viewport.
-    // Show Scrollback has separate native admission limits.
+    ///
+    /// The viewport and active-boundary page stay resident. Other pages
+    /// become eligible for compression on the next idle tick offscreen.
+    /// Activity postpones the idle timer, so the worst case for a pane being
+    /// actively scrolled is still the full uncompressed budget.
+    /// INT-397 recorded sticky GPU-buffer growth (IOAccelerator
+    /// DIRTY+SWAPPED) from scrollback fill at the OLD cap, and whether that
+    /// cost scales with the cap is unanswered. The one-surface 5MB baseline
+    /// (`--perf` phys_footprint, macOS 26.5): ~220 MiB cold, ~246 MiB after a
+    /// ~6MB scrollback fill, with IOAccelerator (graphics) 21 → 41 MiB that
+    /// only a later surface close released or swapped. Re-measure that
+    /// cold-vs-fill delta before raising this further.
+    /// The budget is per surface with no app-level total — N concurrently
+    /// *filled* panes retain N × this cap (8 busy agent panes ≈ 512MB where
+    /// the old cap held ≈ 40MB). VoiceOver reads only the viewport.
+    /// Show Scrollback has separate native admission limits.
     public static let scrollbackLimit = 64_000_000
 
     /// Loaded BEFORE `ghostty_config_load_default_files`, so anything the user

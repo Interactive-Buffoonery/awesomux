@@ -216,497 +216,40 @@ struct AgentRuntimeEventReducer: Sendable {
             return nil
         }
 
-        // Nested CLIs inherit AWESOMUX_AGENT_EVENT_FILE. Their SessionStart
-        // can arrive while the foreground provider is still working. Only
-        // accept a different provider over an established one on SessionStart
-        // after a stop or end. A replacement may bring a new session ID.
-        //
-        // A kind inferred from scrollback can be wrong. Let a real session
-        // start or prompt submission displace that guess unless an applied
-        // event shows a live turn or mismatched IDs prove a foreign session.
-        // Missing IDs prove nothing. A nested prompt must never steal the
-        // pane and lock the real provider out of its own event stream.
-        let incumbentShowsLiveTurn =
-            state.hasAppliedEvent
-            && !state.lifecycle.currentIsStopped
-            && !state.lifecycle.isEnded
-        // The ID check matters for `.promptSubmit`. For `.sessionStart`, a
-        // stopped or ended session already permits a restart, and a latched
-        // ID otherwise implies a live turn. Keep the check in case a latch
-        // ever survives without an applied event.
-        let boundaryProvesForeignSession =
-            (event.phase == .sessionStart || event.phase == .promptSubmit)
-            && idsProveAnotherSession(event.providerSessionID, latched: state.providerSessionID)
-        if let eventKind = event.kind,
-            currentPane.agentKind != .shell,
-            currentPane.agentKind != eventKind,
-            !(event.phase == .sessionStart && (state.lifecycle.isEnded || state.lifecycle.currentIsStopped)),
-            currentPane.agentKindIsRuntimeEstablished
-                || !(event.phase == .sessionStart || event.phase == .promptSubmit)
-                || incumbentShowsLiveTurn
-                || boundaryProvesForeignSession
-        {
-            return nil
-        }
-
-        if shouldDropGrokChildSessionEvent(event, state: state) {
-            return nil
-        }
-
+        guard acceptsProvider(event, currentPane: currentPane, state: state) else { return nil }
+        let decision: Decision?
         // Session exit is terminal: the agent is gone, so a full reset must apply
         // even if shutdown's timestamp lands at or before a recent turn-end Stop.
         // Bypass the staleness guard (the reset is idempotent) and latch the pane
         // so a later buffered Stop can't reapply waiting, re-peach it, or
         // resurrect the agent glyph.
         if event.phase == .sessionEnd {
-            // Identity, not lifecycle shape, decides whether an end belongs to
-            // the session it would reset. Two rules, because they fail in
-            // opposite directions:
-            //
-            // - Two ids that DISAGREE prove the end came from some other
-            //   session — a buffered end from the pane's previous agent, or a
-            //   nested same-kind child (`claude -p` inside a Bash tool call)
-            //   exiting mid-turn. Drop it whatever the lifecycle says, including
-            //   `.supersededStopped`: a stale end must not reset the live agent.
-            // - An UNPROVEN end (either side missing an id) stays gated on
-            //   superseded-but-not-stopped, i.e. a new session is latched AND
-            //   working. Widening it to `.supersededStopped` too would break
-            //   every provider that reports no id at all: for them the ordinary
-            //   "second session in this pane quits" is unproven by
-            //   construction, and refusing it strands the agent glyph forever.
-            let latchedSessionID = normalizedProviderSessionID(state.providerSessionID)
-            let eventSessionID = normalizedProviderSessionID(event.providerSessionID)
-            let isProvablyThisSession =
-                latchedSessionID != nil && latchedSessionID == eventSessionID
-            let isProvablyAnotherSession =
-                latchedSessionID != nil && eventSessionID != nil && !isProvablyThisSession
-            let isUnprovenEndOverALiveSession =
-                state.lifecycle.hasSupersededLifecycle
-                && !state.lifecycle.currentIsStopped
-                && !isProvablyThisSession
-            if isProvablyAnotherSession || isUnprovenEndOverALiveSession {
-                return nil
-            }
-            state.identityEpoch = UUID()
-            state.statusObservedAt = now
-            state.lifecycle = .ended
-            state.suppressesHeuristicState =
-                state.suppressesHeuristicState
-                || event.source.hasTrustworthySessionRestartBoundary
-            // The session this id identified is over. Holding it on the live
-            // latch would let the next lifecycle — whose first event may carry
-            // no id at all — report the previous session as its own. Keep the
-            // exact identity separately so Open Agent Transcript can still
-            // resolve that file after the pane becomes a shell. Keep the kind
-            // even when no identity can be formed, so an OpenCode or Grok pane
-            // still names itself after exit.
-            let kind =
-                currentPane.agentKind == .shell
-                ? (event.source.inferredAgentKind ?? .shell)
-                : currentPane.agentKind
-            state.lastEndedAgentKind = kind == .shell ? nil : kind
-            if let sessionID = state.providerSessionID {
-                state.lastEndedTranscriptIdentity = AgentTranscriptIdentity(
-                    agentKind: kind,
-                    sessionID: sessionID
+            decision = endSession(event, currentPane: currentPane, now: now, state: &state)
+        } else {
+            guard isTimely(event, state: state) else { return nil }
+            switch event.phase {
+            case .rename, .openDocument:
+                decision = documentOrTitleDecision(event, dedupeKey: dedupeKey, now: now, state: &state)
+            default:
+                updateLifecycle(event, state: &state)
+                updateTurn(event, state: &state)
+                decision = statusDecision(
+                    event,
+                    context: StatusContext(
+                        currentPane: currentPane, terminalIsFocused: terminalIsFocused, now: now, dedupeKey: dedupeKey
+                    ),
+                    state: &state
                 )
             }
-            state.providerSessionID = nil
-            state.activeToolEventIDs.removeAll()
-            state.pendingPermissionToolEventID = nil
-            advanceTimestampWatermark(event.timestamp, now: now, into: &state)
-            stateByPaneID[paneID] = state
-            return Decision(
-                update: WorkspaceAttentionReducer.SessionUpdate(
-                    agentKind: .shell,
-                    agentKindIsRuntimeEstablished: false,
-                    agentExecutionState: event.executionState ?? .idle,
-                    clearsAttention: true,
-                    // The agent that raised the prompt is gone, so nothing can
-                    // answer it anymore — this is a resolution, not an inference
-                    // from quiet output, and it clears a pending prompt the same
-                    // way it already clears the unread badge.
-                    attentionClearIsAuthoritative: true,
-                    clearsUnreadNotifications: true
-                ))
         }
-
-        let restartsStoppedLifecycle =
-            event.phase == .sessionStart && state.lifecycle.currentIsStopped
-        let restartsEndedLifecycle =
-            event.phase == .sessionStart && state.lifecycle.isEnded
-        if let timestamp = event.timestamp,
-            let lastTimestamp = state.lastAppliedTimestamp
-        {
-            // An ended lifecycle accepts a restart at the watermark (end and
-            // restart can land in the same flush with equal timestamps), but a
-            // strictly older replayed SessionStart must not revive the pane.
-            if restartsEndedLifecycle {
-                if timestamp < lastTimestamp {
-                    return nil
-                }
-            } else if !restartsStoppedLifecycle, timestamp <= lastTimestamp {
-                return nil
-            }
-        }
-
-        // A rename event is title-only: it carries a pane title, never agent
-        // state. It has now cleared the same dedupe + staleness guards as a state
-        // event. Record it (so a replay is deduped) and emit a pane-title action;
-        // an absent title is malformed and dropped, an empty title resets.
-        if event.phase == .rename {
-            guard event.executionState == nil,
-                event.attentionReason == nil,
-                event.state == nil,
-                let rawTitle = event.title
-            else {
-                return nil
-            }
-            recordApplied(
-                dedupeKey: dedupeKey, timestamp: event.timestamp, now: now, into: &state
-            )
-            stateByPaneID[paneID] = state
-            let action: PaneTitleAction =
-                SessionStoreText.sanitizedTitle(rawTitle).isEmpty
-                ? .reset
-                : .rename(rawTitle)
-            return Decision(
-                update: WorkspaceAttentionReducer.SessionUpdate(),
-                paneTitleAction: action
-            )
-        }
-
-        if event.phase == .openDocument {
-            guard !state.lifecycle.isEnded,
-                event.executionState == nil,
-                event.attentionReason == nil,
-                event.state == nil,
-                event.title == nil,
-                let rawPath = event.documentPath,
-                let documentPath = AgentRuntimeEvent.validatedDocumentPath(rawPath)
-            else {
-                return nil
-            }
-            recordApplied(
-                dedupeKey: dedupeKey, timestamp: event.timestamp, now: now, into: &state
-            )
-            stateByPaneID[paneID] = state
-            return Decision(
-                update: WorkspaceAttentionReducer.SessionUpdate(),
-                appliesPaneUpdate: false,
-                documentPaneAction: .open(URL(fileURLWithPath: documentPath))
-            )
-        }
-
-        // A new session restarts the lifecycle, so drop the post-exit latch.
-        if event.phase == .sessionStart {
-            let wasSessionEnded = state.lifecycle.isEnded
-            let wasLifecycleStopped = state.lifecycle.currentIsStopped
-            state.lifecycle.start()
-            state.suppressesHeuristicState = false
-            if !state.hasAppliedEvent || wasSessionEnded || wasLifecycleStopped || state.isBetweenTurns {
-                if !state.hasAppliedEvent || wasSessionEnded
-                    || normalizedProviderSessionID(event.providerSessionID) != state.providerSessionID
-                    || event.providerSessionID == nil
-                {
-                    state.identityEpoch = UUID()
-                }
-                state.activeToolEventIDs.removeAll()
-                state.pendingPermissionToolEventID = nil
-            }
-            // Clear the previous ID before accepting a new one, even when
-            // the replacement has no ID. This ID selects a transcript file
-            // and a resume command.
-            //
-            // A same-kind start can come from a nested CLI mid-turn. Keep
-            // the parent's ID then, but let a user restart (such as /clear)
-            // replace it at a returned prompt even without a recorded exit.
-            //
-            // A superseded session killed mid-turn can still retain a stale
-            // ID until the next clean lifecycle. The synthetic sessionEnd
-            // from `AgentLivenessPolicy` has no ID to prove which agent died.
-            if wasSessionEnded || wasLifecycleStopped || state.isBetweenTurns {
-                state.providerSessionID = nil
-                state.lastEndedTranscriptIdentity = nil
-                state.lastEndedAgentKind = nil
-            }
-            if state.providerSessionID == nil,
-                let providerSessionID = normalizedProviderSessionID(event.providerSessionID)
-            {
-                state.providerSessionID = providerSessionID
-            }
-        } else if event.phase == .stop {
-            state.lifecycle.stop()
-        } else if event.phase == .promptSubmit,
-            state.providerSessionID == nil,
-            let providerSessionID = normalizedProviderSessionID(event.providerSessionID)
-        {
-            state.lastEndedTranscriptIdentity = nil
-            state.lastEndedAgentKind = nil
-            state.providerSessionID = providerSessionID
-        }
-
-        if event.phase == .promptSubmit {
-            // Starts left over from the previous turn can finish after this
-            // prompt. They cannot resolve a permission request in the new turn.
-            state.activeToolEventIDs.removeAll()
-            state.pendingPermissionToolEventID = nil
-        } else if event.phase == .toolStart,
-            let eventID = normalizedEventID(event.eventID)
-        {
-            state.activeToolEventIDs.insert(eventID)
-        }
-
-        // Turn-boundary tracking for the trailing-`.toolEnd` suppression below.
-        // Exhaustive on purpose: a phase added to `AgentRuntimePhase` later must
-        // be a compile error here, not silently inherit "does not end a turn" —
-        // that inheritance is the exact shape of the bug this flag fixes. The
-        // `.stop`/`.sessionStart` arms duplicate a phase test from the lifecycle
-        // chain above; keep the two in sync.
-        switch event.phase {
-        case .stop:
-            state.isBetweenTurns = true
-        case .notification:
-            // Claude Code's idle-prompt Notification asserts `.waiting` and is
-            // turn-end evidence of the same grade as a Stop; its other subtypes
-            // (permission prompt, input required) are not.
-            state.isBetweenTurns =
-                state.isBetweenTurns || event.assertsWaitingExecutionState
-        case .sessionStart, .promptSubmit, .toolStart:
-            state.isBetweenTurns = false
-        case .toolEnd, .sessionEnd, .rename, .openDocument, .permissionReplied, nil:
-            break
-        }
-
-        // Background tools and subagents can finish after Stop. A late
-        // `toolEnd` (including `SubagentStop`) must not hide a receptive
-        // pane's needs-input row and document send button.
-        //
-        // A background toolStart still asserts thinking (11 of 32 turn-ends
-        // in a 4,588-event trace). The wire can't distinguish it from a real
-        // continuation, where reporting waiting could allow input mid-render.
-        let ignoresTrailingToolEnd = state.isBetweenTurns && event.phase == .toolEnd
-
-        let eventExecutionState =
-            state.lifecycle.isEnded || ignoresTrailingToolEnd
-            ? nil
-            : event.executionState ?? event.state?.executionState
-        // Once the pane has seen a session-exit reset, suppress any straggling
-        // execution/attention from a buffered turn-end Stop until the next
-        // session starts.
-        // `.processError` is reserved for the internal sibling-pane-exit path
-        // (WorkspaceAttentionReducer.recordPaneExitError), which co-fires a
-        // specific VoiceOver announcement that the workspace attention tracker
-        // then dedups against. An event-file writer claiming it would
-        // get its only announcement silently suppressed, so normalize it to
-        // `.unknown` — behaviorally identical everywhere else (badge, restore).
-        // An explicit attention reason survives the trailing-`.toolEnd`
-        // suppression: no bundled provider puts one on a `.toolEnd` today, but the
-        // event file is a documented protocol and the bridge forwards the pairing
-        // unchanged, so dropping it would silently swallow a real blocking prompt.
-        // Only the event's claim about *execution* is unreliable here.
-        let rawAttentionReason =
-            state.lifecycle.isEnded
-            ? nil
-            : event.attentionReason ?? event.state?.attentionReason
-        let eventAttentionReason =
-            rawAttentionReason == .processError
-            ? .unknown
-            : rawAttentionReason
-        let effectiveAttentionReason: AttentionReason?
-        if eventAttentionReason == .permissionPrompt,
-            let attemptAt = state.lastPermissionAnswerAttemptAt,
-            now >= attemptAt,
-            now.timeIntervalSince(attemptAt) <= Self.permissionAnswerAttemptFreshnessWindow
-        {
-            // The user already answered in the TUI before this hook landed.
-            effectiveAttentionReason = nil
-        } else {
-            effectiveAttentionReason = eventAttentionReason
-        }
-        if eventAttentionReason == .permissionPrompt {
-            state.lastPermissionAnswerAttemptAt = nil
-            state.pendingPermissionToolEventID = normalizedEventID(event.eventID).flatMap {
-                state.activeToolEventIDs.contains($0) ? $0 : nil
-            }
-        }
-        // Legacy `state` was a full display-state replacement, so an execution
-        // update clears prior attention. Modern `executionState` is independent
-        // and must not erase an explicit attention reason.
-        // An ignored event must not CLEAR attention either — its execution claim
-        // is what a legacy full-`state` event would clear on, and that claim is
-        // precisely what the suppression rejects.
-        let clearsAttention =
-            !ignoresTrailingToolEnd
-            && event.attentionReason == nil
-            && event.state?.executionState != nil
-        // A fresh attention episode is either entering attention from none, or
-        // a priority UPGRADE of a pending reason (.bell → .permissionPrompt):
-        // the more urgent block deserves its own unread bump + banner even
-        // though the pane was already loud. Same/lower-priority
-        // repeats stay silent.
-        let enteringNeedsAttention: Bool
-        if let effectiveAttentionReason {
-            if let currentReason = currentPane.attentionReason {
-                enteringNeedsAttention = effectiveAttentionReason.priority > currentReason.priority
-            } else {
-                enteringNeedsAttention = true
-            }
-        } else {
-            enteringNeedsAttention = false
-        }
-        // A normal turn-end Stop is not an attention overlay:
-        // it rests directly on .waiting so the sidebar shows the blue pause.
-        // It is still an unread-worthy event when it happens outside the focused
-        // terminal, so background completions keep producing badges/banners
-        // without borrowing the peach `!` reserved for blocking decisions.
-        let enteringUnseenTurnCompletion =
-            event.phase == .stop
-            && eventExecutionState == .waiting
-            && effectiveAttentionReason == nil
-        let unreadDelta =
-            !terminalIsFocused
-                && (enteringNeedsAttention || enteringUnseenTurnCompletion) ? 1 : 0
-        // A prompt submission is the agent's own confirmation that a reply
-        // reached this pane — typed by the user or delivered out-of-band via
-        // `amx send` — so it retires what the pane accumulated while the user
-        // was away: the unread badge and any pending attention reason,
-        // including one that `awaitsExplicitAnswer` (redirecting the agent
-        // moots the raised question). OpenCode/Codex/Pi turn-ends rest on
-        // quiet `.waiting` with no attention reason, so keystroke routing
-        // cannot clear their badges through `.needsAttention`. This is the
-        // event-path equivalent of
-        // `markNeedsAttentionPromptAnswered`'s authoritative clear.
-        let answersPendingNotifications =
-            event.phase == .promptSubmit
-            && (normalizedProviderSessionID(event.providerSessionID).map {
-                $0 == state.providerSessionID
-            } ?? true)
-        // A permission reply directly proves that the gate resolved. For
-        // providers without that event, a later plain tool start is equivalent
-        // proof. Codex reports its start before PermissionRequest, so its end is
-        // authoritative only when all three hooks share the same tool id and
-        // the turn has not ended. An event that carries its own attention reason
-        // is a new blocking claim, not a retraction. Tool phases resolve only
-        // `.permissionPrompt`: `.userInputRequired` can still be live while
-        // background tools run. OpenCode also uses its explicit reply event
-        // for resolved forms, so that event may retract either prompt kind.
-        //
-        // Provider session IDs reject identifiable child sessions. Tool ids
-        // distinguish concurrent work inside the same provider session.
-        let eventMatchesProviderSession =
-            !idsProveAnotherSession(event.providerSessionID, latched: state.providerSessionID)
-        let eventToolID = normalizedEventID(event.eventID)
-        let endsPromptedTool =
-            event.phase == .toolEnd
-            && !ignoresTrailingToolEnd
-            && (eventToolID.map {
-                $0 == state.pendingPermissionToolEventID
-                    && state.activeToolEventIDs.contains($0)
-            } ?? false)
-        let resolvesPendingPermissionPrompt =
-            (currentPane.attentionReason == .permissionPrompt
-                || (currentPane.attentionReason == .userInputRequired
-                    && event.source == .openCode && event.phase == .permissionReplied))
-            && eventMatchesProviderSession
-            && (event.phase == .permissionReplied
-                || (event.phase == .toolStart && eventAttentionReason == nil)
-                || (endsPromptedTool && eventAttentionReason == nil))
-        if resolvesPendingPermissionPrompt {
-            state.lastPermissionAnswerAttemptAt = nil
-            state.pendingPermissionToolEventID = nil
-        }
-        if event.phase == .toolEnd, let eventToolID {
-            state.activeToolEventIDs.remove(eventToolID)
-        }
-
-        let resolvedKind: AgentKind?
-        if state.lifecycle.isEnded {
-            // The agent has exited; don't let a late event re-infer its kind and
-            // bring the glyph back. The kind stays whatever the reset left it.
-            resolvedKind = nil
-        } else if event.kind != nil {
-            resolvedKind = event.kind
-        } else if currentPane.agentKind == .shell {
-            resolvedKind = event.source.inferredAgentKind
-        } else {
-            resolvedKind = nil
-        }
-
-        // An event that contributed NOTHING must not raise the staleness
-        // watermark: hook events are appended by independent short-lived
-        // processes that sample their own timestamps, so append order and
-        // timestamp order can invert by microseconds. If an inert event advanced
-        // the bar, the `.toolStart` that would have disarmed `isBetweenTurns`
-        // could be dropped as stale — stranding the pane at `.waiting` for a
-        // whole working turn, the one direction this must never fail in.
-        //
-        // This holds for EVERY suppressed `.toolEnd`, including one that still
-        // delivered an attention reason or a touched path. The tradeoff is:
-        //
-        // - Holding it always (this) lets a suppressed event replay once the
-        //   capacity-64 dedupe ring evicts its key, re-raising a prompt the user
-        //   already resolved. Noisy, self-correcting, needs 64 intervening events.
-        // - Advancing it for those events lets a `touchedPath` toolEnd — every
-        //   background file write — stale-drop a `.toolStart` sampled microseconds
-        //   earlier. `isBetweenTurns` then never clears, every later `.toolEnd`
-        //   stays suppressed, and the pane reads `.waiting` for a whole working
-        //   turn with the send bar armed into a live composer. Timestamp
-        //   inversions were measured at 0.6% of real events.
-        //
-        // The second is the direction this gate exists to prevent, so it loses.
-        let contributedNothing =
-            ignoresTrailingToolEnd
-            || (event.phase == .permissionReplied && !resolvesPendingPermissionPrompt)
-        recordApplied(
-            dedupeKey: dedupeKey,
-            timestamp: contributedNothing ? nil : event.timestamp,
-            now: now,
-            into: &state
-        )
-        if !contributedNothing { state.statusObservedAt = now }
-        stateByPaneID[paneID] = state
-
-        // A Claude Code tool just wrote/edited a Markdown file.
-        // Surfacing it here — on the post-guard main return, so it inherits the
-        // dedupe/staleness/lifecycle drops above — records the untruncated path
-        // into the pane's recent links even though the agent's own console
-        // output hard-wrapped it beyond any link matcher's reach. Suppressed
-        // once the lifecycle has ended so a straggling tool event from a quit
-        // agent cannot seed the palette.
-        let recentLinkAction: RecentLinkAction? =
-            !state.lifecycle.isEnded
-            ? event.touchedPath.map { .record($0) }
-            : nil
-
-        return Decision(
-            update: WorkspaceAttentionReducer.SessionUpdate(
-                agentKind: resolvedKind,
-                // Any kind this stream emits is runtime-proven by definition,
-                // whether it just claimed a shell pane or reclaimed one a
-                // viewport scrape had mislabeled.
-                agentKindIsRuntimeEstablished: resolvedKind != nil ? true : nil,
-                agentExecutionState: eventExecutionState,
-                attentionReason: effectiveAttentionReason,
-                clearsAttention:
-                    clearsAttention
-                    || answersPendingNotifications
-                    || resolvesPendingPermissionPrompt,
-                attentionClearIsAuthoritative:
-                    answersPendingNotifications
-                    || resolvesPendingPermissionPrompt,
-                clearsUnreadNotifications:
-                    answersPendingNotifications
-                    || resolvesPendingPermissionPrompt,
-                unreadNotificationDelta: unreadDelta
-            ),
-            recentLinkAction: recentLinkAction)
+        if decision != nil { stateByPaneID[paneID] = state }
+        return decision
     }
 
     /// Records an applied event into the per-pane state: appends its dedupe key
     /// (capacity-trimmed) and advances `lastAppliedTimestamp`. Shared by the
     /// state path and the rename path so both dedupe + order identically.
-    private func recordApplied(
+    func recordApplied(
         dedupeKey: String?,
         timestamp: Date?,
         now: Date,
@@ -724,7 +267,7 @@ struct AgentRuntimeEventReducer: Sendable {
         advanceTimestampWatermark(timestamp, now: now, into: &state)
     }
 
-    private func advanceTimestampWatermark(
+    func advanceTimestampWatermark(
         _ timestamp: Date?,
         now: Date,
         into state: inout RuntimeEventState
@@ -736,45 +279,25 @@ struct AgentRuntimeEventReducer: Sendable {
         )
     }
 
-    private func normalizedProviderSessionID(_ value: String?) -> String? {
+    func normalizedProviderSessionID(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private func normalizedEventID(_ value: String?) -> String? {
+    func normalizedEventID(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
     }
 
     /// Only two nonempty, different IDs prove a foreign session. Missing
     /// IDs leave the decision to the lifecycle checks.
-    private func idsProveAnotherSession(
+    func idsProveAnotherSession(
         _ eventSessionID: String?,
         latched latchedSessionID: String?
     ) -> Bool {
         let eventID = normalizedProviderSessionID(eventSessionID)
         let latchedID = normalizedProviderSessionID(latchedSessionID)
         return eventID != nil && latchedID != nil && eventID != latchedID
-    }
-
-    private func shouldDropGrokChildSessionEvent(
-        _ event: AgentRuntimeEvent,
-        state: RuntimeEventState
-    ) -> Bool {
-        guard event.source == .grok || event.source == .antigravity,
-            let parentSessionID = state.providerSessionID,
-            let eventSessionID = normalizedProviderSessionID(event.providerSessionID)
-        else {
-            return false
-        }
-
-        if event.phase == .sessionStart {
-            if state.lifecycle.isEnded || state.lifecycle.currentIsStopped {
-                return false
-            }
-        }
-
-        return eventSessionID != parentSessionID
     }
 
     mutating func remove(paneID: TerminalPane.ID) {

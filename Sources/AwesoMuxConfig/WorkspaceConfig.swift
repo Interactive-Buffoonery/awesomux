@@ -112,62 +112,28 @@ public struct WorkspaceConfig: Codable, Equatable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<Provider: DefaultProvider>(_: Provider.Type, for key: CodingKeys) throws -> Provider.Value {
+            try container.decode(TOMLDefault<Provider>.self, forKey: key).wrappedValue
+        }
+
         self.init(
-            defaultGroup: try container.decode(
-                TOMLDefault<DefaultWorkspaceDefaultGroup>.self,
-                forKey: .defaultGroup
-            ).wrappedValue,
-            outputMarksNeedsAttention: try container.decode(
-                TOMLDefault<DefaultOutputMarksNeedsAttention>.self,
-                forKey: .outputMarksNeedsAttention
-            ).wrappedValue,
-            confirmCloseWithRunningAgent: try container.decode(
-                TOMLDefault<DefaultConfirmCloseWithRunningAgent>.self,
-                forKey: .confirmCloseWithRunningAgent
-            ).wrappedValue,
-            confirmDestructivePaneActionWithRunningAgent: try container.decode(
-                TOMLDefault<DefaultConfirmDestructivePaneActionWithRunningAgent>.self,
-                forKey: .confirmDestructivePaneActionWithRunningAgent
-            ).wrappedValue,
-            remoteHelperInstallPolicy: try container.decode(
-                TOMLDefault<DefaultRemoteHelperInstallPolicy>.self,
-                forKey: .remoteHelperInstallPolicy
-            ).wrappedValue,
-            remoteHelperHostPolicies: try container.decode(
-                TOMLDefault<DefaultRemoteHelperHostPolicies>.self, forKey: .remoteHelperHostPolicies
-            ).wrappedValue,
-            remoteBrowserEnabled: try container.decode(
-                TOMLDefault<DefaultRemoteBrowserEnabled>.self,
-                forKey: .remoteBrowserEnabled
-            ).wrappedValue,
-            remoteBrowserAllowedOrigins: try container.decode(
-                TOMLDefault<DefaultRemoteBrowserAllowedOrigins>.self,
-                forKey: .remoteBrowserAllowedOrigins
-            ).wrappedValue,
-            managedSSHOffersEnabled: try container.decode(
-                TOMLDefault<DefaultManagedSSHOffersEnabled>.self,
-                forKey: .managedSSHOffersEnabled
-            ).wrappedValue,
-            managedSSHOfferIgnoredDestinations: try container.decode(
-                TOMLDefault<DefaultManagedSSHOfferIgnoredDestinations>.self,
-                forKey: .managedSSHOfferIgnoredDestinations
-            ).wrappedValue,
-            managedSSHAlwaysManaged: try container.decode(
-                TOMLDefault<DefaultManagedSSHAlwaysManaged>.self,
-                forKey: .managedSSHAlwaysManaged
-            ).wrappedValue,
-            managedSSHAlwaysManageAllDestinations: try container.decode(
-                TOMLDefault<DefaultManagedSSHAlwaysManageAllDestinations>.self,
-                forKey: .managedSSHAlwaysManageAllDestinations
-            ).wrappedValue,
-            defaultIDEPriority: try container.decode(
-                TOMLDefault<DefaultDefaultIDEPriority>.self,
-                forKey: .defaultIDEPriority
-            ).wrappedValue,
-            openInIDEEnabled: try container.decode(
-                TOMLDefault<DefaultOpenInIDEEnabled>.self,
-                forKey: .openInIDEEnabled
-            ).wrappedValue
+            defaultGroup: try value(DefaultWorkspaceDefaultGroup.self, for: .defaultGroup),
+            outputMarksNeedsAttention: try value(DefaultOutputMarksNeedsAttention.self, for: .outputMarksNeedsAttention),
+            confirmCloseWithRunningAgent: try value(DefaultConfirmCloseWithRunningAgent.self, for: .confirmCloseWithRunningAgent),
+            confirmDestructivePaneActionWithRunningAgent: try value(
+                DefaultConfirmDestructivePaneActionWithRunningAgent.self, for: .confirmDestructivePaneActionWithRunningAgent),
+            remoteHelperInstallPolicy: try value(DefaultRemoteHelperInstallPolicy.self, for: .remoteHelperInstallPolicy),
+            remoteHelperHostPolicies: try value(DefaultRemoteHelperHostPolicies.self, for: .remoteHelperHostPolicies),
+            remoteBrowserEnabled: try value(DefaultRemoteBrowserEnabled.self, for: .remoteBrowserEnabled),
+            remoteBrowserAllowedOrigins: try value(DefaultRemoteBrowserAllowedOrigins.self, for: .remoteBrowserAllowedOrigins),
+            managedSSHOffersEnabled: try value(DefaultManagedSSHOffersEnabled.self, for: .managedSSHOffersEnabled),
+            managedSSHOfferIgnoredDestinations: try value(
+                DefaultManagedSSHOfferIgnoredDestinations.self, for: .managedSSHOfferIgnoredDestinations),
+            managedSSHAlwaysManaged: try value(DefaultManagedSSHAlwaysManaged.self, for: .managedSSHAlwaysManaged),
+            managedSSHAlwaysManageAllDestinations: try value(
+                DefaultManagedSSHAlwaysManageAllDestinations.self, for: .managedSSHAlwaysManageAllDestinations),
+            defaultIDEPriority: try value(DefaultDefaultIDEPriority.self, for: .defaultIDEPriority),
+            openInIDEEnabled: try value(DefaultOpenInIDEEnabled.self, for: .openInIDEEnabled)
         )
     }
 

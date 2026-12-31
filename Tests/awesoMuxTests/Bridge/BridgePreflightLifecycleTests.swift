@@ -168,7 +168,9 @@ struct BridgePreflightLifecycleTests {
         #expect(fixture.runtime.cachedSurfaceView(for: fixture.pane.id) == nil)
         #expect(fixture.surfaceCommands.values.isEmpty)
     }
+}
 
+extension BridgePreflightLifecycleTests {
     @Test("preflight outcomes spawn their command once", arguments: ["ready", "degraded", "home-failed", "incompatible"])
     func preflightSpawnsOnce(outcome: String) async throws {
         let fixture = try makeFixture()
@@ -372,7 +374,9 @@ struct BridgePreflightLifecycleTests {
         await drainMainQueue(rounds: 1)
         #expect(fixture.surfaceCommands.values == ["old-target-command"])
     }
+}
 
+extension BridgePreflightLifecycleTests {
     @Test(
         "invalidation stops before the next preflight stage",
         arguments: ["invalidationDuringHomeResolutionStopsBeforeHelper", "invalidationDuringHelperProbeStopsBeforeAttach"])
@@ -476,7 +480,9 @@ struct BridgePreflightLifecycleTests {
         #expect(setupOffers == 1)
         #expect(fixture.surfaceCommands.values == ["base-\(fixture.pane.terminalSessionID.rawValue)"])
     }
+}
 
+extension BridgePreflightLifecycleTests {
     private func hostInSettledWindow(_ view: GhosttySurfaceNSView) -> NSWindow {
         let frame = NSRect(x: 0, y: 0, width: 800, height: 600)
         view.frame = frame

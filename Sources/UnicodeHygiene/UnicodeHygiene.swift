@@ -155,21 +155,8 @@ public enum UnicodeHygiene {
     /// that defeats the bidi-isolate wrap, or vanishes entirely so the
     /// rendered string differs from what will actually be acted on.
     public static func isUnsafeAlertBodyScalar(_ scalar: Unicode.Scalar) -> Bool {
+        if isUnsafePathScalar(scalar) { return true }
         switch scalar.value {
-        case 0x0000...0x001F, 0x007F, 0x0080...0x009F:
-            return true  // C0, DEL, C1 controls
-        case 0x2028, 0x2029:
-            return true  // LINE SEPARATOR / PARAGRAPH SEPARATOR
-        case 0x202A...0x202E:
-            return true  // Bidi formatting controls (LRE/RLE/PDF/LRO/RLO)
-        case 0x2066...0x2069:
-            return true  // Bidi isolates (LRI/RLI/FSI/PDI)
-        case 0x200E, 0x200F, 0x061C:
-            return true  // LRM / RLM / Arabic letter mark
-        case 0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060:
-            return true  // Zero-width space / ZWNJ / ZWJ / BOM / word joiner
-        case 0x2061...0x2064:
-            return true  // Invisible math operators (function application, etc.)
         case 0x180E:
             return true  // Mongolian vowel separator (zero-width in modern Unicode)
         case 0xFE00...0xFE0F:

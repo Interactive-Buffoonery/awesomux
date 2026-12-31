@@ -76,7 +76,15 @@ enum AgentHookHealthCheck {
             )
         }
 
-        let eventFilePath = environment[eventFileEnvironmentKey] ?? ""
+        return checkEventFile(
+            environment[eventFileEnvironmentKey] ?? "", paneID: paneID,
+            effectiveUID: effectiveUID, fileInfoProvider: fileInfoProvider
+        )
+    }
+
+    private static func checkEventFile(
+        _ eventFilePath: String, paneID: UUID, effectiveUID: uid_t, fileInfoProvider: (String) -> FileInfo?
+    ) -> Result {
         let eventFileURL = URL(fileURLWithPath: eventFilePath)
         let expectedFileName = "\(paneID.uuidString).jsonl"
         guard eventFileURL.lastPathComponent == expectedFileName else {

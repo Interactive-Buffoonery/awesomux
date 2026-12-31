@@ -69,6 +69,15 @@ struct GhosttyActionPaneRecycleAtomicityTests {
             detector.detectedOutput(in: changedWithoutChoices, liveAgentKind: .hermes),
             attentionCue: detector.attentionCue(in: changedWithoutChoices, liveAgentKind: .hermes), now: 7)
         #expect(harness.store.session(id: harness.sessionA.id)?.unreadNotificationCount == 1)
+        checkChangedRequests(harness, detector: detector)
+        checkProgressUpdates(harness, detector: detector)
+        checkCommandArguments(harness, detector: detector)
+        checkPermissionHeadings(harness, detector: detector)
+    }
+}
+
+extension GhosttyActionPaneRecycleAtomicityTests {
+    private func checkChangedRequests(_ harness: PaneRecycleHarness, detector: AgentOutputDetector) {
         for (offset, pair) in [
             (
                 "Hermes\npermission needed\nCommand: printf 'A'\n[y] yes [n] no",
@@ -87,6 +96,9 @@ struct GhosttyActionPaneRecycleAtomicityTests {
                 attentionCue: detector.attentionCue(in: pair.1, liveAgentKind: .hermes), now: Double(9 + offset * 2))
             #expect(harness.store.session(id: harness.sessionA.id)?.unreadNotificationCount == 1)
         }
+    }
+
+    private func checkProgressUpdates(_ harness: PaneRecycleHarness, detector: AgentOutputDetector) {
         harness.store.markPaneSeen(sessionID: harness.sessionA.id, paneID: harness.sharedPaneID)
         let mixed = "Hermes\nrun package upgrade step 1\nProceed with swift test? [y] yes\n[n] no"
         harness.view.applyVisibleTextAgentOutput(
@@ -125,6 +137,9 @@ struct GhosttyActionPaneRecycleAtomicityTests {
         _ = harness.store.applyDetectedAgentState(
             id: harness.sessionA.id, paneID: harness.sharedPaneID, detectedState: .thinking,
             agentKind: .hermes, clearsAttention: false)
+    }
+
+    private func checkCommandArguments(_ harness: PaneRecycleHarness, detector: AgentOutputDetector) {
         let questionMarkArgument = "Hermes\nrun swift test\n--filter Parser?\n[y] yes [n] no"
         harness.view.applyVisibleTextAgentOutput(
             detector.detectedOutput(in: questionMarkArgument, liveAgentKind: .hermes),
@@ -166,6 +181,9 @@ struct GhosttyActionPaneRecycleAtomicityTests {
             detector.detectedOutput(in: negativeChanged, liveAgentKind: .hermes),
             attentionCue: detector.attentionCue(in: negativeChanged, liveAgentKind: .hermes), now: 34)
         #expect(harness.store.session(id: harness.sessionA.id)?.unreadNotificationCount == 1)
+    }
+
+    private func checkPermissionHeadings(_ harness: PaneRecycleHarness, detector: AgentOutputDetector) {
         let introductoryHeading = "Hermes\nThis tool needs permission\nCommand: swift test\n\nDownloading 1%"
         harness.store.markPaneSeen(sessionID: harness.sessionA.id, paneID: harness.sharedPaneID)
         harness.view.applyVisibleTextAgentOutput(
@@ -209,6 +227,12 @@ struct GhosttyActionPaneRecycleAtomicityTests {
             detector.detectedOutput(in: optionChanged, liveAgentKind: .hermes),
             attentionCue: detector.attentionCue(in: optionChanged, liveAgentKind: .hermes), now: 36.6)
         #expect(harness.store.session(id: harness.sessionA.id)?.unreadNotificationCount == 1)
+        checkRetainedPermissionBlocks(harness, detector: detector, introductoryHeading: introductoryHeading)
+    }
+
+    private func checkRetainedPermissionBlocks(
+        _ harness: PaneRecycleHarness, detector: AgentOutputDetector, introductoryHeading: String
+    ) {
         for (offset, oldChoices) in ["", "\n[y] yes [n] no"].enumerated() {
             let retainedOldBlock = "Hermes\npermission needed\nCommand: previous task" + oldChoices + "\n\n" + introductoryHeading
             harness.store.markPaneSeen(sessionID: harness.sessionA.id, paneID: harness.sharedPaneID)
@@ -228,7 +252,9 @@ struct GhosttyActionPaneRecycleAtomicityTests {
             #expect(harness.store.session(id: harness.sessionA.id)?.unreadNotificationCount == 1)
         }
     }
+}
 
+extension GhosttyActionPaneRecycleAtomicityTests {
     @Test("queued attention is rejected after A to B to A binding reuse")
     func queuedAttentionDoesNotSurviveBindingReuse() async {
         let harness = makeHarness()
@@ -378,6 +404,9 @@ struct GhosttyActionPaneRecycleAtomicityTests {
         #expect(harness.store.session(id: harness.sessionA.id)?.layout.pane(id: harness.sharedPaneID)?.progressReport == initial)
         #expect(harness.store.session(id: harness.sessionB.id)?.layout.pane(id: harness.sharedPaneID)?.progressReport == current)
     }
+}
+
+extension GhosttyActionPaneRecycleAtomicityTests {
 
     private func makeHarness() -> PaneRecycleHarness {
         let sharedPaneID = UUID()
