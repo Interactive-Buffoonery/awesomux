@@ -34,6 +34,7 @@ extension SidebarSplitControllerTests {
             sidebar: sidebar, detail: detail,
             interactionFocusedAccessibilityElement: { focused }, applicationIsActive: { true })
         let window = hostInActiveWindow(controller)
+        defer { window.orderOut(nil) }
         try focusOriginal(source, view: sourceView, destination: destination, window: window)
         var handoffs = 0
         var widthDuringHandoff: CGFloat = 0
@@ -58,7 +59,6 @@ extension SidebarSplitControllerTests {
     }
 
     private func focusOriginal(_ source: String, view sourceView: NSView, destination: NSView, window: NSWindow) throws {
-        defer { window.orderOut(nil) }
         let original: NSView
         if source == "field editor" {
             let search = try #require(sourceView as? NSSearchField)
