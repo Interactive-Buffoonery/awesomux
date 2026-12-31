@@ -67,7 +67,7 @@ public struct HelperPermissionRuntime {
             return .applied(decision.decision, decision.scope)
         case .resolved(_, .expired):
             return .expired
-        case .resolved(_, _), .unknown:
+        case .resolved, .unknown:
             return nil
         }
     }

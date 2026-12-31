@@ -19,11 +19,11 @@ public struct BridgeEnvelope: Sendable, Equatable {
     public let ts: Double
     public let message: BridgeMessage
 
-    public init(token: String, session: String, id: String, ts: Double, message: BridgeMessage) {
+    public init(token: String, session: String, id: String, ts timestamp: Double, message: BridgeMessage) {
         self.token = token
         self.session = session
         self.id = id
-        self.ts = ts
+        self.ts = timestamp
         self.message = message
     }
 
@@ -41,7 +41,7 @@ public struct BridgeEnvelope: Sendable, Equatable {
 
     /// Single-decode parse. An earlier version decoded a minimal `Header`
     /// (just `v`/`type`) first so the per-type byte cap could be checked
-    /// before the full `Wire` decode — but `JSONDecoder` tokenizes the
+    /// before the full `BridgeEnvelopeWire` decode — but `JSONDecoder` tokenizes the
     /// *whole* input buffer regardless of how few fields the target declares,
     /// so that first decode was a second full tokenization pass buying almost
     /// nothing. The raw `data.count` check runs first against the largest cap
@@ -49,13 +49,13 @@ public struct BridgeEnvelope: Sendable, Equatable {
     /// `JSONDecoder` ever runs; the tighter per-type cap is then checked on
     /// the decoded `type` *before* `asBridgeMessage`'s free-text validation
     /// (the genuinely expensive, security-sensitive step) ever touches an
-    /// oversized-for-its-type frame. `Wire`'s own decode is only tokenization,
+    /// oversized-for-its-type frame. `BridgeEnvelopeWire`'s own decode is only tokenization,
     /// already bounded by the raw check, so it is safe to run before the
     /// per-type cap gate.
     public static func parse(data: Data) -> BridgeEnvelope? {
         guard data.count <= BridgeMessage.maximumPossibleLineByteCount,
-            let wire = try? decoder.decode(Wire.self, from: data),
-            wire.v == supportedVersion,
+            let wire = try? decoder.decode(BridgeEnvelopeWire.self, from: data),
+            wire.version == supportedVersion,
             let cap = BridgeMessage.maximumLineByteCount(forWireType: wire.type),
             data.count <= cap,
             let message = wire.asBridgeMessage
@@ -63,7 +63,7 @@ public struct BridgeEnvelope: Sendable, Equatable {
             return nil
         }
 
-        return BridgeEnvelope(token: wire.token, session: wire.session, id: wire.id, ts: wire.ts, message: message)
+        return BridgeEnvelope(token: wire.token, session: wire.session, id: wire.id, ts: wire.timestamp, message: message)
     }
 
     // MARK: - Encoding
@@ -72,212 +72,14 @@ public struct BridgeEnvelope: Sendable, Equatable {
     /// the flat JSON line through `parse` before sending it so the encoder
     /// can't emit a frame the receiver would drop.
     public func encodedLine() throws -> String {
-        let data = try Self.encoder.encode(Wire(envelope: self))
-        let line = String(decoding: data, as: UTF8.self)
-        guard Self.parse(line: line) == self else {
+        let data = try Self.encoder.encode(BridgeEnvelopeWire(envelope: self))
+        guard let line = String(data: data, encoding: .utf8), Self.parse(line: line) == self else {
             throw EncodingError.invalidValue(
                 self,
                 EncodingError.Context(codingPath: [], debugDescription: "BridgeEnvelope failed its own round-trip validation")
             )
         }
         return line
-    }
-}
-
-// MARK: - Message payloads
-
-/// Payload fields share the envelope's top-level JSON object. Adding a
-/// case forces updates to the exhaustive encoding switches, but the decoder
-/// switches on a string. Update both `Wire.asBridgeMessage` and
-/// `maximumLineByteCount(forWireType:)` or the new frames drop silently.
-public enum BridgeMessage: Sendable, Equatable {
-    case agentStatus(AgentStatus)
-    case paneRename(title: String)
-    case handoffNotify(HandoffNotify)
-    case permissionRequest(PermissionRequest)
-    case permissionDecision(PermissionDecision)
-    case permissionResolved(PermissionResolved)
-    case browserOpenRequest(BrowserOpenRequest)
-    case browserOpenResult(BrowserOpenResult)
-
-    /// Wire `type` discriminator.
-    var wireType: String {
-        switch self {
-        case .agentStatus: "agent-status"
-        case .paneRename: "pane-rename"
-        case .handoffNotify: "handoff-notify"
-        case .permissionRequest: "permission-request"
-        case .permissionDecision: "permission-decision"
-        case .permissionResolved: "permission-resolved"
-        case .browserOpenRequest: "browser-open-request"
-        case .browserOpenResult: "browser-open-result"
-        }
-    }
-
-    /// A nil cap means the wire type is unknown and the frame must be dropped.
-    static func maximumLineByteCount(forWireType type: String) -> Int? {
-        switch type {
-        case "agent-status", "pane-rename", "permission-resolved":
-            4 * 1024
-        case "handoff-notify", "permission-request", "permission-decision", "browser-open-request":
-            8 * 1024
-        case "browser-open-result":
-            4 * 1024
-        default:
-            nil
-        }
-    }
-
-    /// The largest cap any known type has (currently the 8 KiB bucket).
-    /// `parse(data:)` checks the raw byte count against this *before* any
-    /// `JSONDecoder` work — a single oversized line is rejected up front, and
-    /// the tighter per-type cap (looked up from the decoded `type`) then
-    /// gates the free-text validation. Derived from the two buckets above so
-    /// the two numbers can't drift apart.
-    static let maximumPossibleLineByteCount = max(4 * 1024, 8 * 1024)
-
-    /// `title` and `path` reuse the pane-title and remote-path limits.
-    /// The protocol bounds `tool`, `summary`, and `target` by the whole-frame
-    /// byte cap, not additional per-field caps; scalar-safety still applies.
-    public enum FieldLimit {
-        public static let title = 200  // same semantic field as the local pane title.
-        static let path = 1024  // matches AmxBackend.parseCwdOutput's remote-path bound.
-        public static let browserURL = 4 * 1024
-    }
-}
-
-public struct BrowserOpenRequest: Sendable, Equatable {
-    public var url: String
-    public var expiresAt: Double
-
-    public init(url: String, expiresAt: Double) {
-        self.url = url
-        self.expiresAt = expiresAt
-    }
-}
-
-public enum BrowserOpenOutcome: String, Sendable, Equatable, Codable {
-    case opened
-    case cancelled
-    case copied
-    case disabled
-    case expired
-    case disconnected
-    case busy
-    case failed
-    case invalid
-    case rateLimited = "rate-limited"
-}
-
-public struct BrowserOpenResult: Sendable, Equatable {
-    public var inReplyTo: String
-    public var outcome: BrowserOpenOutcome
-
-    public init(inReplyTo: String, outcome: BrowserOpenOutcome) {
-        self.inReplyTo = inReplyTo
-        self.outcome = outcome
-    }
-}
-
-public struct AgentStatus: Sendable, Equatable {
-    public var source: AgentRuntimeSource
-    public var kind: AgentKind?
-    public var execution: AgentExecutionState?
-    public var attentionReason: AttentionReason?
-    public var phase: AgentRuntimePhase?
-    public var providerSessionID: String?
-    public var eventID: String?
-
-    public init(
-        source: AgentRuntimeSource,
-        kind: AgentKind? = nil,
-        execution: AgentExecutionState? = nil,
-        attentionReason: AttentionReason? = nil,
-        phase: AgentRuntimePhase? = nil,
-        providerSessionID: String? = nil,
-        eventID: String? = nil
-    ) {
-        self.source = source
-        self.kind = kind
-        self.execution = execution
-        self.attentionReason = attentionReason
-        self.phase = phase
-        self.providerSessionID = providerSessionID
-        self.eventID = eventID
-    }
-}
-
-public struct HandoffNotify: Sendable, Equatable {
-    public enum MediaKind: String, Sendable, Equatable, Codable {
-        case image
-        case file
-    }
-
-    public var path: String
-    public var name: String?
-    public var mediaKind: MediaKind
-    public var bytes: Int?
-
-    public init(path: String, name: String? = nil, mediaKind: MediaKind, bytes: Int? = nil) {
-        self.path = path
-        self.name = name
-        self.mediaKind = mediaKind
-        self.bytes = bytes
-    }
-}
-
-public struct PermissionRequest: Sendable, Equatable {
-    public var tool: String
-    public var target: String
-    public var summary: String?
-    public var expiresAt: Double
-
-    public init(tool: String, target: String, summary: String? = nil, expiresAt: Double) {
-        self.tool = tool
-        self.target = target
-        self.summary = summary
-        self.expiresAt = expiresAt
-    }
-}
-
-public struct PermissionDecision: Sendable, Equatable {
-    public enum Decision: String, Sendable, Equatable, Codable {
-        case allow
-        case deny
-    }
-
-    public enum Scope: String, Sendable, Equatable, Codable {
-        case once
-        case session
-    }
-
-    public var inReplyTo: String
-    public var decision: Decision
-    public var scope: Scope
-    public var target: String
-
-    public init(inReplyTo: String, decision: Decision, scope: Scope, target: String) {
-        self.inReplyTo = inReplyTo
-        self.decision = decision
-        self.scope = scope
-        self.target = target
-    }
-}
-
-public struct PermissionResolved: Sendable, Equatable {
-    public enum Reason: String, Sendable, Equatable, Codable {
-        case expired
-        case agentCancelled = "agent-cancelled"
-        case connectionLost = "connection-lost"
-        case overflow
-    }
-
-    public var inReplyTo: String
-    public var reason: Reason
-
-    public init(inReplyTo: String, reason: Reason) {
-        self.inReplyTo = inReplyTo
-        self.reason = reason
     }
 }
 
@@ -311,98 +113,106 @@ private struct LenientString: Codable {
     }
 }
 
-extension BridgeEnvelope {
-    fileprivate struct Wire: Codable {
-        var v: Int
-        var type: String
-        var token: String
-        var session: String
-        var id: String
-        var ts: Double
+private struct BridgeEnvelopeWire: Codable {
+    var version: Int
+    var type: String
+    var token: String
+    var session: String
+    var id: String
+    var timestamp: Double
 
-        // agent-status
-        var source: AgentRuntimeSource?
-        var kind: AgentKind?
-        var execution: AgentExecutionState?
-        var attentionReason: AttentionReason?
-        var phase: AgentRuntimePhase?
-        var providerSessionID: LenientString?
-        var eventID: String?
+    // agent-status
+    var source: AgentRuntimeSource?
+    var kind: AgentKind?
+    var execution: AgentExecutionState?
+    var attentionReason: AttentionReason?
+    var phase: AgentRuntimePhase?
+    var providerSessionID: LenientString?
+    var eventID: String?
 
-        // pane-rename
-        var title: String?
+    // pane-rename
+    var title: String?
 
-        // handoff-notify
-        var path: String?
-        var name: String?
-        var mediaKind: HandoffNotify.MediaKind?
-        var bytes: Int?
+    // handoff-notify
+    var path: String?
+    var name: String?
+    var mediaKind: HandoffNotify.MediaKind?
+    var bytes: Int?
 
-        // permission-request
-        var tool: String?
-        var target: String?
-        var summary: String?
-        var expiresAt: Double?
+    // permission-request
+    var tool: String?
+    var target: String?
+    var summary: String?
+    var expiresAt: Double?
 
-        // permission-decision / permission-resolved
-        var inReplyTo: String?
-        var decision: PermissionDecision.Decision?
-        var scope: PermissionDecision.Scope?
-        var reason: PermissionResolved.Reason?
+    // permission-decision / permission-resolved
+    var inReplyTo: String?
+    var decision: PermissionDecision.Decision?
+    var scope: PermissionDecision.Scope?
+    var reason: PermissionResolved.Reason?
 
-        // browser-open-request / browser-open-result
-        var url: String?
-        var outcome: BrowserOpenOutcome?
+    // browser-open-request / browser-open-result
+    var url: String?
+    var outcome: BrowserOpenOutcome?
 
-        init(envelope: BridgeEnvelope) {
-            v = BridgeEnvelope.supportedVersion
-            type = envelope.message.wireType
-            token = envelope.token
-            session = envelope.session
-            id = envelope.id
-            ts = envelope.ts
+    enum CodingKeys: String, CodingKey {
+        case version = "v"
+        case timestamp = "ts"
+        case type, token, session, id
+        case source, kind, execution, attentionReason, phase, providerSessionID
+        case eventID, title, path, name, mediaKind, bytes
+        case tool, target, summary, expiresAt, inReplyTo, decision
+        case scope, reason, url, outcome
+    }
 
-            switch envelope.message {
-            case .agentStatus(let payload):
-                source = payload.source
-                kind = payload.kind
-                execution = payload.execution
-                attentionReason = payload.attentionReason
-                phase = payload.phase
-                providerSessionID = payload.providerSessionID.map(LenientString.init)
-                eventID = payload.eventID
-            case .paneRename(let value):
-                title = value
-            case .handoffNotify(let payload):
-                path = payload.path
-                name = payload.name
-                mediaKind = payload.mediaKind
-                bytes = payload.bytes
-            case .permissionRequest(let payload):
-                tool = payload.tool
-                target = payload.target
-                summary = payload.summary
-                expiresAt = payload.expiresAt
-            case .permissionDecision(let payload):
-                inReplyTo = payload.inReplyTo
-                decision = payload.decision
-                scope = payload.scope
-                target = payload.target
-            case .permissionResolved(let payload):
-                inReplyTo = payload.inReplyTo
-                reason = payload.reason
-            case .browserOpenRequest(let payload):
-                url = payload.url
-                expiresAt = payload.expiresAt
-            case .browserOpenResult(let payload):
-                inReplyTo = payload.inReplyTo
-                outcome = payload.outcome
-            }
+    init(envelope: BridgeEnvelope) {
+        version = BridgeEnvelope.supportedVersion
+        type = envelope.message.wireType
+        token = envelope.token
+        session = envelope.session
+        id = envelope.id
+        timestamp = envelope.ts
+
+        switch envelope.message {
+        case .agentStatus(let payload):
+            source = payload.source
+            kind = payload.kind
+            execution = payload.execution
+            attentionReason = payload.attentionReason
+            phase = payload.phase
+            providerSessionID = payload.providerSessionID.map(LenientString.init)
+            eventID = payload.eventID
+        case .paneRename(let value):
+            title = value
+        case .handoffNotify(let payload):
+            path = payload.path
+            name = payload.name
+            mediaKind = payload.mediaKind
+            bytes = payload.bytes
+        case .permissionRequest(let payload):
+            tool = payload.tool
+            target = payload.target
+            summary = payload.summary
+            expiresAt = payload.expiresAt
+        case .permissionDecision(let payload):
+            inReplyTo = payload.inReplyTo
+            decision = payload.decision
+            scope = payload.scope
+            target = payload.target
+        case .permissionResolved(let payload):
+            inReplyTo = payload.inReplyTo
+            reason = payload.reason
+        case .browserOpenRequest(let payload):
+            url = payload.url
+            expiresAt = payload.expiresAt
+        case .browserOpenResult(let payload):
+            inReplyTo = payload.inReplyTo
+            outcome = payload.outcome
         }
     }
 }
 
-extension BridgeEnvelope.Wire {
+private extension BridgeEnvelopeWire {
     /// Validates and builds the typed payload for `type`. Returns `nil` —
     /// never a coerced/best-effort payload — when a required field is
     /// missing, a free-text field fails scalar-safety or its length cap, or
@@ -453,8 +263,8 @@ extension BridgeEnvelope.Wire {
             // free-text field, present-but-hostile drops the whole frame.
             let validatedName: String?
             if let name {
-                guard let ok = Self.validatedFreeText(name) else { return nil }
-                validatedName = ok
+                guard let validated = Self.validatedFreeText(name) else { return nil }
+                validatedName = validated
             } else {
                 validatedName = nil
             }
@@ -473,10 +283,10 @@ extension BridgeEnvelope.Wire {
             // drop-never-coerce rule forbids.
             let validatedSummary: String?
             if let summary {
-                guard let ok = Self.validatedFreeText(summary) else {
+                guard let validated = Self.validatedFreeText(summary) else {
                     return nil
                 }
-                validatedSummary = ok
+                validatedSummary = validated
             } else {
                 validatedSummary = nil
             }
