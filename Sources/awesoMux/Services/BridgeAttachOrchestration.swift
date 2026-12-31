@@ -56,7 +56,7 @@ enum BridgeAttachDecision {
 
 extension AgentIntegrationsConfig {
     var anyProviderEnabled: Bool {
-        claudeCode.enabled || codex.enabled || grok.enabled || openCode.enabled || pi.enabled
+        claudeCode.enabled || codex.enabled || grok.enabled || openCode.enabled || piAgent.enabled
             || antigravity.enabled
     }
 }
