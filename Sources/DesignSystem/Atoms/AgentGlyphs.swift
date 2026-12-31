@@ -33,7 +33,7 @@ struct ShellGlyph: Shape {
 }
 
 // Open brackets `[ ]` splayed around a central gap — "open" + "code", and
-// distinct from ShellGlyph'side `>_`. Replaced the earlier `‹›` chevrons, which
+// distinct from ShellGlyph's `>_`. Replaced the earlier `‹›` chevrons, which
 // read as generic code rather than OpenCode.
 struct OpenCodeGlyph: Shape {
     func path(in rect: CGRect) -> Path {
@@ -80,14 +80,14 @@ struct CodexGlyph: Shape {
 }
 
 // Three overlapping rings in a triangle — the mark Codex retired for reading as
-// a hazard symbol (ADR 0016), revived here in green as Grok'side own identity. Grok
+// a hazard symbol (ADR 0016), revived here in green as Grok's own identity. Grok
 // Build has no cloud story, so the rings carry no false connotation; kept
-// distinct from Codex'side lavender spiral by both shape and tint. See ADR 0017.
+// distinct from Codex's lavender spiral by both shape and tint. See ADR 0017.
 struct GrokGlyph: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let center = CGPoint(x: rect.midX, y: rect.midY)
-        // Ring radius and how far each ring'side center sits from the glyph center.
+        // Ring radius and how far each ring's center sits from the glyph center.
         // Offset < radius so the three rings overlap (interlock) rather than
         // merely touch — reads as one knotted mark at 18px.
         let radius = min(rect.width, rect.height) * 0.30
@@ -137,8 +137,8 @@ struct HermesGlyph: Shape {
 }
 
 // Upward chevron floating above a curved horizon arc — lift / antigravity,
-// rendered in sapphire so it stays distinct from Hermes'side yellow staff and
-// OpenCode'side sky brackets.
+// rendered in sapphire so it stays distinct from Hermes's yellow staff and
+// OpenCode's sky brackets.
 struct AntigravityGlyph: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -160,7 +160,7 @@ struct AntigravityGlyph: Shape {
 
 // Angle brackets — generic coding agent (Muse, Cursor, Windsurf, etc.).
 // `< >` reads as "generic code" and stays distinct from shell `>_` and
-// OpenCode'side square `[ ]`.
+// OpenCode's square `[ ]`.
 // Teal stroke keeps the family palette.
 struct GenericAgentGlyph: Shape {
     func path(in rect: CGRect) -> Path {
