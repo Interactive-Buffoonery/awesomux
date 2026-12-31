@@ -246,8 +246,8 @@ struct ClaudeCodexPluginTemplateTests {
         try process.waitUntilExitEventually()
         return ProcessResult(
             exitCode: process.terminationStatus,
-            stdout: try String(contentsOf: stdoutURL, encoding: .utf8),
-            stderr: try String(contentsOf: stderrURL, encoding: .utf8)
+            stdout: try readCapturedOutput(at: stdoutURL),
+            stderr: try readCapturedOutput(at: stderrURL)
         )
     }
 }

@@ -115,7 +115,13 @@ public func captureOutput(
     }
 
     return (
-        stdout: try String(contentsOf: stdoutURL, encoding: .utf8),
-        stderr: try String(contentsOf: stderrURL, encoding: .utf8)
+        stdout: try readCapturedOutput(at: stdoutURL),
+        stderr: try readCapturedOutput(at: stderrURL)
     )
+}
+
+/// Preserve surrounding diagnostics even if a process emitted a partial UTF-8 sequence.
+public func readCapturedOutput(at url: URL) throws -> String {
+    let bytes = try Data(contentsOf: url)
+    return String(decoding: bytes, as: UTF8.self)
 }

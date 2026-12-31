@@ -228,8 +228,7 @@ struct SecureFileReaderTests {
             preceding: UInt8(ascii: "f")),
         SuffixCase(initial: "abcdef", changed: "abcdefXYZ", limit: 3, expected: "def", offset: 3, preceding: UInt8(ascii: "c")),
     ])
-    private func suffixFollowsFileChanges(scenario: SuffixCase) throws
-    {
+    private func suffixFollowsFileChanges(scenario: SuffixCase) throws {
         let initial = scenario.initial
         let changed = scenario.changed
         let limit = scenario.limit
