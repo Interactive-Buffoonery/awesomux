@@ -64,7 +64,7 @@ struct SidebarView: View {
     @State var searchText = ""
     @State var collapsedGroupIDs = Set<SessionGroup.ID>()
     @State var activeDragKind: SidebarDragKind?
-    @State private var nativeDragKind: SidebarDragKind?
+    @State var nativeDragKind: SidebarDragKind?
     @State var activeDragID: UUID?
     @State var activeGroupDragSourceID: SessionGroup.ID?
     @State var activeWorkspaceDragSourceID: TerminalSession.ID?
@@ -78,28 +78,28 @@ struct SidebarView: View {
     @State var dragClearScheduler = SidebarDragClearScheduler()
     @State var accessibilityAnnouncer = SidebarAccessibilityAnnouncer()
     @State var activityPanelOpen = false
-    @State private var hasAppliedDefaultSidebar = false
+    @State var hasAppliedDefaultSidebar = false
     @State var collapsedAgentSections = Set<AgentActivityRoster.Section>()
     @State var collapsedPreviewAgentSections = Set<AgentActivityRoster.Section>()
     @Environment(\.awAccent) var footerAccent
     @Environment(\.colorSchemeContrast) private var footerContrast
     @State var agentPreviewOpen = false
     @State var workspacePreviewOpen = false
-    @State private var sessionPendingRevealInWorkspaces: TerminalSession.ID?
+    @State var sessionPendingRevealInWorkspaces: TerminalSession.ID?
     @State var activityPanelScrollRequestID = UUID()
     @State var activityPanelScrollTarget: AgentDisplayState?
     @State var lastDragWatchdogRefresh = Date.distantPast
     @State var sidebarDragClearDeadline: Date?
-    @State private var groupFrames: [SessionGroup.ID: CGRect] = [:]
-    @State private var groupFrameCache = SidebarDragFrameCache<SessionGroup.ID>()
+    @State var groupFrames: [SessionGroup.ID: CGRect] = [:]
+    @State var groupFrameCache = SidebarDragFrameCache<SessionGroup.ID>()
     @State var groupDropIndex: Int?
     @State var isSearchFocused = false
     @State var focusedSearchSessionID: TerminalSession.ID?
-    @Namespace private var workspaceRotorNamespace
+    @Namespace var workspaceRotorNamespace
     @FocusState var focusedRowTarget: SidebarVisibleRowTarget?
     @State var emptyFocusRequestID = 0
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.undoManager) private var undoManager
+    @Environment(\.undoManager) var undoManager
     @Environment(AppSettingsStore.self) var appSettingsStore
     @State private var isCommandKeyHeld = false
     // Focus-visible: the accent `awFocusRing` should only show while the user is
@@ -110,7 +110,7 @@ struct SidebarView: View {
     // and cleared on any pointer interaction (tap/hover). Mouse users still see
     // the selected row via its tinted border.
     @State var isKeyboardNavigating = false
-    private let groupCoordinateSpaceName = "sidebar-groups"
+    let groupCoordinateSpaceName = "sidebar-groups"
 
     /// Rendered layout mode. Derived from the live width so it switches as a drag
     /// crosses width bands. Computed (not a stored param) so every use reads the
@@ -178,7 +178,6 @@ extension SidebarView {
                 localHostnames: Self.localHostnames
             )
         let density = SidebarDensity(compact: appSettingsStore.general.value.sidebarCompactMode)
-        let visibleGroupIDs = snapshot.entries.map { $0.group.id }
         // The rotor already flattens the sidebar in render order — synthetic
         // sections first, then groups — so it is the single definition of that
         // order here rather than a second hand-built concatenation that could
@@ -208,418 +207,12 @@ extension SidebarView {
             isFiltering: isFiltering,
             titles: displayedTitles
         )
-        // Computed once per render and captured by the preference-change
-        // closure below, which would otherwise rebuild this set on every
-        // layout pass during a drag.
-        let visibleGroupIDSet = Set(visibleGroupIDs)
-        let dragGroupFrames = groupFrameCache.frames(
-            stored: groupFrames,
-            isDragActive: activeDragID != nil
-        )
-        let structuralAnimation: Animation? =
-            reduceMotion || isFiltering
-            ? nil
-            : .easeOut(duration: 0.12)
-
-        // Precompute group→index map once per render so SidebarGroupView's
-        // currentGroupIndex parameter is O(1) instead of O(N) per ForEach
-        // iteration (was O(N²) over the whole sidebar).
-        //
-        // `uniquingKeysWith:` (not `uniqueKeysWithValues:`) so a corrupted
-        // snapshot with duplicate group IDs doesn't trap fatally at render
-        // time — we keep the first occurrence (the one rendered first in
-        // the sidebar) and ignore later collisions.
-        let groupIndexLookup: [SessionGroup.ID: Int] = Dictionary(
-            sessionStore.groups.enumerated().map { ($0.element.id, $0.offset) },
-            uniquingKeysWith: { first, _ in first }
-        )
-
-        let entryByGroupID = Dictionary(snapshot.entries.map { ($0.group.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let workspaceLocation = Dictionary(
-            snapshot.entries.flatMap { entry in
-                entry.sessions.enumerated().map { ($0.element.session.id, (entry.group.id, $0.offset)) }
-            }, uniquingKeysWith: { first, _ in first })
-
-        let makeGroupView: @MainActor (SidebarGroupEntry) -> SidebarGroupView = { entry in
-            SidebarGroupView(
-                group: entry.group,
-                entries: entry.sessions,
-                density: density,
-                tint: ProjectTint(
-                    group: entry.group,
-                    index: entry.unfilteredIndex
-                ),
-                workspacesWithBackgroundedFloatingWork: workspacesWithBackgroundedFloatingWork,
-                promotedSessionID: promotedSessionID,
-                promotionPulseSessionID: promotionPulseSessionID,
-                // Force-expand groups while a filter is active so
-                // matched sessions don't hide under a collapsed
-                // header — phantom counts confuse search users.
-                isCollapsed: !isFiltering
-                    && collapsedGroupIDs.contains(entry.group.id),
-                isFiltering: isFiltering,
-                displayMode: displayMode,
-                duplicateDisambiguationBySessionID:
-                    duplicateDisambiguationBySessionID,
-                displayedTitles: displayedTitles,
-                allGroups: sessionStore.groups,
-                jumpIndexBySessionID: jumpIndexBySessionID,
-                selectedSessionID: sessionStore.selectedSessionID,
-                onToggle: {
-                    toggleGroup(entry.group.id)
-                },
-                onSelect: selectSession,
-                onNewSessionInGroup: {
-                    createSession {
-                        sessionStore.addSession(groupName: entry.group.name)
-                    }
-                },
-                onConnectViaSSH: onConnectViaSSH,
-                canMakeWorkspaceManaged: canMakeWorkspaceManaged,
-                onMakeWorkspaceManaged: onMakeWorkspaceManaged,
-                onNewSessionHere: { session in
-                    createSession {
-                        sessionStore.addSession(
-                            workingDirectory: session.workingDirectory,
-                            groupName: entry.group.name
-                        )
-                    }
-                },
-                onNewGroup: onNewWorkspaceGroup,
-                onRenameGroup: {
-                    onRenameWorkspaceGroup(entry.group)
-                },
-                onSetGroupColor: { color in
-                    sessionStore.setGroupColor(id: entry.group.id, color: color)
-                },
-                onCloseGroup: {
-                    onCloseWorkspaceGroup(entry.group)
-                },
-                markSeenSessionIDs: markSeenSessionIDs,
-                onAcknowledge: { session in
-                    sessionStore.markWorkspaceSeen(id: session.id)
-                },
-                onMoveSession: { sessionID, groupID, index in
-                    moveSession(
-                        sessionID,
-                        toGroupID: groupID,
-                        atIndex: index
-                    )
-                },
-                onMoveGroup: moveGroup(fromIndex:toIndex:),
-                activeDragKind: activeDragKind ?? nativeDragKind,
-                activeDragID: activeDragID,
-                activeWorkspaceDragSourceID: activeWorkspaceDragSourceID,
-                activeWorkspaceDragSourceGroupID: activeWorkspaceDragSourceGroupID,
-                activeDragSourceIsPinned: activeWorkspaceDragSourceWasPinned,
-                onGroupDragStarted: beginGroupDrag,
-                onWorkspaceDragStarted: beginWorkspaceDrag,
-                onDragRefreshed: refreshSidebarDrag,
-                onDragEnded: clearSidebarDragState,
-                onDragExited: scheduleSidebarDragStateClear,
-                // Pass the raw Optional — SidebarGroupView gates
-                // Move Group actions on non-nil to prevent the
-                // wrong-row mutation that would otherwise result
-                // from a duplicate-ID snapshot (the `?? 0`
-                // fallback would route both occurrences' move
-                // actions to the FIRST occurrence's index).
-                currentGroupIndex: groupIndexLookup[entry.group.id],
-                totalGroupCount: sessionStore.groups.count,
-                onClose: {
-                    onCloseWorkspace(
-                        Self.workspaceActionSession($0, title: displayedTitles[$0.id])
-                    )
-                },
-                onClear: {
-                    onClearWorkspace(
-                        Self.workspaceActionSession($0, title: displayedTitles[$0.id])
-                    )
-                },
-                onRename: {
-                    onRenameWorkspace($0)
-                },
-                onSetEmoji: onSetWorkspaceEmoji,
-                onRemoveEmoji: onRemoveWorkspaceEmoji,
-                onToggleNotificationsMute: { session in
-                    sessionStore.setNotificationsMuted(
-                        id: session.id,
-                        muted: !session.notificationsMuted
-                    )
-                },
-                onTogglePin: { session in
-                    sessionStore.togglePin(sessionID: session.id)
-                },
-                focusedRowTarget: $focusedRowTarget,
-                focusedSearchSessionID: focusedSearchSessionID,
-                isKeyboardNavigating: $isKeyboardNavigating
-            )
-        }
-
-        // Bound the existing workspace tree's type before choosing a sidebar mode.
-        let workspaceContent = AnyView(
-            GeometryReader { scrollViewport in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: density.groupStackSpacing) {
-                        if !snapshot.attention.isEmpty {
-                            attentionSection(
-                                attention: snapshot.attention,
-                                markSeenSessionIDs: markSeenSessionIDs,
-                                density: density,
-                                isFiltering: isFiltering,
-                                jumpIndexBySessionID: jumpIndexBySessionID,
-                                duplicateDisambiguationBySessionID: duplicateDisambiguationBySessionID,
-                                displayedTitles: displayedTitles
-                            )
-                        }
-
-                        if !snapshot.pinned.isEmpty {
-                            pinnedSection(
-                                pinned: snapshot.pinned,
-                                markSeenSessionIDs: markSeenSessionIDs,
-                                density: density,
-                                isFiltering: isFiltering,
-                                jumpIndexBySessionID: jumpIndexBySessionID,
-                                duplicateDisambiguationBySessionID: duplicateDisambiguationBySessionID,
-                                displayedTitles: displayedTitles
-                            )
-                        }
-
-                        if sessionStore.groups.isEmpty,
-                            !isFiltering,
-                            displayMode == .collapsed
-                        {
-                            CollapsedEmptySidebarAction(
-                                onNewWorkspace: addWorkspaceInCurrentContext,
-                                focusRequestID: emptyFocusRequestID
-                            )
-                        }
-
-                        if !isFiltering, displayMode != .collapsed {
-                            SidebarNativeOutlineView(
-                                groups: sessionStore.groups.map { group in
-                                    SidebarNativeOutlineView.Group(
-                                        id: group.id,
-                                        name: group.name,
-                                        workspaces: (entryByGroupID[group.id]?.sessions ?? []).map {
-                                            entry in
-                                            SidebarNativeOutlineView.Workspace(
-                                                id: entry.session.id,
-                                                title: displayedTitles[entry.session.id] ?? entry.session.title,
-                                                path: entry.session.workingDirectory
-                                            )
-                                        }
-                                    )
-                                },
-                                collapsedIDs: collapsedGroupIDs,
-                                selectedID: sessionStore.selectedSessionID,
-                                select: { id in
-                                    isKeyboardNavigating = false
-                                    focusedRowTarget = nil
-                                    if let session = sessionStore.groups.flatMap(\.sessions).first(where: { $0.id == id }) {
-                                        selectSession(session)
-                                    }
-                                },
-                                collapse: { id, collapsed in
-                                    if collapsed { collapsedGroupIDs.insert(id) } else { collapsedGroupIDs.remove(id) }
-                                },
-                                moveWorkspace: { id, group, index in moveSession(id, toGroupID: group, atIndex: index) },
-                                moveGroup: { id, index in moveGroup(id: id, preRemovalIndex: index) },
-                                keyboardSelect: { id in
-                                    focusKeyboardTarget(.session(id), viaKeyboardNavigation: true)
-                                },
-                                keyboardFocusedKey: nativeKeyboardFocusedKey,
-                                incomingWorkspace: activeDragKind == .workspace && !activeWorkspaceDragSourceWasPinned
-                                    ? activeWorkspaceDragSourceID.flatMap { id in
-                                        activeDragID.map { WorkspaceDragItem(sessionID: id, dragID: $0) }
-                                    } : nil,
-                                dragActivityChanged: { kind in
-                                    nativeDragKind = kind
-                                    if kind != nil {
-                                        onSidebarHover(true)
-                                    } else if let inside = resampleSidebarPointer() {
-                                        onSidebarHover(inside)
-                                    }
-                                },
-                                activateGroup: { id in
-                                    isKeyboardNavigating = false
-                                    focusedRowTarget = .group(id)
-                                },
-                                createWorkspace: { id in
-                                    if let entry = snapshot.entries.first(where: { $0.group.id == id }) {
-                                        makeGroupView(entry).onNewSessionInGroup()
-                                    }
-                                },
-                                rowSpacing: density.sessionStackSpacing,
-                                content: { key in
-                                    let entry: SidebarGroupEntry?
-                                    switch key {
-                                    case let .group(id), let .newWorkspace(id): entry = entryByGroupID[id]
-                                    case let .workspace(id): entry = workspaceLocation[id].flatMap { entryByGroupID[$0.0] }
-                                    }
-                                    if let entry {
-                                        var view = makeGroupView(entry)
-                                        view.nativeRow = key
-                                        if case let .workspace(id) = key { view.nativeWorkspaceOffset = workspaceLocation[id]?.1 }
-                                        return AnyView(
-                                            view
-                                                .onMoveCommand { direction in
-                                                    switch direction {
-                                                    case .up: moveKeyboardFocus(offset: -1, visibleRows: visibleRows)
-                                                    case .down: moveKeyboardFocus(offset: 1, visibleRows: visibleRows)
-                                                    case .left:
-                                                        if case let .group(id) = key { collapsedGroupIDs.insert(id) }
-                                                    case .right:
-                                                        if case let .group(id) = key { collapsedGroupIDs.remove(id) }
-                                                    default: break
-                                                    }
-                                                }
-                                                .onKeyPress(.home) {
-                                                    focusKeyboardTarget(
-                                                        SidebarVisibleRows.firstTarget(in: visibleRows), viaKeyboardNavigation: true)
-                                                    return .handled
-                                                }
-                                                .onKeyPress(.end) {
-                                                    focusKeyboardTarget(
-                                                        SidebarVisibleRows.lastTarget(in: visibleRows), viaKeyboardNavigation: true)
-                                                    return .handled
-                                                }
-                                                .onKeyPress(keys: [.return, .space], phases: .down) { press in
-                                                    guard press.modifiers.subtracting(.capsLock).isEmpty else { return .ignored }
-                                                    return activateNativeKeyboardRow(key)
-                                                }
-                                        )
-                                    }
-                                    return AnyView(EmptyView())
-                                }
-                            )
-                        } else {
-                            ForEach(snapshot.entries, id: \.group.id) { entry in
-                                makeGroupView(entry)
-                                    .background(
-                                        GeometryReader { proxy in
-                                            Color.clear
-                                                .preference(
-                                                    key: SidebarGroupFramePreferenceKey.self,
-                                                    value: [
-                                                        entry.group.id: proxy.frame(in: .named(groupCoordinateSpaceName))
-                                                    ]
-                                                )
-                                        }
-                                    )
-                            }
-                        }
-
-                        if SidebarSearchModePolicy.showsNoMatches(
-                            isFiltering: isFiltering,
-                            hasVisibleResults: !snapshot.entries.isEmpty
-                                || !snapshot.pinned.isEmpty
-                                || !snapshot.attention.isEmpty,
-                            displayMode: displayMode
-                        ) {
-                            EmptySidebarFilterView(
-                                searchText: normalizedQuery,
-                                onClear: clearFilters
-                            )
-                        }
-                    }
-                    .scrollTargetLayout()
-                    .coordinateSpace(name: groupCoordinateSpaceName)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 12)
-                    .frame(
-                        maxWidth: .infinity,
-                        minHeight: scrollViewport.size.height,
-                        alignment: .topLeading
-                    )
-                    .contentShape(Rectangle())
-                    .animation(structuralAnimation, value: visibleGroupIDs)
-                    .onPreferenceChange(SidebarGroupFramePreferenceKey.self) { frames in
-                        let visibleFrames = frames.filter { visibleGroupIDSet.contains($0.key) }
-                        groupFrameCache.update(visibleFrames)
-                        // Keep the reader live so SwiftUI can coalesce preference
-                        // emission; only the @State write is drag-gated while idle.
-                        guard activeDragID != nil else { return }
-                        groupFrames = visibleFrames
-                    }
-                    .onChange(of: activeDragID) { _, dragID in
-                        if dragID != nil {
-                            groupFrames = groupFrameCache.frames(
-                                stored: groupFrames,
-                                isDragActive: true
-                            )
-                        }
-                    }
-                    .onChange(of: visibleGroupIDs) { _, groupIDs in
-                        let visibleIDs = Set(groupIDs)
-                        groupFrames = groupFrames.filter { visibleIDs.contains($0.key) }
-                        // Clear the held drop index on ANY change to the group
-                        // list, not only when it shrinks past the index. A
-                        // same-count reorder leaves an in-range-but-stale index
-                        // pointing between different groups; dropUpdated will
-                        // recompute it on the next hover.
-                        if groupDropIndex != nil {
-                            setGroupDropIndex(nil)
-                        }
-                    }
-                    .overlay(alignment: .topLeading) {
-                        if activeDragKind == .group,
-                            !isFiltering,
-                            let groupDropIndex,
-                            let originY = SidebarInsertionResolver.insertionY(
-                                forInsertionIndex: groupDropIndex,
-                                orderedIDs: visibleGroupIDs,
-                                frames: dragGroupFrames,
-                                spacing: density.groupStackSpacing
-                            )
-                        {
-                            let clampedY = groupDropIndex == 0 ? max(0, originY) : originY
-                            SidebarGroupInsertionIndicator(tint: Color.aw.mauve)
-                                .offset(y: clampedY - SidebarGroupInsertionIndicator.height / 2)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    .sidebarDrop(
-                        // The stack owns group reordering across the viewport.
-                        // A second delegate on each section could apply the move twice.
-                        enabled: activeDragKind == .group && !isFiltering,
-                        delegate: SidebarGroupReorderDropDelegate(
-                            groupIDs: visibleGroupIDs,
-                            groupFrames: dragGroupFrames,
-                            isFiltering: isFiltering,
-                            activeDragKind: activeDragKind,
-                            activeDragID: activeDragID,
-                            activeGroupDragSourceID: activeGroupDragSourceID,
-                            setInsertionIndex: setGroupDropIndex,
-                            onMoveGroup: moveGroup,
-                            onDragRefreshed: refreshSidebarDrag,
-                            onDropEnded: clearSidebarDragState,
-                            onDropExited: {
-                                setGroupDropIndex(nil)
-                                scheduleSidebarDragStateClear()
-                            }
-                        )
-                    )
-                }
-                .scrollPosition(
-                    id: Binding(
-                        get: { focusedSearchSessionID },
-                        set: { _ in }
-                    ),
-                    anchor: .center
-                )
-                .scrollClipDisabled(displayMode == .collapsed)
-            }
-            // Per-keystroke score-driven reorders inside an active filter would
-            // otherwise animate matched rows sliding under the user's finger.
-            // Suppress animations on snapshot changes only while filtering;
-            // group add/remove (the other animation source) is rare and not
-            // visually noisy in this scope.
-            .transaction { transaction in
-                if isFiltering {
-                    transaction.disablesAnimations = true
-                }
-            }
-        )
+        let workspaceContent = WorkspaceList(
+            sidebar: self, snapshot: snapshot, normalizedQuery: normalizedQuery, isFiltering: isFiltering,
+            density: density, visibleRows: visibleRows, displayedTitles: displayedTitles,
+            jumpIndexBySessionID: jumpIndexBySessionID, markSeenSessionIDs: markSeenSessionIDs,
+            duplicateDisambiguationBySessionID: duplicateDisambiguationBySessionID
+        ).content
 
         let activityPanelVisible = (activityPanelOpen || agentPreviewOpen) && !isFiltering && displayMode != .collapsed
         let activityKey = SidebarActivityInvalidationKey(
@@ -679,260 +272,10 @@ extension SidebarView {
                 activitySection
             }
         )
-        return
-            sidebarContent
-            .background(Color.aw.surface.sidebar)
-            .onHover { pointerInside in
-                guard
-                    let publication = SidebarDragPointerPolicy.hoverPublication(
-                        isDragActive: activeDragID != nil || nativeDragKind != nil,
-                        pointerInside: pointerInside
-                    )
-                else { return }
-                onSidebarHover(publication)
-            }
-            .accessibilityRotor("Workspaces") {
-                ForEach(isWorkspacesMode ? rotorEntries : []) { entry in
-                    AccessibilityRotorEntry(Text(verbatim: entry.label), id: entry.id, in: workspaceRotorNamespace) {
-                        if !sessionStore.isPinned(entry.id), !sessionStore.liftedSessionIDs.contains(entry.id),
-                            let owner = sessionStore.groups.first(where: { $0.sessions.contains { $0.id == entry.id } })
-                        {
-                            collapsedGroupIDs.remove(owner.id)
-                        }
-                    }
-                }
-            }
-            .onMoveCommand { direction in
-                guard isWorkspacesMode, focusedRowTarget != nil else { return }
-                switch direction {
-                case .up:
-                    moveKeyboardFocus(offset: -1, visibleRows: visibleRows)
-                case .down:
-                    moveKeyboardFocus(offset: 1, visibleRows: visibleRows)
-                default:
-                    break
-                }
-            }
-            .onKeyPress(.home) {
-                guard isWorkspacesMode, focusedRowTarget != nil else { return .ignored }
-                focusKeyboardTarget(SidebarVisibleRows.firstTarget(in: visibleRows), viaKeyboardNavigation: true)
-                return .handled
-            }
-            .onKeyPress(.end) {
-                guard isWorkspacesMode, focusedRowTarget != nil else { return .ignored }
-                focusKeyboardTarget(SidebarVisibleRows.lastTarget(in: visibleRows), viaKeyboardNavigation: true)
-                return .handled
-            }
-            .onDisappear {
-                // The clear scheduler can hold a pending main-actor task for up
-                // to `activeTimeout` after a drag starts. If the sidebar is torn
-                // down inside that window (window closed, view replaced) nothing
-                // else cancels it — disarm it here so it doesn't outlive the view.
-                dragClearScheduler.cancel()
-            }
-            .onChange(of: isFiltering) { _, filtering in
-                if filtering {
-                    clearSidebarDragState()
-                } else {
-                    focusedSearchSessionID = nil
-                }
-            }
-            .onChange(of: searchResultIDs) { previousIDs, ids in
-                focusedSearchSessionID = SidebarSearchFocus.reconcile(
-                    focusedSearchSessionID,
-                    from: previousIDs,
-                    to: ids
-                )
-            }
-            .onChange(of: isSearchFocused) { _, focused in
-                if !focused {
-                    focusedSearchSessionID = nil
-                }
-            }
-            .onChange(of: displayMode) { _, mode in
-                searchText = SidebarSearchModePolicy.query(
-                    afterChangingTo: mode,
-                    currentQuery: searchText
-                )
-            }
-            .onAppear {
-                // Reappearing must preserve the window's manual footer choice.
-                if !hasAppliedDefaultSidebar {
-                    activityPanelOpen = appSettingsStore.appearance.value.defaultSidebar == .agents
-                    hasAppliedDefaultSidebar = true
-                }
-                sessionStore.undoManager = undoManager
-                // The setter's didSet refreshes the sticky and @Observable publishes
-                // even a false→false write, so the default-off launch would
-                // invalidate the sidebar for nothing.
-                let enabled = appSettingsStore.appearance.value.promoteWorkspacesNeedingInput
-                if sessionStore.needsInputSectionEnabled != enabled {
-                    sessionStore.needsInputSectionEnabled = enabled
-                }
-            }
-            .onChange(of: undoManager) { _, undoManager in
-                sessionStore.undoManager = undoManager
-            }
-            .onChange(of: appSettingsStore.appearance.value.promoteWorkspacesNeedingInput) { _, enabled in
-                sessionStore.needsInputSectionEnabled = enabled
-            }
-            // Changing the default is an explicit choice of view, so it applies now.
-            .onChange(of: appSettingsStore.appearance.value.defaultSidebar) { _, mode in
-                if mode == .agents { searchText = "" }
-                activityPanelOpen = mode == .agents
-            }
-            .onChange(of: sessionStore.selectedSessionID) { _, newValue in
-                // The Workspaces list is hidden here, so expanding now would be
-                // invisible; a return to Workspaces reveals the selection instead.
-                guard isWorkspacesMode else {
-                    sessionPendingRevealInWorkspaces = newValue
-                    return
-                }
-                revealInOriginGroup(newValue)
-            }
-            .onChange(of: isWorkspacesMode) { _, isWorkspaces in
-                guard isWorkspaces else { return }
-                // Only a selection or return made in Agents reveals: a group the user
-                // collapsed around the selection must survive switching views.
-                if sessionPendingRevealInWorkspaces == sessionStore.selectedSessionID {
-                    revealInOriginGroup(sessionPendingRevealInWorkspaces)
-                }
-                sessionPendingRevealInWorkspaces = nil
-            }
-            .onChange(of: sessionStore.groups.isEmpty, focusNewWorkspaceAfterEmptyTransition)
-            .onChange(of: sessionStore.pinnedSessionIDs) { oldIDs, newIDs in
-                // Single all-paths hook for pin/unpin side effects (sidebar menu,
-                // ⌥⌘P, command palette all mutate this array). A pure reorder
-                // leaves the ID set unchanged (added/removed both empty → no-op),
-                // so it doesn't collide with `movePinnedSession`'s announcement.
-                let added = Set(newIDs).subtracting(oldIDs)
-                let removed = Set(oldIDs).subtracting(newIDs)
-                // Skip wholesale replacement (state restore) — a real toggle is
-                // exactly one net add or one net remove.
-                guard added.count + removed.count == 1 else {
-                    return
-                }
-                if let addedID = added.first, let session = sessionStore.session(id: addedID) {
-                    accessibilityAnnouncer.announce(
-                        "Pinned \(sidebarTitle(for: session, displayedTitles: displayedTitles))"
-                    )
-                }
-                if let removedID = removed.first,
-                    let session = sessionStore.session(id: removedID),
-                    let group = sessionStore.groups.first(where: { group in
-                        group.sessions.contains { $0.id == removedID }
-                    })
-                {
-                    // An unpinned workspace that still needs input moves to the Needs
-                    // Input section, not back to its group — announcing a return and
-                    // expanding the group would both be wrong.
-                    if sessionStore.needsInputSectionEnabled,
-                        SidebarAttentionProjection.isLifted(
-                            session,
-                            stickySessionID: nil,
-                            unansweredTurnPaneIDs: sessionStore.unansweredTurnPaneIDs
-                        )
-                    {
-                        accessibilityAnnouncer.announce(
-                            String(
-                                localized:
-                                    "Unpinned \(sidebarTitle(for: session, displayedTitles: displayedTitles)), moved to Needs Attention",
-                                comment:
-                                    "VoiceOver announcement when unpinning a workspace that still needs input; the placeholder is the workspace title"
-                            )
-                        )
-                    } else {
-                        // Auto-expand the origin group so the returning tile isn't
-                        // hidden under a collapsed header. A pin pruned on close has
-                        // no live session → this lookup fails → no-op, as intended.
-                        collapsedGroupIDs.remove(group.id)
-                        accessibilityAnnouncer.announce(
-                            "Unpinned \(sidebarTitle(for: session, displayedTitles: displayedTitles)), returned to \(group.name)"
-                        )
-                    }
-                }
-            }
-            .onChange(of: sessionStore.liftedSessionIDs) { oldIDs, newIDs in
-                guard isWorkspacesMode else {
-                    let removedID = SidebarLiftedSectionTransition.singleRemoval(from: oldIDs, to: newIDs)
-                    if let removedID, removedID == sessionStore.selectedSessionID {
-                        sessionPendingRevealInWorkspaces = removedID
-                    }
-                    return
-                }
-                // Twin of the pin handler above, for the other synthetic section. A
-                // workspace leaving Needs Attention while its origin group is collapsed
-                // otherwise just vanishes — no expand, nothing spoken.
-                // An addition driven by an attention reason stays silent, because
-                // WorkspaceAttentionAnnouncementTracker already speaks a workspace
-                // entering needs-attention and two announcements for one event is
-                // worse than none.
-                //
-                // The unanswered-turn source gets its own, because the tracker
-                // structurally cannot reach it: the tracker speaks a crossing into
-                // `.needsAttention`/`.done`/`.error`, and an idle prompt leaves the
-                // pane at `.waiting` with no attention reason by design. Sighted
-                // users get the row moving to the top of the sidebar; without this
-                // there is no non-visual channel at all.
-                if let addedID = SidebarLiftedSectionTransition.singleAddition(
-                    from: oldIDs,
-                    to: newIDs
-                ),
-                    let session = sessionStore.session(id: addedID),
-                    SidebarLiftedSectionTransition.announcesArrival(
-                        of: session,
-                        unansweredTurnPaneIDs: sessionStore.unansweredTurnPaneIDs
-                    )
-                {
-                    accessibilityAnnouncer.announce(
-                        String(
-                            localized:
-                                "\(sidebarTitle(for: session, displayedTitles: displayedTitles)) is waiting for a reply, moved to Needs Attention",
-                            comment:
-                                "VoiceOver announcement when a workspace whose finished turn went unanswered moves into the Needs Attention section; the placeholder is the workspace title"
-                        )
-                    )
-                }
-                guard
-                    let removedID = SidebarLiftedSectionTransition.singleRemoval(
-                        from: oldIDs,
-                        to: newIDs
-                    ),
-                    let session = sessionStore.session(id: removedID),
-                    // A lifted workspace that was pinned moves to the Pinned section,
-                    // not back to its group — the pin handler owns that announcement.
-                    !sessionStore.isPinned(removedID),
-                    let group = sessionStore.groups.first(where: { group in
-                        group.sessions.contains { $0.id == removedID }
-                    })
-                else {
-                    return
-                }
-                // A closed workspace has no live session → the lookup above fails →
-                // no-op, same as the pin handler's pruned-pin case.
-                collapsedGroupIDs.remove(group.id)
-                accessibilityAnnouncer.announce(
-                    String(
-                        localized:
-                            "\(sidebarTitle(for: session, displayedTitles: displayedTitles)) left Needs Attention, returned to \(group.name)",
-                        comment:
-                            "VoiceOver announcement when a workspace stops needing input; first placeholder is the workspace title, second is its group name"
-                    )
-                )
-            }
-            .onChange(of: activityPanelOpen) { _, open in
-                if !open { activityPanelScrollTarget = nil }
-            }
-            .onChange(of: focusRequestID) { _, requestID in
-                handleFocusRequest(requestID, visibleRows: visibleRows)
-            }
-            .onChange(of: focusedRowTarget) { _, target in
-                guard isWorkspacesMode else { return }
-                guard let sessionID = SidebarVisibleRows.sessionID(for: target) else {
-                    return
-                }
-                sessionStore.selectedSessionID = sessionID
-            }
+        let navigable = keyboardNavigation(sidebarContent, rotorEntries: rotorEntries, visibleRows: visibleRows)
+        let searchable = observeSearch(navigable, isFiltering: isFiltering, searchResultIDs: searchResultIDs)
+        let configured = observePreferences(searchable)
+        return observeSelection(configured, displayedTitles: displayedTitles, visibleRows: visibleRows)
             .environment(ghosttyRuntime)
             .environment(sessionStore)
             .environment(\.sidebarWorkspaceRotorNamespace, workspaceRotorNamespace)
@@ -943,44 +286,5 @@ extension SidebarView {
 
     var isWorkspacesMode: Bool {
         !activityPanelOpen || displayMode == .collapsed || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-}
-
-private struct CollapsedEmptySidebarAction: View {
-    let onNewWorkspace: () -> Void
-    let focusRequestID: Int
-
-    var body: some View {
-        Button(action: onNewWorkspace) {
-            Image(systemName: "plus")
-                .font(.system(size: 12, weight: .bold))
-                .frame(width: 40, height: 40)
-                .foregroundStyle(Color.aw.textFaint)
-                .background(
-                    Color.aw.surface.elevated.opacity(0.55),
-                    in: RoundedRectangle(cornerRadius: 7)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7)
-                        .stroke(
-                            Color.aw.border2.opacity(0.75),
-                            style: StrokeStyle(lineWidth: 0.75, dash: [3, 3])
-                        )
-                }
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .accessibilityHidden(true)
-        .overlay {
-            SidebarNewWorkspaceFocusTarget(
-                focusRequestID: focusRequestID,
-                focusIsActive: true,
-                onActivate: onNewWorkspace
-            )
-            .frame(width: 40, height: 40)
-            .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity)
-        .help("New Workspace")
     }
 }
