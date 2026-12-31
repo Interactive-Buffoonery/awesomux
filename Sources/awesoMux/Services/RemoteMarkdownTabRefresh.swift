@@ -130,6 +130,29 @@ enum RemoteMarkdownTabRefresh {
         guard let reference = RemoteMarkdownReference.make(identity: identity) else {
             return nil
         }
+        let refresh = Refresh(
+            identity: identity, documentID: documentID, sessionID: sessionID, paneID: paneID, sessionStore: sessionStore,
+            selectingTab: selectingTab, announceOutcome: announceOutcome, announceFailure: announceFailure)
+        guard let read = await refresh.authorize(reference) else { return nil }
+        let prepared = refresh.prepare(reference, read: read, startAttempt: startAttempt, fetch: fetch)
+        refresh.begin(prepared, progress: progress, onAnnounceLoading: onAnnounceLoading)
+        defer { refresh.finish(progress: progress) }
+        let attempt = await RemoteMarkdownReadRouting.wait(for: read) { await prepared.value() }
+        return refresh.complete(attempt, read: read, onAnnounceOutcome: onAnnounceOutcome, onAnnounceFailure: onAnnounceFailure)
+    }
+
+    @MainActor
+    private struct Refresh {
+        let identity: ResourceIdentity
+        let documentID: DocumentPane.ID
+        let sessionID: TerminalSession.ID
+        let paneID: TerminalPane.ID?
+        let sessionStore: SessionStore
+        let selectingTab: Bool
+        let announceOutcome: Bool
+        let announceFailure: Bool
+
+        func authorize(_ reference: RemoteMarkdownReference) async -> RemoteMarkdownReadRouting.Read? {
         guard
             sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?
                 .tab(id: documentID) != nil
@@ -150,11 +173,19 @@ enum RemoteMarkdownTabRefresh {
                 path: reference.remotePath, origin: captured, store: sessionStore, locksPath: true
             ), !Task.isCancelled, RemoteMarkdownReadRouting.consume(read, store: sessionStore)
         else { return nil }
+            return read
+        }
+
+        func prepare(
+            _ reference: RemoteMarkdownReference, read: RemoteMarkdownReadRouting.Read,
+            startAttempt: (@MainActor (RemoteMarkdownReference) -> RemoteMarkdownFetchCoordinator.PreparedAttempt)? = nil,
+            fetch: (@MainActor (RemoteMarkdownReference) async -> RemoteMarkdownFetchOutcome?)? = nil
+        ) -> RemoteMarkdownFetchCoordinator.PreparedAttempt {
         // Footer Refresh shares announcement ownership with link opens for the
         // same remote file. Keep the tab latch above as the stronger duplicate
         // guard for repeated Refresh clicks; this identity-keyed claim only
         // decides which otherwise-valid caller speaks.
-        let consumer = fetchConsumer(announcesOutcome: announceOutcome)
+            let consumer = RemoteMarkdownTabRefresh.fetchConsumer(announcesOutcome: announceOutcome)
         let prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt
         if let startAttempt {
             prepared = startAttempt(reference)
@@ -176,23 +207,29 @@ enum RemoteMarkdownTabRefresh {
                 announcementSessionID: sessionID
             )
         }
+            return prepared
+        }
+
+        func begin(
+            _ prepared: RemoteMarkdownFetchCoordinator.PreparedAttempt, progress: RemoteMarkdownFetchProgressCoordinator,
+            onAnnounceLoading: @MainActor () -> Void
+        ) {
         let participatesInAnnouncementOwnership = announceOutcome || announceFailure
-        let ownsAnnouncements: Bool
         if participatesInAnnouncementOwnership {
             _ = progress.begin(
                 sessionID: sessionID,
                 identity: identity,
                 origin: announceOutcome ? .refresh : .restore
             )
-            ownsAnnouncements = prepared.ownsAnnouncements
+                let ownsAnnouncements = prepared.ownsAnnouncements
             if announceOutcome, ownsAnnouncements {
                 onAnnounceLoading()
             }
-        } else {
-            ownsAnnouncements = true
+            }
         }
-        defer {
-            if participatesInAnnouncementOwnership {
+
+        func finish(progress: RemoteMarkdownFetchProgressCoordinator) {
+            if announceOutcome || announceFailure {
                 progress.finish(
                     sessionID: sessionID,
                     identity: identity,
@@ -200,11 +237,40 @@ enum RemoteMarkdownTabRefresh {
                 )
             }
         }
-        let attempt = await RemoteMarkdownReadRouting.wait(for: read) { await prepared.value() }
+
+        func complete(
+            _ attempt: RemoteMarkdownFetchCoordinator.Attempt, read: RemoteMarkdownReadRouting.Read,
+            onAnnounceOutcome: @MainActor (RemoteMarkdownFetchOutcome) -> Void, onAnnounceFailure: @MainActor () -> Void
+        ) -> RemoteMarkdownFetchOutcome? {
         let fetchedOutcome = attempt.outcome
         guard RemoteMarkdownReadRouting.validate(read, store: sessionStore) else { return nil }
         guard !Task.isCancelled else { return nil }
         guard let outcome = fetchedOutcome else {
+                noteFailure(attempt, onAnnounceFailure: onAnnounceFailure)
+                return nil
+            }
+            // A closed tab must not be resurrected by a late fetch — same contract
+            // as branch-changes Refresh carrying its originating document id.
+            guard let liveSession = sessionStore.session(id: sessionID) else {
+                return nil
+            }
+            guard liveSession.layout.firstDocumentGroup?.tab(id: documentID) != nil else { return nil }
+            let openedID = RemoteMarkdownTabRefresh.apply(
+                outcome,
+                in: sessionID,
+                associatedWith: paneID,
+                sessionStore: sessionStore,
+                readPolicy: read.attempt.readPolicy,
+                selectingTab: selectingTab,
+                announceOutcome: false
+            )
+            if announceOutcome, openedID != nil, attempt.cohort.claimOutcome(sessionID: sessionID) {
+                onAnnounceOutcome(outcome)
+            }
+            return outcome
+        }
+
+        func noteFailure(_ attempt: RemoteMarkdownFetchCoordinator.Attempt, onAnnounceFailure: @MainActor () -> Void) {
             let ownsFailureAnnouncement =
                 announceFailure
                 ? !attempt.hasInteractiveConsumer
@@ -217,7 +283,7 @@ enum RemoteMarkdownTabRefresh {
                 let tab = sessionStore.session(id: sessionID)?.layout.firstDocumentGroup?
                     .tab(id: documentID)
             else {
-                return nil
+                return
             }
             let path = tab.fileURL.standardizedFileURL.path
             // A tab already on the app-generated failure page has no "last
@@ -234,187 +300,7 @@ enum RemoteMarkdownTabRefresh {
                     onAnnounceFailure()
                 }
             }
-            return nil
         }
-        // A closed tab must not be resurrected by a late fetch — same contract
-        // as branch-changes Refresh carrying its originating document id.
-        guard let liveSession = sessionStore.session(id: sessionID) else {
-            return nil
-        }
-        guard liveSession.layout.firstDocumentGroup?.tab(id: documentID) != nil else { return nil }
-        let openedID = apply(
-            outcome,
-            in: sessionID,
-            associatedWith: paneID,
-            sessionStore: sessionStore,
-            readPolicy: read.attempt.readPolicy,
-            selectingTab: selectingTab,
-            announceOutcome: false
-        )
-        if announceOutcome, openedID != nil, attempt.cohort.claimOutcome(sessionID: sessionID) {
-            onAnnounceOutcome(outcome)
-        }
-        return outcome
-    }
-
-    /// Bound SSH fan-out across hosts. Within a cache directory,
-    /// `RemoteMarkdownFetchCoordinator` serializes fetches by SSH destination.
-    private static let maxConcurrentRestoreRefreshes = 4
-
-    /// Mark restored snapshots as saved copies before starting any opted-in
-    /// refresh. Fetches update eligible tabs without changing selection.
-    @MainActor
-    static func scheduleRestoreRefresh(
-        for store: SessionStore,
-        automaticallyRefresh: Bool,
-        coordinator: RemoteMarkdownRefreshCoordinator? = nil,
-        snapshotFetcher: RemoteMarkdownSnapshotFetcher = .init(),
-        fetch: (@MainActor (RemoteMarkdownReference) async -> RemoteMarkdownFetchOutcome?)? = nil
-    ) {
-        let targets = restoreTargets(in: store)
-        guard !targets.isEmpty else { return }
-        for target in targets {
-            guard let tab = store.session(id: target.sessionID)?.layout.firstDocumentGroup?.tab(id: target.documentID),
-                !RemoteMarkdownSnapshotFetcher.isFailureDocumentPath(tab.fileURL)
-            else { continue }
-            // Seed before yielding so a later actual fetch outcome always wins.
-            RemoteSnapshotStalePolicy.note(.remoteNotRefreshed, path: tab.fileURL.standardizedFileURL.path)
-        }
-        guard automaticallyRefresh else { return }
-        let candidates: [(RestoreTarget, URL)] = targets.compactMap { target in
-            guard let tab = store.session(id: target.sessionID)?.layout.firstDocumentGroup?.tab(id: target.documentID),
-                tab.remoteReadPolicy == .declaredIdentity
-            else {
-                return nil
-            }
-            return (target, tab.fileURL)
-        }
-        Task { @MainActor in
-            let freshness = await Task.detached(priority: .utility) {
-                candidates.map { target, url in
-                    snapshotFetcher.isFreshSnapshot(at: url, for: target.identity)
-                }
-            }.value
-            guard !Task.isCancelled else { return }
-            var targets: [RestoreTarget] = []
-            for ((target, url), isFresh) in zip(candidates, freshness) {
-                guard let tab = store.session(id: target.sessionID)?.layout.firstDocumentGroup?.tab(id: target.documentID),
-                    tab.remoteResourceIdentity == target.identity
-                else { continue }
-                if !isFresh || tab.fileURL != url {
-                    targets.append(target)
-                }
-            }
-            targets = interleavedRestoreTargets(targets)
-            // Bounded drain: awaiting the oldest running refresh before
-            // starting past the limit keeps at most `maxConcurrentRestoreRefreshes`
-            // in flight without a task group (whose Sendable closure could not
-            // capture the session store).
-            var running: [Task<RemoteMarkdownFetchOutcome?, Never>] = []
-            var index = targets.startIndex
-            while index != targets.endIndex, !Task.isCancelled {
-                if running.count >= maxConcurrentRestoreRefreshes {
-                    _ = await running.removeFirst().value
-                }
-                let target = targets[index]
-                targets.formIndex(after: &index)
-                running.append(
-                    Task { @MainActor in
-                        await refresh(
-                            identity: target.identity,
-                            documentID: target.documentID,
-                            in: target.sessionID,
-                            associatedWith: target.associatedTerminalPaneID,
-                            sessionStore: store,
-                            selectingTab: false,
-                            announceOutcome: false,
-                            // Speak a failure only for the tab the user is
-                            // looking at; background tabs stay silent and a
-                            // launch-time success is never narrated.
-                            announceFailure: isSelectedRestoreTarget(target, in: store),
-                            coordinator: coordinator,
-                            fetch: fetch
-                        )
-                    }
-                )
-            }
-            for task in running {
-                _ = await task.value
-            }
-        }
-    }
-
-    /// Spread admission across SSH destinations, keeping first-seen host order
-    /// and the original tab order within each host. Match the fetch coordinator's
-    /// serialization key so one host's queued tabs do not occupy every slot.
-    static func interleavedRestoreTargets(_ targets: [RestoreTarget]) -> [RestoreTarget] {
-        var hostIndices: [String: Int] = [:]
-        var buckets: [[RestoreTarget]] = []
-        for target in targets {
-            let host = target.identity.remoteTarget?.sshDestination ?? "local"
-            if let index = hostIndices[host] {
-                buckets[index].append(target)
-            } else {
-                hostIndices[host] = buckets.count
-                buckets.append([target])
-            }
-        }
-        var result: [RestoreTarget] = []
-        result.reserveCapacity(targets.count)
-        var active = Array(buckets.indices)
-        var offset = 0
-        while !active.isEmpty {
-            for index in active {
-                result.append(buckets[index][offset])
-            }
-            offset += 1
-            active.removeAll { buckets[$0].count == offset }
-        }
-        return result
-    }
-
-    /// Pure enumeration of restore work — tests assert the walk without
-    /// scheduling Tasks.
-    @MainActor
-    static func restoreTargets(in store: SessionStore) -> [RestoreTarget] {
-        var targets: [RestoreTarget] = []
-        for group in store.groups {
-            for session in group.sessions {
-                guard let documentGroup = session.layout.firstDocumentGroup else {
-                    continue
-                }
-                for tab in documentGroup.tabs {
-                    guard let identity = tab.remoteResourceIdentity,
-                        identity.isSupportedRemoteMarkdownSnapshot
-                    else {
-                        continue
-                    }
-                    targets.append(
-                        RestoreTarget(
-                            sessionID: session.id,
-                            documentID: tab.id,
-                            identity: identity,
-                            associatedTerminalPaneID: tab.associatedTerminalPaneID
-                        )
-                    )
-                }
-            }
-        }
-        return targets
-    }
-
-    /// Whether `target` is the document tab the user is currently looking at.
-    /// Restore uses it to decide which failure may speak: narrating every tab at
-    /// launch would be noise, but a failure over the visible document is a
-    /// status change the reader must hear.
-    @MainActor
-    static func isSelectedRestoreTarget(
-        _ target: RestoreTarget,
-        in store: SessionStore
-    ) -> Bool {
-        store.selectedSessionID == target.sessionID
-            && store.session(id: target.sessionID)?.layout.firstDocumentGroup?.selectedTabID
-                == target.documentID
     }
 }
 

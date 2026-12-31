@@ -137,11 +137,7 @@ struct GitWorktreeService: Sendable {
     }
 
     func create(_ request: GitWorktreeCreateRequest) async -> GitWorktreeCreateOutcome {
-        switch await validateIdentity(request.repositoryContext) {
-        case .valid: break
-        case .changed: return .failure(.repositoryChanged)
-        case .failed: return .failure(.repositoryValidationFailed)
-        }
+        if let failure = await validateCreateIdentity(request.repositoryContext) { return failure }
         let before: [GitWorktreeRecord]
         switch await list(in: request.repositoryContext) {
         case .success(let parsed): before = parsed.records
@@ -155,14 +151,7 @@ struct GitWorktreeService: Sendable {
         }
         var branchesBefore: Set<String> = []
         if case .newBranchFromMain(let name) = request.mode {
-            switch await validateNewBranchName(name, in: request.repositoryContext) {
-            case .valid: break
-            case .blank: return .failure(.invalidRequest([.blankBranchName]))
-            case .invalidSyntax: return .failure(.invalidRequest([.invalidBranchName]))
-            case .repositoryChanged: return .failure(.repositoryChanged)
-            case .repositoryValidationFailed: return .failure(.repositoryValidationFailed)
-            case .checkFailed: return .failure(.reconciliationFailed)
-            }
+            if let failure = await validateBranchForCreation(name, in: request.repositoryContext) { return failure }
             switch await branches(in: request.repositoryContext) {
             case .success(let names):
                 branchesBefore = Set(names)
@@ -173,6 +162,31 @@ struct GitWorktreeService: Sendable {
             }
         }
 
+        return await addWorktree(request, targetExistedBefore: targetExistedBefore, branchesBefore: branchesBefore)
+    }
+
+    private func validateCreateIdentity(_ context: GitRepositoryContext) async -> GitWorktreeCreateOutcome? {
+        switch await validateIdentity(context) {
+        case .valid: return nil
+        case .changed: return .failure(.repositoryChanged)
+        case .failed: return .failure(.repositoryValidationFailed)
+        }
+    }
+
+    private func validateBranchForCreation(_ name: String, in context: GitRepositoryContext) async -> GitWorktreeCreateOutcome? {
+        switch await validateNewBranchName(name, in: context) {
+        case .valid: return nil
+        case .blank: return .failure(.invalidRequest([.blankBranchName]))
+        case .invalidSyntax: return .failure(.invalidRequest([.invalidBranchName]))
+        case .repositoryChanged: return .failure(.repositoryChanged)
+        case .repositoryValidationFailed: return .failure(.repositoryValidationFailed)
+        case .checkFailed: return .failure(.reconciliationFailed)
+        }
+    }
+
+    private func addWorktree(_ request: GitWorktreeCreateRequest, targetExistedBefore: Bool, branchesBefore: Set<String>) async
+        -> GitWorktreeCreateOutcome
+    {
         let arguments: [String]
         switch request.mode {
         case .existingBranch(let branch):

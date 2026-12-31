@@ -22,7 +22,7 @@ enum RemoteLivenessProbe {
         } catch {
             throw Failure.malformedOutput
         }
-        guard report.v == RemoteForegroundLivenessReport.currentVersion else {
+        guard report.version == RemoteForegroundLivenessReport.currentVersion else {
             throw Failure.unsupportedVersion
         }
 

@@ -96,7 +96,7 @@ struct BridgeAgentStatusAdapter: Sendable {
             providerSessionID: status.providerSessionID,
             title: nil,
             documentPath: nil,
-            timestamp: Date(timeIntervalSince1970: envelope.ts)
+            timestamp: Date(timeIntervalSince1970: envelope.timestamp)
         )
     }
 
@@ -116,7 +116,7 @@ struct BridgeAgentStatusAdapter: Sendable {
             phase: .rename,
             eventID: envelope.id,
             title: title,
-            timestamp: Date(timeIntervalSince1970: envelope.ts)
+            timestamp: Date(timeIntervalSince1970: envelope.timestamp)
         )
     }
 }
