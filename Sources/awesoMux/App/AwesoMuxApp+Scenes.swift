@@ -11,6 +11,7 @@ import os
 @preconcurrency import UserNotifications
 
 extension AwesoMuxApp {
+    @SceneBuilder
     package var body: some Scene {
         let remoteAdditionalSSHFeaturesRequest = sshFeaturesPresenter.request
         let sshFeaturesBinding = Binding(
