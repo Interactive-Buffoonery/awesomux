@@ -52,39 +52,9 @@ public enum RemoteSessionDetector {
             return .indeterminate
         }
 
-        // Host: a bracketed IPv6 literal (`[..]`), else the leading run of
-        // hostname/IPv4 characters. A bare `:` is NOT a host character here — it
-        // delimits the prompt path (`user@host: ~/x`) or a port — so it stops the
-        // run and isn't greedily eaten. Restricting the capture to ASCII host
-        // characters means the result can never carry control or bidi bytes, so it
-        // is safe to display without further sanitization.
-        let afterAt = scanner[scanner.index(after: atIndex)...]
-        let host: Substring
-        if afterAt.first == "[" {
-            guard let close = afterAt.firstIndex(of: "]") else {
-                return .indeterminate
-            }
-            host = afterAt[afterAt.startIndex...close]
-        } else {
-            host = afterAt.prefix { character in
-                guard let scalar = character.unicodeScalars.first,
-                    character.unicodeScalars.count == 1, scalar.isASCII
-                else {
-                    return false
-                }
-                return character.isLetter || character.isNumber
-                    || character == "." || character == "-" || character == "_"
-            }
-        }
-        guard !host.isEmpty else {
+        guard let host = promptHost(in: scanner[scanner.index(after: atIndex)...]) else {
             return .indeterminate
         }
-
-        let trailing = afterAt[host.endIndex...]
-        guard isPromptShaped(trailing) else {
-            return .indeterminate
-        }
-
         let hostString = String(host)
         guard isValidHostSyntax(hostString) else {
             return .indeterminate
@@ -112,6 +82,41 @@ public enum RemoteSessionDetector {
         }
 
         return .remote(host: hostString)
+    }
+
+    private static func promptHost(in afterAt: Substring) -> Substring? {
+        // Host: a bracketed IPv6 literal (`[..]`), else the leading run of
+        // hostname/IPv4 characters. A bare `:` is NOT a host character here — it
+        // delimits the prompt path (`user@host: ~/x`) or a port — so it stops the
+        // run and isn't greedily eaten. Restricting the capture to ASCII host
+        // characters means the result can never carry control or bidi bytes, so it
+        // is safe to display without further sanitization.
+        let host: Substring
+        if afterAt.first == "[" {
+            guard let close = afterAt.firstIndex(of: "]") else {
+                return nil
+            }
+            host = afterAt[afterAt.startIndex...close]
+        } else {
+            host = afterAt.prefix { character in
+                guard let scalar = character.unicodeScalars.first,
+                    character.unicodeScalars.count == 1, scalar.isASCII
+                else {
+                    return false
+                }
+                return character.isLetter || character.isNumber
+                    || character == "." || character == "-" || character == "_"
+            }
+        }
+        guard !host.isEmpty else {
+            return nil
+        }
+
+        let trailing = afterAt[host.endIndex...]
+        guard isPromptShaped(trailing) else {
+            return nil
+        }
+        return host
     }
 
     private static func isUsernameCharacter(_ character: Character) -> Bool {
@@ -226,7 +231,9 @@ public enum LocalHostnames {
         if gethostname(&buffer, buffer.count) == 0 {
             buffer[buffer.count - 1] = 0  // guarantee NUL termination on a 256-byte name
             let hostnameBytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-            insert(String(decoding: hostnameBytes, as: UTF8.self), into: &names)
+            if let hostname = String(bytes: hostnameBytes, encoding: .utf8) {
+                insert(hostname, into: &names)
+            }
         }
         return names
     }
