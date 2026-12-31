@@ -186,7 +186,7 @@ extension ShortcutEventModifiers {
     }
 }
 
-private enum ModifierDisplay {
+enum ModifierDisplay {
     case control
     case option
     case shift

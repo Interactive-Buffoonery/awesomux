@@ -120,7 +120,7 @@ extension RemoteHelperInstaller {
             return .probeFailed
         }
 
-        guard let output = String(data: data, encoding: .utf8) else { return .probeFailed }
+        let output = probeText(data)
         let compatible = BridgeDoctorSignals.compatibleProtocols(
             helperVersionOutput: output,
             appSupported: Set(Self.requiredProtocols + livenessRequiredProtocols + browserRequiredProtocols)
@@ -245,8 +245,24 @@ extension RemoteHelperInstaller {
         return platform
     }
 
+    // A malformed byte in a kernel release or unrelated protocol line must
+    // not discard the other fields. Every required token still matches exactly.
+    private static func probeText(_ data: Data) -> String {
+        if let text = String(data: data, encoding: .utf8) { return text }
+        var decoder = UTF8()
+        var bytes = data.makeIterator()
+        var repaired = ""
+        while true {
+            switch decoder.decode(&bytes) {
+            case .scalarValue(let scalar): repaired.unicodeScalars.append(scalar)
+            case .error: repaired.unicodeScalars.append(.replacementCharacter)
+            case .emptyInput: return repaired
+            }
+        }
+    }
+
     static func supportedPlatform(_ output: Data) -> Platform? {
-        guard let text = String(data: output, encoding: .utf8) else { return nil }
+        let text = probeText(output)
         let lines =
             text
             .split(whereSeparator: \.isNewline)
