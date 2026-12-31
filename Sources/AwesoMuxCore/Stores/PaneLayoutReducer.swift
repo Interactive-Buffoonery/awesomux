@@ -160,7 +160,8 @@ extension PaneLayoutReducer {
         // Terminals may re-emit identical OSC title/cwd reports every frame.
         // Keep a snapshot so redundant reports do not rebuild the layout.
         let originalPane = pane
-        let validatedLocalWorkingDirectory = pane.executionPlan == .local
+        let validatedLocalWorkingDirectory =
+            pane.executionPlan == .local
             ? workingDirectory.flatMap { WorkingDirectoryValidator.validatedReportedDirectory($0) }
             : nil
 
