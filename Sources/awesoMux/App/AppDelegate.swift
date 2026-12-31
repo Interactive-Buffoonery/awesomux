@@ -10,25 +10,25 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let logger = Logger(
+    let logger = Logger(
         subsystem: "com.interactivebuffoonery.awesomux",
         category: "lifecycle"
     )
-    private var localAPIService: LocalAPIService?
+    var localAPIService: LocalAPIService?
     var sessionStore: SessionStore?
-    private var appSettingsStore: AppSettingsStore?
-    private var ghosttyRuntime: GhosttyRuntime?
-    private var floatingPanelController: TerminalPanelController?
-    private var popUpTerminalController: TerminalPanelController?
+    var appSettingsStore: AppSettingsStore?
+    var ghosttyRuntime: GhosttyRuntime?
+    var floatingPanelController: TerminalPanelController?
+    var popUpTerminalController: TerminalPanelController?
     /// Opens SwiftUI `Window` scenes. Injected via `bind(_:)` because opening a
     /// scene needs an `OpenWindowAction` captured from a view's environment —
     /// the delegate has no environment of its own.
-    private var openSettings: (() -> Void)?
-    private var openPrimaryWindow: (() -> Void)?
+    var openSettings: (() -> Void)?
+    var openPrimaryWindow: (() -> Void)?
     private var openTerminalFile: ((TerminalFileOpenRequest) -> Void)?
     private var pendingOpenFileURLs: [URL] = []
     let notificationBridge = WorkspaceNotificationBridge()
-    private lazy var menuBarMiniStatusItemController = MenuBarMiniStatusItemController(
+    lazy var menuBarMiniStatusItemController = MenuBarMiniStatusItemController(
         menuProvider: { [weak self] in
             self?.makeDockCommandMenu()
         }
@@ -44,37 +44,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var workspaceAnnouncementTracker = WorkspaceAttentionAnnouncementTracker()
     private var pendingWorkspaceAnnouncements: [WorkspaceAttentionAnnouncementTracker.Announcement] = []
     private var pendingWorkspaceAnnouncementTask: Task<Void, Never>?
-    private var remoteConnectivityObserver: RemoteConnectivityObserver?
+    var remoteConnectivityObserver: RemoteConnectivityObserver?
     private var lastDockBadgeTotal = 0
     private var pendingDockBadgeAnnouncement: Task<Void, Never>?
-    private var focusObservers: [NSObjectProtocol] = []
+    var focusObservers: [NSObjectProtocol] = []
     private var didBindOnce = false
-    private var isQuitRiskAlertPresented = false
-    private var quitWasCancelledWithNoWindowsOpen = false
-    private var lastTerminateTrigger: String = "nil"
-    private let validatedPrimaryWindows = NSHashTable<NSWindow>.weakObjects()
-    private var didInstallPrimaryWindowFrameSaver = false
+    var isQuitRiskAlertPresented = false
+    var quitWasCancelledWithNoWindowsOpen = false
+    var lastTerminateTrigger: String = "nil"
+    let validatedPrimaryWindows = NSHashTable<NSWindow>.weakObjects()
+    var didInstallPrimaryWindowFrameSaver = false
     /// Coalesce window-frame saves over a live-resize/move stream — only persist
     /// the settled frame once the stream goes quiet.
-    private static let frameSaveDebounceInterval: TimeInterval = 0.2
-    private static let systemQuitWarningTimeout: TimeInterval = 4.0
-    private var pendingPrimaryWindowFrameSave: DispatchWorkItem?
-    private var pendingSystemQuitWarningTimeout: DispatchWorkItem?
-    private weak var primaryWindowForFrameSave: NSWindow?
-    private var isSystemQuitWarningPresented = false
+    static let frameSaveDebounceInterval: TimeInterval = 0.2
+    static let systemQuitWarningTimeout: TimeInterval = 4.0
+    var pendingPrimaryWindowFrameSave: DispatchWorkItem?
+    var pendingSystemQuitWarningTimeout: DispatchWorkItem?
+    weak var primaryWindowForFrameSave: NSWindow?
+    var isSystemQuitWarningPresented = false
     /// AppKit termination is deferred while bridge mutations are cancelled and
     /// exact cleanup drains. Production bridge exec bounds cap this at roughly
     /// 30 seconds (15 seconds for an active mutation, then 15 for concurrent
     /// cleanup); the app remains open rather than exiting ahead of cleanup.
-    private var isBridgeTerminationDrainInProgress = false
-    private let windowOrderDiagnostics = WindowOrderDiagnostics()
+    var isBridgeTerminationDrainInProgress = false
+    let windowOrderDiagnostics = WindowOrderDiagnostics()
 
     /// True when `applicationShouldTerminate` is firing as part of a system
     /// logout / restart / shutdown sequence (rather than a user-initiated
     /// Cmd-Q / menu Quit / Dock Quit). We detect this via the AppleEvent that
     /// triggered termination — `kAEQuitReason` is set to one of the system
     /// reason codes. `NSApp.currentEvent` cannot tell these apart.
-    private var isSystemInitiatedQuit: Bool {
+    var isSystemInitiatedQuit: Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent,
             let reasonDescriptor = event.attributeDescriptor(forKeyword: kAEQuitReason)
         else {
@@ -117,806 +117,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    // MARK: - Dock / menu bar command menu
+}
 
-    /// Right-click Dock menu. Rebuilt on every request so it always reflects the
-    /// current recents. Every item targets the delegate (which holds the stores)
-    /// or `NSApp`, never the key window, so the actions fire while the app is
-    /// backgrounded without the user focusing the main window first. Items whose
-    /// dependencies are not yet bound are disabled rather than crashing.
-    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-        makeDockCommandMenu()
-    }
-
-    /// Shared command set for the Dock right-click menu and the menu-bar
-    /// mini-status item's secondary click. The Dock appends its own native Quit
-    /// item; the status item intentionally mirrors only awesoMux-owned commands.
-    private func makeDockCommandMenu() -> NSMenu {
-        let menu = NSMenu()
-        // Own item enablement explicitly: NSMenu auto-enables any item whose
-        // target responds to its action, which would override the pre-bind /
-        // empty-recents disabled states below. (Mirrors PaneDragAndDrop.)
-        menu.autoenablesItems = false
-
-        // Open workspaces first, per the standard macOS Dock-menu pattern
-        // (running documents/windows sit above app-level actions). Empty when
-        // no window has opened yet or the store isn't bound — skip the section
-        // and its separator entirely so the menu never shows a dangling divider.
-        let openWorkspaces = makeOpenWorkspaceItems()
-        if !openWorkspaces.isEmpty {
-            openWorkspaces.forEach(menu.addItem)
-            menu.addItem(.separator())
-        }
-
-        let newWorkspace = NSMenuItem(
-            title: String(
-                localized: "New Workspace",
-                comment: "Dock right-click menu item that opens a new workspace."
-            ),
-            action: #selector(dockNewWorkspace),
-            keyEquivalent: ""
-        )
-        newWorkspace.target = self
-        newWorkspace.isEnabled = sessionStore != nil && appSettingsStore != nil
-        applyShortcut(KeyboardShortcutCatalog.newWorkspace, to: newWorkspace)
-        menu.addItem(newWorkspace)
-
-        let recents = NSMenuItem(
-            title: String(
-                localized: "Recent Workspaces",
-                comment: "Dock right-click menu item whose submenu lists recently closed workspaces to reopen."
-            ),
-            action: nil,
-            keyEquivalent: ""
-        )
-        let recentsSubmenu = makeRecentWorkspacesSubmenu()
-        recents.submenu = recentsSubmenu
-        // Disable the parent when nothing is reopenable so it reads as
-        // unavailable rather than opening an empty flyout.
-        recents.isEnabled = recentsSubmenu.items.contains { $0.isEnabled }
-        menu.addItem(recents)
-
-        let floatingPanel = NSMenuItem(
-            title: String(
-                localized: "Show Floating Panel",
-                comment: "Dock right-click menu item that shows the floating terminal panel."
-            ),
-            action: #selector(dockShowFloatingPanel),
-            keyEquivalent: ""
-        )
-        floatingPanel.target = self
-        floatingPanel.isEnabled =
-            sessionStore != nil
-            && ghosttyRuntime != nil
-            && appSettingsStore != nil
-            && floatingPanelController != nil
-        applyShortcut(KeyboardShortcutCatalog.toggleFloatingPanel, to: floatingPanel)
-        menu.addItem(floatingPanel)
-
-        let popUpTerminal = NSMenuItem(
-            title: String(
-                localized: "Show Terminal Companion",
-                comment: "Dock right-click menu item that shows the Terminal Companion."
-            ),
-            action: #selector(dockShowPopUpTerminal),
-            keyEquivalent: ""
-        )
-        popUpTerminal.target = self
-        popUpTerminal.isEnabled =
-            sessionStore != nil
-            && ghosttyRuntime != nil
-            && appSettingsStore != nil
-            && popUpTerminalController != nil
-        applyShortcut(KeyboardShortcutCatalog.togglePopUpTerminal, to: popUpTerminal)
-        menu.addItem(popUpTerminal)
-
-        menu.addItem(.separator())
-
-        let settings = NSMenuItem(
-            title: String(
-                localized: "Settings…",
-                comment: "Dock right-click menu item that opens the Settings window."
-            ),
-            action: #selector(dockOpenSettings),
-            keyEquivalent: ""
-        )
-        settings.target = self
-        settings.isEnabled = openSettings != nil
-        settings.keyEquivalent = ","
-        settings.keyEquivalentModifierMask = .command
-        menu.addItem(settings)
-
-        // No custom Quit item: macOS appends a native Quit to every Dock menu,
-        // and it already routes through applicationShouldTerminate — so the
-        // quit-risk confirmation gate is preserved without us adding one.
-        return menu
-    }
-
-    func syncMenuBarMiniStatusItem() {
-        menuBarMiniStatusItemController.update(
-            visibility: appSettingsStore?.general.value.menuBarVisibility ?? .never,
-            hasWorkspaceNeedingInput: sessionStore?.hasWorkspaceNeedingInputForMenuBar == true
-        )
-    }
-
-    func menuBarAccentDidChange() {
-        menuBarMiniStatusItemController.accentDidChange()
-    }
-
-    /// Live workspaces in sidebar order (groups in order, sessions within),
-    /// each selecting its workspace and surfacing the window on click. The
-    /// currently-selected workspace carries a checkmark. Empty when the store
-    /// isn't bound yet.
-    private func makeOpenWorkspaceItems() -> [NSMenuItem] {
-        guard let sessionStore else { return [] }
-        let rows = DockRecentWorkspaceMenu.openWorkspaceRows(
-            groups: sessionStore.groups,
-            liftedSessionIDs: sessionStore.liftedSessionIDs,
-            pinnedSessionIDs: sessionStore.pinnedSessionIDs,
-            activeID: sessionStore.selectedSessionID
-        )
-        let shortcuts = resolvedShortcuts(KeyboardShortcutCatalog.jumpWorkspaces)
-        return rows.enumerated().map { index, row in
-            let item = NSMenuItem(
-                title: row.title,
-                action: #selector(dockSelectOpenWorkspace(_:)),
-                keyEquivalent: ""
-            )
-            item.target = self
-            item.representedObject = DockOpenWorkspaceToken(sessionID: row.sessionID)
-            item.state = row.isActive ? .on : .off
-            if shortcuts.indices.contains(index) {
-                DockMenuShortcut.apply(shortcuts[index], to: item)
-            }
-            return item
-        }
-    }
-
-    private func makeRecentWorkspacesSubmenu() -> NSMenu {
-        let submenu = NSMenu()
-        submenu.autoenablesItems = false
-        let recents = sessionStore?.recentWorkspaces() ?? []
-        guard !recents.isEmpty else {
-            let empty = NSMenuItem(
-                title: String(
-                    localized: "No Recent Workspaces",
-                    comment: "Placeholder shown in the Dock menu's Recent Workspaces submenu when nothing has been closed recently."
-                ),
-                action: nil,
-                keyEquivalent: ""
-            )
-            empty.isEnabled = false
-            submenu.addItem(empty)
-            return submenu
-        }
-        for (index, workspace) in recents.enumerated() {
-            let item = NSMenuItem(
-                title: DockRecentWorkspaceMenu.displayTitle(for: workspace),
-                action: #selector(dockReopenRecentWorkspace(_:)),
-                keyEquivalent: ""
-            )
-            item.target = self
-            item.representedObject = DockRecentWorkspaceToken(workspace: workspace)
-            if index == 0 {
-                applyShortcut(KeyboardShortcutCatalog.reopenClosedWorkspace, to: item)
-            }
-            submenu.addItem(item)
-        }
-        return submenu
-    }
-
-    private func applyShortcut(_ binding: KeyBinding, to item: NSMenuItem) {
-        DockMenuShortcut.apply(resolvedShortcut(binding), to: item)
-    }
-
-    private func resolvedShortcut(_ binding: KeyBinding) -> KeyBinding {
-        KeyboardShortcutCatalog.resolved(
-            binding,
-            keyboard: appSettingsStore?.keyboard.value ?? .defaultValue
-        )
-    }
-
-    private func resolvedShortcuts(_ bindings: [KeyBinding]) -> [KeyBinding] {
-        bindings.map(resolvedShortcut)
-    }
-
-    @objc
-    private func dockNewWorkspace() {
-        guard let sessionStore, let appSettingsStore else {
-            NSSound.beep()
-            return
-        }
-        sessionStore.addSession(groupName: appSettingsStore.workspaces.value.defaultGroup)
-        surfacePrimaryWindow()
-    }
-
-    @objc
-    private func dockReopenRecentWorkspace(_ sender: NSMenuItem) {
-        guard let sessionStore,
-            let token = sender.representedObject as? DockRecentWorkspaceToken
-        else {
-            NSSound.beep()
-            return
-        }
-        // The entry may have been reopened or aged out since the menu was built;
-        // reopen returns nil then. Only surface the window on an actual reopen so
-        // success and no-op don't look identical to the user.
-        guard sessionStore.reopen(token.workspace) != nil else {
-            NSSound.beep()
-            return
-        }
-        surfacePrimaryWindow()
-    }
-
-    @objc
-    private func dockSelectOpenWorkspace(_ sender: NSMenuItem) {
-        guard let sessionStore,
-            let token = sender.representedObject as? DockOpenWorkspaceToken
-        else {
-            NSSound.beep()
-            return
-        }
-        // The workspace may have closed since the menu was built, and the
-        // store does NOT validate direct selectedSessionID assignments — a
-        // stale id would render the no-selection state. Mirror the recents
-        // handler: beep and keep the current selection instead.
-        guard sessionStore.session(id: token.sessionID) != nil else {
-            NSSound.beep()
-            return
-        }
-        // Same select path the command palette / notification deep-link use;
-        // setting selectedSessionID drives which workspace's panes render.
-        sessionStore.selectedSessionID = token.sessionID
-        surfacePrimaryWindow()
-    }
-
-    @objc
-    private func dockShowFloatingPanel() {
-        guard let sessionStore,
-            let ghosttyRuntime,
-            let appSettingsStore,
-            let floatingPanelController
-        else {
-            NSSound.beep()
-            return
-        }
-        floatingPanelController.show(
-            relativeTo: NSApp.mainWindow ?? NSApp.keyWindow,
-            sessionStore: sessionStore,
-            ghosttyRuntime: ghosttyRuntime,
-            appSettingsStore: appSettingsStore
-        )
-    }
-
-    @objc
-    private func dockShowPopUpTerminal() {
-        guard let sessionStore,
-            let ghosttyRuntime,
-            let appSettingsStore,
-            let popUpTerminalController
-        else {
-            NSSound.beep()
-            return
-        }
-        surfacePrimaryWindow()
-        showPopUpTerminalFromDock(
-            sessionStore: sessionStore,
-            ghosttyRuntime: ghosttyRuntime,
-            appSettingsStore: appSettingsStore,
-            controller: popUpTerminalController
-        )
-    }
-
-    private func showPopUpTerminalFromDock(
-        sessionStore: SessionStore,
-        ghosttyRuntime: GhosttyRuntime,
-        appSettingsStore: AppSettingsStore,
-        controller: TerminalPanelController,
-        attempt: Int = 0
-    ) {
-        guard let primaryWindow = NSApp.awesoMuxPrimaryContentWindow else {
-            if attempt < 20 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                    self?.showPopUpTerminalFromDock(
-                        sessionStore: sessionStore,
-                        ghosttyRuntime: ghosttyRuntime,
-                        appSettingsStore: appSettingsStore,
-                        controller: controller,
-                        attempt: attempt + 1
-                    )
-                }
-            } else {
-                // The Dock path surfaced the primary window above; if it never
-                // materialized, showing an unattached companion would strand it
-                // with no parent observers once the window does appear. Fail
-                // closed like the other Dock guards.
-                NSSound.beep()
-            }
-            return
-        }
-        controller.show(
-            relativeTo: primaryWindow,
-            sessionStore: sessionStore,
-            ghosttyRuntime: ghosttyRuntime,
-            appSettingsStore: appSettingsStore
-        )
-    }
-
-    @objc
-    private func dockOpenSettings() {
-        guard let openSettings else {
-            NSSound.beep()
-            return
-        }
-        openSettings()
-    }
-
-    /// Workspace-selection shortcuts (⌘1…⌘9, ⇧⌘[ / ⇧⌘]) leak through the
-    /// floating terminal panel; unconditional surfacing would let them steal
-    /// key status from the panel mid-use. Only surface when no primary window
-    /// is on screen — the zero-window/miniaturized case.
-    func surfacePrimaryWindowIfNotVisible(
-        caller: StaticString = #function,
-        fileID: StaticString = #fileID,
-        line: UInt = #line
-    ) {
-        if let window = NSApp.windows.first(where: { $0.isAwesoMuxPrimaryContentWindow }),
-            window.isVisible, !window.isMiniaturized
-        {
-            WindowOrderDiagnostics.logSurfacePrimaryWindow(
-                event: "surface-primary-window-skipped-visible",
-                caller: caller,
-                fileID: fileID,
-                line: line
-            )
-            return
-        }
-        surfacePrimaryWindow(caller: caller, fileID: fileID, line: line)
-    }
-
-    /// Bring the app forward and surface the singleton primary content window
-    /// after an app-level workspace action, opening it first when the app is
-    /// alive with no visible primary window.
-    func surfacePrimaryWindow(
-        caller: StaticString = #function,
-        fileID: StaticString = #fileID,
-        line: UInt = #line
-    ) {
-        WindowOrderDiagnostics.logSurfacePrimaryWindow(
-            event: "surface-primary-window-begin",
-            caller: caller,
-            fileID: fileID,
-            line: line
-        )
-        NSApp.activate(ignoringOtherApps: true)
-        let primaryWindow = NSApp.windows
-            .first(where: { $0.isAwesoMuxPrimaryContentWindow })
-            .map { window in
-                PrimaryWindowSurfaceWindow(
-                    isMiniaturized: window.isMiniaturized,
-                    deminiaturize: { window.deminiaturize(nil) },
-                    orderFront: { window.makeKeyAndOrderFront(nil) }
-                )
-            }
-        PrimaryWindowSurfacer.surface(
-            window: primaryWindow,
-            openPrimaryWindow: openPrimaryWindow,
-            beep: { NSSound.beep() }
-        )
-        WindowOrderDiagnostics.logSurfacePrimaryWindow(
-            event: "surface-primary-window-end",
-            caller: caller,
-            fileID: fileID,
-            line: line
-        )
-    }
-
-    /// Both `shouldSaveApplicationState` and `shouldRestoreApplicationState`
-    /// read the same hidden default. awesoMux restores workspaces/sessions
-    /// through `SessionPersistence`; AppKit persistent window restoration can
-    /// resurrect stale SwiftUI window identifiers after a crash and leave the
-    /// app running with no visible window. Keep the hidden default off until
-    /// the persistence story deliberately grows AppKit window restoration.
-    private var appKitStateRestorationEnabled: Bool {
-        UserDefaults.standard.bool(forKey: SettingsKey.appKitStateRestorationEnabled)
-    }
-
-    func application(
-        _ application: NSApplication,
-        shouldSaveApplicationState coder: NSCoder
-    ) -> Bool {
-        appKitStateRestorationEnabled
-    }
-
-    func application(
-        _ application: NSApplication,
-        shouldRestoreApplicationState coder: NSCoder
-    ) -> Bool {
-        appKitStateRestorationEnabled
-    }
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        windowOrderDiagnostics.start()
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        ShortcutDiagnostics.log(
-            "stage=applicationDidFinishLaunching applicationClass=\(NSStringFromClass(type(of: NSApp!))) customApplication=\(NSApp is AwesoMuxApplication)"
-        )
-        #if DEBUG
-            MenuTreeDiagnostics.startIfRequested()
-            if !(NSApp is AwesoMuxApplication) {
-                assertionFailure("Expected NSApp to be AwesoMuxApplication for app-level shortcuts.")
-            }
-        #endif
-
-        // Without a delegate, macOS silently files foreground notifications
-        // instead of consulting our presentation policy.
-        UNUserNotificationCenter.current().delegate = self
-
-        // Sweep stale temp PNGs once per launch in the background to avoid a
-        // main-thread directory walk on every image paste.
-        ClipboardPasteImageStore.scheduleCleanup()
-
-        installWindowFrameObservers()
-    }
-
-    private func installWindowFrameObservers() {
-        let center = NotificationCenter.default
-        // SwiftUI can assign the primary role before or after the first key event.
-        for name in [
-            NSWindow.didBecomeKeyNotification,
-            NSWindow.didDeminiaturizeNotification,
-            Notification.Name.awesoMuxWindowRoleDidChange,
-        ] {
-            center.addObserver(self, selector: #selector(primaryWindowDidAppear(_:)), name: name, object: nil)
-        }
-        center.addObserver(
-            self,
-            selector: #selector(screenParametersDidChange(_:)),
-            name: NSApplication.didChangeScreenParametersNotification,
-            object: nil
-        )
-        for window in NSApp.windows where window.isVisible {
-            validatePrimaryWindowFrame(window)
-        }
-    }
-
-    @objc
-    private func primaryWindowDidAppear(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow,
-            window.isAwesoMuxPrimaryContentWindow, !validatedPrimaryWindows.contains(window)
-        else { return }
-        // The role can arrive during SwiftUI layout, before the window is ordered in.
-        DispatchQueue.main.async { [weak self, weak window] in
-            guard let window, window.isVisible else { return }
-            self?.validatePrimaryWindowFrame(window)
-        }
-    }
-
-    @objc
-    private func screenParametersDidChange(_ notification: Notification) {
-        // Let AppKit finish moving windows and updating the screen list first.
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.validatedPrimaryWindows.removeAllObjects()
-            for window in NSApp.windows where window.isVisible {
-                self.validatePrimaryWindowFrame(window)
-            }
-        }
-    }
-
-    /// Validate once per opening and display configuration. Ordinary key changes,
-    /// moves and resizes must leave the user's placement alone.
-    private func validatePrimaryWindowFrame(_ window: NSWindow) {
-        guard window.isAwesoMuxPrimaryContentWindow, !validatedPrimaryWindows.contains(window) else { return }
-        installPrimaryWindowFrameSaver()
-
-        guard !window.isMiniaturized else { return }
-        if window.styleMask.contains(.fullScreen) || window.isZoomed || window.inLiveResize {
-            validatedPrimaryWindows.add(window)
-            return
-        }
-
-        // A non-finite frame or missing screen may be transient. Leave the
-        // window eligible for another check when it next becomes key.
-        guard let clamped = PrimaryWindowFramePersistence.clampedFrame(for: window.frame) else { return }
-        validatedPrimaryWindows.add(window)
-        guard clamped != window.frame else { return }
-        logger.info("clampedPrimaryWindowFrame reason=offscreenOrOversized")
-        window.setFrame(clamped, display: true)
-    }
-
-    /// Persist the primary window's frame under our stable key on every
-    /// resize/move so the next launch restores it. One-shot install;
-    /// the observers live for the process. `didResize` (not just
-    /// `didEndLiveResize`) is intentional — it also captures programmatic resizes
-    /// from a tiling WM or a display reconfiguration, which is exactly the state
-    /// we want remembered.
-    private func installPrimaryWindowFrameSaver() {
-        guard !didInstallPrimaryWindowFrameSaver else { return }
-        didInstallPrimaryWindowFrameSaver = true
-        let center = NotificationCenter.default
-        // object: nil (NOT the specific window) — SwiftUI can recreate the
-        // content NSWindow for a `Window` scene after launch, which would orphan
-        // a window-scoped observer; we filter to the primary content window
-        // inside the handler.
-        for name in [
-            NSWindow.didResizeNotification,
-            NSWindow.didMoveNotification,
-            NSWindow.didEndLiveResizeNotification,
-        ] {
-            center.addObserver(
-                self,
-                selector: #selector(savePrimaryWindowFrame(_:)),
-                name: name,
-                object: nil
-            )
-        }
-        // Closing the primary window does NOT quit the installed app (see
-        // applicationShouldTerminateAfterLastWindowClosed; reopen via Dock). A
-        // resize within the debounce window followed by a close would otherwise
-        // leave the pending save to fire with no window left and drop the last
-        // frame. Flush synchronously from the closing window before it releases.
-        center.addObserver(
-            self,
-            selector: #selector(primaryWindowWillClose(_:)),
-            name: NSWindow.willCloseNotification,
-            object: nil
-        )
-    }
-
-    @objc
-    private func primaryWindowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        validatedPrimaryWindows.remove(window)
-        if primaryWindowForFrameSave === window { primaryWindowForFrameSave = nil }
-        guard window.isAwesoMuxPrimaryContentWindow else { return }
-        pendingPrimaryWindowFrameSave?.cancel()
-        pendingPrimaryWindowFrameSave = nil
-        guard !window.styleMask.contains(.fullScreen),
-            !window.isZoomed,
-            !window.isMiniaturized
-        else {
-            return
-        }
-        // Save the closing window's frame directly — `persistPrimaryWindowFrame`
-        // falls back to `NSApp.keyWindow`/`mainWindow`, which are already nil by
-        // the time the debounced work would have fired.
-        PrimaryWindowFramePersistence.save(window.frame)
-    }
-
-    @objc
-    private func savePrimaryWindowFrame(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow else { return }
-        guard window.isAwesoMuxPrimaryContentWindow else { return }
-        // `didResize`/`didMove` fire continuously through a live drag (and a
-        // tiling WM's nudges), so coalesce: persist only the settled frame once
-        // the stream goes quiet. Avoids a per-frame UserDefaults write storm and
-        // never persists a transitional mid-drag frame.
-        primaryWindowForFrameSave = window
-        pendingPrimaryWindowFrameSave?.cancel()
-        let work = DispatchWorkItem {
-            MainActor.assumeIsolated { [weak self] in
-                guard let self else { return }
-                self.pendingPrimaryWindowFrameSave = nil
-                self.persistPrimaryWindowFrame()
-            }
-        }
-        pendingPrimaryWindowFrameSave = work
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + Self.frameSaveDebounceInterval, execute: work
-        )
-    }
-
-    /// Persist the current primary window's frame immediately (the debounced
-    /// saver and the terminate flush both call this). Re-checks transient state
-    /// at call time so a frame settled into fullscreen/zoom/mini isn't persisted.
-    private func persistPrimaryWindowFrame() {
-        guard let window = windowForPrimaryFramePersistence(),
-            !window.styleMask.contains(.fullScreen),
-            !window.isZoomed,
-            !window.isMiniaturized
-        else {
-            return
-        }
-        PrimaryWindowFramePersistence.save(window.frame)
-    }
-
-    private func windowForPrimaryFramePersistence() -> NSWindow? {
-        [
-            primaryWindowForFrameSave,
-            NSApp.keyWindow,
-            NSApp.mainWindow,
-        ]
-        .compactMap(\.self)
-        .first { $0.isAwesoMuxPrimaryContentWindow }
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        defer { quitWasCancelledWithNoWindowsOpen = false }
-        return QuitTerminationPolicy.terminatesAfterLastWindowClosed(
-            profile: AppRuntimeProfile.current,
-            quitWasCancelledWithNoWindowsOpen: quitWasCancelledWithNoWindowsOpen
-        )
-    }
-
-    // Dismissing a quit alert closes the app's last window, so AppKit asks
-    // applicationShouldTerminateAfterLastWindowClosed again. Without this record,
-    // Cancel would bring the same alert straight back on dev builds.
-    private func recordQuitCancellation(dismissing alert: NSAlert?) {
-        quitWasCancelledWithNoWindowsOpen = !NSApp.windows.contains {
-            $0.isVisible && $0 !== alert?.window
-        }
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let triggerDescription = currentEventDescription
-        lastTerminateTrigger = triggerDescription
-        let isSystemInitiated = isSystemInitiatedQuit
-        guard PullRequestDraftCloseGuard.permitsQuit() else { return .terminateCancel }
-        let hasUnsentDrafts = PullRequestDraftCloseGuard.hasUnsentDrafts
-
-        // The synchronous risk walk (surface enumeration + libproc sampling)
-        // also runs on system quit so risky sessions can be warned about. It
-        // is bounded by the open surface count; the timeout below caps only
-        // the work after it. Sample once and share across all stores to avoid
-        // multiplying the scan by floating-slot count. The measured libproc
-        // cost was ~17–75µs per surface; libghostty FFI reads, OSC-133 sampling,
-        // and `SessionPersistence.flush` remain unmeasured.
-        if let ghosttyRuntime {
-            let snapshots = ghosttyRuntime.currentTerminalQuitConfirmationSnapshots()
-            sessionStore?.updateTerminalQuitConfirmationRisks(snapshots)
-            floatingPanelController?.applyTerminalQuitConfirmationSnapshots(snapshots)
-            popUpTerminalController?.applyTerminalQuitConfirmationSnapshots(snapshots)
-        }
-        let riskySessions =
-            (sessionStore?.sessionsAtRiskOnQuit ?? [])
-            + (floatingPanelController?.sessionsAtRiskOnQuit ?? [])
-            + (popUpTerminalController?.sessionsAtRiskOnQuit ?? [])
-        logger.info(
-            "applicationShouldTerminate event=\(triggerDescription, privacy: .public) systemInitiated=\(isSystemInitiated, privacy: .public) riskySessions=\(riskySessions.count, privacy: .public)"
-        )
-
-        switch QuitTerminationPolicy.decision(
-            isSystemInitiatedQuit: isSystemInitiated,
-            hasRiskySessions: !riskySessions.isEmpty || hasUnsentDrafts
-        ) {
-        case .terminateNow:
-            return deferTerminationForBridgeDrain() ? .terminateLater : .terminateNow
-        case .presentSystemQuitRiskWarning:
-            guard !isSystemQuitWarningPresented else {
-                logger.info(
-                    "applicationShouldTerminate suppressedDuplicateSystemQuitWarning event=\(triggerDescription, privacy: .public)"
-                )
-                // .terminateCancel, not .terminateLater: the warning's resolve
-                // closure replies exactly once for the FIRST deferral. A second
-                // .terminateLater would never get its reply and hang the logout.
-                return .terminateCancel
-            }
-
-            isSystemQuitWarningPresented = true
-            presentSystemQuitRiskWarning(
-                riskySessions: riskySessions,
-                triggerDescription: triggerDescription,
-                hasUnsentDrafts: hasUnsentDrafts
-            )
-            return .terminateLater
-        case .presentUserQuitRiskAlert:
-            guard !isQuitRiskAlertPresented else {
-                logger.info(
-                    "applicationShouldTerminate suppressedDuplicateQuitRiskAlert event=\(triggerDescription, privacy: .public)"
-                )
-                return .terminateCancel
-            }
-
-            isQuitRiskAlertPresented = true
-            presentQuitRiskAlert(riskySessions: riskySessions, hasUnsentDrafts: hasUnsentDrafts)
-            return .terminateLater
-        }
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        ghosttyRuntime?.terminalBrowserSettings?.stop()
-        localAPIService?.stop()
-        windowOrderDiagnostics.stop()
-        let riskySessionCount =
-            (sessionStore?.sessionsAtRiskOnQuitCount ?? 0)
-            + (floatingPanelController?.sessionsAtRiskOnQuit.count ?? 0)
-            + (popUpTerminalController?.sessionsAtRiskOnQuit.count ?? 0)
-        logger.info(
-            "applicationWillTerminate event=\(self.lastTerminateTrigger, privacy: .public) riskySessions=\(riskySessionCount, privacy: .public)"
-        )
-
-        // Land throttled titles first so the snapshot below carries them.
-        ghosttyRuntime?.flushPendingTerminalTitleWrites()
-        // Drain the persistence debouncer; otherwise a Cmd-Q within the
-        // 500 ms window drops the latest snapshot. Gated on the same setting
-        // every other save is: quitting with restore off used to write the
-        // session anyway, clobbering the snapshot the opt-out exists to keep,
-        // and it would now also leave a quit-time recovery archive behind.
-        //
-        // An outstanding recovery replacement overrides that gate. It is an
-        // explicit, user-approved write of their current workspaces over a
-        // protected file, and `flush` is the only thing that drains one. The
-        // mid-session continuation already completes it regardless of the
-        // setting, so honouring it at quit is the consistent behaviour rather
-        // than a new exception. Narrow either way: the user has to disable
-        // restore in the gap between dismissing the modal and the detached
-        // write resolving.
-        if let sessionStore, let appSettingsStore,
-            appSettingsStore.general.value.restoreWorkspaces
-                || SessionPersistence.hasOutstandingRecoveryReplacement
-        {
-            // The recovery gate can refuse this write. `flush` waits at most
-            // two seconds for an approved replacement. On timeout it performs
-            // no second write to the same slow directory, so termination does
-            // not look hung indefinitely; other failures still use the
-            // `session-state.unsaved-` archive safety net.
-            if case let .failure(error) = SessionPersistence.flush(sessionStore) {
-                logger.error(
-                    "applicationWillTerminate sessionFlushFailed reason=\(String(describing: error), privacy: .public)"
-                )
-            }
-        }
-        // Flush the coalesced window-frame save so a Cmd-Q within the debounce
-        // window still persists the final frame.
-        pendingPrimaryWindowFrameSave?.cancel()
-        pendingPrimaryWindowFrameSave = nil
-        pendingSystemQuitWarningTimeout?.cancel()
-        pendingSystemQuitWarningTimeout = nil
-        persistPrimaryWindowFrame()
-        for observer in focusObservers {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        focusObservers.removeAll()
-        for name in [
-            NSWindow.didBecomeKeyNotification,
-            NSWindow.didDeminiaturizeNotification,
-            Notification.Name.awesoMuxWindowRoleDidChange,
-            NSApplication.didChangeScreenParametersNotification,
-            NSWindow.didResizeNotification,
-            NSWindow.didMoveNotification,
-            NSWindow.didEndLiveResizeNotification,
-            NSWindow.willCloseNotification,
-        ] {
-            NotificationCenter.default.removeObserver(self, name: name, object: nil)
-        }
-        remoteConnectivityObserver?.stop()
-        remoteConnectivityObserver = nil
-        popUpTerminalController?.tearDown()
-        // Normally empty because applicationShouldTerminate defers its reply
-        // until the async ordered drain completes. Retain the bounded sweep as
-        // a defensive fallback for termination paths AppKit delivers without
-        // first asking the delegate.
-        ghosttyRuntime?.bridgeGenerationRegistry?.drainForTermination()
-    }
-
-    /// Starts the ordered bridge drain for an already-approved quit. Returns
-    /// true when AppKit must remain in `.terminateLater`; the drain owns the one
-    /// eventual affirmative reply.
-    @discardableResult
-    private func deferTerminationForBridgeDrain() -> Bool {
-        guard !isBridgeTerminationDrainInProgress else { return true }
-        guard let registry = ghosttyRuntime?.bridgeGenerationRegistry,
-            registry.hasTerminationWork
-        else {
-            return false
-        }
-        isBridgeTerminationDrainInProgress = true
-        Task { @MainActor [self] in
-            await registry.drainForTerminationBeforeExit()
-            isBridgeTerminationDrainInProgress = false
-            NSApp.reply(toApplicationShouldTerminate: true)
-        }
-        return true
-    }
-
-    private func replyToApprovedTermination() {
-        if !deferTerminationForBridgeDrain() {
-            NSApp.reply(toApplicationShouldTerminate: true)
-        }
-    }
-
+extension AppDelegate {
     /// Bind the session store and Ghostty runtime, then install focus
     /// observers. Idempotent across repeat invocations from SwiftUI's
     /// `.onAppear` (not guaranteed one-shot for `Window` content):
@@ -979,25 +182,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    struct WindowActions {
+        let openSettings: () -> Void
+        let openPrimaryWindow: () -> Void
+        let openTerminalFile: (TerminalFileOpenRequest) -> Void
+    }
+
+    struct PanelControllers {
+        let floating: TerminalPanelController
+        let companion: TerminalPanelController
+    }
+
     func bind(
         sessionStore: SessionStore,
         ghosttyRuntime: GhosttyRuntime,
-        floatingPanelController: TerminalPanelController,
-        popUpTerminalController: TerminalPanelController,
+        panels: PanelControllers,
         appSettingsStore: AppSettingsStore,
-        terminalAppearancePreferencesCache: TerminalAppearancePreferencesCache,
-        openSettings: @escaping () -> Void,
-        openPrimaryWindow: @escaping () -> Void,
-        openTerminalFile: @escaping (TerminalFileOpenRequest) -> Void
+        actions: WindowActions
     ) {
         self.sessionStore = sessionStore
         self.ghosttyRuntime = ghosttyRuntime
-        self.floatingPanelController = floatingPanelController
-        self.popUpTerminalController = popUpTerminalController
+        self.floatingPanelController = panels.floating
+        self.popUpTerminalController = panels.companion
         self.appSettingsStore = appSettingsStore
-        self.openSettings = openSettings
-        self.openPrimaryWindow = openPrimaryWindow
-        self.openTerminalFile = openTerminalFile
+        self.openSettings = actions.openSettings
+        self.openPrimaryWindow = actions.openPrimaryWindow
+        self.openTerminalFile = actions.openTerminalFile
+        configureRuntime(ghosttyRuntime, sessionStore: sessionStore, appSettingsStore: appSettingsStore)
+        if !didBindOnce {
+            ghosttyRuntime.applyTerminalSettings()
+            notificationTracker.reset(groups: sessionStore.groups)
+            dockBounceTracker.reset(groups: sessionStore.groups)
+            workspaceAnnouncementTracker.reset(groups: sessionStore.groups)
+            remoteConnectivityObserver = RemoteConnectivityObserver(
+                networkPathChanged: {
+                    Task {
+                        await ForgeBudget.shared.connectivityRestored()
+                        PullRequestFeed.connectivityRestored()
+                    }
+                },
+                invalidateRemoteConnectivityEvidence: {
+                    sessionStore.invalidateRemoteConnectivityEvidence()
+                })
+            remoteConnectivityObserver?.start()
+            installFocusObservers()
+            didBindOnce = true
+        }
+        // Flush anything an observer dropped during the pre-bind window
+        // (the gap between applicationDidFinishLaunching and the first
+        // .onAppear), AND give a re-bind a chance to surface a newly-arrived
+        // attention episode against the latest focus state.
+        evaluateAndPostNotifications()
+
+        // Cold-launch deep link: a notification click can deliver didReceive
+        // before the store is bound (delegate registers in
+        // applicationDidFinishLaunching; bind runs on root-view .onAppear),
+        // which would otherwise silently drop the click. Same pre-bind
+        // defense as evaluateAndPostNotifications above.
+        if let pendingDeepLinkSessionID {
+            self.pendingDeepLinkSessionID = nil
+            selectDeepLinkedSession(pendingDeepLinkSessionID, in: sessionStore)
+        }
+        if !pendingOpenFileURLs.isEmpty {
+            let urls = pendingOpenFileURLs
+            pendingOpenFileURLs.removeAll()
+            DispatchQueue.main.async { [weak self] in
+                self?.application(NSApp, open: urls)
+            }
+        }
+    }
+
+    private func configureRuntime(
+        _ ghosttyRuntime: GhosttyRuntime, sessionStore: SessionStore, appSettingsStore: AppSettingsStore
+    ) {
         ghosttyRuntime.configureOutputMarksAttentionProvider {
             appSettingsStore.workspaces.value.outputMarksNeedsAttention
         }
@@ -1031,45 +288,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notificationBridge.configurePreferencesProvider {
             NotificationPreferences(config: appSettingsStore.notifications.value)
         }
-        if !didBindOnce {
-            ghosttyRuntime.applyTerminalSettings()
-            notificationTracker.reset(groups: sessionStore.groups)
-            dockBounceTracker.reset(groups: sessionStore.groups)
-            workspaceAnnouncementTracker.reset(groups: sessionStore.groups)
-            remoteConnectivityObserver = RemoteConnectivityObserver(networkPathChanged: {
-                Task {
-                    await ForgeBudget.shared.connectivityRestored()
-                    PullRequestFeed.connectivityRestored()
-                }
-            }) {
-                sessionStore.invalidateRemoteConnectivityEvidence()
-            }
-            remoteConnectivityObserver?.start()
-            installFocusObservers()
-            didBindOnce = true
-        }
-        // Flush anything an observer dropped during the pre-bind window
-        // (the gap between applicationDidFinishLaunching and the first
-        // .onAppear), AND give a re-bind a chance to surface a newly-arrived
-        // attention episode against the latest focus state.
-        evaluateAndPostNotifications()
-
-        // Cold-launch deep link: a notification click can deliver didReceive
-        // before the store is bound (delegate registers in
-        // applicationDidFinishLaunching; bind runs on root-view .onAppear),
-        // which would otherwise silently drop the click. Same pre-bind
-        // defense as evaluateAndPostNotifications above.
-        if let pendingDeepLinkSessionID {
-            self.pendingDeepLinkSessionID = nil
-            selectDeepLinkedSession(pendingDeepLinkSessionID, in: sessionStore)
-        }
-        if !pendingOpenFileURLs.isEmpty {
-            let urls = pendingOpenFileURLs
-            pendingOpenFileURLs.removeAll()
-            DispatchQueue.main.async { [weak self] in
-                self?.application(NSApp, open: urls)
-            }
-        }
     }
 
     /// Single funnel for notification deep links (immediate `didReceive` and
@@ -1087,289 +305,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sessionStore.selectedSessionID = sessionID
         surfacePrimaryWindow()
     }
+}
 
-    private var currentEventDescription: String {
-        guard let event = NSApp.currentEvent else {
-            return "nil"
-        }
-
-        return "type=\(event.type.rawValue) modifiers=\(event.modifierFlags.rawValue)"
-    }
-
-    private enum SystemQuitWarningOutcome: String {
-        case timedOut
-        case userCancelled
-        case userConfirmed
-    }
-
-    private func presentSystemQuitRiskWarning(
-        riskySessions: [TerminalSession],
-        triggerDescription: String,
-        hasUnsentDrafts: Bool
-    ) {
-        pendingSystemQuitWarningTimeout?.cancel()
-        pendingSystemQuitWarningTimeout = nil
-
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
-            localized: "Quit awesoMux?",
-            comment: "Title of the system quit warning dialog shown when sessions have running activity."
-        )
-        alert.informativeText =
-            quitRiskDetails(riskySessions, hasUnsentDrafts: hasUnsentDrafts) + "\n\n"
-            + (hasUnsentDrafts
-                ? String(
-                    localized: "Quit will be canceled unless you confirm.",
-                    comment: "Quit warning with unsent pull request drafts and no timeout")
-                : String(
-                    localized: "macOS will quit awesoMux automatically in a few seconds unless you cancel.",
-                    comment: "System quit warning body explaining the alert times out and defaults to quitting."
-                ))
-
-        // Cancel added first → NSAlert auto-makes it the Return-key default,
-        // matching every other destructive alert in this file (accidental
-        // Return must not destroy work). The timeout below — not the
-        // keyboard default — is what makes this dialog resolve to quit if
-        // the user doesn't respond in time.
-        alert.addButton(
-            withTitle: String(
-                localized: "Cancel",
-                comment: "Default button on the system quit warning dialog. Cancels the system-initiated quit."
-            ))
-        let quitButton = alert.addButton(
-            withTitle: String(
-                localized: "Quit Anyway",
-                comment: "Destructive button on the system quit warning dialog. Quits the app despite running activity."
-            ))
-        quitButton.hasDestructiveAction = true
-
-        var didResolve = false
-        // Strong self on purpose: this closure owes NSApp a
-        // reply(toApplicationShouldTerminate:) — a weak self that early-returns
-        // would swallow it and hang the logout. No cycle: the closure lives
-        // only in the timeout work item and the alert completion, both of
-        // which are done once it fires. `alert` stays weak because the sheet
-        // completion handler is retained by the alert itself.
-        let resolve: (SystemQuitWarningOutcome) -> Void = { [self, weak alert] outcome in
-            guard !didResolve else { return }
-            didResolve = true
-            pendingSystemQuitWarningTimeout?.cancel()
-            pendingSystemQuitWarningTimeout = nil
-            isSystemQuitWarningPresented = false
-            logger.info(
-                "applicationShouldTerminate systemQuitWarningResolved event=\(triggerDescription, privacy: .public) outcome=\(outcome.rawValue, privacy: .public) riskySessions=\(riskySessions.count, privacy: .public)"
-            )
-            // Only the timeout path still has the alert on screen; a button
-            // click already dismissed it before its completion ran. End the
-            // presentation the documented way for each mode: endSheet for
-            // beginSheetModal, abortModal for runModal (the pending
-            // reply/completion then no-ops via didResolve).
-            if let alert {
-                if let sheetParent = alert.window.sheetParent {
-                    sheetParent.endSheet(alert.window)
-                } else if alert.window.isVisible {
-                    NSApp.abortModal()
-                    alert.window.orderOut(nil)
-                }
-            }
-            if outcome == .userCancelled
-                || (outcome == .timedOut && PullRequestDraftCloseGuard.hasUnsentDrafts)
-                || (!hasUnsentDrafts && PullRequestDraftCloseGuard.hasUnsentDrafts)
-                || !PullRequestDraftCloseGuard.permitsQuit()
-            {
-                recordQuitCancellation(dismissing: alert)
-                NSApp.reply(toApplicationShouldTerminate: false)
-            } else {
-                replyToApprovedTermination()
-            }
-        }
-
-        let timeout = DispatchWorkItem {
-            MainActor.assumeIsolated {
-                resolve(.timedOut)
-            }
-        }
-        pendingSystemQuitWarningTimeout = timeout
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + Self.systemQuitWarningTimeout,
-            execute: timeout
-        )
-
-        let reply: (NSApplication.ModalResponse) -> Void = { response in
-            // Cancel = first button, Quit Anyway = second button (matches
-            // presentQuitRiskAlert's convention).
-            resolve(response == .alertSecondButtonReturn ? .userConfirmed : .userCancelled)
-        }
-
-        // Pattern adapted from ghostty-org/ghostty
-        // macos/Sources/App/macOS/AppDelegate.swift (MIT): system shutdown gets
-        // a short warning plus NSApp.reply(toApplicationShouldTerminate:), with
-        // timeout defaulting to quit so loginwindow is not held indefinitely.
-        switch quitAlertPresentationTarget() {
-        case .sheet(let window):
-            alert.beginSheetModal(for: window, completionHandler: reply)
-        case .appModal:
-            reply(alert.runModal())
-        }
-    }
-
-    private func presentQuitRiskAlert(riskySessions: [TerminalSession], hasUnsentDrafts: Bool) {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(
-            localized: "Quit awesoMux?",
-            comment: "Title of the quit confirmation dialog shown when sessions have running activity."
-        )
-        alert.informativeText = quitRiskDetails(riskySessions, hasUnsentDrafts: hasUnsentDrafts)
-
-        // Cancel is intentionally first so it's the default (Return-key)
-        // button — accidental Return on this dialog must NOT destroy work.
-        // The destructive button is marked so VoiceOver announces it as
-        // such and macOS renders it accordingly.
-        alert.addButton(
-            withTitle: String(
-                localized: "Cancel",
-                comment: "Default button on the quit confirmation dialog. Cancels the quit."
-            ))
-        let quitButton = alert.addButton(
-            withTitle: String(
-                localized: "Quit Anyway",
-                comment: "Destructive button on the quit confirmation dialog. Quits the app despite running activity."
-            ))
-        quitButton.hasDestructiveAction = true
-        alert.informativeText +=
-            "\n\n"
-            + String(
-                localized: "Press ⌘Return to quit anyway. Esc cancels.",
-                comment: "Keyboard hint line on the quit confirmation dialog."
-            )
-
-        let reply: (NSApplication.ModalResponse) -> Void = { [weak self, weak alert] response in
-            self?.isQuitRiskAlertPresented = false
-            // Cancel = first button, Quit Anyway = second button.
-            guard response == .alertSecondButtonReturn,
-                hasUnsentDrafts || !PullRequestDraftCloseGuard.hasUnsentDrafts,
-                PullRequestDraftCloseGuard.permitsQuit()
-            else {
-                self?.recordQuitCancellation(dismissing: alert)
-                NSApp.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            self?.replyToApprovedTermination()
-        }
-
-        switch quitAlertPresentationTarget() {
-        case .sheet(let window):
-            alert.beginSheetModal(
-                for: window,
-                keyboardAccept: quitButton,
-                completionHandler: reply
-            )
-        case .appModal:
-            // No suitable window: present app-modal. We're already on
-            // @MainActor inside applicationShouldTerminate, so call runModal
-            // directly — no Task hop, no reply race.
-            reply(alert.runModal(keyboardAccept: quitButton))
-        }
-    }
-
-    private func quitRiskDetails(_ riskySessions: [TerminalSession], hasUnsentDrafts: Bool) -> String {
-        var details: [String] = []
-        if !riskySessions.isEmpty { details.append(quitRiskInformativeText(for: riskySessions)) }
-        if hasUnsentDrafts { details.append(PullRequestDraftCloseGuard.quitDetail) }
-        return details.joined(separator: "\n\n")
-    }
-
-    private enum QuitAlertPresentationTarget {
-        case sheet(NSWindow)
-        case appModal
-    }
-
-    private func quitAlertPresentationTarget() -> QuitAlertPresentationTarget {
-        let orderedWindows = NSApp.orderedWindows
-        let focusedWindows = [NSApp.mainWindow, NSApp.keyWindow].compactMap { $0 }
-
-        func candidate(
-            for window: NSWindow?
-        ) -> QuitAlertPresentationPolicy.WindowCandidate<ObjectIdentifier>? {
-            guard let window else { return nil }
-            return QuitAlertPresentationPolicy.WindowCandidate(
-                id: ObjectIdentifier(window),
-                isVisible: window.isVisible,
-                canBecomeMain: window.canBecomeMain,
-                hasAttachedSheet: window.attachedSheet != nil,
-                isAttachedSheet: window.sheetParent != nil
-            )
-        }
-
-        let target = QuitAlertPresentationPolicy.target(
-            mainWindow: candidate(for: NSApp.mainWindow),
-            keyWindow: candidate(for: NSApp.keyWindow),
-            orderedWindows: orderedWindows.compactMap { candidate(for: $0) }
-        )
-
-        switch target {
-        case .sheet(let id):
-            guard
-                let window = (focusedWindows + orderedWindows).first(where: {
-                    ObjectIdentifier($0) == id
-                })
-            else {
-                return .appModal
-            }
-            return .sheet(window)
-        case .appModal:
-            return .appModal
-        }
-    }
-
-    private func quitRiskInformativeText(for sessions: [TerminalSession]) -> String {
-        let titlePreview = sessions.prefix(3)
-            .map { "“\(AwesoMuxApp.sanitizedAlertTitle($0.title))”" }
-            .joined(separator: ", ")
-        let extra =
-            sessions.count > 3
-            ? LocalizedPluralStrings.quitOverflowSuffix(count: sessions.count - 3)
-            : ""
-        // Tailor the noun to the actual cause. "Agent activity"
-        // would lie to a user who is only running shell processes (vim, ssh,
-        // npm) — VoiceOver users in particular have no other channel to
-        // disambiguate why the prompt fired.
-        let activityNoun: String
-        let hasAgent = sessions.contains { $0.panes.contains { $0.agentKind != .shell } }
-        let hasShell = sessions.contains {
-            $0.panes.contains { $0.agentKind == .shell && $0.isQuitRisk() }
-        }
-        switch (hasAgent, hasShell) {
-        case (true, true):
-            activityNoun = String(
-                localized: "running work",
-                comment: "Activity noun in the quit dialog body when both agents and shell processes are at risk."
-            )
-        case (true, false):
-            activityNoun = String(
-                localized: "agent activity",
-                comment: "Activity noun in the quit dialog body when only agents are at risk."
-            )
-        case (false, true), (false, false):
-            // (false, true) is the shell-only case. (false, false) is
-            // unreachable from the quit gate — any at-risk session has a risky
-            // agent or shell pane — but fall back to the shell noun defensively.
-            activityNoun = String(
-                localized: "a running shell process",
-                comment: "Activity noun in the quit dialog body when only shell processes are at risk."
-            )
-        }
-
-        return LocalizedPluralStrings.quitSessionsAtRisk(
-            titlePreview: titlePreview,
-            activityNoun: activityNoun,
-            count: sessions.count,
-            overflowSuffix: extra
-        )
-    }
-
+extension AppDelegate {
     func requestNotificationAuthorizationIfNeeded(_ inputs: NotificationPrimePolicy.Inputs) {
         guard NotificationPrimePolicy.shouldPrime(inputs) else { return }
         notificationBridge.requestAuthorizationWithExplanationIfNeeded()
@@ -1411,21 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notifyOnTurnDone: notificationConfig.notifyOnTurnDone,
             turnDoneAlertsWhenFocused: notificationConfig.turnDoneAlertsWhenFocused
         )
-        pendingPermissionNotificationTask?.cancel()
-        pendingPermissionNotificationTask = nil
-        if let deadline = notificationTracker.nextNotificationDeadline {
-            let clock = permissionNotificationClock
-            pendingPermissionNotificationTask = Task { @MainActor [weak self] in
-                do {
-                    try await clock.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled, let self else { return }
-                self.pendingPermissionNotificationTask = nil
-                self.evaluateAndPostNotifications()
-            }
-        }
+        schedulePermissionNotification()
         let shouldBounceDock = dockBounceTracker.shouldRequestDockBounce(
             afterUpdating: sessionStore.groups,
             isAppActive: isAppActive,
@@ -1450,6 +374,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isAppActive: isAppActive
         )
         scheduleWorkspaceAttentionAnnouncement(announcements)
+    }
+
+    private func schedulePermissionNotification() {
+        pendingPermissionNotificationTask?.cancel()
+        pendingPermissionNotificationTask = nil
+        if let deadline = notificationTracker.nextNotificationDeadline {
+            let clock = permissionNotificationClock
+            pendingPermissionNotificationTask = Task { @MainActor [weak self] in
+                do {
+                    try await clock.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+                self.pendingPermissionNotificationTask = nil
+                self.evaluateAndPostNotifications()
+            }
+        }
     }
 
     private func scheduleWorkspaceAttentionAnnouncement(
