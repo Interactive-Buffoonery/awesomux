@@ -1216,7 +1216,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
                 for label, count in [("small", 4), ("large", 1500000)]:
                     done = fixtures / ("output-" + label)
-                    type_into(first, f"""LC_ALL=C awk 'BEGIN {{for(i=0;i<{count};i++) printf "%0100d\\n",i}}' && printf 'SCROLLBACK_%s\\n' {label} && touch "$TL_FIXTURES/output-{label}" """)
+                    type_into(first, f'''LC_ALL=C awk 'BEGIN {{for(i=0;i<{count};i++) printf "%0100d\\n",i}}' && printf 'SCROLLBACK_%s\\n' {label} && touch "$TL_FIXTURES/output-{label}"''')
                     poll("completed output", done.exists, seconds=150)
                     menu("View", "Show Command Palette")
                     poll("palette search focus", lambda: snapshot()["focusedDescription"] == "Command palette search")

@@ -489,8 +489,7 @@ func inputAdmission(_ expectedTitle: String, expectedEcho: String? = nil) -> [St
         && windowError == .success && relationship["equalsOwnedWindow"] as? Bool == true
     if let expectedEcho, result["ready"] as? Bool == true {
         let display = string(target, kAXValueAttribute).replacingOccurrences(of: "\n", with: "")
-        result["echoMatched"] = display.trimmingCharacters(in: .whitespacesAndNewlines)
-            .hasSuffix(expectedEcho.trimmingCharacters(in: .whitespaces))
+        result["echoMatched"] = display.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(expectedEcho)
     }
     return result
 }
@@ -516,11 +515,20 @@ func submitCommand(_ text: String, prompt: String, title: String) -> [String: An
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
         }
+        var chunk = remaining.prefix(24)
+        while chunk.last?.isWhitespace == true && chunk.count < remaining.count {
+            chunk = remaining.prefix(chunk.count + 1)
+        }
+        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+        guard foreground == pid else {
+            return ["submitted": false, "frontmost": false, "frontmostPID": foreground,
+                "charactersPosted": text.count - remaining.count]
+        }
         if remaining.isEmpty {
             typeText("\r")
-            return ["submitted": true, "frontmost": true, "charactersPosted": text.count]
+            return ["submitted": true, "frontmost": foreground == pid, "frontmostPID": foreground,
+                "charactersPosted": text.count]
         }
-        let chunk = remaining.prefix(24)
         typeText(String(chunk))
         if echo == prompt { echo += " " }
         echo += chunk
