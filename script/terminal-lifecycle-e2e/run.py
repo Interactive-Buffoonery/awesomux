@@ -462,8 +462,12 @@ def main():
             raise RuntimeError("Owned window changed")
         return state
 
+    def require_foreground(state):
+        if not state["frontmost"]:
+            raise Blocked(f"Test app lost foreground focus to PID {state['frontmostPID']}")
+
     def menu(group, title):
-        snapshot()
+        require_foreground(snapshot())
         native("menu", window_id, group, title)
         log("dispatch", "sent", menu=group, item=title)
 
@@ -574,13 +578,18 @@ def main():
             state = native("input-ready", window_id, title(session))
             readiness["pollCount"] += 1
             readiness["lastObservation"] = state
+            require_foreground(state)
             return state["ready"]
         try:
             poll("exact focused terminal", ready)
+            result = native("type", window_id, title(session), "TL_PROMPT_" + report["runID"], text)
+            readiness["delivery"] = result
+            require_foreground(result)
+            if not result["submitted"]:
+                raise RuntimeError(result["reason"])
         finally:
             report.setdefault("inputReadiness", []).append(readiness)
             save()
-        native("type", window_id, title(session), text + "\r")
 
     def response_for(nonce, session):
         return "TL_RESPONSE_" + hashlib.sha256((secret + nonce + session).encode()).hexdigest()[:20]
@@ -852,7 +861,9 @@ export GHOSTTY_SHELL_FEATURES=""
             report["activeScenario"] = "TL01"
             menu("File", "New Workspace")
             def first_backend():
-                if snapshot()["modalCount"]:
+                state = snapshot()
+                require_foreground(state)
+                if state["modalCount"]:
                     raise Blocked("Unexpected owned modal before first backend; inspect retained diagnostic; no dialog action taken")
                 return len(sessions()) == 1
             poll("first backend", first_backend)
