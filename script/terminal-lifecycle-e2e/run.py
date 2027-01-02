@@ -462,9 +462,13 @@ def main():
             raise RuntimeError("Owned window changed")
         return state
 
+    def require_foreground(state):
+        if not state["frontmost"]:
+            raise Blocked(f"Test app lost foreground focus to PID {state['frontmostPID']}")
+
     def menu(group, title):
-        snapshot()
-        native("menu", window_id, group, title)
+        require_foreground(snapshot())
+        require_foreground(native("menu", window_id, group, title))
         log("dispatch", "sent", menu=group, item=title)
 
     def capture(name):
@@ -574,13 +578,18 @@ def main():
             state = native("input-ready", window_id, title(session))
             readiness["pollCount"] += 1
             readiness["lastObservation"] = state
+            require_foreground(state)
             return state["ready"]
         try:
             poll("exact focused terminal", ready)
+            result = native("type", window_id, title(session), "TL_PROMPT_" + report["runID"], text)
+            readiness["delivery"] = result
+            require_foreground(result)
+            if not result["submitted"]:
+                raise RuntimeError(result["reason"])
         finally:
             report.setdefault("inputReadiness", []).append(readiness)
             save()
-        native("type", window_id, title(session), text + "\r")
 
     def response_for(nonce, session):
         return "TL_RESPONSE_" + hashlib.sha256((secret + nonce + session).encode()).hexdigest()[:20]
@@ -852,7 +861,9 @@ export GHOSTTY_SHELL_FEATURES=""
             report["activeScenario"] = "TL01"
             menu("File", "New Workspace")
             def first_backend():
-                if snapshot()["modalCount"]:
+                state = snapshot()
+                require_foreground(state)
+                if state["modalCount"]:
                     raise Blocked("Unexpected owned modal before first backend; inspect retained diagnostic; no dialog action taken")
                 return len(sessions()) == 1
             poll("first backend", first_backend)
@@ -1205,7 +1216,7 @@ export GHOSTTY_SHELL_FEATURES=""
                 poll("terminal ready", lambda: any(terminal_matches(t, first) for t in snapshot()["terminals"]))
                 for label, count in [("small", 4), ("large", 1500000)]:
                     done = fixtures / ("output-" + label)
-                    type_into(first, f"""LC_ALL=C awk 'BEGIN {{for(i=0;i<{count};i++) printf "%0100d\\n",i}}' && printf 'SCROLLBACK_%s\\n' {label} && touch "$TL_FIXTURES/output-{label}" """)
+                    type_into(first, f'''LC_ALL=C awk 'BEGIN {{for(i=0;i<{count};i++) printf "%0100d\\n",i}}' && printf 'SCROLLBACK_%s\\n' {label} && touch "$TL_FIXTURES/output-{label}"''')
                     poll("completed output", done.exists, seconds=150)
                     menu("View", "Show Command Palette")
                     poll("palette search focus", lambda: snapshot()["focusedDescription"] == "Command palette search")

@@ -435,7 +435,7 @@ let windowID = cgID(window)
 if args.count > 3, command != "snapshot", let expected = UInt32(args[3]), expected != windowID {
     fail("Owned window ID changed")
 }
-func inputAdmission(_ expectedTitle: String) -> [String: Any] {
+func inputAdmission(_ expectedTitle: String, expectedEcho: String? = nil) -> [String: Any] {
     var result: [String: Any] = [
         "ready": false, "windowID": windowID,
         "frontmost": NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
@@ -487,7 +487,53 @@ func inputAdmission(_ expectedTitle: String) -> [String: Any] {
     result["ready"] = result["frontmost"] as? Bool == true && isTerminal
         && identityMatches
         && windowError == .success && relationship["equalsOwnedWindow"] as? Bool == true
+    if let expectedEcho, result["ready"] as? Bool == true {
+        let display = string(target, kAXValueAttribute).replacingOccurrences(of: "\n", with: "")
+        result["echoMatched"] = display.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(expectedEcho)
+    }
     return result
+}
+
+func submitCommand(_ text: String, prompt: String, title: String) -> [String: Any] {
+    guard !text.isEmpty, !text.contains(where: { $0.isNewline }) else { fail("Expected a single command") }
+    var remaining = text[...]
+    var echo = prompt
+    while true {
+        let deadline = ProcessInfo.processInfo.systemUptime + 3
+        while true {
+            var state = inputAdmission(title, expectedEcho: echo)
+            state["submitted"] = false
+            state["charactersPosted"] = text.count - remaining.count
+            guard state["ready"] as? Bool == true else {
+                state["reason"] = "Lost the intended terminal during command entry"
+                return state
+            }
+            if state["echoMatched"] as? Bool == true { break }
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                state["reason"] = "Terminal did not echo the expected input. Return withheld."
+                return state
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
+        }
+        var chunk = remaining.prefix(24)
+        while chunk.last?.isWhitespace == true && chunk.count < remaining.count {
+            chunk = remaining.prefix(chunk.count + 1)
+        }
+        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+        guard foreground == pid else {
+            return ["submitted": false, "frontmost": false, "frontmostPID": foreground,
+                "charactersPosted": text.count - remaining.count]
+        }
+        if remaining.isEmpty {
+            typeText("\r")
+            return ["submitted": true, "frontmost": foreground == pid, "frontmostPID": foreground,
+                "charactersPosted": text.count]
+        }
+        typeText(String(chunk))
+        if echo == prompt { echo += " " }
+        echo += chunk
+        remaining = remaining.dropFirst(chunk.count)
+    }
 }
 let elements = windows.flatMap { tree($0) }
 if command == "document-query" {
@@ -778,11 +824,19 @@ if command == "snapshot" {
     result["activationRequested"] = requested
     emit(result)
 } else if command == "menu" {
+    func requireMenuFocus() {
+        requireConsole()
+        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+        guard foreground == pid else {
+            emit(["frontmost": false, "frontmostPID": foreground])
+            exit(0)
+        }
+    }
     guard args.count == 6, let bar = attr(ax, kAXMenuBarAttribute) else { fail("menu requires window ID, menu and item") }
     let menuBar = bar as! AXUIElement
     let menus = children(menuBar).filter { (string($0, kAXTitleAttribute) == args[4] || string($0, kAXDescriptionAttribute) == args[4]) }
     guard menus.count == 1 else { fail("Exact menu unavailable") }
-    requireConsole()
+    requireMenuFocus()
     guard AXUIElementPerformAction(menus[0], kAXPressAction as CFString) == .success else { fail("Cannot open exact menu") }
     let deadline = ProcessInfo.processInfo.systemUptime + 2
     var target: AXUIElement?
@@ -803,9 +857,9 @@ if command == "snapshot" {
         let data = try? JSONSerialization.data(withJSONObject: inventory, options: [.sortedKeys])
         fail("Exact enabled menu item unavailable: " + String(decoding: data ?? Data(), as: UTF8.self))
     }
-    requireConsole()
+    requireMenuFocus()
     guard AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else { fail("Menu press failed") }
-    emit(["pressed": args[5]])
+    emit(["frontmost": true, "pressed": args[5]])
 } else if command == "cancel" {
     let buttons = windows.filter { (attr($0, kAXModalAttribute) as? Bool) == true }.flatMap { tree($0) }.filter {
         string($0, kAXRoleAttribute) == kAXButtonRole
@@ -821,14 +875,8 @@ if command == "snapshot" {
     guard args.count == 5 else { fail("input-ready requires window ID and terminal title") }
     emit(inputAdmission(args[4]))
 } else if command == "type" {
-    guard args.count == 6 else { fail("type requires window ID, terminal title and text") }
-    let admission = inputAdmission(args[4])
-    guard admission["ready"] as? Bool == true else {
-        let data = try? JSONSerialization.data(withJSONObject: admission, options: [.sortedKeys])
-        fail("Exact owned focused terminal identity mismatch: " + String(decoding: data ?? Data(), as: UTF8.self))
-    }
-    typeText(args[5])
-    emit(["typed": true])
+    guard args.count == 7 else { fail("type requires window ID, terminal title, prompt and text") }
+    emit(submitCommand(args[6], prompt: args[5], title: args[4]))
 } else if command == "screenshot" {
     guard args.count == 5 else { fail("screenshot requires window ID and output PNG") }
     let task = Process()
