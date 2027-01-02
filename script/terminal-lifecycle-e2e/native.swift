@@ -824,11 +824,19 @@ if command == "snapshot" {
     result["activationRequested"] = requested
     emit(result)
 } else if command == "menu" {
+    func requireMenuFocus() {
+        requireConsole()
+        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+        guard foreground == pid else {
+            emit(["frontmost": false, "frontmostPID": foreground])
+            exit(0)
+        }
+    }
     guard args.count == 6, let bar = attr(ax, kAXMenuBarAttribute) else { fail("menu requires window ID, menu and item") }
     let menuBar = bar as! AXUIElement
     let menus = children(menuBar).filter { (string($0, kAXTitleAttribute) == args[4] || string($0, kAXDescriptionAttribute) == args[4]) }
     guard menus.count == 1 else { fail("Exact menu unavailable") }
-    requireConsole()
+    requireMenuFocus()
     guard AXUIElementPerformAction(menus[0], kAXPressAction as CFString) == .success else { fail("Cannot open exact menu") }
     let deadline = ProcessInfo.processInfo.systemUptime + 2
     var target: AXUIElement?
@@ -849,9 +857,9 @@ if command == "snapshot" {
         let data = try? JSONSerialization.data(withJSONObject: inventory, options: [.sortedKeys])
         fail("Exact enabled menu item unavailable: " + String(decoding: data ?? Data(), as: UTF8.self))
     }
-    requireConsole()
+    requireMenuFocus()
     guard AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else { fail("Menu press failed") }
-    emit(["pressed": args[5]])
+    emit(["frontmost": true, "pressed": args[5]])
 } else if command == "cancel" {
     let buttons = windows.filter { (attr($0, kAXModalAttribute) as? Bool) == true }.flatMap { tree($0) }.filter {
         string($0, kAXRoleAttribute) == kAXButtonRole

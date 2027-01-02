@@ -468,7 +468,7 @@ def main():
 
     def menu(group, title):
         require_foreground(snapshot())
-        native("menu", window_id, group, title)
+        require_foreground(native("menu", window_id, group, title))
         log("dispatch", "sent", menu=group, item=title)
 
     def capture(name):
